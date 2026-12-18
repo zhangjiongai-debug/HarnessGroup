@@ -68,6 +68,9 @@ const (
 	// CatalogServiceListModelProfilesProcedure is the fully-qualified name of the CatalogService's
 	// ListModelProfiles RPC.
 	CatalogServiceListModelProfilesProcedure = "/harness.v1.CatalogService/ListModelProfiles"
+	// CatalogServiceListProviderModelsProcedure is the fully-qualified name of the CatalogService's
+	// ListProviderModels RPC.
+	CatalogServiceListProviderModelsProcedure = "/harness.v1.CatalogService/ListProviderModels"
 	// CatalogServiceDeleteModelProfileProcedure is the fully-qualified name of the CatalogService's
 	// DeleteModelProfile RPC.
 	CatalogServiceDeleteModelProfileProcedure = "/harness.v1.CatalogService/DeleteModelProfile"
@@ -146,6 +149,7 @@ type CatalogServiceClient interface {
 	DeleteSession(context.Context, *connect.Request[v1.DeleteSessionRequest]) (*connect.Response[v1.DeleteSessionResponse], error)
 	UpsertModelProfile(context.Context, *connect.Request[v1.UpsertModelProfileRequest]) (*connect.Response[v1.UpsertModelProfileResponse], error)
 	ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error)
+	ListProviderModels(context.Context, *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error)
 	DeleteModelProfile(context.Context, *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error)
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	UpsertMemory(context.Context, *connect.Request[v1.UpsertMemoryRequest]) (*connect.Response[v1.UpsertMemoryResponse], error)
@@ -235,6 +239,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("ListModelProfiles")),
 			connect.WithClientOptions(opts...),
 		),
+		listProviderModels: connect.NewClient[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse](
+			httpClient,
+			baseURL+CatalogServiceListProviderModelsProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListProviderModels")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteModelProfile: connect.NewClient[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse](
 			httpClient,
 			baseURL+CatalogServiceDeleteModelProfileProcedure,
@@ -311,6 +321,7 @@ type catalogServiceClient struct {
 	deleteSession      *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
 	upsertModelProfile *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
 	listModelProfiles  *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
+	listProviderModels *connect.Client[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse]
 	deleteModelProfile *connect.Client[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse]
 	listMemories       *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
 	upsertMemory       *connect.Client[v1.UpsertMemoryRequest, v1.UpsertMemoryResponse]
@@ -378,6 +389,11 @@ func (c *catalogServiceClient) ListModelProfiles(ctx context.Context, req *conne
 	return c.listModelProfiles.CallUnary(ctx, req)
 }
 
+// ListProviderModels calls harness.v1.CatalogService.ListProviderModels.
+func (c *catalogServiceClient) ListProviderModels(ctx context.Context, req *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error) {
+	return c.listProviderModels.CallUnary(ctx, req)
+}
+
 // DeleteModelProfile calls harness.v1.CatalogService.DeleteModelProfile.
 func (c *catalogServiceClient) DeleteModelProfile(ctx context.Context, req *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error) {
 	return c.deleteModelProfile.CallUnary(ctx, req)
@@ -441,6 +457,7 @@ type CatalogServiceHandler interface {
 	DeleteSession(context.Context, *connect.Request[v1.DeleteSessionRequest]) (*connect.Response[v1.DeleteSessionResponse], error)
 	UpsertModelProfile(context.Context, *connect.Request[v1.UpsertModelProfileRequest]) (*connect.Response[v1.UpsertModelProfileResponse], error)
 	ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error)
+	ListProviderModels(context.Context, *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error)
 	DeleteModelProfile(context.Context, *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error)
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	UpsertMemory(context.Context, *connect.Request[v1.UpsertMemoryRequest]) (*connect.Response[v1.UpsertMemoryResponse], error)
@@ -524,6 +541,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		CatalogServiceListModelProfilesProcedure,
 		svc.ListModelProfiles,
 		connect.WithSchema(catalogServiceMethods.ByName("ListModelProfiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceListProviderModelsHandler := connect.NewUnaryHandler(
+		CatalogServiceListProviderModelsProcedure,
+		svc.ListProviderModels,
+		connect.WithSchema(catalogServiceMethods.ByName("ListProviderModels")),
 		connect.WithHandlerOptions(opts...),
 	)
 	catalogServiceDeleteModelProfileHandler := connect.NewUnaryHandler(
@@ -610,6 +633,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceUpsertModelProfileHandler.ServeHTTP(w, r)
 		case CatalogServiceListModelProfilesProcedure:
 			catalogServiceListModelProfilesHandler.ServeHTTP(w, r)
+		case CatalogServiceListProviderModelsProcedure:
+			catalogServiceListProviderModelsHandler.ServeHTTP(w, r)
 		case CatalogServiceDeleteModelProfileProcedure:
 			catalogServiceDeleteModelProfileHandler.ServeHTTP(w, r)
 		case CatalogServiceListMemoriesProcedure:
@@ -681,6 +706,10 @@ func (UnimplementedCatalogServiceHandler) UpsertModelProfile(context.Context, *c
 
 func (UnimplementedCatalogServiceHandler) ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.ListModelProfiles is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ListProviderModels(context.Context, *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.ListProviderModels is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) DeleteModelProfile(context.Context, *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error) {

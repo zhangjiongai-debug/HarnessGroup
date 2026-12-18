@@ -187,6 +187,15 @@ final class HarnessConnectClient: Sendable {
         return res.profiles ?? []
     }
 
+    func listProviderModels(_ source: ModelCatalog.Source) async throws -> [CatalogModel] {
+        struct Response: Decodable { var models: [CatalogModel]? }
+        let result: Response = try await callUnary(
+            procedure: "/harness.v1.CatalogService/ListProviderModels",
+            request: source
+        )
+        return (result.models ?? []).sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+    }
+
     func upsertModelProfile(_ profile: ModelProfileDTO, apiKey: String? = nil) async throws -> ModelProfileDTO {
         struct Req: Encodable { var profile: ModelProfileDTO; var apiKey: String? }
         struct Res: Decodable { var profile: ModelProfileDTO }

@@ -1,4 +1,8 @@
-# HarnessGroup
+<p align="center">
+  <img src="clients/apple/Resources/HarnessGroup.png" alt="HarnessGroup" width="128">
+</p>
+
+<h1 align="center">HarnessGroup</h1>
 
 控制面与工作面分离的三层无状态智能体集群系统（演进自单机版 HarnessStudio）。所有 UI 客户端操作均统一经过控制层下发与持久化。
 

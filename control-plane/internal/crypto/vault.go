@@ -16,7 +16,7 @@ import (
 )
 
 // Vault provides AES-256-GCM encryption at rest for API keys, Git tokens, SSH keys, and kubeconfigs.
-// Plaintext secrets exist in memory ONLY when assembling TaskDispatchBundle or opening an SSH/K8s session.
+// Plaintext secrets exist in memory ONLY during dispatch, provider metadata lookups and SSH/K8s operations.
 type Vault struct {
 	aead cipher.AEAD
 }

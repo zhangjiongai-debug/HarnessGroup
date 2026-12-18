@@ -148,6 +148,18 @@ public class CatalogServiceClient(
   )
 
 
+  override suspend fun listProviderModels(request: ListProviderModelsRequest, headers: Headers): ResponseMessage<ListProviderModelsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/ListProviderModels",
+      com.harnessgroup.v1.ListProviderModelsRequest::class,
+      com.harnessgroup.v1.ListProviderModelsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun deleteModelProfile(request: DeleteModelProfileRequest, headers: Headers): ResponseMessage<DeleteModelProfileResponse> = client.unary(
     request,
     headers,

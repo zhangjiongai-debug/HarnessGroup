@@ -38,6 +38,7 @@ struct HarnessGroupApp: App {
                     store.createNewSession()
                 }
                 .keyboardShortcut("n", modifiers: .command)
+                .disabled(!store.isConnected || store.isConnecting)
 
                 Button("添加控制层端点…") {
                     store.showAddEndpointSheet = true
@@ -59,17 +60,16 @@ struct HarnessGroupApp: App {
 
                 Divider()
 
-                Button("模型与密钥配置…") {
-                    store.showSettingsSheet = true
-                }
-                .keyboardShortcut(",", modifiers: .command)
-
-                Divider()
-
                 Button("检查版本更新…") {
                     updater.openSheetAndCheckForUpdates()
                 }
             }
+        }
+
+        Settings {
+            SettingsView()
+                .environmentObject(store)
+                .frame(width: 800, height: 600)
         }
     }
 }

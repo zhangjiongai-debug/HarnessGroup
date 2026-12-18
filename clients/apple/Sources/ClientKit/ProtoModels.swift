@@ -366,6 +366,18 @@ struct SkillBundleDTO: Codable, Equatable, Identifiable, Sendable {
     var skillMd: String = ""
 }
 
+// ProtoJSON omits empty strings, including an optional skill description.
+extension SkillBundleDTO {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        scope = try c.decodeIfPresent(String.self, forKey: .scope) ?? "global"
+        name = try c.decode(String.self, forKey: .name)
+        description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
+        skillMd = try c.decodeIfPresent(String.self, forKey: .skillMd) ?? ""
+    }
+}
+
 struct StdioMcpDTO: Codable, Equatable, Sendable {
     var command: String = ""
     var args: [String]? = []
@@ -518,11 +530,16 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
     var hasApiKey: Bool = false
     var maskedApiKey: String = ""
     var maxTokens: Int32 = 0
+    var temperature: Double?
+    var useMaxCompletionTokens: Bool = false
+    var extraHeaders: [String: String]?
+    var reasoningEffort: String?
     var stream: Bool = true
     var isDefault: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, kind, baseUrl, model, hasApiKey, maskedApiKey, maxTokens, stream, isDefault
+        case temperature, useMaxCompletionTokens, extraHeaders, reasoningEffort
     }
     init(
         id: String = "",
@@ -551,7 +568,12 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
         hasApiKey = (try? c.decodeIfPresent(Bool.self, forKey: .hasApiKey)) ?? false
         maskedApiKey = (try? c.decodeIfPresent(String.self, forKey: .maskedApiKey)) ?? ""
         maxTokens = (try? c.decodeIfPresent(Int32.self, forKey: .maxTokens)) ?? 0
-        stream = (try? c.decodeIfPresent(Bool.self, forKey: .stream)) ?? true
+        temperature = try c.decodeIfPresent(Double.self, forKey: .temperature)
+        useMaxCompletionTokens = try c.decodeIfPresent(Bool.self, forKey: .useMaxCompletionTokens) ?? false
+        extraHeaders = try c.decodeIfPresent([String: String].self, forKey: .extraHeaders)
+        reasoningEffort = try? c.decodeIfPresent(String.self, forKey: .reasoningEffort)
+        // Non-optional proto3 booleans are omitted when false.
+        stream = try c.decodeIfPresent(Bool.self, forKey: .stream) ?? false
         isDefault = (try? c.decodeIfPresent(Bool.self, forKey: .isDefault)) ?? false
     }
 }

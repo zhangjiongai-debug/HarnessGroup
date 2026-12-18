@@ -67,8 +67,32 @@ final class EndpointStore: ObservableObject {
     @Published var pendingInterrupts: [InterruptRequestDTO] = []
 
     // UI state
-    @Published var showInspector: Bool = true
-    @Published var showSettingsSheet: Bool = false
+    @Published var showInspector = UserDefaults.standard.object(forKey: "showInspector") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showInspector, forKey: "showInspector") }
+    }
+    @Published var newProject = false
+    @Published private(set) var submitting = false
+    @Published private(set) var updatingReasoning = false
+    @Published private(set) var loadingSession = false
+    private var selectionRevision = 0
+    private var connectionRevision = 0
+    private struct DraftKey: Hashable {
+        let endpoint: String
+        let session: String
+    }
+    private var drafts: [DraftKey: String] = [:]
+
+    var canSend: Bool {
+        isConnected && !isConnecting && !loadingSession && !updatingReasoning && !submitting && !isRunningTurn
+            && activeSessionDetail != nil && !composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func editProject(new: Bool) {
+        newProject = new
+        showProjectEditorSheet = true
+    }
+
+    @Published var maxRounds = 40
     @Published var showAddEndpointSheet: Bool = false
     @Published var showProjectEditorSheet: Bool = false
 
@@ -158,40 +182,68 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    func selectEndpoint(_ id: String) {
-        guard selectedEndpointID != id || activeClient == nil else { return }
+    private func switchSession(to id: String) {
+        selectionRevision += 1
         streamTask?.cancel()
-        selectedEndpointID = id
+        if !selectedSessionID.isEmpty {
+            drafts[DraftKey(endpoint: selectedEndpointID, session: selectedSessionID)] = composerText.isEmpty ? nil : composerText
+        }
+        selectedSessionID = id
+        composerText = drafts[DraftKey(endpoint: selectedEndpointID, session: id)] ?? ""
         activeRunID = ""
+        runStatus = .unspecified
+        runStatusDetail = ""
         liveDraft = nil
         pendingInterrupts = []
         activeSessionDetail = nil
+        submitting = false
+        loadingSession = false
+    }
+
+    func selectEndpoint(_ id: String) {
+        guard selectedEndpointID != id || activeClient == nil else { return }
+        connectionRevision += 1
+        switchSession(to: "")
+        lastSeenSeqByRun.removeAll()
+        selectedEndpointID = id
+        selectedProjectID = "default"
+        selectedModelProfileID = ""
+        targetWorkerID = ""
+        activeClient = nil
+        systemInfo = nil
+        projects = []
+        modelProfiles = []
+        mcpServers = []
+        memories = []
+        skills = []
         sessions = []
         workers = []
-        Task {
-            await connectToSelectedEndpoint()
-        }
+        Task { await connectToSelectedEndpoint() }
     }
 
     // MARK: - Endpoint Connection & Refresh
 
     func connectToSelectedEndpoint() async {
+        connectionRevision += 1
+        let revision = connectionRevision
         isConnecting = true
         connectionError = nil
         systemInfo = nil
 
         do {
             let ep = currentEndpoint
-            let client = HarnessConnectClient(baseURL: ep.baseURL)
+            let client = activeClient ?? HarnessConnectClient(baseURL: ep.baseURL)
             let info = try await client.getSystemInfo()
+            guard revision == connectionRevision else { return }
             self.activeClient = client
             self.systemInfo = info
             await reloadCatalogData()
         } catch {
+            guard revision == connectionRevision else { return }
             self.activeClient = nil
             self.connectionError = error.localizedDescription
         }
-        isConnecting = false
+        if revision == connectionRevision { isConnecting = false }
     }
 
     func reloadCatalogData() async {
@@ -202,6 +254,7 @@ final class EndpointStore: ObservableObject {
             async let mcpsTask = client.listMcpServers()
 
             let (projs, profs, mcps) = try await (projsTask, profsTask, mcpsTask)
+            guard client === activeClient else { return }
             self.projects = projs
             if !projs.contains(where: { $0.id == selectedProjectID }) {
                 selectedProjectID = projs.first?.id ?? "default"
@@ -212,93 +265,114 @@ final class EndpointStore: ObservableObject {
                 selectedModelProfileID = profs.first(where: \.isDefault)?.id ?? profs.first?.id ?? ""
             }
             self.mcpServers = mcps
-            self.workers = (try? await client.listWorkers()) ?? []
-            if let sys = try? await client.getSystemInfo() {
-                self.systemInfo = sys
-            }
-
+            await refreshWorkers()
+            guard client === activeClient else { return }
             await reloadProjectScopedData()
         } catch {
-            self.connectionError = error.localizedDescription
+            if client === activeClient { connectionError = error.localizedDescription }
         }
     }
 
-    func reloadProjectScopedData() async {
+    func refreshWorkers() async {
+        guard let client = activeClient else { return }
+        do {
+            async let info = client.getSystemInfo()
+            let nodes = try await client.listWorkers()
+            let system = try await info
+            guard client === activeClient else { return }
+            workers = nodes
+            systemInfo = system
+        } catch {
+            if client === activeClient { connectionError = error.localizedDescription }
+        }
+    }
+
+    // One catalog request supplies every workspace group in the sidebar.
+    func reloadProjectScopedData(preferredSession: String? = nil, create: Bool = false) async {
         guard let client = activeClient else { return }
         let pid = selectedProjectID
+        let revision = selectionRevision
+        func current() -> Bool {
+            client === activeClient && pid == selectedProjectID && revision == selectionRevision
+        }
         do {
-            async let sessTask = client.listSessions(projectID: pid)
+            async let sessTask = client.listSessions()
             async let memsTask = client.listMemories(projectID: pid)
             async let sksTask = client.listSkills(projectID: pid)
-            let (sessList, memList, skList) = try await (sessTask, memsTask, sksTask)
-            self.sessions = sessList
-            self.memories = memList
-            self.skills = skList
-
-            if sessList.isEmpty {
+            var (list, memList, skList) = try await (sessTask, memsTask, sksTask)
+            guard current() else { return }
+            let first = list.first { $0.projectId == pid }
+            var id = preferredSession ?? selectedSessionID
+            if create || first == nil {
                 let created = try await client.createSession(projectID: pid, title: "新会话")
-                self.sessions = try await client.listSessions(projectID: pid)
-                if let newID = created.summary?.id {
-                    await selectSession(newID)
-                }
-            } else if !sessList.contains(where: { $0.id == selectedSessionID }) {
-                if let firstID = sessList.first?.id {
-                    await selectSession(firstID)
-                }
-            } else {
-                await selectSession(selectedSessionID)
+                guard current(), let summary = created.summary else { return }
+                list.insert(summary, at: 0)
+                id = summary.id
+            } else if !list.contains(where: { $0.id == id && $0.projectId == pid }) {
+                id = first?.id ?? ""
             }
+            sessions = list
+            memories = memList
+            skills = skList
+            if id == selectedSessionID && (isRunningTurn || submitting) { return }
+            await selectSession(id)
         } catch {
-            self.connectionError = error.localizedDescription
+            if current() { connectionError = error.localizedDescription }
         }
     }
 
-    func selectProject(_ projectID: String) {
-        selectedProjectID = projectID
-        Task { await reloadProjectScopedData() }
+    func selectProject(_ projectID: String, session: String? = nil, create: Bool = false) {
+        guard isConnected else { return }
+        if selectedProjectID != projectID {
+            switchSession(to: "")
+            selectedProjectID = projectID
+            memories = []
+            skills = []
+        }
+        if selectedSessionID.isEmpty { selectionRevision += 1 }
+        let revision = selectionRevision
+        Task {
+            guard revision == selectionRevision else { return }
+            await reloadProjectScopedData(preferredSession: session, create: create)
+        }
     }
 
     func createNewSession() {
-        guard let client = activeClient else { return }
-        Task {
-            do {
-                let created = try await client.createSession(projectID: selectedProjectID, title: "新会话")
-                self.sessions = try await client.listSessions(projectID: selectedProjectID)
-                if let id = created.summary?.id {
-                    await selectSession(id)
-                }
-            } catch {
-                self.connectionError = error.localizedDescription
-            }
-        }
+        selectProject(selectedProjectID, create: true)
     }
 
     func deleteSession(_ id: String) {
         guard let client = activeClient else { return }
         Task {
-            try? await client.deleteSession(sessionID: id)
-            await reloadProjectScopedData()
+            do {
+                try await client.deleteSession(sessionID: id)
+                guard client === activeClient else { return }
+                await reloadProjectScopedData()
+                drafts[DraftKey(endpoint: selectedEndpointID, session: id)] = nil
+            } catch {
+                if client === activeClient { connectionError = error.localizedDescription }
+            }
         }
     }
 
     func selectSession(_ sessionID: String) async {
         guard let client = activeClient, !sessionID.isEmpty else { return }
-        selectedSessionID = sessionID
+        switchSession(to: sessionID)
+        loadingSession = true
+        let revision = selectionRevision
+        defer { if selectionRevision == revision { loadingSession = false } }
         do {
             let detail = try await client.getSession(sessionID: sessionID)
-            self.activeSessionDetail = detail
-            self.pendingInterrupts = detail.pendingInterrupts
+            guard revision == selectionRevision else { return }
+            activeSessionDetail = detail
+            pendingInterrupts = detail.pendingInterrupts
+            runStatus = detail.summary?.lastRunStatus ?? .unspecified
             if let activeRun = detail.summary?.activeRunId, !activeRun.isEmpty {
-                self.activeRunID = activeRun
-                self.runStatus = detail.summary?.lastRunStatus ?? .running
+                activeRunID = activeRun
                 startStreamingRun(runID: activeRun)
-            } else {
-                self.activeRunID = ""
-                self.runStatus = detail.summary?.lastRunStatus ?? .unspecified
-                self.liveDraft = nil
             }
         } catch {
-            self.connectionError = error.localizedDescription
+            if revision == selectionRevision { connectionError = error.localizedDescription }
         }
     }
 
@@ -306,7 +380,9 @@ final class EndpointStore: ObservableObject {
 
     func sendTurn() {
         let prompt = composerText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, let client = activeClient, !isRunningTurn else { return }
+        guard canSend, let client = activeClient else { return }
+        submitting = true
+        let revision = selectionRevision
         composerText = ""
         connectionError = nil
 
@@ -326,7 +402,7 @@ final class EndpointStore: ObservableObject {
                 enabled: sandboxEnabled,
                 allowNetwork: sandboxAllowNetwork
             ),
-            maxRounds: 40,
+            maxRounds: Int32(maxRounds),
             checkpointsEnabled: true
         )
 
@@ -343,7 +419,12 @@ final class EndpointStore: ObservableObject {
         Task {
             do {
                 let res = try await client.submitTurn(req)
-                if selectedSessionID.isEmpty || selectedSessionID != res.sessionId {
+                if let idx = sessions.firstIndex(where: { $0.id == res.sessionId }), client === activeClient {
+                    sessions[idx].activeRunId = res.runId
+                }
+                guard selectionRevision == revision else { return }
+                submitting = false
+                if selectedSessionID != res.sessionId {
                     selectedSessionID = res.sessionId
                 }
                 self.activeRunID = res.runId
@@ -352,6 +433,16 @@ final class EndpointStore: ObservableObject {
                 self.lastSeenSeqByRun[res.runId] = 0
                 startStreamingRun(runID: res.runId)
             } catch {
+                guard selectionRevision == revision else {
+                    if client === activeClient {
+                        let key = DraftKey(endpoint: selectedEndpointID, session: req.sessionId)
+                        drafts[key] = prompt + (drafts[key].map { "\n" + $0 } ?? "")
+                    }
+                    return
+                }
+                submitting = false
+                activeSessionDetail?.messages.removeAll { $0.id == userMsg.id }
+                composerText = composerText.isEmpty ? prompt : prompt + "\n" + composerText
                 self.connectionError = error.localizedDescription
             }
         }
@@ -368,15 +459,17 @@ final class EndpointStore: ObservableObject {
                     if Task.isCancelled { break }
                     applyRunEvent(ev)
                 }
-                // Refresh authoritative persisted session state when stream finishes.
-                if !selectedSessionID.isEmpty {
-                    if let refreshed = try? await client.getSession(sessionID: selectedSessionID) {
-                        self.activeSessionDetail = refreshed
-                        self.pendingInterrupts = refreshed.pendingInterrupts
-                    }
-                    self.sessions = (try? await client.listSessions(projectID: selectedProjectID)) ?? self.sessions
-                    self.memories = (try? await client.listMemories(projectID: selectedProjectID)) ?? self.memories
+                guard !Task.isCancelled, activeRunID == runID else { return }
+                let refreshed = try? await client.getSession(sessionID: selectedSessionID)
+                let list = try? await client.listSessions()
+                let mems = try? await client.listMemories(projectID: selectedProjectID)
+                guard !Task.isCancelled, activeRunID == runID else { return }
+                if let refreshed {
+                    activeSessionDetail = refreshed
+                    pendingInterrupts = refreshed.pendingInterrupts
                 }
+                if let list { sessions = list }
+                if let mems { memories = mems }
                 self.liveDraft = nil
                 if !runStatus.isTerminal {
                     self.runStatus = .completed
@@ -510,54 +603,132 @@ final class EndpointStore: ObservableObject {
 
     // MARK: - Catalog Mutations
 
-    func saveModelProfile(_ profile: ModelProfileDTO, apiKey: String?) async throws {
-        guard let client = activeClient else { return }
-        let trimmedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines)
-        _ = try await client.upsertModelProfile(
-            profile,
-            apiKey: (trimmedKey?.isEmpty == false) ? trimmedKey : nil
-        )
-        await reloadCatalogData()
+    // A separate Settings window can outlive a change of control plane in the main window.
+    private func settingsClient(for endpointID: String) throws -> HarnessConnectClient {
+        guard selectedEndpointID == endpointID, let client = activeClient else {
+            throw URLError(.notConnectedToInternet)
+        }
+        return client
+    }
+
+    func listProviderModels(_ source: ModelCatalog.Source, endpointID: String) async throws -> [CatalogModel] {
+        let client = try settingsClient(for: endpointID)
+        let models = try await client.listProviderModels(source)
+        guard activeClient === client else { throw CancellationError() }
+        return models
+    }
+
+    // The control plane resolves the main model by profile ID at submission time.
+    // Finish the profile update before allowing a turn to use the new selection.
+    func selectReasoningLevel(_ level: ReasoningLevel, for id: String) {
+        guard !updatingReasoning, let client = activeClient,
+              var item = modelProfiles.first(where: { $0.id == id && $0.kind == .openAIResponses }) else { return }
+        if item.reasoningLevel == level {
+            selectedModelProfileID = id
+            return
+        }
+        let endpoint = selectedEndpointID
+        item.reasoningLevel = level
+        updatingReasoning = true
+        Task {
+            defer { updatingReasoning = false }
+            do {
+                let updated = try await saveModelProfile(item, apiKey: "", endpointID: endpoint)
+                selectedModelProfileID = updated.id
+            } catch {
+                if activeClient === client { connectionError = "保存推理强度失败，\(error.localizedDescription)" }
+            }
+        }
+    }
+
+    func saveModelProfile(_ profile: ModelProfileDTO, apiKey: String, endpointID: String) async throws -> ModelProfileDTO {
+        let client = try settingsClient(for: endpointID)
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let saved = try await client.upsertModelProfile(profile, apiKey: key.isEmpty ? nil : key)
+        guard activeClient === client else { throw CancellationError() }
+        if saved.isDefault {
+            for index in modelProfiles.indices { modelProfiles[index].isDefault = false }
+        }
+        if let index = modelProfiles.firstIndex(where: { $0.id == saved.id }) {
+            modelProfiles[index] = saved
+        } else {
+            modelProfiles.append(saved)
+        }
+        if selectedModelProfileID.isEmpty { selectedModelProfileID = saved.id }
+        return saved
+    }
+
+    func deleteModelProfile(_ id: String, endpointID: String) async throws {
+        let client = try settingsClient(for: endpointID)
+        try await client.deleteModelProfile(id)
+        guard activeClient === client else { throw CancellationError() }
+        if let item = modelProfiles.first(where: { $0.id == id }) {
+            ModelCatalog.cache([], endpointID: endpointID, profile: item)
+        }
+        modelProfiles.removeAll { $0.id == id }
+        if selectedModelProfileID == id {
+            selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
+        }
+    }
+
+    func saveMcpServer(_ server: McpServerSpecDTO, endpointID: String) async throws {
+        let client = try settingsClient(for: endpointID)
+        let saved = try await client.upsertMcpServer(server)
+        guard activeClient === client else { throw CancellationError() }
+        mcpServers.removeAll { $0.id == saved.id }
+        mcpServers.append(saved)
+    }
+
+    func deleteMcpServer(_ id: String, endpointID: String) async throws {
+        let client = try settingsClient(for: endpointID)
+        try await client.deleteMcpServer(id)
+        guard activeClient === client else { throw CancellationError() }
+        mcpServers.removeAll { $0.id == id }
     }
 
     func saveProject(_ project: ProjectDTO, gitSecret: String?) async throws {
-        guard let client = activeClient else { return }
+        guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
         let trimmedSec = gitSecret?.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = try await client.upsertProject(
             project,
             gitSecret: (trimmedSec?.isEmpty == false) ? trimmedSec : nil
         )
+        if selectedProjectID != saved.id {
+            switchSession(to: "")
+            memories = []
+            skills = []
+        }
         selectedProjectID = saved.id
         await reloadCatalogData()
     }
 
-    func addMemory(slug: String, name: String, type: String, body: String) {
-        guard let client = activeClient else { return }
-        Task {
-            _ = try? await client.upsertMemory(
-                projectID: selectedProjectID,
-                memory: MemoryItemDTO(slug: slug, name: name, memoryType: type, body: body)
-            )
-            self.memories = (try? await client.listMemories(projectID: selectedProjectID)) ?? self.memories
-        }
+    func saveMemory(_ memory: MemoryItemDTO, projectID: String) async throws {
+        guard let client = activeClient, selectedProjectID == projectID else { throw URLError(.notConnectedToInternet) }
+        let saved = try await client.upsertMemory(projectID: projectID, memory: memory)
+        guard client === activeClient, selectedProjectID == projectID else { return }
+        memories.removeAll { $0.slug == saved.slug }
+        memories.insert(saved, at: 0)
     }
 
     func deleteMemory(slug: String) {
         guard let client = activeClient else { return }
+        let pid = selectedProjectID
         Task {
-            try? await client.deleteMemory(projectID: selectedProjectID, slug: slug)
-            self.memories = (try? await client.listMemories(projectID: selectedProjectID)) ?? self.memories
+            do {
+                try await client.deleteMemory(projectID: pid, slug: slug)
+                guard client === activeClient, pid == selectedProjectID else { return }
+                memories.removeAll { $0.slug == slug }
+            } catch {
+                if client === activeClient { connectionError = error.localizedDescription }
+            }
         }
     }
 
-    func addSkill(name: String, description: String, skillMd: String) {
-        guard let client = activeClient else { return }
-        Task {
-            _ = try? await client.upsertSkill(
-                projectID: selectedProjectID,
-                skill: SkillBundleDTO(scope: "project", name: name, description: description, skillMd: skillMd)
-            )
-            self.skills = (try? await client.listSkills(projectID: selectedProjectID)) ?? self.skills
-        }
+    func saveSkill(_ skill: SkillBundleDTO, projectID: String) async throws {
+        guard let client = activeClient, selectedProjectID == projectID else { throw URLError(.notConnectedToInternet) }
+        let saved = try await client.upsertSkill(projectID: projectID, skill: skill)
+        guard client === activeClient, selectedProjectID == projectID else { return }
+        skills.removeAll { $0.id == saved.id }
+        skills.insert(saved, at: 0)
     }
 }

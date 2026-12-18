@@ -42,6 +42,23 @@ struct ClientKitTestRunner {
         assert(sys.mode == .controlPlane)
         assert(sys.onlineWorkers == 3)
 
+        let skill = try JSONDecoder().decode(SkillBundleDTO.self, from: Data(#"{"id":"sk1","name":"review","skillMd":"Review changes"}"#.utf8))
+        assert(skill.description.isEmpty && skill.skillMd == "Review changes")
+
+        // Editing a model must preserve advanced options and the proto3 default for stream.
+        let modelJSON = """
+        {"id":"model","name":"test","maxTokens":2048,"useMaxCompletionTokens":true,
+         "temperature":0.3,"extraHeaders":{"X-Test":"abc"},"reasoningEffort":"REASONING_EFFORT_MEDIUM"}
+        """
+        let model = try JSONDecoder().decode(ModelProfileDTO.self, from: Data(modelJSON.utf8))
+        assert(!model.stream && model.useMaxCompletionTokens && model.maxTokens == 2048)
+        assert(model.temperature == 0.3 && model.extraHeaders?["X-Test"] == "abc")
+        assert(model.reasoningEffort == "REASONING_EFFORT_MEDIUM")
+        let roundTrip = try JSONDecoder().decode(ModelProfileDTO.self, from: JSONEncoder().encode(model))
+        assert(roundTrip == model)
+
+        try testModelCatalog()
+
         // 3. Verify macOS UI Software Update version comparator & GitHub Release manifest parsing.
         let vLocal = AppBuildVersion(shortVersion: "0.1.2", buildNumber: 2, commitSHA: "e76f7f7")
         let vSame = AppBuildVersion(shortVersion: "macos-v0.1.2", buildNumber: 2, commitSHA: "e76f7f7")
@@ -96,5 +113,26 @@ struct ClientKitTestRunner {
         assert(emptySHA == candidate.expectedSHA256, "Expected SHA-256 of empty file to match manifest")
 
         print("All macOS ClientKit tests passed!")
+    }
+
+    static func testModelCatalog() throws {
+        var profile = ModelProfileDTO(id: "a", kind: .openAIResponses, baseUrl: "https://api.openai.com/responses/")
+        let saved = try JSONEncoder().encode(ModelCatalog.Source.saved(id: profile.id))
+        let fields = try JSONSerialization.jsonObject(with: saved) as? [String: String]
+        assert(fields == ["profileId": "a"])
+        let preview = try JSONEncoder().encode(ModelCatalog.Source.preview(kind: .anthropic, baseUrl: "https://example.org", apiKey: "test"))
+        let body = try JSONSerialization.jsonObject(with: preview) as? [String: [String: String]]
+        assert(body?.count == 1 && body?["preview"]?["apiKey"] == "test")
+        let option = try JSONDecoder().decode(CatalogModel.self, from: Data(#"{"id":"a","displayName":"Alpha"}"#.utf8))
+        assert(option.label == "Alpha（a）")
+        assert(ModelCatalog.cacheKey(endpointID:"a",profile:profile) != ModelCatalog.cacheKey(endpointID:"b",profile:profile))
+
+        for effort in ReasoningLevel.allCases {
+            profile.reasoningLevel = effort
+            let data = try JSONEncoder().encode(profile)
+            let decoded = try JSONDecoder().decode(ModelProfileDTO.self, from: data)
+            assert(decoded.reasoningLevel == effort)
+            if effort == .automatic { assert(decoded.reasoningEffort == nil) }
+        }
     }
 }

@@ -3,7 +3,9 @@ package rpc
 import (
 	"context"
 	"errors"
+	"net/url"
 	"runtime"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/crypto"
@@ -153,6 +155,20 @@ func (s *CatalogService) UpsertModelProfile(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("profile is required"))
 	}
 	prof := req.Msg.Profile
+	// Never reuse a stored secret on a different origin.
+	if prof.Id != "" && req.Msg.ApiKey == nil {
+		existing, err := s.store.GetModelProfile(ctx, prof.Id)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, connect.NewError(connect.CodeInternal, errors.New("读取模型配置失败"))
+		}
+		if existing != nil && existing.EncryptedApiKey != "" {
+			before, e1 := url.Parse(strings.TrimSpace(existing.Profile.BaseUrl))
+			after, e2 := url.Parse(strings.TrimSpace(prof.BaseUrl))
+			if e1 != nil || e2 != nil || before.Scheme != after.Scheme || !strings.EqualFold(before.Host, after.Host) {
+				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("更换模型服务地址时请提供新地址对应的密钥"))
+			}
+		}
+	}
 	var encKey *string
 	if req.Msg.ApiKey != nil {
 		rawKey := *req.Msg.ApiKey

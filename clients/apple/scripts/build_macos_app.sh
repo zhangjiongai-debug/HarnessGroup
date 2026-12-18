@@ -70,6 +70,9 @@ else
 fi
 
 chmod +x "$APP_BUNDLE/Contents/MacOS/HarnessGroup"
+mkdir -p "$BUILD_DIR/AppIcon.iconset"
+xcrun swift "$APP_ROOT/scripts/AppIcon.swift" "$APP_ROOT/Resources/HarnessGroup.png" "$BUILD_DIR/AppIcon.iconset"
+iconutil -c icns "$BUILD_DIR/AppIcon.iconset" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 cp "$APP_ROOT/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${APP_BUILD}" "$APP_BUNDLE/Contents/Info.plist"

@@ -1,0 +1,286 @@
+import SwiftUI
+
+struct ModelButtonBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+private extension ModelProfileDTO {
+    var pickerTitle: String { model.isEmpty ? name : model }
+    var showsReasoning: Bool { kind == .openAIResponses }
+}
+
+struct ComposerModelButton: View {
+    @EnvironmentObject private var store: EndpointStore
+    @Binding var isPresented: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        let profile = store.modelProfiles.first { $0.id == store.selectedModelProfileID }
+        Button {
+            withAnimation(.easeOut(duration: 0.12)) { isPresented.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Text(profile?.pickerTitle ?? "选择模型").truncationMode(.middle)
+                if let profile, profile.showsReasoning {
+                    Text(profile.reasoningLevel.title).foregroundStyle(.secondary).fixedSize()
+                }
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            .font(.callout).lineLimit(1)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Color.primary.opacity(hovering || isPresented ? 0.08 : 0), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .anchorPreference(key: ModelButtonBounds.self, value: .bounds) { $0 }
+        .onHover { hovering = $0 }
+        .disabled(!store.isConnected || store.updatingReasoning)
+        .accessibilityIdentifier("composer-model-button")
+        .help(store.updatingReasoning ? "正在保存推理强度…" : "选择模型与推理强度")
+    }
+}
+
+private struct PickerCard: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        content
+            .background(
+                shape.fill(Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255))
+                    .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+            )
+            .overlay(shape.strokeBorder(.white.opacity(0.12)).allowsHitTesting(false))
+    }
+}
+
+private struct PickerRow: ButtonStyle {
+    var selected = false
+    var highlighted = false
+    var height: CGFloat = 36
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 10)
+            .frame(height: height)
+            .background(
+                .white.opacity(selected ? 0.11 : (hovering || highlighted ? 0.08 : 0)),
+                in: RoundedRectangle(cornerRadius: 8)
+            )
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .padding(.horizontal, 6)
+    }
+}
+
+struct ComposerModelPicker: View {
+    @EnvironmentObject private var store: EndpointStore
+    let availableWidth: CGFloat
+    let close: () -> Void
+    @State private var activeID: String?
+    @State private var overFlyout = false
+    @State private var overModelID: String?
+    @State private var keyboardLevel: ReasoningLevel?
+    @FocusState private var focused: Bool
+
+    private let secondary = Color(white: 0.56)
+    private let rowHeight: CGFloat = 38
+    private let levelHeight: CGFloat = 36
+    private let headerHeight: CGFloat = 34
+    private let footerHeight: CGFloat = 53
+    private let flyoutWidth: CGFloat = 172
+    private let gap: CGFloat = 6
+
+    private var listWidthLimit: CGFloat {
+        max(200, min(320, availableWidth - flyoutWidth - gap - 12))
+    }
+
+    private var activeProfile: ModelProfileDTO? {
+        store.modelProfiles.first { $0.id == activeID }
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 0) {
+                header("模型")
+                if store.modelProfiles.isEmpty {
+                    Text("还没有模型，请先在设置里添加")
+                        .foregroundStyle(secondary).padding(.horizontal, 16).padding(.vertical, 10)
+                } else if store.modelProfiles.count > 8 {
+                    ScrollView { modelRows }.frame(height: rowHeight * 8)
+                } else {
+                    modelRows
+                }
+                Rectangle().fill(.white.opacity(0.09)).frame(height: 1).padding(.vertical, 5)
+                ModelSettingsButton(beforeOpen: close) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "gearshape").foregroundStyle(secondary).frame(width: 20)
+                        Text("模型设置…")
+                        Spacer(minLength: 16)
+                    }
+                }
+                .buttonStyle(PickerRow())
+                .padding(.bottom, 6)
+            }
+            .frame(minWidth: 200, maxWidth: listWidthLimit, alignment: .leading)
+            .fixedSize()
+            .modifier(PickerCard())
+            .overlayPreferenceValue(ModelButtonBounds.self) { bounds in
+                if let bounds, let profile = activeProfile, profile.showsReasoning {
+                    GeometryReader { proxy in
+                        let row = proxy[bounds]
+                        if row.midY > headerHeight && row.midY < proxy.size.height - footerHeight {
+                            reasoningCard(for: profile)
+                                .offset(
+                                    x: -(flyoutWidth + gap),
+                                    y: min(max(0, row.minY - 6), proxy.size.height - reasoningHeight))
+                        }
+                    }
+                }
+            }
+            .font(.callout).foregroundStyle(.white).environment(\.colorScheme, .dark)
+            .focusable().focusEffectDisabled().focused($focused)
+            .onAppear {
+                focused = true
+                proxy.scrollTo(store.selectedModelProfileID)
+            }
+            .onExitCommand(perform: close)
+            .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return]) { press in
+                guard press.modifiers.intersection([.command, .control, .option]).isEmpty else { return .ignored }
+                return navigate(press.key, proxy: proxy)
+            }
+            // Leave time to cross from a model into the adjacent card.
+            .task(id: overModelID != nil || overFlyout) {
+                guard activeID != nil, overModelID == nil, !overFlyout else { return }
+                try? await Task.sleep(for: .milliseconds(250))
+                if !Task.isCancelled, keyboardLevel == nil { activeID = nil }
+            }
+        }
+    }
+
+    private func header(_ title: String, hint: String? = nil) -> some View {
+        HStack {
+            Text(title)
+            Spacer(minLength: 8)
+            if let hint { Image(systemName: "info.circle").help(hint) }
+        }
+        .font(.subheadline).foregroundStyle(secondary)
+        .padding(.horizontal, 16).frame(height: headerHeight).offset(y: 3)
+    }
+
+    private func checkmark(_ selected: Bool) -> some View {
+        Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold))
+            .frame(width: 14).opacity(selected ? 1 : 0)
+    }
+
+    private func title(for profile: ModelProfileDTO) -> String {
+        let ambiguous = store.modelProfiles.contains { $0.id != profile.id && $0.pickerTitle == profile.pickerTitle }
+        return ambiguous ? "\(profile.pickerTitle) · \(profile.name)" : profile.pickerTitle
+    }
+
+    private var modelRows: some View {
+        VStack(spacing: 0) {
+            ForEach(store.modelProfiles) { profile in
+                let selected = store.selectedModelProfileID == profile.id
+                let active = activeID == profile.id
+                Button {
+                    choose(profile)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(title(for: profile)).lineLimit(1).truncationMode(.middle)
+                        if profile.showsReasoning {
+                            Text(profile.reasoningLevel.title).foregroundStyle(secondary).fixedSize()
+                        }
+                        if !profile.hasApiKey {
+                            Text("未设密钥").foregroundStyle(secondary).fixedSize()
+                        }
+                        Spacer(minLength: 8)
+                        if profile.showsReasoning {
+                            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(secondary).padding(.trailing, 4)
+                        }
+                        checkmark(selected)
+                    }
+                }
+                .buttonStyle(PickerRow(highlighted: active, height: rowHeight))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .help("\(profile.name) · \(profile.model) · \(profile.kind.displayName)")
+                .anchorPreference(key: ModelButtonBounds.self, value: .bounds) { active ? $0 : nil }
+                .onHover { inside in
+                    if inside {
+                        keyboardLevel = nil
+                        activeID = profile.id
+                        overModelID = profile.id
+                    } else if overModelID == profile.id {
+                        overModelID = nil
+                    }
+                }
+            }
+        }
+    }
+
+    private var reasoningHeight: CGFloat { headerHeight + CGFloat(ReasoningLevel.allCases.count) * levelHeight + 6 }
+
+    private func reasoningCard(for profile: ModelProfileDTO) -> some View {
+        VStack(spacing: 0) {
+            header("推理强度", hint: "选择默认时，使用模型自身的推理强度。")
+            ForEach(ReasoningLevel.allCases) { level in
+                let selected = level == profile.reasoningLevel
+                Button {
+                    choose(profile, level: level)
+                } label: {
+                    HStack {
+                        Text(level.title)
+                        Spacer()
+                        checkmark(selected)
+                    }
+                }
+                .buttonStyle(PickerRow(selected: selected, highlighted: keyboardLevel == level, height: levelHeight))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.bottom, 6).frame(width: flyoutWidth)
+        .modifier(PickerCard())
+        .padding(.trailing, gap).contentShape(Rectangle())
+        .onHover { inside in
+            overFlyout = inside
+            if inside { keyboardLevel = nil }
+        }
+    }
+
+    private func choose(_ profile: ModelProfileDTO, level: ReasoningLevel? = nil) {
+        if let level {
+            store.selectReasoningLevel(level, for: profile.id)
+        } else {
+            store.selectedModelProfileID = profile.id
+        }
+        close()
+    }
+
+    private func navigate(_ key: KeyEquivalent, proxy: ScrollViewProxy) -> KeyPress.Result {
+        let profiles = store.modelProfiles
+        guard
+            let profile = activeProfile ?? profiles.first(where: { $0.id == store.selectedModelProfileID })
+                ?? profiles.first
+        else { return .ignored }
+        activeID = profile.id
+        switch key {
+        case .return: choose(profile, level: keyboardLevel)
+        case .leftArrow, .rightArrow:
+            if profile.showsReasoning { keyboardLevel = keyboardLevel == nil ? profile.reasoningLevel : nil }
+        default:
+            let step = key == .upArrow ? -1 : 1
+            if let keyboardLevel, let index = ReasoningLevel.allCases.firstIndex(of: keyboardLevel) {
+                let levels = ReasoningLevel.allCases
+                self.keyboardLevel = levels[(index + step + levels.count) % levels.count]
+            } else if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+                let next = profiles[(index + step + profiles.count) % profiles.count]
+                activeID = next.id
+                proxy.scrollTo(next.id)
+            }
+        }
+        return .handled
+    }
+}

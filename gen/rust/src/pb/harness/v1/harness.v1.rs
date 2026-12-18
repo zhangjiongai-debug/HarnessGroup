@@ -1332,6 +1332,44 @@ pub struct ListModelProfilesResponse {
     #[prost(message, repeated, tag="1")]
     pub profiles: ::prost::alloc::vec::Vec<ModelProfile>,
 }
+/// A preview never loads a stored credential and is not persisted.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProviderPreview {
+    #[prost(enumeration="ProviderKind", tag="1")]
+    pub kind: i32,
+    #[prost(string, tag="2")]
+    pub base_url: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub api_key: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProviderModelsRequest {
+    #[prost(oneof="list_provider_models_request::Source", tags="1, 2")]
+    pub source: ::core::option::Option<list_provider_models_request::Source>,
+}
+/// Nested message and enum types in `ListProviderModelsRequest`.
+pub mod list_provider_models_request {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Source {
+        /// The endpoint and credentials are loaded together from the saved profile.
+        #[prost(string, tag="1")]
+        ProfileId(::prost::alloc::string::String),
+        #[prost(message, tag="2")]
+        Preview(super::ProviderPreview),
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProviderModel {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub display_name: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProviderModelsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub models: ::prost::alloc::vec::Vec<ProviderModel>,
+}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DeleteModelProfileRequest {
     #[prost(string, tag="1")]

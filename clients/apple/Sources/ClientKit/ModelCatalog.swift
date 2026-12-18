@@ -1,0 +1,87 @@
+import CryptoKit
+import Foundation
+
+struct CatalogModel: Codable, Identifiable, Equatable, Sendable {
+    let id: String
+    let displayName: String?
+
+    var label: String {
+        guard let displayName, displayName != id, !displayName.isEmpty else { return id }
+        return "\(displayName)（\(id)）"
+    }
+}
+
+enum ReasoningLevel: String, CaseIterable, Identifiable {
+    case automatic = "REASONING_EFFORT_UNSPECIFIED"
+    case minimal = "REASONING_EFFORT_MINIMAL"
+    case low = "REASONING_EFFORT_LOW"
+    case medium = "REASONING_EFFORT_MEDIUM"
+    case high = "REASONING_EFFORT_HIGH"
+
+    var id: String { rawValue }
+    var value: String? { self == .automatic ? nil : rawValue }
+    var title: String {
+        switch self {
+        case .automatic: "默认"
+        case .minimal: "最低"
+        case .low: "低"
+        case .medium: "中"
+        case .high: "高"
+        }
+    }
+}
+
+extension ModelProfileDTO {
+    var reasoningLevel: ReasoningLevel {
+        get { reasoningEffort.flatMap(ReasoningLevel.init(rawValue:)) ?? .automatic }
+        set { reasoningEffort = newValue.value }
+    }
+}
+
+enum ModelCatalog {
+    // The control plane resolves saved connections. A draft never combines an
+    // edited URL with credentials from a saved profile.
+    enum Source: Encodable, Sendable {
+        case saved(id: String)
+        case preview(kind: ProviderKindDTO, baseUrl: String, apiKey: String)
+
+        private enum CodingKeys: String, CodingKey { case profileId, preview }
+        private enum PreviewKeys: String, CodingKey { case kind, baseUrl, apiKey }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            switch self {
+            case .saved(let id):
+                try container.encode(id, forKey: .profileId)
+            case .preview(let kind, let baseUrl, let apiKey):
+                var preview = container.nestedContainer(keyedBy: PreviewKeys.self, forKey: .preview)
+                try preview.encode(kind, forKey: .kind)
+                try preview.encode(baseUrl, forKey: .baseUrl)
+                if !apiKey.isEmpty { try preview.encode(apiKey, forKey: .apiKey) }
+            }
+        }
+    }
+
+    // Only model identifiers and display names are cached, never credentials or request headers.
+    static func cacheKey(endpointID: String, profile: ModelProfileDTO) -> String {
+        let identity = [endpointID, profile.id, profile.kind.rawValue, profile.baseUrl].joined(separator: "\u{0}")
+        return "catalog." + Data(SHA256.hash(data: Data(identity.utf8))).base64EncodedString()
+    }
+
+    static func cached(endpointID: String, profile: ModelProfileDTO) -> [CatalogModel] {
+        guard !profile.id.isEmpty,
+            let data = UserDefaults.standard.data(forKey: cacheKey(endpointID: endpointID, profile: profile))
+        else { return [] }
+        return (try? JSONDecoder().decode([CatalogModel].self, from: data)) ?? []
+    }
+
+    static func cache(_ models: [CatalogModel], endpointID: String, profile: ModelProfileDTO) {
+        guard !profile.id.isEmpty else { return }
+        let key = cacheKey(endpointID: endpointID, profile: profile)
+        if models.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else if let data = try? JSONEncoder().encode(models) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+}

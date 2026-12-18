@@ -168,6 +168,30 @@ message ListModelProfilesResponse {
   repeated ModelProfile profiles = 1;
 }
 
+// A preview never loads a stored credential and is not persisted.
+message ProviderPreview {
+  ProviderKind kind = 1;
+  string base_url = 2;
+  string api_key = 3;
+}
+
+message ListProviderModelsRequest {
+  oneof source {
+    // The endpoint and credentials are loaded together from the saved profile.
+    string profile_id = 1;
+    ProviderPreview preview = 2;
+  }
+}
+
+message ProviderModel {
+  string id = 1;
+  string display_name = 2;
+}
+
+message ListProviderModelsResponse {
+  repeated ProviderModel models = 1;
+}
+
 message DeleteModelProfileRequest {
   string profile_id = 1;
 }
@@ -265,6 +289,7 @@ service CatalogService {
 
   rpc UpsertModelProfile(UpsertModelProfileRequest) returns (UpsertModelProfileResponse);
   rpc ListModelProfiles(ListModelProfilesRequest) returns (ListModelProfilesResponse);
+  rpc ListProviderModels(ListProviderModelsRequest) returns (ListProviderModelsResponse);
   rpc DeleteModelProfile(DeleteModelProfileRequest) returns (DeleteModelProfileResponse);
 
   rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
