@@ -1,0 +1,554 @@
+package rpc
+
+import (
+	"context"
+	"errors"
+	"sort"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/bus"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/crypto"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
+	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
+)
+
+type ExecutionService struct {
+	store     store.Store
+	vault     *crypto.Vault
+	bus       *bus.EventBus
+	hub       *scheduler.Hub
+	publicURL string
+}
+
+func NewExecutionService(
+	st store.Store,
+	vault *crypto.Vault,
+	eb *bus.EventBus,
+	hub *scheduler.Hub,
+	publicURL string,
+) *ExecutionService {
+	return &ExecutionService{
+		store:     st,
+		vault:     vault,
+		bus:       eb,
+		hub:       hub,
+		publicURL: publicURL,
+	}
+}
+
+func (s *ExecutionService) SubmitTurn(
+	ctx context.Context,
+	req *connect.Request[v1.SubmitTurnRequest],
+) (*connect.Response[v1.SubmitTurnResponse], error) {
+	now := time.Now().UnixMilli()
+	runID := uuid.NewString()
+
+	var (
+		bundle       *v1.TaskDispatchBundle
+		warmWorkerID string
+		projectID    string
+		sessionID    string
+	)
+
+	if req.Msg.InlineDispatch != nil {
+		bundle = req.Msg.InlineDispatch
+		bundle.RunId = runID
+		if bundle.ProjectId == "" {
+			bundle.ProjectId = "default"
+		}
+		if bundle.SessionId == "" {
+			sess, err := s.store.CreateSession(ctx, bundle.ProjectId, "API 会话")
+			if err != nil {
+				return nil, connect.NewError(connect.CodeInternal, err)
+			}
+			bundle.SessionId = sess.Summary.Id
+		}
+		projectID = bundle.ProjectId
+		sessionID = bundle.SessionId
+	} else {
+		if req.Msg.UserInput == nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_input is required"))
+		}
+		projectID = req.Msg.ProjectId
+		if projectID == "" {
+			projectID = "default"
+		}
+		sessionID = req.Msg.SessionId
+		var sessDetail *v1.SessionDetail
+		if sessionID == "" {
+			created, err := s.store.CreateSession(ctx, projectID, "新会话")
+			if err != nil {
+				return nil, connect.NewError(connect.CodeInternal, err)
+			}
+			sessDetail = created
+			sessionID = created.Summary.Id
+		} else {
+			loaded, err := s.store.GetSession(ctx, sessionID)
+			if errors.Is(err, store.ErrNotFound) {
+				return nil, connect.NewError(connect.CodeNotFound, err)
+			}
+			if err != nil {
+				return nil, connect.NewError(connect.CodeInternal, err)
+			}
+			sessDetail = loaded
+			if sessDetail.Summary != nil && sessDetail.Summary.ProjectId != "" {
+				projectID = sessDetail.Summary.ProjectId
+			}
+		}
+
+		userMsg := req.Msg.UserInput
+		if userMsg.Id == "" {
+			userMsg.Id = uuid.NewString()
+		}
+		if userMsg.Role == "" {
+			userMsg.Role = "user"
+		}
+		if userMsg.CreatedAtUnixMs == 0 {
+			userMsg.CreatedAtUnixMs = now
+		}
+
+		// Load project config, memories, skills, MCP servers, and decrypted LLM keys in memory.
+		storedProj, err := s.store.GetProject(ctx, projectID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+
+		ws, err := s.resolveWorkspace(req.Msg, storedProj, sessDetail)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+
+		routing, err := s.resolveModelRouting(ctx, req.Msg, storedProj)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+
+		memories, _ := s.store.ListMemories(ctx, projectID)
+		skills, _ := s.resolveSkills(ctx, projectID, req.Msg, storedProj)
+		mcps, _ := s.resolveMcpServers(ctx, req.Msg, storedProj)
+		policy := resolvePolicy(req.Msg.PolicyOverride, storedProj)
+
+		warmWorkerID, _ = s.store.GetSessionWarmWorker(ctx, sessionID, now)
+
+		bundle = &v1.TaskDispatchBundle{
+			TenantId:              "default",
+			ProjectId:             projectID,
+			SessionId:             sessionID,
+			RunId:                 runID,
+			Target:                req.Msg.Target,
+			Workspace:             ws,
+			HistoryMessages:       sessDetail.Messages,
+			Todos:                 sessDetail.Todos,
+			UserInput:             userMsg,
+			Memories:              memories,
+			Skills:                skills,
+			McpServers:            mcps,
+			Models:                routing,
+			Policy:                policy,
+			ArtifactUploadBaseUrl: strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts",
+		}
+
+		_, _ = s.store.AppendSessionUserMessage(ctx, sessionID, runID, userMsg)
+	}
+
+	runRec := &v1.RunRecord{
+		RunId:           runID,
+		SessionId:       sessionID,
+		ProjectId:       projectID,
+		Status:          v1.RunStatus_RUN_STATUS_QUEUED,
+		StartedAtUnixMs: now,
+	}
+	if err := s.store.CreateRun(ctx, runRec, req.Msg.WebhookUrl); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	workerID, queued := s.hub.Dispatch(bundle, warmWorkerID)
+	initialStatus := v1.RunStatus_RUN_STATUS_QUEUED
+	if !queued {
+		initialStatus = v1.RunStatus_RUN_STATUS_MATERIALIZING
+		_ = s.store.UpdateRunStatus(ctx, runID, initialStatus, workerID, "", 0)
+	}
+
+	return connect.NewResponse(&v1.SubmitTurnResponse{
+		RunId:      runID,
+		SessionId:  sessionID,
+		Status:     initialStatus,
+		ApiVersion: APIVersion,
+	}), nil
+}
+
+// SubscribeRunEvents implements cursor-based (after_seq) lossless catch-up + live real-time streaming.
+func (s *ExecutionService) SubscribeRunEvents(
+	ctx context.Context,
+	req *connect.Request[v1.SubscribeRunEventsRequest],
+	stream *connect.ServerStream[v1.RunEvent],
+) error {
+	runID := strings.TrimSpace(req.Msg.RunId)
+	if runID == "" {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("run_id is required"))
+	}
+
+	// 1. Atomically subscribe to live bus and capture un-flushed in-memory events > after_seq.
+	lastSeq := req.Msg.AfterSeq
+	liveCh, memSnapshot, unsub := s.bus.Subscribe(runID, lastSeq)
+	defer unsub()
+
+	// 2. Replay durable historical events with seq > after_seq, merged with memSnapshot in seq order.
+	history, err := s.store.ListRunEventsAfter(ctx, runID, lastSeq)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+	merged := mergeEventsBySeq(history, memSnapshot)
+	for _, ev := range merged {
+		if ev.Seq <= lastSeq {
+			continue
+		}
+		if err := stream.Send(ev); err != nil {
+			return err
+		}
+		lastSeq = ev.Seq
+		if bus.IsTerminalEvent(ev) {
+			return nil
+		}
+	}
+
+	// Check if the run already reached a terminal state before our subscription.
+	rec, err := s.store.GetRun(ctx, runID)
+	if errors.Is(err, store.ErrNotFound) {
+		return connect.NewError(connect.CodeNotFound, err)
+	}
+	if err == nil {
+		switch rec.Status {
+		case v1.RunStatus_RUN_STATUS_COMPLETED,
+			v1.RunStatus_RUN_STATUS_FAILED,
+			v1.RunStatus_RUN_STATUS_CANCELLED,
+			v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST:
+			// Drain any final events still buffered in liveCh before closing.
+			for {
+				select {
+				case ev := <-liveCh:
+					if ev.Seq > lastSeq {
+						_ = stream.Send(ev)
+						lastSeq = ev.Seq
+					}
+				default:
+					return nil
+				}
+			}
+		}
+	}
+
+	// 3. Forward live events with monotonic seq deduplication.
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case ev := <-liveCh:
+			if ev == nil || ev.Seq <= lastSeq {
+				continue
+			}
+			if err := stream.Send(ev); err != nil {
+				return err
+			}
+			lastSeq = ev.Seq
+			if bus.IsTerminalEvent(ev) {
+				return nil
+			}
+		}
+	}
+}
+
+func (s *ExecutionService) ResolveInterrupt(
+	ctx context.Context,
+	req *connect.Request[v1.ResolveInterruptRequest],
+) (*connect.Response[v1.ResolveInterruptResponse], error) {
+	res := req.Msg.Resolution
+	if res == nil || res.InterruptId == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("resolution with interrupt_id is required"))
+	}
+	saved, err := s.store.DeletePendingInterrupt(ctx, res.InterruptId)
+	if err == nil && res.RunId == "" {
+		res.RunId = saved.RunId
+	}
+	if err := s.hub.SendInterruptResolution(res); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewResponse(&v1.ResolveInterruptResponse{Ok: true}), nil
+}
+
+func (s *ExecutionService) CancelRun(
+	ctx context.Context,
+	req *connect.Request[v1.CancelRunRequest],
+) (*connect.Response[v1.CancelRunResponse], error) {
+	if req.Msg.RunId == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("run_id is required"))
+	}
+	cancelledQueued, err := s.hub.CancelRun(req.Msg.RunId)
+	if cancelledQueued {
+		now := time.Now().UnixMilli()
+		_ = s.store.UpdateRunStatus(ctx, req.Msg.RunId, v1.RunStatus_RUN_STATUS_CANCELLED, "", "cancelled while queued", now)
+		rec, _ := s.store.GetRun(ctx, req.Msg.RunId)
+		sessID := ""
+		var nextSeq uint64 = 1
+		if rec != nil {
+			sessID = rec.SessionId
+			nextSeq = rec.LatestSeq + 1
+		}
+		ev := &v1.RunEvent{
+			RunId:           req.Msg.RunId,
+			SessionId:       sessID,
+			Seq:             nextSeq,
+			TimestampUnixMs: now,
+			Payload: &v1.RunEvent_StatusChanged{
+				StatusChanged: &v1.RunStatusChanged{
+					Status: v1.RunStatus_RUN_STATUS_CANCELLED,
+					Detail: "cancelled while queued",
+				},
+			},
+		}
+		_ = s.store.AppendRunEvents(ctx, []*v1.RunEvent{ev})
+		s.bus.Publish(ev)
+		return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
+}
+
+func (s *ExecutionService) GetRun(
+	ctx context.Context,
+	req *connect.Request[v1.GetRunRequest],
+) (*connect.Response[v1.GetRunResponse], error) {
+	rec, err := s.store.GetRun(ctx, req.Msg.RunId)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.GetRunResponse{Run: rec}), nil
+}
+
+func (s *ExecutionService) ListRuns(
+	ctx context.Context,
+	req *connect.Request[v1.ListRunsRequest],
+) (*connect.Response[v1.ListRunsResponse], error) {
+	list, err := s.store.ListRuns(ctx, req.Msg.SessionId, req.Msg.Limit)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.ListRunsResponse{Runs: list}), nil
+}
+
+func (s *ExecutionService) resolveWorkspace(
+	req *v1.SubmitTurnRequest,
+	proj *store.StoredProject,
+	sess *v1.SessionDetail,
+) (*v1.WorkspaceSource, error) {
+	if req.WorkspaceOverride != nil && req.WorkspaceOverride.Kind != nil {
+		return req.WorkspaceOverride, nil
+	}
+	if proj != nil && proj.Project != nil {
+		p := proj.Project
+		if strings.TrimSpace(p.DefaultRepoUrl) != "" {
+			gitSecret, err := s.vault.Decrypt(proj.EncryptedGitSecret)
+			if err != nil {
+				return nil, err
+			}
+			ref := p.DefaultBranch
+			if ref == "" {
+				ref = "HEAD"
+			}
+			return &v1.WorkspaceSource{
+				Kind: &v1.WorkspaceSource_Git{
+					Git: &v1.GitWorkspace{
+						RepoUrl:       p.DefaultRepoUrl,
+						Ref:           ref,
+						GitUsername:   p.GitUsername,
+						GitSecret:     gitSecret,
+						BaseDiffPatch: sess.LatestDiffPatch,
+					},
+				},
+			}, nil
+		}
+	}
+	return &v1.WorkspaceSource{
+		Kind: &v1.WorkspaceSource_EmptyScratch{EmptyScratch: true},
+	}, nil
+}
+
+func (s *ExecutionService) resolveModelRouting(
+	ctx context.Context,
+	req *v1.SubmitTurnRequest,
+	proj *store.StoredProject,
+) (*v1.ModelRouting, error) {
+	mainID := strings.TrimSpace(req.MainModelProfileId)
+	if mainID == "" && proj != nil && proj.Project != nil {
+		mainID = strings.TrimSpace(proj.Project.DefaultModelProfileId)
+	}
+	mainEp, err := s.loadDecryptedModelEndpoint(ctx, mainID, true)
+	if err != nil {
+		return nil, err
+	}
+	routing := &v1.ModelRouting{Main: mainEp}
+	if req.EvaluatorModelProfileId != "" {
+		if ep, e := s.loadDecryptedModelEndpoint(ctx, req.EvaluatorModelProfileId, false); e == nil {
+			routing.Evaluator = ep
+		}
+	}
+	if req.LightweightModelProfileId != "" {
+		if ep, e := s.loadDecryptedModelEndpoint(ctx, req.LightweightModelProfileId, false); e == nil {
+			routing.Lightweight = ep
+		}
+	}
+	return routing, nil
+}
+
+func (s *ExecutionService) loadDecryptedModelEndpoint(ctx context.Context, profileID string, fallbackDefault bool) (*v1.ModelEndpoint, error) {
+	var (
+		stored *store.StoredModelProfile
+		err    error
+	)
+	if profileID != "" {
+		stored, err = s.store.GetModelProfile(ctx, profileID)
+	}
+	if (stored == nil || errors.Is(err, store.ErrNotFound)) && fallbackDefault {
+		stored, err = s.store.GetDefaultModelProfile(ctx)
+	}
+	if err != nil {
+		return nil, errors.New("no model profile configured")
+	}
+	apiKey, err := s.vault.Decrypt(stored.EncryptedApiKey)
+	if err != nil {
+		return nil, err
+	}
+	p := stored.Profile
+	return &v1.ModelEndpoint{
+		ProfileId:              p.Id,
+		Name:                   p.Name,
+		Kind:                   p.Kind,
+		BaseUrl:                p.BaseUrl,
+		ApiKey:                 apiKey,
+		Model:                  p.Model,
+		MaxTokens:              p.MaxTokens,
+		Temperature:            p.Temperature,
+		Stream:                 p.Stream,
+		UseMaxCompletionTokens: p.UseMaxCompletionTokens,
+		ExtraHeaders:           p.ExtraHeaders,
+		ReasoningEffort:        p.ReasoningEffort,
+	}, nil
+}
+
+func (s *ExecutionService) resolveSkills(
+	ctx context.Context,
+	projectID string,
+	req *v1.SubmitTurnRequest,
+	proj *store.StoredProject,
+) ([]*v1.SkillBundle, error) {
+	all, err := s.store.ListSkills(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	var filter map[string]struct{}
+	if req.UseSkillIdsOverride {
+		filter = toSet(req.SkillIdsOverride)
+	} else if proj != nil && proj.Project != nil && len(proj.Project.DefaultSkillIds) > 0 {
+		filter = toSet(proj.Project.DefaultSkillIds)
+	}
+	if filter == nil {
+		return all, nil
+	}
+	var out []*v1.SkillBundle
+	for _, sk := range all {
+		if _, ok := filter[sk.Id]; ok {
+			out = append(out, sk)
+		}
+	}
+	return out, nil
+}
+
+func (s *ExecutionService) resolveMcpServers(
+	ctx context.Context,
+	req *v1.SubmitTurnRequest,
+	proj *store.StoredProject,
+) ([]*v1.McpServerSpec, error) {
+	all, err := s.store.ListMcpServers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var filter map[string]struct{}
+	if req.UseMcpIdsOverride {
+		filter = toSet(req.McpIdsOverride)
+	} else if proj != nil && proj.Project != nil && len(proj.Project.DefaultMcpIds) > 0 {
+		filter = toSet(proj.Project.DefaultMcpIds)
+	}
+	if filter == nil {
+		return all, nil
+	}
+	var out []*v1.McpServerSpec
+	for _, m := range all {
+		if _, ok := filter[m.Id]; ok {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+func resolvePolicy(override *v1.ExecutionPolicy, proj *store.StoredProject) *v1.ExecutionPolicy {
+	if override != nil {
+		return override
+	}
+	if proj != nil && proj.Project != nil && proj.Project.DefaultPolicy != nil {
+		return proj.Project.DefaultPolicy
+	}
+	return &v1.ExecutionPolicy{
+		PermissionMode:      v1.PermissionMode_PERMISSION_MODE_ASK,
+		MaxRounds:           40,
+		InterruptTimeoutSec: 1800,
+		MaxArtifactBytes:    512 * 1024 * 1024,
+		CheckpointsEnabled:  true,
+		Sandbox: &v1.SandboxPolicy{
+			Enabled:      true,
+			AllowNetwork: false,
+		},
+	}
+}
+
+func toSet(items []string) map[string]struct{} {
+	m := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		m[item] = struct{}{}
+	}
+	return m
+}
+
+func mergeEventsBySeq(a, b []*v1.RunEvent) []*v1.RunEvent {
+	if len(b) == 0 {
+		return a
+	}
+	if len(a) == 0 {
+		return b
+	}
+	bySeq := make(map[uint64]*v1.RunEvent, len(a)+len(b))
+	for _, ev := range a {
+		if ev != nil {
+			bySeq[ev.Seq] = ev
+		}
+	}
+	for _, ev := range b {
+		if ev != nil {
+			bySeq[ev.Seq] = ev
+		}
+	}
+	out := make([]*v1.RunEvent, 0, len(bySeq))
+	for _, ev := range bySeq {
+		out = append(out, ev)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
+	return out
+}

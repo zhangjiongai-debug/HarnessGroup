@@ -1,0 +1,1404 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	_ "modernc.org/sqlite"
+)
+
+var (
+	ErrNotFound = errors.New("record not found")
+
+	pjsonMarshal   = protojson.MarshalOptions{UseProtoNames: true}
+	pjsonUnmarshal = protojson.UnmarshalOptions{DiscardUnknown: true}
+)
+
+type SQLiteStore struct {
+	db *sql.DB
+}
+
+func OpenSQLite(dbPath string) (*SQLiteStore, error) {
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
+		return nil, fmt.Errorf("create sqlite dir: %w", err)
+	}
+	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)", dbPath)
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	db.SetMaxOpenConns(1) // Serializes writers cleanly under WAL without SQLITE_BUSY
+
+	s := &SQLiteStore{db: db}
+	if err := s.migrate(context.Background()); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if err := s.seedDefaults(context.Background()); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *SQLiteStore) Close() error {
+	return s.db.Close()
+}
+
+func (s *SQLiteStore) migrate(ctx context.Context) error {
+	schema := `
+CREATE TABLE IF NOT EXISTS projects (
+	id TEXT PRIMARY KEY,
+	proto_json TEXT NOT NULL,
+	encrypted_git_secret TEXT NOT NULL DEFAULT '',
+	updated_at_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+	id TEXT PRIMARY KEY,
+	project_id TEXT NOT NULL,
+	detail_json TEXT NOT NULL,
+	warm_worker_id TEXT NOT NULL DEFAULT '',
+	warm_expires_at_ms INTEGER NOT NULL DEFAULT 0,
+	updated_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions(project_id, updated_at_ms DESC);
+
+CREATE TABLE IF NOT EXISTS model_profiles (
+	id TEXT PRIMARY KEY,
+	proto_json TEXT NOT NULL,
+	encrypted_api_key TEXT NOT NULL DEFAULT '',
+	is_default INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS memories (
+	project_id TEXT NOT NULL,
+	slug TEXT NOT NULL,
+	version INTEGER NOT NULL,
+	proto_json TEXT NOT NULL,
+	updated_at_ms INTEGER NOT NULL,
+	PRIMARY KEY (project_id, slug)
+);
+
+CREATE TABLE IF NOT EXISTS skills (
+	id TEXT PRIMARY KEY,
+	project_id TEXT NOT NULL DEFAULT '',
+	scope TEXT NOT NULL DEFAULT 'global',
+	proto_blob BLOB NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mcp_servers (
+	id TEXT PRIMARY KEY,
+	proto_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS runs (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL,
+	project_id TEXT NOT NULL,
+	worker_id TEXT NOT NULL DEFAULT '',
+	status INTEGER NOT NULL,
+	error_message TEXT NOT NULL DEFAULT '',
+	started_at_ms INTEGER NOT NULL,
+	finished_at_ms INTEGER NOT NULL DEFAULT 0,
+	latest_seq INTEGER NOT NULL DEFAULT 0,
+	webhook_url TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_runs_session ON runs(session_id, started_at_ms DESC);
+
+CREATE TABLE IF NOT EXISTS run_events (
+	run_id TEXT NOT NULL,
+	seq INTEGER NOT NULL,
+	proto_blob BLOB NOT NULL,
+	created_at_ms INTEGER NOT NULL,
+	PRIMARY KEY (run_id, seq)
+);
+
+CREATE TABLE IF NOT EXISTS pending_interrupts (
+	interrupt_id TEXT PRIMARY KEY,
+	run_id TEXT NOT NULL,
+	session_id TEXT NOT NULL,
+	proto_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_interrupts_session ON pending_interrupts(session_id);
+
+CREATE TABLE IF NOT EXISTS artifacts (
+	id TEXT PRIMARY KEY,
+	run_id TEXT NOT NULL,
+	proto_json TEXT NOT NULL,
+	storage_path TEXT NOT NULL,
+	expires_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_artifacts_expires ON artifacts(expires_at_ms);
+
+CREATE TABLE IF NOT EXISTS ssh_hosts (
+	id TEXT PRIMARY KEY,
+	proto_json TEXT NOT NULL,
+	encrypted_private_key TEXT NOT NULL DEFAULT '',
+	encrypted_password TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS k8s_clusters (
+	id TEXT PRIMARY KEY,
+	proto_json TEXT NOT NULL,
+	encrypted_kubeconfig TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS env_templates (
+	id TEXT PRIMARY KEY,
+	cluster_id TEXT NOT NULL DEFAULT '',
+	proto_json TEXT NOT NULL
+);
+`
+	_, err := s.db.ExecContext(ctx, schema)
+	return err
+}
+
+func (s *SQLiteStore) seedDefaults(ctx context.Context) error {
+	now := time.Now().UnixMilli()
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM projects`).Scan(&count); err != nil {
+		return err
+	}
+	if count == 0 {
+		defProj := &v1.Project{
+			Id:        "default",
+			TenantId:  "default",
+			Name:      "默认项目",
+			CreatedAtUnixMs: now,
+			UpdatedAtUnixMs: now,
+			DefaultPolicy: &v1.ExecutionPolicy{
+				PermissionMode:      v1.PermissionMode_PERMISSION_MODE_ASK,
+				MaxRounds:           40,
+				InterruptTimeoutSec: 1800,
+				MaxArtifactBytes:    512 * 1024 * 1024,
+				CheckpointsEnabled:  true,
+				Sandbox: &v1.SandboxPolicy{
+					Enabled:      true,
+					AllowNetwork: false,
+				},
+			},
+		}
+		empty := ""
+		if _, err := s.UpsertProject(ctx, defProj, &empty); err != nil {
+			return err
+		}
+	}
+
+	var profCount int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM model_profiles`).Scan(&profCount); err != nil {
+		return err
+	}
+	if profCount == 0 {
+		presets := []*v1.ModelProfile{
+			{
+				Id:        "deepseek-chat",
+				Name:      "DeepSeek Chat",
+				Kind:      v1.ProviderKind_PROVIDER_KIND_OPENAI_COMPATIBLE,
+				BaseUrl:   "https://api.deepseek.com/v1",
+				Model:     "deepseek-chat",
+				Stream:    true,
+				IsDefault: true,
+			},
+			{
+				Id:      "openai-responses",
+				Name:    "OpenAI GPT-4.1 (Responses)",
+				Kind:    v1.ProviderKind_PROVIDER_KIND_OPENAI_RESPONSES,
+				BaseUrl: "https://api.openai.com/v1",
+				Model:   "gpt-4.1",
+				Stream:  true,
+			},
+			{
+				Id:      "claude-sonnet",
+				Name:    "Anthropic Claude Sonnet",
+				Kind:    v1.ProviderKind_PROVIDER_KIND_ANTHROPIC,
+				BaseUrl: "https://api.anthropic.com",
+				Model:   "claude-sonnet-4-5",
+				Stream:  true,
+			},
+		}
+		for _, p := range presets {
+			if _, err := s.UpsertModelProfile(ctx, p, nil); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func marshalJSON(m proto.Message) (string, error) {
+	b, err := pjsonMarshal.Marshal(m)
+	return string(b), err
+}
+
+// --- Projects ---
+
+func (s *SQLiteStore) UpsertProject(ctx context.Context, p *v1.Project, encryptedGitSecret *string) (*v1.Project, error) {
+	now := time.Now().UnixMilli()
+	clone := proto.Clone(p).(*v1.Project)
+	if clone.Id == "" {
+		clone.Id = uuid.NewString()
+	}
+	if clone.TenantId == "" {
+		clone.TenantId = "default"
+	}
+	if clone.CreatedAtUnixMs == 0 {
+		clone.CreatedAtUnixMs = now
+	}
+	clone.UpdatedAtUnixMs = now
+
+	secret := ""
+	if existing, err := s.GetProject(ctx, clone.Id); err == nil {
+		secret = existing.EncryptedGitSecret
+		clone.CreatedAtUnixMs = existing.Project.CreatedAtUnixMs
+	}
+	if encryptedGitSecret != nil {
+		secret = *encryptedGitSecret
+	}
+	clone.HasGitSecret = secret != ""
+
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO projects(id, proto_json, encrypted_git_secret, updated_at_ms)
+		 VALUES(?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_git_secret=excluded.encrypted_git_secret, updated_at_ms=excluded.updated_at_ms`,
+		clone.Id, raw, secret, now,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return clone, nil
+}
+
+func (s *SQLiteStore) GetProject(ctx context.Context, projectID string) (*StoredProject, error) {
+	var raw, secret string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_git_secret FROM projects WHERE id = ?`, projectID).Scan(&raw, &secret)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p v1.Project
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &p); err != nil {
+		return nil, err
+	}
+	p.HasGitSecret = secret != ""
+	return &StoredProject{Project: &p, EncryptedGitSecret: secret}, nil
+}
+
+func (s *SQLiteStore) ListProjects(ctx context.Context) ([]*v1.Project, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json, encrypted_git_secret FROM projects ORDER BY updated_at_ms DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.Project
+	for rows.Next() {
+		var raw, secret string
+		if err := rows.Scan(&raw, &secret); err != nil {
+			return nil, err
+		}
+		var p v1.Project
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &p); err != nil {
+			return nil, err
+		}
+		p.HasGitSecret = secret != ""
+		out = append(out, &p)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) DeleteProject(ctx context.Context, projectID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM projects WHERE id = ?`, projectID)
+	return err
+}
+
+// --- Sessions ---
+
+func (s *SQLiteStore) CreateSession(ctx context.Context, projectID, title string) (*v1.SessionDetail, error) {
+	now := time.Now().UnixMilli()
+	if projectID == "" {
+		projectID = "default"
+	}
+	if strings.TrimSpace(title) == "" {
+		title = "新会话"
+	}
+	detail := &v1.SessionDetail{
+		Summary: &v1.SessionSummary{
+			Id:              uuid.NewString(),
+			ProjectId:       projectID,
+			Title:           title,
+			CreatedAtUnixMs: now,
+			UpdatedAtUnixMs: now,
+		},
+	}
+	raw, err := marshalJSON(detail)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO sessions(id, project_id, detail_json, updated_at_ms) VALUES(?, ?, ?, ?)`,
+		detail.Summary.Id, projectID, raw, now,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return detail, nil
+}
+
+func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (*v1.SessionDetail, error) {
+	var raw, warmWorker string
+	var warmExpires int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT detail_json, warm_worker_id, warm_expires_at_ms FROM sessions WHERE id = ?`,
+		sessionID,
+	).Scan(&raw, &warmWorker, &warmExpires)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var detail v1.SessionDetail
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &detail); err != nil {
+		return nil, err
+	}
+	if detail.Summary != nil {
+		if warmExpires > time.Now().UnixMilli() {
+			detail.Summary.WarmWorkerId = warmWorker
+		} else {
+			detail.Summary.WarmWorkerId = ""
+		}
+	}
+	// Load any active pending interrupts for this session.
+	intRows, err := s.db.QueryContext(ctx, `SELECT proto_json FROM pending_interrupts WHERE session_id = ?`, sessionID)
+	if err == nil {
+		defer intRows.Close()
+		detail.PendingInterrupts = nil
+		for intRows.Next() {
+			var iraw string
+			if err := intRows.Scan(&iraw); err == nil {
+				var ireq v1.InterruptRequest
+				if pjsonUnmarshal.Unmarshal([]byte(iraw), &ireq) == nil {
+					detail.PendingInterrupts = append(detail.PendingInterrupts, &ireq)
+				}
+			}
+		}
+	}
+	return &detail, nil
+}
+
+func (s *SQLiteStore) ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error) {
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if projectID == "" {
+		rows, err = s.db.QueryContext(ctx, `SELECT detail_json, warm_worker_id, warm_expires_at_ms FROM sessions ORDER BY updated_at_ms DESC`)
+	} else {
+		rows, err = s.db.QueryContext(ctx, `SELECT detail_json, warm_worker_id, warm_expires_at_ms FROM sessions WHERE project_id = ? ORDER BY updated_at_ms DESC`, projectID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	now := time.Now().UnixMilli()
+	var out []*v1.SessionSummary
+	for rows.Next() {
+		var raw, warm string
+		var exp int64
+		if err := rows.Scan(&raw, &warm, &exp); err != nil {
+			return nil, err
+		}
+		var d v1.SessionDetail
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &d); err != nil {
+			return nil, err
+		}
+		if d.Summary != nil {
+			d.Summary.MessageCount = int32(len(d.Messages))
+			if exp > now {
+				d.Summary.WarmWorkerId = warm
+			} else {
+				d.Summary.WarmWorkerId = ""
+			}
+			out = append(out, d.Summary)
+		}
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error) {
+	detail, err := s.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UnixMilli()
+	detail.Summary.Title = title
+	detail.Summary.UpdatedAtUnixMs = now
+	raw, err := marshalJSON(detail)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`, raw, now, sessionID)
+	return detail.Summary, err
+}
+
+func (s *SQLiteStore) AppendSessionUserMessage(ctx context.Context, sessionID, activeRunID string, msg *v1.ChatMessage) (*v1.SessionDetail, error) {
+	detail, err := s.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UnixMilli()
+	detail.Summary.ActiveRunId = activeRunID
+	detail.Summary.LastRunStatus = v1.RunStatus_RUN_STATUS_QUEUED
+	detail.Summary.UpdatedAtUnixMs = now
+	if detail.Summary.Title == "新会话" && msg != nil {
+		for _, b := range msg.Blocks {
+			if tb, ok := b.Kind.(*v1.ContentBlock_Text); ok {
+				t := strings.TrimSpace(strings.ReplaceAll(tb.Text, "\n", " "))
+				if t != "" {
+					runes := []rune(t)
+					if len(runes) > 24 {
+						runes = runes[:24]
+					}
+					detail.Summary.Title = string(runes)
+					break
+				}
+			}
+		}
+	}
+	detail.Summary.MessageCount = int32(len(detail.Messages) + 1)
+	raw, err := marshalJSON(detail)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`, raw, now, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return detail, nil
+}
+
+func (s *SQLiteStore) GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error) {
+	var warm string
+	var exp int64
+	err := s.db.QueryRowContext(ctx, `SELECT warm_worker_id, warm_expires_at_ms FROM sessions WHERE id = ?`, sessionID).Scan(&warm, &exp)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if exp > nowMs {
+		return warm, nil
+	}
+	return "", nil
+}
+
+func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionID)
+	return err
+}
+
+// --- Model Profiles ---
+
+func (s *SQLiteStore) UpsertModelProfile(ctx context.Context, p *v1.ModelProfile, encryptedApiKey *string) (*v1.ModelProfile, error) {
+	clone := proto.Clone(p).(*v1.ModelProfile)
+	if clone.Id == "" {
+		clone.Id = uuid.NewString()
+	}
+	encKey := ""
+	if existing, err := s.GetModelProfile(ctx, clone.Id); err == nil {
+		encKey = existing.EncryptedApiKey
+		if encryptedApiKey == nil {
+			clone.MaskedApiKey = existing.Profile.MaskedApiKey
+		}
+	}
+	if encryptedApiKey != nil {
+		encKey = *encryptedApiKey
+	}
+	clone.HasApiKey = encKey != ""
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	if clone.IsDefault {
+		rows, err := tx.QueryContext(ctx, `SELECT id, proto_json FROM model_profiles WHERE is_default = 1 AND id != ?`, clone.Id)
+		if err == nil {
+			type upd struct{ id, raw string }
+			var updates []upd
+			for rows.Next() {
+				var oid, oraw string
+				if rows.Scan(&oid, &oraw) == nil {
+					var op v1.ModelProfile
+					if pjsonUnmarshal.Unmarshal([]byte(oraw), &op) == nil {
+						op.IsDefault = false
+						if nraw, e := marshalJSON(&op); e == nil {
+							updates = append(updates, upd{oid, nraw})
+						}
+					}
+				}
+			}
+			rows.Close()
+			for _, u := range updates {
+				_, _ = tx.ExecContext(ctx, `UPDATE model_profiles SET proto_json = ?, is_default = 0 WHERE id = ?`, u.raw, u.id)
+			}
+		}
+	}
+
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	defInt := 0
+	if clone.IsDefault {
+		defInt = 1
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO model_profiles(id, proto_json, encrypted_api_key, is_default)
+		 VALUES(?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_api_key=excluded.encrypted_api_key, is_default=excluded.is_default`,
+		clone.Id, raw, encKey, defInt,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return clone, nil
+}
+
+func (s *SQLiteStore) GetModelProfile(ctx context.Context, profileID string) (*StoredModelProfile, error) {
+	var raw, enc string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_api_key FROM model_profiles WHERE id = ?`, profileID).Scan(&raw, &enc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p v1.ModelProfile
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &p); err != nil {
+		return nil, err
+	}
+	p.HasApiKey = enc != ""
+	return &StoredModelProfile{Profile: &p, EncryptedApiKey: enc}, nil
+}
+
+func (s *SQLiteStore) GetDefaultModelProfile(ctx context.Context) (*StoredModelProfile, error) {
+	var raw, enc string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_api_key FROM model_profiles ORDER BY is_default DESC, id ASC LIMIT 1`).Scan(&raw, &enc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p v1.ModelProfile
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &p); err != nil {
+		return nil, err
+	}
+	p.HasApiKey = enc != ""
+	return &StoredModelProfile{Profile: &p, EncryptedApiKey: enc}, nil
+}
+
+func (s *SQLiteStore) ListModelProfiles(ctx context.Context) ([]*v1.ModelProfile, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json, encrypted_api_key FROM model_profiles ORDER BY is_default DESC, id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.ModelProfile
+	for rows.Next() {
+		var raw, enc string
+		if err := rows.Scan(&raw, &enc); err != nil {
+			return nil, err
+		}
+		var p v1.ModelProfile
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &p); err != nil {
+			return nil, err
+		}
+		p.HasApiKey = enc != ""
+		out = append(out, &p)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) DeleteModelProfile(ctx context.Context, profileID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM model_profiles WHERE id = ?`, profileID)
+	return err
+}
+
+// --- Memories ---
+
+func (s *SQLiteStore) ListMemories(ctx context.Context, projectID string) ([]*v1.MemoryItem, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json FROM memories WHERE project_id = ? ORDER BY updated_at_ms DESC`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.MemoryItem
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		var m v1.MemoryItem
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &m); err != nil {
+			return nil, err
+		}
+		out = append(out, &m)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) UpsertMemory(ctx context.Context, projectID string, item *v1.MemoryItem) (*v1.MemoryItem, error) {
+	now := time.Now().UnixMilli()
+	clone := proto.Clone(item).(*v1.MemoryItem)
+	if clone.Slug == "" {
+		clone.Slug = uuid.NewString()[:8]
+	}
+	var curVer uint64
+	_ = s.db.QueryRowContext(ctx, `SELECT version FROM memories WHERE project_id = ? AND slug = ?`, projectID, clone.Slug).Scan(&curVer)
+	clone.Version = curVer + 1
+	clone.UpdatedAtUnixMs = now
+
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO memories(project_id, slug, version, proto_json, updated_at_ms)
+		 VALUES(?, ?, ?, ?, ?)
+		 ON CONFLICT(project_id, slug) DO UPDATE SET version=excluded.version, proto_json=excluded.proto_json, updated_at_ms=excluded.updated_at_ms`,
+		projectID, clone.Slug, clone.Version, raw, now,
+	)
+	return clone, err
+}
+
+func (s *SQLiteStore) DeleteMemory(ctx context.Context, projectID, slug string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ? AND slug = ?`, projectID, slug)
+	return err
+}
+
+// --- Skills ---
+
+func (s *SQLiteStore) ListSkills(ctx context.Context, projectID string) ([]*v1.SkillBundle, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT proto_blob FROM skills WHERE scope = 'global' OR project_id = ? OR ? = '' ORDER BY id ASC`,
+		projectID, projectID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.SkillBundle
+	for rows.Next() {
+		var blob []byte
+		if err := rows.Scan(&blob); err != nil {
+			return nil, err
+		}
+		var sb v1.SkillBundle
+		if err := proto.Unmarshal(blob, &sb); err != nil {
+			return nil, err
+		}
+		out = append(out, &sb)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) UpsertSkill(ctx context.Context, projectID string, skill *v1.SkillBundle) (*v1.SkillBundle, error) {
+	clone := proto.Clone(skill).(*v1.SkillBundle)
+	if clone.Id == "" {
+		clone.Id = uuid.NewString()
+	}
+	if clone.Scope == "" {
+		if projectID == "" {
+			clone.Scope = "global"
+		} else {
+			clone.Scope = "project"
+		}
+	}
+	blob, err := proto.Marshal(clone)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO skills(id, project_id, scope, proto_blob) VALUES(?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET project_id=excluded.project_id, scope=excluded.scope, proto_blob=excluded.proto_blob`,
+		clone.Id, projectID, clone.Scope, blob,
+	)
+	return clone, err
+}
+
+func (s *SQLiteStore) DeleteSkill(ctx context.Context, skillID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM skills WHERE id = ?`, skillID)
+	return err
+}
+
+// --- MCP Servers ---
+
+func (s *SQLiteStore) ListMcpServers(ctx context.Context) ([]*v1.McpServerSpec, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json FROM mcp_servers ORDER BY id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.McpServerSpec
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		var m v1.McpServerSpec
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &m); err != nil {
+			return nil, err
+		}
+		out = append(out, &m)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) UpsertMcpServer(ctx context.Context, spec *v1.McpServerSpec) (*v1.McpServerSpec, error) {
+	clone := proto.Clone(spec).(*v1.McpServerSpec)
+	if clone.Id == "" {
+		clone.Id = uuid.NewString()
+	}
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO mcp_servers(id, proto_json) VALUES(?, ?)
+		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json`,
+		clone.Id, raw,
+	)
+	return clone, err
+}
+
+func (s *SQLiteStore) DeleteMcpServer(ctx context.Context, mcpID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM mcp_servers WHERE id = ?`, mcpID)
+	return err
+}
+
+// --- Runs & Events ---
+
+func (s *SQLiteStore) CreateRun(ctx context.Context, rec *v1.RunRecord, webhookURL string) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO runs(id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, webhook_url)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rec.RunId, rec.SessionId, rec.ProjectId, rec.WorkerId, int32(rec.Status), rec.ErrorMessage,
+		rec.StartedAtUnixMs, rec.FinishedAtUnixMs, rec.LatestSeq, webhookURL,
+	)
+	return err
+}
+
+func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var sessionID string
+	err = tx.QueryRowContext(ctx, `SELECT session_id FROM runs WHERE id = ?`, runID).Scan(&sessionID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+
+	if workerID != "" {
+		_, err = tx.ExecContext(ctx,
+			`UPDATE runs SET status = ?, worker_id = ?, error_message = CASE WHEN ? != '' THEN ? ELSE error_message END,
+			 finished_at_ms = CASE WHEN ? > 0 THEN ? ELSE finished_at_ms END WHERE id = ?`,
+			int32(status), workerID, errMsg, errMsg, finishedAtMs, finishedAtMs, runID,
+		)
+	} else {
+		_, err = tx.ExecContext(ctx,
+			`UPDATE runs SET status = ?, error_message = CASE WHEN ? != '' THEN ? ELSE error_message END,
+			 finished_at_ms = CASE WHEN ? > 0 THEN ? ELSE finished_at_ms END WHERE id = ?`,
+			int32(status), errMsg, errMsg, finishedAtMs, finishedAtMs, runID,
+		)
+	}
+	if err != nil {
+		return err
+	}
+
+	var detailRaw string
+	if err := tx.QueryRowContext(ctx, `SELECT detail_json FROM sessions WHERE id = ?`, sessionID).Scan(&detailRaw); err == nil {
+		var detail v1.SessionDetail
+		if pjsonUnmarshal.Unmarshal([]byte(detailRaw), &detail) == nil && detail.Summary != nil {
+			detail.Summary.LastRunStatus = status
+			if finishedAtMs > 0 && detail.Summary.ActiveRunId == runID {
+				detail.Summary.ActiveRunId = ""
+			}
+			detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
+			if updatedRaw, e := marshalJSON(&detail); e == nil {
+				_, _ = tx.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`,
+					updatedRaw, detail.Summary.UpdatedAtUnixMs, sessionID)
+			}
+		}
+	}
+
+	if finishedAtMs > 0 {
+		_, _ = tx.ExecContext(ctx, `DELETE FROM pending_interrupts WHERE run_id = ?`, runID)
+	}
+	return tx.Commit()
+}
+
+func (s *SQLiteStore) GetRun(ctx context.Context, runID string) (*v1.RunRecord, error) {
+	var rec v1.RunRecord
+	var st int32
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq
+		 FROM runs WHERE id = ?`, runID,
+	).Scan(&rec.RunId, &rec.SessionId, &rec.ProjectId, &rec.WorkerId, &st, &rec.ErrorMessage,
+		&rec.StartedAtUnixMs, &rec.FinishedAtUnixMs, &rec.LatestSeq)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	rec.Status = v1.RunStatus(st)
+	return &rec, nil
+}
+
+func (s *SQLiteStore) ListRuns(ctx context.Context, sessionID string, limit int32) ([]*v1.RunRecord, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq
+		 FROM runs WHERE (? = '' OR session_id = ?) ORDER BY started_at_ms DESC LIMIT ?`,
+		sessionID, sessionID, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.RunRecord
+	for rows.Next() {
+		var rec v1.RunRecord
+		var st int32
+		if err := rows.Scan(&rec.RunId, &rec.SessionId, &rec.ProjectId, &rec.WorkerId, &st, &rec.ErrorMessage,
+			&rec.StartedAtUnixMs, &rec.FinishedAtUnixMs, &rec.LatestSeq); err != nil {
+			return nil, err
+		}
+		rec.Status = v1.RunStatus(st)
+		out = append(out, &rec)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) AppendRunEvents(ctx context.Context, events []*v1.RunEvent) error {
+	if len(events) == 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.PrepareContext(ctx,
+		`INSERT OR IGNORE INTO run_events(run_id, seq, proto_blob, created_at_ms) VALUES(?, ?, ?, ?)`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	maxByRun := make(map[string]uint64)
+	now := time.Now().UnixMilli()
+	for _, ev := range events {
+		if ev == nil || ev.RunId == "" {
+			continue
+		}
+		blob, err := proto.Marshal(ev)
+		if err != nil {
+			return err
+		}
+		ts := ev.TimestampUnixMs
+		if ts == 0 {
+			ts = now
+		}
+		if _, err := stmt.ExecContext(ctx, ev.RunId, ev.Seq, blob, ts); err != nil {
+			return err
+		}
+		if ev.Seq > maxByRun[ev.RunId] {
+			maxByRun[ev.RunId] = ev.Seq
+		}
+	}
+	for runID, maxSeq := range maxByRun {
+		if _, err := tx.ExecContext(ctx, `UPDATE runs SET latest_seq = MAX(latest_seq, ?) WHERE id = ?`, maxSeq, runID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *SQLiteStore) ListRunEventsAfter(ctx context.Context, runID string, afterSeq uint64) ([]*v1.RunEvent, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT proto_blob FROM run_events WHERE run_id = ? AND seq > ? ORDER BY seq ASC`,
+		runID, afterSeq,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.RunEvent
+	for rows.Next() {
+		var blob []byte
+		if err := rows.Scan(&blob); err != nil {
+			return nil, err
+		}
+		var ev v1.RunEvent
+		if err := proto.Unmarshal(blob, &ev); err != nil {
+			return nil, err
+		}
+		out = append(out, &ev)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) SavePendingInterrupt(ctx context.Context, req *v1.InterruptRequest) error {
+	raw, err := marshalJSON(req)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT OR REPLACE INTO pending_interrupts(interrupt_id, run_id, session_id, proto_json) VALUES(?, ?, ?, ?)`,
+		req.InterruptId, req.RunId, req.SessionId, raw,
+	)
+	return err
+}
+
+func (s *SQLiteStore) DeletePendingInterrupt(ctx context.Context, interruptID string) (*v1.InterruptRequest, error) {
+	var raw string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json FROM pending_interrupts WHERE interrupt_id = ?`, interruptID).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM pending_interrupts WHERE interrupt_id = ?`, interruptID)
+	if err != nil {
+		return nil, err
+	}
+	var req v1.InterruptRequest
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &req); err != nil {
+		return nil, err
+	}
+	return &req, nil
+}
+
+// CommitRunBundle atomically persists the final messages, todos, git diff, usage records,
+// warm-worker soft affinity lease, and optimistic memory mutations returned by a stateless worker.
+func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64) error {
+	now := time.Now().UnixMilli()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var projectID string
+	err = tx.QueryRowContext(ctx, `SELECT project_id FROM runs WHERE id = ?`, commit.RunId).Scan(&projectID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if projectID == "" {
+		projectID = "default"
+	}
+
+	finalStatus := v1.RunStatus_RUN_STATUS_COMPLETED
+	if commit.Cancelled {
+		finalStatus = v1.RunStatus_RUN_STATUS_CANCELLED
+	} else if commit.ErrorMessage != "" {
+		finalStatus = v1.RunStatus_RUN_STATUS_FAILED
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE runs SET status = ?, worker_id = CASE WHEN ? != '' THEN ? ELSE worker_id END,
+		 error_message = ?, finished_at_ms = ? WHERE id = ?`,
+		int32(finalStatus), workerID, workerID, commit.ErrorMessage, now, commit.RunId,
+	); err != nil {
+		return err
+	}
+
+	_, _ = tx.ExecContext(ctx, `DELETE FROM pending_interrupts WHERE run_id = ?`, commit.RunId)
+
+	var detailRaw string
+	if err := tx.QueryRowContext(ctx, `SELECT detail_json FROM sessions WHERE id = ?`, commit.SessionId).Scan(&detailRaw); err == nil {
+		var detail v1.SessionDetail
+		if pjsonUnmarshal.Unmarshal([]byte(detailRaw), &detail) == nil {
+			if len(commit.FinalMessages) > 0 {
+				detail.Messages = commit.FinalMessages
+			}
+			if commit.FinalTodos != nil {
+				detail.Todos = commit.FinalTodos
+			}
+			if commit.GitOutcome != nil && commit.GitOutcome.UncommittedDiffPatch != "" {
+				detail.LatestDiffPatch = commit.GitOutcome.UncommittedDiffPatch
+			} else if commit.GitOutcome != nil && commit.GitOutcome.Pushed {
+				detail.LatestDiffPatch = ""
+			}
+			detail.UsageRecords = append(detail.UsageRecords, commit.UsageRecords...)
+			detail.FileChanges = append(detail.FileChanges, commit.FileChanges...)
+			if detail.Summary != nil {
+				if detail.Summary.ActiveRunId == commit.RunId {
+					detail.Summary.ActiveRunId = ""
+				}
+				detail.Summary.LastRunStatus = finalStatus
+				detail.Summary.MessageCount = int32(len(detail.Messages))
+				detail.Summary.UpdatedAtUnixMs = now
+				detail.Summary.WarmWorkerId = workerID
+			}
+			if newRaw, e := marshalJSON(&detail); e == nil {
+				warmExp := int64(0)
+				if workerID != "" && warmTTLms > 0 {
+					warmExp = now + warmTTLms
+				}
+				_, err = tx.ExecContext(ctx,
+					`UPDATE sessions SET detail_json = ?, warm_worker_id = ?, warm_expires_at_ms = ?, updated_at_ms = ? WHERE id = ?`,
+					newRaw, workerID, warmExp, now, commit.SessionId,
+				)
+				if err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	// Optimistic MemoryMutation merge: never silently drop concurrent edits.
+	for _, mut := range commit.MemoryMutations {
+		if mut == nil || mut.Item == nil || mut.Item.Slug == "" {
+			continue
+		}
+		switch mut.Op {
+		case v1.MemoryMutationOp_MEMORY_MUTATION_OP_DELETE:
+			if mut.ExpectedVersion > 0 {
+				_, _ = tx.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ? AND slug = ? AND version = ?`,
+					projectID, mut.Item.Slug, mut.ExpectedVersion)
+			} else {
+				_, _ = tx.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ? AND slug = ?`,
+					projectID, mut.Item.Slug)
+			}
+		case v1.MemoryMutationOp_MEMORY_MUTATION_OP_UPSERT:
+			var curVer uint64
+			rowErr := tx.QueryRowContext(ctx, `SELECT version FROM memories WHERE project_id = ? AND slug = ?`,
+				projectID, mut.Item.Slug).Scan(&curVer)
+			item := proto.Clone(mut.Item).(*v1.MemoryItem)
+			item.UpdatedAtUnixMs = now
+			if errors.Is(rowErr, sql.ErrNoRows) {
+				item.Version = 1
+			} else if rowErr == nil {
+				if mut.ExpectedVersion > 0 && mut.ExpectedVersion != curVer {
+					// Preserve both concurrent edits rather than overwriting silently.
+					item.Slug = fmt.Sprintf("%s-conflict-%s", item.Slug, uuid.NewString()[:6])
+					item.Version = 1
+				} else {
+					item.Version = curVer + 1
+				}
+			} else {
+				return rowErr
+			}
+			mraw, err := marshalJSON(item)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO memories(project_id, slug, version, proto_json, updated_at_ms)
+				 VALUES(?, ?, ?, ?, ?)
+				 ON CONFLICT(project_id, slug) DO UPDATE SET version=excluded.version, proto_json=excluded.proto_json, updated_at_ms=excluded.updated_at_ms`,
+				projectID, item.Slug, item.Version, mraw, now,
+			); err != nil {
+				return err
+			}
+		}
+	}
+
+	return tx.Commit()
+}
+
+// --- Artifacts ---
+
+func (s *SQLiteStore) SaveArtifact(ctx context.Context, meta *v1.ArtifactMeta, storagePath string) error {
+	raw, err := marshalJSON(meta)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT OR REPLACE INTO artifacts(id, run_id, proto_json, storage_path, expires_at_ms) VALUES(?, ?, ?, ?, ?)`,
+		meta.Id, meta.RunId, raw, storagePath, meta.ExpiresAtUnixMs,
+	)
+	return err
+}
+
+func (s *SQLiteStore) GetArtifact(ctx context.Context, artifactID string) (*StoredArtifact, error) {
+	var raw, path string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, storage_path FROM artifacts WHERE id = ?`, artifactID).Scan(&raw, &path)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var meta v1.ArtifactMeta
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &meta); err != nil {
+		return nil, err
+	}
+	return &StoredArtifact{Meta: &meta, StoragePath: path}, nil
+}
+
+func (s *SQLiteStore) DeleteExpiredArtifacts(ctx context.Context, nowMs int64) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT storage_path FROM artifacts WHERE expires_at_ms > 0 AND expires_at_ms <= ?`, nowMs)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for rows.Next() {
+		var p string
+		if rows.Scan(&p) == nil {
+			paths = append(paths, p)
+		}
+	}
+	rows.Close()
+	_, err = s.db.ExecContext(ctx, `DELETE FROM artifacts WHERE expires_at_ms > 0 AND expires_at_ms <= ?`, nowMs)
+	return paths, err
+}
+
+// --- Cluster Compute Configs ---
+
+func (s *SQLiteStore) UpsertSshHost(ctx context.Context, host *v1.SshHostConfig, encryptedPrivKey, encryptedPass *string) (*v1.SshHostConfig, error) {
+	clone := proto.Clone(host).(*v1.SshHostConfig)
+	if clone.Id == "" {
+		clone.Id = uuid.NewString()
+	}
+	if clone.Port == 0 {
+		clone.Port = 22
+	}
+	priv, pass := "", ""
+	if existing, err := s.GetSshHost(ctx, clone.Id); err == nil {
+		priv = existing.EncryptedPrivateKey
+		pass = existing.EncryptedPassword
+	}
+	if encryptedPrivKey != nil {
+		priv = *encryptedPrivKey
+	}
+	if encryptedPass != nil {
+		pass = *encryptedPass
+	}
+	clone.HasPrivateKey = priv != ""
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO ssh_hosts(id, proto_json, encrypted_private_key, encrypted_password)
+		 VALUES(?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_private_key=excluded.encrypted_private_key, encrypted_password=excluded.encrypted_password`,
+		clone.Id, raw, priv, pass,
+	)
+	return clone, err
+}
+
+func (s *SQLiteStore) GetSshHost(ctx context.Context, id string) (*StoredSshHost, error) {
+	var raw, priv, pass string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_private_key, encrypted_password FROM ssh_hosts WHERE id = ?`, id).Scan(&raw, &priv, &pass)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var h v1.SshHostConfig
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &h); err != nil {
+		return nil, err
+	}
+	h.HasPrivateKey = priv != ""
+	return &StoredSshHost{Host: &h, EncryptedPrivateKey: priv, EncryptedPassword: pass}, nil
+}
+
+func (s *SQLiteStore) ListSshHosts(ctx context.Context) ([]*v1.SshHostConfig, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json, encrypted_private_key FROM ssh_hosts ORDER BY id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.SshHostConfig
+	for rows.Next() {
+		var raw, priv string
+		if err := rows.Scan(&raw, &priv); err != nil {
+			return nil, err
+		}
+		var h v1.SshHostConfig
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &h); err != nil {
+			return nil, err
+		}
+		h.HasPrivateKey = priv != ""
+		out = append(out, &h)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) DeleteSshHost(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM ssh_hosts WHERE id = ?`, id)
+	return err
+}
+
+func (s *SQLiteStore) UpsertK8SCluster(ctx context.Context, c *v1.K8SClusterConfig, encryptedKubeconfig *string) (*v1.K8SClusterConfig, error) {
+	clone := proto.Clone(c).(*v1.K8SClusterConfig)
+	if clone.Id == "" {
+		clone.Id = uuid.NewString()
+	}
+	if clone.Namespace == "" {
+		clone.Namespace = "default"
+	}
+	clone.UpdatedAtUnixMs = time.Now().UnixMilli()
+	kc := ""
+	if existing, err := s.GetK8SCluster(ctx, clone.Id); err == nil {
+		kc = existing.EncryptedKubeconfig
+	}
+	if encryptedKubeconfig != nil {
+		kc = *encryptedKubeconfig
+	}
+	clone.HasKubeconfig = kc != ""
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO k8s_clusters(id, proto_json, encrypted_kubeconfig) VALUES(?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_kubeconfig=excluded.encrypted_kubeconfig`,
+		clone.Id, raw, kc,
+	)
+	return clone, err
+}
+
+func (s *SQLiteStore) GetK8SCluster(ctx context.Context, id string) (*StoredK8SCluster, error) {
+	var raw, kc string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_kubeconfig FROM k8s_clusters WHERE id = ?`, id).Scan(&raw, &kc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var c v1.K8SClusterConfig
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &c); err != nil {
+		return nil, err
+	}
+	c.HasKubeconfig = kc != ""
+	return &StoredK8SCluster{Cluster: &c, EncryptedKubeconfig: kc}, nil
+}
+
+func (s *SQLiteStore) ListK8SClusters(ctx context.Context) ([]*v1.K8SClusterConfig, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json, encrypted_kubeconfig FROM k8s_clusters ORDER BY id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.K8SClusterConfig
+	for rows.Next() {
+		var raw, kc string
+		if err := rows.Scan(&raw, &kc); err != nil {
+			return nil, err
+		}
+		var c v1.K8SClusterConfig
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &c); err != nil {
+			return nil, err
+		}
+		c.HasKubeconfig = kc != ""
+		out = append(out, &c)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) DeleteK8SCluster(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM k8s_clusters WHERE id = ?`, id)
+	return err
+}
+
+func (s *SQLiteStore) UpsertEnvTemplate(ctx context.Context, t *v1.EnvTemplate) (*v1.EnvTemplate, error) {
+	clone := proto.Clone(t).(*v1.EnvTemplate)
+	if clone.Id == "" {
+		clone.Id = uuid.NewString()
+	}
+	clone.UpdatedAtUnixMs = time.Now().UnixMilli()
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO env_templates(id, cluster_id, proto_json) VALUES(?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET cluster_id=excluded.cluster_id, proto_json=excluded.proto_json`,
+		clone.Id, clone.ClusterId, raw,
+	)
+	return clone, err
+}
+
+func (s *SQLiteStore) GetEnvTemplate(ctx context.Context, id string) (*v1.EnvTemplate, error) {
+	var raw string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json FROM env_templates WHERE id = ?`, id).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var t v1.EnvTemplate
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &t); err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (s *SQLiteStore) ListEnvTemplates(ctx context.Context, clusterID string) ([]*v1.EnvTemplate, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT proto_json FROM env_templates WHERE (? = '' OR cluster_id = ?) ORDER BY id ASC`,
+		clusterID, clusterID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.EnvTemplate
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		var t v1.EnvTemplate
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &t); err != nil {
+			return nil, err
+		}
+		out = append(out, &t)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) DeleteEnvTemplate(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM env_templates WHERE id = ?`, id)
+	return err
+}

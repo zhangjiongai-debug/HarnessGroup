@@ -1,0 +1,821 @@
+pub mod mcp;
+pub mod permissions;
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use dashmap::DashMap;
+use harness_llm::ToolDefinition;
+use harness_proto::harness::v1::{
+    FileChangeDiff, SandboxPolicy, SkillBundle, TodoItem, TodoStatus,
+};
+use harness_sandbox::{run_shell_command, ProcessRegistry, SandboxConfig};
+use ignore::WalkBuilder;
+use regex::Regex;
+use serde_json::{json, Value};
+use similar::TextDiff;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+use crate::mcp::McpHub;
+
+#[derive(Debug, Clone)]
+pub struct ToolExecutionOutput {
+    pub content: String,
+    pub is_error: bool,
+    pub file_diff: Option<FileChangeDiff>,
+    pub updated_todos: Option<Vec<TodoItem>>,
+}
+
+impl ToolExecutionOutput {
+    pub fn ok(content: impl Into<String>) -> Self {
+        Self {
+            content: content.into(),
+            is_error: false,
+            file_diff: None,
+            updated_todos: None,
+        }
+    }
+
+    pub fn err(msg: impl Into<String>) -> Self {
+        Self {
+            content: format!("Error: {}", msg.into()),
+            is_error: true,
+            file_diff: None,
+            updated_todos: None,
+        }
+    }
+}
+
+pub struct ToolSuite {
+    pub workspace: PathBuf,
+    pub runtime_dir: PathBuf,
+    pub sandbox_policy: SandboxPolicy,
+    pub skills: Vec<SkillBundle>,
+    pub mcp_hub: McpHub,
+    pub proc_registry: Arc<ProcessRegistry>,
+    observed_mtimes: DashMap<PathBuf, SystemTime>,
+    todos: Mutex<Vec<TodoItem>>,
+    bg_results: Arc<Mutex<Vec<String>>>,
+}
+
+impl ToolSuite {
+    pub fn new(
+        workspace: PathBuf,
+        runtime_dir: PathBuf,
+        sandbox_policy: SandboxPolicy,
+        skills: Vec<SkillBundle>,
+        initial_todos: Vec<TodoItem>,
+        mcp_hub: McpHub,
+        proc_registry: Arc<ProcessRegistry>,
+    ) -> Self {
+        Self {
+            workspace,
+            runtime_dir,
+            sandbox_policy,
+            skills,
+            mcp_hub,
+            proc_registry,
+            observed_mtimes: DashMap::new(),
+            todos: Mutex::new(initial_todos),
+            bg_results: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    pub fn current_todos(&self) -> Vec<TodoItem> {
+        self.todos.lock().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    pub fn drain_background_results(&self) -> Vec<String> {
+        self.bg_results
+            .lock()
+            .map(|mut g| std::mem::take(&mut *g))
+            .unwrap_or_default()
+    }
+
+    pub fn definitions(&self) -> Vec<ToolDefinition> {
+        let mut defs = vec![
+            ToolDefinition {
+                name: "bash".to_string(),
+                description: "Run a zsh shell command inside the macOS Seatbelt sandbox by default (writable: workspace and /tmp; network disabled unless allowed). Set bypass_sandbox=true ONLY when network access or host paths outside workspace are required.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "command": { "type": "string", "description": "Shell command to execute" },
+                        "bypass_sandbox": { "type": "boolean", "description": "Set true only when network or paths outside workspace are needed" },
+                        "run_in_background": { "type": "boolean", "description": "Run asynchronously in background" },
+                        "timeout": { "type": "integer", "description": "Timeout in seconds (default 120, max 1800)" }
+                    },
+                    "required": ["command"]
+                }),
+            },
+            ToolDefinition {
+                name: "read_file".to_string(),
+                description: "Read UTF-8 text file contents (optionally a 1-based offset and line limit).".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string" },
+                        "offset": { "type": "integer", "description": "1-based starting line" },
+                        "limit": { "type": "integer", "description": "Maximum number of lines to return" }
+                    },
+                    "required": ["path"]
+                }),
+            },
+            ToolDefinition {
+                name: "write_file".to_string(),
+                description: "Write UTF-8 content to a file (automatically creates parent directories).".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string" },
+                        "content": { "type": "string" }
+                    },
+                    "required": ["path", "content"]
+                }),
+            },
+            ToolDefinition {
+                name: "edit_file".to_string(),
+                description: "Replace exact text in a file. Pass old_text + new_text for a single edit, or edits=[{old_text, new_text, replace_all?}] for atomic multi-edit.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string" },
+                        "old_text": { "type": "string" },
+                        "new_text": { "type": "string" },
+                        "replace_all": { "type": "boolean" },
+                        "edits": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "old_text": { "type": "string" },
+                                    "new_text": { "type": "string" },
+                                    "replace_all": { "type": "boolean" }
+                                },
+                                "required": ["old_text", "new_text"]
+                            }
+                        }
+                    },
+                    "required": ["path"]
+                }),
+            },
+            ToolDefinition {
+                name: "glob".to_string(),
+                description: "Find files in the workspace matching a substring or glob suffix/pattern.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "pattern": { "type": "string", "description": "Glob or filename pattern (e.g. '*.rs' or 'src/')" }
+                    },
+                    "required": ["pattern"]
+                }),
+            },
+            ToolDefinition {
+                name: "grep".to_string(),
+                description: "Search file contents in the workspace using a regular expression.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "pattern": { "type": "string", "description": "Regular expression pattern" },
+                        "path": { "type": "string", "description": "Optional subdirectory or file path" }
+                    },
+                    "required": ["pattern"]
+                }),
+            },
+            ToolDefinition {
+                name: "todo_write".to_string(),
+                description: "Update the structured todo checklist for the current task (at most one item may be in_progress).".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "todos": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "content": { "type": "string" },
+                                    "status": { "type": "string", "enum": ["pending", "in_progress", "completed"] },
+                                    "active_form": { "type": "string" }
+                                },
+                                "required": ["content", "status"]
+                            }
+                        }
+                    },
+                    "required": ["todos"]
+                }),
+            },
+        ];
+
+        if !self.skills.is_empty() {
+            defs.push(ToolDefinition {
+                name: "load_skill".to_string(),
+                description: "Load full SKILL.md instructions and bundled script paths for a named skill.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string", "description": "Skill name to load" }
+                    },
+                    "required": ["name"]
+                }),
+            });
+        }
+
+        defs.extend(self.mcp_hub.tool_definitions());
+        defs
+    }
+
+    pub async fn execute(
+        &self,
+        tool_name: &str,
+        input: &Value,
+        cancel: &CancellationToken,
+    ) -> ToolExecutionOutput {
+        match tool_name {
+            "bash" => self.exec_bash(input, cancel).await,
+            "read_file" => self.exec_read_file(input),
+            "write_file" => self.exec_write_file(input),
+            "edit_file" => self.exec_edit_file(input),
+            "glob" => self.exec_glob(input),
+            "grep" => self.exec_grep(input),
+            "todo_write" => self.exec_todo_write(input),
+            "load_skill" => self.exec_load_skill(input),
+            other if self.mcp_hub.has_tool(other) => match self.mcp_hub.call_tool(other, input).await {
+                Ok(out) => ToolExecutionOutput::ok(out),
+                Err(e) => ToolExecutionOutput::err(e),
+            },
+            other => ToolExecutionOutput::err(format!("unknown tool '{other}'")),
+        }
+    }
+
+    fn resolve_path(&self, raw: &str) -> PathBuf {
+        let p = Path::new(raw);
+        if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            self.workspace.join(p)
+        }
+    }
+
+    fn record_observed(&self, path: &Path) {
+        if let Ok(meta) = std::fs::metadata(path) {
+            if let Ok(mtime) = meta.modified() {
+                self.observed_mtimes.insert(path.to_path_buf(), mtime);
+            }
+        }
+    }
+
+    fn check_external_conflict(&self, path: &Path, display: &str) -> Option<String> {
+        let Ok(meta) = std::fs::metadata(path) else {
+            return None; // New file
+        };
+        let Ok(disk_mtime) = meta.modified() else {
+            return None;
+        };
+        if let Some(seen) = self.observed_mtimes.get(path) {
+            if disk_mtime > *seen {
+                return Some(format!(
+                    "'{display}' was modified on disk since it was last read. Call read_file first to inspect the latest contents before overwriting."
+                ));
+            }
+        }
+        None
+    }
+
+    async fn exec_bash(&self, input: &Value, cancel: &CancellationToken) -> ToolExecutionOutput {
+        let Some(cmd) = input.get("command").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("command is required");
+        };
+        if cmd.trim().is_empty() {
+            return ToolExecutionOutput::err("command is empty");
+        }
+        let bypass = input
+            .get("bypass_sandbox")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let timeout_secs = input
+            .get("timeout")
+            .and_then(Value::as_u64)
+            .unwrap_or(120)
+            .clamp(1, 1800);
+
+        let sb_cfg = SandboxConfig {
+            enabled: self.sandbox_policy.enabled && !bypass,
+            allow_network: self.sandbox_policy.allow_network || bypass,
+            workspace: self.workspace.clone(),
+            cwd: self.workspace.clone(),
+            extra_writable_paths: self.sandbox_policy.extra_writable_paths.clone(),
+            protected_write_paths: self.sandbox_policy.protected_write_paths.clone(),
+        };
+
+        if input
+            .get("run_in_background")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
+            let job_id = format!("bg_{}", &Uuid::new_v4().simple().to_string()[..8]);
+            let cmd_owned = cmd.to_string();
+            let reg = Arc::clone(&self.proc_registry);
+            let sink = Arc::clone(&self.bg_results);
+            let cancel_clone = cancel.clone();
+            let jid = job_id.clone();
+            tokio::spawn(async move {
+                if let Ok(res) = run_shell_command(
+                    &cmd_owned,
+                    &sb_cfg,
+                    Duration::from_secs(1800),
+                    &reg,
+                    &cancel_clone,
+                )
+                .await
+                {
+                    let summary = format!(
+                        "<background-results job=\"{jid}\" exit_code=\"{}\">\n{}\n{}</background-results>",
+                        res.exit_code, res.stdout, res.stderr
+                    );
+                    if let Ok(mut g) = sink.lock() {
+                        g.push(summary);
+                    }
+                }
+            });
+            return ToolExecutionOutput::ok(format!(
+                "Started background job {job_id}. Its output will be injected automatically in <background-results> once it completes."
+            ));
+        }
+
+        match run_shell_command(
+            cmd,
+            &sb_cfg,
+            Duration::from_secs(timeout_secs),
+            &self.proc_registry,
+            cancel,
+        )
+        .await
+        {
+            Ok(res) => {
+                let mut formatted = String::new();
+                if !res.stdout.is_empty() {
+                    formatted.push_str(&res.stdout);
+                }
+                if !res.stderr.is_empty() {
+                    if !formatted.is_empty() && !formatted.ends_with('\n') {
+                        formatted.push('\n');
+                    }
+                    formatted.push_str("[stderr]\n");
+                    formatted.push_str(&res.stderr);
+                }
+                if formatted.is_empty() {
+                    formatted.push_str("(no output)");
+                }
+                if res.timed_out {
+                    formatted.push_str(&format!("\n[timed out after {timeout_secs}s]"));
+                } else if res.exit_code != 0 {
+                    formatted.push_str(&format!("\n[exit code: {}]", res.exit_code));
+                }
+                if res.likely_sandbox_violation {
+                    formatted.push_str(
+                        "\n[sandbox hint: command may have hit macOS Seatbelt network or filesystem restrictions; if needed, retry with bypass_sandbox=true]",
+                    );
+                }
+                if formatted.len() > 40_000 {
+                    let out_dir = self.runtime_dir.join("tool_outputs");
+                    let _ = std::fs::create_dir_all(&out_dir);
+                    let spill_path =
+                        out_dir.join(format!("bash_{}.log", &Uuid::new_v4().simple().to_string()[..8]));
+                    let _ = std::fs::write(&spill_path, &formatted);
+                    let head: String = formatted.chars().take(12_000).collect();
+                    formatted = format!(
+                        "{head}\n...\n[output truncated at {} bytes; full log saved to {}]",
+                        formatted.len(),
+                        spill_path.display()
+                    );
+                }
+                let mut out = ToolExecutionOutput::ok(formatted);
+                out.is_error = res.exit_code != 0;
+                out
+            }
+            Err(e) => ToolExecutionOutput::err(e.to_string()),
+        }
+    }
+
+    fn exec_read_file(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(raw_p) = input.get("path").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("path is required");
+        };
+        let path = self.resolve_path(raw_p);
+        if path.is_dir() {
+            return ToolExecutionOutput::err(format!("'{raw_p}' is a directory, not a file"));
+        }
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(e) => return ToolExecutionOutput::err(format!("cannot read '{raw_p}': {e}")),
+        };
+        let probe_len = bytes.len().min(8192);
+        if bytes[..probe_len].contains(&0) {
+            return ToolExecutionOutput::err(format!(
+                "'{raw_p}' is a binary file ({} bytes) and cannot be read as UTF-8 text",
+                bytes.len()
+            ));
+        }
+        let Ok(text) = String::from_utf8(bytes) else {
+            return ToolExecutionOutput::err(format!("'{raw_p}' is not valid UTF-8"));
+        };
+        self.record_observed(&path);
+
+        let all_lines: Vec<&str> = text.split('\n').collect();
+        let total = all_lines.len();
+        let offset = input
+            .get("offset")
+            .and_then(Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .unwrap_or(1)
+            .saturating_sub(1)
+            .min(total);
+        let slice = &all_lines[offset..];
+
+        let max_lines = input
+            .get("limit")
+            .and_then(Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .filter(|&v| v > 0)
+            .unwrap_or(350);
+
+        let mut rendered: Vec<String> = slice
+            .iter()
+            .take(max_lines)
+            .enumerate()
+            .map(|(idx, line)| format!("{:>5}: {}", offset + idx + 1, line))
+            .collect();
+        if slice.len() > max_lines {
+            rendered.push(format!(
+                "... ({} more lines; total {} lines. Pass offset/limit to read more.)",
+                slice.len() - max_lines,
+                total
+            ));
+        }
+        ToolExecutionOutput::ok(rendered.join("\n"))
+    }
+
+    fn exec_write_file(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(raw_p) = input.get("path").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("path is required");
+        };
+        let Some(content) = input.get("content").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("content is required");
+        };
+        let path = self.resolve_path(raw_p);
+        if let Some(conflict) = self.check_external_conflict(&path, raw_p) {
+            return ToolExecutionOutput::err(conflict);
+        }
+        let before = std::fs::read_to_string(&path).ok();
+        if let Some(parent) = path.parent() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                return ToolExecutionOutput::err(format!("create parent dir: {e}"));
+            }
+        }
+        if let Err(e) = std::fs::write(&path, content) {
+            return ToolExecutionOutput::err(format!("write '{raw_p}': {e}"));
+        }
+        self.record_observed(&path);
+
+        let change_kind = if before.is_some() {
+            "modified"
+        } else {
+            "created"
+        };
+        let rel = self.relative_display(&path, raw_p);
+        let diff = build_unified_diff(&rel, before.as_deref().unwrap_or(""), content);
+
+        let mut out = ToolExecutionOutput::ok(format!("Wrote {} bytes to {raw_p}", content.len()));
+        out.file_diff = Some(FileChangeDiff {
+            path: rel,
+            unified_diff: diff,
+            change_kind: change_kind.to_string(),
+            tool_name: "write_file".to_string(),
+            timestamp_unix_ms: now_ms(),
+        });
+        out
+    }
+
+    fn exec_edit_file(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(raw_p) = input.get("path").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("path is required");
+        };
+        let default_replace_all = input
+            .get("replace_all")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+
+        let mut pairs: Vec<(String, String, bool)> = Vec::new();
+        if let Some(arr) = input.get("edits").and_then(Value::as_array) {
+            for (i, item) in arr.iter().enumerate() {
+                let Some(old_t) = item.get("old_text").and_then(Value::as_str) else {
+                    return ToolExecutionOutput::err(format!("edits[{i}] missing old_text"));
+                };
+                let Some(new_t) = item.get("new_text").and_then(Value::as_str) else {
+                    return ToolExecutionOutput::err(format!("edits[{i}] missing new_text"));
+                };
+                if old_t.is_empty() {
+                    return ToolExecutionOutput::err(format!("edits[{i}] old_text cannot be empty"));
+                }
+                let rep = item
+                    .get("replace_all")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(default_replace_all);
+                pairs.push((old_t.to_string(), new_t.to_string(), rep));
+            }
+        } else if let (Some(old_t), Some(new_t)) = (
+            input.get("old_text").and_then(Value::as_str),
+            input.get("new_text").and_then(Value::as_str),
+        ) {
+            if old_t.is_empty() {
+                return ToolExecutionOutput::err("old_text cannot be empty");
+            }
+            pairs.push((old_t.to_string(), new_t.to_string(), default_replace_all));
+        } else {
+            return ToolExecutionOutput::err(
+                "old_text + new_text (or non-empty edits array) are required",
+            );
+        }
+
+        let path = self.resolve_path(raw_p);
+        if let Some(conflict) = self.check_external_conflict(&path, raw_p) {
+            return ToolExecutionOutput::err(conflict);
+        }
+        let before = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(e) => return ToolExecutionOutput::err(format!("cannot read '{raw_p}': {e}")),
+        };
+
+        let mut updated = before.clone();
+        for (i, (old_t, new_t, replace_all)) in pairs.iter().enumerate() {
+            let matches_count = updated.matches(old_t.as_str()).count();
+            if matches_count == 0 {
+                return ToolExecutionOutput::err(format!(
+                    "edit #{i}: old_text not found in '{raw_p}' (no changes written)"
+                ));
+            }
+            if matches_count > 1 && !replace_all {
+                return ToolExecutionOutput::err(format!(
+                    "edit #{i}: old_text matched {matches_count} locations in '{raw_p}'. Include more context or set replace_all=true."
+                ));
+            }
+            if *replace_all {
+                updated = updated.replace(old_t.as_str(), new_t.as_str());
+            } else {
+                updated = updated.replacen(old_t.as_str(), new_t.as_str(), 1);
+            }
+        }
+
+        if let Err(e) = std::fs::write(&path, &updated) {
+            return ToolExecutionOutput::err(format!("write '{raw_p}': {e}"));
+        }
+        self.record_observed(&path);
+
+        let rel = self.relative_display(&path, raw_p);
+        let diff = build_unified_diff(&rel, &before, &updated);
+        let mut out = ToolExecutionOutput::ok(format!(
+            "Applied {} edit(s) to {raw_p}",
+            pairs.len()
+        ));
+        out.file_diff = Some(FileChangeDiff {
+            path: rel,
+            unified_diff: diff,
+            change_kind: "modified".to_string(),
+            tool_name: "edit_file".to_string(),
+            timestamp_unix_ms: now_ms(),
+        });
+        out
+    }
+
+    fn exec_glob(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(pattern) = input.get("pattern").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("pattern is required");
+        };
+        let regex_pat = glob_to_regex(pattern);
+        let matcher = Regex::new(&regex_pat).ok();
+        let mut matches = Vec::new();
+
+        for entry in WalkBuilder::new(&self.workspace)
+            .hidden(false)
+            .git_ignore(true)
+            .max_depth(Some(12))
+            .build()
+            .flatten()
+        {
+            if entry.file_type().is_some_and(|ft| ft.is_file()) {
+                if let Ok(rel) = entry.path().strip_prefix(&self.workspace) {
+                    let rel_str = rel.to_string_lossy();
+                    if rel_str.starts_with(".git/") || rel_str.starts_with(".harness_runtime/") {
+                        continue;
+                    }
+                    let matched = match &matcher {
+                        Some(re) => re.is_match(&rel_str),
+                        None => rel_str.contains(pattern),
+                    };
+                    if matched {
+                        matches.push(rel_str.into_owned());
+                        if matches.len() >= 500 {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        matches.sort();
+        if matches.is_empty() {
+            ToolExecutionOutput::ok("(no matching files)")
+        } else {
+            ToolExecutionOutput::ok(matches.join("\n"))
+        }
+    }
+
+    fn exec_grep(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(pattern) = input.get("pattern").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("pattern is required");
+        };
+        let re = match Regex::new(pattern) {
+            Ok(r) => r,
+            Err(e) => return ToolExecutionOutput::err(format!("invalid regex: {e}")),
+        };
+        let root = input
+            .get("path")
+            .and_then(Value::as_str)
+            .map(|p| self.resolve_path(p))
+            .unwrap_or_else(|| self.workspace.clone());
+
+        let mut hits = Vec::new();
+        for entry in WalkBuilder::new(&root)
+            .hidden(false)
+            .git_ignore(true)
+            .max_depth(Some(12))
+            .build()
+            .flatten()
+        {
+            if !entry.file_type().is_some_and(|ft| ft.is_file()) {
+                continue;
+            }
+            let p = entry.path();
+            let rel_str = p
+                .strip_prefix(&self.workspace)
+                .unwrap_or(p)
+                .to_string_lossy()
+                .into_owned();
+            if rel_str.starts_with(".git/") || rel_str.starts_with(".harness_runtime/") {
+                continue;
+            }
+            let Ok(content) = std::fs::read_to_string(p) else {
+                continue;
+            };
+            for (idx, line) in content.lines().enumerate() {
+                if re.is_match(line) {
+                    let snippet: String = line.chars().take(240).collect();
+                    hits.push(format!("{}:{}: {}", rel_str, idx + 1, snippet));
+                    if hits.len() >= 250 {
+                        hits.push("... (truncated at 250 matches)".to_string());
+                        return ToolExecutionOutput::ok(hits.join("\n"));
+                    }
+                }
+            }
+        }
+        if hits.is_empty() {
+            ToolExecutionOutput::ok("(no matches)")
+        } else {
+            ToolExecutionOutput::ok(hits.join("\n"))
+        }
+    }
+
+    fn exec_todo_write(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(arr) = input.get("todos").and_then(Value::as_array) else {
+            return ToolExecutionOutput::err("todos array is required");
+        };
+        let mut items = Vec::with_capacity(arr.len());
+        let mut in_progress_count = 0usize;
+        for (idx, raw) in arr.iter().enumerate() {
+            let content = raw
+                .get("content")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if content.is_empty() {
+                continue;
+            }
+            let st_str = raw
+                .get("status")
+                .and_then(Value::as_str)
+                .unwrap_or("pending");
+            let status = match st_str {
+                "in_progress" => {
+                    in_progress_count += 1;
+                    TodoStatus::InProgress
+                }
+                "completed" | "done" => TodoStatus::Completed,
+                _ => TodoStatus::Pending,
+            };
+            if in_progress_count > 1 {
+                return ToolExecutionOutput::err(
+                    "At most one todo item may be 'in_progress' at a time.",
+                );
+            }
+            let active_form = raw
+                .get("active_form")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            items.push(TodoItem {
+                id: format!("todo_{}", idx + 1),
+                content,
+                status: status as i32,
+                active_form,
+            });
+        }
+        if let Ok(mut guard) = self.todos.lock() {
+            *guard = items.clone();
+        }
+        let mut out = ToolExecutionOutput::ok(format!("Updated {} todo items.", items.len()));
+        out.updated_todos = Some(items);
+        out
+    }
+
+    fn exec_load_skill(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(name) = input.get("name").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("name is required");
+        };
+        let Some(sk) = self
+            .skills
+            .iter()
+            .find(|s| s.name.eq_ignore_ascii_case(name.trim()))
+        else {
+            return ToolExecutionOutput::err(format!("skill '{name}' is not enabled for this run"));
+        };
+        let skill_dir = self.runtime_dir.join("skills").join(&sk.name);
+        let mut out = format!(
+            "# Skill: {}\nBase directory: {}\n\n{}",
+            sk.name,
+            skill_dir.display(),
+            sk.skill_md
+        );
+        if !sk.bundled_files.is_empty() {
+            out.push_str("\n\n## Bundled Files\n");
+            for f in &sk.bundled_files {
+                out.push_str(&format!("- {}\n", skill_dir.join(&f.rel_path).display()));
+            }
+        }
+        ToolExecutionOutput::ok(out)
+    }
+
+    fn relative_display(&self, path: &Path, fallback: &str) -> String {
+        path.strip_prefix(&self.workspace)
+            .ok()
+            .and_then(|p| p.to_str().map(ToOwned::to_owned))
+            .unwrap_or_else(|| fallback.to_string())
+    }
+}
+
+fn build_unified_diff(rel_path: &str, before: &str, after: &str) -> String {
+    let diff = TextDiff::from_lines(before, after);
+    diff.unified_diff()
+        .context_radius(3)
+        .header(&format!("a/{rel_path}"), &format!("b/{rel_path}"))
+        .to_string()
+}
+
+fn glob_to_regex(pat: &str) -> String {
+    let mut re = String::from("(?i)");
+    let chars: Vec<char> = pat.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        match chars[i] {
+            '*' => {
+                if i + 1 < chars.len() && chars[i + 1] == '*' {
+                    re.push_str(".*");
+                    i += 2;
+                    continue;
+                }
+                re.push_str("[^/]*");
+            }
+            '?' => re.push('.'),
+            '.' | '+' | '(' | ')' | '|' | '^' | '$' | '{' | '}' | '[' | ']' | '\\' => {
+                re.push('\\');
+                re.push(chars[i]);
+            }
+            c => re.push(c),
+        }
+        i += 1;
+    }
+    if !pat.contains('/') && !pat.starts_with('*') {
+        format!("(^|/){re}")
+    } else {
+        re
+    }
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|d| i64::try_from(d.as_millis()).ok())
+        .unwrap_or(0)
+}

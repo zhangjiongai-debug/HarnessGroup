@@ -1,0 +1,49 @@
+version: v2
+plugins:
+  # 1. Go (Control Plane: Protobuf + ConnectRPC / gRPC)
+  - remote: buf.build/protocolbuffers/go
+    out: gen/go
+    opt:
+      - paths=source_relative
+  - remote: buf.build/connectrpc/go:v1.18.1
+    out: gen/go
+    opt:
+      - paths=source_relative
+
+  # 2. Rust (Stateless Worker & Local Daemon: prost + pbjson serde + tonic)
+  - remote: buf.build/community/neoeinstein-prost
+    out: gen/rust/src/pb
+  - remote: buf.build/community/neoeinstein-prost-serde
+    out: gen/rust/src/pb
+  - remote: buf.build/community/neoeinstein-tonic
+    out: gen/rust/src/pb
+
+  # 3. TypeScript (Web UI & HarmonyOS NEXT ArkTS shared types)
+  - remote: buf.build/bufbuild/es
+    out: gen/ts/src
+    opt:
+      - target=ts
+
+  # 4. Swift (macOS, iOS, iPadOS)
+  - remote: buf.build/apple/swift
+    out: gen/swift/Sources/HarnessProto
+    opt:
+      - Visibility=Public
+  - remote: buf.build/connectrpc/swift
+    out: gen/swift/Sources/HarnessProto
+    opt:
+      - Visibility=Public
+
+  # 5. Kotlin / Java (Android)
+  - remote: buf.build/protocolbuffers/java
+    out: gen/kotlin/src/main/java
+  - remote: buf.build/protocolbuffers/kotlin
+    out: gen/kotlin/src/main/kotlin
+  - remote: buf.build/connectrpc/kotlin
+    out: gen/kotlin/src/main/kotlin
+
+  # 6. C# (Windows WinUI 3)
+  - remote: buf.build/protocolbuffers/csharp
+    out: gen/csharp/Generated
+  - remote: buf.build/grpc/csharp
+    out: gen/csharp/Generated

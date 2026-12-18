@@ -1,0 +1,108 @@
+package store
+
+import (
+	"context"
+
+	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
+)
+
+type StoredProject struct {
+	Project            *v1.Project
+	EncryptedGitSecret string
+}
+
+type StoredModelProfile struct {
+	Profile         *v1.ModelProfile
+	EncryptedApiKey string
+}
+
+type StoredSshHost struct {
+	Host                *v1.SshHostConfig
+	EncryptedPrivateKey string
+	EncryptedPassword   string
+}
+
+type StoredK8SCluster struct {
+	Cluster             *v1.K8SClusterConfig
+	EncryptedKubeconfig string
+}
+
+type StoredArtifact struct {
+	Meta        *v1.ArtifactMeta
+	StoragePath string
+}
+
+// Store abstracts persistence so the Control Plane process remains 100% stateless.
+// Tier 1 uses embedded pure-Go SQLite; Tier 2 swaps in PostgreSQL with identical semantics.
+type Store interface {
+	Close() error
+
+	// Projects
+	UpsertProject(ctx context.Context, p *v1.Project, encryptedGitSecret *string) (*v1.Project, error)
+	GetProject(ctx context.Context, projectID string) (*StoredProject, error)
+	ListProjects(ctx context.Context) ([]*v1.Project, error)
+	DeleteProject(ctx context.Context, projectID string) error
+
+	// Sessions
+	CreateSession(ctx context.Context, projectID, title string) (*v1.SessionDetail, error)
+	GetSession(ctx context.Context, sessionID string) (*v1.SessionDetail, error)
+	ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error)
+	UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error)
+	AppendSessionUserMessage(ctx context.Context, sessionID, activeRunID string, msg *v1.ChatMessage) (*v1.SessionDetail, error)
+	GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error)
+	DeleteSession(ctx context.Context, sessionID string) error
+
+	// Model Profiles
+	UpsertModelProfile(ctx context.Context, p *v1.ModelProfile, encryptedApiKey *string) (*v1.ModelProfile, error)
+	GetModelProfile(ctx context.Context, profileID string) (*StoredModelProfile, error)
+	GetDefaultModelProfile(ctx context.Context) (*StoredModelProfile, error)
+	ListModelProfiles(ctx context.Context) ([]*v1.ModelProfile, error)
+	DeleteModelProfile(ctx context.Context, profileID string) error
+
+	// Memories
+	ListMemories(ctx context.Context, projectID string) ([]*v1.MemoryItem, error)
+	UpsertMemory(ctx context.Context, projectID string, item *v1.MemoryItem) (*v1.MemoryItem, error)
+	DeleteMemory(ctx context.Context, projectID, slug string) error
+
+	// Skills
+	ListSkills(ctx context.Context, projectID string) ([]*v1.SkillBundle, error)
+	UpsertSkill(ctx context.Context, projectID string, skill *v1.SkillBundle) (*v1.SkillBundle, error)
+	DeleteSkill(ctx context.Context, skillID string) error
+
+	// MCP Servers
+	ListMcpServers(ctx context.Context) ([]*v1.McpServerSpec, error)
+	UpsertMcpServer(ctx context.Context, spec *v1.McpServerSpec) (*v1.McpServerSpec, error)
+	DeleteMcpServer(ctx context.Context, mcpID string) error
+
+	// Runs, Events & Interrupts
+	CreateRun(ctx context.Context, rec *v1.RunRecord, webhookURL string) error
+	UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) error
+	GetRun(ctx context.Context, runID string) (*v1.RunRecord, error)
+	ListRuns(ctx context.Context, sessionID string, limit int32) ([]*v1.RunRecord, error)
+	AppendRunEvents(ctx context.Context, events []*v1.RunEvent) error
+	ListRunEventsAfter(ctx context.Context, runID string, afterSeq uint64) ([]*v1.RunEvent, error)
+	SavePendingInterrupt(ctx context.Context, req *v1.InterruptRequest) error
+	DeletePendingInterrupt(ctx context.Context, interruptID string) (*v1.InterruptRequest, error)
+	CommitRunBundle(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64) error
+
+	// Artifacts
+	SaveArtifact(ctx context.Context, meta *v1.ArtifactMeta, storagePath string) error
+	GetArtifact(ctx context.Context, artifactID string) (*StoredArtifact, error)
+	DeleteExpiredArtifacts(ctx context.Context, nowMs int64) ([]string, error)
+
+	// Cluster Compute Configs (SSH & K8s)
+	UpsertSshHost(ctx context.Context, host *v1.SshHostConfig, encryptedPrivKey, encryptedPass *string) (*v1.SshHostConfig, error)
+	GetSshHost(ctx context.Context, id string) (*StoredSshHost, error)
+	ListSshHosts(ctx context.Context) ([]*v1.SshHostConfig, error)
+	DeleteSshHost(ctx context.Context, id string) error
+
+	UpsertK8SCluster(ctx context.Context, c *v1.K8SClusterConfig, encryptedKubeconfig *string) (*v1.K8SClusterConfig, error)
+	GetK8SCluster(ctx context.Context, id string) (*StoredK8SCluster, error)
+	ListK8SClusters(ctx context.Context) ([]*v1.K8SClusterConfig, error)
+	DeleteK8SCluster(ctx context.Context, id string) error
+
+	UpsertEnvTemplate(ctx context.Context, t *v1.EnvTemplate) (*v1.EnvTemplate, error)
+	GetEnvTemplate(ctx context.Context, id string) (*v1.EnvTemplate, error)
+	ListEnvTemplates(ctx context.Context, clusterID string) ([]*v1.EnvTemplate, error)
+	DeleteEnvTemplate(ctx context.Context, id string) error
+}

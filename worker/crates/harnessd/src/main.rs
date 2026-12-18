@@ -1,0 +1,528 @@
+use std::collections::{HashMap, VecDeque};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use clap::{Parser, Subcommand};
+use dashmap::DashMap;
+use harness_engine::{execute_stateless_run, InterruptBridge};
+use harness_llm::LlmClient;
+use harness_local_gw::{serve_local_daemon, LocalDaemonConfig};
+use harness_proto::harness::v1::worker_tunnel_service_client::WorkerTunnelServiceClient;
+use harness_proto::harness::v1::{
+    control_to_worker_frame, worker_to_control_frame, WorkerHeartbeat, WorkerHello,
+    WorkerToControlFrame,
+};
+use harness_proto::API_VERSION;
+use prost::Message;
+use tokio::sync::{mpsc, Mutex};
+use tokio_stream::wrappers::ReceiverStream;
+use tokio_util::sync::CancellationToken;
+use tonic::transport::Endpoint;
+use uuid::Uuid;
+
+const MAX_RING_BUFFER_BYTES: usize = 64 * 1024 * 1024; // 64 MiB lossless reconnect buffer
+
+#[derive(Parser, Debug)]
+#[command(name = "harnessd", version, about = "HarnessGroup Stateless Rust Worker & Local Daemon")]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand, Debug)]
+enum Commands {
+    /// Connect to a remote Go Control Plane over a reverse bidirectional gRPC tunnel
+    Worker {
+        #[arg(long, env = "HARNESS_CONTROL_URL", default_value = "http://127.0.0.1:8080")]
+        control_url: String,
+
+        #[arg(long, env = "HARNESS_WORKER_ID", default_value = "")]
+        worker_id: String,
+
+        #[arg(long, env = "HARNESS_WORKER_LABELS", default_value = "")]
+        labels: String,
+
+        #[arg(long, env = "HARNESS_MAX_CONCURRENCY", default_value_t = 4)]
+        max_concurrency: i32,
+
+        #[arg(long, env = "HARNESS_ONESHOT", default_value_t = false)]
+        oneshot: bool,
+
+        #[arg(long, env = "HARNESS_ONESHOT_RUN_ID", default_value = "")]
+        oneshot_run_id: String,
+    },
+
+    /// Start the macOS/Linux desktop local daemon (`0600` UDS & token-protected loopback)
+    Local {
+        #[arg(long, default_value = "")]
+        data_dir: String,
+
+        #[arg(long, default_value = "")]
+        socket: String,
+
+        #[arg(long, default_value = "127.0.0.1:0")]
+        tcp_listen: SocketAddr,
+
+        #[arg(long, default_value = "")]
+        default_workspace: String,
+    },
+}
+
+/// 64 MiB ring buffer retaining unacknowledged RunEvents & TaskCommitBundles across Control Plane
+/// rolling upgrades or transient network disconnects so running tasks never drop events.
+#[derive(Default)]
+struct UnackedFrameRing {
+    queue: VecDeque<(Option<u64>, usize, WorkerToControlFrame)>,
+    total_bytes: usize,
+}
+
+impl UnackedFrameRing {
+    fn push(&mut self, event_seq: Option<u64>, frame: WorkerToControlFrame) {
+        let size = frame.encoded_len().max(64);
+        while self.total_bytes + size > MAX_RING_BUFFER_BYTES {
+            if let Some((_, evicted_sz, _)) = self.queue.pop_front() {
+                self.total_bytes = self.total_bytes.saturating_sub(evicted_sz);
+            } else {
+                break;
+            }
+        }
+        self.total_bytes += size;
+        self.queue.push_back((event_seq, size, frame));
+    }
+
+    fn ack_up_to(&mut self, ack_seq: u64) {
+        self.queue.retain(|(seq_opt, sz, _)| match seq_opt {
+            Some(seq) if *seq <= ack_seq => {
+                self.total_bytes = self.total_bytes.saturating_sub(*sz);
+                false
+            }
+            _ => true,
+        });
+    }
+
+    fn clear_commits_for_run(&mut self, run_id: &str) {
+        self.queue.retain(|(_, sz, f)| {
+            if let Some(worker_to_control_frame::Frame::RunCommit(c)) = &f.frame {
+                if c.run_id == run_id {
+                    self.total_bytes = self.total_bytes.saturating_sub(*sz);
+                    return false;
+                }
+            }
+            true
+        });
+    }
+
+    fn snapshot_frames(&self) -> Vec<WorkerToControlFrame> {
+        self.queue.iter().map(|(_, _, f)| f.clone()).collect()
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+
+    let cli = Cli::parse();
+    let shutdown = CancellationToken::new();
+    let shut_sig = shutdown.clone();
+    tokio::spawn(async move {
+        let _ = tokio::signal::ctrl_c().await;
+        shut_sig.cancel();
+    });
+
+    match cli.command {
+        Commands::Local {
+            data_dir,
+            socket,
+            tcp_listen,
+            default_workspace,
+        } => {
+            let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string()));
+            let data_path = if data_dir.trim().is_empty() {
+                home.join(".harness")
+            } else {
+                PathBuf::from(data_dir)
+            };
+            let socket_path = if socket.trim().is_empty() {
+                data_path.join("run").join("local.sock")
+            } else {
+                PathBuf::from(socket)
+            };
+            let ws_path = if default_workspace.trim().is_empty() {
+                home.join("HarnessGroup").join("workspaces").join("default")
+            } else {
+                PathBuf::from(default_workspace)
+            };
+
+            if let Err(e) = serve_local_daemon(
+                LocalDaemonConfig {
+                    data_dir: data_path,
+                    socket_path,
+                    tcp_listen,
+                    default_workspace_dir: ws_path,
+                },
+                shutdown,
+            )
+            .await
+            {
+                tracing::error!("local daemon exited with error: {e}");
+                std::process::exit(1);
+            }
+        }
+        Commands::Worker {
+            control_url,
+            worker_id,
+            labels,
+            max_concurrency,
+            oneshot,
+            oneshot_run_id,
+        } => {
+            run_worker_tunnel_loop(
+                control_url,
+                worker_id,
+                labels,
+                max_concurrency,
+                oneshot,
+                oneshot_run_id,
+                shutdown,
+            )
+            .await;
+        }
+    }
+}
+
+async fn run_worker_tunnel_loop(
+    control_url: String,
+    explicit_worker_id: String,
+    raw_labels: String,
+    max_concurrency: i32,
+    oneshot: bool,
+    oneshot_run_id: String,
+    shutdown: CancellationToken,
+) {
+    let hostname = read_hostname();
+    let worker_id = if !explicit_worker_id.trim().is_empty() {
+        explicit_worker_id.trim().to_string()
+    } else {
+        load_or_create_worker_id(&hostname)
+    };
+    let labels = parse_labels(&raw_labels);
+
+    let ring = Arc::new(Mutex::new(UnackedFrameRing::default()));
+    let active_runs: Arc<DashMap<String, CancellationToken>> = Arc::new(DashMap::new());
+    let interrupts = InterruptBridge::new();
+    let llm = LlmClient::new();
+
+    // Global outbound queue produced by executing tasks -> buffered in Ring & pushed to live tunnel.
+    let (task_out_tx, mut task_out_rx) = mpsc::unbounded_channel::<(Option<u64>, WorkerToControlFrame)>();
+    let live_tunnel_tx: Arc<Mutex<Option<mpsc::Sender<WorkerToControlFrame>>>> =
+        Arc::new(Mutex::new(None));
+
+    let ring_writer = Arc::clone(&ring);
+    let live_writer = Arc::clone(&live_tunnel_tx);
+    let shut_pump = shutdown.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                _ = shut_pump.cancelled() => break,
+                Some((seq_opt, frame)) = task_out_rx.recv() => {
+                    let commit_run_id = match &frame.frame {
+                        Some(worker_to_control_frame::Frame::RunCommit(c)) => Some(c.run_id.clone()),
+                        _ => None,
+                    };
+                    {
+                        let mut r = ring_writer.lock().await;
+                        r.push(seq_opt, frame.clone());
+                    }
+                    let sent_live = if let Some(tx) = live_writer.lock().await.as_ref() {
+                        tx.send(frame).await.is_ok()
+                    } else {
+                        false
+                    };
+                    if sent_live {
+                        if let Some(rid) = commit_run_id {
+                            ring_writer.lock().await.clear_commits_for_run(&rid);
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    let backoffs = [
+        Duration::from_millis(500),
+        Duration::from_secs(1),
+        Duration::from_secs(2),
+        Duration::from_secs(5),
+    ];
+    let mut attempt = 0usize;
+
+    tracing::info!(
+        "Starting stateless Rust worker '{}' ({}/{}) -> {}",
+        worker_id,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        control_url
+    );
+
+    while !shutdown.is_cancelled() {
+        let connect_res = async {
+            let ep = Endpoint::from_shared(control_url.clone())
+                .map_err(|e| e.to_string())?
+                .tcp_keepalive(Some(Duration::from_secs(15)))
+                .http2_keep_alive_interval(Duration::from_secs(15));
+            let channel = ep.connect().await.map_err(|e| e.to_string())?;
+            Ok::<_, String>(
+                WorkerTunnelServiceClient::new(channel)
+                    .max_decoding_message_size(64 * 1024 * 1024)
+                    .max_encoding_message_size(64 * 1024 * 1024),
+            )
+        }
+        .await;
+
+        let mut client = match connect_res {
+            Ok(c) => c,
+            Err(e) => {
+                let wait = backoffs[attempt.min(backoffs.len() - 1)];
+                attempt += 1;
+                tracing::warn!("Control Plane unreachable ({e}); retrying in {wait:?}…");
+                tokio::select! {
+                    _ = shutdown.cancelled() => break,
+                    _ = tokio::time::sleep(wait) => continue,
+                }
+            }
+        };
+
+        let (stream_tx, stream_rx) = mpsc::channel::<WorkerToControlFrame>(512);
+        let hello = WorkerToControlFrame {
+            frame: Some(worker_to_control_frame::Frame::Hello(WorkerHello {
+                worker_id: worker_id.clone(),
+                hostname: hostname.clone(),
+                os: std::env::consts::OS.to_string(),
+                arch: std::env::consts::ARCH.to_string(),
+                labels: labels.clone(),
+                max_concurrency,
+                api_version: API_VERSION.to_string(),
+                build_version: env!("CARGO_PKG_VERSION").to_string(),
+                oneshot_run_id: oneshot_run_id.clone(),
+                auth_token: String::new(),
+            })),
+        };
+        if stream_tx.send(hello).await.is_err() {
+            continue;
+        }
+
+        let response = match client.open_tunnel(ReceiverStream::new(stream_rx)).await {
+            Ok(r) => r,
+            Err(e) => {
+                let wait = backoffs[attempt.min(backoffs.len() - 1)];
+                attempt += 1;
+                tracing::warn!("OpenTunnel handshake failed ({e}); retrying in {wait:?}…");
+                tokio::select! {
+                    _ = shutdown.cancelled() => break,
+                    _ = tokio::time::sleep(wait) => continue,
+                }
+            }
+        };
+
+        attempt = 0;
+        let mut inbound = response.into_inner();
+
+        // Replay any unacknowledged frames buffered during disconnect before attaching live writer!
+        {
+            let replay = ring.lock().await.snapshot_frames();
+            if !replay.is_empty() {
+                tracing::info!("Replaying {} buffered frames after reconnect", replay.len());
+                for f in replay {
+                    let _ = stream_tx.send(f).await;
+                }
+            }
+            *live_tunnel_tx.lock().await = Some(stream_tx.clone());
+        }
+
+        let mut hb_interval = tokio::time::interval(Duration::from_secs(10));
+        let mut completed_oneshot = false;
+
+        loop {
+            tokio::select! {
+                _ = shutdown.cancelled() => break,
+                _ = hb_interval.tick() => {
+                    let active_ids: Vec<String> = active_runs.iter().map(|e| e.key().clone()).collect();
+                    let hb = WorkerToControlFrame {
+                        frame: Some(worker_to_control_frame::Frame::Heartbeat(WorkerHeartbeat {
+                            worker_id: worker_id.clone(),
+                            active_run_ids: active_ids,
+                            cpu_percent: 0.0,
+                            memory_bytes: 0,
+                            timestamp_unix_ms: now_ms(),
+                        })),
+                    };
+                    if stream_tx.send(hb).await.is_err() {
+                        break;
+                    }
+                }
+                msg_res = inbound.message() => {
+                    let frame = match msg_res {
+                        Ok(Some(f)) => f,
+                        Ok(None) => {
+                            tracing::warn!("Control Plane closed tunnel stream");
+                            break;
+                        }
+                        Err(e) => {
+                            tracing::warn!("Tunnel stream error: {e}");
+                            break;
+                        }
+                    };
+
+                    if frame.control_seq > 0 {
+                        let _ = stream_tx.try_send(WorkerToControlFrame {
+                            frame: Some(worker_to_control_frame::Frame::AckControlSeq(frame.control_seq)),
+                        });
+                    }
+
+                    match frame.frame {
+                        Some(control_to_worker_frame::Frame::Welcome(w)) => {
+                            tracing::info!(
+                                "Connected to Control Plane replica '{}' (api_version={})",
+                                w.instance_id,
+                                w.api_version
+                            );
+                        }
+                        Some(control_to_worker_frame::Frame::AckEventSeq(ack_seq)) => {
+                            ring.lock().await.ack_up_to(ack_seq);
+                        }
+                        Some(control_to_worker_frame::Frame::ResolveInterrupt(res)) => {
+                            let _ = interrupts.resolve(res);
+                        }
+                        Some(control_to_worker_frame::Frame::CancelRunId(run_id)) => {
+                            if let Some((_, tok)) = active_runs.remove(&run_id) {
+                                tok.cancel();
+                            }
+                        }
+                        Some(control_to_worker_frame::Frame::DispatchRun(bundle)) => {
+                            let run_id = bundle.run_id.clone();
+                            tracing::info!("Accepted stateless run {} (session={})", run_id, bundle.session_id);
+                            let run_cancel = CancellationToken::new();
+                            active_runs.insert(run_id.clone(), run_cancel.clone());
+
+                            let wid = worker_id.clone();
+                            let llm_cl = llm.clone();
+                            let int_br = interrupts.clone();
+                            let out_tx = task_out_tx.clone();
+                            let out_tx_events = task_out_tx.clone();
+                            let runs_map = Arc::clone(&active_runs);
+                            let is_oneshot = oneshot || !oneshot_run_id.is_empty();
+                            let shut_oneshot = shutdown.clone();
+
+                            tokio::spawn(async move {
+                                let commit = execute_stateless_run(
+                                    bundle,
+                                    wid,
+                                    llm_cl,
+                                    int_br,
+                                    run_cancel,
+                                    move |ev| {
+                                        let seq = ev.seq;
+                                        let _ = out_tx_events.send((
+                                            Some(seq),
+                                            WorkerToControlFrame {
+                                                frame: Some(worker_to_control_frame::Frame::RunEvent(ev)),
+                                            },
+                                        ));
+                                    },
+                                )
+                                .await;
+
+                                let _ = out_tx.send((
+                                    None,
+                                    WorkerToControlFrame {
+                                        frame: Some(worker_to_control_frame::Frame::RunCommit(commit)),
+                                    },
+                                ));
+                                runs_map.remove(&run_id);
+                                if is_oneshot {
+                                    tokio::time::sleep(Duration::from_millis(300)).await;
+                                    shut_oneshot.cancel();
+                                }
+                            });
+                            if oneshot || !oneshot_run_id.is_empty() {
+                                completed_oneshot = true;
+                            }
+                        }
+                        None => {}
+                    }
+                }
+            }
+        }
+
+        *live_tunnel_tx.lock().await = None;
+        if completed_oneshot && shutdown.is_cancelled() {
+            break;
+        }
+    }
+}
+
+fn parse_labels(raw: &str) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    map.insert("os".to_string(), std::env::consts::OS.to_string());
+    map.insert("arch".to_string(), std::env::consts::ARCH.to_string());
+    for pair in raw.split(',') {
+        let trimmed = pair.trim();
+        if let Some((k, v)) = trimmed.split_once('=') {
+            let k = k.trim();
+            let v = v.trim();
+            if !k.is_empty() && !v.is_empty() {
+                map.insert(k.to_string(), v.to_string());
+            }
+        }
+    }
+    map
+}
+
+fn read_hostname() -> String {
+    std::env::var("HOSTNAME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            std::process::Command::new("hostname")
+                .output()
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        })
+        .unwrap_or_else(|| "macos-node".to_string())
+}
+
+fn load_or_create_worker_id(hostname: &str) -> String {
+    let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string()));
+    let id_file = home.join(".harness").join("worker-id");
+    if let Ok(existing) = std::fs::read_to_string(&id_file) {
+        let t = existing.trim();
+        if !t.is_empty() {
+            return t.to_string();
+        }
+    }
+    let generated = format!(
+        "{}-{}",
+        hostname.to_lowercase(),
+        &Uuid::new_v4().simple().to_string()[..6]
+    );
+    if let Some(parent) = id_file.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(&id_file, &generated);
+    generated
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|d| i64::try_from(d.as_millis()).ok())
+        .unwrap_or(0)
+}

@@ -1,0 +1,30 @@
+.PHONY: all proto control worker app test e2e clean
+
+all: proto control worker app
+
+proto:
+	rm -rf gen/go/harness gen/rust/src/pb gen/ts/src gen/swift/Sources/HarnessProto gen/kotlin/src gen/csharp/Generated
+	buf lint
+	buf generate
+
+control:
+	cd control-plane && go build -o ../bin/harness-control ./cmd/harness-control
+
+worker:
+	cd worker && cargo build --release -p harnessd
+	mkdir -p bin
+	cp worker/target/release/harnessd bin/harnessd
+
+app: worker
+	./clients/apple/scripts/build_macos_app.sh
+
+test:
+	cd control-plane && go test ./...
+	cd worker && cargo test --workspace
+	./clients/apple/scripts/run_tests.sh
+
+e2e: control worker
+	python3 scripts/e2e_verify.py
+
+clean:
+	rm -rf bin dist control-plane/bin worker/target clients/apple/.build clients/apple/dist

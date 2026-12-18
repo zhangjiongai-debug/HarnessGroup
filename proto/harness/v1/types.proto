@@ -1,0 +1,282 @@
+syntax = "proto3";
+package harness.v1;
+
+option go_package = "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1;harnessv1";
+option csharp_namespace = "Harness.V1";
+option java_package = "com.harnessgroup.v1";
+option java_multiple_files = true;
+option swift_prefix = "HV1";
+
+// Encrypted reasoning state preserved across stateless multi-turn OpenAI Responses calls.
+message EncryptedReasoning {
+  string id = 1;
+  repeated string summary = 2;
+  string encrypted_content = 3;
+}
+
+// Tool invocation emitted by the model. Uses raw canonical JSON string to preserve
+// exact key ordering (KV-cache prefix stability) and 64-bit integer precision.
+message ToolUse {
+  string id = 1;
+  string name = 2;
+  string input_json = 3;
+}
+
+// Result of executing a tool call.
+message ToolResult {
+  string tool_use_id = 1;
+  string content = 2;
+  bool is_error = 3;
+  repeated ImageRef images = 4;
+}
+
+// Image attachment reference (inline for <= 256KB or addressable via artifact store).
+message ImageRef {
+  string artifact_id = 1;
+  string mime_type = 2;
+  string download_url = 3;
+  bytes inline_bytes = 4;
+  int32 width = 5;
+  int32 height = 6;
+  string filename = 7;
+}
+
+// Provider-neutral content block (1:1 parity with HarnessStudio ContentBlock).
+message ContentBlock {
+  oneof kind {
+    string text = 1;
+    string thinking = 2;
+    EncryptedReasoning reasoning = 3;
+    ToolUse tool_use = 4;
+    ToolResult tool_result = 5;
+    ImageRef image = 6;
+  }
+}
+
+// Conversation message supporting multi-turn compaction anchors and synthetic injections.
+message ChatMessage {
+  string id = 1;
+  string role = 2; // "user" | "assistant"
+  repeated ContentBlock blocks = 3;
+  int64 created_at_unix_ms = 4;
+  bool synthetic = 5;
+  string compacted_request = 6;
+  repeated ImageRef compacted_images = 7;
+}
+
+enum TodoStatus {
+  TODO_STATUS_UNSPECIFIED = 0;
+  TODO_STATUS_PENDING = 1;
+  TODO_STATUS_IN_PROGRESS = 2;
+  TODO_STATUS_COMPLETED = 3;
+}
+
+message TodoItem {
+  string id = 1;
+  string content = 2;
+  TodoStatus status = 3;
+  string active_form = 4;
+}
+
+message TokenUsage {
+  int64 input_tokens = 1;
+  int64 output_tokens = 2;
+  int64 cache_read_tokens = 3;
+  int64 cache_write_tokens = 4;
+}
+
+enum UsageCategory {
+  USAGE_CATEGORY_UNSPECIFIED = 0;
+  USAGE_CATEGORY_MAIN = 1;
+  USAGE_CATEGORY_MEMORY = 2;
+  USAGE_CATEGORY_COMPACTION = 3;
+  USAGE_CATEGORY_TITLE = 4;
+  USAGE_CATEGORY_WORKFLOW = 5;
+  USAGE_CATEGORY_SUBAGENT = 6;
+  USAGE_CATEGORY_TEAMMATE = 7;
+  USAGE_CATEGORY_EVALUATOR = 8;
+}
+
+message UsageRecord {
+  string id = 1;
+  UsageCategory category = 2;
+  string provider_name = 3;
+  string model = 4;
+  TokenUsage usage = 5;
+  int64 recorded_at_unix_ms = 6;
+}
+
+// Project memory item dispatched to stateless workers.
+message MemoryItem {
+  string slug = 1;
+  string name = 2;
+  string memory_type = 3; // "user" | "feedback" | "project" | "reference"
+  string description = 4;
+  string body = 5;
+  uint64 version = 6;
+  int64 updated_at_unix_ms = 7;
+}
+
+enum MemoryMutationOp {
+  MEMORY_MUTATION_OP_UNSPECIFIED = 0;
+  MEMORY_MUTATION_OP_UPSERT = 1;
+  MEMORY_MUTATION_OP_DELETE = 2;
+}
+
+// Optimistic memory delta returned by stateless workers upon run completion.
+message MemoryMutation {
+  MemoryMutationOp op = 1;
+  MemoryItem item = 2;
+  uint64 expected_version = 3;
+}
+
+message SkillFile {
+  string rel_path = 1;
+  bytes content = 2;
+  bool executable = 3;
+}
+
+// Self-contained skill package materialized into the worker sandbox on demand.
+message SkillBundle {
+  string id = 1;
+  string scope = 2; // "global" | "project"
+  string name = 3;
+  string description = 4;
+  string skill_md = 5;
+  repeated SkillFile bundled_files = 6;
+}
+
+message StdioMcp {
+  string command = 1;
+  repeated string args = 2;
+  map<string, string> env = 3;
+}
+
+message HttpMcp {
+  string url = 1;
+  map<string, string> headers = 2;
+}
+
+message McpServerSpec {
+  string id = 1;
+  string name = 2;
+  oneof transport {
+    StdioMcp stdio = 3;
+    HttpMcp http = 4;
+  }
+}
+
+message AcpAgentSpec {
+  string id = 1;
+  string name = 2;
+  string command = 3;
+  repeated string args = 4;
+  map<string, string> env = 5;
+}
+
+enum ProviderKind {
+  PROVIDER_KIND_UNSPECIFIED = 0;
+  PROVIDER_KIND_OPENAI_COMPATIBLE = 1;
+  PROVIDER_KIND_OPENAI_RESPONSES = 2;
+  PROVIDER_KIND_ANTHROPIC = 3;
+}
+
+enum ReasoningEffort {
+  REASONING_EFFORT_UNSPECIFIED = 0;
+  REASONING_EFFORT_MINIMAL = 1;
+  REASONING_EFFORT_LOW = 2;
+  REASONING_EFFORT_MEDIUM = 3;
+  REASONING_EFFORT_HIGH = 4;
+}
+
+// Model connection config (api_key is populated in-memory ONLY inside TaskDispatchBundle).
+message ModelEndpoint {
+  string profile_id = 1;
+  string name = 2;
+  ProviderKind kind = 3;
+  string base_url = 4;
+  string api_key = 5;
+  string model = 6;
+  int32 max_tokens = 7;
+  optional double temperature = 8;
+  bool stream = 9;
+  bool use_max_completion_tokens = 10;
+  map<string, string> extra_headers = 11;
+  ReasoningEffort reasoning_effort = 12;
+}
+
+message ModelRouting {
+  ModelEndpoint main = 1;
+  ModelEndpoint evaluator = 2;
+  ModelEndpoint lightweight = 3;
+}
+
+enum PermissionMode {
+  PERMISSION_MODE_UNSPECIFIED = 0;
+  PERMISSION_MODE_ASK = 1;
+  PERMISSION_MODE_AUTO_APPROVE = 2;
+  PERMISSION_MODE_READ_ONLY = 3;
+}
+
+message SandboxPolicy {
+  bool enabled = 1;
+  bool allow_network = 2;
+  repeated string extra_writable_paths = 3;
+  repeated string protected_write_paths = 4;
+}
+
+enum HookStage {
+  HOOK_STAGE_UNSPECIFIED = 0;
+  HOOK_STAGE_USER_PROMPT_SUBMIT = 1;
+  HOOK_STAGE_PRE_TOOL_USE = 2;
+  HOOK_STAGE_POST_TOOL_USE = 3;
+  HOOK_STAGE_STOP = 4;
+}
+
+message ShellHookSpec {
+  HookStage stage = 1;
+  string matcher = 2;
+  string command = 3;
+  int32 timeout_sec = 4;
+}
+
+message ExecutionPolicy {
+  PermissionMode permission_mode = 1;
+  SandboxPolicy sandbox = 2;
+  repeated string allowed_command_prefixes = 3;
+  repeated string denied_command_prefixes = 4;
+  int32 max_rounds = 5;
+  int32 interrupt_timeout_sec = 6;
+  int64 max_artifact_bytes = 7;
+  string goal_condition = 8;
+  bool checkpoints_enabled = 9;
+  repeated ShellHookSpec hooks = 10;
+  string custom_system_prompt = 11;
+}
+
+message ArtifactMeta {
+  string id = 1;
+  string run_id = 2;
+  string filename = 3;
+  string mime_type = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  string download_url = 7;
+  int64 expires_at_unix_ms = 8;
+}
+
+message FileChangeDiff {
+  string path = 1;
+  string unified_diff = 2;
+  string change_kind = 3; // "created" | "modified" | "deleted"
+  string tool_name = 4;
+  int64 timestamp_unix_ms = 5;
+}
+
+message GitOutcome {
+  string head_sha = 1;
+  string branch = 2;
+  bool pushed = 3;
+  string uncommitted_diff_patch = 4;
+  repeated string changed_files = 5;
+}

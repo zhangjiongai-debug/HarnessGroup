@@ -1,0 +1,33 @@
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Build outputs
+dist/
+bin/
+.build/
+target/
+node_modules/
+
+# Runtime & local databases
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sock
+.harness_runtime/
+
+# Rust
+worker/target/
+
+# Apple / Swift
+clients/apple/.build/
+clients/apple/.swiftpm/
+clients/apple/DerivedData/
+clients/apple/dist/
+
+# Web
+web-ui/dist/
+web-ui/node_modules/

@@ -1,0 +1,491 @@
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/bus"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
+	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
+)
+
+var ErrNoWorkerAvailable = errors.New("no matching online worker available")
+
+type WorkerConn struct {
+	ConnID       uint64
+	WorkerID     string
+	Hostname     string
+	OS           string
+	Arch         string
+	Labels       map[string]string
+	MaxConc      int32
+	BuildVersion string
+	OneshotRunID string
+	InstanceID   string
+
+	SendCh chan *v1.ControlToWorkerFrame
+
+	mu            sync.Mutex
+	activeRuns    map[string]struct{}
+	cpuPercent    float64
+	memoryBytes   uint64
+	lastHeartbeat time.Time
+	controlSeq    uint64
+	closed        bool
+}
+
+func (w *WorkerConn) NextSeq() uint64 {
+	return atomic.AddUint64(&w.controlSeq, 1)
+}
+
+func (w *WorkerConn) Send(frame *v1.ControlToWorkerFrame) bool {
+	w.mu.Lock()
+	if w.closed {
+		w.mu.Unlock()
+		return false
+	}
+	frame.ControlSeq = atomic.AddUint64(&w.controlSeq, 1)
+	w.mu.Unlock()
+
+	select {
+	case w.SendCh <- frame:
+		return true
+	default:
+		return false
+	}
+}
+
+func (w *WorkerConn) Snapshot(instanceID string) *v1.WorkerNodeInfo {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	labels := make(map[string]string, len(w.Labels))
+	for k, v := range w.Labels {
+		labels[k] = v
+	}
+	return &v1.WorkerNodeInfo{
+		WorkerId:            w.WorkerID,
+		Hostname:            w.Hostname,
+		Os:                  w.OS,
+		Arch:                w.Arch,
+		Labels:              labels,
+		MaxConcurrency:      w.MaxConc,
+		ActiveRuns:          int32(len(w.activeRuns)),
+		CpuPercent:          w.cpuPercent,
+		MemoryBytes:         w.memoryBytes,
+		LastHeartbeatUnixMs: w.lastHeartbeat.UnixMilli(),
+		Online:              !w.closed,
+		ConnectedInstanceId: instanceID,
+		Version:             w.BuildVersion,
+	}
+}
+
+type queuedTask struct {
+	bundle       *v1.TaskDispatchBundle
+	warmWorkerID string
+	enqueuedAt   time.Time
+}
+
+type Hub struct {
+	instanceID string
+	store      store.Store
+	bus        *bus.EventBus
+
+	mu         sync.Mutex
+	nextConnID uint64
+	workers    map[string]*WorkerConn
+	runToWork  map[string]string
+	pending    []*queuedTask
+}
+
+func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
+	return &Hub{
+		instanceID: instanceID,
+		store:      st,
+		bus:        eb,
+		workers:    make(map[string]*WorkerConn),
+		runToWork:  make(map[string]string),
+	}
+}
+
+func (h *Hub) InstanceID() string {
+	return h.instanceID
+}
+
+func (h *Hub) OnlineCount() int32 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return int32(len(h.workers))
+}
+
+func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
+	maxConc := hello.MaxConcurrency
+	if maxConc <= 0 {
+		maxConc = 4
+	}
+	labels := make(map[string]string, len(hello.Labels)+2)
+	for k, v := range hello.Labels {
+		labels[k] = v
+	}
+	if hello.Os != "" {
+		labels["os"] = strings.ToLower(hello.Os)
+	}
+	if hello.Arch != "" {
+		labels["arch"] = strings.ToLower(hello.Arch)
+	}
+
+	h.mu.Lock()
+	h.nextConnID++
+	conn := &WorkerConn{
+		ConnID:        h.nextConnID,
+		WorkerID:      hello.WorkerId,
+		Hostname:      hello.Hostname,
+		OS:            hello.Os,
+		Arch:          hello.Arch,
+		Labels:        labels,
+		MaxConc:       maxConc,
+		BuildVersion:  hello.BuildVersion,
+		OneshotRunID:  hello.OneshotRunId,
+		InstanceID:    h.instanceID,
+		SendCh:        make(chan *v1.ControlToWorkerFrame, 256),
+		activeRuns:    make(map[string]struct{}),
+		lastHeartbeat: time.Now(),
+	}
+	if prev, ok := h.workers[hello.WorkerId]; ok {
+		prev.mu.Lock()
+		prev.closed = true
+		for r := range prev.activeRuns {
+			conn.activeRuns[r] = struct{}{}
+		}
+		prev.mu.Unlock()
+	}
+	h.workers[hello.WorkerId] = conn
+	h.drainPendingLocked()
+	h.mu.Unlock()
+	return conn
+}
+
+// Unregister removes a disconnected worker connection. If the worker did not immediately reconnect
+// under a newer ConnID, any in-flight runs on it are marked FAILED_WORKER_LOST after gracePeriod.
+func (h *Hub) Unregister(conn *WorkerConn, gracePeriod time.Duration) {
+	conn.mu.Lock()
+	conn.closed = true
+	conn.mu.Unlock()
+
+	checkAndFail := func() {
+		h.mu.Lock()
+		cur, exists := h.workers[conn.WorkerID]
+		if exists && cur.ConnID != conn.ConnID {
+			// Worker already reconnected with a newer tunnel stream!
+			h.mu.Unlock()
+			return
+		}
+		if exists && cur.ConnID == conn.ConnID {
+			delete(h.workers, conn.WorkerID)
+		}
+		var orphaned []string
+		for runID, wid := range h.runToWork {
+			if wid == conn.WorkerID {
+				orphaned = append(orphaned, runID)
+				delete(h.runToWork, runID)
+			}
+		}
+		h.mu.Unlock()
+
+		for _, runID := range orphaned {
+			h.failOrphanedRun(runID, conn.WorkerID)
+		}
+	}
+
+	if gracePeriod <= 0 {
+		checkAndFail()
+	} else {
+		time.AfterFunc(gracePeriod, checkAndFail)
+	}
+}
+
+func (h *Hub) failOrphanedRun(runID, workerID string) {
+	ctx := context.Background()
+	rec, err := h.store.GetRun(ctx, runID)
+	if err != nil {
+		return
+	}
+	switch rec.Status {
+	case v1.RunStatus_RUN_STATUS_COMPLETED,
+		v1.RunStatus_RUN_STATUS_FAILED,
+		v1.RunStatus_RUN_STATUS_CANCELLED,
+		v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST:
+		return
+	}
+	now := time.Now().UnixMilli()
+	msg := fmt.Sprintf("worker %s disconnected and exceeded lease timeout", workerID)
+	_ = h.store.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST, workerID, msg, now)
+	ev := &v1.RunEvent{
+		RunId:           runID,
+		SessionId:       rec.SessionId,
+		Seq:             rec.LatestSeq + 1,
+		TimestampUnixMs: now,
+		Payload: &v1.RunEvent_RunFailed{
+			RunFailed: &v1.RunFailed{
+				Code:      "WORKER_LOST",
+				Message:   msg,
+				Retryable: true,
+			},
+		},
+	}
+	_ = h.store.AppendRunEvents(ctx, []*v1.RunEvent{ev})
+	h.bus.Publish(ev)
+}
+
+func (h *Hub) UpdateHeartbeat(workerID string, hb *v1.WorkerHeartbeat) {
+	h.mu.Lock()
+	w, ok := h.workers[workerID]
+	h.mu.Unlock()
+	if !ok {
+		return
+	}
+	w.mu.Lock()
+	w.lastHeartbeat = time.Now()
+	w.cpuPercent = hb.CpuPercent
+	w.memoryBytes = hb.MemoryBytes
+	w.mu.Unlock()
+}
+
+func (h *Hub) StartReaper(ctx context.Context, leaseTimeout time.Duration) {
+	if leaseTimeout <= 0 {
+		leaseTimeout = 30 * time.Second
+	}
+	ticker := time.NewTicker(5 * time.Second)
+	go func() {
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				now := time.Now()
+				var stale []*WorkerConn
+				h.mu.Lock()
+				for _, w := range h.workers {
+					w.mu.Lock()
+					expired := now.Sub(w.lastHeartbeat) > leaseTimeout
+					w.mu.Unlock()
+					if expired {
+						stale = append(stale, w)
+					}
+				}
+				h.mu.Unlock()
+				for _, w := range stale {
+					h.Unregister(w, 0)
+				}
+			}
+		}
+	}()
+}
+
+func (h *Hub) ListWorkers() []*v1.WorkerNodeInfo {
+	h.mu.Lock()
+	list := make([]*WorkerConn, 0, len(h.workers))
+	for _, w := range h.workers {
+		list = append(list, w)
+	}
+	h.mu.Unlock()
+
+	out := make([]*v1.WorkerNodeInfo, 0, len(list))
+	for _, w := range list {
+		out = append(out, w.Snapshot(h.instanceID))
+	}
+	return out
+}
+
+// Dispatch routes a TaskDispatchBundle to a matching online worker immediately,
+// or queues it until a matching worker connects or frees a concurrency slot.
+func (h *Hub) Dispatch(bundle *v1.TaskDispatchBundle, warmWorkerID string) (dispatchedWorkerID string, queued bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if w := h.pickWorkerLocked(bundle, warmWorkerID); w != nil {
+		if h.assignToWorkerLocked(w, bundle) {
+			return w.WorkerID, false
+		}
+	}
+	h.pending = append(h.pending, &queuedTask{
+		bundle:       bundle,
+		warmWorkerID: warmWorkerID,
+		enqueuedAt:   time.Now(),
+	})
+	return "", true
+}
+
+func (h *Hub) CompleteRun(workerID, runID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.runToWork, runID)
+	if w, ok := h.workers[workerID]; ok {
+		w.mu.Lock()
+		delete(w.activeRuns, runID)
+		w.mu.Unlock()
+	}
+	h.drainPendingLocked()
+}
+
+func (h *Hub) SendInterruptResolution(res *v1.InterruptResolution) error {
+	h.mu.Lock()
+	wid := h.runToWork[res.RunId]
+	w := h.workers[wid]
+	h.mu.Unlock()
+	if w == nil {
+		return ErrNoWorkerAvailable
+	}
+	if !w.Send(&v1.ControlToWorkerFrame{
+		Frame: &v1.ControlToWorkerFrame_ResolveInterrupt{ResolveInterrupt: res},
+	}) {
+		return errors.New("failed to enqueue interrupt resolution to worker tunnel")
+	}
+	return nil
+}
+
+func (h *Hub) CancelRun(runID string) (cancelledQueued bool, err error) {
+	h.mu.Lock()
+	for i, qt := range h.pending {
+		if qt.bundle.RunId == runID {
+			h.pending = append(h.pending[:i], h.pending[i+1:]...)
+			h.mu.Unlock()
+			return true, nil
+		}
+	}
+	wid := h.runToWork[runID]
+	w := h.workers[wid]
+	h.mu.Unlock()
+
+	if w == nil {
+		return false, ErrNoWorkerAvailable
+	}
+	if !w.Send(&v1.ControlToWorkerFrame{
+		Frame: &v1.ControlToWorkerFrame_CancelRunId{CancelRunId: runID},
+	}) {
+		return false, errors.New("failed to send cancel signal to worker tunnel")
+	}
+	return false, nil
+}
+
+func (h *Hub) drainPendingLocked() {
+	if len(h.pending) == 0 {
+		return
+	}
+	remaining := h.pending[:0]
+	for _, qt := range h.pending {
+		if w := h.pickWorkerLocked(qt.bundle, qt.warmWorkerID); w != nil && h.assignToWorkerLocked(w, qt.bundle) {
+			go func(runID, workerID string) {
+				_ = h.store.UpdateRunStatus(context.Background(), runID, v1.RunStatus_RUN_STATUS_MATERIALIZING, workerID, "", 0)
+			}(qt.bundle.RunId, w.WorkerID)
+			continue
+		}
+		remaining = append(remaining, qt)
+	}
+	h.pending = remaining
+}
+
+func (h *Hub) assignToWorkerLocked(w *WorkerConn, bundle *v1.TaskDispatchBundle) bool {
+	w.mu.Lock()
+	if w.closed || int32(len(w.activeRuns)) >= w.MaxConc {
+		w.mu.Unlock()
+		return false
+	}
+	w.activeRuns[bundle.RunId] = struct{}{}
+	w.mu.Unlock()
+
+	if !w.Send(&v1.ControlToWorkerFrame{
+		Frame: &v1.ControlToWorkerFrame_DispatchRun{DispatchRun: bundle},
+	}) {
+		w.mu.Lock()
+		delete(w.activeRuns, bundle.RunId)
+		w.mu.Unlock()
+		return false
+	}
+	h.runToWork[bundle.RunId] = w.WorkerID
+	return true
+}
+
+func (h *Hub) pickWorkerLocked(bundle *v1.TaskDispatchBundle, warmWorkerID string) *WorkerConn {
+	// 1. Oneshot worker specifically launched for this run_id.
+	for _, w := range h.workers {
+		if w.OneshotRunID != "" && w.OneshotRunID == bundle.RunId && h.workerHasSlot(w) {
+			return w
+		}
+	}
+
+	var explicitID, selector string
+	if bundle.Target != nil {
+		switch t := bundle.Target.Kind.(type) {
+		case *v1.ComputeTarget_WorkerId:
+			explicitID = strings.TrimSpace(t.WorkerId)
+		case *v1.ComputeTarget_LabelSelector:
+			selector = strings.TrimSpace(t.LabelSelector)
+		}
+	}
+
+	// 2. Explicit worker_id target.
+	if explicitID != "" {
+		if w, ok := h.workers[explicitID]; ok && h.workerHasSlot(w) {
+			return w
+		}
+		return nil
+	}
+
+	// 3. 15-minute soft affinity warm worker cache hit.
+	if warmWorkerID != "" {
+		if w, ok := h.workers[warmWorkerID]; ok && w.OneshotRunID == "" && h.workerHasSlot(w) && matchesSelector(w.Labels, selector) {
+			return w
+		}
+	}
+
+	// 4. Least-loaded worker matching label_selector.
+	var best *WorkerConn
+	bestRatio := 2.0
+	for _, w := range h.workers {
+		if w.OneshotRunID != "" || !h.workerHasSlot(w) || !matchesSelector(w.Labels, selector) {
+			continue
+		}
+		w.mu.Lock()
+		ratio := float64(len(w.activeRuns)) / float64(w.MaxConc)
+		w.mu.Unlock()
+		if best == nil || ratio < bestRatio {
+			best = w
+			bestRatio = ratio
+		}
+	}
+	return best
+}
+
+func (h *Hub) workerHasSlot(w *WorkerConn) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return !w.closed && int32(len(w.activeRuns)) < w.MaxConc
+}
+
+func matchesSelector(labels map[string]string, selector string) bool {
+	if selector == "" {
+		return true
+	}
+	for _, part := range strings.Split(selector, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		kv := strings.SplitN(part, "=", 2)
+		if len(kv) != 2 {
+			continue
+		}
+		k := strings.TrimSpace(kv[0])
+		v := strings.TrimSpace(kv[1])
+		if !strings.EqualFold(labels[k], v) {
+			return false
+		}
+	}
+	return true
+}

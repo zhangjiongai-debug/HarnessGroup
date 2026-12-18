@@ -1,0 +1,406 @@
+import Foundation
+
+struct ConnectErrorPayload: Codable {
+    var code: String?
+    var message: String?
+}
+
+struct ConnectStreamEndPayload: Codable {
+    var error: ConnectErrorPayload?
+}
+
+enum ConnectClientError: LocalizedError {
+    case invalidURL(String)
+    case serverError(code: String, message: String, status: Int)
+    case malformedFrame
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL(let u): return "无效的服务地址: \(u)"
+        case .serverError(let code, let msg, let st): return "[\(code) / HTTP \(st)] \(msg)"
+        case .malformedFrame: return "流式协议帧格式错误"
+        }
+    }
+}
+
+/// Incremental decoder for Connect v1 streaming envelopes: `[flags: 1B][big-endian len: 4B][payload]`.
+struct ConnectEnvelopeParser {
+    private var buffer = Data()
+
+    mutating func append(_ chunk: Data) {
+        buffer.append(chunk)
+    }
+
+    mutating func appendByte(_ byte: UInt8) {
+        buffer.append(byte)
+    }
+
+    mutating func nextFrame() -> (flags: UInt8, payload: Data)? {
+        guard buffer.count >= 5 else { return nil }
+        let start = buffer.startIndex
+        let flags = buffer[start]
+        let b1 = UInt32(buffer[start + 1]) << 24
+        let b2 = UInt32(buffer[start + 2]) << 16
+        let b3 = UInt32(buffer[start + 3]) << 8
+        let b4 = UInt32(buffer[start + 4])
+        let len = Int(b1 | b2 | b3 | b4)
+        guard buffer.count >= 5 + len else { return nil }
+        let payload = buffer.subdata(in: (start + 5)..<(start + 5 + len))
+        buffer.removeSubrange(start..<(start + 5 + len))
+        return (flags, payload)
+    }
+
+    static func encodeEnvelope(flags: UInt8 = 0x00, payload: Data) -> Data {
+        var out = Data(capacity: 5 + payload.count)
+        out.append(flags)
+        let len = UInt32(payload.count).bigEndian
+        withUnsafeBytes(of: len) { out.append(contentsOf: $0) }
+        out.append(payload)
+        return out
+    }
+}
+
+/// Unified ConnectRPC v1 client speaking identical JSON / Connect+JSON wire protocol
+/// to both Go `harness-control` and local Rust `harnessd local`.
+final class HarnessConnectClient: Sendable {
+    let baseURL: String
+    let localToken: String?
+    private let session: URLSession
+
+    init(baseURL: String, localToken: String? = nil) {
+        self.baseURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
+        self.localToken = localToken
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 60
+        cfg.timeoutIntervalForResource = 3600
+        self.session = URLSession(configuration: cfg)
+    }
+
+    private func makeRequest(procedure: String, contentType: String, body: Data) throws -> URLRequest {
+        guard let url = URL(string: baseURL + procedure) else {
+            throw ConnectClientError.invalidURL(baseURL + procedure)
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        req.setValue("1", forHTTPHeaderField: "Connect-Protocol-Version")
+        if let tok = localToken, !tok.isEmpty {
+            req.setValue(tok, forHTTPHeaderField: "X-Harness-Local-Token")
+        }
+        req.httpBody = body
+        return req
+    }
+
+    func callUnary<Req: Encodable, Res: Decodable>(procedure: String, request: Req) async throws -> Res {
+        let body = try JSONEncoder().encode(request)
+        let req = try makeRequest(procedure: procedure, contentType: "application/json", body: body)
+        let (data, resp) = try await session.data(for: req)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 500
+        guard (200..<300).contains(status) else {
+            if let errObj = try? JSONDecoder().decode(ConnectErrorPayload.self, from: data) {
+                throw ConnectClientError.serverError(
+                    code: errObj.code ?? "error",
+                    message: errObj.message ?? "请求失败",
+                    status: status
+                )
+            }
+            let raw = String(data: data, encoding: .utf8) ?? "请求失败"
+            throw ConnectClientError.serverError(code: "http_\(status)", message: raw, status: status)
+        }
+        let payload = data.isEmpty ? Data("{}".utf8) : data
+        return try JSONDecoder().decode(Res.self, from: payload)
+    }
+
+    // MARK: - CatalogService
+
+    private struct EmptyReq: Encodable {}
+
+    func getSystemInfo() async throws -> SystemInfoDTO {
+        try await callUnary(procedure: "/harness.v1.CatalogService/GetSystemInfo", request: EmptyReq())
+    }
+
+    func listProjects() async throws -> [ProjectDTO] {
+        struct R: Decodable { var projects: [ProjectDTO]? }
+        let res: R = try await callUnary(procedure: "/harness.v1.CatalogService/ListProjects", request: EmptyReq())
+        return res.projects ?? []
+    }
+
+    func upsertProject(_ project: ProjectDTO, gitSecret: String? = nil) async throws -> ProjectDTO {
+        struct Req: Encodable { var project: ProjectDTO; var gitSecret: String? }
+        struct Res: Decodable { var project: ProjectDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/UpsertProject",
+            request: Req(project: project, gitSecret: gitSecret)
+        )
+        return res.project
+    }
+
+    func deleteProject(_ projectID: String) async throws {
+        struct Req: Encodable { var projectId: String }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/DeleteProject",
+            request: Req(projectId: projectID)
+        )
+    }
+
+    func listSessions(projectID: String = "") async throws -> [SessionSummaryDTO] {
+        struct Req: Encodable { var projectId: String }
+        struct Res: Decodable { var sessions: [SessionSummaryDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/ListSessions",
+            request: Req(projectId: projectID)
+        )
+        return res.sessions ?? []
+    }
+
+    func createSession(projectID: String, title: String = "新会话") async throws -> SessionDetailDTO {
+        struct Req: Encodable { var projectId: String; var title: String }
+        struct Res: Decodable { var session: SessionDetailDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/CreateSession",
+            request: Req(projectId: projectID, title: title)
+        )
+        return res.session
+    }
+
+    func getSession(sessionID: String) async throws -> SessionDetailDTO {
+        struct Req: Encodable { var sessionId: String }
+        struct Res: Decodable { var session: SessionDetailDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/GetSession",
+            request: Req(sessionId: sessionID)
+        )
+        return res.session
+    }
+
+    func deleteSession(sessionID: String) async throws {
+        struct Req: Encodable { var sessionId: String }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/DeleteSession",
+            request: Req(sessionId: sessionID)
+        )
+    }
+
+    func listModelProfiles() async throws -> [ModelProfileDTO] {
+        struct Res: Decodable { var profiles: [ModelProfileDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/ListModelProfiles",
+            request: EmptyReq()
+        )
+        return res.profiles ?? []
+    }
+
+    func upsertModelProfile(_ profile: ModelProfileDTO, apiKey: String? = nil) async throws -> ModelProfileDTO {
+        struct Req: Encodable { var profile: ModelProfileDTO; var apiKey: String? }
+        struct Res: Decodable { var profile: ModelProfileDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/UpsertModelProfile",
+            request: Req(profile: profile, apiKey: apiKey)
+        )
+        return res.profile
+    }
+
+    func deleteModelProfile(_ profileID: String) async throws {
+        struct Req: Encodable { var profileId: String }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/DeleteModelProfile",
+            request: Req(profileId: profileID)
+        )
+    }
+
+    func listMemories(projectID: String) async throws -> [MemoryItemDTO] {
+        struct Req: Encodable { var projectId: String }
+        struct Res: Decodable { var memories: [MemoryItemDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/ListMemories",
+            request: Req(projectId: projectID)
+        )
+        return res.memories ?? []
+    }
+
+    func upsertMemory(projectID: String, memory: MemoryItemDTO) async throws -> MemoryItemDTO {
+        struct Req: Encodable { var projectId: String; var memory: MemoryItemDTO }
+        struct Res: Decodable { var memory: MemoryItemDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/UpsertMemory",
+            request: Req(projectId: projectID, memory: memory)
+        )
+        return res.memory
+    }
+
+    func deleteMemory(projectID: String, slug: String) async throws {
+        struct Req: Encodable { var projectId: String; var slug: String }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/DeleteMemory",
+            request: Req(projectId: projectID, slug: slug)
+        )
+    }
+
+    func listSkills(projectID: String) async throws -> [SkillBundleDTO] {
+        struct Req: Encodable { var projectId: String }
+        struct Res: Decodable { var skills: [SkillBundleDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/ListSkills",
+            request: Req(projectId: projectID)
+        )
+        return res.skills ?? []
+    }
+
+    func upsertSkill(projectID: String, skill: SkillBundleDTO) async throws -> SkillBundleDTO {
+        struct Req: Encodable { var projectId: String; var skill: SkillBundleDTO }
+        struct Res: Decodable { var skill: SkillBundleDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/UpsertSkill",
+            request: Req(projectId: projectID, skill: skill)
+        )
+        return res.skill
+    }
+
+    func deleteSkill(skillID: String) async throws {
+        struct Req: Encodable { var skillId: String }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/DeleteSkill",
+            request: Req(skillId: skillID)
+        )
+    }
+
+    func listMcpServers() async throws -> [McpServerSpecDTO] {
+        struct Res: Decodable { var mcpServers: [McpServerSpecDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/ListMcpServers",
+            request: EmptyReq()
+        )
+        return res.mcpServers ?? []
+    }
+
+    func upsertMcpServer(_ spec: McpServerSpecDTO) async throws -> McpServerSpecDTO {
+        struct Req: Encodable { var mcpServer: McpServerSpecDTO }
+        struct Res: Decodable { var mcpServer: McpServerSpecDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/UpsertMcpServer",
+            request: Req(mcpServer: spec)
+        )
+        return res.mcpServer
+    }
+
+    func deleteMcpServer(_ mcpID: String) async throws {
+        struct Req: Encodable { var mcpId: String }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/DeleteMcpServer",
+            request: Req(mcpId: mcpID)
+        )
+    }
+
+    // MARK: - ClusterAdminService (Control Plane)
+
+    func listWorkers() async throws -> [WorkerNodeInfoDTO] {
+        struct Res: Decodable { var workers: [WorkerNodeInfoDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ClusterAdminService/ListWorkers",
+            request: EmptyReq()
+        )
+        return res.workers ?? []
+    }
+
+    func listEnvTemplates(clusterID: String = "") async throws -> [EnvTemplateDTO] {
+        struct Req: Encodable { var clusterId: String }
+        struct Res: Decodable { var templates: [EnvTemplateDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ClusterAdminService/ListEnvTemplates",
+            request: Req(clusterId: clusterID)
+        )
+        return res.templates ?? []
+    }
+
+    // MARK: - ExecutionService
+
+    func submitTurn(_ req: SubmitTurnRequestDTO) async throws -> SubmitTurnResponseDTO {
+        try await callUnary(procedure: "/harness.v1.ExecutionService/SubmitTurn", request: req)
+    }
+
+    func resolveInterrupt(_ resolution: InterruptResolutionDTO) async throws {
+        struct Req: Encodable { var resolution: InterruptResolutionDTO }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/ResolveInterrupt",
+            request: Req(resolution: resolution)
+        )
+    }
+
+    func cancelRun(runID: String) async throws {
+        struct Req: Encodable { var runId: String }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/CancelRun",
+            request: Req(runId: runID)
+        )
+    }
+
+    /// Streams real-time RunEvents from `afterSeq` using Connect v1 `application/connect+json` framing.
+    func subscribeRunEvents(runID: String, afterSeq: UInt64 = 0) -> AsyncThrowingStream<RunEventDTO, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let jsonReq = try JSONEncoder().encode(
+                        SubscribeRunEventsRequestDTO(runId: runID, afterSeq: String(afterSeq))
+                    )
+                    let enveloped = ConnectEnvelopeParser.encodeEnvelope(flags: 0x00, payload: jsonReq)
+                    let req = try self.makeRequest(
+                        procedure: "/harness.v1.ExecutionService/SubscribeRunEvents",
+                        contentType: "application/connect+json",
+                        body: enveloped
+                    )
+                    let (bytes, response) = try await self.session.bytes(for: req)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 500
+                    guard (200..<300).contains(status) else {
+                        throw ConnectClientError.serverError(
+                            code: "stream_http_\(status)",
+                            message: "订阅事件流失败 (HTTP \(status))",
+                            status: status
+                        )
+                    }
+
+                    var parser = ConnectEnvelopeParser()
+                    let decoder = JSONDecoder()
+                    for try await byte in bytes {
+                        if Task.isCancelled { break }
+                        parser.appendByte(byte)
+                        while let (flags, payload) = parser.nextFrame() {
+                            if (flags & 0x02) != 0 {
+                                if let end = try? decoder.decode(ConnectStreamEndPayload.self, from: payload),
+                                   let err = end.error {
+                                    throw ConnectClientError.serverError(
+                                        code: err.code ?? "stream_error",
+                                        message: err.message ?? "事件流异常中断",
+                                        status: 500
+                                    )
+                                }
+                                continuation.finish()
+                                return
+                            }
+                            let event = try decoder.decode(RunEventDTO.self, from: payload)
+                            continuation.yield(event)
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    if !Task.isCancelled {
+                        continuation.finish(throwing: error)
+                    } else {
+                        continuation.finish()
+                    }
+                }
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
+    }
+}

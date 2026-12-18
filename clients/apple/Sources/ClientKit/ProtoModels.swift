@@ -1,0 +1,774 @@
+import Foundation
+
+// MARK: - ProtoJSON 64-bit Integer & Enum Helpers
+
+/// Decodes ProtoJSON int64/uint64 values whether serialized as JSON strings ("123") or numbers (123).
+enum ProtoNum {
+    static func decodeInt64<K: CodingKey>(_ c: KeyedDecodingContainer<K>, forKey key: K) -> Int64 {
+        if let s = try? c.decodeIfPresent(String.self, forKey: key), let v = Int64(s) { return v }
+        if let n = try? c.decodeIfPresent(Int64.self, forKey: key) { return n }
+        return 0
+    }
+
+    static func decodeUInt64<K: CodingKey>(_ c: KeyedDecodingContainer<K>, forKey key: K) -> UInt64 {
+        if let s = try? c.decodeIfPresent(String.self, forKey: key), let v = UInt64(s) { return v }
+        if let n = try? c.decodeIfPresent(UInt64.self, forKey: key) { return n }
+        return 0
+    }
+}
+
+// MARK: - Core Enums
+
+enum EndpointModeDTO: String, Codable, Sendable {
+    case unspecified = "ENDPOINT_MODE_UNSPECIFIED"
+    case controlPlane = "ENDPOINT_MODE_CONTROL_PLANE"
+    case localDaemon = "ENDPOINT_MODE_LOCAL_DAEMON"
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 1: self = .controlPlane
+            case 2: self = .localDaemon
+            default: self = .unspecified
+            }
+            return
+        }
+        self = .unspecified
+    }
+}
+
+enum ProviderKindDTO: String, Codable, CaseIterable, Identifiable, Sendable {
+    case openAICompatible = "PROVIDER_KIND_OPENAI_COMPATIBLE"
+    case openAIResponses = "PROVIDER_KIND_OPENAI_RESPONSES"
+    case anthropic = "PROVIDER_KIND_ANTHROPIC"
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .openAICompatible: return "OpenAI 兼容 (Chat Completions)"
+        case .openAIResponses: return "OpenAI Responses (/responses)"
+        case .anthropic: return "Anthropic Messages (/v1/messages)"
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 2: self = .openAIResponses
+            case 3: self = .anthropic
+            default: self = .openAICompatible
+            }
+            return
+        }
+        self = .openAICompatible
+    }
+}
+
+enum PermissionModeDTO: String, Codable, CaseIterable, Identifiable, Sendable {
+    case ask = "PERMISSION_MODE_ASK"
+    case autoApprove = "PERMISSION_MODE_AUTO_APPROVE"
+    case readOnly = "PERMISSION_MODE_READ_ONLY"
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .ask: return "危险操作需审批"
+        case .autoApprove: return "自动批准"
+        case .readOnly: return "只读模式"
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 2: self = .autoApprove
+            case 3: self = .readOnly
+            default: self = .ask
+            }
+            return
+        }
+        self = .ask
+    }
+}
+
+enum RunStatusDTO: String, Codable, Sendable {
+    case unspecified = "RUN_STATUS_UNSPECIFIED"
+    case queued = "RUN_STATUS_QUEUED"
+    case buildingImage = "RUN_STATUS_BUILDING_IMAGE"
+    case startingPod = "RUN_STATUS_STARTING_POD"
+    case materializing = "RUN_STATUS_MATERIALIZING"
+    case running = "RUN_STATUS_RUNNING"
+    case waitingApproval = "RUN_STATUS_WAITING_APPROVAL"
+    case finalizing = "RUN_STATUS_FINALIZING"
+    case completed = "RUN_STATUS_COMPLETED"
+    case failed = "RUN_STATUS_FAILED"
+    case cancelled = "RUN_STATUS_CANCELLED"
+    case failedWorkerLost = "RUN_STATUS_FAILED_WORKER_LOST"
+
+    var isTerminal: Bool {
+        switch self {
+        case .completed, .failed, .cancelled, .failedWorkerLost: return true
+        default: return false
+        }
+    }
+
+    var badgeText: String {
+        switch self {
+        case .queued: return "排队中"
+        case .buildingImage: return "构建镜像"
+        case .startingPod: return "拉起容器"
+        case .materializing: return "准备工作区"
+        case .running: return "运行中"
+        case .waitingApproval: return "待人工审批"
+        case .finalizing: return "收尾提交"
+        case .completed: return "已完成"
+        case .failed: return "失败"
+        case .cancelled: return "已中止"
+        case .failedWorkerLost: return "节点失联"
+        case .unspecified: return "就绪"
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            let table: [Int: Self] = [
+                1: .queued, 2: .buildingImage, 3: .startingPod, 4: .materializing,
+                5: .running, 6: .waitingApproval, 7: .finalizing, 8: .completed,
+                9: .failed, 10: .cancelled, 11: .failedWorkerLost,
+            ]
+            self = table[n] ?? .unspecified
+            return
+        }
+        self = .unspecified
+    }
+}
+
+enum TodoStatusDTO: String, Codable, Sendable {
+    case pending = "TODO_STATUS_PENDING"
+    case inProgress = "TODO_STATUS_IN_PROGRESS"
+    case completed = "TODO_STATUS_COMPLETED"
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 2: self = .inProgress
+            case 3: self = .completed
+            default: self = .pending
+            }
+            return
+        }
+        self = .pending
+    }
+}
+
+enum InterruptDecisionDTO: String, Codable, Sendable {
+    case allowOnce = "INTERRUPT_DECISION_ALLOW_ONCE"
+    case allowAlways = "INTERRUPT_DECISION_ALLOW_ALWAYS"
+    case allowPrefix = "INTERRUPT_DECISION_ALLOW_PREFIX"
+    case deny = "INTERRUPT_DECISION_DENY"
+}
+
+// MARK: - Core Messages
+
+struct ToolUseDTO: Codable, Equatable, Sendable {
+    var id: String = ""
+    var name: String = ""
+    var inputJson: String = "{}"
+}
+
+struct ToolResultDTO: Codable, Equatable, Sendable {
+    var toolUseId: String = ""
+    var content: String = ""
+    var isError: Bool = false
+
+    enum CodingKeys: String, CodingKey { case toolUseId, content, isError }
+    init(toolUseId: String = "", content: String = "", isError: Bool = false) {
+        self.toolUseId = toolUseId
+        self.content = content
+        self.isError = isError
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        toolUseId = (try? c.decodeIfPresent(String.self, forKey: .toolUseId)) ?? ""
+        content = (try? c.decodeIfPresent(String.self, forKey: .content)) ?? ""
+        isError = (try? c.decodeIfPresent(Bool.self, forKey: .isError)) ?? false
+    }
+}
+
+struct EncryptedReasoningDTO: Codable, Equatable, Sendable {
+    var id: String?
+    var summary: [String]?
+    var encryptedContent: String?
+}
+
+struct ContentBlockDTO: Codable, Equatable, Sendable {
+    var text: String?
+    var thinking: String?
+    var reasoning: EncryptedReasoningDTO?
+    var toolUse: ToolUseDTO?
+    var toolResult: ToolResultDTO?
+
+    static func textBlock(_ s: String) -> ContentBlockDTO {
+        ContentBlockDTO(text: s)
+    }
+}
+
+struct ChatMessageDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = UUID().uuidString
+    var role: String = "user"
+    var blocks: [ContentBlockDTO] = []
+    var createdAtUnixMs: Int64 = 0
+    var synthetic: Bool = false
+
+    enum CodingKeys: String, CodingKey { case id, role, blocks, createdAtUnixMs, synthetic }
+
+    init(id: String = UUID().uuidString, role: String = "user", blocks: [ContentBlockDTO] = [], synthetic: Bool = false) {
+        self.id = id
+        self.role = role
+        self.blocks = blocks
+        self.createdAtUnixMs = Int64(Date().timeIntervalSince1970 * 1000)
+        self.synthetic = synthetic
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        role = (try? c.decodeIfPresent(String.self, forKey: .role)) ?? "user"
+        blocks = (try? c.decodeIfPresent([ContentBlockDTO].self, forKey: .blocks)) ?? []
+        createdAtUnixMs = ProtoNum.decodeInt64(c, forKey: .createdAtUnixMs)
+        synthetic = (try? c.decodeIfPresent(Bool.self, forKey: .synthetic)) ?? false
+    }
+
+    var plainText: String {
+        blocks.compactMap(\.text).joined(separator: "\n")
+    }
+
+    var thinkingText: String {
+        blocks.compactMap(\.thinking).joined(separator: "\n")
+    }
+}
+
+struct TodoItemDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = UUID().uuidString
+    var content: String = ""
+    var status: TodoStatusDTO = .pending
+    var activeForm: String = ""
+
+    enum CodingKeys: String, CodingKey { case id, content, status, activeForm }
+    init(id: String = UUID().uuidString, content: String, status: TodoStatusDTO = .pending, activeForm: String = "") {
+        self.id = id
+        self.content = content
+        self.status = status
+        self.activeForm = activeForm
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        content = (try? c.decodeIfPresent(String.self, forKey: .content)) ?? ""
+        status = (try? c.decodeIfPresent(TodoStatusDTO.self, forKey: .status)) ?? .pending
+        activeForm = (try? c.decodeIfPresent(String.self, forKey: .activeForm)) ?? ""
+    }
+}
+
+struct TokenUsageDTO: Codable, Equatable, Sendable {
+    var inputTokens: Int64 = 0
+    var outputTokens: Int64 = 0
+    var cacheReadTokens: Int64 = 0
+    var cacheWriteTokens: Int64 = 0
+
+    enum CodingKeys: String, CodingKey { case inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens }
+    init(inputTokens: Int64 = 0, outputTokens: Int64 = 0) {
+        self.inputTokens = inputTokens
+        self.outputTokens = outputTokens
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        inputTokens = ProtoNum.decodeInt64(c, forKey: .inputTokens)
+        outputTokens = ProtoNum.decodeInt64(c, forKey: .outputTokens)
+        cacheReadTokens = ProtoNum.decodeInt64(c, forKey: .cacheReadTokens)
+        cacheWriteTokens = ProtoNum.decodeInt64(c, forKey: .cacheWriteTokens)
+    }
+}
+
+struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = UUID().uuidString
+    var providerName: String = ""
+    var model: String = ""
+    var usage: TokenUsageDTO = TokenUsageDTO()
+
+    enum CodingKeys: String, CodingKey { case id, providerName, model, usage }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        providerName = (try? c.decodeIfPresent(String.self, forKey: .providerName)) ?? ""
+        model = (try? c.decodeIfPresent(String.self, forKey: .model)) ?? ""
+        usage = (try? c.decodeIfPresent(TokenUsageDTO.self, forKey: .usage)) ?? TokenUsageDTO()
+    }
+}
+
+struct FileChangeDiffDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { "\(path)-\(timestampUnixMs)" }
+    var path: String = ""
+    var unifiedDiff: String = ""
+    var changeKind: String = ""
+    var toolName: String = ""
+    var timestampUnixMs: Int64 = 0
+
+    enum CodingKeys: String, CodingKey { case path, unifiedDiff, changeKind, toolName, timestampUnixMs }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        path = (try? c.decodeIfPresent(String.self, forKey: .path)) ?? ""
+        unifiedDiff = (try? c.decodeIfPresent(String.self, forKey: .unifiedDiff)) ?? ""
+        changeKind = (try? c.decodeIfPresent(String.self, forKey: .changeKind)) ?? ""
+        toolName = (try? c.decodeIfPresent(String.self, forKey: .toolName)) ?? ""
+        timestampUnixMs = ProtoNum.decodeInt64(c, forKey: .timestampUnixMs)
+    }
+}
+
+struct MemoryItemDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { slug }
+    var slug: String = ""
+    var name: String = ""
+    var memoryType: String = "project"
+    var description: String = ""
+    var body: String = ""
+    var version: UInt64 = 1
+
+    enum CodingKeys: String, CodingKey { case slug, name, memoryType, description, body, version }
+    init(slug: String, name: String, memoryType: String = "project", description: String = "", body: String) {
+        self.slug = slug
+        self.name = name
+        self.memoryType = memoryType
+        self.description = description
+        self.body = body
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        slug = (try? c.decodeIfPresent(String.self, forKey: .slug)) ?? UUID().uuidString
+        name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? slug
+        memoryType = (try? c.decodeIfPresent(String.self, forKey: .memoryType)) ?? "project"
+        description = (try? c.decodeIfPresent(String.self, forKey: .description)) ?? ""
+        body = (try? c.decodeIfPresent(String.self, forKey: .body)) ?? ""
+        version = ProtoNum.decodeUInt64(c, forKey: .version)
+    }
+}
+
+struct SkillBundleDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = ""
+    var scope: String = "global"
+    var name: String = ""
+    var description: String = ""
+    var skillMd: String = ""
+}
+
+struct StdioMcpDTO: Codable, Equatable, Sendable {
+    var command: String = ""
+    var args: [String]? = []
+    var env: [String: String]? = [:]
+}
+
+struct HttpMcpDTO: Codable, Equatable, Sendable {
+    var url: String = ""
+    var headers: [String: String]? = [:]
+}
+
+struct McpServerSpecDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = ""
+    var name: String = ""
+    var stdio: StdioMcpDTO?
+    var http: HttpMcpDTO?
+}
+
+struct SandboxPolicyDTO: Codable, Equatable, Sendable {
+    var enabled: Bool = true
+    var allowNetwork: Bool = false
+    var extraWritablePaths: [String]?
+}
+
+struct ExecutionPolicyDTO: Codable, Equatable, Sendable {
+    var permissionMode: PermissionModeDTO = .ask
+    var sandbox: SandboxPolicyDTO? = SandboxPolicyDTO()
+    var maxRounds: Int32 = 40
+    var goalCondition: String?
+    var checkpointsEnabled: Bool = true
+}
+
+// MARK: - Catalog & Cluster DTOs
+
+struct SystemInfoDTO: Codable, Equatable, Sendable {
+    var apiVersion: String = ""
+    var minCompatibleVersion: String = ""
+    var mode: EndpointModeDTO = .unspecified
+    var instanceId: String = ""
+    var os: String = ""
+    var arch: String = ""
+    var defaultWorkspacePath: String = ""
+    var onlineWorkers: Int32 = 0
+
+    enum CodingKeys: String, CodingKey {
+        case apiVersion, minCompatibleVersion, mode, instanceId, os, arch, defaultWorkspacePath, onlineWorkers
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        apiVersion = (try? c.decodeIfPresent(String.self, forKey: .apiVersion)) ?? ""
+        minCompatibleVersion = (try? c.decodeIfPresent(String.self, forKey: .minCompatibleVersion)) ?? ""
+        mode = (try? c.decodeIfPresent(EndpointModeDTO.self, forKey: .mode)) ?? .unspecified
+        instanceId = (try? c.decodeIfPresent(String.self, forKey: .instanceId)) ?? ""
+        os = (try? c.decodeIfPresent(String.self, forKey: .os)) ?? ""
+        arch = (try? c.decodeIfPresent(String.self, forKey: .arch)) ?? ""
+        defaultWorkspacePath = (try? c.decodeIfPresent(String.self, forKey: .defaultWorkspacePath)) ?? ""
+        onlineWorkers = (try? c.decodeIfPresent(Int32.self, forKey: .onlineWorkers)) ?? 0
+    }
+}
+
+struct ProjectDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = ""
+    var name: String = ""
+    var defaultRepoUrl: String = ""
+    var defaultBranch: String = ""
+    var gitUsername: String = ""
+    var hasGitSecret: Bool = false
+    var localDirPath: String = ""
+    var defaultModelProfileId: String = ""
+    var defaultPolicy: ExecutionPolicyDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, defaultRepoUrl, defaultBranch, gitUsername, hasGitSecret, localDirPath, defaultModelProfileId, defaultPolicy
+    }
+    init(id: String = "", name: String = "", localDirPath: String = "", defaultRepoUrl: String = "", defaultBranch: String = "main") {
+        self.id = id
+        self.name = name
+        self.localDirPath = localDirPath
+        self.defaultRepoUrl = defaultRepoUrl
+        self.defaultBranch = defaultBranch
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? ""
+        name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? id
+        defaultRepoUrl = (try? c.decodeIfPresent(String.self, forKey: .defaultRepoUrl)) ?? ""
+        defaultBranch = (try? c.decodeIfPresent(String.self, forKey: .defaultBranch)) ?? ""
+        gitUsername = (try? c.decodeIfPresent(String.self, forKey: .gitUsername)) ?? ""
+        hasGitSecret = (try? c.decodeIfPresent(Bool.self, forKey: .hasGitSecret)) ?? false
+        localDirPath = (try? c.decodeIfPresent(String.self, forKey: .localDirPath)) ?? ""
+        defaultModelProfileId = (try? c.decodeIfPresent(String.self, forKey: .defaultModelProfileId)) ?? ""
+        defaultPolicy = try? c.decodeIfPresent(ExecutionPolicyDTO.self, forKey: .defaultPolicy)
+    }
+}
+
+struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = ""
+    var projectId: String = "default"
+    var title: String = "新会话"
+    var activeRunId: String = ""
+    var lastRunStatus: RunStatusDTO = .unspecified
+    var messageCount: Int32 = 0
+    var warmWorkerId: String = ""
+    var updatedAtUnixMs: Int64 = 0
+
+    enum CodingKeys: String, CodingKey {
+        case id, projectId, title, activeRunId, lastRunStatus, messageCount, warmWorkerId, updatedAtUnixMs
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? ""
+        projectId = (try? c.decodeIfPresent(String.self, forKey: .projectId)) ?? "default"
+        title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? "新会话"
+        activeRunId = (try? c.decodeIfPresent(String.self, forKey: .activeRunId)) ?? ""
+        lastRunStatus = (try? c.decodeIfPresent(RunStatusDTO.self, forKey: .lastRunStatus)) ?? .unspecified
+        messageCount = (try? c.decodeIfPresent(Int32.self, forKey: .messageCount)) ?? 0
+        warmWorkerId = (try? c.decodeIfPresent(String.self, forKey: .warmWorkerId)) ?? ""
+        updatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .updatedAtUnixMs)
+    }
+}
+
+struct SessionDetailDTO: Codable, Equatable, Sendable {
+    var summary: SessionSummaryDTO?
+    var messages: [ChatMessageDTO] = []
+    var todos: [TodoItemDTO] = []
+    var latestDiffPatch: String = ""
+    var usageRecords: [UsageRecordDTO] = []
+    var fileChanges: [FileChangeDiffDTO] = []
+    var pendingInterrupts: [InterruptRequestDTO] = []
+
+    enum CodingKeys: String, CodingKey {
+        case summary, messages, todos, latestDiffPatch, usageRecords, fileChanges, pendingInterrupts
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        summary = try? c.decodeIfPresent(SessionSummaryDTO.self, forKey: .summary)
+        messages = (try? c.decodeIfPresent([ChatMessageDTO].self, forKey: .messages)) ?? []
+        todos = (try? c.decodeIfPresent([TodoItemDTO].self, forKey: .todos)) ?? []
+        latestDiffPatch = (try? c.decodeIfPresent(String.self, forKey: .latestDiffPatch)) ?? ""
+        usageRecords = (try? c.decodeIfPresent([UsageRecordDTO].self, forKey: .usageRecords)) ?? []
+        fileChanges = (try? c.decodeIfPresent([FileChangeDiffDTO].self, forKey: .fileChanges)) ?? []
+        pendingInterrupts = (try? c.decodeIfPresent([InterruptRequestDTO].self, forKey: .pendingInterrupts)) ?? []
+    }
+}
+
+struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = ""
+    var name: String = ""
+    var kind: ProviderKindDTO = .openAICompatible
+    var baseUrl: String = ""
+    var model: String = ""
+    var hasApiKey: Bool = false
+    var maskedApiKey: String = ""
+    var maxTokens: Int32 = 0
+    var stream: Bool = true
+    var isDefault: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, kind, baseUrl, model, hasApiKey, maskedApiKey, maxTokens, stream, isDefault
+    }
+    init(
+        id: String = "",
+        name: String = "",
+        kind: ProviderKindDTO = .openAICompatible,
+        baseUrl: String = "https://api.deepseek.com/v1",
+        model: String = "deepseek-chat",
+        stream: Bool = true,
+        isDefault: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.baseUrl = baseUrl
+        self.model = model
+        self.stream = stream
+        self.isDefault = isDefault
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? ""
+        name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? id
+        kind = (try? c.decodeIfPresent(ProviderKindDTO.self, forKey: .kind)) ?? .openAICompatible
+        baseUrl = (try? c.decodeIfPresent(String.self, forKey: .baseUrl)) ?? ""
+        model = (try? c.decodeIfPresent(String.self, forKey: .model)) ?? ""
+        hasApiKey = (try? c.decodeIfPresent(Bool.self, forKey: .hasApiKey)) ?? false
+        maskedApiKey = (try? c.decodeIfPresent(String.self, forKey: .maskedApiKey)) ?? ""
+        maxTokens = (try? c.decodeIfPresent(Int32.self, forKey: .maxTokens)) ?? 0
+        stream = (try? c.decodeIfPresent(Bool.self, forKey: .stream)) ?? true
+        isDefault = (try? c.decodeIfPresent(Bool.self, forKey: .isDefault)) ?? false
+    }
+}
+
+struct WorkerNodeInfoDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { workerId }
+    var workerId: String = ""
+    var hostname: String = ""
+    var os: String = ""
+    var arch: String = ""
+    var labels: [String: String] = [:]
+    var maxConcurrency: Int32 = 0
+    var activeRuns: Int32 = 0
+    var online: Bool = true
+    var version: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case workerId, hostname, os, arch, labels, maxConcurrency, activeRuns, online, version
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        workerId = (try? c.decodeIfPresent(String.self, forKey: .workerId)) ?? ""
+        hostname = (try? c.decodeIfPresent(String.self, forKey: .hostname)) ?? ""
+        os = (try? c.decodeIfPresent(String.self, forKey: .os)) ?? ""
+        arch = (try? c.decodeIfPresent(String.self, forKey: .arch)) ?? ""
+        labels = (try? c.decodeIfPresent([String: String].self, forKey: .labels)) ?? [:]
+        maxConcurrency = (try? c.decodeIfPresent(Int32.self, forKey: .maxConcurrency)) ?? 0
+        activeRuns = (try? c.decodeIfPresent(Int32.self, forKey: .activeRuns)) ?? 0
+        online = (try? c.decodeIfPresent(Bool.self, forKey: .online)) ?? false
+        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? ""
+    }
+}
+
+struct EnvTemplateDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = ""
+    var clusterId: String = ""
+    var name: String = ""
+    var description: String = ""
+    var dockerfileContent: String = ""
+    var lastImageRef: String = ""
+}
+
+// MARK: - Execution & RunEvent Stream DTOs
+
+struct ComputeTargetDTO: Codable, Equatable, Sendable {
+    var workerId: String?
+    var labelSelector: String?
+    var k8sEnvTemplateId: String?
+}
+
+struct GitWorkspaceDTO: Codable, Equatable, Sendable {
+    var repoUrl: String
+    var ref: String = "HEAD"
+    var pushTargetBranch: String?
+}
+
+struct WorkspaceSourceDTO: Codable, Equatable, Sendable {
+    var git: GitWorkspaceDTO?
+    var localDirPath: String?
+    var emptyScratch: Bool?
+}
+
+struct SubmitTurnRequestDTO: Codable, Sendable {
+    var projectId: String
+    var sessionId: String
+    var userInput: ChatMessageDTO
+    var target: ComputeTargetDTO?
+    var workspaceOverride: WorkspaceSourceDTO?
+    var mainModelProfileId: String?
+    var policyOverride: ExecutionPolicyDTO?
+}
+
+struct SubmitTurnResponseDTO: Codable, Sendable {
+    var runId: String = ""
+    var sessionId: String = ""
+    var status: RunStatusDTO?
+    var apiVersion: String?
+}
+
+struct SubscribeRunEventsRequestDTO: Codable, Sendable {
+    var runId: String
+    var afterSeq: String
+}
+
+struct InterruptRequestDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { interruptId }
+    var interruptId: String = ""
+    var runId: String = ""
+    var sessionId: String = ""
+    var agentName: String = ""
+    var toolName: String = ""
+    var inputJson: String = ""
+    var reason: String = ""
+    var suggestedPrefix: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case interruptId, runId, sessionId, agentName, toolName, inputJson, reason, suggestedPrefix
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        interruptId = (try? c.decodeIfPresent(String.self, forKey: .interruptId)) ?? UUID().uuidString
+        runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        agentName = (try? c.decodeIfPresent(String.self, forKey: .agentName)) ?? "main"
+        toolName = (try? c.decodeIfPresent(String.self, forKey: .toolName)) ?? ""
+        inputJson = (try? c.decodeIfPresent(String.self, forKey: .inputJson)) ?? "{}"
+        reason = (try? c.decodeIfPresent(String.self, forKey: .reason)) ?? ""
+        suggestedPrefix = (try? c.decodeIfPresent(String.self, forKey: .suggestedPrefix)) ?? ""
+    }
+}
+
+struct InterruptResolutionDTO: Codable, Equatable, Sendable {
+    var interruptId: String
+    var runId: String
+    var decision: InterruptDecisionDTO
+    var allowedPrefix: String?
+    var feedback: String?
+}
+
+struct ToolStartDeltaDTO: Codable, Equatable, Sendable {
+    var toolUseId: String = ""
+    var toolName: String = ""
+}
+
+struct ToolInputDeltaDTO: Codable, Equatable, Sendable {
+    var toolUseId: String = ""
+    var partialJson: String = ""
+}
+
+struct StreamDeltaDTO: Codable, Equatable, Sendable {
+    var messageId: String = ""
+    var text: String?
+    var thinking: String?
+    var toolStart: ToolStartDeltaDTO?
+    var toolInput: ToolInputDeltaDTO?
+}
+
+struct RunStatusChangedDTO: Codable, Equatable, Sendable {
+    var status: RunStatusDTO = .unspecified
+    var detail: String?
+    var workerId: String?
+    var round: Int32?
+    var maxRounds: Int32?
+}
+
+struct TodosUpdatedDTO: Codable, Equatable, Sendable {
+    var todos: [TodoItemDTO]?
+}
+
+struct GitOutcomeDTO: Codable, Equatable, Sendable {
+    var headSha: String?
+    var branch: String?
+    var pushed: Bool?
+    var uncommittedDiffPatch: String?
+}
+
+struct RunCompletedDTO: Codable, Equatable, Sendable {
+    var gitOutcome: GitOutcomeDTO?
+    var totalUsage: TokenUsageDTO?
+    var summary: String?
+}
+
+struct RunFailedDTO: Codable, Equatable, Sendable {
+    var code: String?
+    var message: String?
+    var retryable: Bool?
+}
+
+struct RunEventDTO: Codable, Equatable, Sendable {
+    var runId: String = ""
+    var sessionId: String = ""
+    var seq: UInt64 = 0
+    var timestampUnixMs: Int64 = 0
+
+    var statusChanged: RunStatusChangedDTO?
+    var streamDelta: StreamDeltaDTO?
+    var messageAppended: ChatMessageDTO?
+    var todosUpdated: TodosUpdatedDTO?
+    var interruptRaised: InterruptRequestDTO?
+    var interruptResolved: InterruptResolutionDTO?
+    var fileChanged: FileChangeDiffDTO?
+    var usageRecorded: UsageRecordDTO?
+    var imageBuildLog: String?
+    var runCompleted: RunCompletedDTO?
+    var runFailed: RunFailedDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case runId, sessionId, seq, timestampUnixMs
+        case statusChanged, streamDelta, messageAppended, todosUpdated
+        case interruptRaised, interruptResolved, fileChanged, usageRecorded
+        case imageBuildLog, runCompleted, runFailed
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        seq = ProtoNum.decodeUInt64(c, forKey: .seq)
+        timestampUnixMs = ProtoNum.decodeInt64(c, forKey: .timestampUnixMs)
+        statusChanged = try? c.decodeIfPresent(RunStatusChangedDTO.self, forKey: .statusChanged)
+        streamDelta = try? c.decodeIfPresent(StreamDeltaDTO.self, forKey: .streamDelta)
+        messageAppended = try? c.decodeIfPresent(ChatMessageDTO.self, forKey: .messageAppended)
+        todosUpdated = try? c.decodeIfPresent(TodosUpdatedDTO.self, forKey: .todosUpdated)
+        interruptRaised = try? c.decodeIfPresent(InterruptRequestDTO.self, forKey: .interruptRaised)
+        interruptResolved = try? c.decodeIfPresent(InterruptResolutionDTO.self, forKey: .interruptResolved)
+        fileChanged = try? c.decodeIfPresent(FileChangeDiffDTO.self, forKey: .fileChanged)
+        usageRecorded = try? c.decodeIfPresent(UsageRecordDTO.self, forKey: .usageRecorded)
+        imageBuildLog = try? c.decodeIfPresent(String.self, forKey: .imageBuildLog)
+        runCompleted = try? c.decodeIfPresent(RunCompletedDTO.self, forKey: .runCompleted)
+        runFailed = try? c.decodeIfPresent(RunFailedDTO.self, forKey: .runFailed)
+    }
+}

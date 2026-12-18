@@ -1,0 +1,24 @@
+[package]
+name = "harness-tools"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+dashmap.workspace = true
+harness-llm = { path = "../harness-llm" }
+harness-proto.workspace = true
+harness-sandbox = { path = "../harness-sandbox" }
+ignore.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true

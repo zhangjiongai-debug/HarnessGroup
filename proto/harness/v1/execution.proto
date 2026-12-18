@@ -1,0 +1,279 @@
+syntax = "proto3";
+package harness.v1;
+
+import "harness/v1/types.proto";
+
+option go_package = "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1;harnessv1";
+option csharp_namespace = "Harness.V1";
+option java_package = "com.harnessgroup.v1";
+option java_multiple_files = true;
+option swift_prefix = "HV1";
+
+message ComputeTarget {
+  oneof kind {
+    string worker_id = 1;
+    string label_selector = 2;
+    string k8s_env_template_id = 3;
+  }
+}
+
+message GitWorkspace {
+  string repo_url = 1;
+  string ref = 2;
+  string git_username = 3;
+  string git_secret = 4;
+  string base_diff_patch = 5;
+  string push_target_branch = 6;
+}
+
+message WorkspaceSource {
+  oneof kind {
+    GitWorkspace git = 1;
+    string local_dir_path = 2;
+    bool empty_scratch = 3;
+  }
+}
+
+// Self-contained execution bundle dispatched to stateless workers.
+message TaskDispatchBundle {
+  string tenant_id = 1;
+  string project_id = 2;
+  string session_id = 3;
+  string run_id = 4;
+
+  ComputeTarget target = 5;
+  WorkspaceSource workspace = 6;
+
+  repeated ChatMessage history_messages = 7;
+  repeated TodoItem todos = 8;
+  ChatMessage user_input = 9;
+  repeated MemoryItem memories = 10;
+  repeated SkillBundle skills = 11;
+  repeated McpServerSpec mcp_servers = 12;
+  repeated AcpAgentSpec acp_agents = 13;
+
+  ModelRouting models = 14;
+  ExecutionPolicy policy = 15;
+
+  string artifact_upload_base_url = 16;
+  string artifact_upload_token = 17;
+}
+
+// Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
+message TaskCommitBundle {
+  string run_id = 1;
+  string session_id = 2;
+  bool cancelled = 3;
+  string error_message = 4;
+  repeated ChatMessage final_messages = 5;
+  repeated TodoItem final_todos = 6;
+  repeated MemoryMutation memory_mutations = 7;
+  GitOutcome git_outcome = 8;
+  repeated ArtifactMeta artifacts = 9;
+  repeated UsageRecord usage_records = 10;
+  repeated FileChangeDiff file_changes = 11;
+}
+
+enum RunStatus {
+  RUN_STATUS_UNSPECIFIED = 0;
+  RUN_STATUS_QUEUED = 1;
+  RUN_STATUS_BUILDING_IMAGE = 2;
+  RUN_STATUS_STARTING_POD = 3;
+  RUN_STATUS_MATERIALIZING = 4;
+  RUN_STATUS_RUNNING = 5;
+  RUN_STATUS_WAITING_APPROVAL = 6;
+  RUN_STATUS_FINALIZING = 7;
+  RUN_STATUS_COMPLETED = 8;
+  RUN_STATUS_FAILED = 9;
+  RUN_STATUS_CANCELLED = 10;
+  RUN_STATUS_FAILED_WORKER_LOST = 11;
+}
+
+message ToolStartDelta {
+  string tool_use_id = 1;
+  string tool_name = 2;
+}
+
+message ToolInputDelta {
+  string tool_use_id = 1;
+  string partial_json = 2;
+}
+
+message StreamDelta {
+  string message_id = 1;
+  oneof delta {
+    string text = 2;
+    string thinking = 3;
+    ToolStartDelta tool_start = 4;
+    ToolInputDelta tool_input = 5;
+  }
+}
+
+enum InterruptKind {
+  INTERRUPT_KIND_UNSPECIFIED = 0;
+  INTERRUPT_KIND_TOOL_APPROVAL = 1;
+  INTERRUPT_KIND_PLAN_REVIEW = 2;
+  INTERRUPT_KIND_BROWSER_TAKEOVER = 3;
+}
+
+enum InterruptDecision {
+  INTERRUPT_DECISION_UNSPECIFIED = 0;
+  INTERRUPT_DECISION_ALLOW_ONCE = 1;
+  INTERRUPT_DECISION_ALLOW_ALWAYS = 2;
+  INTERRUPT_DECISION_ALLOW_PREFIX = 3;
+  INTERRUPT_DECISION_DENY = 4;
+}
+
+message InterruptRequest {
+  string interrupt_id = 1;
+  string run_id = 2;
+  string session_id = 3;
+  InterruptKind kind = 4;
+  string agent_name = 5;
+  string tool_name = 6;
+  string input_json = 7;
+  string reason = 8;
+  string suggested_prefix = 9;
+  int64 created_at_unix_ms = 10;
+}
+
+message InterruptResolution {
+  string interrupt_id = 1;
+  string run_id = 2;
+  InterruptDecision decision = 3;
+  string allowed_prefix = 4;
+  string feedback = 5;
+}
+
+message RunStatusChanged {
+  RunStatus status = 1;
+  string detail = 2;
+  string worker_id = 3;
+  int32 round = 4;
+  int32 max_rounds = 5;
+}
+
+message TodosUpdated {
+  repeated TodoItem todos = 1;
+}
+
+message RunCompleted {
+  GitOutcome git_outcome = 1;
+  TokenUsage total_usage = 2;
+  string summary = 3;
+}
+
+message RunFailed {
+  string code = 1;
+  string message = 2;
+  bool retryable = 3;
+}
+
+message RunEvent {
+  string run_id = 1;
+  string session_id = 2;
+  uint64 seq = 3;
+  int64 timestamp_unix_ms = 4;
+
+  oneof payload {
+    RunStatusChanged status_changed = 5;
+    StreamDelta stream_delta = 6;
+    ChatMessage message_appended = 7;
+    TodosUpdated todos_updated = 8;
+    InterruptRequest interrupt_raised = 9;
+    InterruptResolution interrupt_resolved = 10;
+    FileChangeDiff file_changed = 11;
+    ArtifactMeta artifact_uploaded = 12;
+    UsageRecord usage_recorded = 13;
+    string image_build_log = 14;
+    RunCompleted run_completed = 15;
+    RunFailed run_failed = 16;
+  }
+}
+
+message RunRecord {
+  string run_id = 1;
+  string session_id = 2;
+  string project_id = 3;
+  string worker_id = 4;
+  RunStatus status = 5;
+  string error_message = 6;
+  int64 started_at_unix_ms = 7;
+  int64 finished_at_unix_ms = 8;
+  uint64 latest_seq = 9;
+}
+
+message SubmitTurnRequest {
+  string project_id = 1;
+  string session_id = 2;
+  ChatMessage user_input = 3;
+  ComputeTarget target = 4;
+  WorkspaceSource workspace_override = 5;
+  string main_model_profile_id = 6;
+  string evaluator_model_profile_id = 7;
+  string lightweight_model_profile_id = 8;
+  repeated string skill_ids_override = 9;
+  bool use_skill_ids_override = 10;
+  repeated string mcp_ids_override = 11;
+  bool use_mcp_ids_override = 12;
+  ExecutionPolicy policy_override = 13;
+  string webhook_url = 14;
+  // Optional full inline bundle for stateless enterprise API integrations.
+  TaskDispatchBundle inline_dispatch = 15;
+}
+
+message SubmitTurnResponse {
+  string run_id = 1;
+  string session_id = 2;
+  RunStatus status = 3;
+  string api_version = 4;
+}
+
+message SubscribeRunEventsRequest {
+  string run_id = 1;
+  uint64 after_seq = 2;
+}
+
+message ResolveInterruptRequest {
+  InterruptResolution resolution = 1;
+}
+
+message ResolveInterruptResponse {
+  bool ok = 1;
+}
+
+message CancelRunRequest {
+  string run_id = 1;
+  string reason = 2;
+}
+
+message CancelRunResponse {
+  bool ok = 1;
+}
+
+message GetRunRequest {
+  string run_id = 1;
+}
+
+message GetRunResponse {
+  RunRecord run = 1;
+}
+
+message ListRunsRequest {
+  string session_id = 1;
+  int32 limit = 2;
+}
+
+message ListRunsResponse {
+  repeated RunRecord runs = 1;
+}
+
+// Isomorphic execution service implemented identically by both Go Control Plane and local Rust harnessd.
+service ExecutionService {
+  rpc SubmitTurn(SubmitTurnRequest) returns (SubmitTurnResponse);
+  rpc SubscribeRunEvents(SubscribeRunEventsRequest) returns (stream RunEvent);
+  rpc ResolveInterrupt(ResolveInterruptRequest) returns (ResolveInterruptResponse);
+  rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+}

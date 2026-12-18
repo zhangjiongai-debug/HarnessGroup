@@ -1,0 +1,1588 @@
+use std::collections::HashMap;
+use std::fmt;
+
+use base64::Engine;
+use futures_util::StreamExt;
+use harness_proto::harness::v1::{
+    content_block, ChatMessage, ContentBlock, EncryptedReasoning, ImageRef, ModelEndpoint,
+    ProviderKind, ReasoningEffort, TokenUsage, ToolUse,
+};
+use serde_json::{json, Value};
+use thiserror::Error;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+use zeroize::{Zeroize, ZeroizeOnDrop};
+
+#[derive(Clone, Zeroize, ZeroizeOnDrop)]
+pub struct SecretApiKey(String);
+
+impl SecretApiKey {
+    pub fn new(raw: impl Into<String>) -> Self {
+        Self(raw.into())
+    }
+
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.trim().is_empty()
+    }
+}
+
+impl fmt::Debug for SecretApiKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SecretApiKey(***)")
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum LlmError {
+    #[error("HTTP request error: {0}")]
+    Http(#[from] reqwest::Error),
+    #[error("provider returned HTTP {status}: {body}")]
+    ApiStatus {
+        status: u16,
+        body: String,
+        context_exceeded: bool,
+    },
+    #[error("invalid JSON response from provider: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("model configuration error: {0}")]
+    Config(String),
+    #[error("LLM call cancelled")]
+    Cancelled,
+}
+
+#[derive(Debug, Clone)]
+pub struct ToolDefinition {
+    pub name: String,
+    pub description: String,
+    pub input_schema: Value,
+}
+
+#[derive(Debug, Clone)]
+pub struct LlmRequest {
+    pub system: String,
+    pub messages: Vec<ChatMessage>,
+    pub tools: Vec<ToolDefinition>,
+}
+
+#[derive(Debug, Clone)]
+pub enum LlmStreamDelta {
+    Text(String),
+    Thinking(String),
+    ToolStart { id: String, name: String },
+    ToolInput { id: String, partial_json: String },
+}
+
+#[derive(Debug, Clone)]
+pub struct LlmResponse {
+    pub blocks: Vec<ContentBlock>,
+    pub stop_reason: String,
+    pub usage: TokenUsage,
+}
+
+/// Detects tool call XML/DSML markup accidentally emitted as plain assistant text
+/// so the engine can inject a corrective self-healing turn.
+pub fn detect_leaked_tool_markup(text: &str) -> bool {
+    let markers = [
+        "<tool_call>",
+        "</tool_call>",
+        "<function=",
+        "<｜DSML｜function_calls>",
+        "<|DSML|function_calls>",
+    ];
+    markers.iter().any(|m| text.contains(m))
+}
+
+/// Resolves the target HTTP endpoint URL matching HarnessStudio's `ProviderProfile.endpointURL`.
+pub fn resolve_endpoint_url(endpoint: &ModelEndpoint) -> Result<String, LlmError> {
+    let mut base = endpoint.base_url.trim().trim_end_matches('/').to_string();
+    if base.is_empty() {
+        return Err(LlmError::Config("model base_url is empty".to_string()));
+    }
+    let kind = ProviderKind::try_from(endpoint.kind).unwrap_or(ProviderKind::OpenaiCompatible);
+    let url = match kind {
+        ProviderKind::OpenaiCompatible | ProviderKind::Unspecified => {
+            if base.ends_with("/chat/completions") {
+                base
+            } else {
+                format!("{base}/chat/completions")
+            }
+        }
+        ProviderKind::OpenaiResponses => {
+            if base.ends_with("/responses") {
+                base
+            } else {
+                if let Some(stripped) = base.strip_suffix("/chat/completions") {
+                    base = stripped.trim_end_matches('/').to_string();
+                }
+                if base.eq_ignore_ascii_case("https://api.openai.com") {
+                    format!("{base}/v1/responses")
+                } else {
+                    format!("{base}/responses")
+                }
+            }
+        }
+        ProviderKind::Anthropic => {
+            if base.ends_with("/messages") {
+                base
+            } else if base.ends_with("/v1") {
+                format!("{base}/messages")
+            } else {
+                format!("{base}/v1/messages")
+            }
+        }
+    };
+    Ok(url)
+}
+
+#[derive(Clone)]
+pub struct LlmClient {
+    http: reqwest::Client,
+}
+
+impl Default for LlmClient {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LlmClient {
+    pub fn new() -> Self {
+        let http = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(20))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+        Self { http }
+    }
+
+    pub async fn complete_streaming<F>(
+        &self,
+        endpoint: &ModelEndpoint,
+        req: &LlmRequest,
+        cancel: &CancellationToken,
+        mut on_delta: F,
+    ) -> Result<LlmResponse, LlmError>
+    where
+        F: FnMut(LlmStreamDelta) + Send,
+    {
+        let secret = SecretApiKey::new(endpoint.api_key.clone());
+        let kind = ProviderKind::try_from(endpoint.kind).unwrap_or(ProviderKind::OpenaiCompatible);
+        match kind {
+            ProviderKind::OpenaiCompatible | ProviderKind::Unspecified => {
+                self.call_openai_chat(endpoint, &secret, req, cancel, &mut on_delta)
+                    .await
+            }
+            ProviderKind::OpenaiResponses => {
+                self.call_openai_responses(endpoint, &secret, req, cancel, &mut on_delta)
+                    .await
+            }
+            ProviderKind::Anthropic => {
+                self.call_anthropic(endpoint, &secret, req, cancel, &mut on_delta)
+                    .await
+            }
+        }
+    }
+
+    async fn call_openai_chat<F>(
+        &self,
+        endpoint: &ModelEndpoint,
+        secret: &SecretApiKey,
+        req: &LlmRequest,
+        cancel: &CancellationToken,
+        on_delta: &mut F,
+    ) -> Result<LlmResponse, LlmError>
+    where
+        F: FnMut(LlmStreamDelta) + Send,
+    {
+        let url = resolve_endpoint_url(endpoint)?;
+        let messages = encode_openai_chat_messages(&req.system, &req.messages);
+        let mut body = json!({
+            "model": endpoint.model.trim(),
+            "messages": messages,
+            "stream": endpoint.stream,
+        });
+        if endpoint.stream {
+            body["stream_options"] = json!({ "include_usage": true });
+        }
+        if endpoint.max_tokens > 0 {
+            if endpoint.use_max_completion_tokens {
+                body["max_completion_tokens"] = json!(endpoint.max_tokens);
+            } else {
+                body["max_tokens"] = json!(endpoint.max_tokens);
+            }
+        }
+        if let Some(temp) = endpoint.temperature {
+            body["temperature"] = json!(temp);
+        }
+        if !req.tools.is_empty() {
+            let tools: Vec<Value> = req
+                .tools
+                .iter()
+                .map(|t| {
+                    json!({
+                        "type": "function",
+                        "function": {
+                            "name": t.name,
+                            "description": t.description,
+                            "parameters": t.input_schema,
+                        }
+                    })
+                })
+                .collect();
+            body["tools"] = Value::Array(tools);
+        }
+
+        let mut builder = self.http.post(&url).header("Content-Type", "application/json");
+        if !secret.is_empty() {
+            builder = builder.bearer_auth(secret.expose());
+        }
+        for (k, v) in &endpoint.extra_headers {
+            builder = builder.header(k, v);
+        }
+
+        let resp = tokio::select! {
+            _ = cancel.cancelled() => return Err(LlmError::Cancelled),
+            r = builder.json(&body).send() => r?,
+        };
+        let status = resp.status();
+        if !status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            return Err(make_status_err(status.as_u16(), text));
+        }
+
+        let content_type = resp
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_lowercase();
+
+        if !endpoint.stream || !content_type.contains("event-stream") {
+            let raw = resp.text().await?;
+            return parse_openai_chat_non_stream(&raw, on_delta);
+        }
+
+        let mut text_buf = String::new();
+        let mut thinking_buf = String::new();
+        #[derive(Default)]
+        struct ToolAcc {
+            id: String,
+            name: String,
+            args: String,
+            started: bool,
+        }
+        let mut tool_map: Vec<ToolAcc> = Vec::new();
+        let mut usage = TokenUsage::default();
+        let mut stop_reason = "end_turn".to_string();
+
+        read_sse_events(resp, cancel, |_event_name, data| {
+            if data == "[DONE]" {
+                return;
+            }
+            let Ok(v) = serde_json::from_str::<Value>(data) else {
+                return;
+            };
+            if let Some(u) = v.get("usage") {
+                usage = parse_openai_usage(u);
+            }
+            let Some(choice) = v.get("choices").and_then(|c| c.get(0)) else {
+                return;
+            };
+            if let Some(fr) = choice.get("finish_reason").and_then(Value::as_str) {
+                stop_reason = if fr == "tool_calls" {
+                    "tool_use".to_string()
+                } else {
+                    fr.to_string()
+                };
+            }
+            let Some(delta) = choice.get("delta") else {
+                return;
+            };
+            if let Some(rc) = delta
+                .get("reasoning_content")
+                .or_else(|| delta.get("reasoning"))
+                .and_then(Value::as_str)
+            {
+                if !rc.is_empty() {
+                    thinking_buf.push_str(rc);
+                    on_delta(LlmStreamDelta::Thinking(rc.to_string()));
+                }
+            }
+            if let Some(c) = delta.get("content").and_then(Value::as_str) {
+                if !c.is_empty() {
+                    text_buf.push_str(c);
+                    on_delta(LlmStreamDelta::Text(c.to_string()));
+                }
+            }
+            if let Some(tcs) = delta.get("tool_calls").and_then(Value::as_array) {
+                for tc in tcs {
+                    let idx = tc
+                        .get("index")
+                        .and_then(Value::as_u64)
+                        .and_then(|i| usize::try_from(i).ok())
+                        .unwrap_or(0);
+                    while tool_map.len() <= idx {
+                        tool_map.push(ToolAcc::default());
+                    }
+                    if let Some(acc) = tool_map.get_mut(idx) {
+                        if let Some(id) = tc.get("id").and_then(Value::as_str) {
+                            if !id.is_empty() {
+                                acc.id = id.to_string();
+                            }
+                        }
+                        if let Some(func) = tc.get("function") {
+                            if let Some(name) = func.get("name").and_then(Value::as_str) {
+                                if !name.is_empty() {
+                                    acc.name.push_str(name);
+                                }
+                            }
+                            if !acc.started && !acc.name.is_empty() {
+                                if acc.id.is_empty() {
+                                    acc.id = format!("call_{}", Uuid::new_v4().simple());
+                                }
+                                acc.started = true;
+                                on_delta(LlmStreamDelta::ToolStart {
+                                    id: acc.id.clone(),
+                                    name: acc.name.clone(),
+                                });
+                            }
+                            if let Some(args) = func.get("arguments").and_then(Value::as_str) {
+                                if !args.is_empty() {
+                                    acc.args.push_str(args);
+                                    if acc.started {
+                                        on_delta(LlmStreamDelta::ToolInput {
+                                            id: acc.id.clone(),
+                                            partial_json: args.to_string(),
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        })
+        .await?;
+
+        let mut blocks = Vec::new();
+        if !thinking_buf.is_empty() {
+            blocks.push(ContentBlock {
+                kind: Some(content_block::Kind::Thinking(thinking_buf)),
+            });
+        }
+        if !text_buf.is_empty() {
+            blocks.push(ContentBlock {
+                kind: Some(content_block::Kind::Text(text_buf)),
+            });
+        }
+        for acc in tool_map {
+            if !acc.name.is_empty() {
+                let id = if acc.id.is_empty() {
+                    format!("call_{}", Uuid::new_v4().simple())
+                } else {
+                    acc.id
+                };
+                let normalized_json = normalize_tool_json(&acc.args);
+                blocks.push(ContentBlock {
+                    kind: Some(content_block::Kind::ToolUse(ToolUse {
+                        id,
+                        name: acc.name,
+                        input_json: normalized_json,
+                    })),
+                });
+                stop_reason = "tool_use".to_string();
+            }
+        }
+
+        Ok(LlmResponse {
+            blocks,
+            stop_reason,
+            usage,
+        })
+    }
+
+    async fn call_openai_responses<F>(
+        &self,
+        endpoint: &ModelEndpoint,
+        secret: &SecretApiKey,
+        req: &LlmRequest,
+        cancel: &CancellationToken,
+        on_delta: &mut F,
+    ) -> Result<LlmResponse, LlmError>
+    where
+        F: FnMut(LlmStreamDelta) + Send,
+    {
+        let url = resolve_endpoint_url(endpoint)?;
+        let input_items = encode_responses_input(&req.messages);
+        let mut body = json!({
+            "model": endpoint.model.trim(),
+            "instructions": req.system,
+            "input": input_items,
+            "store": false,
+            "include": ["reasoning.encrypted_content"],
+            "stream": endpoint.stream,
+        });
+        if endpoint.max_tokens > 0 {
+            body["max_output_tokens"] = json!(endpoint.max_tokens);
+        }
+        if let Some(temp) = endpoint.temperature {
+            body["temperature"] = json!(temp);
+        }
+        let effort = ReasoningEffort::try_from(endpoint.reasoning_effort)
+            .unwrap_or(ReasoningEffort::Unspecified);
+        let effort_str = match effort {
+            ReasoningEffort::Minimal => Some("minimal"),
+            ReasoningEffort::Low => Some("low"),
+            ReasoningEffort::Medium => Some("medium"),
+            ReasoningEffort::High => Some("high"),
+            ReasoningEffort::Unspecified => None,
+        };
+        if let Some(ef) = effort_str {
+            body["reasoning"] = json!({ "effort": ef, "summary": "auto" });
+        }
+        if !req.tools.is_empty() {
+            let tools: Vec<Value> = req
+                .tools
+                .iter()
+                .map(|t| {
+                    json!({
+                        "type": "function",
+                        "name": t.name,
+                        "description": t.description,
+                        "parameters": t.input_schema,
+                    })
+                })
+                .collect();
+            body["tools"] = Value::Array(tools);
+        }
+
+        let mut builder = self.http.post(&url).header("Content-Type", "application/json");
+        if !secret.is_empty() {
+            builder = builder.bearer_auth(secret.expose());
+        }
+        for (k, v) in &endpoint.extra_headers {
+            builder = builder.header(k, v);
+        }
+
+        let resp = tokio::select! {
+            _ = cancel.cancelled() => return Err(LlmError::Cancelled),
+            r = builder.json(&body).send() => r?,
+        };
+        let status = resp.status();
+        if !status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            return Err(make_status_err(status.as_u16(), text));
+        }
+
+        let content_type = resp
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_lowercase();
+
+        if !endpoint.stream || !content_type.contains("event-stream") {
+            let raw = resp.text().await?;
+            let v: Value = serde_json::from_str(&raw)?;
+            return Ok(parse_responses_completed_object(&v, true, on_delta));
+        }
+
+        let mut final_resp: Option<LlmResponse> = None;
+        let mut text_acc = String::new();
+        let mut thinking_acc = String::new();
+        let mut fc_calls: HashMap<String, (String, String, String)> = HashMap::new();
+        let mut fc_order: Vec<String> = Vec::new();
+        let mut usage = TokenUsage::default();
+
+        read_sse_events(resp, cancel, |event_name, data| {
+            if data == "[DONE]" {
+                return;
+            }
+            let Ok(v) = serde_json::from_str::<Value>(data) else {
+                return;
+            };
+            let ev_type = v
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or(event_name);
+            match ev_type {
+                "response.output_text.delta" => {
+                    if let Some(d) = v.get("delta").and_then(Value::as_str) {
+                        text_acc.push_str(d);
+                        on_delta(LlmStreamDelta::Text(d.to_string()));
+                    }
+                }
+                "response.reasoning_summary_text.delta" => {
+                    if let Some(d) = v.get("delta").and_then(Value::as_str) {
+                        thinking_acc.push_str(d);
+                        on_delta(LlmStreamDelta::Thinking(d.to_string()));
+                    }
+                }
+                "response.output_item.added" => {
+                    if let Some(item) = v.get("item") {
+                        if item.get("type").and_then(Value::as_str) == Some("function_call") {
+                            let item_id = item
+                                .get("id")
+                                .and_then(Value::as_str)
+                                .unwrap_or("")
+                                .to_string();
+                            let call_id = item
+                                .get("call_id")
+                                .and_then(Value::as_str)
+                                .unwrap_or(&item_id)
+                                .to_string();
+                            let name = item
+                                .get("name")
+                                .and_then(Value::as_str)
+                                .unwrap_or("")
+                                .to_string();
+                            fc_order.push(item_id.clone());
+                            fc_calls.insert(item_id, (call_id.clone(), name.clone(), String::new()));
+                            on_delta(LlmStreamDelta::ToolStart { id: call_id, name });
+                        }
+                    }
+                }
+                "response.function_call_arguments.delta" => {
+                    let item_id = v.get("item_id").and_then(Value::as_str).unwrap_or("");
+                    if let Some(d) = v.get("delta").and_then(Value::as_str) {
+                        if let Some((call_id, _, args)) = fc_calls.get_mut(item_id) {
+                            args.push_str(d);
+                            on_delta(LlmStreamDelta::ToolInput {
+                                id: call_id.clone(),
+                                partial_json: d.to_string(),
+                            });
+                        }
+                    }
+                }
+                "response.completed" => {
+                    if let Some(r_obj) = v.get("response") {
+                        final_resp = Some(parse_responses_completed_object(r_obj, false, on_delta));
+                    }
+                }
+                _ => {
+                    if let Some(u) = v.get("usage") {
+                        usage = parse_responses_usage(u);
+                    }
+                }
+            }
+        })
+        .await?;
+
+        if let Some(done) = final_resp {
+            return Ok(done);
+        }
+
+        let mut blocks = Vec::new();
+        if !thinking_acc.is_empty() {
+            blocks.push(ContentBlock {
+                kind: Some(content_block::Kind::Thinking(thinking_acc)),
+            });
+        }
+        if !text_acc.is_empty() {
+            blocks.push(ContentBlock {
+                kind: Some(content_block::Kind::Text(text_acc)),
+            });
+        }
+        let mut stop_reason = "end_turn".to_string();
+        for item_id in fc_order {
+            if let Some((call_id, name, args)) = fc_calls.remove(&item_id) {
+                blocks.push(ContentBlock {
+                    kind: Some(content_block::Kind::ToolUse(ToolUse {
+                        id: call_id,
+                        name,
+                        input_json: normalize_tool_json(&args),
+                    })),
+                });
+                stop_reason = "tool_use".to_string();
+            }
+        }
+
+        Ok(LlmResponse {
+            blocks,
+            stop_reason,
+            usage,
+        })
+    }
+
+    async fn call_anthropic<F>(
+        &self,
+        endpoint: &ModelEndpoint,
+        secret: &SecretApiKey,
+        req: &LlmRequest,
+        cancel: &CancellationToken,
+        on_delta: &mut F,
+    ) -> Result<LlmResponse, LlmError>
+    where
+        F: FnMut(LlmStreamDelta) + Send,
+    {
+        let url = resolve_endpoint_url(endpoint)?;
+        let messages = encode_anthropic_messages(&req.messages);
+        let max_toks = if endpoint.max_tokens > 0 {
+            endpoint.max_tokens
+        } else {
+            default_anthropic_max_tokens(&endpoint.model)
+        };
+
+        let mut body = json!({
+            "model": endpoint.model.trim(),
+            "max_tokens": max_toks,
+            "messages": messages,
+            "stream": endpoint.stream,
+        });
+        if !req.system.trim().is_empty() {
+            body["system"] = json!(req.system);
+        }
+        if let Some(temp) = endpoint.temperature {
+            body["temperature"] = json!(temp);
+        }
+        if !req.tools.is_empty() {
+            let tools: Vec<Value> = req
+                .tools
+                .iter()
+                .map(|t| {
+                    json!({
+                        "name": t.name,
+                        "description": t.description,
+                        "input_schema": t.input_schema,
+                    })
+                })
+                .collect();
+            body["tools"] = Value::Array(tools);
+        }
+
+        let mut builder = self
+            .http
+            .post(&url)
+            .header("Content-Type", "application/json")
+            .header("anthropic-version", "2023-06-01");
+        if !secret.is_empty() {
+            builder = builder
+                .header("x-api-key", secret.expose())
+                .bearer_auth(secret.expose());
+        }
+        for (k, v) in &endpoint.extra_headers {
+            builder = builder.header(k, v);
+        }
+
+        let resp = tokio::select! {
+            _ = cancel.cancelled() => return Err(LlmError::Cancelled),
+            r = builder.json(&body).send() => r?,
+        };
+        let status = resp.status();
+        if !status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            return Err(make_status_err(status.as_u16(), text));
+        }
+
+        let content_type = resp
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_lowercase();
+
+        if !endpoint.stream || !content_type.contains("event-stream") {
+            let raw = resp.text().await?;
+            return parse_anthropic_non_stream(&raw, on_delta);
+        }
+
+        enum AnthBlock {
+            Text(String),
+            Thinking(String),
+            Tool { id: String, name: String, json_buf: String },
+        }
+        let mut active_blocks: Vec<AnthBlock> = Vec::new();
+        let mut usage = TokenUsage::default();
+        let mut stop_reason = "end_turn".to_string();
+
+        read_sse_events(resp, cancel, |_event_name, data| {
+            let Ok(v) = serde_json::from_str::<Value>(data) else {
+                return;
+            };
+            match v.get("type").and_then(Value::as_str).unwrap_or("") {
+                "message_start" => {
+                    if let Some(u) = v.get("message").and_then(|m| m.get("usage")) {
+                        let parsed = parse_anthropic_usage(u);
+                        usage.input_tokens = parsed.input_tokens;
+                        usage.cache_read_tokens = parsed.cache_read_tokens;
+                        usage.cache_write_tokens = parsed.cache_write_tokens;
+                        usage.output_tokens = parsed.output_tokens;
+                    }
+                }
+                "content_block_start" => {
+                    let idx = v
+                        .get("index")
+                        .and_then(Value::as_u64)
+                        .and_then(|i| usize::try_from(i).ok())
+                        .unwrap_or(active_blocks.len());
+                    while active_blocks.len() <= idx {
+                        active_blocks.push(AnthBlock::Text(String::new()));
+                    }
+                    if let Some(cb) = v.get("content_block") {
+                        match cb.get("type").and_then(Value::as_str).unwrap_or("") {
+                            "thinking" => {
+                                let init = cb
+                                    .get("thinking")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string();
+                                if !init.is_empty() {
+                                    on_delta(LlmStreamDelta::Thinking(init.clone()));
+                                }
+                                if let Some(slot) = active_blocks.get_mut(idx) {
+                                    *slot = AnthBlock::Thinking(init);
+                                }
+                            }
+                            "tool_use" => {
+                                let id = cb
+                                    .get("id")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string();
+                                let name = cb
+                                    .get("name")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string();
+                                on_delta(LlmStreamDelta::ToolStart {
+                                    id: id.clone(),
+                                    name: name.clone(),
+                                });
+                                if let Some(slot) = active_blocks.get_mut(idx) {
+                                    *slot = AnthBlock::Tool {
+                                        id,
+                                        name,
+                                        json_buf: String::new(),
+                                    };
+                                }
+                            }
+                            _ => {
+                                let init = cb
+                                    .get("text")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string();
+                                if !init.is_empty() {
+                                    on_delta(LlmStreamDelta::Text(init.clone()));
+                                }
+                                if let Some(slot) = active_blocks.get_mut(idx) {
+                                    *slot = AnthBlock::Text(init);
+                                }
+                            }
+                        }
+                    }
+                }
+                "content_block_delta" => {
+                    let idx = v
+                        .get("index")
+                        .and_then(Value::as_u64)
+                        .and_then(|i| usize::try_from(i).ok())
+                        .unwrap_or(0);
+                    if let (Some(slot), Some(d)) = (active_blocks.get_mut(idx), v.get("delta")) {
+                        match d.get("type").and_then(Value::as_str).unwrap_or("") {
+                            "text_delta" => {
+                                if let Some(t) = d.get("text").and_then(Value::as_str) {
+                                    if let AnthBlock::Text(buf) = slot {
+                                        buf.push_str(t);
+                                    }
+                                    on_delta(LlmStreamDelta::Text(t.to_string()));
+                                }
+                            }
+                            "thinking_delta" => {
+                                if let Some(t) = d.get("thinking").and_then(Value::as_str) {
+                                    if let AnthBlock::Thinking(buf) = slot {
+                                        buf.push_str(t);
+                                    }
+                                    on_delta(LlmStreamDelta::Thinking(t.to_string()));
+                                }
+                            }
+                            "input_json_delta" => {
+                                if let Some(pj) = d.get("partial_json").and_then(Value::as_str) {
+                                    if let AnthBlock::Tool { id, json_buf, .. } = slot {
+                                        json_buf.push_str(pj);
+                                        on_delta(LlmStreamDelta::ToolInput {
+                                            id: id.clone(),
+                                            partial_json: pj.to_string(),
+                                        });
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                "message_delta" => {
+                    if let Some(sr) = v
+                        .get("delta")
+                        .and_then(|d| d.get("stop_reason"))
+                        .and_then(Value::as_str)
+                    {
+                        stop_reason = sr.to_string();
+                    }
+                    if let Some(u) = v.get("usage") {
+                        if let Some(out) = u.get("output_tokens").and_then(Value::as_i64) {
+                            usage.output_tokens = out;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        })
+        .await?;
+
+        let mut blocks = Vec::new();
+        for b in active_blocks {
+            match b {
+                AnthBlock::Text(t) if !t.is_empty() => blocks.push(ContentBlock {
+                    kind: Some(content_block::Kind::Text(t)),
+                }),
+                AnthBlock::Thinking(t) if !t.is_empty() => blocks.push(ContentBlock {
+                    kind: Some(content_block::Kind::Thinking(t)),
+                }),
+                AnthBlock::Tool { id, name, json_buf } if !name.is_empty() => {
+                    blocks.push(ContentBlock {
+                        kind: Some(content_block::Kind::ToolUse(ToolUse {
+                            id,
+                            name,
+                            input_json: normalize_tool_json(&json_buf),
+                        })),
+                    });
+                    stop_reason = "tool_use".to_string();
+                }
+                _ => {}
+            }
+        }
+
+        Ok(LlmResponse {
+            blocks,
+            stop_reason,
+            usage,
+        })
+    }
+}
+
+async fn read_sse_events<F>(
+    resp: reqwest::Response,
+    cancel: &CancellationToken,
+    mut on_event: F,
+) -> Result<(), LlmError>
+where
+    F: FnMut(&str, &str),
+{
+    let mut stream = resp.bytes_stream();
+    let mut line_buf = Vec::new();
+    let mut current_event = String::new();
+    let mut current_data = Vec::new();
+
+    loop {
+        let chunk_opt = tokio::select! {
+            _ = cancel.cancelled() => return Err(LlmError::Cancelled),
+            item = stream.next() => item,
+        };
+        let Some(chunk_res) = chunk_opt else {
+            break;
+        };
+        let chunk = chunk_res?;
+        line_buf.extend_from_slice(&chunk);
+
+        while let Some(pos) = line_buf.iter().position(|&b| b == b'\n') {
+            let mut raw_line: Vec<u8> = line_buf.drain(..=pos).collect();
+            while matches!(raw_line.last(), Some(b'\n' | b'\r')) {
+                let _ = raw_line.pop();
+            }
+            let line = String::from_utf8_lossy(&raw_line);
+            if line.is_empty() {
+                if !current_data.is_empty() {
+                    let joined = current_data.join("\n");
+                    on_event(&current_event, &joined);
+                    current_data.clear();
+                }
+                current_event.clear();
+                continue;
+            }
+            if line.starts_with(':') {
+                continue;
+            }
+            if let Some(rest) = line.strip_prefix("event:") {
+                current_event = rest.trim().to_string();
+            } else if let Some(rest) = line.strip_prefix("data:") {
+                current_data.push(rest.strip_prefix(' ').unwrap_or(rest).to_string());
+            }
+        }
+    }
+    if !current_data.is_empty() {
+        let joined = current_data.join("\n");
+        on_event(&current_event, &joined);
+    }
+    Ok(())
+}
+
+fn make_status_err(status: u16, body: String) -> LlmError {
+    let lower = body.to_lowercase();
+    let context_exceeded = lower.contains("context_length_exceeded")
+        || lower.contains("maximum context length")
+        || lower.contains("prompt is too long")
+        || lower.contains("too many tokens");
+    LlmError::ApiStatus {
+        status,
+        body,
+        context_exceeded,
+    }
+}
+
+fn normalize_tool_json(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "{}".to_string();
+    }
+    if serde_json::from_str::<Value>(trimmed).is_ok() {
+        trimmed.to_string()
+    } else {
+        json!({ "_raw": trimmed }).to_string()
+    }
+}
+
+fn default_anthropic_max_tokens(model: &str) -> i32 {
+    let m = model.trim().to_lowercase();
+    if m.contains("claude-3-opus") || m.contains("claude-3-haiku") || m.contains("claude-3-sonnet") {
+        4096
+    } else if m.contains("claude-3-5") || m.contains("deepseek-chat") {
+        8192
+    } else {
+        16384
+    }
+}
+
+fn encode_image_data_url(img: &ImageRef) -> Option<String> {
+    if !img.inline_bytes.is_empty() {
+        let mime = if img.mime_type.is_empty() {
+            "image/png"
+        } else {
+            &img.mime_type
+        };
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&img.inline_bytes);
+        Some(format!("data:{mime};base64,{b64}"))
+    } else if !img.download_url.is_empty() && img.download_url.starts_with("http") {
+        Some(img.download_url.clone())
+    } else {
+        None
+    }
+}
+
+fn encode_openai_chat_messages(system: &str, messages: &[ChatMessage]) -> Vec<Value> {
+    let mut out = Vec::new();
+    if !system.trim().is_empty() {
+        out.push(json!({ "role": "system", "content": system }));
+    }
+    for msg in messages {
+        if msg.role == "assistant" {
+            let mut texts = Vec::new();
+            let mut thinking = Vec::new();
+            let mut tool_calls = Vec::new();
+            for b in &msg.blocks {
+                match &b.kind {
+                    Some(content_block::Kind::Text(t)) => texts.push(t.as_str()),
+                    Some(content_block::Kind::Thinking(t)) => thinking.push(t.as_str()),
+                    Some(content_block::Kind::ToolUse(tu)) => {
+                        tool_calls.push(json!({
+                            "id": tu.id,
+                            "type": "function",
+                            "function": {
+                                "name": tu.name,
+                                "arguments": normalize_tool_json(&tu.input_json),
+                            }
+                        }));
+                    }
+                    _ => {}
+                }
+            }
+            let mut obj = json!({
+                "role": "assistant",
+                "content": texts.join("\n"),
+            });
+            if !thinking.is_empty() {
+                obj["reasoning_content"] = json!(thinking.join("\n"));
+            }
+            if !tool_calls.is_empty() {
+                obj["tool_calls"] = Value::Array(tool_calls);
+            }
+            out.push(obj);
+        } else {
+            let mut user_parts: Vec<Value> = Vec::new();
+            for b in &msg.blocks {
+                match &b.kind {
+                    Some(content_block::Kind::ToolResult(tr)) => {
+                        out.push(json!({
+                            "role": "tool",
+                            "tool_call_id": tr.tool_use_id,
+                            "content": tr.content,
+                        }));
+                    }
+                    Some(content_block::Kind::Text(t)) => {
+                        user_parts.push(json!({ "type": "text", "text": t }));
+                    }
+                    Some(content_block::Kind::Image(img)) => {
+                        if let Some(data_url) = encode_image_data_url(img) {
+                            user_parts.push(json!({
+                                "type": "image_url",
+                                "image_url": { "url": data_url }
+                            }));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if user_parts.len() == 1 {
+                if let Some(t) = user_parts[0].get("text").and_then(Value::as_str) {
+                    out.push(json!({ "role": "user", "content": t }));
+                } else {
+                    out.push(json!({ "role": "user", "content": user_parts }));
+                }
+            } else if !user_parts.is_empty() {
+                out.push(json!({ "role": "user", "content": user_parts }));
+            }
+        }
+    }
+    out
+}
+
+fn encode_responses_input(messages: &[ChatMessage]) -> Vec<Value> {
+    let mut items = Vec::new();
+    for msg in messages {
+        if msg.role == "assistant" {
+            let mut content = Vec::new();
+            for b in &msg.blocks {
+                match &b.kind {
+                    Some(content_block::Kind::Reasoning(enc)) => {
+                        let summaries: Vec<Value> = enc
+                            .summary
+                            .iter()
+                            .map(|s| json!({ "type": "summary_text", "text": s }))
+                            .collect();
+                        let mut item = json!({
+                            "type": "reasoning",
+                            "summary": summaries,
+                            "encrypted_content": enc.encrypted_content,
+                        });
+                        if !enc.id.is_empty() {
+                            item["id"] = json!(enc.id);
+                        }
+                        items.push(item);
+                    }
+                    Some(content_block::Kind::Text(t)) if !t.is_empty() => {
+                        content.push(json!({ "type": "output_text", "text": t }));
+                    }
+                    Some(content_block::Kind::ToolUse(tu)) => {
+                        if !content.is_empty() {
+                            items.push(json!({
+                                "type": "message",
+                                "role": "assistant",
+                                "content": std::mem::take(&mut content),
+                            }));
+                        }
+                        items.push(json!({
+                            "type": "function_call",
+                            "call_id": tu.id,
+                            "name": tu.name,
+                            "arguments": normalize_tool_json(&tu.input_json),
+                        }));
+                    }
+                    _ => {}
+                }
+            }
+            if !content.is_empty() {
+                items.push(json!({
+                    "type": "message",
+                    "role": "assistant",
+                    "content": content,
+                }));
+            }
+        } else {
+            let mut content = Vec::new();
+            for b in &msg.blocks {
+                match &b.kind {
+                    Some(content_block::Kind::ToolResult(tr)) => {
+                        if !content.is_empty() {
+                            items.push(json!({
+                                "type": "message",
+                                "role": "user",
+                                "content": std::mem::take(&mut content),
+                            }));
+                        }
+                        items.push(json!({
+                            "type": "function_call_output",
+                            "call_id": tr.tool_use_id,
+                            "output": tr.content,
+                        }));
+                    }
+                    Some(content_block::Kind::Text(t)) => {
+                        content.push(json!({ "type": "input_text", "text": t }));
+                    }
+                    Some(content_block::Kind::Image(img)) => {
+                        if let Some(url) = encode_image_data_url(img) {
+                            content.push(json!({ "type": "input_image", "image_url": url }));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !content.is_empty() {
+                items.push(json!({
+                    "type": "message",
+                    "role": "user",
+                    "content": content,
+                }));
+            }
+        }
+    }
+    items
+}
+
+fn encode_anthropic_messages(messages: &[ChatMessage]) -> Vec<Value> {
+    let mut out: Vec<(String, Vec<Value>)> = Vec::new();
+    for msg in messages {
+        let role = if msg.role == "assistant" {
+            "assistant".to_string()
+        } else {
+            "user".to_string()
+        };
+        let mut blocks = Vec::new();
+        for b in &msg.blocks {
+            match &b.kind {
+                Some(content_block::Kind::Text(t)) if !t.is_empty() => {
+                    blocks.push(json!({ "type": "text", "text": t }));
+                }
+                Some(content_block::Kind::ToolUse(tu)) => {
+                    let parsed = serde_json::from_str::<Value>(&tu.input_json)
+                        .unwrap_or_else(|_| json!({}));
+                    blocks.push(json!({
+                        "type": "tool_use",
+                        "id": tu.id,
+                        "name": tu.name,
+                        "input": parsed,
+                    }));
+                }
+                Some(content_block::Kind::ToolResult(tr)) => {
+                    blocks.push(json!({
+                        "type": "tool_result",
+                        "tool_use_id": tr.tool_use_id,
+                        "content": tr.content,
+                        "is_error": tr.is_error,
+                    }));
+                }
+                Some(content_block::Kind::Image(img)) if !img.inline_bytes.is_empty() => {
+                    let mime = if img.mime_type.is_empty() {
+                        "image/png"
+                    } else {
+                        &img.mime_type
+                    };
+                    let b64 = base64::engine::general_purpose::STANDARD.encode(&img.inline_bytes);
+                    blocks.push(json!({
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": mime,
+                            "data": b64,
+                        }
+                    }));
+                }
+                _ => {}
+            }
+        }
+        if blocks.is_empty() {
+            continue;
+        }
+        // Coalesce adjacent same-role messages as required by Anthropic Messages API.
+        if let Some((last_role, last_blocks)) = out.last_mut() {
+            if *last_role == role {
+                last_blocks.extend(blocks);
+                continue;
+            }
+        }
+        out.push((role, blocks));
+    }
+    out.into_iter()
+        .map(|(role, content)| json!({ "role": role, "content": content }))
+        .collect()
+}
+
+fn parse_openai_usage(u: &Value) -> TokenUsage {
+    let input = u.get("prompt_tokens").and_then(Value::as_i64).unwrap_or(0);
+    let output = u.get("completion_tokens").and_then(Value::as_i64).unwrap_or(0);
+    let cache_read = u
+        .get("prompt_tokens_details")
+        .and_then(|d| d.get("cached_tokens"))
+        .or_else(|| u.get("prompt_cache_hit_tokens"))
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    TokenUsage {
+        input_tokens: input,
+        output_tokens: output,
+        cache_read_tokens: cache_read,
+        cache_write_tokens: 0,
+    }
+}
+
+fn parse_responses_usage(u: &Value) -> TokenUsage {
+    let input = u.get("input_tokens").and_then(Value::as_i64).unwrap_or(0);
+    let output = u.get("output_tokens").and_then(Value::as_i64).unwrap_or(0);
+    let cache_read = u
+        .get("input_tokens_details")
+        .and_then(|d| d.get("cached_tokens"))
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    TokenUsage {
+        input_tokens: input,
+        output_tokens: output,
+        cache_read_tokens: cache_read,
+        cache_write_tokens: 0,
+    }
+}
+
+fn parse_anthropic_usage(u: &Value) -> TokenUsage {
+    TokenUsage {
+        input_tokens: u.get("input_tokens").and_then(Value::as_i64).unwrap_or(0),
+        output_tokens: u.get("output_tokens").and_then(Value::as_i64).unwrap_or(0),
+        cache_read_tokens: u
+            .get("cache_read_input_tokens")
+            .and_then(Value::as_i64)
+            .unwrap_or(0),
+        cache_write_tokens: u
+            .get("cache_creation_input_tokens")
+            .and_then(Value::as_i64)
+            .unwrap_or(0),
+    }
+}
+
+fn parse_openai_chat_non_stream<F>(raw: &str, on_delta: &mut F) -> Result<LlmResponse, LlmError>
+where
+    F: FnMut(LlmStreamDelta),
+{
+    let v: Value = serde_json::from_str(raw)?;
+    let usage = v.get("usage").map(parse_openai_usage).unwrap_or_default();
+    let mut blocks = Vec::new();
+    let mut stop_reason = "end_turn".to_string();
+
+    if let Some(choice) = v.get("choices").and_then(|c| c.get(0)) {
+        if let Some(fr) = choice.get("finish_reason").and_then(Value::as_str) {
+            stop_reason = if fr == "tool_calls" {
+                "tool_use".to_string()
+            } else {
+                fr.to_string()
+            };
+        }
+        if let Some(msg) = choice.get("message") {
+            if let Some(rc) = msg
+                .get("reasoning_content")
+                .or_else(|| msg.get("reasoning"))
+                .and_then(Value::as_str)
+            {
+                if !rc.is_empty() {
+                    on_delta(LlmStreamDelta::Thinking(rc.to_string()));
+                    blocks.push(ContentBlock {
+                        kind: Some(content_block::Kind::Thinking(rc.to_string())),
+                    });
+                }
+            }
+            if let Some(c) = msg.get("content").and_then(Value::as_str) {
+                if !c.is_empty() {
+                    on_delta(LlmStreamDelta::Text(c.to_string()));
+                    blocks.push(ContentBlock {
+                        kind: Some(content_block::Kind::Text(c.to_string())),
+                    });
+                }
+            }
+            if let Some(tcs) = msg.get("tool_calls").and_then(Value::as_array) {
+                for tc in tcs {
+                    let id = tc
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToOwned::to_owned)
+                        .unwrap_or_else(|| format!("call_{}", Uuid::new_v4().simple()));
+                    let name = tc
+                        .get("function")
+                        .and_then(|f| f.get("name"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let args_val = tc.get("function").and_then(|f| f.get("arguments"));
+                    let args_str = match args_val {
+                        Some(Value::String(s)) => normalize_tool_json(s),
+                        Some(other) => other.to_string(),
+                        None => "{}".to_string(),
+                    };
+                    if !name.is_empty() {
+                        on_delta(LlmStreamDelta::ToolStart {
+                            id: id.clone(),
+                            name: name.clone(),
+                        });
+                        on_delta(LlmStreamDelta::ToolInput {
+                            id: id.clone(),
+                            partial_json: args_str.clone(),
+                        });
+                        blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::ToolUse(ToolUse {
+                                id,
+                                name,
+                                input_json: args_str,
+                            })),
+                        });
+                        stop_reason = "tool_use".to_string();
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(LlmResponse {
+        blocks,
+        stop_reason,
+        usage,
+    })
+}
+
+fn parse_responses_completed_object<F>(
+    v: &Value,
+    emit_deltas: bool,
+    on_delta: &mut F,
+) -> LlmResponse
+where
+    F: FnMut(LlmStreamDelta),
+{
+    let usage = v.get("usage").map(parse_responses_usage).unwrap_or_default();
+    let mut blocks = Vec::new();
+    let mut stop_reason = "end_turn".to_string();
+
+    if let Some(items) = v.get("output").and_then(Value::as_array) {
+        for item in items {
+            match item.get("type").and_then(Value::as_str).unwrap_or("") {
+                "reasoning" => {
+                    let id = item
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let summaries: Vec<String> = item
+                        .get("summary")
+                        .and_then(Value::as_array)
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|s| s.get("text").and_then(Value::as_str))
+                                .map(ToOwned::to_owned)
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if !summaries.is_empty() {
+                        let joined = summaries.join("\n");
+                        if emit_deltas {
+                            on_delta(LlmStreamDelta::Thinking(joined.clone()));
+                        }
+                        blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::Thinking(joined)),
+                        });
+                    }
+                    if let Some(enc) = item.get("encrypted_content").and_then(Value::as_str) {
+                        if !enc.is_empty() {
+                            blocks.push(ContentBlock {
+                                kind: Some(content_block::Kind::Reasoning(EncryptedReasoning {
+                                    id,
+                                    summary: summaries,
+                                    encrypted_content: enc.to_string(),
+                                })),
+                            });
+                        }
+                    }
+                }
+                "message" => {
+                    if let Some(contents) = item.get("content").and_then(Value::as_array) {
+                        for c in contents {
+                            if let Some(t) = c.get("text").and_then(Value::as_str) {
+                                if !t.is_empty() {
+                                    if emit_deltas {
+                                        on_delta(LlmStreamDelta::Text(t.to_string()));
+                                    }
+                                    blocks.push(ContentBlock {
+                                        kind: Some(content_block::Kind::Text(t.to_string())),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+                "function_call" => {
+                    let call_id = item
+                        .get("call_id")
+                        .or_else(|| item.get("id"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let name = item
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let args = item
+                        .get("arguments")
+                        .and_then(Value::as_str)
+                        .unwrap_or("{}");
+                    let norm = normalize_tool_json(args);
+                    if !name.is_empty() {
+                        if emit_deltas {
+                            on_delta(LlmStreamDelta::ToolStart {
+                                id: call_id.clone(),
+                                name: name.clone(),
+                            });
+                            on_delta(LlmStreamDelta::ToolInput {
+                                id: call_id.clone(),
+                                partial_json: norm.clone(),
+                            });
+                        }
+                        blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::ToolUse(ToolUse {
+                                id: call_id,
+                                name,
+                                input_json: norm,
+                            })),
+                        });
+                        stop_reason = "tool_use".to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    LlmResponse {
+        blocks,
+        stop_reason,
+        usage,
+    }
+}
+
+fn parse_anthropic_non_stream<F>(raw: &str, on_delta: &mut F) -> Result<LlmResponse, LlmError>
+where
+    F: FnMut(LlmStreamDelta),
+{
+    let v: Value = serde_json::from_str(raw)?;
+    let usage = v
+        .get("usage")
+        .map(parse_anthropic_usage)
+        .unwrap_or_default();
+    let mut stop_reason = v
+        .get("stop_reason")
+        .and_then(Value::as_str)
+        .unwrap_or("end_turn")
+        .to_string();
+    let mut blocks = Vec::new();
+
+    if let Some(arr) = v.get("content").and_then(Value::as_array) {
+        for cb in arr {
+            match cb.get("type").and_then(Value::as_str).unwrap_or("") {
+                "thinking" => {
+                    if let Some(t) = cb.get("thinking").and_then(Value::as_str) {
+                        if !t.is_empty() {
+                            on_delta(LlmStreamDelta::Thinking(t.to_string()));
+                            blocks.push(ContentBlock {
+                                kind: Some(content_block::Kind::Thinking(t.to_string())),
+                            });
+                        }
+                    }
+                }
+                "text" => {
+                    if let Some(t) = cb.get("text").and_then(Value::as_str) {
+                        if !t.is_empty() {
+                            on_delta(LlmStreamDelta::Text(t.to_string()));
+                            blocks.push(ContentBlock {
+                                kind: Some(content_block::Kind::Text(t.to_string())),
+                            });
+                        }
+                    }
+                }
+                "tool_use" => {
+                    let id = cb
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let name = cb
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let input_str = cb
+                        .get("input")
+                        .map(Value::to_string)
+                        .unwrap_or_else(|| "{}".to_string());
+                    if !name.is_empty() {
+                        on_delta(LlmStreamDelta::ToolStart {
+                            id: id.clone(),
+                            name: name.clone(),
+                        });
+                        on_delta(LlmStreamDelta::ToolInput {
+                            id: id.clone(),
+                            partial_json: input_str.clone(),
+                        });
+                        blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::ToolUse(ToolUse {
+                                id,
+                                name,
+                                input_json: input_str,
+                            })),
+                        });
+                        stop_reason = "tool_use".to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    Ok(LlmResponse {
+        blocks,
+        stop_reason,
+        usage,
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_all_three_provider_urls() {
+        let mut ep = ModelEndpoint {
+            kind: ProviderKind::OpenaiCompatible as i32,
+            base_url: "https://api.deepseek.com/v1/".to_string(),
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve_endpoint_url(&ep).unwrap(),
+            "https://api.deepseek.com/v1/chat/completions"
+        );
+
+        ep.kind = ProviderKind::OpenaiResponses as i32;
+        ep.base_url = "https://api.openai.com".to_string();
+        assert_eq!(
+            resolve_endpoint_url(&ep).unwrap(),
+            "https://api.openai.com/v1/responses"
+        );
+
+        ep.kind = ProviderKind::Anthropic as i32;
+        ep.base_url = "https://api.anthropic.com".to_string();
+        assert_eq!(
+            resolve_endpoint_url(&ep).unwrap(),
+            "https://api.anthropic.com/v1/messages"
+        );
+    }
+
+    #[test]
+    fn secret_key_redacts_debug() {
+        let s = SecretApiKey::new("sk-top-secret");
+        assert_eq!(format!("{s:?}"), "SecretApiKey(***)");
+    }
+}

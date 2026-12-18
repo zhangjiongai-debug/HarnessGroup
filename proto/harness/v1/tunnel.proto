@@ -1,0 +1,63 @@
+syntax = "proto3";
+package harness.v1;
+
+import "harness/v1/execution.proto";
+
+option go_package = "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1;harnessv1";
+option csharp_namespace = "Harness.V1";
+option java_package = "com.harnessgroup.v1";
+option java_multiple_files = true;
+option swift_prefix = "HV1";
+
+message WorkerHello {
+  string worker_id = 1;
+  string hostname = 2;
+  string os = 3;
+  string arch = 4;
+  map<string, string> labels = 5;
+  int32 max_concurrency = 6;
+  string api_version = 7;
+  string build_version = 8;
+  string oneshot_run_id = 9;
+  string auth_token = 10;
+}
+
+message WorkerHeartbeat {
+  string worker_id = 1;
+  repeated string active_run_ids = 2;
+  double cpu_percent = 3;
+  uint64 memory_bytes = 4;
+  int64 timestamp_unix_ms = 5;
+}
+
+message WelcomeAck {
+  string api_version = 1;
+  string instance_id = 2;
+  int32 heartbeat_interval_sec = 3;
+}
+
+message WorkerToControlFrame {
+  oneof frame {
+    WorkerHello hello = 1;
+    WorkerHeartbeat heartbeat = 2;
+    RunEvent run_event = 3;
+    TaskCommitBundle run_commit = 4;
+    uint64 ack_control_seq = 5;
+  }
+}
+
+message ControlToWorkerFrame {
+  uint64 control_seq = 1;
+  oneof frame {
+    WelcomeAck welcome = 2;
+    TaskDispatchBundle dispatch_run = 3;
+    InterruptResolution resolve_interrupt = 4;
+    string cancel_run_id = 5;
+    uint64 ack_event_seq = 6;
+  }
+}
+
+// Reverse bidirectional gRPC tunnel established from stateless workers to the Control Plane.
+service WorkerTunnelService {
+  rpc OpenTunnel(stream WorkerToControlFrame) returns (stream ControlToWorkerFrame);
+}

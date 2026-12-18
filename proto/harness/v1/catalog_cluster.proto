@@ -1,0 +1,436 @@
+syntax = "proto3";
+package harness.v1;
+
+import "harness/v1/types.proto";
+import "harness/v1/execution.proto";
+
+option go_package = "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1;harnessv1";
+option csharp_namespace = "Harness.V1";
+option java_package = "com.harnessgroup.v1";
+option java_multiple_files = true;
+option swift_prefix = "HV1";
+
+enum EndpointMode {
+  ENDPOINT_MODE_UNSPECIFIED = 0;
+  ENDPOINT_MODE_CONTROL_PLANE = 1;
+  ENDPOINT_MODE_LOCAL_DAEMON = 2;
+}
+
+message GetSystemInfoRequest {}
+
+message GetSystemInfoResponse {
+  string api_version = 1;
+  string min_compatible_version = 2;
+  EndpointMode mode = 3;
+  string instance_id = 4;
+  string os = 5;
+  string arch = 6;
+  string default_workspace_path = 7;
+  int32 online_workers = 8;
+}
+
+message Project {
+  string id = 1;
+  string tenant_id = 2;
+  string name = 3;
+  string default_repo_url = 4;
+  string default_branch = 5;
+  string git_username = 6;
+  bool has_git_secret = 7;
+  string local_dir_path = 8;
+  repeated string default_skill_ids = 9;
+  repeated string default_mcp_ids = 10;
+  string default_model_profile_id = 11;
+  ExecutionPolicy default_policy = 12;
+  int64 created_at_unix_ms = 13;
+  int64 updated_at_unix_ms = 14;
+}
+
+message UpsertProjectRequest {
+  Project project = 1;
+  optional string git_secret = 2;
+}
+
+message UpsertProjectResponse {
+  Project project = 1;
+}
+
+message ListProjectsRequest {}
+
+message ListProjectsResponse {
+  repeated Project projects = 1;
+}
+
+message DeleteProjectRequest {
+  string project_id = 1;
+}
+
+message DeleteProjectResponse {
+  bool ok = 1;
+}
+
+message SessionSummary {
+  string id = 1;
+  string project_id = 2;
+  string title = 3;
+  string active_run_id = 4;
+  RunStatus last_run_status = 5;
+  int32 message_count = 6;
+  string warm_worker_id = 7;
+  int64 created_at_unix_ms = 8;
+  int64 updated_at_unix_ms = 9;
+}
+
+message SessionDetail {
+  SessionSummary summary = 1;
+  repeated ChatMessage messages = 2;
+  repeated TodoItem todos = 3;
+  string latest_diff_patch = 4;
+  repeated UsageRecord usage_records = 5;
+  repeated FileChangeDiff file_changes = 6;
+  repeated InterruptRequest pending_interrupts = 7;
+}
+
+message CreateSessionRequest {
+  string project_id = 1;
+  string title = 2;
+}
+
+message CreateSessionResponse {
+  SessionDetail session = 1;
+}
+
+message GetSessionRequest {
+  string session_id = 1;
+}
+
+message GetSessionResponse {
+  SessionDetail session = 1;
+}
+
+message ListSessionsRequest {
+  string project_id = 1;
+}
+
+message ListSessionsResponse {
+  repeated SessionSummary sessions = 1;
+}
+
+message UpdateSessionRequest {
+  string session_id = 1;
+  string title = 2;
+}
+
+message UpdateSessionResponse {
+  SessionSummary summary = 1;
+}
+
+message DeleteSessionRequest {
+  string session_id = 1;
+}
+
+message DeleteSessionResponse {
+  bool ok = 1;
+}
+
+// Model profile stored in vault; plaintext api_key is never returned to UI.
+message ModelProfile {
+  string id = 1;
+  string name = 2;
+  ProviderKind kind = 3;
+  string base_url = 4;
+  string model = 5;
+  bool has_api_key = 6;
+  string masked_api_key = 7;
+  int32 max_tokens = 8;
+  optional double temperature = 9;
+  bool stream = 10;
+  bool use_max_completion_tokens = 11;
+  map<string, string> extra_headers = 12;
+  ReasoningEffort reasoning_effort = 13;
+  bool is_default = 14;
+}
+
+message UpsertModelProfileRequest {
+  ModelProfile profile = 1;
+  optional string api_key = 2;
+}
+
+message UpsertModelProfileResponse {
+  ModelProfile profile = 1;
+}
+
+message ListModelProfilesRequest {}
+
+message ListModelProfilesResponse {
+  repeated ModelProfile profiles = 1;
+}
+
+message DeleteModelProfileRequest {
+  string profile_id = 1;
+}
+
+message DeleteModelProfileResponse {
+  bool ok = 1;
+}
+
+message ListMemoriesRequest {
+  string project_id = 1;
+}
+
+message ListMemoriesResponse {
+  repeated MemoryItem memories = 1;
+}
+
+message UpsertMemoryRequest {
+  string project_id = 1;
+  MemoryItem memory = 2;
+}
+
+message UpsertMemoryResponse {
+  MemoryItem memory = 1;
+}
+
+message DeleteMemoryRequest {
+  string project_id = 1;
+  string slug = 2;
+}
+
+message DeleteMemoryResponse {
+  bool ok = 1;
+}
+
+message ListSkillsRequest {
+  string project_id = 1;
+}
+
+message ListSkillsResponse {
+  repeated SkillBundle skills = 1;
+}
+
+message UpsertSkillRequest {
+  string project_id = 1;
+  SkillBundle skill = 2;
+}
+
+message UpsertSkillResponse {
+  SkillBundle skill = 1;
+}
+
+message DeleteSkillRequest {
+  string skill_id = 1;
+}
+
+message DeleteSkillResponse {
+  bool ok = 1;
+}
+
+message ListMcpServersRequest {}
+
+message ListMcpServersResponse {
+  repeated McpServerSpec mcp_servers = 1;
+}
+
+message UpsertMcpServerRequest {
+  McpServerSpec mcp_server = 1;
+}
+
+message UpsertMcpServerResponse {
+  McpServerSpec mcp_server = 1;
+}
+
+message DeleteMcpServerRequest {
+  string mcp_id = 1;
+}
+
+message DeleteMcpServerResponse {
+  bool ok = 1;
+}
+
+// Isomorphic catalog service implemented by both Go Control Plane and local Rust harnessd.
+service CatalogService {
+  rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse);
+
+  rpc UpsertProject(UpsertProjectRequest) returns (UpsertProjectResponse);
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse);
+
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  rpc UpdateSession(UpdateSessionRequest) returns (UpdateSessionResponse);
+  rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
+
+  rpc UpsertModelProfile(UpsertModelProfileRequest) returns (UpsertModelProfileResponse);
+  rpc ListModelProfiles(ListModelProfilesRequest) returns (ListModelProfilesResponse);
+  rpc DeleteModelProfile(DeleteModelProfileRequest) returns (DeleteModelProfileResponse);
+
+  rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
+  rpc UpsertMemory(UpsertMemoryRequest) returns (UpsertMemoryResponse);
+  rpc DeleteMemory(DeleteMemoryRequest) returns (DeleteMemoryResponse);
+
+  rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
+  rpc UpsertSkill(UpsertSkillRequest) returns (UpsertSkillResponse);
+  rpc DeleteSkill(DeleteSkillRequest) returns (DeleteSkillResponse);
+
+  rpc ListMcpServers(ListMcpServersRequest) returns (ListMcpServersResponse);
+  rpc UpsertMcpServer(UpsertMcpServerRequest) returns (UpsertMcpServerResponse);
+  rpc DeleteMcpServer(DeleteMcpServerRequest) returns (DeleteMcpServerResponse);
+}
+
+// Cluster compute & orchestration types (Control Plane).
+message WorkerNodeInfo {
+  string worker_id = 1;
+  string hostname = 2;
+  string os = 3;
+  string arch = 4;
+  map<string, string> labels = 5;
+  int32 max_concurrency = 6;
+  int32 active_runs = 7;
+  double cpu_percent = 8;
+  uint64 memory_bytes = 9;
+  int64 last_heartbeat_unix_ms = 10;
+  bool online = 11;
+  string connected_instance_id = 12;
+  string version = 13;
+}
+
+message ListWorkersRequest {}
+
+message ListWorkersResponse {
+  repeated WorkerNodeInfo workers = 1;
+}
+
+message SshHostConfig {
+  string id = 1;
+  string name = 2;
+  string host = 3;
+  int32 port = 4;
+  string username = 5;
+  bool has_private_key = 6;
+  map<string, string> labels = 7;
+  int32 max_concurrency = 8;
+  string detected_os = 9;
+  string detected_arch = 10;
+  string deploy_status = 11;
+  int64 last_deployed_unix_ms = 12;
+}
+
+message UpsertSshHostRequest {
+  SshHostConfig host = 1;
+  optional string private_key = 2;
+  optional string password = 3;
+}
+
+message UpsertSshHostResponse {
+  SshHostConfig host = 1;
+}
+
+message ListSshHostsRequest {}
+
+message ListSshHostsResponse {
+  repeated SshHostConfig hosts = 1;
+}
+
+message DeploySshWorkerRequest {
+  string ssh_host_id = 1;
+  string control_public_url = 2;
+}
+
+message DeploySshWorkerResponse {
+  SshHostConfig host = 1;
+  string deploy_log = 2;
+}
+
+message DeleteSshHostRequest {
+  string ssh_host_id = 1;
+}
+
+message DeleteSshHostResponse {
+  bool ok = 1;
+}
+
+message K8sClusterConfig {
+  string id = 1;
+  string name = 2;
+  string namespace = 3;
+  string registry_url = 4;
+  string runtime_base_image = 5;
+  bool has_kubeconfig = 6;
+  int64 updated_at_unix_ms = 7;
+}
+
+message UpsertK8sClusterRequest {
+  K8sClusterConfig cluster = 1;
+  optional string kubeconfig_yaml = 2;
+}
+
+message UpsertK8sClusterResponse {
+  K8sClusterConfig cluster = 1;
+}
+
+message ListK8sClustersRequest {}
+
+message ListK8sClustersResponse {
+  repeated K8sClusterConfig clusters = 1;
+}
+
+message DeleteK8sClusterRequest {
+  string cluster_id = 1;
+}
+
+message DeleteK8sClusterResponse {
+  bool ok = 1;
+}
+
+message EnvTemplate {
+  string id = 1;
+  string cluster_id = 2;
+  string name = 3;
+  string description = 4;
+  string dockerfile_content = 5;
+  string last_built_hash = 6;
+  string last_image_ref = 7;
+  int64 updated_at_unix_ms = 8;
+}
+
+message UpsertEnvTemplateRequest {
+  EnvTemplate template = 1;
+}
+
+message UpsertEnvTemplateResponse {
+  EnvTemplate template = 1;
+}
+
+message ListEnvTemplatesRequest {
+  string cluster_id = 1;
+}
+
+message ListEnvTemplatesResponse {
+  repeated EnvTemplate templates = 1;
+}
+
+message DeleteEnvTemplateRequest {
+  string template_id = 1;
+}
+
+message DeleteEnvTemplateResponse {
+  bool ok = 1;
+}
+
+service ClusterAdminService {
+  rpc ListWorkers(ListWorkersRequest) returns (ListWorkersResponse);
+
+  rpc UpsertSshHost(UpsertSshHostRequest) returns (UpsertSshHostResponse);
+  rpc ListSshHosts(ListSshHostsRequest) returns (ListSshHostsResponse);
+  rpc DeploySshWorker(DeploySshWorkerRequest) returns (DeploySshWorkerResponse);
+  rpc DeleteSshHost(DeleteSshHostRequest) returns (DeleteSshHostResponse);
+
+  rpc UpsertK8sCluster(UpsertK8sClusterRequest) returns (UpsertK8sClusterResponse);
+  rpc ListK8sClusters(ListK8sClustersRequest) returns (ListK8sClustersResponse);
+  rpc DeleteK8sCluster(DeleteK8sClusterRequest) returns (DeleteK8sClusterResponse);
+
+  rpc UpsertEnvTemplate(UpsertEnvTemplateRequest) returns (UpsertEnvTemplateResponse);
+  rpc ListEnvTemplates(ListEnvTemplatesRequest) returns (ListEnvTemplatesResponse);
+  rpc DeleteEnvTemplate(DeleteEnvTemplateRequest) returns (DeleteEnvTemplateResponse);
+}
