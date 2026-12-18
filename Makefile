@@ -8,14 +8,17 @@ proto:
 	buf generate
 
 control:
+	mkdir -p bin
+	rm -f bin/harness-control
 	cd control-plane && go build -o ../bin/harness-control ./cmd/harness-control
 
 worker:
 	cd worker && cargo build --release -p harnessd
 	mkdir -p bin
+	rm -f bin/harnessd
 	cp worker/target/release/harnessd bin/harnessd
 
-app: worker
+app:
 	./clients/apple/scripts/build_macos_app.sh
 
 test:

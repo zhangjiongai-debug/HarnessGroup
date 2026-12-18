@@ -19,9 +19,7 @@ struct SettingsSheetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("模型与密钥配置 — \(store.currentEndpoint.name)")
                         .font(.headline)
-                    Text(store.currentEndpoint.isLocal
-                         ? "密钥保存在本机 0600 权限的 ~/.harness/local.db，由本机 harnessd 直连大模型厂商。"
-                         : "密钥通过 AES-256-GCM 加密保存在控制层，仅在派发任务时内存态随隧道下发给无状态 Worker 直连厂商（控制层不做 LLM 代理）。")
+                    Text("密钥通过 AES-256-GCM 加密保存在控制层，仅在派发任务时内存态随隧道下发给无状态 Worker 直连厂商（控制层不做 LLM 代理）。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -146,7 +144,7 @@ struct AddRemoteEndpointSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("添加远程 Go 控制层 (harness-control)")
+            Text("添加 Go 控制层 (harness-control)")
                 .font(.headline)
             TextField("显示名称", text: $name)
                 .textFieldStyle(.roundedBorder)
@@ -174,7 +172,6 @@ struct ProjectEditorSheet: View {
 
     @State private var isNewProject: Bool = false
     @State private var name: String = ""
-    @State private var localDirPath: String = ""
     @State private var repoURL: String = ""
     @State private var branch: String = "main"
     @State private var gitUsername: String = ""
@@ -190,7 +187,6 @@ struct ProjectEditorSheet: View {
                     .onChange(of: isNewProject) { _, isNew in
                         if isNew {
                             name = "新项目"
-                            localDirPath = ""
                             repoURL = ""
                             branch = "main"
                             gitSecret = ""
@@ -202,21 +198,7 @@ struct ProjectEditorSheet: View {
 
             Form {
                 TextField("项目名称", text: $name)
-                if store.currentEndpoint.isLocal {
-                    HStack {
-                        TextField("本机工作目录路径", text: $localDirPath)
-                        Button("浏览…") {
-                            let panel = NSOpenPanel()
-                            panel.canChooseDirectories = true
-                            panel.canChooseFiles = false
-                            panel.canCreateDirectories = true
-                            if panel.runModal() == .OK, let u = panel.url {
-                                localDirPath = u.path
-                            }
-                        }
-                    }
-                }
-                TextField("Git 仓库 URL (远程无状态 Worker 自动拉取)", text: $repoURL)
+                TextField("Git 仓库 URL (无状态 Worker 自动拉取)", text: $repoURL)
                 TextField("默认分支 / Ref", text: $branch)
                 TextField("Git 用户名 (可选)", text: $gitUsername)
                 SecureField("Git Token 或 SSH 私钥 (加密存储，留空不变)", text: $gitSecret)
@@ -229,7 +211,6 @@ struct ProjectEditorSheet: View {
                     var proj = ProjectDTO(
                         id: isNewProject ? "" : (store.currentProject?.id ?? "default"),
                         name: name.isEmpty ? "项目" : name,
-                        localDirPath: localDirPath,
                         defaultRepoUrl: repoURL,
                         defaultBranch: branch
                     )
@@ -253,7 +234,6 @@ struct ProjectEditorSheet: View {
 
     private func populate(from p: ProjectDTO) {
         name = p.name
-        localDirPath = p.localDirPath
         repoURL = p.defaultRepoUrl
         branch = p.defaultBranch.isEmpty ? "main" : p.defaultBranch
         gitUsername = p.gitUsername

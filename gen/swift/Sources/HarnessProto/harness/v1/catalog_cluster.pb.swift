@@ -24,7 +24,6 @@ public nonisolated enum HV1EndpointMode: SwiftProtobuf.Enum, Swift.CaseIterable 
   public typealias RawValue = Int
   case unspecified // = 0
   case controlPlane // = 1
-  case localDaemon // = 2
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -35,7 +34,6 @@ public nonisolated enum HV1EndpointMode: SwiftProtobuf.Enum, Swift.CaseIterable 
     switch rawValue {
     case 0: self = .unspecified
     case 1: self = .controlPlane
-    case 2: self = .localDaemon
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -44,7 +42,6 @@ public nonisolated enum HV1EndpointMode: SwiftProtobuf.Enum, Swift.CaseIterable 
     switch self {
     case .unspecified: return 0
     case .controlPlane: return 1
-    case .localDaemon: return 2
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -53,7 +50,6 @@ public nonisolated enum HV1EndpointMode: SwiftProtobuf.Enum, Swift.CaseIterable 
   public static let allCases: [HV1EndpointMode] = [
     .unspecified,
     .controlPlane,
-    .localDaemon,
   ]
 
 }
@@ -132,11 +128,6 @@ public nonisolated struct HV1Project: @unchecked Sendable {
   public var hasGitSecret_p: Bool {
     get {_storage._hasGitSecret_p}
     set {_uniqueStorage()._hasGitSecret_p = newValue}
-  }
-
-  public var localDirPath: String {
-    get {_storage._localDirPath}
-    set {_uniqueStorage()._localDirPath = newValue}
   }
 
   public var defaultSkillIds: [String] {
@@ -1391,7 +1382,7 @@ public nonisolated struct HV1DeleteEnvTemplateResponse: Sendable {
 fileprivate nonisolated let _protobuf_package = "harness.v1"
 
 nonisolated extension HV1EndpointMode: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ENDPOINT_MODE_UNSPECIFIED\0\u{1}ENDPOINT_MODE_CONTROL_PLANE\0\u{1}ENDPOINT_MODE_LOCAL_DAEMON\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ENDPOINT_MODE_UNSPECIFIED\0\u{1}ENDPOINT_MODE_CONTROL_PLANE\0")
 }
 
 nonisolated extension HV1GetSystemInfoRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -1480,7 +1471,7 @@ nonisolated extension HV1GetSystemInfoResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Project"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}tenant_id\0\u{1}name\0\u{3}default_repo_url\0\u{3}default_branch\0\u{3}git_username\0\u{3}has_git_secret\0\u{3}local_dir_path\0\u{3}default_skill_ids\0\u{3}default_mcp_ids\0\u{3}default_model_profile_id\0\u{3}default_policy\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}tenant_id\0\u{1}name\0\u{3}default_repo_url\0\u{3}default_branch\0\u{3}git_username\0\u{3}has_git_secret\0\u{4}\u{2}default_skill_ids\0\u{3}default_mcp_ids\0\u{3}default_model_profile_id\0\u{3}default_policy\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{b}local_dir_path\0\u{c}\u{8}\u{1}")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -1490,7 +1481,6 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
     var _defaultBranch: String = String()
     var _gitUsername: String = String()
     var _hasGitSecret_p: Bool = false
-    var _localDirPath: String = String()
     var _defaultSkillIds: [String] = []
     var _defaultMcpIds: [String] = []
     var _defaultModelProfileID: String = String()
@@ -1514,7 +1504,6 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
       _defaultBranch = source._defaultBranch
       _gitUsername = source._gitUsername
       _hasGitSecret_p = source._hasGitSecret_p
-      _localDirPath = source._localDirPath
       _defaultSkillIds = source._defaultSkillIds
       _defaultMcpIds = source._defaultMcpIds
       _defaultModelProfileID = source._defaultModelProfileID
@@ -1546,7 +1535,6 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
         case 5: try { try decoder.decodeSingularStringField(value: &_storage._defaultBranch) }()
         case 6: try { try decoder.decodeSingularStringField(value: &_storage._gitUsername) }()
         case 7: try { try decoder.decodeSingularBoolField(value: &_storage._hasGitSecret_p) }()
-        case 8: try { try decoder.decodeSingularStringField(value: &_storage._localDirPath) }()
         case 9: try { try decoder.decodeRepeatedStringField(value: &_storage._defaultSkillIds) }()
         case 10: try { try decoder.decodeRepeatedStringField(value: &_storage._defaultMcpIds) }()
         case 11: try { try decoder.decodeSingularStringField(value: &_storage._defaultModelProfileID) }()
@@ -1586,9 +1574,6 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
       if _storage._hasGitSecret_p != false {
         try visitor.visitSingularBoolField(value: _storage._hasGitSecret_p, fieldNumber: 7)
       }
-      if !_storage._localDirPath.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._localDirPath, fieldNumber: 8)
-      }
       if !_storage._defaultSkillIds.isEmpty {
         try visitor.visitRepeatedStringField(value: _storage._defaultSkillIds, fieldNumber: 9)
       }
@@ -1623,7 +1608,6 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
         if _storage._defaultBranch != rhs_storage._defaultBranch {return false}
         if _storage._gitUsername != rhs_storage._gitUsername {return false}
         if _storage._hasGitSecret_p != rhs_storage._hasGitSecret_p {return false}
-        if _storage._localDirPath != rhs_storage._localDirPath {return false}
         if _storage._defaultSkillIds != rhs_storage._defaultSkillIds {return false}
         if _storage._defaultMcpIds != rhs_storage._defaultMcpIds {return false}
         if _storage._defaultModelProfileID != rhs_storage._defaultModelProfileID {return false}

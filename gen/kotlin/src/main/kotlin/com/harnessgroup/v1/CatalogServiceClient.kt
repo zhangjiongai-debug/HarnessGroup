@@ -11,7 +11,7 @@ import com.connectrpc.ResponseMessage
 import com.connectrpc.StreamType
 
 /**
- *  Isomorphic catalog service implemented by both Go Control Plane and local Rust harnessd.
+ *  Control Plane catalog service managing projects, sessions, model profiles, memories, skills, and MCP servers.
  */
 public class CatalogServiceClient(
   private val client: ProtocolClientInterface,

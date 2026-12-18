@@ -54,30 +54,6 @@ public object WorkspaceSourceKt {
     }
 
     /**
-     * `string local_dir_path = 2 [json_name = "localDirPath"];`
-     */
-    public var localDirPath: kotlin.String
-      @kotlin.jvm.JvmName("getLocalDirPath")
-        get() = _builder.localDirPath
-      @kotlin.jvm.JvmName("setLocalDirPath")
-        set(value) {
-        _builder.localDirPath = value
-      }
-    /**
-     * `string local_dir_path = 2 [json_name = "localDirPath"];`
-     */
-    public fun clearLocalDirPath() {
-      _builder.clearLocalDirPath()
-    }
-    /**
-     * `string local_dir_path = 2 [json_name = "localDirPath"];`
-     * @return Whether the localDirPath field is set.
-     */
-    public fun hasLocalDirPath(): kotlin.Boolean {
-      return _builder.hasLocalDirPath()
-    }
-
-    /**
      * `bool empty_scratch = 3 [json_name = "emptyScratch"];`
      */
     public var emptyScratch: kotlin.Boolean

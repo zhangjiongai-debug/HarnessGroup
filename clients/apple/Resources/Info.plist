@@ -20,6 +20,10 @@
     <string>0.1.0</string>
     <key>CFBundleVersion</key>
     <string>1</string>
+    <key>HGBuildCommit</key>
+    <string>dev</string>
+    <key>HGGitHubRepo</key>
+    <string>zhangjiongai-debug/HarnessGroup</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>

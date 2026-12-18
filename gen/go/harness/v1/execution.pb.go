@@ -391,7 +391,6 @@ type WorkspaceSource struct {
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*WorkspaceSource_Git
-	//	*WorkspaceSource_LocalDirPath
 	//	*WorkspaceSource_EmptyScratch
 	Kind          isWorkspaceSource_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
@@ -444,15 +443,6 @@ func (x *WorkspaceSource) GetGit() *GitWorkspace {
 	return nil
 }
 
-func (x *WorkspaceSource) GetLocalDirPath() string {
-	if x != nil {
-		if x, ok := x.Kind.(*WorkspaceSource_LocalDirPath); ok {
-			return x.LocalDirPath
-		}
-	}
-	return ""
-}
-
 func (x *WorkspaceSource) GetEmptyScratch() bool {
 	if x != nil {
 		if x, ok := x.Kind.(*WorkspaceSource_EmptyScratch); ok {
@@ -470,17 +460,11 @@ type WorkspaceSource_Git struct {
 	Git *GitWorkspace `protobuf:"bytes,1,opt,name=git,proto3,oneof"`
 }
 
-type WorkspaceSource_LocalDirPath struct {
-	LocalDirPath string `protobuf:"bytes,2,opt,name=local_dir_path,json=localDirPath,proto3,oneof"`
-}
-
 type WorkspaceSource_EmptyScratch struct {
 	EmptyScratch bool `protobuf:"varint,3,opt,name=empty_scratch,json=emptyScratch,proto3,oneof"`
 }
 
 func (*WorkspaceSource_Git) isWorkspaceSource_Kind() {}
-
-func (*WorkspaceSource_LocalDirPath) isWorkspaceSource_Kind() {}
 
 func (*WorkspaceSource_EmptyScratch) isWorkspaceSource_Kind() {}
 
@@ -2485,12 +2469,11 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\n" +
 	"git_secret\x18\x04 \x01(\tR\tgitSecret\x12&\n" +
 	"\x0fbase_diff_patch\x18\x05 \x01(\tR\rbaseDiffPatch\x12,\n" +
-	"\x12push_target_branch\x18\x06 \x01(\tR\x10pushTargetBranch\"\x96\x01\n" +
+	"\x12push_target_branch\x18\x06 \x01(\tR\x10pushTargetBranch\"\x84\x01\n" +
 	"\x0fWorkspaceSource\x12,\n" +
-	"\x03git\x18\x01 \x01(\v2\x18.harness.v1.GitWorkspaceH\x00R\x03git\x12&\n" +
-	"\x0elocal_dir_path\x18\x02 \x01(\tH\x00R\flocalDirPath\x12%\n" +
+	"\x03git\x18\x01 \x01(\v2\x18.harness.v1.GitWorkspaceH\x00R\x03git\x12%\n" +
 	"\rempty_scratch\x18\x03 \x01(\bH\x00R\femptyScratchB\x06\n" +
-	"\x04kind\"\xca\x06\n" +
+	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xca\x06\n" +
 	"\x12TaskDispatchBundle\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x1d\n" +
 	"\n" +
@@ -2850,7 +2833,6 @@ func file_harness_v1_execution_proto_init() {
 	}
 	file_harness_v1_execution_proto_msgTypes[2].OneofWrappers = []any{
 		(*WorkspaceSource_Git)(nil),
-		(*WorkspaceSource_LocalDirPath)(nil),
 		(*WorkspaceSource_EmptyScratch)(nil),
 	}
 	file_harness_v1_execution_proto_msgTypes[7].OneofWrappers = []any{

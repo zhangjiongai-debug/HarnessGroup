@@ -3458,7 +3458,6 @@ impl serde::Serialize for EndpointMode {
         let variant = match self {
             Self::Unspecified => "ENDPOINT_MODE_UNSPECIFIED",
             Self::ControlPlane => "ENDPOINT_MODE_CONTROL_PLANE",
-            Self::LocalDaemon => "ENDPOINT_MODE_LOCAL_DAEMON",
         };
         serializer.serialize_str(variant)
     }
@@ -3472,7 +3471,6 @@ impl<'de> serde::Deserialize<'de> for EndpointMode {
         const FIELDS: &[&str] = &[
             "ENDPOINT_MODE_UNSPECIFIED",
             "ENDPOINT_MODE_CONTROL_PLANE",
-            "ENDPOINT_MODE_LOCAL_DAEMON",
         ];
 
         struct GeneratedVisitor;
@@ -3515,7 +3513,6 @@ impl<'de> serde::Deserialize<'de> for EndpointMode {
                 match value {
                     "ENDPOINT_MODE_UNSPECIFIED" => Ok(EndpointMode::Unspecified),
                     "ENDPOINT_MODE_CONTROL_PLANE" => Ok(EndpointMode::ControlPlane),
-                    "ENDPOINT_MODE_LOCAL_DAEMON" => Ok(EndpointMode::LocalDaemon),
                     _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
                 }
             }
@@ -9678,9 +9675,6 @@ impl serde::Serialize for Project {
         if self.has_git_secret {
             len += 1;
         }
-        if !self.local_dir_path.is_empty() {
-            len += 1;
-        }
         if !self.default_skill_ids.is_empty() {
             len += 1;
         }
@@ -9720,9 +9714,6 @@ impl serde::Serialize for Project {
         }
         if self.has_git_secret {
             struct_ser.serialize_field("hasGitSecret", &self.has_git_secret)?;
-        }
-        if !self.local_dir_path.is_empty() {
-            struct_ser.serialize_field("localDirPath", &self.local_dir_path)?;
         }
         if !self.default_skill_ids.is_empty() {
             struct_ser.serialize_field("defaultSkillIds", &self.default_skill_ids)?;
@@ -9768,8 +9759,6 @@ impl<'de> serde::Deserialize<'de> for Project {
             "gitUsername",
             "has_git_secret",
             "hasGitSecret",
-            "local_dir_path",
-            "localDirPath",
             "default_skill_ids",
             "defaultSkillIds",
             "default_mcp_ids",
@@ -9793,7 +9782,6 @@ impl<'de> serde::Deserialize<'de> for Project {
             DefaultBranch,
             GitUsername,
             HasGitSecret,
-            LocalDirPath,
             DefaultSkillIds,
             DefaultMcpIds,
             DefaultModelProfileId,
@@ -9828,7 +9816,6 @@ impl<'de> serde::Deserialize<'de> for Project {
                             "defaultBranch" | "default_branch" => Ok(GeneratedField::DefaultBranch),
                             "gitUsername" | "git_username" => Ok(GeneratedField::GitUsername),
                             "hasGitSecret" | "has_git_secret" => Ok(GeneratedField::HasGitSecret),
-                            "localDirPath" | "local_dir_path" => Ok(GeneratedField::LocalDirPath),
                             "defaultSkillIds" | "default_skill_ids" => Ok(GeneratedField::DefaultSkillIds),
                             "defaultMcpIds" | "default_mcp_ids" => Ok(GeneratedField::DefaultMcpIds),
                             "defaultModelProfileId" | "default_model_profile_id" => Ok(GeneratedField::DefaultModelProfileId),
@@ -9861,7 +9848,6 @@ impl<'de> serde::Deserialize<'de> for Project {
                 let mut default_branch__ = None;
                 let mut git_username__ = None;
                 let mut has_git_secret__ = None;
-                let mut local_dir_path__ = None;
                 let mut default_skill_ids__ = None;
                 let mut default_mcp_ids__ = None;
                 let mut default_model_profile_id__ = None;
@@ -9911,12 +9897,6 @@ impl<'de> serde::Deserialize<'de> for Project {
                                 return Err(serde::de::Error::duplicate_field("hasGitSecret"));
                             }
                             has_git_secret__ = Some(map_.next_value()?);
-                        }
-                        GeneratedField::LocalDirPath => {
-                            if local_dir_path__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("localDirPath"));
-                            }
-                            local_dir_path__ = Some(map_.next_value()?);
                         }
                         GeneratedField::DefaultSkillIds => {
                             if default_skill_ids__.is_some() {
@@ -9968,7 +9948,6 @@ impl<'de> serde::Deserialize<'de> for Project {
                     default_branch: default_branch__.unwrap_or_default(),
                     git_username: git_username__.unwrap_or_default(),
                     has_git_secret: has_git_secret__.unwrap_or_default(),
-                    local_dir_path: local_dir_path__.unwrap_or_default(),
                     default_skill_ids: default_skill_ids__.unwrap_or_default(),
                     default_mcp_ids: default_mcp_ids__.unwrap_or_default(),
                     default_model_profile_id: default_model_profile_id__.unwrap_or_default(),
@@ -18351,9 +18330,6 @@ impl serde::Serialize for WorkspaceSource {
                 workspace_source::Kind::Git(v) => {
                     struct_ser.serialize_field("git", v)?;
                 }
-                workspace_source::Kind::LocalDirPath(v) => {
-                    struct_ser.serialize_field("localDirPath", v)?;
-                }
                 workspace_source::Kind::EmptyScratch(v) => {
                     struct_ser.serialize_field("emptyScratch", v)?;
                 }
@@ -18370,8 +18346,6 @@ impl<'de> serde::Deserialize<'de> for WorkspaceSource {
     {
         const FIELDS: &[&str] = &[
             "git",
-            "local_dir_path",
-            "localDirPath",
             "empty_scratch",
             "emptyScratch",
         ];
@@ -18379,7 +18353,6 @@ impl<'de> serde::Deserialize<'de> for WorkspaceSource {
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Git,
-            LocalDirPath,
             EmptyScratch,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -18403,7 +18376,6 @@ impl<'de> serde::Deserialize<'de> for WorkspaceSource {
                     {
                         match value {
                             "git" => Ok(GeneratedField::Git),
-                            "localDirPath" | "local_dir_path" => Ok(GeneratedField::LocalDirPath),
                             "emptyScratch" | "empty_scratch" => Ok(GeneratedField::EmptyScratch),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
@@ -18433,12 +18405,6 @@ impl<'de> serde::Deserialize<'de> for WorkspaceSource {
                             }
                             kind__ = map_.next_value::<::std::option::Option<_>>()?.map(workspace_source::Kind::Git)
 ;
-                        }
-                        GeneratedField::LocalDirPath => {
-                            if kind__.is_some() {
-                                return Err(serde::de::Error::duplicate_field("localDirPath"));
-                            }
-                            kind__ = map_.next_value::<::std::option::Option<_>>()?.map(workspace_source::Kind::LocalDirPath);
                         }
                         GeneratedField::EmptyScratch => {
                             if kind__.is_some() {

@@ -60,17 +60,14 @@ struct ConnectEnvelopeParser {
     }
 }
 
-/// Unified ConnectRPC v1 client speaking identical JSON / Connect+JSON wire protocol
-/// to both Go `harness-control` and local Rust `harnessd local`.
+/// ConnectRPC v1 client speaking JSON / Connect+JSON wire protocol to Go `harness-control` Control Plane endpoints.
 final class HarnessConnectClient: Sendable {
     let baseURL: String
-    let localToken: String?
     private let session: URLSession
 
-    init(baseURL: String, localToken: String? = nil) {
+    init(baseURL: String) {
         self.baseURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
-        self.localToken = localToken
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 60
         cfg.timeoutIntervalForResource = 3600
@@ -85,9 +82,6 @@ final class HarnessConnectClient: Sendable {
         req.httpMethod = "POST"
         req.setValue(contentType, forHTTPHeaderField: "Content-Type")
         req.setValue("1", forHTTPHeaderField: "Connect-Protocol-Version")
-        if let tok = localToken, !tok.isEmpty {
-            req.setValue(tok, forHTTPHeaderField: "X-Harness-Local-Token")
-        }
         req.httpBody = body
         return req
     }

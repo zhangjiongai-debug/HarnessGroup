@@ -56,7 +56,6 @@ private static final long serialVersionUID = 0L;
       implements com.google.protobuf.Internal.EnumLite,
           com.google.protobuf.AbstractMessage.InternalOneOfEnum {
     GIT(1),
-    LOCAL_DIR_PATH(2),
     EMPTY_SCRATCH(3),
     KIND_NOT_SET(0);
     private final int value;
@@ -76,7 +75,6 @@ private static final long serialVersionUID = 0L;
     public static KindCase forNumber(int value) {
       switch (value) {
         case 1: return GIT;
-        case 2: return LOCAL_DIR_PATH;
         case 3: return EMPTY_SCRATCH;
         case 0: return KIND_NOT_SET;
         default: return null;
@@ -132,54 +130,6 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
-  public static final int LOCAL_DIR_PATH_FIELD_NUMBER = 2;
-  /**
-   * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-   * @return Whether the localDirPath field is set.
-   */
-  public boolean hasLocalDirPath() {
-    return kindCase_ == 2;
-  }
-  /**
-   * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-   * @return The localDirPath.
-   */
-  public java.lang.String getLocalDirPath() {
-    if (kindCase_ != 2) {
-      return "";
-    }
-    java.lang.Object ref = kind_;
-    if (ref instanceof java.lang.String) {
-      return (java.lang.String) ref;
-    } else {
-      com.google.protobuf.ByteString bs = 
-          (com.google.protobuf.ByteString) ref;
-      java.lang.String s = bs.toStringUtf8();
-      kind_ = s;
-      return s;
-    }
-  }
-  /**
-   * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-   * @return The bytes for localDirPath.
-   */
-  public com.google.protobuf.ByteString
-      getLocalDirPathBytes() {
-    if (kindCase_ != 2) {
-      return com.google.protobuf.ByteString.copyFromUtf8("");
-    }
-    java.lang.Object ref = kind_;
-    if (ref instanceof java.lang.String) {
-      com.google.protobuf.ByteString b = 
-          com.google.protobuf.ByteString.copyFromUtf8(
-              (java.lang.String) ref);
-      kind_ = b;
-      return b;
-    } else {
-      return (com.google.protobuf.ByteString) ref;
-    }
-  }
-
   public static final int EMPTY_SCRATCH_FIELD_NUMBER = 3;
   /**
    * <code>bool empty_scratch = 3 [json_name = "emptyScratch"];</code>
@@ -218,9 +168,6 @@ private static final long serialVersionUID = 0L;
     if (kindCase_ == 1) {
       writeGitField(output);
     }
-    if (kindCase_ == 2) {
-      com.google.protobuf.GeneratedMessage.writeString(output, 2, kind_);
-    }
     if (kindCase_ == 3) {
       output.writeBool(
           3, (boolean)((java.lang.Boolean) kind_));
@@ -232,9 +179,6 @@ private static final long serialVersionUID = 0L;
     if (kindCase_ == 1) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(1, (com.harnessgroup.v1.GitWorkspace) kind_);
-    }
-    if (kindCase_ == 2) {
-      size += com.google.protobuf.GeneratedMessage.computeStringSize(2, kind_);
     }
     if (kindCase_ == 3) {
       size += com.google.protobuf.CodedOutputStream
@@ -271,10 +215,6 @@ private static final long serialVersionUID = 0L;
         if (!getGit()
             .equals(other.getGit())) return false;
         break;
-      case 2:
-        if (!getLocalDirPath()
-            .equals(other.getLocalDirPath())) return false;
-        break;
       case 3:
         if (getEmptyScratch()
             != other.getEmptyScratch()) return false;
@@ -297,10 +237,6 @@ private static final long serialVersionUID = 0L;
       case 1:
         hash = (37 * hash) + GIT_FIELD_NUMBER;
         hash = (53 * hash) + getGit().hashCode();
-        break;
-      case 2:
-        hash = (37 * hash) + LOCAL_DIR_PATH_FIELD_NUMBER;
-        hash = (53 * hash) + getLocalDirPath().hashCode();
         break;
       case 3:
         hash = (37 * hash) + EMPTY_SCRATCH_FIELD_NUMBER;
@@ -446,7 +382,7 @@ private static final long serialVersionUID = 0L;
       }
       kindCase_ = 0;
       kind_ = null;
-      bitField0_ = (bitField0_ & ~0x00000007);
+      bitField0_ = (bitField0_ & ~0x00000003);
       return this;
     }
 
@@ -488,8 +424,8 @@ private static final long serialVersionUID = 0L;
         result.kindCase_ = 1;
         ;
       }
-      to_bitField0_ |= (from_bitField0_ & 0x00000006);
-      if ((from_bitField0_ & 0x00000006) != 0) {
+      to_bitField0_ |= (from_bitField0_ & 0x00000002);
+      if ((from_bitField0_ & 0x00000002) != 0) {
         result.kindCase_ = kindCase_;
         result.kind_ = kind_;
       }
@@ -511,20 +447,6 @@ private static final long serialVersionUID = 0L;
       switch (other.getKindCase()) {
         case GIT: {
           mergeGit(other.getGit());
-          break;
-        }
-        case LOCAL_DIR_PATH: {
-          switch (kindCase_) {
-          default:
-            clearKindHasBits(); // fallthrough
-          case 0:
-            kindCase_ = 2;
-            bitField0_ |= 0x00000002; // fallthrough
-          case 2:
-            break;
-          }
-          kind_ = other.kind_;
-          onChanged();
           break;
         }
         case EMPTY_SCRATCH: {
@@ -563,10 +485,6 @@ private static final long serialVersionUID = 0L;
               parseGit(input, extensionRegistry);
               break;
             } // case 10
-            case 18: {
-              parseLocalDirPath(input);
-              break;
-            } // case 18
             case 24: {
               parseEmptyScratch(input);
               break;
@@ -595,7 +513,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearKind() {
-      bitField0_ = (bitField0_ & ~0x00000007);
+      bitField0_ = (bitField0_ & ~0x00000003);
       kindCase_ = 0;
       kind_ = null;
       onChanged();
@@ -604,7 +522,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearKindHasBits() {
-      bitField0_ = (bitField0_ & ~0x00000007);
+      bitField0_ = (bitField0_ & ~0x00000003);
     }
 
     private int bitField0_;
@@ -787,126 +705,6 @@ private static final long serialVersionUID = 0L;
     }
 
     /**
-     * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-     * @return Whether the localDirPath field is set.
-     */
-    @java.lang.Override
-    public boolean hasLocalDirPath() {
-      return kindCase_ == 2;
-    }
-    /**
-     * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-     * @return The localDirPath.
-     */
-    @java.lang.Override
-    public java.lang.String getLocalDirPath() {
-      if (kindCase_ != 2) {
-        return "";
-      }
-      java.lang.Object ref = kind_;
-      if (!(ref instanceof java.lang.String)) {
-        com.google.protobuf.ByteString bs =
-            (com.google.protobuf.ByteString) ref;
-        java.lang.String s = bs.toStringUtf8();
-          kind_ = s;
-        return s;
-      } else {
-        return (java.lang.String) ref;
-      }
-    }
-    /**
-     * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-     * @return The bytes for localDirPath.
-     */
-    @java.lang.Override
-    public com.google.protobuf.ByteString
-        getLocalDirPathBytes() {
-      if (kindCase_ != 2) {
-        return com.google.protobuf.ByteString.copyFromUtf8(        "");
-      }
-      java.lang.Object ref = kind_;
-      if (ref instanceof String) {
-        com.google.protobuf.ByteString b = 
-            com.google.protobuf.ByteString.copyFromUtf8(
-                (java.lang.String) ref);
-        kind_ = b;
-        return b;
-      } else {
-        return (com.google.protobuf.ByteString) ref;
-      }
-    }
-    /**
-     * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-     * @param value The localDirPath to set.
-     * @return This builder for chaining.
-     */
-    public Builder setLocalDirPath(
-        java.lang.String value) {
-      java.util.Objects.requireNonNull(value);
-      switch (kindCase_) {
-      default:
-        clearKindHasBits(); // fallthrough
-      case 0:
-        kindCase_ = 2;
-        bitField0_ |= 0x00000002; // fallthrough
-      case 2:
-        break;
-      }
-      kind_ = value;
-      onChanged();
-      return this;
-    }
-    /**
-     * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearLocalDirPath() {
-      if (kindCase_ == 2) {
-        kindCase_ = 0;
-        bitField0_ = (bitField0_ & ~0x00000002);
-        kind_ = null;
-        onChanged();
-      }
-      return this;
-    }
-    /**
-     * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-     * @param value The bytes for localDirPath to set.
-     * @return This builder for chaining.
-     */
-    public Builder setLocalDirPathBytes(
-        com.google.protobuf.ByteString value) {
-      java.util.Objects.requireNonNull(value);
-      checkByteStringIsUtf8(value);
-      switch (kindCase_) {
-      default:
-        clearKindHasBits(); // fallthrough
-      case 0:
-        kindCase_ = 2;
-        bitField0_ |= 0x00000002; // fallthrough
-      case 2:
-        break;
-      }
-      kind_ = value;
-      onChanged();
-      return this;
-    }
-    private void parseLocalDirPath(
-        com.google.protobuf.CodedInputStream input)
-        throws java.io.IOException {
-      switch (kindCase_) {
-      default:
-        clearKindHasBits(); // fallthrough
-      case 0:
-        kindCase_ = 2;
-        bitField0_ |= 0x00000002; // fallthrough
-      case 2:
-        break;
-      }
-      kind_ = input.readStringRequireUtf8();
-    }
-
-    /**
      * <code>bool empty_scratch = 3 [json_name = "emptyScratch"];</code>
      * @return Whether the emptyScratch field is set.
      */
@@ -935,7 +733,7 @@ private static final long serialVersionUID = 0L;
         clearKindHasBits(); // fallthrough
       case 0:
         kindCase_ = 3;
-        bitField0_ |= 0x00000004; // fallthrough
+        bitField0_ |= 0x00000002; // fallthrough
       case 3:
         break;
       }
@@ -950,7 +748,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearEmptyScratch() {
       if (kindCase_ == 3) {
         kindCase_ = 0;
-        bitField0_ = (bitField0_ & ~0x00000004);
+        bitField0_ = (bitField0_ & ~0x00000002);
         kind_ = null;
         onChanged();
       }
@@ -965,7 +763,7 @@ private static final long serialVersionUID = 0L;
         clearKindHasBits(); // fallthrough
       case 0:
         kindCase_ = 3;
-        bitField0_ |= 0x00000004; // fallthrough
+        bitField0_ |= 0x00000002; // fallthrough
       case 3:
         break;
       }

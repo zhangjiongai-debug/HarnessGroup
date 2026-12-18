@@ -9,7 +9,7 @@ using grpc = global::Grpc.Core;
 
 namespace Harness.V1 {
   /// <summary>
-  /// Isomorphic catalog service implemented by both Go Control Plane and local Rust harnessd.
+  /// Control Plane catalog service managing projects, sessions, model profiles, memories, skills, and MCP servers.
   /// </summary>
   public static partial class CatalogService
   {

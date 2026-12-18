@@ -262,14 +262,6 @@ public nonisolated struct HV1WorkspaceSource: Sendable {
     set {kind = .git(newValue)}
   }
 
-  public var localDirPath: String {
-    get {
-      if case .localDirPath(let v)? = kind {return v}
-      return String()
-    }
-    set {kind = .localDirPath(newValue)}
-  }
-
   public var emptyScratch: Bool {
     get {
       if case .emptyScratch(let v)? = kind {return v}
@@ -282,7 +274,6 @@ public nonisolated struct HV1WorkspaceSource: Sendable {
 
   public nonisolated enum OneOf_Kind: Equatable, Sendable {
     case git(HV1GitWorkspace)
-    case localDirPath(String)
     case emptyScratch(Bool)
 
   }
@@ -1223,7 +1214,7 @@ nonisolated extension HV1GitWorkspace: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkspaceSource"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}git\0\u{3}local_dir_path\0\u{3}empty_scratch\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}git\0\u{4}\u{2}empty_scratch\0\u{b}local_dir_path\0\u{c}\u{2}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1242,14 +1233,6 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
         if let v = v {
           if hadOneofValue {try decoder.handleConflictingOneOf()}
           self.kind = .git(v)
-        }
-      }()
-      case 2: try {
-        var v: String?
-        try decoder.decodeSingularStringField(value: &v)
-        if let v = v {
-          if self.kind != nil {try decoder.handleConflictingOneOf()}
-          self.kind = .localDirPath(v)
         }
       }()
       case 3: try {
@@ -1274,10 +1257,6 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
     case .git?: try {
       guard case .git(let v)? = self.kind else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
-    }()
-    case .localDirPath?: try {
-      guard case .localDirPath(let v)? = self.kind else { preconditionFailure() }
-      try visitor.visitSingularStringField(value: v, fieldNumber: 2)
     }()
     case .emptyScratch?: try {
       guard case .emptyScratch(let v)? = self.kind else { preconditionFailure() }

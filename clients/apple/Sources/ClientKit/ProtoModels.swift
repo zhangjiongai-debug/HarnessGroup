@@ -22,17 +22,12 @@ enum ProtoNum {
 enum EndpointModeDTO: String, Codable, Sendable {
     case unspecified = "ENDPOINT_MODE_UNSPECIFIED"
     case controlPlane = "ENDPOINT_MODE_CONTROL_PLANE"
-    case localDaemon = "ENDPOINT_MODE_LOCAL_DAEMON"
 
     init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
         if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
         if let n = try? c.decode(Int.self) {
-            switch n {
-            case 1: self = .controlPlane
-            case 2: self = .localDaemon
-            default: self = .unspecified
-            }
+            self = (n == 1) ? .controlPlane : .unspecified
             return
         }
         self = .unspecified
@@ -439,17 +434,15 @@ struct ProjectDTO: Codable, Equatable, Identifiable, Sendable {
     var defaultBranch: String = ""
     var gitUsername: String = ""
     var hasGitSecret: Bool = false
-    var localDirPath: String = ""
     var defaultModelProfileId: String = ""
     var defaultPolicy: ExecutionPolicyDTO?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, defaultRepoUrl, defaultBranch, gitUsername, hasGitSecret, localDirPath, defaultModelProfileId, defaultPolicy
+        case id, name, defaultRepoUrl, defaultBranch, gitUsername, hasGitSecret, defaultModelProfileId, defaultPolicy
     }
-    init(id: String = "", name: String = "", localDirPath: String = "", defaultRepoUrl: String = "", defaultBranch: String = "main") {
+    init(id: String = "", name: String = "", defaultRepoUrl: String = "", defaultBranch: String = "main") {
         self.id = id
         self.name = name
-        self.localDirPath = localDirPath
         self.defaultRepoUrl = defaultRepoUrl
         self.defaultBranch = defaultBranch
     }
@@ -461,7 +454,6 @@ struct ProjectDTO: Codable, Equatable, Identifiable, Sendable {
         defaultBranch = (try? c.decodeIfPresent(String.self, forKey: .defaultBranch)) ?? ""
         gitUsername = (try? c.decodeIfPresent(String.self, forKey: .gitUsername)) ?? ""
         hasGitSecret = (try? c.decodeIfPresent(Bool.self, forKey: .hasGitSecret)) ?? false
-        localDirPath = (try? c.decodeIfPresent(String.self, forKey: .localDirPath)) ?? ""
         defaultModelProfileId = (try? c.decodeIfPresent(String.self, forKey: .defaultModelProfileId)) ?? ""
         defaultPolicy = try? c.decodeIfPresent(ExecutionPolicyDTO.self, forKey: .defaultPolicy)
     }
@@ -618,7 +610,6 @@ struct GitWorkspaceDTO: Codable, Equatable, Sendable {
 
 struct WorkspaceSourceDTO: Codable, Equatable, Sendable {
     var git: GitWorkspaceDTO?
-    var localDirPath: String?
     var emptyScratch: Bool?
 }
 

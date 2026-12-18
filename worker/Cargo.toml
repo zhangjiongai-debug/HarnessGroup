@@ -5,7 +5,6 @@ members = [
     "crates/harness-llm",
     "crates/harness-tools",
     "crates/harness-engine",
-    "crates/harness-local-gw",
     "crates/harnessd",
 ]
 
@@ -21,7 +20,6 @@ expect_used = "deny"
 [workspace.dependencies]
 anyhow = "1.0"
 async-trait = "0.1"
-axum = "0.8"
 base64 = "0.22"
 bytes = "1.10"
 clap = { version = "4.5", features = ["derive", "env"] }
@@ -30,9 +28,6 @@ futures-core = "0.3"
 futures-util = "0.3"
 harness-proto = { path = "../gen/rust" }
 hex = "0.4"
-http = "1.2"
-hyper = { version = "1.6", features = ["full"] }
-hyper-util = { version = "0.1", features = ["tokio", "server-auto", "client-legacy"] }
 ignore = "0.4"
 libc = "0.2"
 pbjson = "0.8"
@@ -42,7 +37,6 @@ prost-types = "0.14"
 rand = "0.9"
 regex = "1.11"
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
@@ -54,7 +48,6 @@ tokio-stream = { version = "0.1", features = ["sync", "net"] }
 tokio-util = { version = "0.7", features = ["rt", "io"] }
 tonic = { version = "0.14", features = ["transport", "gzip"] }
 tonic-prost = "0.14"
-tower = "0.5"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1.15", features = ["v4"] }

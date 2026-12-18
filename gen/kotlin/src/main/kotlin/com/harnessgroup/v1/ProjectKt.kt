@@ -149,23 +149,6 @@ public object ProjectKt {
     }
 
     /**
-     * `string local_dir_path = 8 [json_name = "localDirPath"];`
-     */
-    public var localDirPath: kotlin.String
-      @kotlin.jvm.JvmName("getLocalDirPath")
-        get() = _builder.localDirPath
-      @kotlin.jvm.JvmName("setLocalDirPath")
-        set(value) {
-        _builder.localDirPath = value
-      }
-    /**
-     * `string local_dir_path = 8 [json_name = "localDirPath"];`
-     */
-    public fun clearLocalDirPath() {
-      _builder.clearLocalDirPath()
-    }
-
-    /**
      * An uninstantiable, behaviorless type to represent the field in
      * generics.
      */

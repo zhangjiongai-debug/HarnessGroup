@@ -3,18 +3,16 @@ import Foundation
 import SwiftUI
 
 struct EndpointConfig: Codable, Identifiable, Equatable {
-    static let localID = "local-machine"
+    static let defaultID = "default-control-plane"
 
     var id: String
     var name: String
-    var isLocal: Bool
     var baseURL: String
 
-    static let builtInLocal = EndpointConfig(
-        id: localID,
-        name: "本机工作层 (macOS 直连)",
-        isLocal: true,
-        baseURL: "unix://~/.harness/run/local.sock"
+    static let defaultControlPlane = EndpointConfig(
+        id: defaultID,
+        name: "默认控制层 (127.0.0.1:8080)",
+        baseURL: "http://127.0.0.1:8080"
     )
 }
 
@@ -33,8 +31,8 @@ struct LiveStreamingDraft: Equatable {
 
 @MainActor
 final class EndpointStore: ObservableObject {
-    @Published var endpoints: [EndpointConfig] = [.builtInLocal]
-    @Published var selectedEndpointID: String = EndpointConfig.localID
+    @Published var endpoints: [EndpointConfig] = [.defaultControlPlane]
+    @Published var selectedEndpointID: String = EndpointConfig.defaultID
 
     @Published var isConnecting: Bool = false
     @Published var connectionError: String?
@@ -79,7 +77,7 @@ final class EndpointStore: ObservableObject {
     private var lastSeenSeqByRun: [String: UInt64] = [:]
 
     var currentEndpoint: EndpointConfig {
-        endpoints.first(where: { $0.id == selectedEndpointID }) ?? .builtInLocal
+        endpoints.first(where: { $0.id == selectedEndpointID }) ?? endpoints.first ?? .defaultControlPlane
     }
 
     var currentProject: ProjectDTO? {
@@ -117,16 +115,24 @@ final class EndpointStore: ObservableObject {
     private func loadSavedEndpoints() {
         guard let data = try? Data(contentsOf: endpointsConfigURL),
               let saved = try? JSONDecoder().decode([EndpointConfig].self, from: data) else {
-            endpoints = [.builtInLocal]
+            endpoints = [.defaultControlPlane]
+            selectedEndpointID = EndpointConfig.defaultID
             return
         }
-        let remotes = saved.filter { !$0.isLocal && $0.id != EndpointConfig.localID }
-        endpoints = [.builtInLocal] + remotes
+        let validControlPlanes = saved.filter {
+            $0.id != "local-machine" && ($0.baseURL.hasPrefix("http://") || $0.baseURL.hasPrefix("https://"))
+        }
+        if validControlPlanes.isEmpty {
+            endpoints = [.defaultControlPlane]
+            selectedEndpointID = EndpointConfig.defaultID
+        } else {
+            endpoints = validControlPlanes
+            selectedEndpointID = validControlPlanes.first?.id ?? EndpointConfig.defaultID
+        }
     }
 
     private func saveEndpoints() {
-        let remotes = endpoints.filter { !$0.isLocal }
-        if let data = try? JSONEncoder().encode(remotes) {
+        if let data = try? JSONEncoder().encode(endpoints) {
             try? data.write(to: endpointsConfigURL, options: .atomic)
         }
     }
@@ -135,18 +141,20 @@ final class EndpointStore: ObservableObject {
         let cleanURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanURL.isEmpty else { return }
         let display = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? cleanURL : name
-        let ep = EndpointConfig(id: UUID().uuidString, name: display, isLocal: false, baseURL: cleanURL)
+        let ep = EndpointConfig(id: UUID().uuidString, name: display, baseURL: cleanURL)
         endpoints.append(ep)
         saveEndpoints()
         selectEndpoint(ep.id)
     }
 
     func removeRemoteEndpoint(_ id: String) {
-        guard id != EndpointConfig.localID else { return }
         endpoints.removeAll { $0.id == id }
+        if endpoints.isEmpty {
+            endpoints = [.defaultControlPlane]
+        }
         saveEndpoints()
-        if selectedEndpointID == id {
-            selectEndpoint(EndpointConfig.localID)
+        if selectedEndpointID == id, let first = endpoints.first {
+            selectEndpoint(first.id)
         }
     }
 
@@ -174,12 +182,7 @@ final class EndpointStore: ObservableObject {
 
         do {
             let ep = currentEndpoint
-            let client: HarnessConnectClient
-            if ep.isLocal {
-                client = try await LocalDaemonSupervisor.shared.ensureRunningAndConnect()
-            } else {
-                client = HarnessConnectClient(baseURL: ep.baseURL)
-            }
+            let client = HarnessConnectClient(baseURL: ep.baseURL)
             let info = try await client.getSystemInfo()
             self.activeClient = client
             self.systemInfo = info
@@ -209,14 +212,9 @@ final class EndpointStore: ObservableObject {
                 selectedModelProfileID = profs.first(where: \.isDefault)?.id ?? profs.first?.id ?? ""
             }
             self.mcpServers = mcps
-
-            if !currentEndpoint.isLocal {
-                self.workers = (try? await client.listWorkers()) ?? []
-                if let sys = try? await client.getSystemInfo() {
-                    self.systemInfo = sys
-                }
-            } else {
-                self.workers = []
+            self.workers = (try? await client.listWorkers()) ?? []
+            if let sys = try? await client.getSystemInfo() {
+                self.systemInfo = sys
             }
 
             await reloadProjectScopedData()
@@ -318,10 +316,8 @@ final class EndpointStore: ObservableObject {
         }
 
         var target: ComputeTargetDTO?
-        if !currentEndpoint.isLocal {
-            if !targetWorkerID.isEmpty {
-                target = ComputeTargetDTO(workerId: targetWorkerID)
-            }
+        if !targetWorkerID.isEmpty {
+            target = ComputeTargetDTO(workerId: targetWorkerID)
         }
 
         let policy = ExecutionPolicyDTO(
@@ -562,21 +558,6 @@ final class EndpointStore: ObservableObject {
                 skill: SkillBundleDTO(scope: "project", name: name, description: description, skillMd: skillMd)
             )
             self.skills = (try? await client.listSkills(projectID: selectedProjectID)) ?? self.skills
-        }
-    }
-
-    func chooseLocalDirectoryForCurrentProject() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.prompt = "选择作为工作区"
-        if panel.runModal() == .OK, let url = panel.url {
-            var proj = currentProject ?? ProjectDTO(id: "default", name: url.lastPathComponent)
-            proj.localDirPath = url.path
-            Task {
-                try? await saveProject(proj, gitSecret: nil)
-            }
         }
     }
 }

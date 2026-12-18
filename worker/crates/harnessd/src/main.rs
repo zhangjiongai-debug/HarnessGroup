@@ -1,14 +1,12 @@
 use std::collections::{HashMap, VecDeque};
-use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use dashmap::DashMap;
 use harness_engine::{execute_stateless_run, InterruptBridge};
 use harness_llm::LlmClient;
-use harness_local_gw::{serve_local_daemon, LocalDaemonConfig};
 use harness_proto::harness::v1::worker_tunnel_service_client::WorkerTunnelServiceClient;
 use harness_proto::harness::v1::{
     control_to_worker_frame, worker_to_control_frame, WorkerHeartbeat, WorkerHello,
@@ -25,49 +23,40 @@ use uuid::Uuid;
 const MAX_RING_BUFFER_BYTES: usize = 64 * 1024 * 1024; // 64 MiB lossless reconnect buffer
 
 #[derive(Parser, Debug)]
-#[command(name = "harnessd", version, about = "HarnessGroup Stateless Rust Worker & Local Daemon")]
+#[command(name = "harnessd", version, about = "HarnessGroup Stateless Rust Worker")]
 struct Cli {
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
+
+    #[command(flatten)]
+    worker: WorkerArgs,
+}
+
+#[derive(Args, Debug, Clone)]
+struct WorkerArgs {
+    #[arg(long, env = "HARNESS_CONTROL_URL", default_value = "http://127.0.0.1:8080")]
+    control_url: String,
+
+    #[arg(long, env = "HARNESS_WORKER_ID", default_value = "")]
+    worker_id: String,
+
+    #[arg(long, env = "HARNESS_WORKER_LABELS", default_value = "")]
+    labels: String,
+
+    #[arg(long, env = "HARNESS_MAX_CONCURRENCY", default_value_t = 4)]
+    max_concurrency: i32,
+
+    #[arg(long, env = "HARNESS_ONESHOT", default_value_t = false)]
+    oneshot: bool,
+
+    #[arg(long, env = "HARNESS_ONESHOT_RUN_ID", default_value = "")]
+    oneshot_run_id: String,
 }
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Connect to a remote Go Control Plane over a reverse bidirectional gRPC tunnel
-    Worker {
-        #[arg(long, env = "HARNESS_CONTROL_URL", default_value = "http://127.0.0.1:8080")]
-        control_url: String,
-
-        #[arg(long, env = "HARNESS_WORKER_ID", default_value = "")]
-        worker_id: String,
-
-        #[arg(long, env = "HARNESS_WORKER_LABELS", default_value = "")]
-        labels: String,
-
-        #[arg(long, env = "HARNESS_MAX_CONCURRENCY", default_value_t = 4)]
-        max_concurrency: i32,
-
-        #[arg(long, env = "HARNESS_ONESHOT", default_value_t = false)]
-        oneshot: bool,
-
-        #[arg(long, env = "HARNESS_ONESHOT_RUN_ID", default_value = "")]
-        oneshot_run_id: String,
-    },
-
-    /// Start the macOS/Linux desktop local daemon (`0600` UDS & token-protected loopback)
-    Local {
-        #[arg(long, default_value = "")]
-        data_dir: String,
-
-        #[arg(long, default_value = "")]
-        socket: String,
-
-        #[arg(long, default_value = "127.0.0.1:0")]
-        tcp_listen: SocketAddr,
-
-        #[arg(long, default_value = "")]
-        default_workspace: String,
-    },
+    /// Connect to a Go Control Plane over a reverse bidirectional gRPC tunnel
+    Worker(WorkerArgs),
 }
 
 /// 64 MiB ring buffer retaining unacknowledged RunEvents & TaskCommitBundles across Control Plane
@@ -136,65 +125,21 @@ async fn main() {
         shut_sig.cancel();
     });
 
-    match cli.command {
-        Commands::Local {
-            data_dir,
-            socket,
-            tcp_listen,
-            default_workspace,
-        } => {
-            let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string()));
-            let data_path = if data_dir.trim().is_empty() {
-                home.join(".harness")
-            } else {
-                PathBuf::from(data_dir)
-            };
-            let socket_path = if socket.trim().is_empty() {
-                data_path.join("run").join("local.sock")
-            } else {
-                PathBuf::from(socket)
-            };
-            let ws_path = if default_workspace.trim().is_empty() {
-                home.join("HarnessGroup").join("workspaces").join("default")
-            } else {
-                PathBuf::from(default_workspace)
-            };
+    let args = match cli.command {
+        Some(Commands::Worker(w)) => w,
+        None => cli.worker,
+    };
 
-            if let Err(e) = serve_local_daemon(
-                LocalDaemonConfig {
-                    data_dir: data_path,
-                    socket_path,
-                    tcp_listen,
-                    default_workspace_dir: ws_path,
-                },
-                shutdown,
-            )
-            .await
-            {
-                tracing::error!("local daemon exited with error: {e}");
-                std::process::exit(1);
-            }
-        }
-        Commands::Worker {
-            control_url,
-            worker_id,
-            labels,
-            max_concurrency,
-            oneshot,
-            oneshot_run_id,
-        } => {
-            run_worker_tunnel_loop(
-                control_url,
-                worker_id,
-                labels,
-                max_concurrency,
-                oneshot,
-                oneshot_run_id,
-                shutdown,
-            )
-            .await;
-        }
-    }
+    run_worker_tunnel_loop(
+        args.control_url,
+        args.worker_id,
+        args.labels,
+        args.max_concurrency,
+        args.oneshot,
+        args.oneshot_run_id,
+        shutdown,
+    )
+    .await;
 }
 
 async fn run_worker_tunnel_loop(

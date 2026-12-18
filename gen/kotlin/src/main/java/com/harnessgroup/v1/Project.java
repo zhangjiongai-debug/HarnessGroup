@@ -34,7 +34,6 @@ private static final long serialVersionUID = 0L;
     defaultRepoUrl_ = "";
     defaultBranch_ = "";
     gitUsername_ = "";
-    localDirPath_ = "";
     defaultSkillIds_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
     defaultMcpIds_ =
@@ -306,45 +305,6 @@ private static final long serialVersionUID = 0L;
     return hasGitSecret_;
   }
 
-  public static final int LOCAL_DIR_PATH_FIELD_NUMBER = 8;
-  @SuppressWarnings("serial")
-  private volatile java.lang.Object localDirPath_ = "";
-  /**
-   * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-   * @return The localDirPath.
-   */
-  @java.lang.Override
-  public java.lang.String getLocalDirPath() {
-    java.lang.Object ref = localDirPath_;
-    if (ref instanceof java.lang.String) {
-      return (java.lang.String) ref;
-    } else {
-      com.google.protobuf.ByteString bs = 
-          (com.google.protobuf.ByteString) ref;
-      java.lang.String s = bs.toStringUtf8();
-      localDirPath_ = s;
-      return s;
-    }
-  }
-  /**
-   * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-   * @return The bytes for localDirPath.
-   */
-  @java.lang.Override
-  public com.google.protobuf.ByteString
-      getLocalDirPathBytes() {
-    java.lang.Object ref = localDirPath_;
-    if (ref instanceof java.lang.String) {
-      com.google.protobuf.ByteString b = 
-          com.google.protobuf.ByteString.copyFromUtf8(
-              (java.lang.String) ref);
-      localDirPath_ = b;
-      return b;
-    } else {
-      return (com.google.protobuf.ByteString) ref;
-    }
-  }
-
   public static final int DEFAULT_SKILL_IDS_FIELD_NUMBER = 9;
   @SuppressWarnings("serial")
   private com.google.protobuf.LazyStringArrayList defaultSkillIds_ =
@@ -549,9 +509,6 @@ private static final long serialVersionUID = 0L;
     if (hasGitSecret_ != false) {
       output.writeBool(7, hasGitSecret_);
     }
-    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(localDirPath_)) {
-      com.google.protobuf.GeneratedMessage.writeString(output, 8, localDirPath_);
-    }
     for (int i = 0; i < defaultSkillIds_.size(); i++) {
       com.google.protobuf.GeneratedMessage.writeString(output, 9, defaultSkillIds_.getRaw(i));
     }
@@ -595,9 +552,6 @@ private static final long serialVersionUID = 0L;
     if (hasGitSecret_ != false) {
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(7, hasGitSecret_);
-    }
-    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(localDirPath_)) {
-      size += com.google.protobuf.GeneratedMessage.computeStringSize(8, localDirPath_);
     }
     {
       int dataSize = 0;
@@ -668,8 +622,6 @@ private static final long serialVersionUID = 0L;
         .equals(other.getGitUsername())) return false;
     if (getHasGitSecret()
         != other.getHasGitSecret()) return false;
-    if (!getLocalDirPath()
-        .equals(other.getLocalDirPath())) return false;
     if (!getDefaultSkillIdsList()
         .equals(other.getDefaultSkillIdsList())) return false;
     if (!getDefaultMcpIdsList()
@@ -711,8 +663,6 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + HAS_GIT_SECRET_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getHasGitSecret());
-    hash = (37 * hash) + LOCAL_DIR_PATH_FIELD_NUMBER;
-    hash = (53 * hash) + getLocalDirPath().hashCode();
     if (getDefaultSkillIdsCount() > 0) {
       hash = (37 * hash) + DEFAULT_SKILL_IDS_FIELD_NUMBER;
       hash = (53 * hash) + getDefaultSkillIdsList().hashCode();
@@ -877,7 +827,6 @@ private static final long serialVersionUID = 0L;
       defaultBranch_ = "";
       gitUsername_ = "";
       hasGitSecret_ = false;
-      localDirPath_ = "";
       defaultSkillIds_ =
           com.google.protobuf.LazyStringArrayList.emptyList();
       defaultMcpIds_ =
@@ -959,26 +908,22 @@ private static final long serialVersionUID = 0L;
         
       }
       if (((from_bitField0_ & 0x00000100) != 0)) {
-        result.localDirPath_ = localDirPath_;
-        ;
-      }
-      if (((from_bitField0_ & 0x00000200) != 0)) {
         defaultSkillIds_.makeImmutable();
         result.defaultSkillIds_ = defaultSkillIds_;
       }
-      if (((from_bitField0_ & 0x00000400) != 0)) {
+      if (((from_bitField0_ & 0x00000200) != 0)) {
         defaultMcpIds_.makeImmutable();
         result.defaultMcpIds_ = defaultMcpIds_;
       }
-      if (((from_bitField0_ & 0x00000800) != 0)) {
+      if (((from_bitField0_ & 0x00000400) != 0)) {
         result.defaultModelProfileId_ = defaultModelProfileId_;
         ;
       }
-      if (((from_bitField0_ & 0x00001000) != 0)) {
+      if (((from_bitField0_ & 0x00000800) != 0)) {
         result.createdAtUnixMs_ = createdAtUnixMs_;
         
       }
-      if (((from_bitField0_ & 0x00002000) != 0)) {
+      if (((from_bitField0_ & 0x00001000) != 0)) {
         result.updatedAtUnixMs_ = updatedAtUnixMs_;
         
       }
@@ -1030,15 +975,10 @@ private static final long serialVersionUID = 0L;
       if (other.getHasGitSecret() != false) {
         setHasGitSecret(other.getHasGitSecret());
       }
-      if (!other.getLocalDirPath().isEmpty()) {
-        localDirPath_ = other.localDirPath_;
-        bitField0_ |= 0x00000100;
-        onChanged();
-      }
       if (!other.defaultSkillIds_.isEmpty()) {
         if (defaultSkillIds_.isEmpty()) {
           defaultSkillIds_ = other.defaultSkillIds_;
-          bitField0_ |= 0x00000200;
+          bitField0_ |= 0x00000100;
         } else {
           ensureDefaultSkillIdsIsMutable();
           defaultSkillIds_.addAll(other.defaultSkillIds_);
@@ -1048,7 +988,7 @@ private static final long serialVersionUID = 0L;
       if (!other.defaultMcpIds_.isEmpty()) {
         if (defaultMcpIds_.isEmpty()) {
           defaultMcpIds_ = other.defaultMcpIds_;
-          bitField0_ |= 0x00000400;
+          bitField0_ |= 0x00000200;
         } else {
           ensureDefaultMcpIdsIsMutable();
           defaultMcpIds_.addAll(other.defaultMcpIds_);
@@ -1057,7 +997,7 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getDefaultModelProfileId().isEmpty()) {
         defaultModelProfileId_ = other.defaultModelProfileId_;
-        bitField0_ |= 0x00000800;
+        bitField0_ |= 0x00000400;
         onChanged();
       }
       if (other.hasDefaultPolicy()) {
@@ -1128,11 +1068,6 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000080;
               break;
             } // case 56
-            case 66: {
-              localDirPath_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000100;
-              break;
-            } // case 66
             case 74: {
               ensureDefaultSkillIdsIsMutable();
               defaultSkillIds_.add(input.readStringRequireUtf8());
@@ -1145,7 +1080,7 @@ private static final long serialVersionUID = 0L;
             } // case 82
             case 90: {
               defaultModelProfileId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000800;
+              bitField0_ |= 0x00000400;
               break;
             } // case 90
             case 98: {
@@ -1154,12 +1089,12 @@ private static final long serialVersionUID = 0L;
             } // case 98
             case 104: {
               createdAtUnixMs_ = input.readInt64();
-              bitField0_ |= 0x00001000;
+              bitField0_ |= 0x00000800;
               break;
             } // case 104
             case 112: {
               updatedAtUnixMs_ = input.readInt64();
-              bitField0_ |= 0x00002000;
+              bitField0_ |= 0x00001000;
               break;
             } // case 112
             default: {
@@ -1643,85 +1578,13 @@ private static final long serialVersionUID = 0L;
       return this;
     }
 
-    private java.lang.Object localDirPath_ = "";
-    /**
-     * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-     * @return The localDirPath.
-     */
-    public java.lang.String getLocalDirPath() {
-      java.lang.Object ref = localDirPath_;
-      if (!(ref instanceof java.lang.String)) {
-        com.google.protobuf.ByteString bs =
-            (com.google.protobuf.ByteString) ref;
-        java.lang.String s = bs.toStringUtf8();
-        localDirPath_ = s;
-        return s;
-      } else {
-        return (java.lang.String) ref;
-      }
-    }
-    /**
-     * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-     * @return The bytes for localDirPath.
-     */
-    public com.google.protobuf.ByteString
-        getLocalDirPathBytes() {
-      java.lang.Object ref = localDirPath_;
-      if (ref instanceof String) {
-        com.google.protobuf.ByteString b = 
-            com.google.protobuf.ByteString.copyFromUtf8(
-                (java.lang.String) ref);
-        localDirPath_ = b;
-        return b;
-      } else {
-        return (com.google.protobuf.ByteString) ref;
-      }
-    }
-    /**
-     * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-     * @param value The localDirPath to set.
-     * @return This builder for chaining.
-     */
-    public Builder setLocalDirPath(
-        java.lang.String value) {
-      java.util.Objects.requireNonNull(value);
-      localDirPath_ = value;
-      bitField0_ |= 0x00000100;
-      onChanged();
-      return this;
-    }
-    /**
-     * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearLocalDirPath() {
-      localDirPath_ = getDefaultInstance().getLocalDirPath();
-      bitField0_ = (bitField0_ & ~0x00000100);
-      onChanged();
-      return this;
-    }
-    /**
-     * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-     * @param value The bytes for localDirPath to set.
-     * @return This builder for chaining.
-     */
-    public Builder setLocalDirPathBytes(
-        com.google.protobuf.ByteString value) {
-      java.util.Objects.requireNonNull(value);
-      checkByteStringIsUtf8(value);
-      localDirPath_ = value;
-      bitField0_ |= 0x00000100;
-      onChanged();
-      return this;
-    }
-
     private com.google.protobuf.LazyStringArrayList defaultSkillIds_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
     private void ensureDefaultSkillIdsIsMutable() {
       if (!defaultSkillIds_.isModifiable()) {
         defaultSkillIds_ = new com.google.protobuf.LazyStringArrayList(defaultSkillIds_);
       }
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000100;
     }
     /**
      * <code>repeated string default_skill_ids = 9 [json_name = "defaultSkillIds"];</code>
@@ -1767,7 +1630,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDefaultSkillIdsIsMutable();
       defaultSkillIds_.set(index, value);
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1781,7 +1644,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDefaultSkillIdsIsMutable();
       defaultSkillIds_.add(value);
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1795,7 +1658,7 @@ private static final long serialVersionUID = 0L;
       ensureDefaultSkillIdsIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, defaultSkillIds_);
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1806,7 +1669,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearDefaultSkillIds() {
       defaultSkillIds_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000200);;
+      bitField0_ = (bitField0_ & ~0x00000100);;
       onChanged();
       return this;
     }
@@ -1821,7 +1684,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureDefaultSkillIdsIsMutable();
       defaultSkillIds_.add(value);
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1832,7 +1695,7 @@ private static final long serialVersionUID = 0L;
       if (!defaultMcpIds_.isModifiable()) {
         defaultMcpIds_ = new com.google.protobuf.LazyStringArrayList(defaultMcpIds_);
       }
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000200;
     }
     /**
      * <code>repeated string default_mcp_ids = 10 [json_name = "defaultMcpIds"];</code>
@@ -1878,7 +1741,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDefaultMcpIdsIsMutable();
       defaultMcpIds_.set(index, value);
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1892,7 +1755,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDefaultMcpIdsIsMutable();
       defaultMcpIds_.add(value);
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1906,7 +1769,7 @@ private static final long serialVersionUID = 0L;
       ensureDefaultMcpIdsIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, defaultMcpIds_);
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1917,7 +1780,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearDefaultMcpIds() {
       defaultMcpIds_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000400);;
+      bitField0_ = (bitField0_ & ~0x00000200);;
       onChanged();
       return this;
     }
@@ -1932,7 +1795,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureDefaultMcpIdsIsMutable();
       defaultMcpIds_.add(value);
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1980,7 +1843,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       defaultModelProfileId_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -1990,7 +1853,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearDefaultModelProfileId() {
       defaultModelProfileId_ = getDefaultInstance().getDefaultModelProfileId();
-      bitField0_ = (bitField0_ & ~0x00000800);
+      bitField0_ = (bitField0_ & ~0x00000400);
       onChanged();
       return this;
     }
@@ -2004,7 +1867,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       defaultModelProfileId_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -2154,7 +2017,7 @@ private static final long serialVersionUID = 0L;
     public Builder setCreatedAtUnixMs(long value) {
 
       createdAtUnixMs_ = value;
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -2163,7 +2026,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearCreatedAtUnixMs() {
-      bitField0_ = (bitField0_ & ~0x00001000);
+      bitField0_ = (bitField0_ & ~0x00000800);
       createdAtUnixMs_ = 0L;
       onChanged();
       return this;
@@ -2186,7 +2049,7 @@ private static final long serialVersionUID = 0L;
     public Builder setUpdatedAtUnixMs(long value) {
 
       updatedAtUnixMs_ = value;
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -2195,7 +2058,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearUpdatedAtUnixMs() {
-      bitField0_ = (bitField0_ & ~0x00002000);
+      bitField0_ = (bitField0_ & ~0x00001000);
       updatedAtUnixMs_ = 0L;
       onChanged();
       return this;

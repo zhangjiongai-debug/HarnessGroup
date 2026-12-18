@@ -6,21 +6,19 @@ final class HarnessGroupAppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        LocalDaemonSupervisor.shared.shutdownIfOwned()
-    }
 }
 
 @main
 struct HarnessGroupApp: App {
     @NSApplicationDelegateAdaptor(HarnessGroupAppDelegate.self) private var appDelegate
     @StateObject private var store = EndpointStore()
+    @StateObject private var updater = AppUpdater()
 
     var body: some Scene {
         Window("HarnessGroup", id: "main") {
             MainWorkbenchView()
                 .environmentObject(store)
+                .environmentObject(updater)
                 .frame(minWidth: 1040, minHeight: 680)
                 .onAppear {
                     store.bootstrap()
@@ -28,23 +26,23 @@ struct HarnessGroupApp: App {
         }
         .defaultSize(width: 1380, height: 860)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("检查版本更新…") {
+                    updater.openSheetAndCheckForUpdates()
+                }
+                .keyboardShortcut("u", modifiers: [.command, .shift])
+            }
+
             CommandGroup(replacing: .newItem) {
                 Button("新建会话") {
                     store.createNewSession()
                 }
                 .keyboardShortcut("n", modifiers: .command)
 
-                Button("添加远程控制层…") {
+                Button("添加控制层端点…") {
                     store.showAddEndpointSheet = true
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
-
-                if store.currentEndpoint.isLocal {
-                    Button("打开本机工作区目录…") {
-                        store.chooseLocalDirectoryForCurrentProject()
-                    }
-                    .keyboardShortcut("o", modifiers: .command)
-                }
             }
 
             CommandMenu("智能体") {
@@ -65,6 +63,12 @@ struct HarnessGroupApp: App {
                     store.showSettingsSheet = true
                 }
                 .keyboardShortcut(",", modifiers: .command)
+
+                Divider()
+
+                Button("检查版本更新…") {
+                    updater.openSheetAndCheckForUpdates()
+                }
             }
         }
     }

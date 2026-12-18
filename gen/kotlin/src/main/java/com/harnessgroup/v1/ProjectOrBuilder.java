@@ -89,18 +89,6 @@ public interface ProjectOrBuilder extends
   boolean getHasGitSecret();
 
   /**
-   * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-   * @return The localDirPath.
-   */
-  java.lang.String getLocalDirPath();
-  /**
-   * <code>string local_dir_path = 8 [json_name = "localDirPath"];</code>
-   * @return The bytes for localDirPath.
-   */
-  com.google.protobuf.ByteString
-      getLocalDirPathBytes();
-
-  /**
    * <code>repeated string default_skill_ids = 9 [json_name = "defaultSkillIds"];</code>
    * @return A list containing the defaultSkillIds.
    */

@@ -19,10 +19,6 @@ public enum EndpointMode
    * <code>ENDPOINT_MODE_CONTROL_PLANE = 1;</code>
    */
   ENDPOINT_MODE_CONTROL_PLANE(1),
-  /**
-   * <code>ENDPOINT_MODE_LOCAL_DAEMON = 2;</code>
-   */
-  ENDPOINT_MODE_LOCAL_DAEMON(2),
   UNRECOGNIZED(-1),
   ;
 
@@ -43,10 +39,6 @@ public enum EndpointMode
    * <code>ENDPOINT_MODE_CONTROL_PLANE = 1;</code>
    */
   public static final int ENDPOINT_MODE_CONTROL_PLANE_VALUE = 1;
-  /**
-   * <code>ENDPOINT_MODE_LOCAL_DAEMON = 2;</code>
-   */
-  public static final int ENDPOINT_MODE_LOCAL_DAEMON_VALUE = 2;
 
 
   public final int getNumber() {
@@ -75,7 +67,6 @@ public enum EndpointMode
     switch (value) {
       case 0: return ENDPOINT_MODE_UNSPECIFIED;
       case 1: return ENDPOINT_MODE_CONTROL_PLANE;
-      case 2: return ENDPOINT_MODE_LOCAL_DAEMON;
       default: return null;
     }
   }

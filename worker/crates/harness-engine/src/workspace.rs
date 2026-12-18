@@ -19,16 +19,13 @@ pub enum WorkspaceError {
 pub struct PreparedWorkspace {
     pub workspace_dir: PathBuf,
     pub runtime_dir: PathBuf,
-    is_ephemeral_workspace: bool,
     git_cfg: Option<GitWorkspace>,
 }
 
 impl Drop for PreparedWorkspace {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.runtime_dir);
-        if self.is_ephemeral_workspace {
-            let _ = std::fs::remove_dir_all(&self.workspace_dir);
-        }
+        let _ = std::fs::remove_dir_all(&self.workspace_dir);
     }
 }
 
@@ -56,16 +53,6 @@ impl PreparedWorkspace {
         materialize_skills(&runtime_dir, skills)?;
 
         match source.and_then(|s| s.kind.as_ref()) {
-            Some(workspace_source::Kind::LocalDirPath(local_path)) if !local_path.trim().is_empty() => {
-                let expanded = expand_tilde(local_path.trim());
-                std::fs::create_dir_all(&expanded)?;
-                Ok(Self {
-                    workspace_dir: expanded,
-                    runtime_dir,
-                    is_ephemeral_workspace: false,
-                    git_cfg: None,
-                })
-            }
             Some(workspace_source::Kind::Git(git)) if !git.repo_url.trim().is_empty() => {
                 let ws_dir = base_tmp.join(format!("ws-{run_id}"));
                 std::fs::create_dir_all(&ws_dir)?;
@@ -77,7 +64,6 @@ impl PreparedWorkspace {
                 Ok(Self {
                     workspace_dir: ws_dir,
                     runtime_dir,
-                    is_ephemeral_workspace: true,
                     git_cfg: Some(git.clone()),
                 })
             }
@@ -87,7 +73,6 @@ impl PreparedWorkspace {
                 Ok(Self {
                     workspace_dir: ws_dir,
                     runtime_dir,
-                    is_ephemeral_workspace: true,
                     git_cfg: None,
                 })
             }
@@ -145,17 +130,6 @@ impl PreparedWorkspace {
             uncommitted_diff_patch: diff_patch,
             changed_files,
         })
-    }
-}
-
-fn expand_tilde(raw: &str) -> PathBuf {
-    if raw == "~" {
-        PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string()))
-    } else if let Some(rest) = raw.strip_prefix("~/") {
-        let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
-        PathBuf::from(home).join(rest)
-    } else {
-        PathBuf::from(raw)
     }
 }
 

@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
 """
 End-to-end verification of HarnessGroup on macOS:
-1. Direct Local Mode: Swift/HTTP client -> Rust `harnessd local` (0600 token-protected + Origin CSRF block) -> tool execution -> SQLite commit.
-2. Distributed Cluster Mode: Swift/HTTP client -> Go `harness-control` <-(reverse gRPC bidi tunnel)- Rust `harnessd worker` -> stateless tool execution -> TaskCommitBundle persistence.
+UI / HTTP Client -> Go `harness-control` <-(reverse gRPC bidi tunnel)- Rust `harnessd worker`
+-> stateless tool execution -> real-time RunEvent stream -> TaskCommitBundle persistence.
 """
 
 import http.server
 import json
-import os
 import shutil
 import socket
-import stat
 import struct
 import subprocess
-import sys
 import tempfile
 import threading
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -96,31 +92,25 @@ class MockOpenAIHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.flush()
 
 
-def connect_unary(base_url: str, proc: str, payload: dict, token: str = None, extra_headers: dict = None) -> dict:
+def connect_unary(base_url: str, proc: str, payload: dict) -> dict:
     data = json.dumps(payload).encode("utf-8")
     headers = {
         "Content-Type": "application/json",
         "Connect-Protocol-Version": "1",
     }
-    if token:
-        headers["X-Harness-Local-Token"] = token
-    if extra_headers:
-        headers.update(extra_headers)
     req = urllib.request.Request(base_url + proc, data=data, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=15) as resp:
         raw = resp.read()
         return json.loads(raw.decode("utf-8")) if raw else {}
 
 
-def connect_stream_events(base_url: str, run_id: str, token: str = None) -> list:
+def connect_stream_events(base_url: str, run_id: str) -> list:
     req_json = json.dumps({"runId": run_id, "afterSeq": "0"}).encode("utf-8")
     envelope = struct.pack(">BI", 0x00, len(req_json)) + req_json
     headers = {
         "Content-Type": "application/connect+json",
         "Connect-Protocol-Version": "1",
     }
-    if token:
-        headers["X-Harness-Local-Token"] = token
     req = urllib.request.Request(
         base_url + "/harness.v1.ExecutionService/SubscribeRunEvents",
         data=envelope,
@@ -154,100 +144,7 @@ def main():
     tmp_root = Path(tempfile.mkdtemp(prefix="harnessgroup-e2e-"))
     procs = []
     try:
-        # =====================================================================
-        # TEST 1: macOS Direct Local Mode (`harnessd local`)
-        # =====================================================================
-        print("[1/2] Testing macOS Direct Local Mode (harnessd local)...")
-        local_data = tmp_root / "local-data"
-        local_ws = tmp_root / "local-workspace"
-        local_sock = local_data / "run" / "local.sock"
-        local_meta_path = local_data / "run" / "local.json"
-
-        p_local = subprocess.Popen(
-            [
-                str(BIN_WORKER),
-                "local",
-                "--data-dir",
-                str(local_data),
-                "--socket",
-                str(local_sock),
-                "--default-workspace",
-                str(local_ws),
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        )
-        procs.append(p_local)
-
-        for _ in range(50):
-            if local_meta_path.exists():
-                break
-            time.sleep(0.1)
-        assert local_meta_path.exists(), "local.json was not created"
-
-        # Verify 0600 permissions on local.sock & local.json
-        sock_mode = stat.S_IMODE(os.stat(local_sock).st_mode)
-        meta_mode = stat.S_IMODE(os.stat(local_meta_path).st_mode)
-        assert sock_mode == 0o600, f"Expected 0600 on local.sock, got {oct(sock_mode)}"
-        assert meta_mode == 0o600, f"Expected 0600 on local.json, got {oct(meta_mode)}"
-
-        meta = json.loads(local_meta_path.read_text())
-        local_url = meta["http_url"]
-        local_tok = meta["token"]
-
-        # Verify browser Origin header is strictly blocked (403 Forbidden)
-        blocked = False
-        try:
-            connect_unary(
-                local_url,
-                "/harness.v1.CatalogService/GetSystemInfo",
-                {},
-                token=local_tok,
-                extra_headers={"Origin": "https://malicious.example"},
-            )
-        except urllib.error.HTTPError as e:
-            blocked = e.code == 403
-        assert blocked, "Expected HTTP 403 for browser Origin header on local daemon"
-
-        sys_info = connect_unary(local_url, "/harness.v1.CatalogService/GetSystemInfo", {}, token=local_tok)
-        assert sys_info["mode"] == "ENDPOINT_MODE_LOCAL_DAEMON"
-
-        connect_unary(
-            local_url,
-            "/harness.v1.CatalogService/UpsertModelProfile",
-            {
-                "profile": {
-                    "id": "mock-openai",
-                    "name": "Mock OpenAI",
-                    "kind": "PROVIDER_KIND_OPENAI_COMPATIBLE",
-                    "baseUrl": mock_llm_url,
-                    "model": "mock-gpt",
-                    "stream": True,
-                    "isDefault": True,
-                },
-                "apiKey": "sk-e2e-test-key-123456",
-            },
-            token=local_tok,
-        )
-
-        turn_res = connect_unary(
-            local_url,
-            "/harness.v1.ExecutionService/SubmitTurn",
-            {
-                "projectId": "default",
-                "userInput": {"role": "user", "blocks": [{"text": "Create proof.txt"}]},
-            },
-            token=local_tok,
-        )
-        events = connect_stream_events(local_url, turn_res["runId"], token=local_tok)
-        assert any("runCompleted" in ev for ev in events), f"Local run did not complete: {events}"
-        assert (local_ws / "proof.txt").read_text() == "verified-by-rust-worker"
-        print("  -> Direct Local Mode PASSED (0600 UDS/token security, streaming SSE & file mutation verified)")
-
-        # =====================================================================
-        # TEST 2: Distributed Cluster Mode (`harness-control` <-> `harnessd worker`)
-        # =====================================================================
-        print("[2/2] Testing Stateless Control Plane + Reverse Tunnel Rust Worker...")
+        print("[1/1] Testing Stateless Control Plane + Reverse Tunnel Rust Worker...")
         cp_port = pick_free_port()
         cp_url = f"http://127.0.0.1:{cp_port}"
         cp_data = tmp_root / "cp-data"
@@ -269,7 +166,8 @@ def main():
 
         for _ in range(50):
             try:
-                connect_unary(cp_url, "/harness.v1.CatalogService/GetSystemInfo", {})
+                sys_info = connect_unary(cp_url, "/harness.v1.CatalogService/GetSystemInfo", {})
+                assert sys_info["mode"] == "ENDPOINT_MODE_CONTROL_PLANE"
                 break
             except Exception:
                 time.sleep(0.1)
@@ -335,7 +233,7 @@ def main():
         )["session"]
         assert len(sess_detail["messages"]) == 4, f"Expected 4 persisted messages, got {len(sess_detail['messages'])}"
         assert sess_detail["summary"]["warmWorkerId"] == "macos-e2e-worker-1"
-        print("  -> Distributed Cluster Mode PASSED (AES-256-GCM vault, gRPC bidi tunnel, label dispatch & commit verified)")
+        print("  -> Stateless Control Plane + Rust Worker Mode PASSED (AES-256-GCM vault, gRPC bidi tunnel, label dispatch & commit verified)")
         print("\nALL HARNESSGROUP END-TO-END VERIFICATIONS SUCCEEDED!")
     finally:
         for p in procs:

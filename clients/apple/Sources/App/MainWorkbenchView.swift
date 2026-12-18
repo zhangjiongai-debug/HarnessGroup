@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MainWorkbenchView: View {
     @EnvironmentObject private var store: EndpointStore
+    @EnvironmentObject private var updater: AppUpdater
 
     var body: some View {
         NavigationSplitView {
@@ -30,6 +31,9 @@ struct MainWorkbenchView: View {
             ProjectEditorSheet()
                 .environmentObject(store)
         }
+        .sheet(isPresented: $updater.isSheetPresented) {
+            SoftwareUpdateSheetView(updater: updater)
+        }
     }
 }
 
@@ -37,13 +41,14 @@ struct MainWorkbenchView: View {
 
 private struct SidebarColumnView: View {
     @EnvironmentObject private var store: EndpointStore
+    @EnvironmentObject private var updater: AppUpdater
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // 1. Endpoint Switcher
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("工作端点")
+                    Text("控制层端点")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -53,18 +58,18 @@ private struct SidebarColumnView: View {
                         Image(systemName: "plus.circle")
                     }
                     .buttonStyle(.borderless)
-                    .help("添加远程控制层地址")
+                    .help("添加控制层地址")
                 }
 
                 ForEach(store.endpoints) { ep in
                     HStack(spacing: 8) {
-                        Image(systemName: ep.isLocal ? "laptopcomputer" : "server.rack")
+                        Image(systemName: "server.rack")
                             .foregroundStyle(store.selectedEndpointID == ep.id ? Color.accentColor : .secondary)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(ep.name)
                                 .font(.subheadline.weight(store.selectedEndpointID == ep.id ? .semibold : .regular))
                                 .lineLimit(1)
-                            Text(ep.isLocal ? "本机 Rust harnessd 直连" : ep.baseURL)
+                            Text(ep.baseURL)
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -87,10 +92,8 @@ private struct SidebarColumnView: View {
                         store.selectEndpoint(ep.id)
                     }
                     .contextMenu {
-                        if !ep.isLocal {
-                            Button("移除控制层端点", role: .destructive) {
-                                store.removeRemoteEndpoint(ep.id)
-                            }
+                        Button("移除控制层端点", role: .destructive) {
+                            store.removeRemoteEndpoint(ep.id)
                         }
                     }
                 }
@@ -106,15 +109,6 @@ private struct SidebarColumnView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
-                    if store.currentEndpoint.isLocal {
-                        Button {
-                            store.chooseLocalDirectoryForCurrentProject()
-                        } label: {
-                            Image(systemName: "folder.badge.gearshape")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("选择本机代码目录")
-                    }
                     Button {
                         store.showProjectEditorSheet = true
                     } label: {
@@ -135,9 +129,7 @@ private struct SidebarColumnView: View {
                 .labelsHidden()
 
                 if let proj = store.currentProject {
-                    let subtitle = !proj.localDirPath.isEmpty
-                        ? proj.localDirPath
-                        : (!proj.defaultRepoUrl.isEmpty ? proj.defaultRepoUrl : "临时空白沙箱工作区")
+                    let subtitle = !proj.defaultRepoUrl.isEmpty ? proj.defaultRepoUrl : "临时空白沙箱工作区"
                     Text(subtitle)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -207,11 +199,11 @@ private struct SidebarColumnView: View {
             Divider()
 
             // Bottom quick settings bar
-            HStack {
+            HStack(spacing: 8) {
                 Button {
                     store.showSettingsSheet = true
                 } label: {
-                    Label("模型与集群配置", systemImage: "gearshape")
+                    Label("模型配置", systemImage: "gearshape")
                         .font(.caption)
                 }
                 .buttonStyle(.borderless)
@@ -219,12 +211,22 @@ private struct SidebarColumnView: View {
                 Spacer()
 
                 Button {
+                    updater.openSheetAndCheckForUpdates()
+                } label: {
+                    Label("v\(updater.currentVersion.shortVersion)", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help("检查软件版本更新")
+
+                Button {
                     Task { await store.connectToSelectedEndpoint() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.borderless)
-                .help("刷新端点状态")
+                .help("刷新控制层状态")
             }
             .padding(10)
         }
@@ -240,24 +242,19 @@ private struct ChatWorkbenchColumn: View {
         VStack(spacing: 0) {
             // Top Status Header
             HStack(spacing: 10) {
-                Label(
-                    store.currentEndpoint.isLocal ? "本机直连模式" : "远程控制层集群",
-                    systemImage: store.currentEndpoint.isLocal ? "bolt.horizontal.circle.fill" : "network"
-                )
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(store.currentEndpoint.isLocal ? .teal : .blue)
+                Label("控制层集群", systemImage: "network")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.blue)
 
                 if let sys = store.systemInfo {
                     Text("API \(sys.apiVersion) · \(sys.os)/\(sys.arch)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    if !store.currentEndpoint.isLocal {
-                        Text("在线 Worker: \(sys.onlineWorkers)")
-                            .font(.caption.weight(.medium))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(sys.onlineWorkers > 0 ? Color.green.opacity(0.15) : Color.orange.opacity(0.15)))
-                    }
+                    Text("在线 Worker: \(sys.onlineWorkers)")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(sys.onlineWorkers > 0 ? Color.green.opacity(0.15) : Color.orange.opacity(0.15)))
                 }
 
                 Spacer()
@@ -353,14 +350,12 @@ private struct EmptySessionPlaceholderView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: store.currentEndpoint.isLocal ? "laptopcomputer.and.arrow.down" : "point.3.connected.trianglepath.dotted")
+            Image(systemName: "point.3.connected.trianglepath.dotted")
                 .font(.system(size: 38))
                 .foregroundStyle(.secondary)
-            Text(store.currentEndpoint.isLocal ? "本机无状态 Rust 工作层已就绪" : "已连接 Go 无状态控制层集群")
+            Text("已连接 Go 无状态控制层集群")
                 .font(.headline)
-            Text(store.currentEndpoint.isLocal
-                 ? "任务将直接发往本机 harnessd 守护进程并在 macOS Seatbelt 终端沙箱内原地执行，不绕道控制层。"
-                 : "任务将由控制层装配项目记忆、技能包、MCP 与内存态模型密钥后，通过反向双向隧道调度至远程无状态 Worker 执行。")
+            Text("所有任务均由控制层统一装配项目记忆、技能包、MCP 与内存态模型密钥后，通过反向双向隧道调度至无状态 Worker 执行。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -603,16 +598,14 @@ private struct ComposerBarView: View {
                         .font(.caption)
                 }
 
-                if !store.currentEndpoint.isLocal {
-                    Picker("计算节点", selection: $store.targetWorkerID) {
-                        Text("自动调度最优 Worker").tag("")
-                        ForEach(store.workers) { w in
-                            Text("\(w.workerId) (\(w.os)/\(w.arch))").tag(w.workerId)
-                        }
+                Picker("计算节点", selection: $store.targetWorkerID) {
+                    Text("自动调度最优 Worker").tag("")
+                    ForEach(store.workers) { w in
+                        Text("\(w.workerId) (\(w.os)/\(w.arch))").tag(w.workerId)
                     }
-                    .frame(maxWidth: 230)
-                    .controlSize(.small)
                 }
+                .frame(maxWidth: 230)
+                .controlSize(.small)
 
                 Spacer()
             }
@@ -671,9 +664,7 @@ private struct InspectorColumnView: View {
                 Text("变更").tag(1)
                 Text("记忆").tag(2)
                 Text("技能").tag(3)
-                if !store.currentEndpoint.isLocal {
-                    Text("节点").tag(4)
-                }
+                Text("节点").tag(4)
             }
             .pickerStyle(.segmented)
             .padding(10)

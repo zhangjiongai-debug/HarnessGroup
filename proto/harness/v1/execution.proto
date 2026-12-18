@@ -27,9 +27,10 @@ message GitWorkspace {
 }
 
 message WorkspaceSource {
+  reserved 2;
+  reserved "local_dir_path";
   oneof kind {
     GitWorkspace git = 1;
-    string local_dir_path = 2;
     bool empty_scratch = 3;
   }
 }

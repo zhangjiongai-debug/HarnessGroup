@@ -9,7 +9,7 @@ import Connect
 import Foundation
 import SwiftProtobuf
 
-/// Isomorphic catalog service implemented by both Go Control Plane and local Rust harnessd.
+/// Control Plane catalog service managing projects, sessions, model profiles, memories, skills, and MCP servers.
 public protocol HV1CatalogServiceClientInterface: Sendable {
 
     @available(iOS 13, *)

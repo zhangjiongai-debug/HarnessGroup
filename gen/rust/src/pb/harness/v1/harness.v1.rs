@@ -640,7 +640,7 @@ pub struct GitWorkspace {
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct WorkspaceSource {
-    #[prost(oneof="workspace_source::Kind", tags="1, 2, 3")]
+    #[prost(oneof="workspace_source::Kind", tags="1, 3")]
     pub kind: ::core::option::Option<workspace_source::Kind>,
 }
 /// Nested message and enum types in `WorkspaceSource`.
@@ -649,8 +649,6 @@ pub mod workspace_source {
     pub enum Kind {
         #[prost(message, tag="1")]
         Git(super::GitWorkspace),
-        #[prost(string, tag="2")]
-        LocalDirPath(::prost::alloc::string::String),
         #[prost(bool, tag="3")]
         EmptyScratch(bool),
     }
@@ -1147,8 +1145,6 @@ pub struct Project {
     pub git_username: ::prost::alloc::string::String,
     #[prost(bool, tag="7")]
     pub has_git_secret: bool,
-    #[prost(string, tag="8")]
-    pub local_dir_path: ::prost::alloc::string::String,
     #[prost(string, repeated, tag="9")]
     pub default_skill_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, repeated, tag="10")]
@@ -1652,7 +1648,6 @@ pub struct DeleteEnvTemplateResponse {
 pub enum EndpointMode {
     Unspecified = 0,
     ControlPlane = 1,
-    LocalDaemon = 2,
 }
 impl EndpointMode {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -1663,7 +1658,6 @@ impl EndpointMode {
         match self {
             Self::Unspecified => "ENDPOINT_MODE_UNSPECIFIED",
             Self::ControlPlane => "ENDPOINT_MODE_CONTROL_PLANE",
-            Self::LocalDaemon => "ENDPOINT_MODE_LOCAL_DAEMON",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -1671,7 +1665,6 @@ impl EndpointMode {
         match value {
             "ENDPOINT_MODE_UNSPECIFIED" => Some(Self::Unspecified),
             "ENDPOINT_MODE_CONTROL_PLANE" => Some(Self::ControlPlane),
-            "ENDPOINT_MODE_LOCAL_DAEMON" => Some(Self::LocalDaemon),
             _ => None,
         }
     }

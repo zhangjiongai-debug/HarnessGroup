@@ -8,7 +8,7 @@ import com.connectrpc.Headers
 import com.connectrpc.ResponseMessage
 
 /**
- *  Isomorphic catalog service implemented by both Go Control Plane and local Rust harnessd.
+ *  Control Plane catalog service managing projects, sessions, model profiles, memories, skills, and MCP servers.
  */
 public interface CatalogServiceClientInterface {
   public suspend fun getSystemInfo(request: GetSystemInfoRequest, headers: Headers = emptyMap()): ResponseMessage<GetSystemInfoResponse>

@@ -26,7 +26,6 @@ type EndpointMode int32
 const (
 	EndpointMode_ENDPOINT_MODE_UNSPECIFIED   EndpointMode = 0
 	EndpointMode_ENDPOINT_MODE_CONTROL_PLANE EndpointMode = 1
-	EndpointMode_ENDPOINT_MODE_LOCAL_DAEMON  EndpointMode = 2
 )
 
 // Enum value maps for EndpointMode.
@@ -34,12 +33,10 @@ var (
 	EndpointMode_name = map[int32]string{
 		0: "ENDPOINT_MODE_UNSPECIFIED",
 		1: "ENDPOINT_MODE_CONTROL_PLANE",
-		2: "ENDPOINT_MODE_LOCAL_DAEMON",
 	}
 	EndpointMode_value = map[string]int32{
 		"ENDPOINT_MODE_UNSPECIFIED":   0,
 		"ENDPOINT_MODE_CONTROL_PLANE": 1,
-		"ENDPOINT_MODE_LOCAL_DAEMON":  2,
 	}
 )
 
@@ -215,7 +212,6 @@ type Project struct {
 	DefaultBranch         string                 `protobuf:"bytes,5,opt,name=default_branch,json=defaultBranch,proto3" json:"default_branch,omitempty"`
 	GitUsername           string                 `protobuf:"bytes,6,opt,name=git_username,json=gitUsername,proto3" json:"git_username,omitempty"`
 	HasGitSecret          bool                   `protobuf:"varint,7,opt,name=has_git_secret,json=hasGitSecret,proto3" json:"has_git_secret,omitempty"`
-	LocalDirPath          string                 `protobuf:"bytes,8,opt,name=local_dir_path,json=localDirPath,proto3" json:"local_dir_path,omitempty"`
 	DefaultSkillIds       []string               `protobuf:"bytes,9,rep,name=default_skill_ids,json=defaultSkillIds,proto3" json:"default_skill_ids,omitempty"`
 	DefaultMcpIds         []string               `protobuf:"bytes,10,rep,name=default_mcp_ids,json=defaultMcpIds,proto3" json:"default_mcp_ids,omitempty"`
 	DefaultModelProfileId string                 `protobuf:"bytes,11,opt,name=default_model_profile_id,json=defaultModelProfileId,proto3" json:"default_model_profile_id,omitempty"`
@@ -303,13 +299,6 @@ func (x *Project) GetHasGitSecret() bool {
 		return x.HasGitSecret
 	}
 	return false
-}
-
-func (x *Project) GetLocalDirPath() string {
-	if x != nil {
-		return x.LocalDirPath
-	}
-	return ""
 }
 
 func (x *Project) GetDefaultSkillIds() []string {
@@ -3961,7 +3950,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x02os\x18\x05 \x01(\tR\x02os\x12\x12\n" +
 	"\x04arch\x18\x06 \x01(\tR\x04arch\x124\n" +
 	"\x16default_workspace_path\x18\a \x01(\tR\x14defaultWorkspacePath\x12%\n" +
-	"\x0eonline_workers\x18\b \x01(\x05R\ronlineWorkers\"\xb5\x04\n" +
+	"\x0eonline_workers\x18\b \x01(\x05R\ronlineWorkers\"\xa5\x04\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x12\n" +
@@ -3969,15 +3958,14 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x10default_repo_url\x18\x04 \x01(\tR\x0edefaultRepoUrl\x12%\n" +
 	"\x0edefault_branch\x18\x05 \x01(\tR\rdefaultBranch\x12!\n" +
 	"\fgit_username\x18\x06 \x01(\tR\vgitUsername\x12$\n" +
-	"\x0ehas_git_secret\x18\a \x01(\bR\fhasGitSecret\x12$\n" +
-	"\x0elocal_dir_path\x18\b \x01(\tR\flocalDirPath\x12*\n" +
+	"\x0ehas_git_secret\x18\a \x01(\bR\fhasGitSecret\x12*\n" +
 	"\x11default_skill_ids\x18\t \x03(\tR\x0fdefaultSkillIds\x12&\n" +
 	"\x0fdefault_mcp_ids\x18\n" +
 	" \x03(\tR\rdefaultMcpIds\x127\n" +
 	"\x18default_model_profile_id\x18\v \x01(\tR\x15defaultModelProfileId\x12B\n" +
 	"\x0edefault_policy\x18\f \x01(\v2\x1b.harness.v1.ExecutionPolicyR\rdefaultPolicy\x12+\n" +
 	"\x12created_at_unix_ms\x18\r \x01(\x03R\x0fcreatedAtUnixMs\x12+\n" +
-	"\x12updated_at_unix_ms\x18\x0e \x01(\x03R\x0fupdatedAtUnixMs\"x\n" +
+	"\x12updated_at_unix_ms\x18\x0e \x01(\x03R\x0fupdatedAtUnixMsJ\x04\b\b\x10\tR\x0elocal_dir_path\"x\n" +
 	"\x14UpsertProjectRequest\x12-\n" +
 	"\aproject\x18\x01 \x01(\v2\x13.harness.v1.ProjectR\aproject\x12\"\n" +
 	"\n" +
@@ -4231,11 +4219,10 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\vtemplate_id\x18\x01 \x01(\tR\n" +
 	"templateId\"+\n" +
 	"\x19DeleteEnvTemplateResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok*n\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok*p\n" +
 	"\fEndpointMode\x12\x1d\n" +
 	"\x19ENDPOINT_MODE_UNSPECIFIED\x10\x00\x12\x1f\n" +
-	"\x1bENDPOINT_MODE_CONTROL_PLANE\x10\x01\x12\x1e\n" +
-	"\x1aENDPOINT_MODE_LOCAL_DAEMON\x10\x022\xaa\x0e\n" +
+	"\x1bENDPOINT_MODE_CONTROL_PLANE\x10\x01\"\x04\b\x02\x10\x02*\x1aENDPOINT_MODE_LOCAL_DAEMON2\xaa\x0e\n" +
 	"\x0eCatalogService\x12T\n" +
 	"\rGetSystemInfo\x12 .harness.v1.GetSystemInfoRequest\x1a!.harness.v1.GetSystemInfoResponse\x12T\n" +
 	"\rUpsertProject\x12 .harness.v1.UpsertProjectRequest\x1a!.harness.v1.UpsertProjectResponse\x12Q\n" +

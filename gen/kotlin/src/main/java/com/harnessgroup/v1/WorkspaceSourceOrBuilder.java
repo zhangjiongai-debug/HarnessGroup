@@ -26,23 +26,6 @@ public interface WorkspaceSourceOrBuilder extends
   com.harnessgroup.v1.GitWorkspaceOrBuilder getGitOrBuilder();
 
   /**
-   * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-   * @return Whether the localDirPath field is set.
-   */
-  boolean hasLocalDirPath();
-  /**
-   * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-   * @return The localDirPath.
-   */
-  java.lang.String getLocalDirPath();
-  /**
-   * <code>string local_dir_path = 2 [json_name = "localDirPath"];</code>
-   * @return The bytes for localDirPath.
-   */
-  com.google.protobuf.ByteString
-      getLocalDirPathBytes();
-
-  /**
    * <code>bool empty_scratch = 3 [json_name = "emptyScratch"];</code>
    * @return Whether the emptyScratch field is set.
    */
