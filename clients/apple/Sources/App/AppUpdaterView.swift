@@ -34,7 +34,8 @@ final class AppUpdater: ObservableObject {
     var backgroundStagedZip: URL?
     var backgroundLoop: Task<Void, Never>?
     var backgroundBusy = false
-    var installWhenStaged = false
+    /// The user clicked the badge while the update was still downloading; install as soon as it is staged.
+    @Published var installWhenStaged = false
     // Scheduler + conditional-request state for AppBackgroundUpdate.swift.
     var backgroundLastCheckAt: Date?
     var backgroundReleasesETag: String?

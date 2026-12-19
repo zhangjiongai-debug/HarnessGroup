@@ -452,6 +452,7 @@ struct WorkspaceSidebar: View {
 
     private var settingsFooter: some View {
         HStack(spacing: 4) {
+            // 只有齿轮图标 +「设置」文字本身可点击；右侧空白区域不打开设置。
             Button {
                 openSettings()
             } label: {
@@ -461,49 +462,131 @@ struct WorkspaceSidebar: View {
                         .frame(width: 17)
                         .accessibilityHidden(true)
                     Text("设置")
-                    Spacer(minLength: 0)
                 }
                 .foregroundStyle(SidebarRowText.color(emphasized: settingsHovered))
                 .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-                .contentShape(Rectangle())
+                .frame(minHeight: 32)
+                .background(
+                    RoundedRectangle(cornerRadius: 7)
+                        .fill(Color.primary.opacity(settingsHovered ? 0.06 : 0))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7))
                 .background(HoverTracker(hovering: $settingsHovered))
             }
             .buttonStyle(.plain)
             .help("设置（⌘,）")
+            .accessibilityLabel("设置")
+            Spacer(minLength: 0)
             updateBadge
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
     }
 
-    /// 原来显示版本号的位置：后台已发现并下载好新版客户端时显示一个小图标，点击立即更新。
+    /// 原来显示版本号的位置：后台发现新版后显示状态图标。
+    /// 下载中 = 像时钟一样从 12 点顺时针扫过的蓝色进度盘；已下载就绪 = 绿色实心向下箭头；安装中 = 小转圈。
     @ViewBuilder private var updateBadge: some View {
-        if let version = updater.backgroundUpdateVersion {
+        switch updater.backgroundUpdate {
+        case .none:
+            EmptyView()
+        case .downloading(let version, let progress):
+            let percent = Int((min(max(progress, 0), 1) * 100).rounded())
             Button {
                 updater.installBackgroundUpdate()
             } label: {
-                Group {
-                    if updater.backgroundInstalling {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.down.circle.fill")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Color.accentColor)
-                    }
-                }
-                .frame(width: 26, height: 26)
-                .contentShape(Rectangle())
-                .hoverFill(Circle(), opacity: 0.08)
+                ClockDownloadProgressIcon(progress: progress)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+                    .hoverFill(Circle(), opacity: 0.08)
             }
             .buttonStyle(.plain)
-            .disabled(updater.backgroundInstalling)
             .help(
-                updater.backgroundUpdateReady
-                    ? "发现新版本 v\(version)，点击立即更新"
-                    : "发现新版本 v\(version)，正在后台下载，点击后下载完成即更新"
+                updater.installWhenStaged
+                    ? "下载完成后将自动更新到 v\(version)（当前 \(percent)%）"
+                    : "正在下载 v\(version)（\(percent)%）…"
             )
-            .accessibilityLabel("更新到 v\(version)")
+            .accessibilityLabel("正在下载 v\(version)，\(percent)%")
+        case .ready(let version):
+            Button {
+                updater.installBackgroundUpdate()
+            } label: {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, Color.green)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+                    .hoverFill(Circle(), opacity: 0.08)
+            }
+            .buttonStyle(.plain)
+            .help("新版本 v\(version) 已就绪，点击立即更新并重启")
+            .accessibilityLabel("新版本 v\(version) 已就绪，点击更新")
+        case .installing(let version):
+            ProgressView()
+                .controlSize(.mini)
+                .frame(width: 26, height: 26)
+                .help("正在安装 v\(version) 并重启…")
+                .accessibilityLabel("正在安装 v\(version)")
         }
+    }
+}
+
+/// 下载进度图标：淡灰表盘底 + 从 12 点方向开始顺时针扫过的蓝色扇形（像时钟指针扫过表盘）。
+/// 进度接近 0（尚未收到数据）时，用一小段顺时针旋转的弧表示正在进行。
+private struct ClockDownloadProgressIcon: View {
+    let progress: Double
+    @State private var spinning = false
+
+    private var clamped: Double { min(max(progress, 0), 1) }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color.secondary.opacity(0.18))
+            Circle()
+                .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1)
+            if clamped < 0.02 {
+                Circle()
+                    .trim(from: 0, to: 0.22)
+                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .padding(1.5)
+                    .rotationEffect(.degrees(spinning ? 270 : -90))
+                    .animation(.linear(duration: 1).repeatForever(autoreverses: false), value: spinning)
+                    .onAppear { spinning = true }
+            } else {
+                ClockPieSector(progress: clamped)
+                    .fill(Color.accentColor)
+                    .padding(2.5)
+            }
+        }
+        .frame(width: 17, height: 17)
+        .animation(.linear(duration: 0.2), value: clamped)
+        .accessibilityHidden(true)
+    }
+}
+
+/// 从 12 点开始顺时针扫过 `progress` 比例的扇形。
+private struct ClockPieSector: Shape {
+    var progress: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let radius = min(rect.width, rect.height) / 2
+        var p = Path()
+        p.move(to: center)
+        // SwiftUI 角度顺时针增大（y 轴向下）；-90° 即 12 点方向。
+        p.addArc(
+            center: center, radius: radius,
+            startAngle: .degrees(-90),
+            endAngle: .degrees(-90 + 360 * min(max(progress, 0), 1)),
+            clockwise: false
+        )
+        p.closeSubpath()
+        return p
     }
 }

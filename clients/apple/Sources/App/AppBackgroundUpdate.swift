@@ -293,6 +293,11 @@ extension AppUpdater {
                     NSLocalizedDescriptionKey: "更新包 SHA-256 校验不匹配"
                 ])
             }
+            // Unpack and validate now, in the background, so that clicking the ready badge only
+            // has to swap the bundle and relaunch (no unzip/validation on the click path).
+            try await Task.detached(priority: .utility) {
+                _ = try Self.extractAndValidateStagedApp(zipFile: zipFile)
+            }.value
 
             if backgroundInstalling {
                 // The user started installing the previously staged update; don't touch its files.
@@ -370,7 +375,7 @@ extension AppUpdater {
         backgroundUpdate = .installing(version: candidate.version.shortVersion)
         let tempRoot = zipFile.deletingLastPathComponent()
         do {
-            // Re-verify right before installing.
+            // Re-verify right before installing (fast: ~20 ms for a ~4 MB zip).
             if let expectedSHA = candidate.expectedSHA256, !expectedSHA.isEmpty {
                 let actualSHA = try await Task.detached(priority: .userInitiated) {
                     try UpdateEngine.computeSHA256Hex(of: zipFile)
@@ -381,14 +386,12 @@ extension AppUpdater {
                     ])
                 }
             }
-            let extractDir = tempRoot.appendingPathComponent("extracted", isDirectory: true)
-            try? FileManager.default.removeItem(at: extractDir)
-            try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
-            try await Task.detached(priority: .userInitiated) {
-                try Self.runProcess("/usr/bin/ditto", arguments: ["-x", "-k", zipFile.path, extractDir.path])
+            // Normally already unpacked and validated while staging; unpack here only as a fallback
+            // (e.g. the extracted copy was removed).
+            let stagedAppURL = try await Task.detached(priority: .userInitiated) {
+                if let pre = Self.preExtractedStagedApp(zipFile: zipFile) { return pre }
+                return try Self.extractAndValidateStagedApp(zipFile: zipFile)
             }.value
-            let stagedAppURL = try Self.findExtractedAppBundle(in: extractDir)
-            try Self.validateExtractedAppBundle(stagedAppURL)
 
             isSheetPresented = false
             let deadline = ContinuousClock.now + .seconds(3)
@@ -411,6 +414,39 @@ extension AppUpdater {
             backgroundUpdate = .ready(version: candidate.version.shortVersion)
             state = .failed(error.localizedDescription)
             isSheetPresented = true
+        }
+    }
+}
+
+extension AppUpdater {
+    /// Directory (next to the staged zip) that holds the unpacked, validated new app bundle.
+    nonisolated static func stagedExtractDirectory(zipFile: URL) -> URL {
+        zipFile.deletingLastPathComponent().appendingPathComponent("extracted", isDirectory: true)
+    }
+
+    /// The pre-unpacked app bundle for a staged zip, if it exists and still passes validation.
+    nonisolated static func preExtractedStagedApp(zipFile: URL) -> URL? {
+        let dir = stagedExtractDirectory(zipFile: zipFile)
+        guard FileManager.default.fileExists(atPath: dir.path),
+              let app = try? findExtractedAppBundle(in: dir),
+              (try? validateExtractedAppBundle(app)) != nil else { return nil }
+        return app
+    }
+
+    /// Unpacks a verified staged zip next to itself and validates the app bundle.
+    @discardableResult
+    nonisolated static func extractAndValidateStagedApp(zipFile: URL) throws -> URL {
+        let extractDir = stagedExtractDirectory(zipFile: zipFile)
+        try? FileManager.default.removeItem(at: extractDir)
+        try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
+        do {
+            try runProcess("/usr/bin/ditto", arguments: ["-x", "-k", zipFile.path, extractDir.path])
+            let app = try findExtractedAppBundle(in: extractDir)
+            try validateExtractedAppBundle(app)
+            return app
+        } catch {
+            try? FileManager.default.removeItem(at: extractDir)
+            throw error
         }
     }
 }
