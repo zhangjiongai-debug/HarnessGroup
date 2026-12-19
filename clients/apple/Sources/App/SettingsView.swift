@@ -1,13 +1,14 @@
 import SwiftUI
 
-private enum SettingsTab: String, CaseIterable {
-    case models, general, endpoints, permissions, mcp
+enum SettingsTab: String, CaseIterable {
+    case models, general, endpoints, workers, permissions, mcp
 
     var label: (title: String, symbol: String) {
         switch self {
         case .models: ("模型", "cpu")
         case .general: ("通用", "gearshape")
         case .endpoints: ("控制层", "server.rack")
+        case .workers: ("工作节点", "square.stack.3d.up")
         case .permissions: ("权限与沙箱", "lock.shield")
         case .mcp: ("MCP", "puzzlepiece.extension")
         }
@@ -67,6 +68,7 @@ struct SettingsView: View {
                 case .models: EmptyView()
                 case .general: GeneralSettingsView()
                 case .endpoints: EndpointSettingsView()
+                case .workers: WorkerSettingsView()
                 case .permissions: PermissionSettingsView()
                 case .mcp: catalog { McpSettingsView(endpointID: store.selectedEndpointID) }
                 }
@@ -101,6 +103,7 @@ private struct GeneralSettingsView: View {
 
     var body: some View {
         Form {
+            ClientUpdateSettingsSection()
             Section("工作台") {
                 Picker("每个工作区显示的最近会话", selection: $recentCount) {
                     ForEach([3, 5, 10, 20], id: \.self) { Text("\($0) 个").tag($0) }
@@ -186,7 +189,7 @@ private struct EndpointSettingsView: View {
                         .lineLimit(1).truncationMode(.middle)
                         Spacer()
                         if endpoint.id == store.selectedEndpointID {
-                            Text(store.nodeStatus).foregroundStyle(.secondary).font(.callout)
+                            Text(store.isConnecting ? "连接中" : store.isConnected ? "已连接" : "未连接").foregroundStyle(.secondary).font(.callout)
                             Button(store.isConnected ? "刷新" : "重试") {
                                 Task { await store.connectToSelectedEndpoint() }
                             }.disabled(store.isConnecting)
@@ -208,6 +211,7 @@ private struct EndpointSettingsView: View {
                     Label("添加控制层…", systemImage: "plus")
                 }
             }
+            ControlUpdateSettingsSection()
             if let info = store.systemInfo {
                 Section("当前连接") {
                     LabeledContent("API 版本", value: info.apiVersion)

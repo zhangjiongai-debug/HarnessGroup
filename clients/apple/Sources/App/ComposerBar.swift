@@ -22,17 +22,6 @@ struct ComposerBar: View {
                 } label: {
                     chip("folder", store.currentProject?.name ?? "选择工作区")
                 }
-                Spacer(minLength: 5)
-                Menu {
-                    Picker("计算节点", selection: $store.targetWorkerID) {
-                        Text("自动调度").tag("")
-                        ForEach(store.workers) { worker in
-                            Text("\(worker.workerId) · \(worker.os)/\(worker.arch)").tag(worker.id).disabled(!worker.online)
-                        }
-                    }.pickerStyle(.inline)
-                } label: {
-                    chip("cpu", store.targetWorkerID.isEmpty ? "自动调度" : store.targetWorkerID)
-                }
             }
             .foregroundStyle(.secondary).padding(.horizontal, 6).disabled(!store.isConnected)
             VStack(spacing: 4) {

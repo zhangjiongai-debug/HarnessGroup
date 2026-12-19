@@ -93,7 +93,7 @@ struct MainWorkbenchView: View {
         .sheet(isPresented: $updater.isSheetPresented) { SoftwareUpdateSheetView(updater: updater) }
     }
 
-    /// HarnessGroup-only toolbar items (变更, 计算节点); unchanged.
+    /// HarnessGroup-only toolbar item (变更), shown only when the session has changes.
     @ViewBuilder
     private var topRightExtras: some View {
         if let detail = store.activeSessionDetail,
@@ -106,15 +106,6 @@ struct MainWorkbenchView: View {
             }
             .help("查看变更")
         }
-        Button {
-            open(.workers)
-        } label: {
-            HStack(spacing: 5) {
-                Circle().fill(store.nodeColor).frame(width: 7, height: 7)
-                Text(store.nodeStatus).font(.callout)
-            }
-        }
-        .help("查看计算节点")
     }
 
     /// Same look as HarnessStudio's top-right pair: 轨迹 + 右栏.
@@ -272,19 +263,6 @@ struct SidebarToggleInstaller: NSViewRepresentable {
                 }
             }
         }
-    }
-}
-
-extension EndpointStore {
-    var nodeStatus: String {
-        if isConnecting { return "连接中" }
-        guard let systemInfo else { return "未连接" }
-        return "\(systemInfo.onlineWorkers) 个节点在线"
-    }
-
-    var nodeColor: Color {
-        guard let systemInfo else { return .secondary }
-        return systemInfo.onlineWorkers > 0 ? .green : .orange
     }
 }
 

@@ -99,6 +99,8 @@ struct HarnessGroupApp: App {
         Settings {
             SettingsView()
                 .environmentObject(store)
+                .environmentObject(updater)
+                .environmentObject(clusterUpdater)
                 .frame(width: 800, height: 600)
         }
     }

@@ -9,13 +9,10 @@ struct WorkspaceSidebar: View {
     @State private var collapsed: Set<String> = []
     @State private var showAll: Set<String> = []
     @State private var deleting: SessionSummaryDTO?
-    @State private var removing: EndpointConfig?
-    @State private var showEndpoints = false
     @State private var hoveredProject: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            endpointMenu
             Button {
                 store.createNewSession()
             } label: {
@@ -95,93 +92,6 @@ struct WorkspaceSidebar: View {
         } message: {
             Text("将从控制层删除「\($0.title)」及其消息。")
         }
-        .alert(
-            "移除控制层？", isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing
-        ) { item in
-            Button("移除", role: .destructive) { store.removeRemoteEndpoint(item.id) }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("从本机列表移除 \($0.baseURL)，服务器上的数据会保留。")
-        }
-    }
-
-    private var endpointMenu: some View {
-        HStack {
-            Button {
-                showEndpoints.toggle()
-            } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "server.rack").font(.title3)
-                    VStack(alignment: .leading, spacing: 3) {
-                        let ep = store.currentEndpoint
-                        Text(
-                            ep.name == ep.baseURL || ep.id == EndpointConfig.defaultID
-                                ? (URL(string: ep.baseURL)?.host == "127.0.0.1" ? "本机控制层" : ep.baseURL) : ep.name
-                        )
-                        .font(.body.weight(.semibold))
-                        HStack(spacing: 5) {
-                            Circle().fill(store.isConnecting ? Color.orange : store.isConnected ? .green : .secondary)
-                                .frame(width: 6, height: 6)
-                            Text(store.currentEndpoint.baseURL).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .popover(isPresented: $showEndpoints, arrowEdge: .bottom) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("控制层").font(.headline).padding(7)
-                    ScrollView {
-                        VStack(spacing: 4) {
-                            ForEach(store.endpoints) { ep in
-                                Button {
-                                    showEndpoints = false
-                                    store.selectEndpoint(ep.id)
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading) {
-                                            Text(ep.name)
-                                            Text(ep.baseURL).font(.caption).foregroundStyle(.secondary)
-                                        }.lineLimit(1).truncationMode(.middle)
-                                        Spacer()
-                                        if ep.id == store.selectedEndpointID {
-                                            Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
-                                        }
-                                    }.padding(.vertical, 5)
-                                }
-                                .buttonStyle(HoverRow(selected: ep.id == store.selectedEndpointID))
-                                .contextMenu {
-                                    Button("移除控制层…", role: .destructive) {
-                                        showEndpoints = false
-                                        removing = ep
-                                    }.disabled(store.endpoints == [.defaultControlPlane])
-                                }
-                            }
-                        }
-                    }.frame(height: min(280, CGFloat(store.endpoints.count) * 50))
-                    Divider()
-                    Button {
-                        showEndpoints = false
-                        store.showAddEndpointSheet = true
-                    } label: {
-                        Label("添加控制层…", systemImage: "plus")
-                    }
-                    .buttonStyle(HoverRow())
-                }.padding(10).frame(width: 300)
-            }
-            .help("切换或管理控制层")
-            Button {
-                Task { await store.connectToSelectedEndpoint() }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.plain).help("刷新控制层").disabled(store.isConnecting)
-        }
-        .padding(.horizontal, 9).padding(.vertical, 6)
     }
 
     private var workspaceList: some View {
