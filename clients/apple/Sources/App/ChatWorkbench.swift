@@ -30,7 +30,7 @@ struct ChatWorkbenchColumn: View {
             if (store.activeSessionDetail?.messages.isEmpty ?? true) && store.liveDraft == nil
                 && store.pendingInterrupts.isEmpty
             {
-                WelcomeView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                WelcomeView()
             } else {
                 transcript.id(store.selectedSessionID)
             }
@@ -129,7 +129,7 @@ private struct WelcomeView: View {
     @EnvironmentObject private var store: EndpointStore
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             if store.isConnecting || store.loadingSession {
                 ProgressView(store.isConnecting ? "正在连接控制层…" : "正在载入会话…").controlSize(.small)
             } else if !store.isConnected {
@@ -142,14 +142,25 @@ private struct WelcomeView: View {
                         .buttonStyle(.borderedProminent)
                 }
             } else if store.modelProfiles.first(where: { $0.id == store.selectedModelProfileID })?.hasApiKey != true {
-                Text(store.modelProfiles.isEmpty ? "配置模型后即可开始任务" : "当前模型尚未配置 API 密钥").foregroundStyle(.secondary)
+                Label(store.modelProfiles.isEmpty ? "配置模型后即可开始任务" : "当前模型尚未配置 API 密钥", systemImage: "key")
+                    .foregroundStyle(.orange)
                 ModelSettingsButton { Text("配置模型…") }
-            } else {
-                Text("在「\(store.currentProject?.name ?? "工作区")」中开始新任务")
-                    .font(.title3.weight(.medium)).foregroundStyle(.secondary).lineLimit(2)
             }
         }
-        .multilineTextAlignment(.center).padding(18)
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay {
+            if !store.isRunningTurn && !store.submitting && store.compactStartedAt == nil && store.composerNotice == nil {
+                Text("HarnessGroup")
+                    .font(.system(size: 64, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color.primary.opacity(0.07))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 20)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 
