@@ -51,6 +51,16 @@ pub enum LlmError {
     },
     #[error("invalid JSON response from provider: {0}")]
     Json(#[from] serde_json::Error),
+    #[error(
+        "invalid JSON response from provider: {source} (HTTP {status}, Content-Type: {content_type}, body preview: {preview})"
+    )]
+    InvalidResponse {
+        status: u16,
+        content_type: String,
+        preview: String,
+        #[source]
+        source: serde_json::Error,
+    },
     #[error("model configuration error: {0}")]
     Config(String),
     #[error("LLM call cancelled")]
@@ -241,9 +251,15 @@ impl LlmClient {
             body["tools"] = Value::Array(tools);
         }
 
-        let mut builder = self.http.post(&url).header("Content-Type", "application/json");
+        let mut builder = self
+            .http
+            .post(&url)
+            .header("Content-Type", "application/json");
         if !secret.is_empty() {
             builder = builder.bearer_auth(secret.expose());
+        }
+        if endpoint.stream {
+            builder = builder.header(reqwest::header::ACCEPT, "text/event-stream");
         }
         for (k, v) in &endpoint.extra_headers {
             builder = builder.header(k, v);
@@ -259,17 +275,7 @@ impl LlmClient {
             return Err(make_status_err(status.as_u16(), text));
         }
 
-        let content_type = resp
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("")
-            .to_lowercase();
-
-        if !endpoint.stream || !content_type.contains("event-stream") {
-            let raw = resp.text().await?;
-            return parse_openai_chat_non_stream(&raw, on_delta);
-        }
+        let meta = ResponseMeta::from_response(&resp);
 
         let mut text_buf = String::new();
         let mut thinking_buf = String::new();
@@ -284,7 +290,7 @@ impl LlmClient {
         let mut usage = TokenUsage::default();
         let mut stop_reason = "end_turn".to_string();
 
-        read_sse_events(resp, cancel, |_event_name, data| {
+        let body_kind = read_provider_body(resp, cancel, endpoint.stream, |_event_name, data| {
             if data == "[DONE]" {
                 return;
             }
@@ -372,6 +378,10 @@ impl LlmClient {
             }
         })
         .await?;
+        if let ProviderBody::Json(raw) = body_kind {
+            return parse_openai_chat_non_stream(&raw, on_delta)
+                .map_err(|e| meta.attach_json_context(e, &raw));
+        }
 
         let mut blocks = Vec::new();
         if !thinking_buf.is_empty() {
@@ -426,9 +436,15 @@ impl LlmClient {
         let stream_enabled = is_chatgpt || endpoint.stream;
         let body = build_openai_responses_body(endpoint, req);
 
-        let mut builder = self.http.post(&url).header("Content-Type", "application/json");
+        let mut builder = self
+            .http
+            .post(&url)
+            .header("Content-Type", "application/json");
         if !secret.is_empty() {
             builder = builder.bearer_auth(secret.expose());
+        }
+        if stream_enabled {
+            builder = builder.header(reqwest::header::ACCEPT, "text/event-stream");
         }
         for (k, v) in &endpoint.extra_headers {
             builder = builder.header(k, v);
@@ -449,18 +465,7 @@ impl LlmClient {
             return Err(make_status_err(status.as_u16(), text));
         }
 
-        let content_type = resp
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("")
-            .to_lowercase();
-
-        if !stream_enabled || !content_type.contains("event-stream") {
-            let raw = resp.text().await?;
-            let v: Value = serde_json::from_str(&raw)?;
-            return Ok(parse_responses_completed_object(&v, true, on_delta));
-        }
+        let meta = ResponseMeta::from_response(&resp);
 
         let mut final_resp: Option<LlmResponse> = None;
         let mut text_acc = String::new();
@@ -469,17 +474,14 @@ impl LlmClient {
         let mut fc_order: Vec<String> = Vec::new();
         let mut usage = TokenUsage::default();
 
-        read_sse_events(resp, cancel, |event_name, data| {
+        let body_kind = read_provider_body(resp, cancel, stream_enabled, |event_name, data| {
             if data == "[DONE]" {
                 return;
             }
             let Ok(v) = serde_json::from_str::<Value>(data) else {
                 return;
             };
-            let ev_type = v
-                .get("type")
-                .and_then(Value::as_str)
-                .unwrap_or(event_name);
+            let ev_type = v.get("type").and_then(Value::as_str).unwrap_or(event_name);
             match ev_type {
                 "response.output_text.delta" => {
                     if let Some(d) = v.get("delta").and_then(Value::as_str) {
@@ -512,7 +514,8 @@ impl LlmClient {
                                 .unwrap_or("")
                                 .to_string();
                             fc_order.push(item_id.clone());
-                            fc_calls.insert(item_id, (call_id.clone(), name.clone(), String::new()));
+                            fc_calls
+                                .insert(item_id, (call_id.clone(), name.clone(), String::new()));
                             on_delta(LlmStreamDelta::ToolStart { id: call_id, name });
                         }
                     }
@@ -542,6 +545,10 @@ impl LlmClient {
             }
         })
         .await?;
+        if let ProviderBody::Json(raw) = body_kind {
+            let v: Value = serde_json::from_str(&raw).map_err(|e| meta.invalid_json(e, &raw))?;
+            return Ok(parse_responses_completed_object(&v, true, on_delta));
+        }
 
         if let Some(done) = final_resp {
             return Ok(done);
@@ -635,6 +642,9 @@ impl LlmClient {
                 .header("x-api-key", secret.expose())
                 .bearer_auth(secret.expose());
         }
+        if endpoint.stream {
+            builder = builder.header(reqwest::header::ACCEPT, "text/event-stream");
+        }
         for (k, v) in &endpoint.extra_headers {
             builder = builder.header(k, v);
         }
@@ -649,28 +659,22 @@ impl LlmClient {
             return Err(make_status_err(status.as_u16(), text));
         }
 
-        let content_type = resp
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("")
-            .to_lowercase();
-
-        if !endpoint.stream || !content_type.contains("event-stream") {
-            let raw = resp.text().await?;
-            return parse_anthropic_non_stream(&raw, on_delta);
-        }
+        let meta = ResponseMeta::from_response(&resp);
 
         enum AnthBlock {
             Text(String),
             Thinking(String),
-            Tool { id: String, name: String, json_buf: String },
+            Tool {
+                id: String,
+                name: String,
+                json_buf: String,
+            },
         }
         let mut active_blocks: Vec<AnthBlock> = Vec::new();
         let mut usage = TokenUsage::default();
         let mut stop_reason = "end_turn".to_string();
 
-        read_sse_events(resp, cancel, |_event_name, data| {
+        let body_kind = read_provider_body(resp, cancel, endpoint.stream, |_event_name, data| {
             let Ok(v) = serde_json::from_str::<Value>(data) else {
                 return;
             };
@@ -804,6 +808,10 @@ impl LlmClient {
             }
         })
         .await?;
+        if let ProviderBody::Json(raw) = body_kind {
+            return parse_anthropic_non_stream(&raw, on_delta)
+                .map_err(|e| meta.attach_json_context(e, &raw));
+        }
 
         let mut blocks = Vec::new();
         for b in active_blocks {
@@ -836,18 +844,187 @@ impl LlmClient {
     }
 }
 
-async fn read_sse_events<F>(
+/// Result of reading a successful provider response body.
+enum ProviderBody {
+    /// The body was framed as Server-Sent Events and every event was dispatched.
+    Streamed,
+    /// No SSE line appeared; the whole body is returned for plain JSON decoding.
+    Json(String),
+}
+
+/// Metadata of a provider response, used for diagnostic error messages.
+struct ResponseMeta {
+    status: u16,
+    content_type: String,
+}
+
+impl ResponseMeta {
+    fn from_response(resp: &reqwest::Response) -> Self {
+        let content_type = resp
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .unwrap_or("<missing>")
+            .to_string();
+        Self {
+            status: resp.status().as_u16(),
+            content_type,
+        }
+    }
+
+    fn invalid_json(&self, source: serde_json::Error, raw: &str) -> LlmError {
+        let preview = sanitize_body_preview(raw);
+        tracing::warn!(
+            status = self.status,
+            content_type = %self.content_type,
+            preview = %preview,
+            error = %source,
+            "invalid JSON response from provider"
+        );
+        LlmError::InvalidResponse {
+            status: self.status,
+            content_type: self.content_type.clone(),
+            preview,
+            source,
+        }
+    }
+
+    fn attach_json_context(&self, err: LlmError, raw: &str) -> LlmError {
+        match err {
+            LlmError::Json(source) => self.invalid_json(source, raw),
+            other => other,
+        }
+    }
+}
+
+/// Short, single-line preview of a response body with bearer tokens and sk- keys redacted.
+fn sanitize_body_preview(raw: &str) -> String {
+    let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.is_empty() {
+        return "<empty>".to_string();
+    }
+    let redacted = redact_secrets(&collapsed);
+    let mut chars = redacted.chars();
+    let preview: String = chars.by_ref().take(200).collect();
+    if chars.next().is_some() {
+        format!("{preview}…")
+    } else {
+        preview
+    }
+}
+
+fn redact_secrets(input: &str) -> String {
+    let lower = input.to_ascii_lowercase();
+    let bytes = input.as_bytes();
+    let mut out = String::with_capacity(input.len());
+    let mut i = 0;
+    let is_token_byte =
+        |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'+' | b'/' | b'=');
+    while i < bytes.len() {
+        let boundary = input.is_char_boundary(i);
+        if boundary && lower[i..].starts_with("bearer ") {
+            out.push_str(&input[i..i + 7]);
+            i += 7;
+            while i < bytes.len() && bytes[i] == b' ' {
+                out.push(' ');
+                i += 1;
+            }
+            if i < bytes.len() && !bytes[i].is_ascii_whitespace() {
+                out.push_str("***");
+                while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        if boundary && lower[i..].starts_with("sk-") {
+            out.push_str("sk-***");
+            i += 3;
+            while i < bytes.len() && is_token_byte(bytes[i]) {
+                i += 1;
+            }
+            continue;
+        }
+        let Some(ch) = input[i..].chars().next() else {
+            break;
+        };
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+/// True for lines that belong to the SSE framing (event:, data:, id:, retry:, comments).
+fn is_sse_line(line: &str) -> bool {
+    line.starts_with(':')
+        || line.starts_with("event:")
+        || line.starts_with("data:")
+        || line.starts_with("id:")
+        || line.starts_with("retry:")
+}
+
+#[derive(Default)]
+struct SseAssembler {
+    current_event: String,
+    current_data: Vec<String>,
+}
+
+impl SseAssembler {
+    fn feed_line<F: FnMut(&str, &str)>(&mut self, line: &str, on_event: &mut F) {
+        if line.is_empty() {
+            self.flush(on_event);
+            self.current_event.clear();
+            return;
+        }
+        if line.starts_with(':') {
+            return;
+        }
+        if let Some(rest) = line.strip_prefix("event:") {
+            self.current_event = rest.trim().to_string();
+        } else if let Some(rest) = line.strip_prefix("data:") {
+            self.current_data
+                .push(rest.strip_prefix(' ').unwrap_or(rest).to_string());
+        }
+    }
+
+    fn flush<F: FnMut(&str, &str)>(&mut self, on_event: &mut F) {
+        if !self.current_data.is_empty() {
+            let joined = self.current_data.join("\n");
+            on_event(&self.current_event, &joined);
+            self.current_data.clear();
+        }
+    }
+}
+
+/// Reads a provider response body, deciding between SSE and plain JSON by content rather
+/// than by the Content-Type header (aligned with HarnessStudio's SSELineParser).
+///
+/// When stream_requested is true, lines are inspected as they arrive: as soon as an SSE
+/// line (event:, data:, :, id:, retry:) appears the body is parsed as SSE and events are
+/// dispatched incrementally, so streaming latency is preserved. If the stream ends without
+/// any SSE line (e.g. the server ignored stream: true), the accumulated body is returned
+/// as ProviderBody::Json.
+///
+/// When stream_requested is false the whole body is buffered; if it is nevertheless framed
+/// as SSE it is parsed as SSE, otherwise it is returned as JSON.
+async fn read_provider_body<F>(
     resp: reqwest::Response,
     cancel: &CancellationToken,
+    stream_requested: bool,
     mut on_event: F,
-) -> Result<(), LlmError>
+) -> Result<ProviderBody, LlmError>
 where
     F: FnMut(&str, &str),
 {
     let mut stream = resp.bytes_stream();
-    let mut line_buf = Vec::new();
-    let mut current_event = String::new();
-    let mut current_data = Vec::new();
+    let mut raw: Vec<u8> = Vec::new();
+    let mut line_buf: Vec<u8> = Vec::new();
+    let mut assembler = SseAssembler::default();
+    let mut saw_sse = false;
+    let mut pending_lines: Vec<String> = Vec::new();
+    let mut first_line = true;
 
     loop {
         let chunk_opt = tokio::select! {
@@ -858,38 +1035,100 @@ where
             break;
         };
         let chunk = chunk_res?;
+        raw.extend_from_slice(&chunk);
+        if !stream_requested {
+            continue;
+        }
         line_buf.extend_from_slice(&chunk);
-
         while let Some(pos) = line_buf.iter().position(|&b| b == b'\n') {
             let mut raw_line: Vec<u8> = line_buf.drain(..=pos).collect();
             while matches!(raw_line.last(), Some(b'\n' | b'\r')) {
                 let _ = raw_line.pop();
             }
-            let line = String::from_utf8_lossy(&raw_line);
-            if line.is_empty() {
-                if !current_data.is_empty() {
-                    let joined = current_data.join("\n");
-                    on_event(&current_event, &joined);
-                    current_data.clear();
+            let mut line = String::from_utf8_lossy(&raw_line).into_owned();
+            if first_line {
+                first_line = false;
+                if let Some(stripped) = line.strip_prefix('\u{feff}') {
+                    line = stripped.to_string();
                 }
-                current_event.clear();
-                continue;
             }
-            if line.starts_with(':') {
-                continue;
-            }
-            if let Some(rest) = line.strip_prefix("event:") {
-                current_event = rest.trim().to_string();
-            } else if let Some(rest) = line.strip_prefix("data:") {
-                current_data.push(rest.strip_prefix(' ').unwrap_or(rest).to_string());
-            }
+            handle_stream_line(
+                line,
+                &mut saw_sse,
+                &mut pending_lines,
+                &mut assembler,
+                &mut on_event,
+            );
         }
     }
-    if !current_data.is_empty() {
-        let joined = current_data.join("\n");
-        on_event(&current_event, &joined);
+
+    if stream_requested && !line_buf.is_empty() {
+        let mut raw_line = std::mem::take(&mut line_buf);
+        while matches!(raw_line.last(), Some(b'\n' | b'\r')) {
+            let _ = raw_line.pop();
+        }
+        let mut line = String::from_utf8_lossy(&raw_line).into_owned();
+        if first_line {
+            if let Some(stripped) = line.strip_prefix('\u{feff}') {
+                line = stripped.to_string();
+            }
+        }
+        handle_stream_line(
+            line,
+            &mut saw_sse,
+            &mut pending_lines,
+            &mut assembler,
+            &mut on_event,
+        );
     }
-    Ok(())
+
+    if !stream_requested {
+        let text = String::from_utf8_lossy(&raw);
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        let looks_sse = text
+            .lines()
+            .map(|l| l.trim_end_matches('\r'))
+            .any(is_sse_line);
+        if !looks_sse {
+            return Ok(ProviderBody::Json(text.to_string()));
+        }
+        for line in text.lines() {
+            assembler.feed_line(line.trim_end_matches('\r'), &mut on_event);
+        }
+        assembler.flush(&mut on_event);
+        return Ok(ProviderBody::Streamed);
+    }
+
+    if saw_sse {
+        assembler.flush(&mut on_event);
+        Ok(ProviderBody::Streamed)
+    } else {
+        let text = String::from_utf8_lossy(&raw);
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        Ok(ProviderBody::Json(text.to_string()))
+    }
+}
+
+fn handle_stream_line<F: FnMut(&str, &str)>(
+    line: String,
+    saw_sse: &mut bool,
+    pending_lines: &mut Vec<String>,
+    assembler: &mut SseAssembler,
+    on_event: &mut F,
+) {
+    if *saw_sse {
+        assembler.feed_line(&line, on_event);
+        return;
+    }
+    if is_sse_line(&line) {
+        *saw_sse = true;
+        for prev in pending_lines.drain(..) {
+            assembler.feed_line(&prev, on_event);
+        }
+        assembler.feed_line(&line, on_event);
+        return;
+    }
+    pending_lines.push(line);
 }
 
 fn make_status_err(status: u16, body: String) -> LlmError {
@@ -919,7 +1158,8 @@ fn normalize_tool_json(raw: &str) -> String {
 
 fn default_anthropic_max_tokens(model: &str) -> i32 {
     let m = model.trim().to_lowercase();
-    if m.contains("claude-3-opus") || m.contains("claude-3-haiku") || m.contains("claude-3-sonnet") {
+    if m.contains("claude-3-opus") || m.contains("claude-3-haiku") || m.contains("claude-3-sonnet")
+    {
         4096
     } else if m.contains("claude-3-5") || m.contains("deepseek-chat") {
         8192
@@ -1099,11 +1339,15 @@ pub fn chatgpt_plan_error_hint(text: &str) -> Option<String> {
         return Some("ChatGPT 套餐额度已用完（或达到该应用的用量上限）。可在 ChatGPT 设置 → 用量 中查看和调整。".to_string());
     }
     if lower.contains("subscription_sharing_user_not_eligible") {
-        return Some("当前 ChatGPT 账号或工作区不能把套餐额度用于此应用（需要 Plus 或 Pro）。".to_string());
+        return Some(
+            "当前 ChatGPT 账号或工作区不能把套餐额度用于此应用（需要 Plus 或 Pro）。".to_string(),
+        );
     }
     if lower.contains("subscription_sharing_unsupported_capability") {
         let prefix: String = text.chars().take(300).collect();
-        return Some(format!("ChatGPT 套餐模式不支持本次请求中的某项参数或工具：{prefix}"));
+        return Some(format!(
+            "ChatGPT 套餐模式不支持本次请求中的某项参数或工具：{prefix}"
+        ));
     }
     if lower.contains("subscription_sharing_route_not_supported") {
         return Some("ChatGPT 套餐模式不支持该接口。".to_string());
@@ -1111,7 +1355,9 @@ pub fn chatgpt_plan_error_hint(text: &str) -> Option<String> {
     if lower.contains("subscription_sharing_invalid_user") || lower.contains("chatpass_v2_") {
         return Some("ChatGPT 登录凭证未被接受，请在 设置 → 模型 中重新登录 ChatGPT。".to_string());
     }
-    if lower.contains("subscription_sharing_usage_unavailable") || lower.contains("subscription_sharing_user_unavailable") {
+    if lower.contains("subscription_sharing_usage_unavailable")
+        || lower.contains("subscription_sharing_user_unavailable")
+    {
         return Some("ChatGPT 暂时无法确认用量，请稍后重试。".to_string());
     }
     None
@@ -1228,8 +1474,8 @@ fn encode_anthropic_messages(messages: &[ChatMessage]) -> Vec<Value> {
                     blocks.push(json!({ "type": "text", "text": t }));
                 }
                 Some(content_block::Kind::ToolUse(tu)) => {
-                    let parsed = serde_json::from_str::<Value>(&tu.input_json)
-                        .unwrap_or_else(|_| json!({}));
+                    let parsed =
+                        serde_json::from_str::<Value>(&tu.input_json).unwrap_or_else(|_| json!({}));
                     blocks.push(json!({
                         "type": "tool_use",
                         "id": tu.id,
@@ -1283,7 +1529,10 @@ fn encode_anthropic_messages(messages: &[ChatMessage]) -> Vec<Value> {
 
 fn parse_openai_usage(u: &Value) -> TokenUsage {
     let input = u.get("prompt_tokens").and_then(Value::as_i64).unwrap_or(0);
-    let output = u.get("completion_tokens").and_then(Value::as_i64).unwrap_or(0);
+    let output = u
+        .get("completion_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
     let cache_read = u
         .get("prompt_tokens_details")
         .and_then(|d| d.get("cached_tokens"))
@@ -1425,7 +1674,10 @@ fn parse_responses_completed_object<F>(
 where
     F: FnMut(LlmStreamDelta),
 {
-    let usage = v.get("usage").map(parse_responses_usage).unwrap_or_default();
+    let usage = v
+        .get("usage")
+        .map(parse_responses_usage)
+        .unwrap_or_default();
     let mut blocks = Vec::new();
     let mut stop_reason = "end_turn".to_string();
 
@@ -1716,12 +1968,253 @@ mod tests {
 
     #[test]
     fn chatgpt_plan_error_hints_match_studio() {
-        assert!(chatgpt_plan_error_hint("subscription_sharing_usage_limit_exceeded")
-            .unwrap()
-            .contains("套餐额度已用完"));
+        assert!(
+            chatgpt_plan_error_hint("subscription_sharing_usage_limit_exceeded")
+                .unwrap()
+                .contains("套餐额度已用完")
+        );
         assert!(chatgpt_plan_error_hint("chatpass_v2_invalid")
             .unwrap()
             .contains("重新登录 ChatGPT"));
         assert!(chatgpt_plan_error_hint("ordinary error").is_none());
+    }
+
+    // ---- provider response parsing (SSE vs JSON) ----
+
+    struct Canned {
+        status: &'static str,
+        content_type: Option<&'static str>,
+        body: String,
+    }
+
+    /// Serves one canned HTTP response on a local port and records the request headers.
+    async fn serve_once(canned: Canned) -> (String, std::sync::Arc<std::sync::Mutex<String>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let seen_clone = seen.clone();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = Vec::new();
+            let mut tmp = [0u8; 4096];
+            loop {
+                let n = socket.read(&mut tmp).await.unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&tmp[..n]);
+                let text = String::from_utf8_lossy(&buf).to_string();
+                if let Some(pos) = text.find("\r\n\r\n") {
+                    let headers = &text[..pos];
+                    let len = headers
+                        .lines()
+                        .find_map(|l| {
+                            let (k, v) = l.split_once(':')?;
+                            k.eq_ignore_ascii_case("content-length")
+                                .then(|| v.trim().parse::<usize>().unwrap_or(0))
+                        })
+                        .unwrap_or(0);
+                    if buf.len() >= pos + 4 + len {
+                        break;
+                    }
+                }
+            }
+            *seen_clone.lock().unwrap() = String::from_utf8_lossy(&buf).to_string();
+            let mut resp = format!(
+                "HTTP/1.1 {}\r\nContent-Length: {}\r\nConnection: close\r\n",
+                canned.status,
+                canned.body.len()
+            );
+            if let Some(ct) = canned.content_type {
+                resp.push_str(&format!("Content-Type: {ct}\r\n"));
+            }
+            resp.push_str("\r\n");
+            resp.push_str(&canned.body);
+            let _ = socket.write_all(resp.as_bytes()).await;
+            let _ = socket.shutdown().await;
+        });
+        (format!("http://{addr}"), seen)
+    }
+
+    fn endpoint(kind: ProviderKind, base_url: String, stream: bool) -> ModelEndpoint {
+        ModelEndpoint {
+            kind: kind as i32,
+            base_url,
+            api_key: "sk-test-key-123".to_string(),
+            model: "test-model".to_string(),
+            stream,
+            ..Default::default()
+        }
+    }
+
+    fn request() -> LlmRequest {
+        LlmRequest {
+            system: String::new(),
+            messages: vec![ChatMessage {
+                role: "user".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("hi".to_string())),
+                }],
+                ..Default::default()
+            }],
+            tools: vec![],
+        }
+    }
+
+    fn text_of(resp: &LlmResponse) -> String {
+        resp.blocks
+            .iter()
+            .filter_map(|b| match &b.kind {
+                Some(content_block::Kind::Text(t)) => Some(t.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("")
+    }
+
+    async fn call(ep: &ModelEndpoint) -> (Result<LlmResponse, LlmError>, Vec<LlmStreamDelta>) {
+        let client = LlmClient::new();
+        let mut deltas = Vec::new();
+        let res = client
+            .complete_streaming(ep, &request(), &CancellationToken::new(), |d| {
+                deltas.push(d)
+            })
+            .await;
+        (res, deltas)
+    }
+
+    const RESPONSES_SSE: &str = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Hel\"}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"lo\"}\n\ndata: [DONE]\n\n";
+    const CHAT_SSE: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+    const ANTHROPIC_SSE: &str = "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello\"}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n";
+
+    #[tokio::test]
+    async fn streaming_sse_is_parsed_regardless_of_content_type() {
+        let cases = [
+            (ProviderKind::Chatgpt, RESPONSES_SSE),
+            (ProviderKind::OpenaiResponses, RESPONSES_SSE),
+            (ProviderKind::OpenaiCompatible, CHAT_SSE),
+            (ProviderKind::Anthropic, ANTHROPIC_SSE),
+        ];
+        for ct in [None, Some("text/plain"), Some("application/json")] {
+            for (kind, body) in cases {
+                let (base, seen) = serve_once(Canned {
+                    status: "200 OK",
+                    content_type: ct,
+                    body: body.to_string(),
+                })
+                .await;
+                let ep = endpoint(kind, base, true);
+                let (res, deltas) = call(&ep).await;
+                let res = res.unwrap_or_else(|e| panic!("{kind:?} ct={ct:?}: {e}"));
+                assert_eq!(text_of(&res), "Hello", "{kind:?} ct={ct:?}");
+                assert!(
+                    deltas.iter().any(|d| matches!(d, LlmStreamDelta::Text(_))),
+                    "expected streamed text deltas for {kind:?}"
+                );
+                let req = seen.lock().unwrap().to_lowercase();
+                assert!(
+                    req.contains("accept: text/event-stream"),
+                    "streaming request should send Accept: text/event-stream ({kind:?})"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn streaming_request_with_plain_json_body_is_decoded_as_json() {
+        let cases = [
+            (
+                ProviderKind::Chatgpt,
+                r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"Hello"}]}]}"#,
+            ),
+            (
+                ProviderKind::OpenaiCompatible,
+                r#"{"choices":[{"message":{"content":"Hello"},"finish_reason":"stop"}]}"#,
+            ),
+            (
+                ProviderKind::Anthropic,
+                r#"{"content":[{"type":"text","text":"Hello"}],"stop_reason":"end_turn"}"#,
+            ),
+        ];
+        for (kind, body) in cases {
+            let (base, _) = serve_once(Canned {
+                status: "200 OK",
+                content_type: Some("application/json"),
+                body: body.to_string(),
+            })
+            .await;
+            let ep = endpoint(kind, base, true);
+            let (res, _) = call(&ep).await;
+            let res = res.unwrap_or_else(|e| panic!("{kind:?}: {e}"));
+            assert_eq!(text_of(&res), "Hello", "{kind:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn non_streaming_request_with_sse_body_is_parsed_as_sse() {
+        let (base, seen) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: CHAT_SSE.to_string(),
+        })
+        .await;
+        let ep = endpoint(ProviderKind::OpenaiCompatible, base, false);
+        let (res, _) = call(&ep).await;
+        assert_eq!(text_of(&res.unwrap()), "Hello");
+        let req = seen.lock().unwrap().to_lowercase();
+        assert!(!req.contains("accept: text/event-stream"));
+    }
+
+    #[tokio::test]
+    async fn non_json_html_and_empty_bodies_report_status_content_type_and_preview() {
+        for kind in [
+            ProviderKind::Chatgpt,
+            ProviderKind::OpenaiCompatible,
+            ProviderKind::Anthropic,
+        ] {
+            let (base, _) = serve_once(Canned {
+                status: "200 OK",
+                content_type: Some("text/html"),
+                body: "<html>\n<body>Bad gateway\nAuthorization: Bearer abc.def-123 sk-secret999</body></html>"
+                    .to_string(),
+            })
+            .await;
+            let ep = endpoint(kind, base, true);
+            let (res, _) = call(&ep).await;
+            let msg = res.unwrap_err().to_string();
+            assert!(
+                msg.starts_with("invalid JSON response from provider"),
+                "{msg}"
+            );
+            assert!(msg.contains("HTTP 200"), "{msg}");
+            assert!(msg.contains("Content-Type: text/html"), "{msg}");
+            assert!(msg.contains("<html> <body>Bad gateway"), "{msg}");
+            assert!(!msg.contains("abc.def-123"), "bearer token leaked: {msg}");
+            assert!(!msg.contains("sk-secret999"), "api key leaked: {msg}");
+
+            let (base, _) = serve_once(Canned {
+                status: "200 OK",
+                content_type: None,
+                body: String::new(),
+            })
+            .await;
+            let ep = endpoint(kind, base, true);
+            let (res, _) = call(&ep).await;
+            let msg = res.unwrap_err().to_string();
+            assert!(msg.contains("HTTP 200"), "{msg}");
+            assert!(msg.contains("Content-Type: <missing>"), "{msg}");
+            assert!(msg.contains("body preview: <empty>"), "{msg}");
+        }
+    }
+
+    #[test]
+    fn body_preview_collapses_whitespace_redacts_and_truncates() {
+        let p = sanitize_body_preview("a\n\nb  Bearer tok123 and sk-abcdef_9");
+        assert_eq!(p, "a b Bearer *** and sk-***");
+        let long = "x".repeat(500);
+        let p = sanitize_body_preview(&long);
+        assert_eq!(p.chars().count(), 201);
+        assert!(p.ends_with('…'));
     }
 }
