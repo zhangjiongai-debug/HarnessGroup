@@ -47,9 +47,6 @@ struct MainWorkbenchView: View {
             .navigationTitle(store.activeSessionDetail?.summary?.title ?? "HarnessGroup")
             .navigationSubtitle(details ? tokenUsageSubtitle : "")
             .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    topRightExtras
-                }
                 if #available(macOS 26, *) {
                     ToolbarItem(placement: .primaryAction) { topRightToggles }
                         .sharedBackgroundVisibility(.hidden)
@@ -105,21 +102,6 @@ struct MainWorkbenchView: View {
         return "\(modelText)　输入 \(input)\(cacheText) / 输出 \(output) tokens"
     }
 
-    /// HarnessGroup-only toolbar item (变更), shown only when the session has changes.
-    @ViewBuilder
-    private var topRightExtras: some View {
-        if let detail = store.activeSessionDetail,
-            !detail.fileChanges.isEmpty || !detail.latestDiffPatch.isEmpty
-        {
-            Button {
-                open(.changes)
-            } label: {
-                Label("查看变更", systemImage: "arrow.triangle.branch")
-            }
-            .help("查看变更")
-        }
-    }
-
     /// Same look as HarnessStudio's top-right pair: 轨迹 + 右栏.
     private var topRightToggles: some View {
         HStack(spacing: 4) {
@@ -169,11 +151,6 @@ struct MainWorkbenchView: View {
         withAnimation(.easeInOut(duration: 0.18)) {
             columns = columns == .detailOnly ? .all : .detailOnly
         }
-    }
-
-    private func open(_ selection: InspectorTab) {
-        tab = selection
-        withAnimation(.easeInOut(duration: 0.16)) { store.showInspector = true }
     }
 }
 
