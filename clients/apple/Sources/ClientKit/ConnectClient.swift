@@ -64,14 +64,37 @@ struct ConnectEnvelopeParser {
 final class HarnessConnectClient: Sendable {
     let baseURL: String
     private let session: URLSession
+    /// Dedicated session for server-streaming calls (SubscribeRunEvents). timeoutIntervalForRequest
+    /// is the idle timeout between received bytes, so it must be long for streams that stay silent
+    /// (e.g. manual context compaction). Keepalives from the control plane reset it periodically.
+    private let streamSession: URLSession
+
+    static let unaryRequestTimeout: TimeInterval = 60
+    static let streamingRequestTimeout: TimeInterval = 3600
+    static let streamingResourceTimeout: TimeInterval = 24 * 3600
+
+    static func makeUnaryConfiguration() -> URLSessionConfiguration {
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = unaryRequestTimeout
+        cfg.timeoutIntervalForResource = 3600
+        return cfg
+    }
+
+    static func makeStreamingConfiguration() -> URLSessionConfiguration {
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = streamingRequestTimeout
+        cfg.timeoutIntervalForResource = streamingResourceTimeout
+        return cfg
+    }
+
+    var unaryTimeoutIntervalForRequest: TimeInterval { session.configuration.timeoutIntervalForRequest }
+    var streamingTimeoutIntervalForRequest: TimeInterval { streamSession.configuration.timeoutIntervalForRequest }
 
     init(baseURL: String) {
         self.baseURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
-        let cfg = URLSessionConfiguration.default
-        cfg.timeoutIntervalForRequest = 60
-        cfg.timeoutIntervalForResource = 3600
-        self.session = URLSession(configuration: cfg)
+        self.session = URLSession(configuration: Self.makeUnaryConfiguration())
+        self.streamSession = URLSession(configuration: Self.makeStreamingConfiguration())
     }
 
     private func makeRequest(procedure: String, contentType: String, body: Data) throws -> URLRequest {
@@ -518,6 +541,17 @@ final class HarnessConnectClient: Sendable {
         )
     }
 
+    /// Returns the control-plane run record (status), used to recover after an event-stream disconnect.
+    func getRun(runID: String) async throws -> RunRecordDTO {
+        struct Req: Encodable { var runId: String }
+        struct Res: Decodable { var run: RunRecordDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/GetRun",
+            request: Req(runId: runID)
+        )
+        return res.run ?? RunRecordDTO()
+    }
+
     func cancelRun(runID: String) async throws {
         struct Req: Encodable { var runId: String }
         struct Res: Decodable { var ok: Bool? }
@@ -541,7 +575,7 @@ final class HarnessConnectClient: Sendable {
                         contentType: "application/connect+json",
                         body: enveloped
                     )
-                    let (bytes, response) = try await self.session.bytes(for: req)
+                    let (bytes, response) = try await self.streamSession.bytes(for: req)
                     let status = (response as? HTTPURLResponse)?.statusCode ?? 500
                     guard (200..<300).contains(status) else {
                         throw ConnectClientError.serverError(

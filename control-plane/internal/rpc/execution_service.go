@@ -24,6 +24,31 @@ type ExecutionService struct {
 	publicURL string
 	oauth     *ChatGPTOAuthManager
 	githubApp *GitHubAppManager
+	// runEventKeepalive is the idle interval between keepalive frames on SubscribeRunEvents.
+	// Zero means defaultRunEventKeepalive.
+	runEventKeepalive time.Duration
+}
+
+// defaultRunEventKeepalive keeps server-streaming SubscribeRunEvents connections alive while a run
+// is silent (e.g. manual context compaction sends only start/end events, often >60s apart).
+const defaultRunEventKeepalive = 15 * time.Second
+
+func (s *ExecutionService) keepaliveInterval() time.Duration {
+	if s.runEventKeepalive > 0 {
+		return s.runEventKeepalive
+	}
+	return defaultRunEventKeepalive
+}
+
+func isTerminalRunStatus(st v1.RunStatus) bool {
+	switch st {
+	case v1.RunStatus_RUN_STATUS_COMPLETED,
+		v1.RunStatus_RUN_STATUS_FAILED,
+		v1.RunStatus_RUN_STATUS_CANCELLED,
+		v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST:
+		return true
+	}
+	return false
 }
 
 func NewExecutionService(
@@ -45,7 +70,12 @@ func NewExecutionService(
 		hub:       hub,
 		publicURL: publicURL,
 		oauth:     oauth,
-		githubApp: func() *GitHubAppManager { if len(ghApp) > 0 && ghApp[0] != nil { return ghApp[0] }; return NewGitHubAppManager(st, vault) }(),
+		githubApp: func() *GitHubAppManager {
+			if len(ghApp) > 0 && ghApp[0] != nil {
+				return ghApp[0]
+			}
+			return NewGitHubAppManager(st, vault)
+		}(),
 	}
 }
 
@@ -267,11 +297,54 @@ func (s *ExecutionService) SubscribeRunEvents(
 		}
 	}
 
-	// 3. Forward live events with monotonic seq deduplication.
+	// 3. Forward live events with monotonic seq deduplication, emitting keepalive frames while idle.
+	// Keepalive frames (seq=0, no payload) are stream-only: never persisted to SQLite nor published on the bus.
+	keepalive := time.NewTicker(s.keepaliveInterval())
+	defer keepalive.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-keepalive.C:
+			// The run may have reached a terminal state without a terminal event reaching this stream
+			// (e.g. events dropped from a full subscriber buffer); close instead of pinging forever.
+			if rec, err := s.store.GetRun(ctx, runID); err == nil && rec != nil && isTerminalRunStatus(rec.Status) {
+				stored, err := s.store.ListRunEventsAfter(ctx, runID, lastSeq)
+				if err == nil {
+					for _, ev := range stored {
+						if ev == nil || ev.Seq <= lastSeq {
+							continue
+						}
+						if err := stream.Send(ev); err != nil {
+							return err
+						}
+						lastSeq = ev.Seq
+					}
+				}
+			drain:
+				for {
+					select {
+					case ev := <-liveCh:
+						if ev != nil && ev.Seq > lastSeq {
+							if err := stream.Send(ev); err != nil {
+								return err
+							}
+							lastSeq = ev.Seq
+						}
+					default:
+						break drain
+					}
+				}
+				return nil
+			}
+			// connect-go flushes the response writer after every stream.Send, so each frame is delivered immediately.
+			if err := stream.Send(&v1.RunEvent{
+				RunId:           runID,
+				Seq:             0,
+				TimestampUnixMs: time.Now().UnixMilli(),
+			}); err != nil {
+				return err
+			}
 		case ev := <-liveCh:
 			if ev == nil || ev.Seq <= lastSeq {
 				continue

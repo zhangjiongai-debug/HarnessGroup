@@ -1,0 +1,102 @@
+import Foundation
+
+/// Helpers for the SubscribeRunEvents stream: keepalive detection, cursor tracking and reconnect policy.
+enum RunStreamSupport {
+    /// Control-plane keepalive frames carry seq == 0 and no payload. They only keep the connection alive.
+    static func isKeepalive(_ ev: RunEventDTO) -> Bool {
+        guard ev.seq == 0 else { return false }
+        return ev.statusChanged == nil && ev.streamDelta == nil && ev.messageAppended == nil
+            && ev.todosUpdated == nil && ev.interruptRaised == nil && ev.interruptResolved == nil
+            && ev.fileChanged == nil && ev.usageRecorded == nil && ev.imageBuildLog == nil
+            && ev.runCompleted == nil && ev.runFailed == nil
+    }
+
+    /// Advances the per-run cursor; keepalive frames (seq 0) never change it.
+    static func advanceSeq(_ current: UInt64, with ev: RunEventDTO) -> UInt64 {
+        if isKeepalive(ev) { return current }
+        return ev.seq > current ? ev.seq : current
+    }
+
+    /// True when the event signals the end of the run.
+    static func isTerminalEvent(_ ev: RunEventDTO) -> Bool {
+        if ev.runCompleted != nil || ev.runFailed != nil { return true }
+        if let sc = ev.statusChanged, sc.status.isTerminal { return true }
+        return false
+    }
+
+    static func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return true }
+        if let urlError = error as? URLError, urlError.code == .cancelled { return true }
+        return false
+    }
+
+    /// Backoff before resubscribing after the Nth consecutive unexpected disconnect (0-based).
+    static let reconnectDelays: [TimeInterval] = [0.5, 1, 2, 4, 5]
+    static let fastRetries = 5
+
+    static func reconnectDelay(consecutiveFailures: Int) -> TimeInterval {
+        if consecutiveFailures < 0 { return reconnectDelays[0] }
+        if consecutiveFailures < reconnectDelays.count { return reconnectDelays[consecutiveFailures] }
+        return reconnectDelays[reconnectDelays.count - 1]
+    }
+
+    /// What the client knows about a run after its event stream ended without a terminal event.
+    enum RunOutcome: Equatable {
+        case finished(RunStatusDTO)
+        case stillActive
+        case unknown
+    }
+
+    /// Decides whether runID has finished based on the session summary held by the control plane.
+    static func outcome(runID: String, summary: SessionSummaryDTO?) -> RunOutcome {
+        guard let summary else { return .unknown }
+        if summary.activeRunId == runID { return .stillActive }
+        // The session no longer tracks this run as active: it finished (or was superseded).
+        if summary.activeRunId.isEmpty {
+            return .finished(summary.lastRunStatus.isTerminal ? summary.lastRunStatus : .completed)
+        }
+        // Another run became active on the session, so this one is over.
+        return .finished(summary.lastRunStatus.isTerminal ? summary.lastRunStatus : .completed)
+    }
+}
+
+/// Minimal projection of harness.v1.RunRecord.
+struct RunRecordDTO: Codable, Equatable, Sendable {
+    var runId: String = ""
+    var sessionId: String = ""
+    var status: RunStatusDTO = .unspecified
+
+    enum CodingKeys: String, CodingKey { case runId, sessionId, status }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        if let raw = try? c.decodeIfPresent(String.self, forKey: .status) {
+            status = RunStatusDTO(rawValue: raw) ?? .unspecified
+        } else if let num = try? c.decodeIfPresent(Int.self, forKey: .status) {
+            status = RunRecordDTO.statusFromNumber(num)
+        }
+    }
+
+    static func statusFromNumber(_ n: Int) -> RunStatusDTO {
+        switch n {
+        case 1: return .queued
+        case 2: return .buildingImage
+        case 3: return .startingPod
+        case 4: return .materializing
+        case 5: return .running
+        case 6: return .waitingApproval
+        case 7: return .finalizing
+        case 8: return .completed
+        case 9: return .failed
+        case 10: return .cancelled
+        case 11: return .failedWorkerLost
+        default: return .unspecified
+        }
+    }
+}

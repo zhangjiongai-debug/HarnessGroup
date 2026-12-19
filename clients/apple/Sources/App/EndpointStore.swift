@@ -618,57 +618,110 @@ final class EndpointStore: ObservableObject {
     private func startStreamingRun(runID: String) {
         guard let client = activeClient else { return }
         streamTask?.cancel()
-        let resumeSeq = lastSeenSeqByRun[runID] ?? 0
+        let revision = selectionRevision
+        let sessionID = selectedSessionID
 
         streamTask = Task {
-            do {
-                for try await ev in client.subscribeRunEvents(runID: runID, afterSeq: resumeSeq) {
-                    if Task.isCancelled { break }
-                    applyRunEvent(ev)
-                }
-                guard !Task.isCancelled, activeRunID == runID else { return }
-                let refreshed = try? await client.getSession(sessionID: selectedSessionID)
-                let list = try? await client.listSessions()
-                let mems = try? await client.listMemories(projectID: selectedProjectID)
-                guard !Task.isCancelled, activeRunID == runID else { return }
-                if let refreshed {
-                    activeSessionDetail = refreshed
-                    pendingInterrupts = refreshed.pendingInterrupts
-                }
-                if let list { sessions = list }
-                if let mems { memories = mems }
-                self.liveDraft = nil
-                if !runStatus.isTerminal {
-                    self.runStatus = .completed
-                }
-                if compactRunID == runID, let started = compactStartedAt {
-                    compactRunID = ""
-                    compactStartedAt = nil
-                    if runStatus == .failed || runStatus == .cancelled {
-                        composerNotice = runStatus == .cancelled ? "压缩上下文已中止" : "压缩上下文失败"
-                    } else {
-                        composerNotice = "上下文压缩完成（\(Self.durationText(since: started))）"
+            var consecutiveFailures = 0
+            var receivedRealEvent = false
+            while true {
+                if Task.isCancelled || selectionRevision != revision || activeRunID != runID { return }
+                let resumeSeq = lastSeenSeqByRun[runID] ?? 0
+                var sawTerminal = false
+                var streamError: Error?
+                do {
+                    for try await ev in client.subscribeRunEvents(runID: runID, afterSeq: resumeSeq) {
+                        if Task.isCancelled { return }
+                        if RunStreamSupport.isKeepalive(ev) { continue }
+                        receivedRealEvent = true
+                        applyRunEvent(ev)
+                        if RunStreamSupport.isTerminalEvent(ev) { sawTerminal = true }
                     }
+                } catch {
+                    streamError = error
                 }
-                self.activeRunID = ""
-            } catch {
-                if !Task.isCancelled {
-                    self.connectionError = error.localizedDescription
-                    if self.compactRunID == runID {
-                        self.compactRunID = ""
-                        self.compactStartedAt = nil
-                    }
-                    self.activeRunID = ""
-                    self.liveDraft = nil
+                if Task.isCancelled || selectionRevision != revision || activeRunID != runID { return }
+                if let streamError, RunStreamSupport.isCancellation(streamError) { return }
+
+                if sawTerminal {
+                    await finishStreamingRun(runID: runID, client: client, revision: revision, sessionID: sessionID)
+                    return
                 }
+
+                // The stream ended (cleanly or with a timeout / transient network error) before a terminal
+                // event arrived. Ask the control plane whether the run is actually over.
+                if receivedRealEvent {
+                    consecutiveFailures = 0
+                    receivedRealEvent = false
+                }
+                let outcome = await checkRunOutcome(runID: runID, client: client, sessionID: sessionID)
+                if Task.isCancelled || selectionRevision != revision || activeRunID != runID { return }
+                if case .finished(let status) = outcome {
+                    if !runStatus.isTerminal { runStatus = status }
+                    await finishStreamingRun(runID: runID, client: client, revision: revision, sessionID: sessionID)
+                    return
+                }
+
+                // Still running (e.g. long silent context compaction): resubscribe from lastSeenSeq with backoff.
+                let delay = RunStreamSupport.reconnectDelay(consecutiveFailures: consecutiveFailures)
+                consecutiveFailures += 1
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             }
         }
     }
 
-    private func applyRunEvent(_ ev: RunEventDTO) {
-        if ev.seq > (lastSeenSeqByRun[ev.runId] ?? 0) {
-            lastSeenSeqByRun[ev.runId] = ev.seq
+    /// Reloads the session summary and decides whether runID is still active on the control plane.
+    private func checkRunOutcome(runID: String, client: HarnessConnectClient, sessionID: String) async -> RunStreamSupport.RunOutcome {
+        var outcome: RunStreamSupport.RunOutcome = .unknown
+        if !sessionID.isEmpty, let detail = try? await client.getSession(sessionID: sessionID) {
+            outcome = RunStreamSupport.outcome(runID: runID, summary: detail.summary)
         }
+        if case .finished = outcome { return outcome }
+        // The session may still list the run as active briefly (or the session lookup failed);
+        // the run record itself is authoritative about terminal status.
+        if let rec = try? await client.getRun(runID: runID), rec.status.isTerminal {
+            return .finished(rec.status)
+        }
+        return outcome
+    }
+
+    /// Stream reached the end of the run: reload session state and report compaction result.
+    private func finishStreamingRun(runID: String, client: HarnessConnectClient, revision: Int, sessionID: String) async {
+        let refreshed = try? await client.getSession(sessionID: sessionID)
+        let list = try? await client.listSessions()
+        let mems = try? await client.listMemories(projectID: selectedProjectID)
+        guard !Task.isCancelled, selectionRevision == revision, activeRunID == runID else { return }
+        if let refreshed {
+            activeSessionDetail = refreshed
+            pendingInterrupts = refreshed.pendingInterrupts
+            if let last = refreshed.summary?.lastRunStatus, last.isTerminal,
+               !runStatus.isTerminal || (runStatus == .completed && last != .completed) {
+                runStatus = last
+            }
+        }
+        if let list { sessions = list }
+        if let mems { memories = mems }
+        self.liveDraft = nil
+        if !runStatus.isTerminal {
+            self.runStatus = .completed
+        }
+        if compactRunID == runID, let started = compactStartedAt {
+            compactRunID = ""
+            compactStartedAt = nil
+            if runStatus == .failed || runStatus == .cancelled || runStatus == .failedWorkerLost {
+                composerNotice = runStatus == .cancelled ? "压缩上下文已中止" : "压缩上下文失败"
+            } else {
+                composerNotice = "上下文压缩完成（\(Self.durationText(since: started))）"
+            }
+        }
+        self.activeRunID = ""
+    }
+
+    private func applyRunEvent(_ ev: RunEventDTO) {
+        // Keepalive frames (seq == 0, no payload) are ignored: never move the cursor or touch UI state.
+        if RunStreamSupport.isKeepalive(ev) { return }
+        let cursorKey = ev.runId.isEmpty ? activeRunID : ev.runId
+        lastSeenSeqByRun[cursorKey] = RunStreamSupport.advanceSeq(lastSeenSeqByRun[cursorKey] ?? 0, with: ev)
 
         if let sc = ev.statusChanged {
             runStatus = sc.status

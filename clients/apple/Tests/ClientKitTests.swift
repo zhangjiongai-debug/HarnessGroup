@@ -162,6 +162,7 @@ struct ClientKitTestRunner {
         try testBackgroundUpdatePolicy()
         try testVersionComparisonEdgeCases()
         try testReleasePaginationHelpers()
+        try testRunStreamKeepaliveAndReconnect()
         try testChatGPTOAuthClient()
 
         print("All macOS ClientKit tests passed!")
@@ -434,5 +435,65 @@ extension ClientKitTestRunner {
         let onlyPage1 = try UpdateEngine.selectLatestMacOSRelease(from: Data(page1.utf8))
         assert(onlyPage1?.tagName == "macos-v0.1.9")
         print("Release pagination helper tests passed!")
+    }
+
+    static func testRunStreamKeepaliveAndReconnect() throws {
+        func ev(_ json: String) throws -> RunEventDTO {
+            try JSONDecoder().decode(RunEventDTO.self, from: Data(json.utf8))
+        }
+        func summary(_ active: String, _ status: String) -> SessionSummaryDTO {
+            try! JSONDecoder().decode(SessionSummaryDTO.self, from: Data("{\"id\":\"s1\",\"activeRunId\":\"\(active)\",\"lastRunStatus\":\"\(status)\"}".utf8))
+        }
+
+        // 1. Streaming calls use a dedicated URLSession with a long idle timeout; unary RPCs keep 60s.
+        let client = HarnessConnectClient(baseURL: "http://127.0.0.1:8080")
+        assert(client.unaryTimeoutIntervalForRequest == 60, "unary timeoutIntervalForRequest should stay 60")
+        assert(client.streamingTimeoutIntervalForRequest >= 3600, "streaming timeoutIntervalForRequest should be >= 3600")
+        assert(HarnessConnectClient.makeStreamingConfiguration().timeoutIntervalForResource >= 3600)
+
+        // 2. Keepalive frames (seq 0, no payload) decode and never regress lastSeenSeq.
+        let ka = try ev("{\"runId\":\"run-1\",\"timestampUnixMs\":\"1734500000000\"}")
+        assert(ka.seq == 0)
+        assert(RunStreamSupport.isKeepalive(ka), "seq 0 without payload is a keepalive")
+        var cursor: UInt64 = 7
+        cursor = RunStreamSupport.advanceSeq(cursor, with: ka)
+        assert(cursor == 7, "keepalive must not overwrite lastSeenSeq with 0")
+
+        let real = try ev("{\"runId\":\"run-1\",\"seq\":\"9\",\"streamDelta\":{\"messageId\":\"m\",\"text\":\"x\"}}")
+        assert(!RunStreamSupport.isKeepalive(real))
+        cursor = RunStreamSupport.advanceSeq(cursor, with: real)
+        assert(cursor == 9)
+        cursor = RunStreamSupport.advanceSeq(cursor, with: ka)
+        assert(cursor == 9)
+
+        // A seq-0 event that carries a payload is not treated as a keepalive.
+        let zeroPayload = try ev("{\"runId\":\"run-1\",\"runCompleted\":{}}")
+        assert(!RunStreamSupport.isKeepalive(zeroPayload))
+        assert(RunStreamSupport.isTerminalEvent(zeroPayload))
+
+        let failedStatus = try ev("{\"runId\":\"run-1\",\"seq\":\"3\",\"statusChanged\":{\"status\":\"RUN_STATUS_FAILED\"}}")
+        assert(RunStreamSupport.isTerminalEvent(failedStatus))
+        assert(!RunStreamSupport.isTerminalEvent(real))
+
+        // 3. Reconnect backoff: 0.5s, 1s, 2s, 4s, 5s, then capped at 5s.
+        let expected: [TimeInterval] = [0.5, 1, 2, 4, 5, 5, 5]
+        for (i, d) in expected.enumerated() {
+            assert(RunStreamSupport.reconnectDelay(consecutiveFailures: i) == d, "backoff \(i)")
+        }
+        assert(RunStreamSupport.fastRetries == 5)
+
+        // Cancellation is not a transient disconnect.
+        assert(RunStreamSupport.isCancellation(CancellationError()))
+        assert(RunStreamSupport.isCancellation(URLError(.cancelled)))
+        assert(!RunStreamSupport.isCancellation(URLError(.timedOut)))
+
+        // 4. Recovery decisions from the session summary after a dropped stream.
+        assert(RunStreamSupport.outcome(runID: "run-1", summary: summary("run-1", "RUN_STATUS_RUNNING")) == .stillActive)
+        assert(RunStreamSupport.outcome(runID: "run-1", summary: summary("", "RUN_STATUS_COMPLETED")) == .finished(.completed),
+               "completed compaction after disconnect must be reported as finished, not failed")
+        assert(RunStreamSupport.outcome(runID: "run-1", summary: summary("", "RUN_STATUS_FAILED")) == .finished(.failed))
+        assert(RunStreamSupport.outcome(runID: "run-1", summary: summary("run-2", "RUN_STATUS_RUNNING")) == .finished(.completed))
+        assert(RunStreamSupport.outcome(runID: "run-1", summary: nil) == .unknown)
+        print("Run stream keepalive / reconnect tests passed!")
     }
 }
