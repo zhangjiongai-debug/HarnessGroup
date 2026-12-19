@@ -64,13 +64,13 @@ type ghRelease struct {
 }
 
 type ResolvedRelease struct {
-	TagName      string
-	Version      string
-	Commit       string
-	PublishedAt  string
-	Manifest     ReleaseManifest
-	AssetURLs    map[string]string
-	AssetSizes   map[string]int64
+	TagName     string
+	Version     string
+	Commit      string
+	PublishedAt string
+	Manifest    ReleaseManifest
+	AssetURLs   map[string]string
+	AssetSizes  map[string]int64
 }
 
 type persistedUpdateState struct {
@@ -265,10 +265,10 @@ func NewManager(cfg Config) *Manager {
 		restartFn:      cfg.RestartFn,
 		restartDelay:   delay,
 		status: &v1.UpdateStatus{
-			Phase:          v1.UpdatePhase_UPDATE_PHASE_IDLE,
-			CurrentVersion: curVer,
-			Platform:       platform,
-			Commit:         commit,
+			Phase:           v1.UpdatePhase_UPDATE_PHASE_IDLE,
+			CurrentVersion:  curVer,
+			Platform:        platform,
+			Commit:          commit,
 			UpdatedAtUnixMs: time.Now().UnixMilli(),
 		},
 	}
@@ -649,12 +649,31 @@ func (m *Manager) downloadWithProgress(ctx context.Context, url, dstPath string,
 	return out.Sync()
 }
 
+// releaseIsNewer reports whether candidate is a newer release than current:
+// higher semantic version first, then newer PublishedAt on a tie.
+func releaseIsNewer(candidate, current *ghRelease) bool {
+	cmp := CompareVersions(candidate.TagName, current.TagName)
+	if cmp != 0 {
+		return cmp > 0
+	}
+	cp, curp := parsePublishedAt(candidate.PublishedAt), parsePublishedAt(current.PublishedAt)
+	return cp.After(curp)
+}
+
+func parsePublishedAt(raw string) time.Time {
+	t, err := time.Parse(time.RFC3339, strings.TrimSpace(raw))
+	if err != nil {
+		return time.Time{}
+	}
+	return t
+}
+
 func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion string) (*ResolvedRelease, error) {
 	tagPrefix := component + "-v"
 	manifestName := fmt.Sprintf("HarnessGroup-%s-manifest.json", component)
 	wantVer := NormalizeVersion(targetVersion)
 
-	releasesURL := fmt.Sprintf("%s/repos/%s/releases?per_page=30", m.apiBase, m.repo)
+	releasesURL := fmt.Sprintf("%s/repos/%s/releases?per_page=100", m.apiBase, m.repo)
 	data, err := m.fetchBytes(ctx, releasesURL, true)
 	if err != nil {
 		return nil, err
@@ -679,18 +698,33 @@ func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion str
 		if !strings.HasPrefix(rel.TagName, tagPrefix) {
 			continue
 		}
-		if wantVer != "" && NormalizeVersion(rel.TagName) != wantVer {
-			continue
-		}
+		var relManifestURL string
 		for _, a := range rel.Assets {
 			if a.Name == manifestName {
-				chosen = rel
-				manifestURL = a.BrowserDownloadURL
+				relManifestURL = a.BrowserDownloadURL
 				break
 			}
 		}
-		if chosen != nil {
+		if relManifestURL == "" {
+			continue
+		}
+		if wantVer != "" {
+			// Explicit target: match that exact normalized version.
+			if NormalizeVersion(rel.TagName) != wantVer {
+				continue
+			}
+			chosen = rel
+			manifestURL = relManifestURL
 			break
+		}
+		// Latest: GitHub's /releases list is not ordered by semantic version,
+		// so scan every candidate and keep the highest version.
+		if rel.Prerelease {
+			continue
+		}
+		if chosen == nil || releaseIsNewer(rel, chosen) {
+			chosen = rel
+			manifestURL = relManifestURL
 		}
 	}
 	if chosen == nil {

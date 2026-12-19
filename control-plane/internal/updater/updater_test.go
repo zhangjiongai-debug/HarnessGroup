@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -253,5 +254,149 @@ func TestControlUpdateSHA256Mismatch(t *testing.T) {
 	got, _ := os.ReadFile(exePath)
 	if string(got) != "original-safe-binary" {
 		t.Fatal("original binary should remain untouched on sha256 mismatch")
+	}
+}
+
+func releaseWithManifest(tag, component string, base string) ghRelease {
+	return ghRelease{
+		TagName: tag,
+		Assets: []ghReleaseAsset{
+			{Name: "HarnessGroup-" + component + "-manifest.json", BrowserDownloadURL: base + "/" + tag + "/manifest.json"},
+		},
+	}
+}
+
+func newReleaseListServer(t *testing.T, releases func(base string) []ghRelease, gotQuery *string) *httptest.Server {
+	t.Helper()
+	var base string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/repos/test/repo/releases" {
+			if gotQuery != nil {
+				*gotQuery = r.URL.RawQuery
+			}
+			_ = json.NewEncoder(w).Encode(releases(base))
+			return
+		}
+		// /<tag>/manifest.json
+		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+		if len(parts) == 2 && parts[1] == "manifest.json" {
+			_ = json.NewEncoder(w).Encode(ReleaseManifest{Version: NormalizeVersion(parts[0]), Commit: "c-" + parts[0]})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	base = srv.URL
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestFetchLatestReleaseIgnoresGitHubListOrder(t *testing.T) {
+	for _, component := range []string{"control", "worker"} {
+		component := component
+		t.Run(component, func(t *testing.T) {
+			var query string
+			srv := newReleaseListServer(t, func(base string) []ghRelease {
+				mk := func(tag, comp string) ghRelease { return releaseWithManifest(tag, comp, base) }
+				draft := mk(component+"-v0.1.50", component)
+				draft.Draft = true
+				pre := mk(component+"-v0.1.60", component)
+				pre.Prerelease = true
+				noManifest := ghRelease{TagName: component + "-v0.1.70"}
+				other := "control"
+				if component == "control" {
+					other = "worker"
+				}
+				// Deliberately out of order: older 0.1.9 listed before 0.1.16.
+				return []ghRelease{
+					mk(component+"-v0.1.9", component),
+					mk("macos-v0.1.99", "macos"),
+					mk(component+"-v0.1.10", component),
+					draft,
+					mk(component+"-v0.1.16", component),
+					pre,
+					noManifest,
+					mk(other+"-v0.2.0", other),
+					mk("macos-v0.3.0", "macos"),
+				}
+			}, &query)
+
+			mgr := NewManager(Config{Repo: "test/repo", APIBase: srv.URL, HTTPClient: srv.Client()})
+			rel, err := mgr.FetchRelease(context.Background(), component, "")
+			if err != nil {
+				t.Fatalf("FetchRelease: %v", err)
+			}
+			if rel == nil {
+				t.Fatal("expected a release, got nil")
+			}
+			if rel.TagName != component+"-v0.1.16" || rel.Version != "0.1.16" {
+				t.Fatalf("expected %s-v0.1.16, got tag=%s version=%s", component, rel.TagName, rel.Version)
+			}
+			if !strings.Contains(query, "per_page=100") {
+				t.Fatalf("expected per_page=100, got query %q", query)
+			}
+		})
+	}
+}
+
+func TestFetchLatestReleaseTieBreaksByPublishedAt(t *testing.T) {
+	srv := newReleaseListServer(t, func(base string) []ghRelease {
+		a := releaseWithManifest("control-v0.1.16", "control", base)
+		a.PublishedAt = "2026-12-19T01:00:00Z"
+		b := releaseWithManifest("control-v0.1.16", "control", base)
+		b.PublishedAt = "2026-12-19T05:00:00Z"
+		b.Assets[0].BrowserDownloadURL = base + "/control-v0.1.16-newer/manifest.json"
+		return []ghRelease{b, a}
+	}, nil)
+	mgr := NewManager(Config{Repo: "test/repo", APIBase: srv.URL, HTTPClient: srv.Client()})
+	rel, err := mgr.FetchRelease(context.Background(), "control", "")
+	if err != nil || rel == nil {
+		t.Fatalf("FetchRelease: rel=%+v err=%v", rel, err)
+	}
+	if rel.Commit != "c-control-v0.1.16-newer" {
+		t.Fatalf("expected tie to pick newer PublishedAt, got commit %s", rel.Commit)
+	}
+}
+
+func TestFetchReleaseExplicitTargetVersion(t *testing.T) {
+	srv := newReleaseListServer(t, func(base string) []ghRelease {
+		mk := func(tag string) ghRelease { return releaseWithManifest(tag, "control", base) }
+		return []ghRelease{mk("control-v0.1.9"), mk("macos-v0.1.10"), mk("control-v0.1.16"), mk("control-v0.1.10")}
+	}, nil)
+	mgr := NewManager(Config{Repo: "test/repo", APIBase: srv.URL, HTTPClient: srv.Client()})
+
+	rel, err := mgr.FetchRelease(context.Background(), "control", "0.1.10")
+	if err != nil || rel == nil {
+		t.Fatalf("FetchRelease: rel=%+v err=%v", rel, err)
+	}
+	if rel.TagName != "control-v0.1.10" {
+		t.Fatalf("expected control-v0.1.10, got %s", rel.TagName)
+	}
+
+	rel, err = mgr.FetchRelease(context.Background(), "control", "control-v0.1.9")
+	if err != nil || rel == nil || rel.TagName != "control-v0.1.9" {
+		t.Fatalf("expected control-v0.1.9, got %+v err=%v", rel, err)
+	}
+
+	rel, err = mgr.FetchRelease(context.Background(), "control", "0.1.99")
+	if err != nil {
+		t.Fatalf("FetchRelease: %v", err)
+	}
+	if rel != nil {
+		t.Fatalf("expected nil for missing target, got %+v", rel)
+	}
+}
+
+func TestCheckWorkerLatestPicksHighestVersion(t *testing.T) {
+	srv := newReleaseListServer(t, func(base string) []ghRelease {
+		mk := func(tag, comp string) ghRelease { return releaseWithManifest(tag, comp, base) }
+		return []ghRelease{mk("worker-v0.1.9", "worker"), mk("macos-v0.1.16", "macos"), mk("worker-v0.1.16", "worker")}
+	}, nil)
+	mgr := NewManager(Config{Repo: "test/repo", APIBase: srv.URL, HTTPClient: srv.Client()})
+	v, c, err := mgr.CheckWorkerLatest(context.Background(), true)
+	if err != nil {
+		t.Fatalf("CheckWorkerLatest: %v", err)
+	}
+	if v != "0.1.16" || c != "c-worker-v0.1.16" {
+		t.Fatalf("expected worker 0.1.16, got version=%s commit=%s", v, c)
 	}
 }
