@@ -595,6 +595,8 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
     var oauthPlanUsageEnabled: Bool = false
     var oauthExpiresAtUnixMs: Int64 = 0
     var oauthReauthRequired: Bool = false
+    var compactionModel: String = ""
+    var compactionReasoningEffort: String?
 
     var isCredentialReady: Bool {
         kind == .chatGPT ? (oauthConnected && oauthPlanUsageEnabled) : hasApiKey
@@ -614,6 +616,7 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
         case id, name, kind, baseUrl, model, hasApiKey, maskedApiKey, maxTokens, stream, isDefault
         case temperature, useMaxCompletionTokens, extraHeaders, reasoningEffort
         case oauthConnected, oauthEmail, oauthPlanUsageEnabled, oauthExpiresAtUnixMs, oauthReauthRequired
+        case compactionModel, compactionReasoningEffort
     }
     init(
         id: String = "",
@@ -658,6 +661,8 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
             oauthExpiresAtUnixMs = (try? c.decodeIfPresent(Int64.self, forKey: .oauthExpiresAtUnixMs)) ?? 0
         }
         oauthReauthRequired = (try? c.decodeIfPresent(Bool.self, forKey: .oauthReauthRequired)) ?? false
+        compactionModel = (try? c.decodeIfPresent(String.self, forKey: .compactionModel)) ?? ""
+        compactionReasoningEffort = try? c.decodeIfPresent(String.self, forKey: .compactionReasoningEffort)
     }
 }
 

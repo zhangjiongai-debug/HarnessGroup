@@ -13,6 +13,7 @@ struct ModelSettingsView: View {
     @State private var saved = false
     @State private var options: [CatalogModel] = []
     @State private var showingModels = false
+    @State private var showingCompactionModels = false
     @State private var fetchError: String?
     @State private var fetchTask: Task<Void, Never>?
     @State private var fetched = false
@@ -25,27 +26,22 @@ struct ModelSettingsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                sidebar.frame(width: 220)
-                Divider()
-                VStack(spacing: 0) {
-                    HStack {
-                        Text(profile.id.isEmpty ? "新建模型" : "模型配置").font(.headline)
-                        Spacer()
-                        Label(store.currentEndpoint.baseURL, systemImage: "server.rack")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    }.padding(.horizontal, 20).padding(.vertical, 12)
-                    editor
-                    Divider()
-                    controls
-                }
-            }
-            .disabled(saving || store.isConnecting || store.updatingReasoning)
+        HStack(spacing: 0) {
+            sidebar.frame(width: 220)
             Divider()
-            compactionSettingsBar
-                .disabled(store.isConnecting)
+            VStack(spacing: 0) {
+                HStack {
+                    Text(profile.id.isEmpty ? "新建模型" : "模型配置").font(.headline)
+                    Spacer()
+                    Label(store.currentEndpoint.baseURL, systemImage: "server.rack")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }.padding(.horizontal, 20).padding(.vertical, 12)
+                editor
+                Divider()
+                controls
+            }
         }
+        .disabled(saving || store.isConnecting || store.updatingReasoning)
         .onChange(of: current?.reasoningEffort) { _, _ in
             guard let current, original?.id == current.id else { return }
             if profile.reasoningEffort == original?.reasoningEffort {
@@ -114,16 +110,8 @@ struct ModelSettingsView: View {
                                     Text(item.model).font(.caption).foregroundStyle(.secondary)
                                 }.lineLimit(1)
                                 Spacer()
-                                HStack(spacing: 6) {
-                                    if item.id == store.compactionSettings.modelProfileId {
-                                        Image(systemName: "rectangle.compress.vertical")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                            .help("用于压缩上下文")
-                                    }
-                                    if item.id == store.selectedModelProfileID {
-                                        Image(systemName: "checkmark").foregroundStyle(.tint).help("当前用于处理任务")
-                                    }
+                                if item.id == store.selectedModelProfileID {
+                                    Image(systemName: "checkmark").foregroundStyle(.tint).help("当前用于对话")
                                 }
                             }.padding(.vertical, 9)
                         }
@@ -161,8 +149,8 @@ struct ModelSettingsView: View {
                 .buttonStyle(.borderless).disabled(current == nil).help("删除模型")
                 Spacer()
                 if current != nil && store.selectedModelProfileID != profile.id {
-                    Button("设为任务模型") { store.selectedModelProfileID = profile.id }
-                        .disabled(changed).controlSize(.small).help("将此模型用于处理任务")
+                    Button("使用此模型") { store.selectedModelProfileID = profile.id }
+                        .disabled(changed).controlSize(.small)
                 }
             }.padding(10)
         }
@@ -188,6 +176,20 @@ struct ModelSettingsView: View {
                     )
                 }
                 modelListField
+                if profile.kind.usesResponsesAPI {
+                    Picker("任务思考级别", selection: $profile.reasoningLevel) {
+                        ForEach(ReasoningLevel.allCases) { level in Text(level.title).tag(level) }
+                    }
+                }
+                compactionModelField
+                if profile.kind.usesResponsesAPI {
+                    Picker("压缩思考级别", selection: $profile.compactionReasoningLevel) {
+                        Text("跟随任务模型").tag(Optional<ReasoningLevel>.none)
+                        Divider()
+                        ForEach(ReasoningLevel.allCases) { level in Text(level.title).tag(Optional(level)) }
+                    }
+                    .help(profile.compactionReasoningLevel?.menuDetail ?? "使用与任务模型相同的思考级别")
+                }
             } footer: {
                 if let fetchError {
                     Text(fetchError).foregroundStyle(.orange).textSelection(.enabled)
@@ -220,11 +222,6 @@ struct ModelSettingsView: View {
                 if profile.kind == .openAICompatible {
                     Toggle("使用 max_completion_tokens", isOn: $profile.useMaxCompletionTokens)
                 }
-                if profile.kind.usesResponsesAPI {
-                    Picker("推理强度", selection: $profile.reasoningLevel) {
-                        ForEach(ReasoningLevel.allCases) { level in Text(level.title).tag(level) }
-                    }
-                }
             }
         }.formStyle(.grouped)
     }
@@ -236,14 +233,14 @@ struct ModelSettingsView: View {
 
     private var modelListField: some View {
         HStack(spacing: 8) {
-            TextField("模型 ID", text: $profile.model, prompt: Text("输入或选择模型")).font(.callout.monospaced())
+            TextField("任务模型", text: $profile.model, prompt: Text("输入或选择模型")).font(.callout.monospaced())
             Button {
                 showingModels = true
             } label: {
                 Image(systemName: "chevron.up.chevron.down")
             }
             .disabled(options.isEmpty)
-            .help("从列表选择模型")
+            .help("从列表选择任务模型")
             .popover(isPresented: $showingModels, arrowEdge: .bottom) {
                 ModelOptionsView(options: options, selected: $profile.model)
             }
@@ -258,11 +255,38 @@ struct ModelSettingsView: View {
         }
     }
 
+    private var compactionModelField: some View {
+        HStack(spacing: 8) {
+            TextField("压缩模型", text: $profile.compactionModel, prompt: Text("留空跟随任务模型")).font(.callout.monospaced())
+            if !profile.compactionModel.isEmpty {
+                Button {
+                    profile.compactionModel = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("清除，改为跟随任务模型")
+            }
+            Button {
+                showingCompactionModels = true
+            } label: {
+                Image(systemName: "chevron.up.chevron.down")
+            }
+            .disabled(options.isEmpty)
+            .help("从同一供应商的模型列表选择压缩模型")
+            .popover(isPresented: $showingCompactionModels, arrowEdge: .bottom) {
+                ModelOptionsView(options: options, selected: $profile.compactionModel, allowClear: true)
+            }
+        }
+    }
+
     private func resetCatalog() {
         fetchTask?.cancel()
         fetchTask = nil
         fetchError = nil
         showingModels = false
+        showingCompactionModels = false
         fetched = false
         options = apiKey.trimmed.isEmpty ? ModelCatalog.cached(endpointID: endpointID, profile: profile) : []
     }
@@ -337,70 +361,6 @@ struct ModelSettingsView: View {
         }
     }
 
-    private var compactionSettingsBar: some View {
-        let taskProfile = store.modelProfiles.first { $0.id == store.selectedModelProfileID }
-        let effective = store.effectiveCompactionProfile
-        let supportsReasoning = effective?.kind.usesResponsesAPI == true
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 14) {
-                Label("上下文压缩", systemImage: "rectangle.compress.vertical")
-                    .font(.subheadline.weight(.semibold))
-                    .fixedSize()
-                Picker(
-                    "压缩模型",
-                    selection: Binding(
-                        get: { store.compactionSettings.modelProfileId },
-                        set: { store.setCompactionModelProfileID($0) }
-                    )
-                ) {
-                    Text(taskProfile.map { "跟随任务模型（\(compactionOptionTitle($0))）" } ?? "跟随任务模型").tag("")
-                    if !store.modelProfiles.isEmpty {
-                        Divider()
-                        ForEach(store.modelProfiles) { item in
-                            Text(compactionOptionTitle(item)).tag(item.id)
-                        }
-                    }
-                }
-                .disabled(store.modelProfiles.isEmpty)
-                .frame(maxWidth: 340)
-                if supportsReasoning {
-                    Picker(
-                        "思考级别",
-                        selection: Binding(
-                            get: { store.compactionSettings.reasoningLevel },
-                            set: { store.setCompactionReasoningLevel($0) }
-                        )
-                    ) {
-                        Text("跟随所选模型").tag(Optional<ReasoningLevel>.none)
-                        Divider()
-                        ForEach(ReasoningLevel.allCases) { level in
-                            Text(level.title).tag(Optional(level))
-                        }
-                    }
-                    .fixedSize()
-                    .help(store.compactionSettings.reasoningLevel?.menuDetail ?? "使用所选压缩模型自身配置的思考级别")
-                }
-                Spacer(minLength: 0)
-            }
-            Text(
-                supportsReasoning
-                    ? "与处理任务的模型和思考级别分开，仅用于「压缩上下文」，修改后立即生效。"
-                    : "与处理任务的模型分开，仅用于「压缩上下文」，修改后立即生效。当前所选压缩模型不支持思考级别。"
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .background(.bar)
-    }
-
-    private func compactionOptionTitle(_ item: ModelProfileDTO) -> String {
-        let model = item.model.trimmed
-        if model.isEmpty || model == item.name { return item.name }
-        return "\(item.name)（\(model)）"
-    }
-
     private var controls: some View {
         HStack {
             if saving {
@@ -418,6 +378,7 @@ struct ModelSettingsView: View {
                 profile.name = profile.name.trimmed
                 profile.baseUrl = profile.baseUrl.trimmed
                 profile.model = profile.model.trimmed
+                profile.compactionModel = profile.compactionModel.trimmed
                 Task {
                     defer { saving = false }
                     do {
@@ -490,6 +451,7 @@ extension String {
 private struct ModelOptionsView: View {
     let options: [CatalogModel]
     @Binding var selected: String
+    var allowClear: Bool = false
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
 
@@ -500,6 +462,19 @@ private struct ModelOptionsView: View {
             TextField("搜索 \(options.count) 个模型", text: $query).textFieldStyle(.roundedBorder)
             ScrollView {
                 LazyVStack(spacing: 2) {
+                    if allowClear && query.trimmed.isEmpty {
+                        Button {
+                            selected = ""
+                            dismiss()
+                        } label: {
+                            HStack {
+                                Text("跟随任务模型（留空）").foregroundStyle(.secondary)
+                                Spacer()
+                                if selected.trimmed.isEmpty { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                            }
+                        }.buttonStyle(HoverRow(selected: selected.trimmed.isEmpty))
+                        Divider().padding(.vertical, 2)
+                    }
                     if matches.isEmpty { Text("没有匹配的模型").foregroundStyle(.secondary).padding() }
                     ForEach(matches) { item in
                         Button {

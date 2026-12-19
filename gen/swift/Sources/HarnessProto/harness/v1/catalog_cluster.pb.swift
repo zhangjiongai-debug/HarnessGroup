@@ -591,6 +591,25 @@ public nonisolated struct HV1ModelProfile: @unchecked Sendable {
     set {_uniqueStorage()._oauthReauthRequired = newValue}
   }
 
+  /// Optional model ID from the same provider used for context compaction.
+  /// Empty means follow `model`.
+  public var compactionModel: String {
+    get {_storage._compactionModel}
+    set {_uniqueStorage()._compactionModel = newValue}
+  }
+
+  /// Optional reasoning effort for context compaction (when kind uses Responses API).
+  /// Unset means follow `reasoning_effort`.
+  /// Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+  public var compactionReasoningEffort: HV1ReasoningEffort {
+    get {_storage._compactionReasoningEffort ?? .unspecified}
+    set {_uniqueStorage()._compactionReasoningEffort = newValue}
+  }
+  /// Returns true if `compactionReasoningEffort` has been explicitly set.
+  public var hasCompactionReasoningEffort: Bool {_storage._compactionReasoningEffort != nil}
+  /// Clears the value of `compactionReasoningEffort`. Subsequent reads from it will return its default value.
+  public mutating func clearCompactionReasoningEffort() {_uniqueStorage()._compactionReasoningEffort = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2986,7 +3005,7 @@ nonisolated extension HV1DeleteSessionResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ModelProfile"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{1}model\0\u{3}has_api_key\0\u{3}masked_api_key\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}is_default\0\u{3}oauth_connected\0\u{3}oauth_email\0\u{3}oauth_plan_usage_enabled\0\u{3}oauth_expires_at_unix_ms\0\u{3}oauth_reauth_required\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{1}model\0\u{3}has_api_key\0\u{3}masked_api_key\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}is_default\0\u{3}oauth_connected\0\u{3}oauth_email\0\u{3}oauth_plan_usage_enabled\0\u{3}oauth_expires_at_unix_ms\0\u{3}oauth_reauth_required\0\u{3}compaction_model\0\u{3}compaction_reasoning_effort\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -3008,6 +3027,8 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
     var _oauthPlanUsageEnabled: Bool = false
     var _oauthExpiresAtUnixMs: Int64 = 0
     var _oauthReauthRequired: Bool = false
+    var _compactionModel: String = String()
+    var _compactionReasoningEffort: HV1ReasoningEffort? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3037,6 +3058,8 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
       _oauthPlanUsageEnabled = source._oauthPlanUsageEnabled
       _oauthExpiresAtUnixMs = source._oauthExpiresAtUnixMs
       _oauthReauthRequired = source._oauthReauthRequired
+      _compactionModel = source._compactionModel
+      _compactionReasoningEffort = source._compactionReasoningEffort
     }
   }
 
@@ -3074,6 +3097,8 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
         case 17: try { try decoder.decodeSingularBoolField(value: &_storage._oauthPlanUsageEnabled) }()
         case 18: try { try decoder.decodeSingularInt64Field(value: &_storage._oauthExpiresAtUnixMs) }()
         case 19: try { try decoder.decodeSingularBoolField(value: &_storage._oauthReauthRequired) }()
+        case 20: try { try decoder.decodeSingularStringField(value: &_storage._compactionModel) }()
+        case 21: try { try decoder.decodeSingularEnumField(value: &_storage._compactionReasoningEffort) }()
         default: break
         }
       }
@@ -3143,6 +3168,12 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
       if _storage._oauthReauthRequired != false {
         try visitor.visitSingularBoolField(value: _storage._oauthReauthRequired, fieldNumber: 19)
       }
+      if !_storage._compactionModel.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._compactionModel, fieldNumber: 20)
+      }
+      try { if let v = _storage._compactionReasoningEffort {
+        try visitor.visitSingularEnumField(value: v, fieldNumber: 21)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3171,6 +3202,8 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
         if _storage._oauthPlanUsageEnabled != rhs_storage._oauthPlanUsageEnabled {return false}
         if _storage._oauthExpiresAtUnixMs != rhs_storage._oauthExpiresAtUnixMs {return false}
         if _storage._oauthReauthRequired != rhs_storage._oauthReauthRequired {return false}
+        if _storage._compactionModel != rhs_storage._compactionModel {return false}
+        if _storage._compactionReasoningEffort != rhs_storage._compactionReasoningEffort {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -159,6 +159,13 @@ message ModelProfile {
   bool oauth_plan_usage_enabled = 17;
   int64 oauth_expires_at_unix_ms = 18;
   bool oauth_reauth_required = 19;
+  // Optional model ID from the same provider used for context compaction.
+  // Empty means follow `model`.
+  string compaction_model = 20;
+  // Optional reasoning effort for context compaction (when kind uses Responses API).
+  // Unset means follow `reasoning_effort`.
+  // Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+  optional ReasoningEffort compaction_reasoning_effort = 21;
 }
 
 message UpsertModelProfileRequest {

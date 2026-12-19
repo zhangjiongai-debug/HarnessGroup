@@ -428,6 +428,82 @@ public object ModelProfileKt {
     public fun clearOauthReauthRequired() {
       _builder.clearOauthReauthRequired()
     }
+
+    /**
+     * ```
+     * Optional model ID from the same provider used for context compaction.
+     * Empty means follow `model`.
+     * ```
+     *
+     * `string compaction_model = 20 [json_name = "compactionModel"];`
+     */
+    public var compactionModel: kotlin.String
+      @kotlin.jvm.JvmName("getCompactionModel")
+        get() = _builder.compactionModel
+      @kotlin.jvm.JvmName("setCompactionModel")
+        set(value) {
+        _builder.compactionModel = value
+      }
+    /**
+     * ```
+     * Optional model ID from the same provider used for context compaction.
+     * Empty means follow `model`.
+     * ```
+     *
+     * `string compaction_model = 20 [json_name = "compactionModel"];`
+     */
+    public fun clearCompactionModel() {
+      _builder.clearCompactionModel()
+    }
+
+    /**
+     * ```
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];`
+     */
+    public var compactionReasoningEffort: com.harnessgroup.v1.ReasoningEffort
+      @kotlin.jvm.JvmName("getCompactionReasoningEffort")
+        get() = _builder.compactionReasoningEffort
+      @kotlin.jvm.JvmName("setCompactionReasoningEffort")
+        set(value) {
+        _builder.compactionReasoningEffort = value
+      }
+    public var compactionReasoningEffortValue: kotlin.Int
+      @kotlin.jvm.JvmName("getCompactionReasoningEffortValue")
+        get() = _builder.compactionReasoningEffortValue
+      @kotlin.jvm.JvmName("setCompactionReasoningEffortValue")
+        set(value) {
+        _builder.compactionReasoningEffortValue = value
+      }
+    /**
+     * ```
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];`
+     */
+    public fun clearCompactionReasoningEffort() {
+      _builder.clearCompactionReasoningEffort()
+    }
+    /**
+     * ```
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];`
+     * @return Whether the compactionReasoningEffort field is set.
+     */
+    public fun hasCompactionReasoningEffort(): kotlin.Boolean {
+      return _builder.hasCompactionReasoningEffort()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

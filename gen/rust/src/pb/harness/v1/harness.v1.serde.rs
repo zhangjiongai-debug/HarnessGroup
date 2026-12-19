@@ -11158,6 +11158,12 @@ impl serde::Serialize for ModelProfile {
         if self.oauth_reauth_required {
             len += 1;
         }
+        if !self.compaction_model.is_empty() {
+            len += 1;
+        }
+        if self.compaction_reasoning_effort.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ModelProfile", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -11222,6 +11228,14 @@ impl serde::Serialize for ModelProfile {
         if self.oauth_reauth_required {
             struct_ser.serialize_field("oauthReauthRequired", &self.oauth_reauth_required)?;
         }
+        if !self.compaction_model.is_empty() {
+            struct_ser.serialize_field("compactionModel", &self.compaction_model)?;
+        }
+        if let Some(v) = self.compaction_reasoning_effort.as_ref() {
+            let v = ReasoningEffort::try_from(*v)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", *v)))?;
+            struct_ser.serialize_field("compactionReasoningEffort", &v)?;
+        }
         struct_ser.end()
     }
 }
@@ -11264,6 +11278,10 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
             "oauthExpiresAtUnixMs",
             "oauth_reauth_required",
             "oauthReauthRequired",
+            "compaction_model",
+            "compactionModel",
+            "compaction_reasoning_effort",
+            "compactionReasoningEffort",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -11287,6 +11305,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
             OauthPlanUsageEnabled,
             OauthExpiresAtUnixMs,
             OauthReauthRequired,
+            CompactionModel,
+            CompactionReasoningEffort,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -11327,6 +11347,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                             "oauthPlanUsageEnabled" | "oauth_plan_usage_enabled" => Ok(GeneratedField::OauthPlanUsageEnabled),
                             "oauthExpiresAtUnixMs" | "oauth_expires_at_unix_ms" => Ok(GeneratedField::OauthExpiresAtUnixMs),
                             "oauthReauthRequired" | "oauth_reauth_required" => Ok(GeneratedField::OauthReauthRequired),
+                            "compactionModel" | "compaction_model" => Ok(GeneratedField::CompactionModel),
+                            "compactionReasoningEffort" | "compaction_reasoning_effort" => Ok(GeneratedField::CompactionReasoningEffort),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -11365,6 +11387,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                 let mut oauth_plan_usage_enabled__ = None;
                 let mut oauth_expires_at_unix_ms__ = None;
                 let mut oauth_reauth_required__ = None;
+                let mut compaction_model__ = None;
+                let mut compaction_reasoning_effort__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -11489,6 +11513,18 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                             }
                             oauth_reauth_required__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::CompactionModel => {
+                            if compaction_model__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("compactionModel"));
+                            }
+                            compaction_model__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CompactionReasoningEffort => {
+                            if compaction_reasoning_effort__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("compactionReasoningEffort"));
+                            }
+                            compaction_reasoning_effort__ = map_.next_value::<::std::option::Option<ReasoningEffort>>()?.map(|x| x as i32);
+                        }
                     }
                 }
                 Ok(ModelProfile {
@@ -11511,6 +11547,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                     oauth_plan_usage_enabled: oauth_plan_usage_enabled__.unwrap_or_default(),
                     oauth_expires_at_unix_ms: oauth_expires_at_unix_ms__.unwrap_or_default(),
                     oauth_reauth_required: oauth_reauth_required__.unwrap_or_default(),
+                    compaction_model: compaction_model__.unwrap_or_default(),
+                    compaction_reasoning_effort: compaction_reasoning_effort__,
                 })
             }
         }

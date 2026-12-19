@@ -490,7 +490,7 @@ func (s *ExecutionService) resolveModelRouting(
 	if mainID == "" && proj != nil && proj.Project != nil {
 		mainID = strings.TrimSpace(proj.Project.DefaultModelProfileId)
 	}
-	mainEp, err := s.loadDecryptedModelEndpoint(ctx, mainID, true)
+	mainProfile, mainEp, err := s.loadDecryptedModelProfileAndEndpoint(ctx, mainID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -503,6 +503,18 @@ func (s *ExecutionService) resolveModelRouting(
 	if req.LightweightModelProfileId != "" {
 		if ep, e := s.loadDecryptedModelEndpoint(ctx, req.LightweightModelProfileId, false); e == nil {
 			routing.Lightweight = ep
+		}
+	} else if mainProfile != nil {
+		compactionModel := strings.TrimSpace(mainProfile.CompactionModel)
+		if compactionModel != "" || mainProfile.CompactionReasoningEffort != nil {
+			lw := proto.Clone(mainEp).(*v1.ModelEndpoint)
+			if compactionModel != "" {
+				lw.Model = compactionModel
+			}
+			if mainProfile.CompactionReasoningEffort != nil {
+				lw.ReasoningEffort = *mainProfile.CompactionReasoningEffort
+			}
+			routing.Lightweight = lw
 		}
 	}
 	if req.LightweightReasoningEffort != nil {
@@ -517,6 +529,11 @@ func (s *ExecutionService) resolveModelRouting(
 }
 
 func (s *ExecutionService) loadDecryptedModelEndpoint(ctx context.Context, profileID string, fallbackDefault bool) (*v1.ModelEndpoint, error) {
+	_, ep, err := s.loadDecryptedModelProfileAndEndpoint(ctx, profileID, fallbackDefault)
+	return ep, err
+}
+
+func (s *ExecutionService) loadDecryptedModelProfileAndEndpoint(ctx context.Context, profileID string, fallbackDefault bool) (*v1.ModelProfile, *v1.ModelEndpoint, error) {
 	var (
 		stored *store.StoredModelProfile
 		err    error
@@ -528,7 +545,7 @@ func (s *ExecutionService) loadDecryptedModelEndpoint(ctx context.Context, profi
 		stored, err = s.store.GetDefaultModelProfile(ctx)
 	}
 	if err != nil {
-		return nil, errors.New("no model profile configured")
+		return nil, nil, errors.New("no model profile configured")
 	}
 	p := stored.Profile
 	baseURL := p.BaseUrl
@@ -539,7 +556,7 @@ func (s *ExecutionService) loadDecryptedModelEndpoint(ctx context.Context, profi
 		// The token is injected into TaskDispatchBundle strictly in memory for the worker.
 		apiKey, err = s.oauth.AccessToken(ctx, p.Id, false)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if strings.TrimSpace(baseURL) == "" {
 			baseURL = chatGPTAPIBase
@@ -548,10 +565,10 @@ func (s *ExecutionService) loadDecryptedModelEndpoint(ctx context.Context, profi
 	} else {
 		apiKey, err = s.vault.Decrypt(stored.EncryptedApiKey)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return &v1.ModelEndpoint{
+	return p, &v1.ModelEndpoint{
 		ProfileId:              p.Id,
 		Name:                   p.Name,
 		Kind:                   p.Kind,

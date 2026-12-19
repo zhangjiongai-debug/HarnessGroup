@@ -206,4 +206,60 @@ java.lang.String defaultValue);
    * @return The oauthReauthRequired.
    */
   boolean getOauthReauthRequired();
+
+  /**
+   * <pre>
+   * Optional model ID from the same provider used for context compaction.
+   * Empty means follow `model`.
+   * </pre>
+   *
+   * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+   * @return The compactionModel.
+   */
+  java.lang.String getCompactionModel();
+  /**
+   * <pre>
+   * Optional model ID from the same provider used for context compaction.
+   * Empty means follow `model`.
+   * </pre>
+   *
+   * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+   * @return The bytes for compactionModel.
+   */
+  com.google.protobuf.ByteString
+      getCompactionModelBytes();
+
+  /**
+   * <pre>
+   * Optional reasoning effort for context compaction (when kind uses Responses API).
+   * Unset means follow `reasoning_effort`.
+   * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+   * @return Whether the compactionReasoningEffort field is set.
+   */
+  boolean hasCompactionReasoningEffort();
+  /**
+   * <pre>
+   * Optional reasoning effort for context compaction (when kind uses Responses API).
+   * Unset means follow `reasoning_effort`.
+   * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+   * @return The enum numeric value on the wire for compactionReasoningEffort.
+   */
+  int getCompactionReasoningEffortValue();
+  /**
+   * <pre>
+   * Optional reasoning effort for context compaction (when kind uses Responses API).
+   * Unset means follow `reasoning_effort`.
+   * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+   * @return The compactionReasoningEffort.
+   */
+  com.harnessgroup.v1.ReasoningEffort getCompactionReasoningEffort();
 }

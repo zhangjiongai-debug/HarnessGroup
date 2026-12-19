@@ -1423,6 +1423,15 @@ pub struct ModelProfile {
     pub oauth_expires_at_unix_ms: i64,
     #[prost(bool, tag="19")]
     pub oauth_reauth_required: bool,
+    /// Optional model ID from the same provider used for context compaction.
+    /// Empty means follow `model`.
+    #[prost(string, tag="20")]
+    pub compaction_model: ::prost::alloc::string::String,
+    /// Optional reasoning effort for context compaction (when kind uses Responses API).
+    /// Unset means follow `reasoning_effort`.
+    /// Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+    #[prost(enumeration="ReasoningEffort", optional, tag="21")]
+    pub compaction_reasoning_effort: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpsertModelProfileRequest {

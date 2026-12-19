@@ -40,6 +40,8 @@ private static final long serialVersionUID = 0L;
     maskedApiKey_ = "";
     reasoningEffort_ = 0;
     oauthEmail_ = "";
+    compactionModel_ = "";
+    compactionReasoningEffort_ = 0;
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -545,6 +547,98 @@ java.lang.String defaultValue) {
     return oauthReauthRequired_;
   }
 
+  public static final int COMPACTION_MODEL_FIELD_NUMBER = 20;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object compactionModel_ = "";
+  /**
+   * <pre>
+   * Optional model ID from the same provider used for context compaction.
+   * Empty means follow `model`.
+   * </pre>
+   *
+   * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+   * @return The compactionModel.
+   */
+  @java.lang.Override
+  public java.lang.String getCompactionModel() {
+    java.lang.Object ref = compactionModel_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      compactionModel_ = s;
+      return s;
+    }
+  }
+  /**
+   * <pre>
+   * Optional model ID from the same provider used for context compaction.
+   * Empty means follow `model`.
+   * </pre>
+   *
+   * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+   * @return The bytes for compactionModel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getCompactionModelBytes() {
+    java.lang.Object ref = compactionModel_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      compactionModel_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int COMPACTION_REASONING_EFFORT_FIELD_NUMBER = 21;
+  private int compactionReasoningEffort_ = 0;
+  /**
+   * <pre>
+   * Optional reasoning effort for context compaction (when kind uses Responses API).
+   * Unset means follow `reasoning_effort`.
+   * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+   * @return Whether the compactionReasoningEffort field is set.
+   */
+  @java.lang.Override public boolean hasCompactionReasoningEffort() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Optional reasoning effort for context compaction (when kind uses Responses API).
+   * Unset means follow `reasoning_effort`.
+   * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+   * @return The enum numeric value on the wire for compactionReasoningEffort.
+   */
+  @java.lang.Override public int getCompactionReasoningEffortValue() {
+    return compactionReasoningEffort_;
+  }
+  /**
+   * <pre>
+   * Optional reasoning effort for context compaction (when kind uses Responses API).
+   * Unset means follow `reasoning_effort`.
+   * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+   * @return The compactionReasoningEffort.
+   */
+  @java.lang.Override public com.harnessgroup.v1.ReasoningEffort getCompactionReasoningEffort() {
+    com.harnessgroup.v1.ReasoningEffort result = com.harnessgroup.v1.ReasoningEffort.forNumber(compactionReasoningEffort_);
+    return result == null ? com.harnessgroup.v1.ReasoningEffort.UNRECOGNIZED : result;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -620,6 +714,12 @@ java.lang.String defaultValue) {
     }
     if (oauthReauthRequired_ != false) {
       output.writeBool(19, oauthReauthRequired_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(compactionModel_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 20, compactionModel_);
+    }
+    if (((bitField0_ & 0x00000002) != 0)) {
+      output.writeEnum(21, compactionReasoningEffort_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -703,6 +803,13 @@ java.lang.String defaultValue) {
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(19, oauthReauthRequired_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(compactionModel_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(20, compactionModel_);
+    }
+    if (((bitField0_ & 0x00000002) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeEnumSize(21, compactionReasoningEffort_);
+    }
     return size;
   }
   @java.lang.Override
@@ -767,6 +874,12 @@ java.lang.String defaultValue) {
         != other.getOauthExpiresAtUnixMs()) return false;
     if (getOauthReauthRequired()
         != other.getOauthReauthRequired()) return false;
+    if (!getCompactionModel()
+        .equals(other.getCompactionModel())) return false;
+    if (hasCompactionReasoningEffort() != other.hasCompactionReasoningEffort()) return false;
+    if (hasCompactionReasoningEffort()) {
+      if (compactionReasoningEffort_ != other.compactionReasoningEffort_) return false;
+    }
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -829,6 +942,12 @@ java.lang.String defaultValue) {
     hash = (37 * hash) + OAUTH_REAUTH_REQUIRED_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getOauthReauthRequired());
+    hash = (37 * hash) + COMPACTION_MODEL_FIELD_NUMBER;
+    hash = (53 * hash) + getCompactionModel().hashCode();
+    if (hasCompactionReasoningEffort()) {
+      hash = (37 * hash) + COMPACTION_REASONING_EFFORT_FIELD_NUMBER;
+      hash = (53 * hash) + compactionReasoningEffort_;
+    }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1005,6 +1124,8 @@ java.lang.String defaultValue) {
       oauthPlanUsageEnabled_ = false;
       oauthExpiresAtUnixMs_ = 0L;
       oauthReauthRequired_ = false;
+      compactionModel_ = "";
+      compactionReasoningEffort_ = 0;
       return this;
     }
 
@@ -1044,76 +1165,84 @@ java.lang.String defaultValue) {
         to_bitField0_ |= 0x00000001;
       }
       if (((from_bitField0_ & 0x00000002) != 0)) {
+        result.compactionReasoningEffort_ = compactionReasoningEffort_;
+        to_bitField0_ |= 0x00000002;
+      }
+      if (((from_bitField0_ & 0x00000004) != 0)) {
         result.id_ = id_;
         ;
       }
-      if (((from_bitField0_ & 0x00000004) != 0)) {
+      if (((from_bitField0_ & 0x00000008) != 0)) {
         result.name_ = name_;
         ;
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000010) != 0)) {
         result.kind_ = kind_;
         ;
       }
-      if (((from_bitField0_ & 0x00000010) != 0)) {
+      if (((from_bitField0_ & 0x00000020) != 0)) {
         result.baseUrl_ = baseUrl_;
         ;
       }
-      if (((from_bitField0_ & 0x00000020) != 0)) {
+      if (((from_bitField0_ & 0x00000040) != 0)) {
         result.model_ = model_;
         ;
       }
-      if (((from_bitField0_ & 0x00000040) != 0)) {
+      if (((from_bitField0_ & 0x00000080) != 0)) {
         result.hasApiKey_ = hasApiKey_;
         
       }
-      if (((from_bitField0_ & 0x00000080) != 0)) {
+      if (((from_bitField0_ & 0x00000100) != 0)) {
         result.maskedApiKey_ = maskedApiKey_;
         ;
       }
-      if (((from_bitField0_ & 0x00000100) != 0)) {
+      if (((from_bitField0_ & 0x00000200) != 0)) {
         result.maxTokens_ = maxTokens_;
         
       }
-      if (((from_bitField0_ & 0x00000200) != 0)) {
+      if (((from_bitField0_ & 0x00000400) != 0)) {
         result.stream_ = stream_;
         
       }
-      if (((from_bitField0_ & 0x00000400) != 0)) {
+      if (((from_bitField0_ & 0x00000800) != 0)) {
         result.useMaxCompletionTokens_ = useMaxCompletionTokens_;
         
       }
-      if (((from_bitField0_ & 0x00000800) != 0)) {
+      if (((from_bitField0_ & 0x00001000) != 0)) {
         result.extraHeaders_ = internalGetExtraHeaders();
         result.extraHeaders_.makeImmutable();
       }
-      if (((from_bitField0_ & 0x00001000) != 0)) {
+      if (((from_bitField0_ & 0x00002000) != 0)) {
         result.reasoningEffort_ = reasoningEffort_;
         ;
       }
-      if (((from_bitField0_ & 0x00002000) != 0)) {
+      if (((from_bitField0_ & 0x00004000) != 0)) {
         result.isDefault_ = isDefault_;
         
       }
-      if (((from_bitField0_ & 0x00004000) != 0)) {
+      if (((from_bitField0_ & 0x00008000) != 0)) {
         result.oauthConnected_ = oauthConnected_;
         
       }
-      if (((from_bitField0_ & 0x00008000) != 0)) {
+      if (((from_bitField0_ & 0x00010000) != 0)) {
         result.oauthEmail_ = oauthEmail_;
         ;
       }
-      if (((from_bitField0_ & 0x00010000) != 0)) {
+      if (((from_bitField0_ & 0x00020000) != 0)) {
         result.oauthPlanUsageEnabled_ = oauthPlanUsageEnabled_;
         
       }
-      if (((from_bitField0_ & 0x00020000) != 0)) {
+      if (((from_bitField0_ & 0x00040000) != 0)) {
         result.oauthExpiresAtUnixMs_ = oauthExpiresAtUnixMs_;
         
       }
-      if (((from_bitField0_ & 0x00040000) != 0)) {
+      if (((from_bitField0_ & 0x00080000) != 0)) {
         result.oauthReauthRequired_ = oauthReauthRequired_;
         
+      }
+      if (((from_bitField0_ & 0x00100000) != 0)) {
+        result.compactionModel_ = compactionModel_;
+        ;
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1132,12 +1261,12 @@ java.lang.String defaultValue) {
       if (other == com.harnessgroup.v1.ModelProfile.getDefaultInstance()) return this;
       if (!other.getId().isEmpty()) {
         id_ = other.id_;
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       if (!other.getName().isEmpty()) {
         name_ = other.name_;
-        bitField0_ |= 0x00000004;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       if (other.kind_ != 0) {
@@ -1145,12 +1274,12 @@ java.lang.String defaultValue) {
       }
       if (!other.getBaseUrl().isEmpty()) {
         baseUrl_ = other.baseUrl_;
-        bitField0_ |= 0x00000010;
+        bitField0_ |= 0x00000020;
         onChanged();
       }
       if (!other.getModel().isEmpty()) {
         model_ = other.model_;
-        bitField0_ |= 0x00000020;
+        bitField0_ |= 0x00000040;
         onChanged();
       }
       if (other.getHasApiKey() != false) {
@@ -1158,7 +1287,7 @@ java.lang.String defaultValue) {
       }
       if (!other.getMaskedApiKey().isEmpty()) {
         maskedApiKey_ = other.maskedApiKey_;
-        bitField0_ |= 0x00000080;
+        bitField0_ |= 0x00000100;
         onChanged();
       }
       if (other.getMaxTokens() != 0) {
@@ -1176,7 +1305,7 @@ java.lang.String defaultValue) {
       if (other.getExtraHeadersCount() > 0) {
         internalGetMutableExtraHeaders().mergeFrom(
             other.internalGetExtraHeaders());
-        bitField0_ |= 0x00000800;
+        bitField0_ |= 0x00001000;
       }
       if (other.reasoningEffort_ != 0) {
         setReasoningEffortValue(other.getReasoningEffortValue());
@@ -1189,7 +1318,7 @@ java.lang.String defaultValue) {
       }
       if (!other.getOauthEmail().isEmpty()) {
         oauthEmail_ = other.oauthEmail_;
-        bitField0_ |= 0x00008000;
+        bitField0_ |= 0x00010000;
         onChanged();
       }
       if (other.getOauthPlanUsageEnabled() != false) {
@@ -1200,6 +1329,14 @@ java.lang.String defaultValue) {
       }
       if (other.getOauthReauthRequired() != false) {
         setOauthReauthRequired(other.getOauthReauthRequired());
+      }
+      if (!other.getCompactionModel().isEmpty()) {
+        compactionModel_ = other.compactionModel_;
+        bitField0_ |= 0x00100000;
+        onChanged();
+      }
+      if (other.hasCompactionReasoningEffort()) {
+        setCompactionReasoningEffortValue(other.getCompactionReasoningEffortValue());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1227,42 +1364,42 @@ java.lang.String defaultValue) {
               break;
             case 10: {
               id_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000002;
+              bitField0_ |= 0x00000004;
               break;
             } // case 10
             case 18: {
               name_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000004;
+              bitField0_ |= 0x00000008;
               break;
             } // case 18
             case 24: {
               kind_ = input.readEnum();
-              bitField0_ |= 0x00000008;
+              bitField0_ |= 0x00000010;
               break;
             } // case 24
             case 34: {
               baseUrl_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000010;
+              bitField0_ |= 0x00000020;
               break;
             } // case 34
             case 42: {
               model_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000020;
+              bitField0_ |= 0x00000040;
               break;
             } // case 42
             case 48: {
               hasApiKey_ = input.readBool();
-              bitField0_ |= 0x00000040;
+              bitField0_ |= 0x00000080;
               break;
             } // case 48
             case 58: {
               maskedApiKey_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000080;
+              bitField0_ |= 0x00000100;
               break;
             } // case 58
             case 64: {
               maxTokens_ = input.readInt32();
-              bitField0_ |= 0x00000100;
+              bitField0_ |= 0x00000200;
               break;
             } // case 64
             case 73: {
@@ -1272,12 +1409,12 @@ java.lang.String defaultValue) {
             } // case 73
             case 80: {
               stream_ = input.readBool();
-              bitField0_ |= 0x00000200;
+              bitField0_ |= 0x00000400;
               break;
             } // case 80
             case 88: {
               useMaxCompletionTokens_ = input.readBool();
-              bitField0_ |= 0x00000400;
+              bitField0_ |= 0x00000800;
               break;
             } // case 88
             case 98: {
@@ -1286,44 +1423,54 @@ java.lang.String defaultValue) {
                   ExtraHeadersDefaultEntryHolder.defaultEntry.getParserForType(), extensionRegistry);
               internalGetMutableExtraHeaders().getMutableMap().put(
                   extraHeaders__.getKey(), extraHeaders__.getValue());
-              bitField0_ |= 0x00000800;
+              bitField0_ |= 0x00001000;
               break;
             } // case 98
             case 104: {
               reasoningEffort_ = input.readEnum();
-              bitField0_ |= 0x00001000;
+              bitField0_ |= 0x00002000;
               break;
             } // case 104
             case 112: {
               isDefault_ = input.readBool();
-              bitField0_ |= 0x00002000;
+              bitField0_ |= 0x00004000;
               break;
             } // case 112
             case 120: {
               oauthConnected_ = input.readBool();
-              bitField0_ |= 0x00004000;
+              bitField0_ |= 0x00008000;
               break;
             } // case 120
             case 130: {
               oauthEmail_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00008000;
+              bitField0_ |= 0x00010000;
               break;
             } // case 130
             case 136: {
               oauthPlanUsageEnabled_ = input.readBool();
-              bitField0_ |= 0x00010000;
+              bitField0_ |= 0x00020000;
               break;
             } // case 136
             case 144: {
               oauthExpiresAtUnixMs_ = input.readInt64();
-              bitField0_ |= 0x00020000;
+              bitField0_ |= 0x00040000;
               break;
             } // case 144
             case 152: {
               oauthReauthRequired_ = input.readBool();
-              bitField0_ |= 0x00040000;
+              bitField0_ |= 0x00080000;
               break;
             } // case 152
+            case 162: {
+              compactionModel_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00100000;
+              break;
+            } // case 162
+            case 168: {
+              compactionReasoningEffort_ = input.readEnum();
+              bitField0_ |= 0x00000002;
+              break;
+            } // case 168
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1384,7 +1531,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       id_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -1394,7 +1541,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearId() {
       id_ = getDefaultInstance().getId();
-      bitField0_ = (bitField0_ & ~0x00000002);
+      bitField0_ = (bitField0_ & ~0x00000004);
       onChanged();
       return this;
     }
@@ -1408,7 +1555,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       id_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -1456,7 +1603,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       name_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -1466,7 +1613,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearName() {
       name_ = getDefaultInstance().getName();
-      bitField0_ = (bitField0_ & ~0x00000004);
+      bitField0_ = (bitField0_ & ~0x00000008);
       onChanged();
       return this;
     }
@@ -1480,7 +1627,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       name_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -1500,7 +1647,7 @@ java.lang.String defaultValue) {
      */
     public Builder setKindValue(int value) {
       kind_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1521,7 +1668,7 @@ java.lang.String defaultValue) {
      */
     public Builder setKind(com.harnessgroup.v1.ProviderKind value) {
       java.util.Objects.requireNonNull(value);
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       kind_ = value.getNumber();
       onChanged();
       return this;
@@ -1531,7 +1678,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearKind() {
-      bitField0_ = (bitField0_ & ~0x00000008);
+      bitField0_ = (bitField0_ & ~0x00000010);
       kind_ = 0;
       onChanged();
       return this;
@@ -1580,7 +1727,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       baseUrl_ = value;
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return this;
     }
@@ -1590,7 +1737,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearBaseUrl() {
       baseUrl_ = getDefaultInstance().getBaseUrl();
-      bitField0_ = (bitField0_ & ~0x00000010);
+      bitField0_ = (bitField0_ & ~0x00000020);
       onChanged();
       return this;
     }
@@ -1604,7 +1751,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       baseUrl_ = value;
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return this;
     }
@@ -1652,7 +1799,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       model_ = value;
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1662,7 +1809,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearModel() {
       model_ = getDefaultInstance().getModel();
-      bitField0_ = (bitField0_ & ~0x00000020);
+      bitField0_ = (bitField0_ & ~0x00000040);
       onChanged();
       return this;
     }
@@ -1676,7 +1823,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       model_ = value;
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1698,7 +1845,7 @@ java.lang.String defaultValue) {
     public Builder setHasApiKey(boolean value) {
 
       hasApiKey_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1707,7 +1854,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearHasApiKey() {
-      bitField0_ = (bitField0_ & ~0x00000040);
+      bitField0_ = (bitField0_ & ~0x00000080);
       hasApiKey_ = false;
       onChanged();
       return this;
@@ -1756,7 +1903,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       maskedApiKey_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1766,7 +1913,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearMaskedApiKey() {
       maskedApiKey_ = getDefaultInstance().getMaskedApiKey();
-      bitField0_ = (bitField0_ & ~0x00000080);
+      bitField0_ = (bitField0_ & ~0x00000100);
       onChanged();
       return this;
     }
@@ -1780,7 +1927,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       maskedApiKey_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1802,7 +1949,7 @@ java.lang.String defaultValue) {
     public Builder setMaxTokens(int value) {
 
       maxTokens_ = value;
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1811,7 +1958,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearMaxTokens() {
-      bitField0_ = (bitField0_ & ~0x00000100);
+      bitField0_ = (bitField0_ & ~0x00000200);
       maxTokens_ = 0;
       onChanged();
       return this;
@@ -1874,7 +2021,7 @@ java.lang.String defaultValue) {
     public Builder setStream(boolean value) {
 
       stream_ = value;
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -1883,7 +2030,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearStream() {
-      bitField0_ = (bitField0_ & ~0x00000200);
+      bitField0_ = (bitField0_ & ~0x00000400);
       stream_ = false;
       onChanged();
       return this;
@@ -1906,7 +2053,7 @@ java.lang.String defaultValue) {
     public Builder setUseMaxCompletionTokens(boolean value) {
 
       useMaxCompletionTokens_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -1915,7 +2062,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearUseMaxCompletionTokens() {
-      bitField0_ = (bitField0_ & ~0x00000400);
+      bitField0_ = (bitField0_ & ~0x00000800);
       useMaxCompletionTokens_ = false;
       onChanged();
       return this;
@@ -1940,7 +2087,7 @@ java.lang.String defaultValue) {
       if (!extraHeaders_.isMutable()) {
         extraHeaders_ = extraHeaders_.copy();
       }
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return extraHeaders_;
     }
@@ -2001,7 +2148,7 @@ java.lang.String defaultValue) {
       return map.get(key);
     }
     public Builder clearExtraHeaders() {
-      bitField0_ = (bitField0_ & ~0x00000800);
+      bitField0_ = (bitField0_ & ~0x00001000);
       internalGetMutableExtraHeaders().getMutableMap()
           .clear();
       return this;
@@ -2022,7 +2169,7 @@ java.lang.String defaultValue) {
     @java.lang.Deprecated
     public java.util.Map<java.lang.String, java.lang.String>
         getMutableExtraHeaders() {
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       return internalGetMutableExtraHeaders().getMutableMap();
     }
     /**
@@ -2035,7 +2182,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value, "map value");
       internalGetMutableExtraHeaders().getMutableMap()
           .put(key, value);
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       return this;
     }
     /**
@@ -2045,7 +2192,7 @@ java.lang.String defaultValue) {
         java.util.Map<java.lang.String, java.lang.String> values) {
       internalGetMutableExtraHeaders().getMutableMap()
           .putAll(values);
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       return this;
     }
 
@@ -2064,7 +2211,7 @@ java.lang.String defaultValue) {
      */
     public Builder setReasoningEffortValue(int value) {
       reasoningEffort_ = value;
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00002000;
       onChanged();
       return this;
     }
@@ -2085,7 +2232,7 @@ java.lang.String defaultValue) {
      */
     public Builder setReasoningEffort(com.harnessgroup.v1.ReasoningEffort value) {
       java.util.Objects.requireNonNull(value);
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00002000;
       reasoningEffort_ = value.getNumber();
       onChanged();
       return this;
@@ -2095,7 +2242,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearReasoningEffort() {
-      bitField0_ = (bitField0_ & ~0x00001000);
+      bitField0_ = (bitField0_ & ~0x00002000);
       reasoningEffort_ = 0;
       onChanged();
       return this;
@@ -2118,7 +2265,7 @@ java.lang.String defaultValue) {
     public Builder setIsDefault(boolean value) {
 
       isDefault_ = value;
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }
@@ -2127,7 +2274,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearIsDefault() {
-      bitField0_ = (bitField0_ & ~0x00002000);
+      bitField0_ = (bitField0_ & ~0x00004000);
       isDefault_ = false;
       onChanged();
       return this;
@@ -2158,7 +2305,7 @@ java.lang.String defaultValue) {
     public Builder setOauthConnected(boolean value) {
 
       oauthConnected_ = value;
-      bitField0_ |= 0x00004000;
+      bitField0_ |= 0x00008000;
       onChanged();
       return this;
     }
@@ -2171,7 +2318,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearOauthConnected() {
-      bitField0_ = (bitField0_ & ~0x00004000);
+      bitField0_ = (bitField0_ & ~0x00008000);
       oauthConnected_ = false;
       onChanged();
       return this;
@@ -2220,7 +2367,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       oauthEmail_ = value;
-      bitField0_ |= 0x00008000;
+      bitField0_ |= 0x00010000;
       onChanged();
       return this;
     }
@@ -2230,7 +2377,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearOauthEmail() {
       oauthEmail_ = getDefaultInstance().getOauthEmail();
-      bitField0_ = (bitField0_ & ~0x00008000);
+      bitField0_ = (bitField0_ & ~0x00010000);
       onChanged();
       return this;
     }
@@ -2244,7 +2391,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       oauthEmail_ = value;
-      bitField0_ |= 0x00008000;
+      bitField0_ |= 0x00010000;
       onChanged();
       return this;
     }
@@ -2266,7 +2413,7 @@ java.lang.String defaultValue) {
     public Builder setOauthPlanUsageEnabled(boolean value) {
 
       oauthPlanUsageEnabled_ = value;
-      bitField0_ |= 0x00010000;
+      bitField0_ |= 0x00020000;
       onChanged();
       return this;
     }
@@ -2275,7 +2422,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearOauthPlanUsageEnabled() {
-      bitField0_ = (bitField0_ & ~0x00010000);
+      bitField0_ = (bitField0_ & ~0x00020000);
       oauthPlanUsageEnabled_ = false;
       onChanged();
       return this;
@@ -2298,7 +2445,7 @@ java.lang.String defaultValue) {
     public Builder setOauthExpiresAtUnixMs(long value) {
 
       oauthExpiresAtUnixMs_ = value;
-      bitField0_ |= 0x00020000;
+      bitField0_ |= 0x00040000;
       onChanged();
       return this;
     }
@@ -2307,7 +2454,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearOauthExpiresAtUnixMs() {
-      bitField0_ = (bitField0_ & ~0x00020000);
+      bitField0_ = (bitField0_ & ~0x00040000);
       oauthExpiresAtUnixMs_ = 0L;
       onChanged();
       return this;
@@ -2330,7 +2477,7 @@ java.lang.String defaultValue) {
     public Builder setOauthReauthRequired(boolean value) {
 
       oauthReauthRequired_ = value;
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
       onChanged();
       return this;
     }
@@ -2339,8 +2486,200 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearOauthReauthRequired() {
-      bitField0_ = (bitField0_ & ~0x00040000);
+      bitField0_ = (bitField0_ & ~0x00080000);
       oauthReauthRequired_ = false;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object compactionModel_ = "";
+    /**
+     * <pre>
+     * Optional model ID from the same provider used for context compaction.
+     * Empty means follow `model`.
+     * </pre>
+     *
+     * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+     * @return The compactionModel.
+     */
+    public java.lang.String getCompactionModel() {
+      java.lang.Object ref = compactionModel_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        compactionModel_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Optional model ID from the same provider used for context compaction.
+     * Empty means follow `model`.
+     * </pre>
+     *
+     * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+     * @return The bytes for compactionModel.
+     */
+    public com.google.protobuf.ByteString
+        getCompactionModelBytes() {
+      java.lang.Object ref = compactionModel_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        compactionModel_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Optional model ID from the same provider used for context compaction.
+     * Empty means follow `model`.
+     * </pre>
+     *
+     * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+     * @param value The compactionModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCompactionModel(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      compactionModel_ = value;
+      bitField0_ |= 0x00100000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Optional model ID from the same provider used for context compaction.
+     * Empty means follow `model`.
+     * </pre>
+     *
+     * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCompactionModel() {
+      compactionModel_ = getDefaultInstance().getCompactionModel();
+      bitField0_ = (bitField0_ & ~0x00100000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Optional model ID from the same provider used for context compaction.
+     * Empty means follow `model`.
+     * </pre>
+     *
+     * <code>string compaction_model = 20 [json_name = "compactionModel"];</code>
+     * @param value The bytes for compactionModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCompactionModelBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      compactionModel_ = value;
+      bitField0_ |= 0x00100000;
+      onChanged();
+      return this;
+    }
+
+    private int compactionReasoningEffort_ = 0;
+    /**
+     * <pre>
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * </pre>
+     *
+     * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+     * @return Whether the compactionReasoningEffort field is set.
+     */
+    @java.lang.Override public boolean hasCompactionReasoningEffort() {
+      return ((bitField0_ & 0x00000002) != 0);
+    }
+    /**
+     * <pre>
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * </pre>
+     *
+     * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+     * @return The enum numeric value on the wire for compactionReasoningEffort.
+     */
+    @java.lang.Override public int getCompactionReasoningEffortValue() {
+      return compactionReasoningEffort_;
+    }
+    /**
+     * <pre>
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * </pre>
+     *
+     * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+     * @param value The enum numeric value on the wire for compactionReasoningEffort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCompactionReasoningEffortValue(int value) {
+      compactionReasoningEffort_ = value;
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * </pre>
+     *
+     * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+     * @return The compactionReasoningEffort.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.ReasoningEffort getCompactionReasoningEffort() {
+      com.harnessgroup.v1.ReasoningEffort result = com.harnessgroup.v1.ReasoningEffort.forNumber(compactionReasoningEffort_);
+      return result == null ? com.harnessgroup.v1.ReasoningEffort.UNRECOGNIZED : result;
+    }
+    /**
+     * <pre>
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * </pre>
+     *
+     * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+     * @param value The compactionReasoningEffort to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setCompactionReasoningEffort(com.harnessgroup.v1.ReasoningEffort value) {
+      java.util.Objects.requireNonNull(value);
+      bitField0_ |= 0x00000002;
+      compactionReasoningEffort_ = value.getNumber();
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Optional reasoning effort for context compaction (when kind uses Responses API).
+     * Unset means follow `reasoning_effort`.
+     * Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
+     * </pre>
+     *
+     * <code>optional .harness.v1.ReasoningEffort compaction_reasoning_effort = 21 [json_name = "compactionReasoningEffort"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCompactionReasoningEffort() {
+      bitField0_ = (bitField0_ & ~0x00000002);
+      compactionReasoningEffort_ = 0;
       onChanged();
       return this;
     }

@@ -121,4 +121,84 @@ func TestResolveModelRoutingCompactionOverrides(t *testing.T) {
 	if r.Lightweight == nil || r.Lightweight.ReasoningEffort != v1.ReasoningEffort_REASONING_EFFORT_UNSPECIFIED {
 		t.Fatalf("case 4 expected UNSPECIFIED override, got %+v", r.Lightweight)
 	}
+
+	// 5. Same-provider compaction model + compaction reasoning effort configured on ModelProfile.
+	if _, err := st.UpsertModelProfile(ctx, &v1.ModelProfile{
+		Id:                        "same-provider-both",
+		Name:                      "OpenAI",
+		Kind:                      v1.ProviderKind_PROVIDER_KIND_OPENAI_RESPONSES,
+		BaseUrl:                   "https://api.openai.com/v1",
+		Model:                     "gpt-5.4",
+		Stream:                    true,
+		ReasoningEffort:           v1.ReasoningEffort_REASONING_EFFORT_HIGH,
+		CompactionModel:           "gpt-5.4-mini",
+		CompactionReasoningEffort: &low,
+	}, &encKey); err != nil {
+		t.Fatalf("upsert same-provider-both: %v", err)
+	}
+	r, err = svc.resolveModelRouting(ctx, &v1.SubmitTurnRequest{
+		MainModelProfileId: "same-provider-both",
+		CompactContext:     true,
+	}, nil)
+	if err != nil {
+		t.Fatalf("case 5: %v", err)
+	}
+	if r.Main.Model != "gpt-5.4" || r.Main.ReasoningEffort != v1.ReasoningEffort_REASONING_EFFORT_HIGH {
+		t.Fatalf("case 5 unexpected main: %+v", r.Main)
+	}
+	if r.Lightweight == nil || r.Lightweight.Model != "gpt-5.4-mini" || r.Lightweight.ReasoningEffort != low || r.Lightweight.ApiKey != "sk-test" || r.Lightweight.BaseUrl != "https://api.openai.com/v1" {
+		t.Fatalf("case 5 unexpected lightweight: %+v", r.Lightweight)
+	}
+
+	// 6. Same-provider compaction model only (empty CompactionReasoningEffort -> follows main reasoning effort).
+	if _, err := st.UpsertModelProfile(ctx, &v1.ModelProfile{
+		Id:              "same-provider-model-only",
+		Name:            "OpenAI",
+		Kind:            v1.ProviderKind_PROVIDER_KIND_OPENAI_RESPONSES,
+		BaseUrl:         "https://api.openai.com/v1",
+		Model:           "gpt-5.4",
+		Stream:          true,
+		ReasoningEffort: v1.ReasoningEffort_REASONING_EFFORT_HIGH,
+		CompactionModel: "gpt-5.4-nano",
+	}, &encKey); err != nil {
+		t.Fatalf("upsert same-provider-model-only: %v", err)
+	}
+	r, err = svc.resolveModelRouting(ctx, &v1.SubmitTurnRequest{
+		MainModelProfileId: "same-provider-model-only",
+		CompactContext:     true,
+	}, nil)
+	if err != nil {
+		t.Fatalf("case 6: %v", err)
+	}
+	if r.Lightweight == nil || r.Lightweight.Model != "gpt-5.4-nano" || r.Lightweight.ReasoningEffort != v1.ReasoningEffort_REASONING_EFFORT_HIGH {
+		t.Fatalf("case 6 unexpected lightweight: %+v", r.Lightweight)
+	}
+
+	// 7. Same-provider compaction reasoning effort = explicit UNSPECIFIED (overrides main HIGH, keeps main model).
+	unspec := v1.ReasoningEffort_REASONING_EFFORT_UNSPECIFIED
+	if _, err := st.UpsertModelProfile(ctx, &v1.ModelProfile{
+		Id:                        "same-provider-unspec-effort",
+		Name:                      "OpenAI",
+		Kind:                      v1.ProviderKind_PROVIDER_KIND_OPENAI_RESPONSES,
+		BaseUrl:                   "https://api.openai.com/v1",
+		Model:                     "gpt-5.4",
+		Stream:                    true,
+		ReasoningEffort:           v1.ReasoningEffort_REASONING_EFFORT_HIGH,
+		CompactionReasoningEffort: &unspec,
+	}, &encKey); err != nil {
+		t.Fatalf("upsert same-provider-unspec-effort: %v", err)
+	}
+	r, err = svc.resolveModelRouting(ctx, &v1.SubmitTurnRequest{
+		MainModelProfileId: "same-provider-unspec-effort",
+		CompactContext:     true,
+	}, nil)
+	if err != nil {
+		t.Fatalf("case 7: %v", err)
+	}
+	if r.Main.ReasoningEffort != v1.ReasoningEffort_REASONING_EFFORT_HIGH {
+		t.Fatalf("case 7 mutated main: %+v", r.Main)
+	}
+	if r.Lightweight == nil || r.Lightweight.Model != "gpt-5.4" || r.Lightweight.ReasoningEffort != v1.ReasoningEffort_REASONING_EFFORT_UNSPECIFIED {
+		t.Fatalf("case 7 unexpected lightweight: %+v", r.Lightweight)
+	}
 }

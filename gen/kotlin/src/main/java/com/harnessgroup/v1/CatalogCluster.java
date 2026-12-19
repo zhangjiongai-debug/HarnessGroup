@@ -645,7 +645,7 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
         "rness.v1.SessionSummaryR\007summary\"5\n\024Dele" +
         "teSessionRequest\022\035\n\nsession_id\030\001 \001(\tR\tse" +
         "ssionId\"\'\n\025DeleteSessionResponse\022\016\n\002ok\030\001" +
-        " \001(\010R\002ok\"\350\006\n\014ModelProfile\022\016\n\002id\030\001 \001(\tR\002i" +
+        " \001(\010R\002ok\"\225\010\n\014ModelProfile\022\016\n\002id\030\001 \001(\tR\002i" +
         "d\022\022\n\004name\030\002 \001(\tR\004name\022,\n\004kind\030\003 \001(\0162\030.ha" +
         "rness.v1.ProviderKindR\004kind\022\031\n\010base_url\030" +
         "\004 \001(\tR\007baseUrl\022\024\n\005model\030\005 \001(\tR\005model\022\036\n\013" +
@@ -665,330 +665,334 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
         "anUsageEnabled\0226\n\030oauth_expires_at_unix_" +
         "ms\030\022 \001(\003R\024oauthExpiresAtUnixMs\0222\n\025oauth_" +
         "reauth_required\030\023 \001(\010R\023oauthReauthRequir" +
-        "ed\032?\n\021ExtraHeadersEntry\022\020\n\003key\030\001 \001(\tR\003ke" +
-        "y\022\024\n\005value\030\002 \001(\tR\005value:\0028\001B\016\n\014_temperat" +
-        "ure\"y\n\031UpsertModelProfileRequest\0222\n\007prof" +
-        "ile\030\001 \001(\0132\030.harness.v1.ModelProfileR\007pro" +
-        "file\022\034\n\007api_key\030\002 \001(\tH\000R\006apiKey\210\001\001B\n\n\010_a" +
-        "pi_key\"P\n\032UpsertModelProfileResponse\0222\n\007" +
-        "profile\030\001 \001(\0132\030.harness.v1.ModelProfileR" +
-        "\007profile\"\032\n\030ListModelProfilesRequest\"Q\n\031" +
-        "ListModelProfilesResponse\0224\n\010profiles\030\001 " +
-        "\003(\0132\030.harness.v1.ModelProfileR\010profiles\"" +
-        "s\n\017ProviderPreview\022,\n\004kind\030\001 \001(\0162\030.harne" +
-        "ss.v1.ProviderKindR\004kind\022\031\n\010base_url\030\002 \001" +
-        "(\tR\007baseUrl\022\027\n\007api_key\030\003 \001(\tR\006apiKey\"\177\n\031" +
-        "ListProviderModelsRequest\022\037\n\nprofile_id\030" +
-        "\001 \001(\tH\000R\tprofileId\0227\n\007preview\030\002 \001(\0132\033.ha" +
-        "rness.v1.ProviderPreviewH\000R\007previewB\010\n\006s" +
-        "ource\"B\n\rProviderModel\022\016\n\002id\030\001 \001(\tR\002id\022!" +
-        "\n\014display_name\030\002 \001(\tR\013displayName\"O\n\032Lis" +
-        "tProviderModelsResponse\0221\n\006models\030\001 \003(\0132" +
-        "\031.harness.v1.ProviderModelR\006models\":\n\031De" +
-        "leteModelProfileRequest\022\035\n\nprofile_id\030\001 " +
-        "\001(\tR\tprofileId\",\n\032DeleteModelProfileResp" +
-        "onse\022\016\n\002ok\030\001 \001(\010R\002ok\"\201\001\n\030StartChatGptOAu" +
-        "thRequest\022\035\n\nprofile_id\030\001 \001(\tR\tprofileId" +
-        "\022!\n\014redirect_uri\030\002 \001(\tR\013redirectUri\022#\n\rf" +
-        "orce_consent\030\003 \001(\010R\014forceConsent\"V\n\031Star" +
-        "tChatGptOAuthResponse\022#\n\rauthorize_url\030\001" +
-        " \001(\tR\014authorizeUrl\022\024\n\005state\030\002 \001(\tR\005state" +
-        "\"\231\001\n\033CompleteChatGptOAuthRequest\022\035\n\nprof" +
-        "ile_id\030\001 \001(\tR\tprofileId\022\024\n\005state\030\002 \001(\tR\005" +
-        "state\022\022\n\004code\030\003 \001(\tR\004code\022\033\n\tclient_id\030\004" +
-        " \001(\tR\010clientId\022\024\n\005scope\030\005 \001(\tR\005scope\"R\n\034" +
-        "CompleteChatGptOAuthResponse\0222\n\007profile\030" +
-        "\001 \001(\0132\030.harness.v1.ModelProfileR\007profile" +
-        "\";\n\032SignOutChatGptOAuthRequest\022\035\n\nprofil" +
-        "e_id\030\001 \001(\tR\tprofileId\"x\n\033SignOutChatGptO" +
-        "AuthResponse\0222\n\007profile\030\001 \001(\0132\030.harness." +
-        "v1.ModelProfileR\007profile\022%\n\016remote_revok" +
-        "ed\030\002 \001(\010R\rremoteRevoked\"\255\003\n\017GitHubAppSta" +
-        "tus\022\036\n\nconfigured\030\001 \001(\010R\nconfigured\022\025\n\006a" +
-        "pp_id\030\002 \001(\tR\005appId\022\031\n\010app_slug\030\003 \001(\tR\007ap" +
-        "pSlug\022\'\n\017installation_id\030\004 \001(\tR\016installa" +
-        "tionId\022#\n\raccount_login\030\005 \001(\tR\014accountLo" +
-        "gin\0221\n\024repository_selection\030\006 \001(\tR\023repos" +
-        "itorySelection\022\"\n\014repositories\030\007 \003(\tR\014re" +
-        "positories\022\037\n\013token_valid\030\010 \001(\010R\ntokenVa" +
-        "lid\0226\n\030token_expires_at_unix_ms\030\t \001(\003R\024t" +
-        "okenExpiresAtUnixMs\022+\n\022updated_at_unix_m" +
-        "s\030\n \001(\003R\017updatedAtUnixMs\022\035\n\nlast_error\030\013" +
-        " \001(\tR\tlastError\"\033\n\031GetGitHubAppStatusReq" +
-        "uest\"Q\n\032GetGitHubAppStatusResponse\0223\n\006st" +
-        "atus\030\001 \001(\0132\033.harness.v1.GitHubAppStatusR" +
-        "\006status\"\267\001\n\031ConfigureGitHubAppRequest\022\025\n" +
-        "\006app_id\030\001 \001(\tR\005appId\022+\n\017private_key_pem\030" +
-        "\002 \001(\tH\000R\rprivateKeyPem\210\001\001\022\031\n\010app_slug\030\003 " +
-        "\001(\tR\007appSlug\022\'\n\017installation_id\030\004 \001(\tR\016i" +
-        "nstallationIdB\022\n\020_private_key_pem\"Q\n\032Con" +
-        "figureGitHubAppResponse\0223\n\006status\030\001 \001(\0132" +
-        "\033.harness.v1.GitHubAppStatusR\006status\"A\n\034" +
-        "StartGitHubAppInstallRequest\022!\n\014redirect" +
-        "_uri\030\001 \001(\tR\013redirectUri\"V\n\035StartGitHubAp" +
-        "pInstallResponse\022\037\n\013install_url\030\001 \001(\tR\ni" +
-        "nstallUrl\022\024\n\005state\030\002 \001(\tR\005state\"\203\001\n\037Comp" +
-        "leteGitHubAppInstallRequest\022\024\n\005state\030\001 \001" +
-        "(\tR\005state\022\'\n\017installation_id\030\002 \001(\tR\016inst" +
-        "allationId\022!\n\014setup_action\030\003 \001(\tR\013setupA" +
-        "ction\"W\n CompleteGitHubAppInstallRespons" +
-        "e\0223\n\006status\030\001 \001(\0132\033.harness.v1.GitHubApp" +
-        "StatusR\006status\" \n\036TestGitHubAppConnectio" +
-        "nRequest\"V\n\037TestGitHubAppConnectionRespo" +
-        "nse\0223\n\006status\030\001 \001(\0132\033.harness.v1.GitHubA" +
-        "ppStatusR\006status\"\034\n\032DisconnectGitHubAppR" +
-        "equest\"-\n\033DisconnectGitHubAppResponse\022\016\n" +
-        "\002ok\030\001 \001(\010R\002ok\"4\n\023ListMemoriesRequest\022\035\n\n" +
-        "project_id\030\001 \001(\tR\tprojectId\"J\n\024ListMemor" +
-        "iesResponse\0222\n\010memories\030\001 \003(\0132\026.harness." +
-        "v1.MemoryItemR\010memories\"d\n\023UpsertMemoryR" +
-        "equest\022\035\n\nproject_id\030\001 \001(\tR\tprojectId\022.\n" +
-        "\006memory\030\002 \001(\0132\026.harness.v1.MemoryItemR\006m" +
-        "emory\"F\n\024UpsertMemoryResponse\022.\n\006memory\030" +
-        "\001 \001(\0132\026.harness.v1.MemoryItemR\006memory\"H\n" +
-        "\023DeleteMemoryRequest\022\035\n\nproject_id\030\001 \001(\t" +
-        "R\tprojectId\022\022\n\004slug\030\002 \001(\tR\004slug\"&\n\024Delet" +
-        "eMemoryResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"2\n\021ListS" +
-        "killsRequest\022\035\n\nproject_id\030\001 \001(\tR\tprojec" +
-        "tId\"E\n\022ListSkillsResponse\022/\n\006skills\030\001 \003(" +
-        "\0132\027.harness.v1.SkillBundleR\006skills\"b\n\022Up" +
-        "sertSkillRequest\022\035\n\nproject_id\030\001 \001(\tR\tpr" +
-        "ojectId\022-\n\005skill\030\002 \001(\0132\027.harness.v1.Skil" +
-        "lBundleR\005skill\"D\n\023UpsertSkillResponse\022-\n" +
-        "\005skill\030\001 \001(\0132\027.harness.v1.SkillBundleR\005s" +
-        "kill\"/\n\022DeleteSkillRequest\022\031\n\010skill_id\030\001" +
-        " \001(\tR\007skillId\"%\n\023DeleteSkillResponse\022\016\n\002" +
-        "ok\030\001 \001(\010R\002ok\"\027\n\025ListMcpServersRequest\"T\n" +
-        "\026ListMcpServersResponse\022:\n\013mcp_servers\030\001" +
-        " \003(\0132\031.harness.v1.McpServerSpecR\nmcpServ" +
-        "ers\"R\n\026UpsertMcpServerRequest\0228\n\nmcp_ser" +
-        "ver\030\001 \001(\0132\031.harness.v1.McpServerSpecR\tmc" +
-        "pServer\"S\n\027UpsertMcpServerResponse\0228\n\nmc" +
-        "p_server\030\001 \001(\0132\031.harness.v1.McpServerSpe" +
-        "cR\tmcpServer\"/\n\026DeleteMcpServerRequest\022\025" +
-        "\n\006mcp_id\030\001 \001(\tR\005mcpId\")\n\027DeleteMcpServer" +
-        "Response\022\016\n\002ok\030\001 \001(\010R\002ok\"\363\004\n\016WorkerNodeI" +
-        "nfo\022\033\n\tworker_id\030\001 \001(\tR\010workerId\022\032\n\010host" +
-        "name\030\002 \001(\tR\010hostname\022\016\n\002os\030\003 \001(\tR\002os\022\022\n\004" +
-        "arch\030\004 \001(\tR\004arch\022>\n\006labels\030\005 \003(\0132&.harne" +
-        "ss.v1.WorkerNodeInfo.LabelsEntryR\006labels" +
-        "\022\'\n\017max_concurrency\030\006 \001(\005R\016maxConcurrenc" +
-        "y\022\037\n\013active_runs\030\007 \001(\005R\nactiveRuns\022\037\n\013cp" +
-        "u_percent\030\010 \001(\001R\ncpuPercent\022!\n\014memory_by" +
-        "tes\030\t \001(\004R\013memoryBytes\0223\n\026last_heartbeat" +
-        "_unix_ms\030\n \001(\003R\023lastHeartbeatUnixMs\022\026\n\006o" +
-        "nline\030\013 \001(\010R\006online\0222\n\025connected_instanc" +
-        "e_id\030\014 \001(\tR\023connectedInstanceId\022\030\n\007versi" +
-        "on\030\r \001(\tR\007version\022=\n\rupdate_status\030\016 \001(\013" +
-        "2\030.harness.v1.UpdateStatusR\014updateStatus" +
-        "\022!\n\014build_commit\030\017 \001(\tR\013buildCommit\0329\n\013L" +
-        "abelsEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002 " +
-        "\001(\tR\005value:\0028\001\"\024\n\022ListWorkersRequest\"K\n\023" +
-        "ListWorkersResponse\0224\n\007workers\030\001 \003(\0132\032.h" +
-        "arness.v1.WorkerNodeInfoR\007workers\"\340\003\n\rSs" +
-        "hHostConfig\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(" +
-        "\tR\004name\022\022\n\004host\030\003 \001(\tR\004host\022\022\n\004port\030\004 \001(" +
-        "\005R\004port\022\032\n\010username\030\005 \001(\tR\010username\022&\n\017h" +
-        "as_private_key\030\006 \001(\010R\rhasPrivateKey\022=\n\006l" +
-        "abels\030\007 \003(\0132%.harness.v1.SshHostConfig.L" +
-        "abelsEntryR\006labels\022\'\n\017max_concurrency\030\010 " +
-        "\001(\005R\016maxConcurrency\022\037\n\013detected_os\030\t \001(\t" +
-        "R\ndetectedOs\022#\n\rdetected_arch\030\n \001(\tR\014det" +
-        "ectedArch\022#\n\rdeploy_status\030\013 \001(\tR\014deploy" +
-        "Status\0221\n\025last_deployed_unix_ms\030\014 \001(\003R\022l" +
-        "astDeployedUnixMs\0329\n\013LabelsEntry\022\020\n\003key\030" +
-        "\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\251\001\n" +
-        "\024UpsertSshHostRequest\022-\n\004host\030\001 \001(\0132\031.ha" +
-        "rness.v1.SshHostConfigR\004host\022$\n\013private_" +
-        "key\030\002 \001(\tH\000R\nprivateKey\210\001\001\022\037\n\010password\030\003" +
-        " \001(\tH\001R\010password\210\001\001B\016\n\014_private_keyB\013\n\t_" +
-        "password\"F\n\025UpsertSshHostResponse\022-\n\004hos" +
-        "t\030\001 \001(\0132\031.harness.v1.SshHostConfigR\004host" +
-        "\"\025\n\023ListSshHostsRequest\"G\n\024ListSshHostsR" +
-        "esponse\022/\n\005hosts\030\001 \003(\0132\031.harness.v1.SshH" +
-        "ostConfigR\005hosts\"f\n\026DeploySshWorkerReque" +
-        "st\022\036\n\013ssh_host_id\030\001 \001(\tR\tsshHostId\022,\n\022co" +
-        "ntrol_public_url\030\002 \001(\tR\020controlPublicUrl" +
-        "\"g\n\027DeploySshWorkerResponse\022-\n\004host\030\001 \001(" +
-        "\0132\031.harness.v1.SshHostConfigR\004host\022\035\n\nde" +
-        "ploy_log\030\002 \001(\tR\tdeployLog\"6\n\024DeleteSshHo" +
-        "stRequest\022\036\n\013ssh_host_id\030\001 \001(\tR\tsshHostI" +
-        "d\"\'\n\025DeleteSshHostResponse\022\016\n\002ok\030\001 \001(\010R\002" +
-        "ok\"\371\001\n\020K8sClusterConfig\022\016\n\002id\030\001 \001(\tR\002id\022" +
-        "\022\n\004name\030\002 \001(\tR\004name\022\034\n\tnamespace\030\003 \001(\tR\t" +
-        "namespace\022!\n\014registry_url\030\004 \001(\tR\013registr" +
-        "yUrl\022,\n\022runtime_base_image\030\005 \001(\tR\020runtim" +
-        "eBaseImage\022%\n\016has_kubeconfig\030\006 \001(\010R\rhasK" +
-        "ubeconfig\022+\n\022updated_at_unix_ms\030\007 \001(\003R\017u" +
-        "pdatedAtUnixMs\"\223\001\n\027UpsertK8sClusterReque" +
-        "st\0226\n\007cluster\030\001 \001(\0132\034.harness.v1.K8sClus" +
-        "terConfigR\007cluster\022,\n\017kubeconfig_yaml\030\002 " +
-        "\001(\tH\000R\016kubeconfigYaml\210\001\001B\022\n\020_kubeconfig_" +
-        "yaml\"R\n\030UpsertK8sClusterResponse\0226\n\007clus" +
-        "ter\030\001 \001(\0132\034.harness.v1.K8sClusterConfigR" +
-        "\007cluster\"\030\n\026ListK8sClustersRequest\"S\n\027Li" +
-        "stK8sClustersResponse\0228\n\010clusters\030\001 \003(\0132" +
-        "\034.harness.v1.K8sClusterConfigR\010clusters\"" +
-        "8\n\027DeleteK8sClusterRequest\022\035\n\ncluster_id" +
-        "\030\001 \001(\tR\tclusterId\"*\n\030DeleteK8sClusterRes" +
-        "ponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\234\002\n\013EnvTemplate\022\016\n" +
-        "\002id\030\001 \001(\tR\002id\022\035\n\ncluster_id\030\002 \001(\tR\tclust" +
-        "erId\022\022\n\004name\030\003 \001(\tR\004name\022 \n\013description\030" +
-        "\004 \001(\tR\013description\022-\n\022dockerfile_content" +
-        "\030\005 \001(\tR\021dockerfileContent\022&\n\017last_built_" +
-        "hash\030\006 \001(\tR\rlastBuiltHash\022$\n\016last_image_" +
-        "ref\030\007 \001(\tR\014lastImageRef\022+\n\022updated_at_un" +
-        "ix_ms\030\010 \001(\003R\017updatedAtUnixMs\"O\n\030UpsertEn" +
-        "vTemplateRequest\0223\n\010template\030\001 \001(\0132\027.har" +
-        "ness.v1.EnvTemplateR\010template\"P\n\031UpsertE" +
-        "nvTemplateResponse\0223\n\010template\030\001 \001(\0132\027.h" +
-        "arness.v1.EnvTemplateR\010template\"8\n\027ListE" +
-        "nvTemplatesRequest\022\035\n\ncluster_id\030\001 \001(\tR\t" +
-        "clusterId\"Q\n\030ListEnvTemplatesResponse\0225\n" +
-        "\ttemplates\030\001 \003(\0132\027.harness.v1.EnvTemplat" +
-        "eR\ttemplates\";\n\030DeleteEnvTemplateRequest" +
-        "\022\037\n\013template_id\030\001 \001(\tR\ntemplateId\"+\n\031Del" +
-        "eteEnvTemplateResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"B" +
-        "\n\035GetControlUpdateStatusRequest\022!\n\014check" +
-        "_remote\030\001 \001(\010R\013checkRemote\"R\n\036GetControl" +
-        "UpdateStatusResponse\0220\n\006status\030\001 \001(\0132\030.h" +
-        "arness.v1.UpdateStatusR\006status\"D\n\033Trigge" +
-        "rControlUpdateRequest\022%\n\016target_version\030" +
-        "\001 \001(\tR\rtargetVersion\"P\n\034TriggerControlUp" +
-        "dateResponse\0220\n\006status\030\001 \001(\0132\030.harness.v" +
-        "1.UpdateStatusR\006status\"\377\001\n\021WorkerUpdateE" +
-        "ntry\022\033\n\tworker_id\030\001 \001(\tR\010workerId\022\032\n\010hos" +
-        "tname\030\002 \001(\tR\010hostname\022\016\n\002os\030\003 \001(\tR\002os\022\022\n" +
-        "\004arch\030\004 \001(\tR\004arch\022\032\n\010platform\030\005 \001(\tR\010pla" +
-        "tform\022\026\n\006online\030\006 \001(\010R\006online\022\'\n\017current" +
-        "_version\030\007 \001(\tR\016currentVersion\0220\n\006status" +
-        "\030\010 \001(\0132\030.harness.v1.UpdateStatusR\006status" +
-        "\">\n\031CheckWorkerUpdatesRequest\022!\n\014check_r" +
-        "emote\030\001 \001(\010R\013checkRemote\"\241\001\n\032CheckWorker" +
-        "UpdatesResponse\022%\n\016latest_version\030\001 \001(\tR" +
-        "\rlatestVersion\022#\n\rlatest_commit\030\002 \001(\tR\014l" +
-        "atestCommit\0227\n\007workers\030\003 \003(\0132\035.harness.v" +
-        "1.WorkerUpdateEntryR\007workers\"b\n\032TriggerW" +
-        "orkerUpdateRequest\022\035\n\nworker_ids\030\001 \003(\tR\t" +
-        "workerIds\022%\n\016target_version\030\002 \001(\tR\rtarge" +
-        "tVersion\"V\n\033TriggerWorkerUpdateResponse\022" +
-        "7\n\007workers\030\001 \003(\0132\035.harness.v1.WorkerUpda" +
-        "teEntryR\007workers*p\n\014EndpointMode\022\035\n\031ENDP" +
-        "OINT_MODE_UNSPECIFIED\020\000\022\037\n\033ENDPOINT_MODE" +
-        "_CONTROL_PLANE\020\001\"\004\010\002\020\002*\032ENDPOINT_MODE_LO" +
-        "CAL_DAEMON2\317\026\n\016CatalogService\022T\n\rGetSyst" +
-        "emInfo\022 .harness.v1.GetSystemInfoRequest" +
-        "\032!.harness.v1.GetSystemInfoResponse\022T\n\rU" +
-        "psertProject\022 .harness.v1.UpsertProjectR" +
-        "equest\032!.harness.v1.UpsertProjectRespons" +
-        "e\022Q\n\014ListProjects\022\037.harness.v1.ListProje" +
-        "ctsRequest\032 .harness.v1.ListProjectsResp" +
-        "onse\022T\n\rDeleteProject\022 .harness.v1.Delet" +
-        "eProjectRequest\032!.harness.v1.DeleteProje" +
-        "ctResponse\022T\n\rCreateSession\022 .harness.v1" +
-        ".CreateSessionRequest\032!.harness.v1.Creat" +
-        "eSessionResponse\022K\n\nGetSession\022\035.harness" +
-        ".v1.GetSessionRequest\032\036.harness.v1.GetSe" +
-        "ssionResponse\022Q\n\014ListSessions\022\037.harness." +
-        "v1.ListSessionsRequest\032 .harness.v1.List" +
-        "SessionsResponse\022T\n\rUpdateSession\022 .harn" +
-        "ess.v1.UpdateSessionRequest\032!.harness.v1" +
-        ".UpdateSessionResponse\022T\n\rDeleteSession\022" +
-        " .harness.v1.DeleteSessionRequest\032!.harn" +
-        "ess.v1.DeleteSessionResponse\022c\n\022UpsertMo" +
-        "delProfile\022%.harness.v1.UpsertModelProfi" +
-        "leRequest\032&.harness.v1.UpsertModelProfil" +
-        "eResponse\022`\n\021ListModelProfiles\022$.harness" +
-        ".v1.ListModelProfilesRequest\032%.harness.v" +
-        "1.ListModelProfilesResponse\022c\n\022ListProvi" +
-        "derModels\022%.harness.v1.ListProviderModel" +
-        "sRequest\032&.harness.v1.ListProviderModels" +
-        "Response\022c\n\022DeleteModelProfile\022%.harness" +
-        ".v1.DeleteModelProfileRequest\032&.harness." +
-        "v1.DeleteModelProfileResponse\022`\n\021StartCh" +
-        "atGptOAuth\022$.harness.v1.StartChatGptOAut" +
-        "hRequest\032%.harness.v1.StartChatGptOAuthR" +
-        "esponse\022i\n\024CompleteChatGptOAuth\022\'.harnes" +
-        "s.v1.CompleteChatGptOAuthRequest\032(.harne" +
-        "ss.v1.CompleteChatGptOAuthResponse\022f\n\023Si" +
-        "gnOutChatGptOAuth\022&.harness.v1.SignOutCh" +
-        "atGptOAuthRequest\032\'.harness.v1.SignOutCh" +
-        "atGptOAuthResponse\022c\n\022GetGitHubAppStatus" +
-        "\022%.harness.v1.GetGitHubAppStatusRequest\032" +
-        "&.harness.v1.GetGitHubAppStatusResponse\022" +
-        "c\n\022ConfigureGitHubApp\022%.harness.v1.Confi" +
-        "gureGitHubAppRequest\032&.harness.v1.Config" +
-        "ureGitHubAppResponse\022l\n\025StartGitHubAppIn" +
-        "stall\022(.harness.v1.StartGitHubAppInstall" +
-        "Request\032).harness.v1.StartGitHubAppInsta" +
-        "llResponse\022u\n\030CompleteGitHubAppInstall\022+" +
-        ".harness.v1.CompleteGitHubAppInstallRequ" +
-        "est\032,.harness.v1.CompleteGitHubAppInstal" +
-        "lResponse\022r\n\027TestGitHubAppConnection\022*.h" +
-        "arness.v1.TestGitHubAppConnectionRequest" +
-        "\032+.harness.v1.TestGitHubAppConnectionRes" +
-        "ponse\022f\n\023DisconnectGitHubApp\022&.harness.v" +
-        "1.DisconnectGitHubAppRequest\032\'.harness.v" +
-        "1.DisconnectGitHubAppResponse\022Q\n\014ListMem" +
-        "ories\022\037.harness.v1.ListMemoriesRequest\032 " +
-        ".harness.v1.ListMemoriesResponse\022Q\n\014Upse" +
-        "rtMemory\022\037.harness.v1.UpsertMemoryReques" +
-        "t\032 .harness.v1.UpsertMemoryResponse\022Q\n\014D" +
-        "eleteMemory\022\037.harness.v1.DeleteMemoryReq" +
-        "uest\032 .harness.v1.DeleteMemoryResponse\022K" +
-        "\n\nListSkills\022\035.harness.v1.ListSkillsRequ" +
-        "est\032\036.harness.v1.ListSkillsResponse\022N\n\013U" +
-        "psertSkill\022\036.harness.v1.UpsertSkillReque" +
-        "st\032\037.harness.v1.UpsertSkillResponse\022N\n\013D" +
-        "eleteSkill\022\036.harness.v1.DeleteSkillReque" +
-        "st\032\037.harness.v1.DeleteSkillResponse\022W\n\016L" +
-        "istMcpServers\022!.harness.v1.ListMcpServer" +
-        "sRequest\032\".harness.v1.ListMcpServersResp" +
-        "onse\022Z\n\017UpsertMcpServer\022\".harness.v1.Ups" +
-        "ertMcpServerRequest\032#.harness.v1.UpsertM" +
-        "cpServerResponse\022Z\n\017DeleteMcpServer\022\".ha" +
-        "rness.v1.DeleteMcpServerRequest\032#.harnes" +
-        "s.v1.DeleteMcpServerResponse2\246\013\n\023Cluster" +
-        "AdminService\022N\n\013ListWorkers\022\036.harness.v1" +
-        ".ListWorkersRequest\032\037.harness.v1.ListWor" +
-        "kersResponse\022o\n\026GetControlUpdateStatus\022)" +
-        ".harness.v1.GetControlUpdateStatusReques" +
-        "t\032*.harness.v1.GetControlUpdateStatusRes" +
-        "ponse\022i\n\024TriggerControlUpdate\022\'.harness." +
-        "v1.TriggerControlUpdateRequest\032(.harness" +
-        ".v1.TriggerControlUpdateResponse\022c\n\022Chec" +
-        "kWorkerUpdates\022%.harness.v1.CheckWorkerU" +
-        "pdatesRequest\032&.harness.v1.CheckWorkerUp" +
-        "datesResponse\022f\n\023TriggerWorkerUpdate\022&.h" +
-        "arness.v1.TriggerWorkerUpdateRequest\032\'.h" +
-        "arness.v1.TriggerWorkerUpdateResponse\022T\n" +
-        "\rUpsertSshHost\022 .harness.v1.UpsertSshHos" +
-        "tRequest\032!.harness.v1.UpsertSshHostRespo" +
-        "nse\022Q\n\014ListSshHosts\022\037.harness.v1.ListSsh" +
-        "HostsRequest\032 .harness.v1.ListSshHostsRe" +
-        "sponse\022Z\n\017DeploySshWorker\022\".harness.v1.D" +
-        "eploySshWorkerRequest\032#.harness.v1.Deplo" +
-        "ySshWorkerResponse\022T\n\rDeleteSshHost\022 .ha" +
-        "rness.v1.DeleteSshHostRequest\032!.harness." +
-        "v1.DeleteSshHostResponse\022]\n\020UpsertK8sClu" +
-        "ster\022#.harness.v1.UpsertK8sClusterReques" +
-        "t\032$.harness.v1.UpsertK8sClusterResponse\022",
-        "Z\n\017ListK8sClusters\022\".harness.v1.ListK8sC" +
-        "lustersRequest\032#.harness.v1.ListK8sClust" +
-        "ersResponse\022]\n\020DeleteK8sCluster\022#.harnes" +
-        "s.v1.DeleteK8sClusterRequest\032$.harness.v" +
-        "1.DeleteK8sClusterResponse\022`\n\021UpsertEnvT" +
-        "emplate\022$.harness.v1.UpsertEnvTemplateRe" +
-        "quest\032%.harness.v1.UpsertEnvTemplateResp" +
-        "onse\022]\n\020ListEnvTemplates\022#.harness.v1.Li" +
-        "stEnvTemplatesRequest\032$.harness.v1.ListE" +
-        "nvTemplatesResponse\022`\n\021DeleteEnvTemplate" +
-        "\022$.harness.v1.DeleteEnvTemplateRequest\032%" +
-        ".harness.v1.DeleteEnvTemplateResponseBr\n" +
-        "\023com.harnessgroup.v1P\001ZFgithub.com/zhang" +
-        "jiongai-debug/HarnessGroup/gen/go/harnes" +
-        "s/v1;harnessv1\252\002\nHarness.V1\272\002\003HV1b\006proto" +
-        "3"
+        "ed\022)\n\020compaction_model\030\024 \001(\tR\017compaction" +
+        "Model\022`\n\033compaction_reasoning_effort\030\025 \001" +
+        "(\0162\033.harness.v1.ReasoningEffortH\001R\031compa" +
+        "ctionReasoningEffort\210\001\001\032?\n\021ExtraHeadersE" +
+        "ntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005v" +
+        "alue:\0028\001B\016\n\014_temperatureB\036\n\034_compaction_" +
+        "reasoning_effort\"y\n\031UpsertModelProfileRe" +
+        "quest\0222\n\007profile\030\001 \001(\0132\030.harness.v1.Mode" +
+        "lProfileR\007profile\022\034\n\007api_key\030\002 \001(\tH\000R\006ap" +
+        "iKey\210\001\001B\n\n\010_api_key\"P\n\032UpsertModelProfil" +
+        "eResponse\0222\n\007profile\030\001 \001(\0132\030.harness.v1." +
+        "ModelProfileR\007profile\"\032\n\030ListModelProfil" +
+        "esRequest\"Q\n\031ListModelProfilesResponse\0224" +
+        "\n\010profiles\030\001 \003(\0132\030.harness.v1.ModelProfi" +
+        "leR\010profiles\"s\n\017ProviderPreview\022,\n\004kind\030" +
+        "\001 \001(\0162\030.harness.v1.ProviderKindR\004kind\022\031\n" +
+        "\010base_url\030\002 \001(\tR\007baseUrl\022\027\n\007api_key\030\003 \001(" +
+        "\tR\006apiKey\"\177\n\031ListProviderModelsRequest\022\037" +
+        "\n\nprofile_id\030\001 \001(\tH\000R\tprofileId\0227\n\007previ" +
+        "ew\030\002 \001(\0132\033.harness.v1.ProviderPreviewH\000R" +
+        "\007previewB\010\n\006source\"B\n\rProviderModel\022\016\n\002i" +
+        "d\030\001 \001(\tR\002id\022!\n\014display_name\030\002 \001(\tR\013displ" +
+        "ayName\"O\n\032ListProviderModelsResponse\0221\n\006" +
+        "models\030\001 \003(\0132\031.harness.v1.ProviderModelR" +
+        "\006models\":\n\031DeleteModelProfileRequest\022\035\n\n" +
+        "profile_id\030\001 \001(\tR\tprofileId\",\n\032DeleteMod" +
+        "elProfileResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\201\001\n\030St" +
+        "artChatGptOAuthRequest\022\035\n\nprofile_id\030\001 \001" +
+        "(\tR\tprofileId\022!\n\014redirect_uri\030\002 \001(\tR\013red" +
+        "irectUri\022#\n\rforce_consent\030\003 \001(\010R\014forceCo" +
+        "nsent\"V\n\031StartChatGptOAuthResponse\022#\n\rau" +
+        "thorize_url\030\001 \001(\tR\014authorizeUrl\022\024\n\005state" +
+        "\030\002 \001(\tR\005state\"\231\001\n\033CompleteChatGptOAuthRe" +
+        "quest\022\035\n\nprofile_id\030\001 \001(\tR\tprofileId\022\024\n\005" +
+        "state\030\002 \001(\tR\005state\022\022\n\004code\030\003 \001(\tR\004code\022\033" +
+        "\n\tclient_id\030\004 \001(\tR\010clientId\022\024\n\005scope\030\005 \001" +
+        "(\tR\005scope\"R\n\034CompleteChatGptOAuthRespons" +
+        "e\0222\n\007profile\030\001 \001(\0132\030.harness.v1.ModelPro" +
+        "fileR\007profile\";\n\032SignOutChatGptOAuthRequ" +
+        "est\022\035\n\nprofile_id\030\001 \001(\tR\tprofileId\"x\n\033Si" +
+        "gnOutChatGptOAuthResponse\0222\n\007profile\030\001 \001" +
+        "(\0132\030.harness.v1.ModelProfileR\007profile\022%\n" +
+        "\016remote_revoked\030\002 \001(\010R\rremoteRevoked\"\255\003\n" +
+        "\017GitHubAppStatus\022\036\n\nconfigured\030\001 \001(\010R\nco" +
+        "nfigured\022\025\n\006app_id\030\002 \001(\tR\005appId\022\031\n\010app_s" +
+        "lug\030\003 \001(\tR\007appSlug\022\'\n\017installation_id\030\004 " +
+        "\001(\tR\016installationId\022#\n\raccount_login\030\005 \001" +
+        "(\tR\014accountLogin\0221\n\024repository_selection" +
+        "\030\006 \001(\tR\023repositorySelection\022\"\n\014repositor" +
+        "ies\030\007 \003(\tR\014repositories\022\037\n\013token_valid\030\010" +
+        " \001(\010R\ntokenValid\0226\n\030token_expires_at_uni" +
+        "x_ms\030\t \001(\003R\024tokenExpiresAtUnixMs\022+\n\022upda" +
+        "ted_at_unix_ms\030\n \001(\003R\017updatedAtUnixMs\022\035\n" +
+        "\nlast_error\030\013 \001(\tR\tlastError\"\033\n\031GetGitHu" +
+        "bAppStatusRequest\"Q\n\032GetGitHubAppStatusR" +
+        "esponse\0223\n\006status\030\001 \001(\0132\033.harness.v1.Git" +
+        "HubAppStatusR\006status\"\267\001\n\031ConfigureGitHub" +
+        "AppRequest\022\025\n\006app_id\030\001 \001(\tR\005appId\022+\n\017pri" +
+        "vate_key_pem\030\002 \001(\tH\000R\rprivateKeyPem\210\001\001\022\031" +
+        "\n\010app_slug\030\003 \001(\tR\007appSlug\022\'\n\017installatio" +
+        "n_id\030\004 \001(\tR\016installationIdB\022\n\020_private_k" +
+        "ey_pem\"Q\n\032ConfigureGitHubAppResponse\0223\n\006" +
+        "status\030\001 \001(\0132\033.harness.v1.GitHubAppStatu" +
+        "sR\006status\"A\n\034StartGitHubAppInstallReques" +
+        "t\022!\n\014redirect_uri\030\001 \001(\tR\013redirectUri\"V\n\035" +
+        "StartGitHubAppInstallResponse\022\037\n\013install" +
+        "_url\030\001 \001(\tR\ninstallUrl\022\024\n\005state\030\002 \001(\tR\005s" +
+        "tate\"\203\001\n\037CompleteGitHubAppInstallRequest" +
+        "\022\024\n\005state\030\001 \001(\tR\005state\022\'\n\017installation_i" +
+        "d\030\002 \001(\tR\016installationId\022!\n\014setup_action\030" +
+        "\003 \001(\tR\013setupAction\"W\n CompleteGitHubAppI" +
+        "nstallResponse\0223\n\006status\030\001 \001(\0132\033.harness" +
+        ".v1.GitHubAppStatusR\006status\" \n\036TestGitHu" +
+        "bAppConnectionRequest\"V\n\037TestGitHubAppCo" +
+        "nnectionResponse\0223\n\006status\030\001 \001(\0132\033.harne" +
+        "ss.v1.GitHubAppStatusR\006status\"\034\n\032Disconn" +
+        "ectGitHubAppRequest\"-\n\033DisconnectGitHubA" +
+        "ppResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"4\n\023ListMemori" +
+        "esRequest\022\035\n\nproject_id\030\001 \001(\tR\tprojectId" +
+        "\"J\n\024ListMemoriesResponse\0222\n\010memories\030\001 \003" +
+        "(\0132\026.harness.v1.MemoryItemR\010memories\"d\n\023" +
+        "UpsertMemoryRequest\022\035\n\nproject_id\030\001 \001(\tR" +
+        "\tprojectId\022.\n\006memory\030\002 \001(\0132\026.harness.v1." +
+        "MemoryItemR\006memory\"F\n\024UpsertMemoryRespon" +
+        "se\022.\n\006memory\030\001 \001(\0132\026.harness.v1.MemoryIt" +
+        "emR\006memory\"H\n\023DeleteMemoryRequest\022\035\n\npro" +
+        "ject_id\030\001 \001(\tR\tprojectId\022\022\n\004slug\030\002 \001(\tR\004" +
+        "slug\"&\n\024DeleteMemoryResponse\022\016\n\002ok\030\001 \001(\010" +
+        "R\002ok\"2\n\021ListSkillsRequest\022\035\n\nproject_id\030" +
+        "\001 \001(\tR\tprojectId\"E\n\022ListSkillsResponse\022/" +
+        "\n\006skills\030\001 \003(\0132\027.harness.v1.SkillBundleR" +
+        "\006skills\"b\n\022UpsertSkillRequest\022\035\n\nproject" +
+        "_id\030\001 \001(\tR\tprojectId\022-\n\005skill\030\002 \001(\0132\027.ha" +
+        "rness.v1.SkillBundleR\005skill\"D\n\023UpsertSki" +
+        "llResponse\022-\n\005skill\030\001 \001(\0132\027.harness.v1.S" +
+        "killBundleR\005skill\"/\n\022DeleteSkillRequest\022" +
+        "\031\n\010skill_id\030\001 \001(\tR\007skillId\"%\n\023DeleteSkil" +
+        "lResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\027\n\025ListMcpServ" +
+        "ersRequest\"T\n\026ListMcpServersResponse\022:\n\013" +
+        "mcp_servers\030\001 \003(\0132\031.harness.v1.McpServer" +
+        "SpecR\nmcpServers\"R\n\026UpsertMcpServerReque" +
+        "st\0228\n\nmcp_server\030\001 \001(\0132\031.harness.v1.McpS" +
+        "erverSpecR\tmcpServer\"S\n\027UpsertMcpServerR" +
+        "esponse\0228\n\nmcp_server\030\001 \001(\0132\031.harness.v1" +
+        ".McpServerSpecR\tmcpServer\"/\n\026DeleteMcpSe" +
+        "rverRequest\022\025\n\006mcp_id\030\001 \001(\tR\005mcpId\")\n\027De" +
+        "leteMcpServerResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\363\004" +
+        "\n\016WorkerNodeInfo\022\033\n\tworker_id\030\001 \001(\tR\010wor" +
+        "kerId\022\032\n\010hostname\030\002 \001(\tR\010hostname\022\016\n\002os\030" +
+        "\003 \001(\tR\002os\022\022\n\004arch\030\004 \001(\tR\004arch\022>\n\006labels\030" +
+        "\005 \003(\0132&.harness.v1.WorkerNodeInfo.Labels" +
+        "EntryR\006labels\022\'\n\017max_concurrency\030\006 \001(\005R\016" +
+        "maxConcurrency\022\037\n\013active_runs\030\007 \001(\005R\nact" +
+        "iveRuns\022\037\n\013cpu_percent\030\010 \001(\001R\ncpuPercent" +
+        "\022!\n\014memory_bytes\030\t \001(\004R\013memoryBytes\0223\n\026l" +
+        "ast_heartbeat_unix_ms\030\n \001(\003R\023lastHeartbe" +
+        "atUnixMs\022\026\n\006online\030\013 \001(\010R\006online\0222\n\025conn" +
+        "ected_instance_id\030\014 \001(\tR\023connectedInstan" +
+        "ceId\022\030\n\007version\030\r \001(\tR\007version\022=\n\rupdate" +
+        "_status\030\016 \001(\0132\030.harness.v1.UpdateStatusR" +
+        "\014updateStatus\022!\n\014build_commit\030\017 \001(\tR\013bui" +
+        "ldCommit\0329\n\013LabelsEntry\022\020\n\003key\030\001 \001(\tR\003ke" +
+        "y\022\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\024\n\022ListWorke" +
+        "rsRequest\"K\n\023ListWorkersResponse\0224\n\007work" +
+        "ers\030\001 \003(\0132\032.harness.v1.WorkerNodeInfoR\007w" +
+        "orkers\"\340\003\n\rSshHostConfig\022\016\n\002id\030\001 \001(\tR\002id" +
+        "\022\022\n\004name\030\002 \001(\tR\004name\022\022\n\004host\030\003 \001(\tR\004host" +
+        "\022\022\n\004port\030\004 \001(\005R\004port\022\032\n\010username\030\005 \001(\tR\010" +
+        "username\022&\n\017has_private_key\030\006 \001(\010R\rhasPr" +
+        "ivateKey\022=\n\006labels\030\007 \003(\0132%.harness.v1.Ss" +
+        "hHostConfig.LabelsEntryR\006labels\022\'\n\017max_c" +
+        "oncurrency\030\010 \001(\005R\016maxConcurrency\022\037\n\013dete" +
+        "cted_os\030\t \001(\tR\ndetectedOs\022#\n\rdetected_ar" +
+        "ch\030\n \001(\tR\014detectedArch\022#\n\rdeploy_status\030" +
+        "\013 \001(\tR\014deployStatus\0221\n\025last_deployed_uni" +
+        "x_ms\030\014 \001(\003R\022lastDeployedUnixMs\0329\n\013Labels" +
+        "Entry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005" +
+        "value:\0028\001\"\251\001\n\024UpsertSshHostRequest\022-\n\004ho" +
+        "st\030\001 \001(\0132\031.harness.v1.SshHostConfigR\004hos" +
+        "t\022$\n\013private_key\030\002 \001(\tH\000R\nprivateKey\210\001\001\022" +
+        "\037\n\010password\030\003 \001(\tH\001R\010password\210\001\001B\016\n\014_pri" +
+        "vate_keyB\013\n\t_password\"F\n\025UpsertSshHostRe" +
+        "sponse\022-\n\004host\030\001 \001(\0132\031.harness.v1.SshHos" +
+        "tConfigR\004host\"\025\n\023ListSshHostsRequest\"G\n\024" +
+        "ListSshHostsResponse\022/\n\005hosts\030\001 \003(\0132\031.ha" +
+        "rness.v1.SshHostConfigR\005hosts\"f\n\026DeployS" +
+        "shWorkerRequest\022\036\n\013ssh_host_id\030\001 \001(\tR\tss" +
+        "hHostId\022,\n\022control_public_url\030\002 \001(\tR\020con" +
+        "trolPublicUrl\"g\n\027DeploySshWorkerResponse" +
+        "\022-\n\004host\030\001 \001(\0132\031.harness.v1.SshHostConfi" +
+        "gR\004host\022\035\n\ndeploy_log\030\002 \001(\tR\tdeployLog\"6" +
+        "\n\024DeleteSshHostRequest\022\036\n\013ssh_host_id\030\001 " +
+        "\001(\tR\tsshHostId\"\'\n\025DeleteSshHostResponse\022" +
+        "\016\n\002ok\030\001 \001(\010R\002ok\"\371\001\n\020K8sClusterConfig\022\016\n\002" +
+        "id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022\034\n\tname" +
+        "space\030\003 \001(\tR\tnamespace\022!\n\014registry_url\030\004" +
+        " \001(\tR\013registryUrl\022,\n\022runtime_base_image\030" +
+        "\005 \001(\tR\020runtimeBaseImage\022%\n\016has_kubeconfi" +
+        "g\030\006 \001(\010R\rhasKubeconfig\022+\n\022updated_at_uni" +
+        "x_ms\030\007 \001(\003R\017updatedAtUnixMs\"\223\001\n\027UpsertK8" +
+        "sClusterRequest\0226\n\007cluster\030\001 \001(\0132\034.harne" +
+        "ss.v1.K8sClusterConfigR\007cluster\022,\n\017kubec" +
+        "onfig_yaml\030\002 \001(\tH\000R\016kubeconfigYaml\210\001\001B\022\n" +
+        "\020_kubeconfig_yaml\"R\n\030UpsertK8sClusterRes" +
+        "ponse\0226\n\007cluster\030\001 \001(\0132\034.harness.v1.K8sC" +
+        "lusterConfigR\007cluster\"\030\n\026ListK8sClusters" +
+        "Request\"S\n\027ListK8sClustersResponse\0228\n\010cl" +
+        "usters\030\001 \003(\0132\034.harness.v1.K8sClusterConf" +
+        "igR\010clusters\"8\n\027DeleteK8sClusterRequest\022" +
+        "\035\n\ncluster_id\030\001 \001(\tR\tclusterId\"*\n\030Delete" +
+        "K8sClusterResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\234\002\n\013E" +
+        "nvTemplate\022\016\n\002id\030\001 \001(\tR\002id\022\035\n\ncluster_id" +
+        "\030\002 \001(\tR\tclusterId\022\022\n\004name\030\003 \001(\tR\004name\022 \n" +
+        "\013description\030\004 \001(\tR\013description\022-\n\022docke" +
+        "rfile_content\030\005 \001(\tR\021dockerfileContent\022&" +
+        "\n\017last_built_hash\030\006 \001(\tR\rlastBuiltHash\022$" +
+        "\n\016last_image_ref\030\007 \001(\tR\014lastImageRef\022+\n\022" +
+        "updated_at_unix_ms\030\010 \001(\003R\017updatedAtUnixM" +
+        "s\"O\n\030UpsertEnvTemplateRequest\0223\n\010templat" +
+        "e\030\001 \001(\0132\027.harness.v1.EnvTemplateR\010templa" +
+        "te\"P\n\031UpsertEnvTemplateResponse\0223\n\010templ" +
+        "ate\030\001 \001(\0132\027.harness.v1.EnvTemplateR\010temp" +
+        "late\"8\n\027ListEnvTemplatesRequest\022\035\n\nclust" +
+        "er_id\030\001 \001(\tR\tclusterId\"Q\n\030ListEnvTemplat" +
+        "esResponse\0225\n\ttemplates\030\001 \003(\0132\027.harness." +
+        "v1.EnvTemplateR\ttemplates\";\n\030DeleteEnvTe" +
+        "mplateRequest\022\037\n\013template_id\030\001 \001(\tR\ntemp" +
+        "lateId\"+\n\031DeleteEnvTemplateResponse\022\016\n\002o" +
+        "k\030\001 \001(\010R\002ok\"B\n\035GetControlUpdateStatusReq" +
+        "uest\022!\n\014check_remote\030\001 \001(\010R\013checkRemote\"" +
+        "R\n\036GetControlUpdateStatusResponse\0220\n\006sta" +
+        "tus\030\001 \001(\0132\030.harness.v1.UpdateStatusR\006sta" +
+        "tus\"D\n\033TriggerControlUpdateRequest\022%\n\016ta" +
+        "rget_version\030\001 \001(\tR\rtargetVersion\"P\n\034Tri" +
+        "ggerControlUpdateResponse\0220\n\006status\030\001 \001(" +
+        "\0132\030.harness.v1.UpdateStatusR\006status\"\377\001\n\021" +
+        "WorkerUpdateEntry\022\033\n\tworker_id\030\001 \001(\tR\010wo" +
+        "rkerId\022\032\n\010hostname\030\002 \001(\tR\010hostname\022\016\n\002os" +
+        "\030\003 \001(\tR\002os\022\022\n\004arch\030\004 \001(\tR\004arch\022\032\n\010platfo" +
+        "rm\030\005 \001(\tR\010platform\022\026\n\006online\030\006 \001(\010R\006onli" +
+        "ne\022\'\n\017current_version\030\007 \001(\tR\016currentVers" +
+        "ion\0220\n\006status\030\010 \001(\0132\030.harness.v1.UpdateS" +
+        "tatusR\006status\">\n\031CheckWorkerUpdatesReque" +
+        "st\022!\n\014check_remote\030\001 \001(\010R\013checkRemote\"\241\001" +
+        "\n\032CheckWorkerUpdatesResponse\022%\n\016latest_v" +
+        "ersion\030\001 \001(\tR\rlatestVersion\022#\n\rlatest_co" +
+        "mmit\030\002 \001(\tR\014latestCommit\0227\n\007workers\030\003 \003(" +
+        "\0132\035.harness.v1.WorkerUpdateEntryR\007worker" +
+        "s\"b\n\032TriggerWorkerUpdateRequest\022\035\n\nworke" +
+        "r_ids\030\001 \003(\tR\tworkerIds\022%\n\016target_version" +
+        "\030\002 \001(\tR\rtargetVersion\"V\n\033TriggerWorkerUp" +
+        "dateResponse\0227\n\007workers\030\001 \003(\0132\035.harness." +
+        "v1.WorkerUpdateEntryR\007workers*p\n\014Endpoin" +
+        "tMode\022\035\n\031ENDPOINT_MODE_UNSPECIFIED\020\000\022\037\n\033" +
+        "ENDPOINT_MODE_CONTROL_PLANE\020\001\"\004\010\002\020\002*\032END" +
+        "POINT_MODE_LOCAL_DAEMON2\317\026\n\016CatalogServi" +
+        "ce\022T\n\rGetSystemInfo\022 .harness.v1.GetSyst" +
+        "emInfoRequest\032!.harness.v1.GetSystemInfo" +
+        "Response\022T\n\rUpsertProject\022 .harness.v1.U" +
+        "psertProjectRequest\032!.harness.v1.UpsertP" +
+        "rojectResponse\022Q\n\014ListProjects\022\037.harness" +
+        ".v1.ListProjectsRequest\032 .harness.v1.Lis" +
+        "tProjectsResponse\022T\n\rDeleteProject\022 .har" +
+        "ness.v1.DeleteProjectRequest\032!.harness.v" +
+        "1.DeleteProjectResponse\022T\n\rCreateSession" +
+        "\022 .harness.v1.CreateSessionRequest\032!.har" +
+        "ness.v1.CreateSessionResponse\022K\n\nGetSess" +
+        "ion\022\035.harness.v1.GetSessionRequest\032\036.har" +
+        "ness.v1.GetSessionResponse\022Q\n\014ListSessio" +
+        "ns\022\037.harness.v1.ListSessionsRequest\032 .ha" +
+        "rness.v1.ListSessionsResponse\022T\n\rUpdateS" +
+        "ession\022 .harness.v1.UpdateSessionRequest" +
+        "\032!.harness.v1.UpdateSessionResponse\022T\n\rD" +
+        "eleteSession\022 .harness.v1.DeleteSessionR" +
+        "equest\032!.harness.v1.DeleteSessionRespons" +
+        "e\022c\n\022UpsertModelProfile\022%.harness.v1.Ups" +
+        "ertModelProfileRequest\032&.harness.v1.Upse" +
+        "rtModelProfileResponse\022`\n\021ListModelProfi" +
+        "les\022$.harness.v1.ListModelProfilesReques" +
+        "t\032%.harness.v1.ListModelProfilesResponse" +
+        "\022c\n\022ListProviderModels\022%.harness.v1.List" +
+        "ProviderModelsRequest\032&.harness.v1.ListP" +
+        "roviderModelsResponse\022c\n\022DeleteModelProf" +
+        "ile\022%.harness.v1.DeleteModelProfileReque" +
+        "st\032&.harness.v1.DeleteModelProfileRespon" +
+        "se\022`\n\021StartChatGptOAuth\022$.harness.v1.Sta" +
+        "rtChatGptOAuthRequest\032%.harness.v1.Start" +
+        "ChatGptOAuthResponse\022i\n\024CompleteChatGptO" +
+        "Auth\022\'.harness.v1.CompleteChatGptOAuthRe" +
+        "quest\032(.harness.v1.CompleteChatGptOAuthR" +
+        "esponse\022f\n\023SignOutChatGptOAuth\022&.harness" +
+        ".v1.SignOutChatGptOAuthRequest\032\'.harness" +
+        ".v1.SignOutChatGptOAuthResponse\022c\n\022GetGi" +
+        "tHubAppStatus\022%.harness.v1.GetGitHubAppS" +
+        "tatusRequest\032&.harness.v1.GetGitHubAppSt" +
+        "atusResponse\022c\n\022ConfigureGitHubApp\022%.har" +
+        "ness.v1.ConfigureGitHubAppRequest\032&.harn" +
+        "ess.v1.ConfigureGitHubAppResponse\022l\n\025Sta" +
+        "rtGitHubAppInstall\022(.harness.v1.StartGit" +
+        "HubAppInstallRequest\032).harness.v1.StartG" +
+        "itHubAppInstallResponse\022u\n\030CompleteGitHu" +
+        "bAppInstall\022+.harness.v1.CompleteGitHubA" +
+        "ppInstallRequest\032,.harness.v1.CompleteGi" +
+        "tHubAppInstallResponse\022r\n\027TestGitHubAppC" +
+        "onnection\022*.harness.v1.TestGitHubAppConn" +
+        "ectionRequest\032+.harness.v1.TestGitHubApp" +
+        "ConnectionResponse\022f\n\023DisconnectGitHubAp" +
+        "p\022&.harness.v1.DisconnectGitHubAppReques" +
+        "t\032\'.harness.v1.DisconnectGitHubAppRespon" +
+        "se\022Q\n\014ListMemories\022\037.harness.v1.ListMemo" +
+        "riesRequest\032 .harness.v1.ListMemoriesRes" +
+        "ponse\022Q\n\014UpsertMemory\022\037.harness.v1.Upser" +
+        "tMemoryRequest\032 .harness.v1.UpsertMemory" +
+        "Response\022Q\n\014DeleteMemory\022\037.harness.v1.De" +
+        "leteMemoryRequest\032 .harness.v1.DeleteMem" +
+        "oryResponse\022K\n\nListSkills\022\035.harness.v1.L" +
+        "istSkillsRequest\032\036.harness.v1.ListSkills" +
+        "Response\022N\n\013UpsertSkill\022\036.harness.v1.Ups" +
+        "ertSkillRequest\032\037.harness.v1.UpsertSkill" +
+        "Response\022N\n\013DeleteSkill\022\036.harness.v1.Del" +
+        "eteSkillRequest\032\037.harness.v1.DeleteSkill" +
+        "Response\022W\n\016ListMcpServers\022!.harness.v1." +
+        "ListMcpServersRequest\032\".harness.v1.ListM" +
+        "cpServersResponse\022Z\n\017UpsertMcpServer\022\".h" +
+        "arness.v1.UpsertMcpServerRequest\032#.harne" +
+        "ss.v1.UpsertMcpServerResponse\022Z\n\017DeleteM" +
+        "cpServer\022\".harness.v1.DeleteMcpServerReq" +
+        "uest\032#.harness.v1.DeleteMcpServerRespons" +
+        "e2\246\013\n\023ClusterAdminService\022N\n\013ListWorkers" +
+        "\022\036.harness.v1.ListWorkersRequest\032\037.harne" +
+        "ss.v1.ListWorkersResponse\022o\n\026GetControlU" +
+        "pdateStatus\022).harness.v1.GetControlUpdat" +
+        "eStatusRequest\032*.harness.v1.GetControlUp" +
+        "dateStatusResponse\022i\n\024TriggerControlUpda" +
+        "te\022\'.harness.v1.TriggerControlUpdateRequ" +
+        "est\032(.harness.v1.TriggerControlUpdateRes" +
+        "ponse\022c\n\022CheckWorkerUpdates\022%.harness.v1" +
+        ".CheckWorkerUpdatesRequest\032&.harness.v1." +
+        "CheckWorkerUpdatesResponse\022f\n\023TriggerWor" +
+        "kerUpdate\022&.harness.v1.TriggerWorkerUpda" +
+        "teRequest\032\'.harness.v1.TriggerWorkerUpda" +
+        "teResponse\022T\n\rUpsertSshHost\022 .harness.v1" +
+        ".UpsertSshHostRequest\032!.harness.v1.Upser" +
+        "tSshHostResponse\022Q\n\014ListSshHosts\022\037.harne" +
+        "ss.v1.ListSshHostsRequest\032 .harness.v1.L" +
+        "istSshHostsResponse\022Z\n\017DeploySshWorker\022\"" +
+        ".harness.v1.DeploySshWorkerRequest\032#.har" +
+        "ness.v1.DeploySshWorkerResponse\022T\n\rDelet",
+        "eSshHost\022 .harness.v1.DeleteSshHostReque" +
+        "st\032!.harness.v1.DeleteSshHostResponse\022]\n" +
+        "\020UpsertK8sCluster\022#.harness.v1.UpsertK8s" +
+        "ClusterRequest\032$.harness.v1.UpsertK8sClu" +
+        "sterResponse\022Z\n\017ListK8sClusters\022\".harnes" +
+        "s.v1.ListK8sClustersRequest\032#.harness.v1" +
+        ".ListK8sClustersResponse\022]\n\020DeleteK8sClu" +
+        "ster\022#.harness.v1.DeleteK8sClusterReques" +
+        "t\032$.harness.v1.DeleteK8sClusterResponse\022" +
+        "`\n\021UpsertEnvTemplate\022$.harness.v1.Upsert" +
+        "EnvTemplateRequest\032%.harness.v1.UpsertEn" +
+        "vTemplateResponse\022]\n\020ListEnvTemplates\022#." +
+        "harness.v1.ListEnvTemplatesRequest\032$.har" +
+        "ness.v1.ListEnvTemplatesResponse\022`\n\021Dele" +
+        "teEnvTemplate\022$.harness.v1.DeleteEnvTemp" +
+        "lateRequest\032%.harness.v1.DeleteEnvTempla" +
+        "teResponseBr\n\023com.harnessgroup.v1P\001ZFgit" +
+        "hub.com/zhangjiongai-debug/HarnessGroup/" +
+        "gen/go/harness/v1;harnessv1\252\002\nHarness.V1" +
+        "\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -1132,7 +1136,7 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_ModelProfile_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ModelProfile_descriptor,
-        new java.lang.String[] { "Id", "Name", "Kind", "BaseUrl", "Model", "HasApiKey", "MaskedApiKey", "MaxTokens", "Temperature", "Stream", "UseMaxCompletionTokens", "ExtraHeaders", "ReasoningEffort", "IsDefault", "OauthConnected", "OauthEmail", "OauthPlanUsageEnabled", "OauthExpiresAtUnixMs", "OauthReauthRequired", });
+        new java.lang.String[] { "Id", "Name", "Kind", "BaseUrl", "Model", "HasApiKey", "MaskedApiKey", "MaxTokens", "Temperature", "Stream", "UseMaxCompletionTokens", "ExtraHeaders", "ReasoningEffort", "IsDefault", "OauthConnected", "OauthEmail", "OauthPlanUsageEnabled", "OauthExpiresAtUnixMs", "OauthReauthRequired", "CompactionModel", "CompactionReasoningEffort", });
     internal_static_harness_v1_ModelProfile_ExtraHeadersEntry_descriptor =
       internal_static_harness_v1_ModelProfile_descriptor.getNestedType(0);
     internal_static_harness_v1_ModelProfile_ExtraHeadersEntry_fieldAccessorTable = new
