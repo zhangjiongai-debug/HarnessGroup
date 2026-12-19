@@ -37,7 +37,7 @@ func TestSubscribeRunEventsKeepaliveDuringIdle(t *testing.T) {
 	}
 	sessID := sess.Summary.Id
 	runID := "run-keepalive"
-	if err := st.CreateRun(ctx, &v1.RunRecord{RunId: runID, SessionId: sessID, ProjectId: "default", Status: v1.RunStatus_RUN_STATUS_RUNNING}, ""); err != nil {
+	if _, err := st.EnqueueTurn(ctx, &v1.RunRecord{RunId: runID, SessionId: sessID, ProjectId: "default", Status: v1.RunStatus_RUN_STATUS_RUNNING}, &v1.SubmitTurnRequest{}, ""); err != nil {
 		t.Fatalf("create run: %v", err)
 	}
 	start := &v1.RunEvent{RunId: runID, SessionId: sessID, Seq: 1, Payload: &v1.RunEvent_StatusChanged{
@@ -102,7 +102,7 @@ func TestSubscribeRunEventsKeepaliveDuringIdle(t *testing.T) {
 	_ = st.AppendRunEvents(ctx, []*v1.RunEvent{delta, done})
 	eb.Publish(delta)
 	eb.Publish(done)
-	_ = st.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_COMPLETED, "", "", time.Now().UnixMilli())
+	_, _ = st.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_COMPLETED, "", "", time.Now().UnixMilli())
 
 	var seqs []uint64
 	for {
@@ -171,7 +171,7 @@ func TestSubscribeRunEventsClosesWhenRunTerminalWithoutEvent(t *testing.T) {
 	svc.runEventKeepalive = 30 * time.Millisecond
 	sess, _ := st.CreateSession(ctx, "default", "terminal")
 	runID := "run-terminal-silent"
-	if err := st.CreateRun(ctx, &v1.RunRecord{RunId: runID, SessionId: sess.Summary.Id, ProjectId: "default", Status: v1.RunStatus_RUN_STATUS_RUNNING}, ""); err != nil {
+	if _, err := st.EnqueueTurn(ctx, &v1.RunRecord{RunId: runID, SessionId: sess.Summary.Id, ProjectId: "default", Status: v1.RunStatus_RUN_STATUS_RUNNING}, &v1.SubmitTurnRequest{}, ""); err != nil {
 		t.Fatalf("create run: %v", err)
 	}
 	_, h := harnessv1connect.NewExecutionServiceHandler(svc)
@@ -193,7 +193,7 @@ func TestSubscribeRunEventsClosesWhenRunTerminalWithoutEvent(t *testing.T) {
 	// Terminal status recorded, but the terminal event never reaches the subscriber.
 	final := &v1.RunEvent{RunId: runID, SessionId: sess.Summary.Id, Seq: 1, Payload: &v1.RunEvent_RunCompleted{RunCompleted: &v1.RunCompleted{}}}
 	_ = st.AppendRunEvents(ctx, []*v1.RunEvent{final})
-	_ = st.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_COMPLETED, "", "", time.Now().UnixMilli())
+	_, _ = st.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_COMPLETED, "", "", time.Now().UnixMilli())
 	select {
 	case err := <-doneCh:
 		if err != nil {
@@ -205,7 +205,10 @@ func TestSubscribeRunEventsClosesWhenRunTerminalWithoutEvent(t *testing.T) {
 
 	// Client disconnect stops the handler (no goroutine leak visible as panic); covered by ctx cancellation.
 	cctx, ccancel := context.WithCancel(ctx)
-	_ = st.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_RUNNING, "", "", 0)
+	runID += "-silent"
+	if _, err := st.EnqueueTurn(ctx, &v1.RunRecord{RunId: runID, SessionId: sess.Summary.Id, Status: v1.RunStatus_RUN_STATUS_RUNNING}, &v1.SubmitTurnRequest{}, ""); err != nil {
+		t.Fatal(err)
+	}
 	s3, err := client.SubscribeRunEvents(cctx, connect.NewRequest(&v1.SubscribeRunEventsRequest{RunId: runID, AfterSeq: 1}))
 	if err != nil {
 		t.Fatalf("subscribe: %v", err)

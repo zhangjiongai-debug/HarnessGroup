@@ -106,11 +106,37 @@ final class EndpointStore: ObservableObject {
         let endpoint: String
         let session: String
     }
-    private var drafts: [DraftKey: String] = [:]
+    private var drafts: [DraftKey: ComposerDraft] = [:]
+    private var draftKey: DraftKey { DraftKey(endpoint: selectedEndpointID, session: selectedSessionID) }
+    private var currentDraft: ComposerDraft {
+        get { ComposerDraft(text: composerText, attachments: composerAttachments) }
+        set { composerText = newValue.text; composerAttachments = newValue.attachments }
+    }
+
+    @Published private(set) var waitingCount = 0
+    private var queueRevision = 0
+
+    var supportsSessionQueue: Bool {
+        RunStreamSupport.supportsSessionQueue(apiVersion: systemInfo?.apiVersion ?? "")
+    }
+
+    private func refreshQueue() {
+        queueRevision += 1
+        guard let client = activeClient, supportsSessionQueue, !activeRunID.isEmpty else {
+            waitingCount = 0
+            return
+        }
+        let generation = queueRevision
+        let session = selectedSessionID
+        Task {
+            guard let runs = try? await client.listRuns(sessionID: session), generation == queueRevision else { return }
+            waitingCount = runs.filter { $0.status == .queued && $0.runId != activeRunID }.count
+        }
+    }
 
     var canSend: Bool {
-        isConnected && !isConnecting && !loadingSession && !updatingReasoning && !submitting && !isRunningTurn
-            && activeSessionDetail != nil
+        isConnected && !isConnecting && !loadingSession && !updatingReasoning && !submitting
+            && (activeRunID.isEmpty || supportsSessionQueue) && activeSessionDetail != nil
             && (!composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !composerAttachments.isEmpty)
     }
 
@@ -346,10 +372,12 @@ final class EndpointStore: ObservableObject {
         selectionRevision += 1
         streamTask?.cancel()
         if !selectedSessionID.isEmpty {
-            drafts[DraftKey(endpoint: selectedEndpointID, session: selectedSessionID)] = composerText.isEmpty ? nil : composerText
+            drafts[draftKey] = currentDraft.isEmpty ? nil : currentDraft
         }
         selectedSessionID = id
-        composerText = drafts[DraftKey(endpoint: selectedEndpointID, session: id)] ?? ""
+        currentDraft = drafts.removeValue(forKey: draftKey) ?? ComposerDraft()
+        queueRevision += 1
+        waitingCount = 0
         activeRunID = ""
         runStatus = .unspecified
         runStatusDetail = ""
@@ -362,7 +390,6 @@ final class EndpointStore: ObservableObject {
         activeSessionDetail = nil
         submitting = false
         loadingSession = false
-        composerAttachments = []
         compactStartedAt = nil
         compactResult = nil
         compactDuration = nil
@@ -542,8 +569,7 @@ final class EndpointStore: ObservableObject {
             goalCondition = goals[sessionStateKey]
             runStatus = detail.summary?.lastRunStatus ?? .unspecified
             if let activeRun = detail.summary?.activeRunId, !activeRun.isEmpty {
-                activeRunID = activeRun
-                startStreamingRun(runID: activeRun)
+                followRun(activeRun, status: runStatus)
             }
         } catch {
             if revision == selectionRevision { connectionError = error.localizedDescription }
@@ -554,18 +580,38 @@ final class EndpointStore: ObservableObject {
 
     func sendTurn() {
         guard canSend else { return }
-        let prompt = composerText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let images = composerAttachments
-        composerAttachments = []
-        submitTurn(text: prompt, attachments: images)
+        let draft = currentDraft
+        submitTurn(text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: draft.attachments, draft: draft)
     }
 
-    private func submitTurn(text prompt: String, attachments images: [ComposerAttachment]) {
-        guard let client = activeClient, isConnected, activeSessionDetail != nil else { return }
+    private func followRun(_ id: String, status: RunStatusDTO) {
+        guard !id.isEmpty, id != activeRunID else { return }
+        if !compactRunID.isEmpty && id != compactRunID {
+            compactRunID = ""
+            compactStartedAt = nil
+        }
+        activeRunID = id
+        runStatus = status
+        runStatusDetail = status.badgeText
+        runRound = 0
+        runMaxRounds = Int32(runtimeSettings.effectiveInteractiveMaxTurns)
+        runStartedAt = Date()
+        runEndedAt = nil
+        liveDraft = nil
+        compactResult = nil
+        lastSeenSeqByRun[id] = 0
+        startStreamingRun(runID: id)
+        refreshQueue()
+    }
+
+    private func submitTurn(text prompt: String, attachments images: [ComposerAttachment], draft: ComposerDraft? = nil) {
+        guard let client = activeClient, !submitting, activeSessionDetail != nil else { return }
+        let key = draftKey
+        let previousRun = activeRunID
         compactResult = nil
         submitting = true
         let revision = selectionRevision
-        composerText = ""
+        if draft != nil { currentDraft = ComposerDraft() }
         connectionError = nil
 
         var blocks: [ContentBlockDTO] = []
@@ -577,9 +623,7 @@ final class EndpointStore: ObservableObject {
             )))
         }
         let userMsg = ChatMessageDTO(role: "user", blocks: blocks)
-        if activeSessionDetail != nil {
-            activeSessionDetail?.messages.append(userMsg)
-        }
+        if previousRun.isEmpty { activeSessionDetail?.messages.append(userMsg) }
 
         var target: ComputeTargetDTO?
         if !targetWorkerID.isEmpty {
@@ -601,36 +645,57 @@ final class EndpointStore: ObservableObject {
         Task {
             do {
                 let res = try await client.submitTurn(req)
-                if let idx = sessions.firstIndex(where: { $0.id == res.sessionId }), client === activeClient {
-                    sessions[idx].activeRunId = res.runId
+                // A queued response may be waiting for another turn or simply for
+                // a worker. Follow the owner so its stream and approvals stay live.
+                let sync = supportsSessionQueue && (res.status == .queued || !previousRun.isEmpty)
+                let ownerBeforeRefresh = activeRunID
+                let detail = sync ? try? await client.getSession(sessionID: res.sessionId) : nil
+                guard revision == selectionRevision else { return }
+                submitting = false
+                // A newer stream may have taken over while GetSession was in flight.
+                if ownerBeforeRefresh != activeRunID && !activeRunID.isEmpty {
+                    refreshQueue()
+                    return
+                }
+                if let detail {
+                    let owner = detail.summary?.activeRunId ?? ""
+                    if owner == activeRunID && !owner.isEmpty {
+                        refreshQueue()
+                        return
+                    }
+                    activeSessionDetail = detail
+                    pendingInterrupts = detail.pendingInterrupts
+                    if owner.isEmpty {
+                        streamTask?.cancel()
+                        compactRunID = ""
+                        compactStartedAt = nil
+                        activeRunID = ""
+                        liveDraft = nil
+                        runStatus = detail.summary?.lastRunStatus ?? .completed
+                        refreshQueue()
+                    } else {
+                        followRun(owner, status: detail.summary?.lastRunStatus ?? .queued)
+                    }
+                } else if !previousRun.isEmpty && activeRunID == previousRun {
+                    refreshQueue()
+                } else {
+                    followRun(res.runId, status: res.status ?? .queued)
+                }
+                if let idx = sessions.firstIndex(where: { $0.id == res.sessionId }) {
+                    sessions[idx].activeRunId = activeRunID
+                }
+            } catch {
+                if let draft {
+                    if key == draftKey {
+                        currentDraft = currentDraft.restoring(draft)
+                    } else {
+                        drafts[key] = (drafts[key] ?? ComposerDraft()).restoring(draft)
+                    }
                 }
                 guard selectionRevision == revision else { return }
                 submitting = false
-                if selectedSessionID != res.sessionId {
-                    selectedSessionID = res.sessionId
-                }
-                self.activeRunID = res.runId
-                self.runStatus = res.status ?? .queued
-                self.runStatusDetail = "任务已提交…"
-                self.runRound = 0
-                self.runMaxRounds = Int32(self.runtimeSettings.effectiveInteractiveMaxTurns)
-                self.runStartedAt = Date()
-                self.runEndedAt = nil
-                self.lastSeenSeqByRun[res.runId] = 0
-                startStreamingRun(runID: res.runId)
-            } catch {
-                guard selectionRevision == revision else {
-                    if client === activeClient {
-                        let key = DraftKey(endpoint: selectedEndpointID, session: req.sessionId)
-                        drafts[key] = prompt + (drafts[key].map { "\n" + $0 } ?? "")
-                    }
-                    return
-                }
-                submitting = false
                 activeSessionDetail?.messages.removeAll { $0.id == userMsg.id }
-                composerText = composerText.isEmpty ? prompt : prompt + "\n" + composerText
-                composerAttachments = images + composerAttachments
-                self.connectionError = error.localizedDescription
+                connectionError = error.localizedDescription
             }
         }
     }
@@ -737,6 +802,11 @@ final class EndpointStore: ObservableObject {
             }
         }
         self.activeRunID = ""
+        if let summary = refreshed?.summary, !summary.activeRunId.isEmpty, summary.activeRunId != runID {
+            followRun(summary.activeRunId, status: summary.lastRunStatus)
+        } else {
+            refreshQueue()
+        }
     }
 
     private func applyRunEvent(_ ev: RunEventDTO) {
@@ -858,7 +928,11 @@ final class EndpointStore: ObservableObject {
         guard let client = activeClient, !activeRunID.isEmpty else { return }
         let rid = activeRunID
         Task {
-            try? await client.cancelRun(runID: rid)
+            do {
+                try await client.cancelRun(runID: rid)
+            } catch {
+                if client === activeClient && rid == activeRunID { connectionError = error.localizedDescription }
+            }
         }
     }
 

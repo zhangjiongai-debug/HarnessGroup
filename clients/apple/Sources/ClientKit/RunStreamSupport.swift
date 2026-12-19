@@ -2,6 +2,13 @@ import Foundation
 
 /// Helpers for the SubscribeRunEvents stream: keepalive detection, cursor tracking and reconnect policy.
 enum RunStreamSupport {
+    // Older servers accept concurrent submissions but overwrite the previous turn.
+    static func supportsSessionQueue(apiVersion: String) -> Bool {
+        let parts = apiVersion.drop(while: { $0 == "v" }).split(separator: ".")
+        guard parts.count >= 2, let major = Int(parts[0]), let minor = Int(parts[1]) else { return false }
+        return major == 1 && minor >= 1
+    }
+
     /// Control-plane keepalive frames carry seq == 0 and no payload. They only keep the connection alive.
     static func isKeepalive(_ ev: RunEventDTO) -> Bool {
         guard ev.seq == 0 else { return false }
@@ -53,12 +60,11 @@ enum RunStreamSupport {
     static func outcome(runID: String, summary: SessionSummaryDTO?) -> RunOutcome {
         guard let summary else { return .unknown }
         if summary.activeRunId == runID { return .stillActive }
-        // The session no longer tracks this run as active: it finished (or was superseded).
+        // A different owner may be the predecessor of a queued run. Consult GetRun.
         if summary.activeRunId.isEmpty {
             return .finished(summary.lastRunStatus.isTerminal ? summary.lastRunStatus : .completed)
         }
-        // Another run became active on the session, so this one is over.
-        return .finished(summary.lastRunStatus.isTerminal ? summary.lastRunStatus : .completed)
+        return .unknown
     }
 }
 
@@ -98,5 +104,19 @@ struct RunRecordDTO: Codable, Equatable, Sendable {
         case 11: return .failedWorkerLost
         default: return .unspecified
         }
+    }
+}
+
+/// Keep images with their text on session switches and failed submissions.
+struct ComposerDraft {
+    var text = ""
+    var attachments: [ComposerAttachment] = []
+
+    var isEmpty: Bool { text.isEmpty && attachments.isEmpty }
+
+    func restoring(_ earlier: ComposerDraft) -> ComposerDraft {
+        let merged = [earlier.text, text].filter { !$0.isEmpty }.joined(separator: "\n")
+        let ids = Set(earlier.attachments.map(\.id))
+        return ComposerDraft(text: merged, attachments: earlier.attachments + attachments.filter { !ids.contains($0.id) })
     }
 }

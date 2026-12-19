@@ -65,9 +65,9 @@ type Store interface {
 	GetSession(ctx context.Context, sessionID string) (*v1.SessionDetail, error)
 	ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error)
 	UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error)
-	AppendSessionUserMessage(ctx context.Context, sessionID, activeRunID string, msg *v1.ChatMessage) (*v1.SessionDetail, error)
-	// MarkSessionActiveRun marks a run (e.g. manual context compaction) active without appending a message.
-	MarkSessionActiveRun(ctx context.Context, sessionID, activeRunID string) (*v1.SessionDetail, error)
+	// EnqueueTurn reserves the session or queues the input. Only the owner gets a snapshot.
+	EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v1.SubmitTurnRequest, encryptedOptions string) (*ReadyTurn, error)
+	CancelWaitingTurn(ctx context.Context, runID string) (bool, error)
 	GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error)
 	DeleteSession(ctx context.Context, sessionID string) error
 
@@ -109,15 +109,14 @@ type Store interface {
 	DeleteMcpServer(ctx context.Context, mcpID string) error
 
 	// Runs, Events & Interrupts
-	CreateRun(ctx context.Context, rec *v1.RunRecord, webhookURL string) error
-	UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) error
+	UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) (*ReadyTurn, error)
 	GetRun(ctx context.Context, runID string) (*v1.RunRecord, error)
 	ListRuns(ctx context.Context, sessionID string, limit int32) ([]*v1.RunRecord, error)
 	AppendRunEvents(ctx context.Context, events []*v1.RunEvent) error
 	ListRunEventsAfter(ctx context.Context, runID string, afterSeq uint64) ([]*v1.RunEvent, error)
 	SavePendingInterrupt(ctx context.Context, req *v1.InterruptRequest) error
 	DeletePendingInterrupt(ctx context.Context, interruptID string) (*v1.InterruptRequest, error)
-	CommitRunBundle(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64) error
+	CommitRunBundle(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64) (*ReadyTurn, error)
 
 	// Artifacts
 	SaveArtifact(ctx context.Context, meta *v1.ArtifactMeta, storagePath string) error

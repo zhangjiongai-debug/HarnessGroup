@@ -3,6 +3,7 @@ package rpc
 import (
 	"context"
 	"errors"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -64,7 +65,7 @@ func NewExecutionService(
 	if oauth == nil {
 		oauth = NewChatGPTOAuthManager(st, vault)
 	}
-	return &ExecutionService{
+	svc := &ExecutionService{
 		store:     st,
 		vault:     vault,
 		bus:       eb,
@@ -78,163 +79,159 @@ func NewExecutionService(
 			return NewGitHubAppManager(st, vault)
 		}(),
 	}
+	if hub != nil {
+		hub.SetTurnHandler(svc.dispatchWaitingTurn)
+	}
+	return svc
 }
 
 func (s *ExecutionService) SubmitTurn(
 	ctx context.Context,
 	req *connect.Request[v1.SubmitTurnRequest],
 ) (*connect.Response[v1.SubmitTurnResponse], error) {
+	msg := req.Msg
+	projectID, sessionID, title := msg.ProjectId, msg.SessionId, "新会话"
 	now := time.Now().UnixMilli()
-	runID := uuid.NewString()
-
-	var (
-		bundle       *v1.TaskDispatchBundle
-		warmWorkerID string
-		projectID    string
-		sessionID    string
-	)
-
-	if req.Msg.InlineDispatch != nil {
-		bundle = req.Msg.InlineDispatch
-		bundle.RunId = runID
-		if bundle.ProjectId == "" {
-			bundle.ProjectId = "default"
-		}
-		if bundle.SessionId == "" {
-			sess, err := s.store.CreateSession(ctx, bundle.ProjectId, "API 会话")
-			if err != nil {
-				return nil, connect.NewError(connect.CodeInternal, err)
-			}
-			bundle.SessionId = sess.Summary.Id
-		}
-		projectID = bundle.ProjectId
-		sessionID = bundle.SessionId
-	} else {
-		compact := req.Msg.CompactContext
-		if req.Msg.UserInput == nil && !compact {
+	var options string
+	if inline := msg.InlineDispatch; inline != nil {
+		projectID, sessionID, title = inline.ProjectId, inline.SessionId, "API 会话"
+	} else if !msg.CompactContext {
+		input := msg.UserInput
+		if input == nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_input is required"))
 		}
-		projectID = req.Msg.ProjectId
-		if projectID == "" {
-			projectID = "default"
+		if input.Id == "" {
+			input.Id = uuid.NewString()
 		}
-		sessionID = req.Msg.SessionId
-		var sessDetail *v1.SessionDetail
-		if sessionID == "" {
-			created, err := s.store.CreateSession(ctx, projectID, "新会话")
-			if err != nil {
-				return nil, connect.NewError(connect.CodeInternal, err)
-			}
-			sessDetail = created
-			sessionID = created.Summary.Id
-		} else {
-			loaded, err := s.store.GetSession(ctx, sessionID)
-			if errors.Is(err, store.ErrNotFound) {
-				return nil, connect.NewError(connect.CodeNotFound, err)
-			}
-			if err != nil {
-				return nil, connect.NewError(connect.CodeInternal, err)
-			}
-			sessDetail = loaded
-			if compact && sessDetail.Summary != nil && sessDetail.Summary.ActiveRunId != "" {
-				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("会话正在运行，请等待当前任务结束后再压缩上下文"))
-			}
-			if sessDetail.Summary != nil && sessDetail.Summary.ProjectId != "" {
-				projectID = sessDetail.Summary.ProjectId
-			}
+		if input.Role == "" {
+			input.Role = "user"
+		}
+		if input.CreatedAtUnixMs == 0 {
+			input.CreatedAtUnixMs = now
 		}
 
-		if compact && (sessDetail == nil || len(sessDetail.Messages) == 0) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("当前会话还没有可压缩的上下文"))
+		// Queue only request options, never a resolved bundle with decrypted keys
+		// or a snapshot of history. Workspace overrides may contain credentials.
+		opts := proto.Clone(msg).(*v1.SubmitTurnRequest)
+		opts.UserInput = nil
+		data, err := proto.Marshal(opts)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
-		userMsg := req.Msg.UserInput
-		if userMsg == nil {
-			userMsg = &v1.ChatMessage{}
+		options, err = s.vault.Encrypt(string(data))
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		if userMsg.Id == "" {
-			userMsg.Id = uuid.NewString()
+	}
+	if sessionID == "" {
+		sess, err := s.store.CreateSession(ctx, projectID, title)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		if userMsg.Role == "" {
-			userMsg.Role = "user"
+		sessionID = sess.Summary.Id
+	}
+	rec := &v1.RunRecord{RunId: uuid.NewString(), SessionId: sessionID, Status: v1.RunStatus_RUN_STATUS_QUEUED, StartedAtUnixMs: now}
+	turn, err := s.store.EnqueueTurn(ctx, rec, msg, options)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	case errors.Is(err, store.ErrSessionBusy), errors.Is(err, store.ErrStaleHistory):
+		return nil, connect.NewError(connect.CodeAborted, err)
+	case errors.Is(err, store.ErrEmptySession):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	case err != nil:
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	status := v1.RunStatus_RUN_STATUS_QUEUED
+	if turn != nil {
+		// Admission is committed. A disconnected HTTP client must not strand the session.
+		status, err = s.dispatchTurn(context.WithoutCancel(ctx), turn, msg)
+		if err != nil {
+			s.failDispatch(turn, err)
+			return nil, err
 		}
-		if userMsg.CreatedAtUnixMs == 0 {
-			userMsg.CreatedAtUnixMs = now
-		}
+	}
+	return connect.NewResponse(&v1.SubmitTurnResponse{RunId: rec.RunId, SessionId: sessionID, Status: status, ApiVersion: APIVersion}), nil
+}
 
-		// Load project config, memories, skills, MCP servers, and decrypted LLM keys in memory.
-		storedProj, err := s.store.GetProject(ctx, projectID)
+func (s *ExecutionService) dispatchWaitingTurn(turn *store.ReadyTurn) {
+	var opts v1.SubmitTurnRequest
+	data, err := s.vault.Decrypt(turn.EncryptedOptions)
+	if err == nil {
+		err = proto.Unmarshal([]byte(data), &opts)
+	}
+	if err == nil {
+		_, err = s.dispatchTurn(context.Background(), turn, &opts)
+	}
+	if err != nil {
+		s.failDispatch(turn, err)
+	}
+}
+
+func (s *ExecutionService) failDispatch(turn *store.ReadyTurn, cause error) {
+	ctx := context.Background()
+	now := time.Now().UnixMilli()
+	next, err := s.store.UpdateRunStatus(ctx, turn.RunID, v1.RunStatus_RUN_STATUS_FAILED, "", cause.Error(), now)
+	if err != nil {
+		log.Printf("cannot finalize dispatch failure for %s: %v", turn.RunID, err)
+		return
+	}
+	ev := &v1.RunEvent{RunId: turn.RunID, SessionId: turn.Session.Summary.Id, Seq: 1, TimestampUnixMs: now,
+		Payload: &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{Code: "DISPATCH_FAILED", Message: cause.Error()}}}
+	_ = s.store.AppendRunEvents(ctx, []*v1.RunEvent{ev})
+	s.bus.Publish(ev)
+	s.hub.DispatchNext(next)
+}
+
+func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTurn, msg *v1.SubmitTurnRequest) (v1.RunStatus, error) {
+	sess := turn.Session
+	sessionID, projectID := sess.Summary.Id, sess.Summary.ProjectId
+	bundle := msg.InlineDispatch
+	if bundle != nil {
+		bundle.ProjectId, bundle.SessionId, bundle.RunId = projectID, sessionID, turn.RunID
+	} else {
+		proj, err := s.store.GetProject(ctx, projectID)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return 0, connect.NewError(connect.CodeInternal, err)
 		}
-
-		ws, err := s.resolveWorkspace(req.Msg, storedProj, sessDetail)
+		ws, err := s.resolveWorkspace(msg, proj, sess)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
+			return 0, connect.NewError(connect.CodeInternal, err)
 		}
-
-		routing, err := s.resolveModelRouting(ctx, req.Msg, storedProj)
+		routing, err := s.resolveModelRouting(ctx, msg, proj)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			return 0, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
-
 		memories, _ := s.store.ListMemories(ctx, projectID)
-		skills, _ := s.resolveSkills(ctx, projectID, req.Msg, storedProj)
-		mcps, _ := s.resolveMcpServers(ctx, req.Msg, storedProj)
-		policy := resolvePolicy(req.Msg.PolicyOverride, storedProj)
-
-		warmWorkerID, _ = s.store.GetSessionWarmWorker(ctx, sessionID, now)
-
+		skills, _ := s.resolveSkills(ctx, projectID, msg, proj)
+		mcps, _ := s.resolveMcpServers(ctx, msg, proj)
 		bundle = &v1.TaskDispatchBundle{
 			TenantId:              "default",
 			ProjectId:             projectID,
 			SessionId:             sessionID,
-			RunId:                 runID,
-			Target:                req.Msg.Target,
+			RunId:                 turn.RunID,
+			Target:                msg.Target,
 			Workspace:             ws,
-			HistoryMessages:       sessDetail.Messages,
-			Todos:                 sessDetail.Todos,
-			UserInput:             userMsg,
+			HistoryMessages:       sess.Messages,
+			Todos:                 sess.Todos,
+			UserInput:             turn.Input,
 			Memories:              memories,
 			Skills:                skills,
 			McpServers:            mcps,
 			Models:                routing,
-			Policy:                policy,
+			Policy:                resolvePolicy(msg.PolicyOverride, proj),
 			ArtifactUploadBaseUrl: strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts",
-			CompactContext:        compact,
-		}
-
-		if compact {
-			_, _ = s.store.MarkSessionActiveRun(ctx, sessionID, runID)
-		} else {
-			_, _ = s.store.AppendSessionUserMessage(ctx, sessionID, runID, userMsg)
+			CompactContext:        msg.CompactContext,
 		}
 	}
-
-	runRec := &v1.RunRecord{
-		RunId:           runID,
-		SessionId:       sessionID,
-		ProjectId:       projectID,
-		Status:          v1.RunStatus_RUN_STATUS_QUEUED,
-		StartedAtUnixMs: now,
-	}
-	if err := s.store.CreateRun(ctx, runRec, req.Msg.WebhookUrl); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-
+	warmWorkerID, _ := s.store.GetSessionWarmWorker(ctx, sessionID, time.Now().UnixMilli())
 	s.githubApp.InjectIntoBundle(ctx, bundle)
 	workerID, queued := s.hub.Dispatch(bundle, warmWorkerID)
-	initialStatus := v1.RunStatus_RUN_STATUS_QUEUED
-	if !queued {
-		initialStatus = v1.RunStatus_RUN_STATUS_MATERIALIZING
-		_ = s.store.UpdateRunStatus(ctx, runID, initialStatus, workerID, "", 0)
+	if queued {
+		return v1.RunStatus_RUN_STATUS_QUEUED, nil
 	}
-
-	return connect.NewResponse(&v1.SubmitTurnResponse{
-		RunId:      runID,
-		SessionId:  sessionID,
-		Status:     initialStatus,
-		ApiVersion: APIVersion,
-	}), nil
+	_, _ = s.store.UpdateRunStatus(ctx, turn.RunID, v1.RunStatus_RUN_STATUS_MATERIALIZING, workerID, "", 0)
+	return v1.RunStatus_RUN_STATUS_MATERIALIZING, nil
 }
 
 // SubscribeRunEvents implements cursor-based (after_seq) lossless catch-up + live real-time streaming.
@@ -386,10 +383,24 @@ func (s *ExecutionService) CancelRun(
 	if req.Msg.RunId == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("run_id is required"))
 	}
-	cancelledQueued, err := s.hub.CancelRun(req.Msg.RunId)
-	if cancelledQueued {
+	waiting, err := s.store.CancelWaitingTurn(ctx, req.Msg.RunId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	var cancelledQueued bool
+	if !waiting {
+		cancelledQueued, err = s.hub.CancelRun(req.Msg.RunId)
+	}
+	if waiting || cancelledQueued {
+		ctx = context.WithoutCancel(ctx)
 		now := time.Now().UnixMilli()
-		_ = s.store.UpdateRunStatus(ctx, req.Msg.RunId, v1.RunStatus_RUN_STATUS_CANCELLED, "", "cancelled while queued", now)
+		if cancelledQueued {
+			next, err := s.store.UpdateRunStatus(ctx, req.Msg.RunId, v1.RunStatus_RUN_STATUS_CANCELLED, "", "cancelled while queued", now)
+			if err != nil {
+				return nil, connect.NewError(connect.CodeInternal, err)
+			}
+			s.hub.DispatchNext(next)
+		}
 		rec, _ := s.store.GetRun(ctx, req.Msg.RunId)
 		sessID := ""
 		var nextSeq uint64 = 1

@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	APIVersion           = "v1.0.0"
+	APIVersion           = "v1.1.0"
 	MinCompatibleVersion = "v1.0.0"
 )
 
@@ -156,6 +156,9 @@ func (s *CatalogService) DeleteSession(
 	req *connect.Request[v1.DeleteSessionRequest],
 ) (*connect.Response[v1.DeleteSessionResponse], error) {
 	if err := s.store.DeleteSession(ctx, req.Msg.SessionId); err != nil {
+		if errors.Is(err, store.ErrSessionBusy) {
+			return nil, connect.NewError(connect.CodeAborted, err)
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&v1.DeleteSessionResponse{Ok: true}), nil

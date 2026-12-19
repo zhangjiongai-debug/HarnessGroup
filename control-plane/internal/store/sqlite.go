@@ -32,7 +32,7 @@ func OpenSQLite(dbPath string) (*SQLiteStore, error) {
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
 		return nil, fmt.Errorf("create sqlite dir: %w", err)
 	}
-	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)", dbPath)
+	dsn := fmt.Sprintf("file:%s?_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)", dbPath)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -140,6 +140,15 @@ CREATE TABLE IF NOT EXISTS runs (
 );
 CREATE INDEX IF NOT EXISTS idx_runs_session ON runs(session_id, started_at_ms DESC);
 
+CREATE TABLE IF NOT EXISTS waiting_turns (
+	position INTEGER PRIMARY KEY,
+	session_id TEXT NOT NULL REFERENCES sessions(id),
+	run_id TEXT NOT NULL UNIQUE REFERENCES runs(id),
+	input_json TEXT NOT NULL,
+	encrypted_options TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS waiting_turns_fifo ON waiting_turns(session_id, position);
+
 CREATE TABLE IF NOT EXISTS run_events (
 	run_id TEXT NOT NULL,
 	seq INTEGER NOT NULL,
@@ -196,9 +205,9 @@ func (s *SQLiteStore) seedDefaults(ctx context.Context) error {
 	}
 	if count == 0 {
 		defProj := &v1.Project{
-			Id:        "default",
-			TenantId:  "default",
-			Name:      "默认项目",
+			Id:              "default",
+			TenantId:        "default",
+			Name:            "默认项目",
 			CreatedAtUnixMs: now,
 			UpdatedAtUnixMs: now,
 			DefaultPolicy: &v1.ExecutionPolicy{
@@ -466,77 +475,21 @@ func (s *SQLiteStore) ListSessions(ctx context.Context, projectID string) ([]*v1
 }
 
 func (s *SQLiteStore) UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error) {
-	detail, err := s.GetSession(ctx, sessionID)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now().UnixMilli()
+	defer tx.Rollback()
+	detail, err := readSession(ctx, tx, sessionID)
+	if err != nil {
+		return nil, err
+	}
 	detail.Summary.Title = title
-	detail.Summary.UpdatedAtUnixMs = now
-	raw, err := marshalJSON(detail)
-	if err != nil {
+	detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
+	if err := saveSession(ctx, tx, detail); err != nil {
 		return nil, err
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`, raw, now, sessionID)
-	return detail.Summary, err
-}
-
-func (s *SQLiteStore) AppendSessionUserMessage(ctx context.Context, sessionID, activeRunID string, msg *v1.ChatMessage) (*v1.SessionDetail, error) {
-	detail, err := s.GetSession(ctx, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	now := time.Now().UnixMilli()
-	detail.Summary.ActiveRunId = activeRunID
-	detail.Summary.LastRunStatus = v1.RunStatus_RUN_STATUS_QUEUED
-	detail.Summary.UpdatedAtUnixMs = now
-	if detail.Summary.Title == "新会话" && msg != nil {
-		for _, b := range msg.Blocks {
-			if tb, ok := b.Kind.(*v1.ContentBlock_Text); ok {
-				t := strings.TrimSpace(strings.ReplaceAll(tb.Text, "\n", " "))
-				if t != "" {
-					runes := []rune(t)
-					if len(runes) > 24 {
-						runes = runes[:24]
-					}
-					detail.Summary.Title = string(runes)
-					break
-				}
-			}
-		}
-	}
-	detail.Summary.MessageCount = int32(len(detail.Messages) + 1)
-	raw, err := marshalJSON(detail)
-	if err != nil {
-		return nil, err
-	}
-	_, err = s.db.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`, raw, now, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	return detail, nil
-}
-
-// MarkSessionActiveRun records activeRunID on the session without appending a user message.
-func (s *SQLiteStore) MarkSessionActiveRun(ctx context.Context, sessionID, activeRunID string) (*v1.SessionDetail, error) {
-	detail, err := s.GetSession(ctx, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	now := time.Now().UnixMilli()
-	if detail.Summary != nil {
-		detail.Summary.ActiveRunId = activeRunID
-		detail.Summary.LastRunStatus = v1.RunStatus_RUN_STATUS_QUEUED
-		detail.Summary.UpdatedAtUnixMs = now
-	}
-	raw, err := marshalJSON(detail)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = s.db.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`, raw, now, sessionID); err != nil {
-		return nil, err
-	}
-	return detail, nil
+	return detail.Summary, tx.Commit()
 }
 
 func (s *SQLiteStore) GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error) {
@@ -556,8 +509,25 @@ func (s *SQLiteStore) GetSessionWarmWorker(ctx context.Context, sessionID string
 }
 
 func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionID)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	detail, err := readSession(ctx, tx, sessionID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if detail.Summary.ActiveRunId != "" {
+		return ErrSessionBusy
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // --- Model Profiles ---
@@ -987,8 +957,8 @@ func (s *SQLiteStore) DeleteMcpServer(ctx context.Context, mcpID string) error {
 
 // --- Runs & Events ---
 
-func (s *SQLiteStore) CreateRun(ctx context.Context, rec *v1.RunRecord, webhookURL string) error {
-	_, err := s.db.ExecContext(ctx,
+func insertRun(ctx context.Context, db *sql.Tx, rec *v1.RunRecord, webhookURL string) error {
+	_, err := db.ExecContext(ctx,
 		`INSERT INTO runs(id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, webhook_url)
 		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.RunId, rec.SessionId, rec.ProjectId, rec.WorkerId, int32(rec.Status), rec.ErrorMessage,
@@ -997,59 +967,59 @@ func (s *SQLiteStore) CreateRun(ctx context.Context, rec *v1.RunRecord, webhookU
 	return err
 }
 
-func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) error {
+func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) (*ReadyTurn, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 
-	var sessionID string
-	err = tx.QueryRowContext(ctx, `SELECT session_id FROM runs WHERE id = ?`, runID).Scan(&sessionID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		}
-		return err
-	}
-
-	if workerID != "" {
-		_, err = tx.ExecContext(ctx,
-			`UPDATE runs SET status = ?, worker_id = ?, error_message = CASE WHEN ? != '' THEN ? ELSE error_message END,
-			 finished_at_ms = CASE WHEN ? > 0 THEN ? ELSE finished_at_ms END WHERE id = ?`,
-			int32(status), workerID, errMsg, errMsg, finishedAtMs, finishedAtMs, runID,
-		)
-	} else {
-		_, err = tx.ExecContext(ctx,
-			`UPDATE runs SET status = ?, error_message = CASE WHEN ? != '' THEN ? ELSE error_message END,
-			 finished_at_ms = CASE WHEN ? > 0 THEN ? ELSE finished_at_ms END WHERE id = ?`,
-			int32(status), errMsg, errMsg, finishedAtMs, finishedAtMs, runID,
-		)
+	var sessionID, assignedWorker string
+	var previous v1.RunStatus
+	var finished int64
+	err = tx.QueryRowContext(ctx, `SELECT session_id, status, finished_at_ms, worker_id FROM runs WHERE id = ?`, runID).Scan(&sessionID, &previous, &finished, &assignedWorker)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
 	}
 	if err != nil {
-		return err
+		return nil, err
+	}
+	if finished != 0 || (assignedWorker != "" && workerID != "" && assignedWorker != workerID) {
+		return nil, ErrStaleRun
+	}
+	// The scheduler's assignment notification can arrive after worker progress.
+	if status == v1.RunStatus_RUN_STATUS_MATERIALIZING && previous > status {
+		return nil, nil
+	}
+	detail, err := readSession(ctx, tx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if detail.Summary.ActiveRunId != runID {
+		return nil, ErrStaleRun
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE runs SET status = ?, worker_id = CASE WHEN ? != '' THEN ? ELSE worker_id END,
+		error_message = CASE WHEN ? != '' THEN ? ELSE error_message END, finished_at_ms = ? WHERE id = ?`,
+		int32(status), workerID, workerID, errMsg, errMsg, finishedAtMs, runID); err != nil {
+		return nil, err
 	}
 
-	var detailRaw string
-	if err := tx.QueryRowContext(ctx, `SELECT detail_json FROM sessions WHERE id = ?`, sessionID).Scan(&detailRaw); err == nil {
-		var detail v1.SessionDetail
-		if pjsonUnmarshal.Unmarshal([]byte(detailRaw), &detail) == nil && detail.Summary != nil {
-			detail.Summary.LastRunStatus = status
-			if finishedAtMs > 0 && detail.Summary.ActiveRunId == runID {
-				detail.Summary.ActiveRunId = ""
-			}
-			detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
-			if updatedRaw, e := marshalJSON(&detail); e == nil {
-				_, _ = tx.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`,
-					updatedRaw, detail.Summary.UpdatedAtUnixMs, sessionID)
-			}
-		}
-	}
-
+	detail.Summary.LastRunStatus = status
+	detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
+	var next *ReadyTurn
 	if finishedAtMs > 0 {
-		_, _ = tx.ExecContext(ctx, `DELETE FROM pending_interrupts WHERE run_id = ?`, runID)
+		next, err = finishTurn(ctx, tx, detail)
+		if err != nil {
+			return nil, err
+		}
 	}
-	return tx.Commit()
+	if err := saveSession(ctx, tx, detail); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return next, nil
 }
 
 func (s *SQLiteStore) GetRun(ctx context.Context, runID string) (*v1.RunRecord, error) {
@@ -1201,21 +1171,32 @@ func (s *SQLiteStore) DeletePendingInterrupt(ctx context.Context, interruptID st
 
 // CommitRunBundle atomically persists the final messages, todos, git diff, usage records,
 // warm-worker soft affinity lease, and optimistic memory mutations returned by a stateless worker.
-func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64) error {
+func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64) (*ReadyTurn, error) {
 	now := time.Now().UnixMilli()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 
-	var projectID string
-	err = tx.QueryRowContext(ctx, `SELECT project_id FROM runs WHERE id = ?`, commit.RunId).Scan(&projectID)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
+	var projectID, sessionID, assignedWorker string
+	var finished int64
+	err = tx.QueryRowContext(ctx, `SELECT project_id, session_id, worker_id, finished_at_ms FROM runs WHERE id = ?`, commit.RunId).Scan(&projectID, &sessionID, &assignedWorker, &finished)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
 	}
-	if projectID == "" {
-		projectID = "default"
+	if err != nil {
+		return nil, err
+	}
+	if finished != 0 || sessionID != commit.SessionId || (assignedWorker != "" && assignedWorker != workerID) {
+		return nil, ErrStaleRun
+	}
+	detail, err := readSession(ctx, tx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if detail.Summary.ActiveRunId != commit.RunId {
+		return nil, ErrStaleRun
 	}
 
 	finalStatus := v1.RunStatus_RUN_STATUS_COMPLETED
@@ -1230,51 +1211,42 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 		 error_message = ?, finished_at_ms = ? WHERE id = ?`,
 		int32(finalStatus), workerID, workerID, commit.ErrorMessage, now, commit.RunId,
 	); err != nil {
-		return err
+		return nil, err
 	}
 
-	_, _ = tx.ExecContext(ctx, `DELETE FROM pending_interrupts WHERE run_id = ?`, commit.RunId)
-
-	var detailRaw string
-	if err := tx.QueryRowContext(ctx, `SELECT detail_json FROM sessions WHERE id = ?`, commit.SessionId).Scan(&detailRaw); err == nil {
-		var detail v1.SessionDetail
-		if pjsonUnmarshal.Unmarshal([]byte(detailRaw), &detail) == nil {
-			if len(commit.FinalMessages) > 0 {
-				detail.Messages = commit.FinalMessages
-			}
-			if commit.FinalTodos != nil {
-				detail.Todos = commit.FinalTodos
-			}
-			if commit.GitOutcome != nil && commit.GitOutcome.UncommittedDiffPatch != "" {
-				detail.LatestDiffPatch = commit.GitOutcome.UncommittedDiffPatch
-			} else if commit.GitOutcome != nil && commit.GitOutcome.Pushed {
-				detail.LatestDiffPatch = ""
-			}
-			detail.UsageRecords = append(detail.UsageRecords, commit.UsageRecords...)
-			detail.FileChanges = append(detail.FileChanges, commit.FileChanges...)
-			if detail.Summary != nil {
-				if detail.Summary.ActiveRunId == commit.RunId {
-					detail.Summary.ActiveRunId = ""
-				}
-				detail.Summary.LastRunStatus = finalStatus
-				detail.Summary.MessageCount = int32(len(detail.Messages))
-				detail.Summary.UpdatedAtUnixMs = now
-				detail.Summary.WarmWorkerId = workerID
-			}
-			if newRaw, e := marshalJSON(&detail); e == nil {
-				warmExp := int64(0)
-				if workerID != "" && warmTTLms > 0 {
-					warmExp = now + warmTTLms
-				}
-				_, err = tx.ExecContext(ctx,
-					`UPDATE sessions SET detail_json = ?, warm_worker_id = ?, warm_expires_at_ms = ?, updated_at_ms = ? WHERE id = ?`,
-					newRaw, workerID, warmExp, now, commit.SessionId,
-				)
-				if err != nil {
-					return err
-				}
-			}
-		}
+	if len(commit.FinalMessages) > 0 {
+		detail.Messages = commit.FinalMessages
+	}
+	if commit.FinalTodos != nil {
+		detail.Todos = commit.FinalTodos
+	}
+	if commit.GitOutcome != nil && commit.GitOutcome.UncommittedDiffPatch != "" {
+		detail.LatestDiffPatch = commit.GitOutcome.UncommittedDiffPatch
+	} else if commit.GitOutcome != nil && commit.GitOutcome.Pushed {
+		detail.LatestDiffPatch = ""
+	}
+	detail.UsageRecords = append(detail.UsageRecords, commit.UsageRecords...)
+	detail.FileChanges = append(detail.FileChanges, commit.FileChanges...)
+	detail.Summary.LastRunStatus = finalStatus
+	detail.Summary.MessageCount = int32(len(detail.Messages))
+	detail.Summary.UpdatedAtUnixMs = now
+	detail.Summary.WarmWorkerId = workerID
+	next, err := finishTurn(ctx, tx, detail)
+	if err != nil {
+		return nil, err
+	}
+	newRaw, err := marshalJSON(detail)
+	if err != nil {
+		return nil, err
+	}
+	warmExp := int64(0)
+	if workerID != "" && warmTTLms > 0 {
+		warmExp = now + warmTTLms
+	}
+	if _, err = tx.ExecContext(ctx,
+		`UPDATE sessions SET detail_json = ?, warm_worker_id = ?, warm_expires_at_ms = ?, updated_at_ms = ? WHERE id = ?`,
+		newRaw, workerID, warmExp, now, sessionID); err != nil {
+		return nil, err
 	}
 
 	// Optimistic MemoryMutation merge: never silently drop concurrent edits.
@@ -1308,11 +1280,11 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 					item.Version = curVer + 1
 				}
 			} else {
-				return rowErr
+				return nil, rowErr
 			}
 			mraw, err := marshalJSON(item)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO memories(project_id, slug, version, proto_json, updated_at_ms)
@@ -1320,12 +1292,15 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 				 ON CONFLICT(project_id, slug) DO UPDATE SET version=excluded.version, proto_json=excluded.proto_json, updated_at_ms=excluded.updated_at_ms`,
 				projectID, item.Slug, item.Version, mraw, now,
 			); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return next, nil
 }
 
 // --- Artifacts ---

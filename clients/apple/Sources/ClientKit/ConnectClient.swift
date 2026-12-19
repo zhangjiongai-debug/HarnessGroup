@@ -552,6 +552,14 @@ final class HarnessConnectClient: Sendable {
         return res.run ?? RunRecordDTO()
     }
 
+    func listRuns(sessionID: String) async throws -> [RunRecordDTO] {
+        struct Req: Encodable { var sessionId: String }
+        struct Res: Decodable { var runs: [RunRecordDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/ListRuns", request: Req(sessionId: sessionID))
+        return res.runs ?? []
+    }
+
     func cancelRun(runID: String) async throws {
         struct Req: Encodable { var runId: String }
         struct Res: Decodable { var ok: Bool? }

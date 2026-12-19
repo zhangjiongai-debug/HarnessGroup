@@ -106,23 +106,42 @@ type Hub struct {
 	store      store.Store
 	bus        *bus.EventBus
 
-	mu         sync.Mutex
-	nextConnID uint64
+	mu            sync.Mutex
+	nextConnID    uint64
 	workers       map[string]*WorkerConn
 	runToWork     map[string]string
 	pending       []*queuedTask
+	turnHandler   func(*store.ReadyTurn)
 	workerUpdates map[string]*workerUpdateRecord
 }
 
 func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
 	return &Hub{
-		instanceID: instanceID,
-		store:      st,
-		bus:        eb,
+		instanceID:    instanceID,
+		store:         st,
+		bus:           eb,
 		workers:       make(map[string]*WorkerConn),
 		runToWork:     make(map[string]string),
 		workerUpdates: make(map[string]*workerUpdateRecord),
 	}
+}
+
+// SetTurnHandler wires deferred assembly without making the scheduler depend on RPC.
+func (h *Hub) SetTurnHandler(handler func(*store.ReadyTurn)) {
+	h.mu.Lock()
+	h.turnHandler = handler
+	h.mu.Unlock()
+}
+
+func (h *Hub) DispatchNext(turn *store.ReadyTurn) {
+	if turn == nil {
+		return
+	}
+	h.mu.Lock()
+	handler := h.turnHandler
+	h.mu.Unlock()
+	// Credential refresh and model resolution must not block the worker tunnel.
+	go handler(turn)
 }
 
 func (h *Hub) InstanceID() string {
@@ -238,7 +257,11 @@ func (h *Hub) failOrphanedRun(runID, workerID string) {
 	}
 	now := time.Now().UnixMilli()
 	msg := fmt.Sprintf("worker %s disconnected and exceeded lease timeout", workerID)
-	_ = h.store.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST, workerID, msg, now)
+	next, err := h.store.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST, workerID, msg, now)
+	if err != nil {
+		return
+	}
+	h.DispatchNext(next)
 	ev := &v1.RunEvent{
 		RunId:           runID,
 		SessionId:       rec.SessionId,
@@ -336,9 +359,8 @@ func (h *Hub) Dispatch(bundle *v1.TaskDispatchBundle, warmWorkerID string) (disp
 	return "", true
 }
 
-func (h *Hub) CompleteRun(workerID, runID string) {
+func (h *Hub) CompleteRun(workerID, runID string, next *store.ReadyTurn) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	delete(h.runToWork, runID)
 	if w, ok := h.workers[workerID]; ok {
 		w.mu.Lock()
@@ -346,6 +368,8 @@ func (h *Hub) CompleteRun(workerID, runID string) {
 		w.mu.Unlock()
 	}
 	h.drainPendingLocked()
+	h.mu.Unlock()
+	h.DispatchNext(next)
 }
 
 func (h *Hub) SendInterruptResolution(res *v1.InterruptResolution) error {
@@ -396,7 +420,7 @@ func (h *Hub) drainPendingLocked() {
 	for _, qt := range h.pending {
 		if w := h.pickWorkerLocked(qt.bundle, qt.warmWorkerID); w != nil && h.assignToWorkerLocked(w, qt.bundle) {
 			go func(runID, workerID string) {
-				_ = h.store.UpdateRunStatus(context.Background(), runID, v1.RunStatus_RUN_STATUS_MATERIALIZING, workerID, "", 0)
+				_, _ = h.store.UpdateRunStatus(context.Background(), runID, v1.RunStatus_RUN_STATUS_MATERIALIZING, workerID, "", 0)
 			}(qt.bundle.RunId, w.WorkerID)
 			continue
 		}

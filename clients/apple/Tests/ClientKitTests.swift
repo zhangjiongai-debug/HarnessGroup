@@ -603,7 +603,17 @@ extension ClientKitTestRunner {
         assert(RunStreamSupport.outcome(runID: "run-1", summary: summary("", "RUN_STATUS_COMPLETED")) == .finished(.completed),
                "completed compaction after disconnect must be reported as finished, not failed")
         assert(RunStreamSupport.outcome(runID: "run-1", summary: summary("", "RUN_STATUS_FAILED")) == .finished(.failed))
-        assert(RunStreamSupport.outcome(runID: "run-1", summary: summary("run-2", "RUN_STATUS_RUNNING")) == .finished(.completed))
+        assert(RunStreamSupport.outcome(runID: "run-1", summary: summary("run-2", "RUN_STATUS_RUNNING")) == .unknown)
+        assert(!RunStreamSupport.supportsSessionQueue(apiVersion: "v1.0.0"))
+        assert(!RunStreamSupport.supportsSessionQueue(apiVersion: ""))
+        assert(RunStreamSupport.supportsSessionQueue(apiVersion: "v1.1.0"))
+        assert(RunStreamSupport.supportsSessionQueue(apiVersion: "v1.10.0"))
+        let image = ComposerAttachment(id: "a", data: Data([1]), mimeType: "image/png", width: 1, height: 1, filename: "a")
+        let failedDraft = ComposerDraft(text: "  queued  ", attachments: [image])
+        let newerDraft = ComposerDraft(text: "edited", attachments: [image])
+        let restored = newerDraft.restoring(failedDraft)
+        assert(restored.text == "  queued  \nedited" && restored.attachments == [image])
+        assert(!ComposerDraft(attachments: [image]).isEmpty)
         assert(RunStreamSupport.outcome(runID: "run-1", summary: nil) == .unknown)
         print("Run stream keepalive / reconnect tests passed!")
     }

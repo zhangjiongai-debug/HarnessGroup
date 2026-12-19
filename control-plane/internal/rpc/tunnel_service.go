@@ -157,6 +157,18 @@ func (s *WorkerTunnelService) OpenTunnel(
 		batchWG.Wait()
 	}()
 
+	// The Rust worker emits the terminal event before RunCommit. Clients reload
+	// the session on that event, so keep it private until the handoff is durable.
+	terminal := make(map[string]*v1.RunEvent)
+	publish := func(ev *v1.RunEvent) {
+		s.bus.Publish(ev)
+		select {
+		case batchCh <- ev:
+		default:
+			_ = s.store.AppendRunEvents(context.WithoutCancel(ctx), []*v1.RunEvent{ev})
+		}
+	}
+
 	// 4. Inbound pump processing frames from the Rust worker.
 	for {
 		select {
@@ -192,25 +204,36 @@ func (s *WorkerTunnelService) OpenTunnel(
 			if ev.TimestampUnixMs == 0 {
 				ev.TimestampUnixMs = time.Now().UnixMilli()
 			}
+			if bus.IsTerminalEvent(ev) {
+				rec, err := s.store.GetRun(ctx, ev.RunId)
+				if err != nil || rec.SessionId != ev.SessionId || (rec.WorkerId != "" && rec.WorkerId != conn.WorkerID) {
+					continue
+				}
+				if rec.FinishedAtUnixMs == 0 {
+					terminal[ev.RunId] = ev
+				} else if rec.Status != v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST && ev.Seq > rec.LatestSeq {
+					// Also support workers that send the commit first.
+					publish(ev)
+				}
+				continue
+			}
 			// Persist milestone state transitions immediately before broadcasting.
 			switch p := ev.Payload.(type) {
 			case *v1.RunEvent_StatusChanged:
 				if p.StatusChanged != nil {
-					_ = s.store.UpdateRunStatus(ctx, ev.RunId, p.StatusChanged.Status, conn.WorkerID, "", 0)
+					if _, err := s.store.UpdateRunStatus(ctx, ev.RunId, p.StatusChanged.Status, conn.WorkerID, "", 0); err != nil {
+						continue
+					}
 				}
 			case *v1.RunEvent_InterruptRaised:
 				if p.InterruptRaised != nil {
+					if _, err := s.store.UpdateRunStatus(ctx, ev.RunId, v1.RunStatus_RUN_STATUS_WAITING_APPROVAL, conn.WorkerID, "", 0); err != nil {
+						continue
+					}
 					_ = s.store.SavePendingInterrupt(ctx, p.InterruptRaised)
-					_ = s.store.UpdateRunStatus(ctx, ev.RunId, v1.RunStatus_RUN_STATUS_WAITING_APPROVAL, conn.WorkerID, "", 0)
 				}
 			}
-			// Zero-latency live broadcast to subscribed UI clients!
-			s.bus.Publish(ev)
-			select {
-			case batchCh <- ev:
-			default:
-				_ = s.store.AppendRunEvents(ctx, []*v1.RunEvent{ev})
-			}
+			publish(ev)
 
 		case *v1.WorkerToControlFrame_RunCommit:
 			if f.RunCommit == nil {
@@ -221,8 +244,19 @@ func (s *WorkerTunnelService) OpenTunnel(
 			flushImmediateCh <- flushed
 			<-flushed
 
-			_ = s.store.CommitRunBundle(ctx, conn.WorkerID, f.RunCommit, warmAffinityTTLms)
-			s.hub.CompleteRun(conn.WorkerID, f.RunCommit.RunId)
+			ev := terminal[f.RunCommit.RunId]
+			delete(terminal, f.RunCommit.RunId)
+			next, err := s.store.CommitRunBundle(context.WithoutCancel(ctx), conn.WorkerID, f.RunCommit, warmAffinityTTLms)
+			if errors.Is(err, store.ErrStaleRun) || errors.Is(err, store.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return connect.NewError(connect.CodeInternal, err)
+			}
+			if ev != nil {
+				publish(ev)
+			}
+			s.hub.CompleteRun(conn.WorkerID, f.RunCommit.RunId, next)
 		}
 	}
 }

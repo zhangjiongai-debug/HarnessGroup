@@ -14,6 +14,10 @@ struct ComposerBar: View {
         VStack(alignment: .leading, spacing: 0) {
             // 项目选择条在输入框卡片外面，紧贴卡片上沿（与 HarnessStudio 一致）。
             projectBar
+            if store.waitingCount > 0 {
+                Label("等待执行 · \(store.waitingCount >= 50 ? "50+" : String(store.waitingCount)) 条", systemImage: "list.bullet")
+                    .font(.callout).foregroundStyle(.secondary).padding(.leading, 8).padding(.bottom, 6)
+            }
             VStack(spacing: 4) {
                 Capsule().fill(.secondary.opacity(0.32)).frame(width: 34, height: 3)
                     .frame(maxWidth: .infinity, minHeight: 14).contentShape(Rectangle())
@@ -38,7 +42,7 @@ struct ComposerBar: View {
                     .overlay(alignment: .topLeading) {
                         if store.composerText.isEmpty {
                             Text(store.isRunningTurn
-                                    ? "任务运行中，可以先写下一个问题…"
+                                    ? (store.supportsSessionQueue ? "输入下一条消息，⌘↩ 加入队列…" : "任务运行中，可以先写下一个问题…")
                                     : (store.planMode ? "计划模式（只读）：描述需求，模型将先输出方案供你确认…" : "输入任务，⌘↩ 发送"))
                                 .font(.system(size: 14)).foregroundStyle(.tertiary).padding(.leading, 5).allowsHitTesting(
                                     false)
@@ -205,16 +209,17 @@ struct ComposerBar: View {
                 Image(systemName: "stop.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 32, height: 32).background(Circle().fill(Color.red))
             }.buttonStyle(.plain).help("停止（⌘.）")
-        } else {
+        }
+        if !store.isRunningTurn || (store.supportsSessionQueue && (store.canSend || store.submitting)) {
             Button {
                 store.sendTurn()
             } label: {
-                Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: store.isRunningTurn ? "text.badge.plus" : "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 32, height: 32).background(
                         Circle().fill(store.canSend ? Color.accentColor : Color.secondary.opacity(0.35)))
             }
             .buttonStyle(.plain).keyboardShortcut(.return, modifiers: .command)
-            .disabled(!store.canSend).help("发送（⌘Enter）")
+            .disabled(!store.canSend).help(store.isRunningTurn ? "加入队列（⌘Enter）" : "发送（⌘Enter）")
         }
     }
 }
