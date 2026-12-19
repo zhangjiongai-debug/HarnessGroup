@@ -39,6 +39,8 @@ final class AppUpdater: ObservableObject {
     // Scheduler + conditional-request state for AppBackgroundUpdate.swift.
     var backgroundLastCheckAt: Date?
     var backgroundReleasesETag: String?
+    var backgroundReleasesPageETags: [String: String] = [:]
+    var backgroundReleasesPageCache: [String: Data] = [:]
     var backgroundReleasesCache: Data?
     var backgroundWaitContinuation: CheckedContinuation<Bool, Never>?
     var backgroundWaitTimer: Task<Void, Never>?
@@ -105,7 +107,7 @@ final class AppUpdater: ObservableObject {
                    !customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     apiURLString = customURL.trimmingCharacters(in: .whitespacesAndNewlines)
                 } else {
-                    apiURLString = "https://api.github.com/repos/\(repo)/releases?per_page=30"
+                    apiURLString = UpdateEngine.releasesListURL(repo: repo)
                 }
 
                 guard let apiURL = URL(string: apiURLString) else {
@@ -114,7 +116,7 @@ final class AppUpdater: ObservableObject {
                     ])
                 }
 
-                let data = try await Self.fetchGitHubData(from: apiURL, acceptJSONAPI: true)
+                let data = try await Self.fetchAllReleasePages(from: apiURL)
                 if Task.isCancelled { return }
 
                 guard var candidate = try UpdateEngine.selectLatestMacOSRelease(from: data) else {
@@ -260,6 +262,35 @@ final class AppUpdater: ObservableObject {
             req.setValue("Bearer \(token.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
         }
         return req
+    }
+
+    /// Fetches the releases list and every following page (`Link: rel="next"`), merged into one JSON array.
+    /// GitHub orders /releases by the tagged commit's created_at, not by version, and the repo has three
+    /// release tracks, so the newest macos-v* release can be on any page.
+    static func fetchAllReleasePages(from firstURL: URL) async throws -> Data {
+        var pages: [Data] = []
+        var next: URL? = firstURL
+        var visited = Set<String>()
+        while let url = next, pages.count < 20, visited.insert(url.absoluteString).inserted {
+            let req = makeGitHubRequest(url: url, acceptJSONAPI: true)
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            let http = resp as? HTTPURLResponse
+            let status = http?.statusCode ?? 500
+            guard (200..<300).contains(status) else {
+                let body = String(data: data, encoding: .utf8) ?? ""
+                throw NSError(domain: "HarnessUpdater", code: status, userInfo: [
+                    NSLocalizedDescriptionKey: "请求 GitHub Releases 失败 (HTTP \(status)): \(body.prefix(180))"
+                ])
+            }
+            pages.append(data)
+            if let n = UpdateEngine.nextPageURL(fromLinkHeader: http?.value(forHTTPHeaderField: "Link")),
+               let nu = URL(string: n) {
+                next = nu
+            } else {
+                next = nil
+            }
+        }
+        return try UpdateEngine.mergeReleasePages(pages)
     }
 
     static func fetchGitHubData(from url: URL, acceptJSONAPI: Bool) async throws -> Data {

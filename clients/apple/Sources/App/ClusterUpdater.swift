@@ -269,6 +269,32 @@ final class ClusterUpdater: ObservableObject {
     }
 }
 
+/// Pure UI decisions for control-plane / worker updates. The control plane decides which
+/// version is latest and reports it; the client compares it with the installed version using the
+/// same semantic-version rules (never string comparison) and decides what to offer.
+enum ClusterUpdateDecision {
+    /// Whether `latest` (as reported by the control plane) is strictly newer than `current`.
+    static func updateAvailable(current: String, latest: String) -> Bool {
+        let cur = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cur.isEmpty else { return false }
+        return AppBuildVersion.isVersionString(latest, newerThan: cur)
+    }
+
+    /// Control-plane button title: "更新控制端" only when latest > current, otherwise "重新安装".
+    static func controlButtonTitle(current: String, latest: String) -> String {
+        updateAvailable(current: current, latest: latest) ? "更新控制端" : "重新安装"
+    }
+
+    /// Whether any online worker is older than the latest worker release reported by the control plane.
+    static func anyWorkerOutdated(_ entries: [WorkerUpdateEntryDTO], latest: String) -> Bool {
+        entries.contains { entry in
+            guard entry.online else { return false }
+            let cur = entry.currentVersion.isEmpty ? (entry.status?.currentVersion ?? "") : entry.currentVersion
+            return updateAvailable(current: cur, latest: latest)
+        }
+    }
+}
+
 struct UpdatePhaseBadge: View {
     let phase: UpdatePhaseDTO
     let progressPercent: Double

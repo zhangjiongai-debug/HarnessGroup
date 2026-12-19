@@ -133,48 +133,68 @@ extension AppUpdater {
            !customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             apiURLString = customURL.trimmingCharacters(in: .whitespacesAndNewlines)
         } else {
-            apiURLString = "https://api.github.com/repos/\(githubRepo)/releases?per_page=30"
+            apiURLString = UpdateEngine.releasesListURL(repo: githubRepo)
         }
         return URL(string: apiURLString)
     }
 
-    /// Conditional GET of the releases list. Returns nil when GitHub answers 304 Not Modified
-    /// and nothing is cached (treated as "no change").
+    /// Conditional GET of every page of the releases list (ETag / If-None-Match per page), merged
+    /// into one JSON array. A 304 on a page reuses that page's cached body and does not count
+    /// against GitHub's rate limit.
     private func fetchBackgroundReleasesList() async throws -> Data? {
         guard let apiURL = backgroundReleasesAPIURL() else { return nil }
-        var req = URLRequest(url: apiURL)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        req.timeoutInterval = 30
-        req.setValue("HarnessGroup-macOS-Updater", forHTTPHeaderField: "User-Agent")
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        if let etag = backgroundReleasesETag, backgroundReleasesCache != nil {
-            req.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        var pages: [Data] = []
+        var next: URL? = apiURL
+        var visited = Set<String>()
+        while let url = next, pages.count < 20, visited.insert(url.absoluteString).inserted {
+            let key = url.absoluteString
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.timeoutInterval = 30
+            req.setValue("HarnessGroup-macOS-Updater", forHTTPHeaderField: "User-Agent")
+            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            if let etag = backgroundReleasesPageETags[key], backgroundReleasesPageCache[key] != nil {
+                req.setValue(etag, forHTTPHeaderField: "If-None-Match")
+            }
+            if let token = ProcessInfo.processInfo.environment["HARNESS_GITHUB_TOKEN"]
+                ?? ProcessInfo.processInfo.environment["GITHUB_TOKEN"],
+               !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                req.setValue("Bearer \(token.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
+            }
+            let (data, resp) = try await Self.backgroundCheckSession.data(for: req)
+            let http = resp as? HTTPURLResponse
+            let status = http?.statusCode ?? 500
+            let body: Data
+            if status == 304, let cached = backgroundReleasesPageCache[key] {
+                body = cached
+            } else {
+                guard (200..<300).contains(status) else {
+                    // Includes 403 rate limiting: thrown, swallowed by the caller, retried next tick.
+                    throw NSError(domain: "HarnessUpdater", code: status, userInfo: [
+                        NSLocalizedDescriptionKey: "请求 GitHub Releases 失败 (HTTP \(status))"
+                    ])
+                }
+                body = data
+                if let etag = http?.value(forHTTPHeaderField: "ETag"), !etag.isEmpty {
+                    backgroundReleasesPageETags[key] = etag
+                    backgroundReleasesPageCache[key] = data
+                } else {
+                    backgroundReleasesPageETags[key] = nil
+                    backgroundReleasesPageCache[key] = nil
+                }
+            }
+            pages.append(body)
+            // A 304 carries the same Link header as the 200 response.
+            if let n = UpdateEngine.nextPageURL(fromLinkHeader: http?.value(forHTTPHeaderField: "Link")),
+               let nu = URL(string: n) {
+                next = nu
+            } else {
+                next = nil
+            }
         }
-        if let token = ProcessInfo.processInfo.environment["HARNESS_GITHUB_TOKEN"]
-            ?? ProcessInfo.processInfo.environment["GITHUB_TOKEN"],
-           !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            req.setValue("Bearer \(token.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
-        }
-        let (data, resp) = try await Self.backgroundCheckSession.data(for: req)
-        let http = resp as? HTTPURLResponse
-        let status = http?.statusCode ?? 500
-        if status == 304 {
-            return backgroundReleasesCache
-        }
-        guard (200..<300).contains(status) else {
-            // Includes 403 rate limiting: thrown, swallowed by the caller, retried next tick.
-            throw NSError(domain: "HarnessUpdater", code: status, userInfo: [
-                NSLocalizedDescriptionKey: "请求 GitHub Releases 失败 (HTTP \(status))"
-            ])
-        }
-        if let etag = http?.value(forHTTPHeaderField: "ETag"), !etag.isEmpty {
-            backgroundReleasesETag = etag
-            backgroundReleasesCache = data
-        } else {
-            backgroundReleasesETag = nil
-            backgroundReleasesCache = nil
-        }
-        return data
+        let merged = try UpdateEngine.mergeReleasePages(pages)
+        backgroundReleasesCache = merged
+        return merged
     }
 
     func runBackgroundUpdateCheck() async {

@@ -133,9 +133,12 @@ func NormalizePlatform(osName, archName string) string {
 	return o + "-" + a
 }
 
+// versionPrefixes are release-track prefixes stripped before comparing versions.
+var versionPrefixes = []string{"control-v", "worker-v", "macos-ui-v", "macos-v", "ui-v", "v", "V"}
+
 func NormalizeVersion(raw string) string {
 	s := strings.TrimSpace(raw)
-	for _, prefix := range []string{"control-v", "worker-v", "macos-ui-v", "macos-v", "ui-v", "v", "V"} {
+	for _, prefix := range versionPrefixes {
 		if strings.HasPrefix(s, prefix) {
 			s = s[len(prefix):]
 			break
@@ -144,43 +147,123 @@ func NormalizeVersion(raw string) string {
 	return s
 }
 
-func parseVersionParts(v string) ([]int, bool) {
-	clean := NormalizeVersion(v)
-	isPre := false
-	if idx := strings.IndexByte(clean, '-'); idx >= 0 {
-		isPre = true
+// parsedVersion is a normalized semantic version: numeric core plus an optional
+// prerelease suffix (anything after the first '-'). Build metadata ('+...') is ignored.
+type parsedVersion struct {
+	core []int
+	pre  string
+}
+
+// parseVersion parses raw strictly. ok is false when the version is empty or any
+// core segment is not a plain non-negative integer (e.g. "dev", "", "0.1.x").
+// Such versions must never take part in "latest" selection.
+func parseVersion(raw string) (parsedVersion, bool) {
+	clean := NormalizeVersion(raw)
+	if idx := strings.IndexByte(clean, '+'); idx >= 0 {
 		clean = clean[:idx]
 	}
-	if clean == "" {
-		return []int{0}, isPre
+	var pv parsedVersion
+	if idx := strings.IndexByte(clean, '-'); idx >= 0 {
+		pv.pre = clean[idx+1:]
+		clean = clean[:idx]
+		if pv.pre == "" {
+			return pv, false
+		}
 	}
-	segs := strings.Split(clean, ".")
-	parts := make([]int, len(segs))
-	for i, seg := range segs {
+	if clean == "" {
+		return pv, false
+	}
+	for _, seg := range strings.Split(clean, ".") {
+		if seg == "" {
+			return pv, false
+		}
+		for _, c := range seg {
+			if c < '0' || c > '9' {
+				return pv, false
+			}
+		}
 		n, err := strconv.Atoi(seg)
 		if err != nil {
-			n = 0
+			return pv, false
 		}
-		parts[i] = n
+		pv.core = append(pv.core, n)
 	}
-	return parts, isPre
+	return pv, true
+}
+
+// IsValidVersion reports whether raw is a parseable dotted numeric version.
+func IsValidVersion(raw string) bool {
+	_, ok := parseVersion(raw)
+	return ok
+}
+
+func comparePre(a, b string) int {
+	as, bs := strings.Split(a, "."), strings.Split(b, ".")
+	n := len(as)
+	if len(bs) < n {
+		n = len(bs)
+	}
+	for i := 0; i < n; i++ {
+		x, y := as[i], bs[i]
+		xn, xerr := strconv.Atoi(x)
+		yn, yerr := strconv.Atoi(y)
+		switch {
+		case xerr == nil && yerr == nil:
+			if xn != yn {
+				if xn > yn {
+					return 1
+				}
+				return -1
+			}
+		case xerr == nil: // numeric identifiers rank below alphanumeric ones
+			return -1
+		case yerr == nil:
+			return 1
+		default:
+			if x != y {
+				if x > y {
+					return 1
+				}
+				return -1
+			}
+		}
+	}
+	switch {
+	case len(as) > len(bs):
+		return 1
+	case len(as) < len(bs):
+		return -1
+	}
+	return 0
 }
 
 // CompareVersions returns >0 if a > b, <0 if a < b, 0 if equal.
+// Numeric core segments are compared as integers (0.1.10 > 0.1.9), missing
+// segments count as 0 (0.1 == 0.1.0). A prerelease ranks below its release
+// (0.1.9-rc.1 < 0.1.9). Unparseable versions ("dev", "") sort below every
+// parseable version, and two unparseable versions compare equal.
 func CompareVersions(a, b string) int {
-	pa, preA := parseVersionParts(a)
-	pb, preB := parseVersionParts(b)
-	n := len(pa)
-	if len(pb) > n {
-		n = len(pb)
+	pa, oka := parseVersion(a)
+	pb, okb := parseVersion(b)
+	switch {
+	case !oka && !okb:
+		return 0
+	case !oka:
+		return -1
+	case !okb:
+		return 1
+	}
+	n := len(pa.core)
+	if len(pb.core) > n {
+		n = len(pb.core)
 	}
 	for i := 0; i < n; i++ {
 		var va, vb int
-		if i < len(pa) {
-			va = pa[i]
+		if i < len(pa.core) {
+			va = pa.core[i]
 		}
-		if i < len(pb) {
-			vb = pb[i]
+		if i < len(pb.core) {
+			vb = pb.core[i]
 		}
 		if va != vb {
 			if va > vb {
@@ -189,17 +272,20 @@ func CompareVersions(a, b string) int {
 			return -1
 		}
 	}
-	if preA != preB {
-		if !preA && preB {
-			return 1
-		}
+	switch {
+	case pa.pre == "" && pb.pre != "":
+		return 1
+	case pa.pre != "" && pb.pre == "":
 		return -1
+	case pa.pre != "":
+		return comparePre(pa.pre, pb.pre)
 	}
 	return 0
 }
 
+// IsNewerVersion reports whether candidate is a strictly newer, valid version than current.
 func IsNewerVersion(candidate, current string) bool {
-	if strings.TrimSpace(candidate) == "" {
+	if !IsValidVersion(candidate) {
 		return false
 	}
 	return CompareVersions(candidate, current) > 0
@@ -668,24 +754,79 @@ func parsePublishedAt(raw string) time.Time {
 	return t
 }
 
+const releasesPerPage = 100
+const maxReleasePages = 20
+
+// nextPageURL extracts the rel="next" URL from a GitHub Link header, or "".
+func nextPageURL(link string) string {
+	for _, part := range strings.Split(link, ",") {
+		segs := strings.Split(strings.TrimSpace(part), ";")
+		if len(segs) < 2 {
+			continue
+		}
+		urlPart := strings.TrimSpace(segs[0])
+		if !strings.HasPrefix(urlPart, "<") || !strings.HasSuffix(urlPart, ">") {
+			continue
+		}
+		for _, param := range segs[1:] {
+			param = strings.TrimSpace(param)
+			if param == `rel="next"` || param == "rel=next" {
+				return urlPart[1 : len(urlPart)-1]
+			}
+		}
+	}
+	return ""
+}
+
+// listAllReleases fetches every page of the repository's releases, following the
+// Link: rel="next" header. GitHub orders /releases by the tagged commit's
+// created_at (not by version or publish time), and the repository publishes three
+// tracks (macos-v*, control-v*, worker-v*), so the newest release of one track can
+// sit on any page once the total exceeds one page.
+func (m *Manager) listAllReleases(ctx context.Context) ([]ghRelease, error) {
+	next := fmt.Sprintf("%s/repos/%s/releases?per_page=%d", m.apiBase, m.repo, releasesPerPage)
+	var all []ghRelease
+	for page := 0; next != "" && page < maxReleasePages; page++ {
+		data, link, err := m.fetchBytesWithLink(ctx, next, true)
+		if err != nil {
+			return nil, err
+		}
+		var releases []ghRelease
+		if err := json.Unmarshal(data, &releases); err != nil {
+			var single ghRelease
+			if err2 := json.Unmarshal(data, &single); err2 != nil {
+				return nil, fmt.Errorf("解析 GitHub Releases 响应失败: %w", err)
+			}
+			releases = []ghRelease{single}
+		}
+		all = append(all, releases...)
+		next = nextPageURL(link)
+	}
+	return all, nil
+}
+
+// releaseVersion returns the normalized version of a track release tag, and
+// whether the tag belongs to the track and carries a valid version.
+func releaseVersion(tag, tagPrefix string) (string, bool) {
+	tag = strings.TrimSpace(tag)
+	if !strings.HasPrefix(tag, tagPrefix) {
+		return "", false
+	}
+	v := NormalizeVersion(tag)
+	if !IsValidVersion(v) {
+		return "", false
+	}
+	return v, true
+}
+
 func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion string) (*ResolvedRelease, error) {
 	tagPrefix := component + "-v"
 	manifestName := fmt.Sprintf("HarnessGroup-%s-manifest.json", component)
 	wantVer := NormalizeVersion(targetVersion)
 
-	releasesURL := fmt.Sprintf("%s/repos/%s/releases?per_page=100", m.apiBase, m.repo)
-	data, err := m.fetchBytes(ctx, releasesURL, true)
+	releases, err := m.listAllReleases(ctx)
 	if err != nil {
 		return nil, err
-	}
-
-	var releases []ghRelease
-	if err := json.Unmarshal(data, &releases); err != nil {
-		var single ghRelease
-		if err2 := json.Unmarshal(data, &single); err2 != nil {
-			return nil, fmt.Errorf("解析 GitHub Releases 响应失败: %w", err)
-		}
-		releases = []ghRelease{single}
 	}
 
 	var chosen *ghRelease
@@ -695,7 +836,7 @@ func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion str
 		if rel.Draft {
 			continue
 		}
-		if !strings.HasPrefix(rel.TagName, tagPrefix) {
+		if _, ok := releaseVersion(rel.TagName, tagPrefix); !ok {
 			continue
 		}
 		var relManifestURL string
@@ -719,7 +860,7 @@ func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion str
 		}
 		// Latest: GitHub's /releases list is not ordered by semantic version,
 		// so scan every candidate and keep the highest version.
-		if rel.Prerelease {
+		if rel.Prerelease || strings.Contains(NormalizeVersion(rel.TagName), "-") {
 			continue
 		}
 		if chosen == nil || releaseIsNewer(rel, chosen) {
@@ -739,9 +880,12 @@ func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion str
 	if err := json.Unmarshal(manifestRaw, &manifest); err != nil {
 		return nil, fmt.Errorf("解析清单 %s 失败: %w", manifestName, err)
 	}
+	// The tag is the release identity; trust the manifest version only if it
+	// agrees with the tag (otherwise a mislabeled manifest could misreport latest).
+	tagVer := NormalizeVersion(chosen.TagName)
 	ver := NormalizeVersion(manifest.Version)
-	if ver == "" {
-		ver = NormalizeVersion(chosen.TagName)
+	if ver == "" || !IsValidVersion(ver) || CompareVersions(ver, tagVer) != 0 {
+		ver = tagVer
 	}
 
 	assetURLs := make(map[string]string, len(chosen.Assets))
@@ -763,9 +907,14 @@ func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion str
 }
 
 func (m *Manager) fetchBytes(ctx context.Context, url string, acceptAPI bool) ([]byte, error) {
+	data, _, err := m.fetchBytesWithLink(ctx, url, acceptAPI)
+	return data, err
+}
+
+func (m *Manager) fetchBytesWithLink(ctx context.Context, url string, acceptAPI bool) ([]byte, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req.Header.Set("User-Agent", "HarnessGroup-Control-Updater/1.0")
 	if acceptAPI {
@@ -774,14 +923,15 @@ func (m *Manager) fetchBytes(ctx context.Context, url string, acceptAPI bool) ([
 	}
 	resp, err := m.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, fmt.Errorf("请求 %s 失败 (HTTP %d): %s", url, resp.StatusCode, strings.TrimSpace(string(body)))
+		return nil, "", fmt.Errorf("请求 %s 失败 (HTTP %d): %s", url, resp.StatusCode, strings.TrimSpace(string(body)))
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024))
+	return data, resp.Header.Get("Link"), err
 }
 
 func fileSHA256(path string) (string, error) {

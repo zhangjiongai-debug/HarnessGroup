@@ -24,7 +24,7 @@ struct ControlUpdateSettingsSection: View {
                     .disabled(!store.isConnected || clusterUpdater.controlStatus?.phase.isActive == true)
                 }
                 if let st = clusterUpdater.controlStatus, !st.latestVersion.isEmpty, !st.phase.isActive {
-                    Button(st.phase == .available ? "更新控制端" : "重新安装") {
+                    Button(ClusterUpdateDecision.controlButtonTitle(current: st.currentVersion, latest: st.latestVersion)) {
                         clusterUpdater.triggerControlUpdate(store: store)
                     }
                     .buttonStyle(.borderedProminent)
@@ -125,7 +125,10 @@ struct WorkerSettingsView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(
                         !store.isConnected || clusterUpdater.workerEntries.isEmpty
-                            || clusterUpdater.workerEntries.allSatisfy { !$0.online })
+                            || clusterUpdater.workerEntries.allSatisfy { !$0.online }
+                            || (!clusterUpdater.workerLatestVersion.isEmpty
+                                && !ClusterUpdateDecision.anyWorkerOutdated(
+                                    clusterUpdater.workerEntries, latest: clusterUpdater.workerLatestVersion)))
                 }
                 if let err = clusterUpdater.workersError {
                     Label(err, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
@@ -163,7 +166,9 @@ struct WorkerSettingsView: View {
                 if let status, status.phase != .idle && status.phase != .unspecified {
                     UpdatePhaseBadge(phase: status.phase, progressPercent: status.progressPercent)
                 }
-                Button("更新") {
+                let workerLatest = (status?.latestVersion.isEmpty == false ? status!.latestVersion : clusterUpdater.workerLatestVersion)
+                let outdated = ClusterUpdateDecision.updateAvailable(current: version, latest: workerLatest)
+                Button(outdated || workerLatest.isEmpty ? "更新" : "重新安装") {
                     clusterUpdater.triggerWorkerUpdate(store: store, workerIDs: [row.id])
                 }
                 .controlSize(.small)

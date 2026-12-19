@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -398,5 +399,144 @@ func TestCheckWorkerLatestPicksHighestVersion(t *testing.T) {
 	}
 	if v != "0.1.16" || c != "c-worker-v0.1.16" {
 		t.Fatalf("expected worker 0.1.16, got version=%s commit=%s", v, c)
+	}
+}
+
+func TestCompareVersionsEdgeCases(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want int
+	}{
+		{"0.1.9", "0.1.10", -1},
+		{"0.1.16", "0.1.9", 1},
+		{"control-v0.1.16", "0.1.9", 1},
+		{"worker-v0.1.9", "macos-v0.1.10", -1},
+		{"v0.2.0", "0.10.0", -1},
+		{"0.1", "0.1.0", 0},
+		{"0.1.0", "0.1", 0},
+		{"1.0.0", "1", 0},
+		{"0.1.01", "0.1.1", 0},
+		{"0.1.9+abc123", "0.1.9", 0},
+		{"0.1.9+abc", "0.1.10", -1},
+		{"0.1.9-rc.1", "0.1.9", -1},
+		{"0.1.9", "0.1.9-rc.1", 1},
+		{"0.1.9-rc.1", "0.1.9-rc.2", -1},
+		{"0.1.9-rc.2", "0.1.9-rc.10", -1},
+		{"0.1.9-alpha", "0.1.9-beta", -1},
+		{"0.1.9-rc.1", "0.1.9-rc.1.1", -1},
+		{"0.1.0-dev", "0.1.0", -1},
+		{"0.1.10-dev", "0.1.9", 1},
+		{"dev", "0.1.0", -1},
+		{"", "0.0.1", -1},
+		{"dev", "", 0},
+		{"0.1.0", "dev", 1},
+		{"0.1.x", "0.1.0", -1},
+	}
+	for _, c := range cases {
+		got := CompareVersions(c.a, c.b)
+		if (got < 0) != (c.want < 0) || (got > 0) != (c.want > 0) {
+			t.Errorf("CompareVersions(%q, %q) = %d, want sign %d", c.a, c.b, got, c.want)
+		}
+		rev := CompareVersions(c.b, c.a)
+		if (rev < 0) != (got > 0) || (rev > 0) != (got < 0) {
+			t.Errorf("CompareVersions not antisymmetric for %q, %q: %d vs %d", c.a, c.b, got, rev)
+		}
+	}
+	for _, bad := range []string{"", "dev", "0.1.x", "0..1", "abc"} {
+		if IsValidVersion(bad) {
+			t.Errorf("IsValidVersion(%q) = true, want false", bad)
+		}
+		if IsNewerVersion(bad, "") || IsNewerVersion(bad, "dev") {
+			t.Errorf("invalid candidate %q must never be newer", bad)
+		}
+	}
+	if !IsNewerVersion("0.1.1", "dev") {
+		t.Error("a dev build should see a released version as newer")
+	}
+}
+
+func TestNextPageURL(t *testing.T) {
+	link := `<https://api.github.com/repositories/1/releases?per_page=100&page=2>; rel="next", <https://api.github.com/repositories/1/releases?per_page=100&page=5>; rel="last"`
+	if got := nextPageURL(link); got != "https://api.github.com/repositories/1/releases?per_page=100&page=2" {
+		t.Fatalf("next = %q", got)
+	}
+	last := `<https://api.github.com/repositories/1/releases?per_page=100&page=1>; rel="prev", <https://api.github.com/repositories/1/releases?per_page=100&page=1>; rel="first"`
+	if got := nextPageURL(last); got != "" {
+		t.Fatalf("expected no next, got %q", got)
+	}
+	if got := nextPageURL(""); got != "" {
+		t.Fatalf("expected empty, got %q", got)
+	}
+}
+
+func TestFetchLatestReleaseFollowsPagination(t *testing.T) {
+	for _, component := range []string{"control", "worker"} {
+		component := component
+		t.Run(component, func(t *testing.T) {
+			var base string
+			var pages []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/repos/test/repo/releases" {
+					page := r.URL.Query().Get("page")
+					pages = append(pages, page)
+					mk := func(tag, comp string) ghRelease { return releaseWithManifest(tag, comp, base) }
+					var list []ghRelease
+					switch page {
+					case "", "1":
+						// Page 1 only has the old 0.1.9 of this track plus other tracks.
+						list = []ghRelease{mk(component+"-v0.1.9", component), mk("macos-v0.1.9", "macos")}
+						w.Header().Set("Link", fmt.Sprintf(`<%s/repos/test/repo/releases?per_page=100&page=2>; rel="next", <%s/repos/test/repo/releases?per_page=100&page=3>; rel="last"`, base, base))
+					case "2":
+						list = []ghRelease{mk("macos-v0.1.30", "macos"), mk(component+"-v0.1.16", component)}
+						w.Header().Set("Link", fmt.Sprintf(`<%s/repos/test/repo/releases?per_page=100&page=3>; rel="next"`, base))
+					case "3":
+						// Newest of the track is on the last page; invalid/prerelease tags ignored.
+						list = []ghRelease{mk(component+"-v0.1.17", component), mk(component+"-vdev", component), mk(component+"-v0.1.99-rc.1", component)}
+					}
+					_ = json.NewEncoder(w).Encode(list)
+					return
+				}
+				parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+				if len(parts) == 2 && parts[1] == "manifest.json" {
+					_ = json.NewEncoder(w).Encode(ReleaseManifest{Version: NormalizeVersion(parts[0]), Commit: "c-" + parts[0]})
+					return
+				}
+				http.NotFound(w, r)
+			}))
+			base = srv.URL
+			defer srv.Close()
+			mgr := NewManager(Config{Repo: "test/repo", APIBase: srv.URL, HTTPClient: srv.Client()})
+			rel, err := mgr.FetchRelease(context.Background(), component, "")
+			if err != nil || rel == nil {
+				t.Fatalf("FetchRelease: rel=%+v err=%v", rel, err)
+			}
+			if rel.TagName != component+"-v0.1.17" || rel.Version != "0.1.17" {
+				t.Fatalf("expected %s-v0.1.17 across pages, got tag=%s version=%s", component, rel.TagName, rel.Version)
+			}
+			if len(pages) != 3 {
+				t.Fatalf("expected 3 pages fetched, got %v", pages)
+			}
+		})
+	}
+}
+
+func TestFetchReleaseMislabeledManifestFallsBackToTag(t *testing.T) {
+	var base string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/repos/test/repo/releases" {
+			_ = json.NewEncoder(w).Encode([]ghRelease{releaseWithManifest("control-v0.1.17", "control", base)})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(ReleaseManifest{Version: "0.1.9", Commit: "x"})
+	}))
+	base = srv.URL
+	defer srv.Close()
+	mgr := NewManager(Config{Repo: "test/repo", APIBase: srv.URL, HTTPClient: srv.Client()})
+	rel, err := mgr.FetchRelease(context.Background(), "control", "")
+	if err != nil || rel == nil {
+		t.Fatalf("FetchRelease: rel=%+v err=%v", rel, err)
+	}
+	if rel.Version != "0.1.17" {
+		t.Fatalf("expected tag version 0.1.17, got %s", rel.Version)
 	}
 }

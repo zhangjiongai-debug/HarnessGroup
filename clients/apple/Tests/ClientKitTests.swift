@@ -158,6 +158,8 @@ struct ClientKitTestRunner {
         assert(pickedStable?.tagName == "macos-v0.1.10", "Draft and prerelease releases should be ignored")
 
         try testBackgroundUpdatePolicy()
+        try testVersionComparisonEdgeCases()
+        try testReleasePaginationHelpers()
         try testChatGPTOAuthClient()
 
         print("All macOS ClientKit tests passed!")
@@ -301,5 +303,79 @@ extension ClientKitTestRunner {
         assert(intKind == .chatGPT)
 
         print("ChatGPT OAuth client tests passed!")
+    }
+}
+
+extension ClientKitTestRunner {
+    static func testVersionComparisonEdgeCases() throws {
+        let cases: [(String, String, Int)] = [
+            ("0.1.9", "0.1.10", -1),
+            ("0.1.16", "0.1.9", 1),
+            ("macos-v0.1.16", "0.1.9", 1),
+            ("control-v0.1.16", "worker-v0.1.9", 1),
+            ("v0.2.0", "0.10.0", -1),
+            ("0.1", "0.1.0", 0),
+            ("1.0.0", "1", 0),
+            ("0.1.9+abc123", "0.1.9", 0),
+            ("0.1.9+abc", "0.1.10", -1),
+            ("0.1.9-rc.1", "0.1.9", -1),
+            ("0.1.9", "0.1.9-rc.1", 1),
+            ("0.1.9-rc.1", "0.1.9-rc.2", -1),
+            ("0.1.9-rc.2", "0.1.9-rc.10", -1),
+            ("0.1.9-alpha", "0.1.9-beta", -1),
+            ("0.1.9-rc.1", "0.1.9-rc.1.1", -1),
+            ("0.1.0-dev", "0.1.0", -1),
+            ("0.1.10-dev", "0.1.9", 1),
+            ("dev", "0.1.0", -1),
+            ("", "0.0.1", -1),
+            ("dev", "", 0),
+            ("0.1.0", "dev", 1),
+            ("0.1.x", "0.1.0", -1),
+        ]
+        for (a, b, want) in cases {
+            let got = AppBuildVersion.compareVersionStrings(a, b)
+            assert((got < 0) == (want < 0) && (got > 0) == (want > 0), "compare(\(a), \(b)) = \(got), want sign \(want)")
+            let rev = AppBuildVersion.compareVersionStrings(b, a)
+            assert((rev < 0) == (got > 0) && (rev > 0) == (got < 0), "compare not antisymmetric for \(a), \(b)")
+        }
+        for bad in ["", "dev", "0.1.x", "0..1", "abc"] {
+            assert(!AppBuildVersion.isValidVersionString(bad), "\(bad) should be invalid")
+            assert(!AppBuildVersion.isVersionString(bad, newerThan: "dev"), "invalid candidate \(bad) must never be newer")
+        }
+        assert(AppBuildVersion.isVersionString("0.1.1", newerThan: "dev"), "dev build should see a release as newer")
+        // AppBuildVersion.isNewer: semantic version first, build number only breaks ties.
+        let dev = AppBuildVersion(shortVersion: "dev", buildNumber: 99)
+        let rel = AppBuildVersion(shortVersion: "0.1.2", buildNumber: 1)
+        assert(rel.isNewer(than: dev), "release should be newer than an unparseable dev version")
+        assert(!dev.isNewer(than: rel), "dev version should never be newer than a release")
+        let rc = AppBuildVersion(shortVersion: "0.1.9-rc.1", buildNumber: 9)
+        let stable = AppBuildVersion(shortVersion: "0.1.9", buildNumber: 9)
+        assert(stable.isNewer(than: rc), "0.1.9 should be newer than 0.1.9-rc.1")
+        assert(!rc.isNewer(than: stable), "0.1.9-rc.1 should not be newer than 0.1.9")
+        let meta = AppBuildVersion(shortVersion: "0.1.10+abc", buildNumber: 10)
+        assert(meta.isNewer(than: stable), "0.1.10+abc should be newer than 0.1.9")
+        print("Version comparison edge-case tests passed!")
+    }
+
+    static func testReleasePaginationHelpers() throws {
+        let link = "<https://api.github.com/repositories/1/releases?per_page=100&page=2>; rel=\"next\", <https://api.github.com/repositories/1/releases?per_page=100&page=5>; rel=\"last\""
+        assert(UpdateEngine.nextPageURL(fromLinkHeader: link) == "https://api.github.com/repositories/1/releases?per_page=100&page=2")
+        let last = "<https://api.github.com/repositories/1/releases?per_page=100&page=1>; rel=\"prev\", <https://api.github.com/repositories/1/releases?per_page=100&page=1>; rel=\"first\""
+        assert(UpdateEngine.nextPageURL(fromLinkHeader: last) == nil)
+        assert(UpdateEngine.nextPageURL(fromLinkHeader: nil) == nil)
+        assert(UpdateEngine.releasesListURL(repo: "o/r").hasSuffix("/releases?per_page=100"))
+
+        func rel(_ tag: String) -> String {
+            "{\"tag_name\":\"\(tag)\",\"assets\":[{\"name\":\"HarnessGroup-macos.zip\",\"size\":1,\"browser_download_url\":\"https://x/\(tag)\"}]}"
+        }
+        // Newest macOS release sits on page 2; page 1 only has older ones.
+        let page1 = "[" + [rel("worker-v0.1.9"), rel("macos-v0.1.9"), rel("macos-v0.1.8")].joined(separator: ",") + "]"
+        let page2 = "[" + [rel("control-v0.1.17"), rel("macos-v0.1.16"), rel("macos-v0.9.0-rc.1"), rel("macos-vfoo"), rel("v9.9.9")].joined(separator: ",") + "]"
+        let merged = try UpdateEngine.mergeReleasePages([Data(page1.utf8), Data(page2.utf8)])
+        let picked = try UpdateEngine.selectLatestMacOSRelease(from: merged)
+        assert(picked?.tagName == "macos-v0.1.16", "Should pick macos-v0.1.16 across pages, got \(picked?.tagName ?? "nil")")
+        let onlyPage1 = try UpdateEngine.selectLatestMacOSRelease(from: Data(page1.utf8))
+        assert(onlyPage1?.tagName == "macos-v0.1.9")
+        print("Release pagination helper tests passed!")
     }
 }

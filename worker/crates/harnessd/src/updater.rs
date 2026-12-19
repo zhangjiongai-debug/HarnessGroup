@@ -67,6 +67,8 @@ struct GhRelease {
     #[serde(default)]
     draft: bool,
     #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
     assets: Vec<GhReleaseAsset>,
 }
 
@@ -118,39 +120,100 @@ pub fn normalize_version(raw: &str) -> String {
     s.to_string()
 }
 
-fn parse_version_parts(raw: &str) -> (Vec<u64>, bool) {
+/// Numeric core plus optional prerelease suffix; build metadata (`+...`) is ignored.
+fn parse_version_parts(raw: &str) -> Option<(Vec<u64>, Option<String>)> {
     let clean = normalize_version(raw);
-    let (core, is_pre) = match clean.split_once('-') {
-        Some((c, _)) => (c, true),
-        None => (clean.as_str(), false),
+    let clean = clean.split('+').next().unwrap_or("");
+    let (core, pre) = match clean.split_once('-') {
+        Some((c, p)) => {
+            if p.is_empty() {
+                return None;
+            }
+            (c, Some(p.to_string()))
+        }
+        None => (clean, None),
     };
     if core.is_empty() {
-        return (vec![0], is_pre);
+        return None;
     }
-    let parts = core
-        .split('.')
-        .map(|seg| seg.parse::<u64>().unwrap_or(0))
-        .collect();
-    (parts, is_pre)
+    let mut parts = Vec::new();
+    for seg in core.split('.') {
+        if seg.is_empty() || !seg.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        parts.push(seg.parse::<u64>().ok()?);
+    }
+    Some((parts, pre))
 }
 
-pub fn compare_versions(a: &str, b: &str) -> Ordering {
-    let (pa, pre_a) = parse_version_parts(a);
-    let (pb, pre_b) = parse_version_parts(b);
-    let n = pa.len().max(pb.len());
-    for i in 0..n {
-        let va = pa.get(i).copied().unwrap_or(0);
-        let vb = pb.get(i).copied().unwrap_or(0);
-        match va.cmp(&vb) {
-            Ordering::Equal => continue,
-            ord => return ord,
+pub fn is_valid_version(raw: &str) -> bool {
+    parse_version_parts(raw).is_some()
+}
+
+fn compare_pre(a: &str, b: &str) -> Ordering {
+    let xa: Vec<&str> = a.split('.').collect();
+    let xb: Vec<&str> = b.split('.').collect();
+    for i in 0..xa.len().min(xb.len()) {
+        let (x, y) = (xa[i], xb[i]);
+        let xn = if !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit()) { x.parse::<u64>().ok() } else { None };
+        let yn = if !y.is_empty() && y.bytes().all(|c| c.is_ascii_digit()) { y.parse::<u64>().ok() } else { None };
+        let ord = match (xn, yn) {
+            (Some(l), Some(r)) => l.cmp(&r),
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            (None, None) => x.cmp(y),
+        };
+        if ord != Ordering::Equal {
+            return ord;
         }
     }
-    match (pre_a, pre_b) {
-        (false, true) => Ordering::Greater,
-        (true, false) => Ordering::Less,
-        _ => Ordering::Equal,
+    xa.len().cmp(&xb.len())
+}
+
+/// Same rules as the control plane's CompareVersions: integer comparison per numeric
+/// segment (0.1.10 > 0.1.9), missing segments count as 0, a prerelease ranks below its
+/// release, and unparseable versions ("dev", "") sort below every parseable version.
+pub fn compare_versions(a: &str, b: &str) -> Ordering {
+    match (parse_version_parts(a), parse_version_parts(b)) {
+        (None, None) => return Ordering::Equal,
+        (None, Some(_)) => return Ordering::Less,
+        (Some(_), None) => return Ordering::Greater,
+        (Some((pa, pre_a)), Some((pb, pre_b))) => {
+            let n = pa.len().max(pb.len());
+            for i in 0..n {
+                let va = pa.get(i).copied().unwrap_or(0);
+                let vb = pb.get(i).copied().unwrap_or(0);
+                match va.cmp(&vb) {
+                    Ordering::Equal => continue,
+                    ord => return ord,
+                }
+            }
+            match (pre_a, pre_b) {
+                (None, None) => Ordering::Equal,
+                (None, Some(_)) => Ordering::Greater,
+                (Some(_), None) => Ordering::Less,
+                (Some(x), Some(y)) => compare_pre(&x, &y),
+            }
+        }
     }
+}
+
+/// Extracts the rel="next" URL from a GitHub Link header.
+fn next_page_url(link: &str) -> Option<String> {
+    for part in link.split(',') {
+        let segs: Vec<&str> = part.split(';').map(|s| s.trim()).collect();
+        if segs.len() < 2 {
+            continue;
+        }
+        let url_part = segs[0];
+        if !(url_part.starts_with('<') && url_part.ends_with('>')) {
+            continue;
+        }
+        if segs[1..].iter().any(|p| *p == r#"rel="next""# || *p == "rel=next") {
+            return Some(url_part[1..url_part.len() - 1].to_string());
+        }
+    }
+    None
 }
 
 pub fn now_unix_ms() -> i64 {
@@ -212,21 +275,37 @@ where
         .build()
         .context("build http client")?;
 
-    let releases_url = format!("{}/repos/{}/releases?per_page=30", cfg.api_base, cfg.repo);
-    let rel_resp = client
-        .get(&releases_url)
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .send()
-        .await
-        .context("fetch github releases")?;
-    if !rel_resp.status().is_success() {
-        bail!("查询 GitHub Releases 失败 (HTTP {})", rel_resp.status());
+    // Follow every page: GitHub orders /releases by tagged-commit created_at, not version,
+    // and the repo publishes three tracks, so the wanted worker-v* release may be on any page.
+    let mut next_url = Some(format!("{}/repos/{}/releases?per_page=100", cfg.api_base, cfg.repo));
+    let mut releases: Vec<GhRelease> = Vec::new();
+    let mut pages = 0;
+    while let Some(releases_url) = next_url.take() {
+        if pages >= 20 {
+            break;
+        }
+        pages += 1;
+        let rel_resp = client
+            .get(&releases_url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .send()
+            .await
+            .context("fetch github releases")?;
+        if !rel_resp.status().is_success() {
+            bail!("查询 GitHub Releases 失败 (HTTP {})", rel_resp.status());
+        }
+        next_url = rel_resp
+            .headers()
+            .get("link")
+            .and_then(|v| v.to_str().ok())
+            .and_then(next_page_url);
+        let rel_bytes = rel_resp.bytes().await.context("read releases response")?;
+        let page: Vec<GhRelease> = serde_json::from_slice(&rel_bytes)
+            .or_else(|_| serde_json::from_slice::<GhRelease>(&rel_bytes).map(|r| vec![r]))
+            .context("parse releases json")?;
+        releases.extend(page);
     }
-    let rel_bytes = rel_resp.bytes().await.context("read releases response")?;
-    let releases: Vec<GhRelease> = serde_json::from_slice(&rel_bytes)
-        .or_else(|_| serde_json::from_slice::<GhRelease>(&rel_bytes).map(|r| vec![r]))
-        .context("parse releases json")?;
 
     let manifest_name = "HarnessGroup-worker-manifest.json";
     let mut chosen: Option<(&GhRelease, String)> = None;
@@ -234,15 +313,30 @@ where
         if rel.draft {
             continue;
         }
-        if !rel.tag_name.starts_with("worker-v") {
+        if !rel.tag_name.starts_with("worker-v") || !is_valid_version(&rel.tag_name) {
             continue;
         }
-        if !want_ver.is_empty() && normalize_version(&rel.tag_name) != want_ver {
+        let Some(m_asset) = rel.assets.iter().find(|a| a.name == manifest_name) else {
             continue;
-        }
-        if let Some(m_asset) = rel.assets.iter().find(|a| a.name == manifest_name) {
+        };
+        if !want_ver.is_empty() {
+            // Explicit target chosen by the control plane: match it exactly.
+            if normalize_version(&rel.tag_name) != want_ver {
+                continue;
+            }
             chosen = Some((rel, m_asset.browser_download_url.clone()));
             break;
+        }
+        // No target given: pick the highest stable version, never simply the first listed.
+        if rel.prerelease || normalize_version(&rel.tag_name).contains('-') {
+            continue;
+        }
+        let better = match chosen {
+            None => true,
+            Some((cur, _)) => compare_versions(&rel.tag_name, &cur.tag_name) == Ordering::Greater,
+        };
+        if better {
+            chosen = Some((rel, m_asset.browser_download_url.clone()));
         }
     }
     let (release, manifest_url) =
@@ -261,13 +355,15 @@ where
         .await
         .context("parse worker manifest json")?;
 
-    let resolved_ver = {
-        let v = normalize_version(&manifest.version);
-        if v.is_empty() {
-            normalize_version(&release.tag_name)
-        } else {
-            v
-        }
+    // The tag is the release identity; only trust the manifest version if it agrees with the tag.
+    let tag_ver = normalize_version(&release.tag_name);
+    let manifest_ver = normalize_version(&manifest.version);
+    let resolved_ver = if is_valid_version(&manifest_ver)
+        && compare_versions(&manifest_ver, &tag_ver) == Ordering::Equal
+    {
+        manifest_ver
+    } else {
+        tag_ver
     };
 
     let asset_meta = manifest.assets.get(&cfg.platform).ok_or_else(|| {
@@ -572,7 +668,7 @@ mod tests {
         .into_bytes();
 
         let mut routes = HashMap::new();
-        routes.insert("/repos/test/repo/releases?per_page=30".to_string(), releases_json);
+        routes.insert("/repos/test/repo/releases?per_page=100".to_string(), releases_json);
         routes.insert("/manifest.json".to_string(), manifest_json);
         routes.insert("/worker.tar.gz".to_string(), archive);
 
@@ -668,7 +764,7 @@ mod tests {
         .into_bytes();
 
         let mut routes = HashMap::new();
-        routes.insert("/repos/test/repo/releases?per_page=30".to_string(), releases_json);
+        routes.insert("/repos/test/repo/releases?per_page=100".to_string(), releases_json);
         routes.insert("/manifest.json".to_string(), manifest_json);
         routes.insert("/worker.tar.gz".to_string(), archive);
 

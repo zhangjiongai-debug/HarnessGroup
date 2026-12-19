@@ -267,11 +267,26 @@ func enrichWorkerStatus(st *v1.UpdateStatus, curVer, commit, platform, latestVer
 	}
 	if latestVer != "" {
 		st.LatestVersion = latestVer
-		if (st.Phase == v1.UpdatePhase_UPDATE_PHASE_IDLE || st.Phase == v1.UpdatePhase_UPDATE_PHASE_UNSPECIFIED) &&
-			updater.IsNewerVersion(latestVer, curVer) {
-			st.Phase = v1.UpdatePhase_UPDATE_PHASE_AVAILABLE
-			st.TargetVersion = latestVer
-			st.Message = fmt.Sprintf("可更新至 v%s", updater.NormalizeVersion(latestVer))
+		newer := updater.IsNewerVersion(latestVer, st.CurrentVersion)
+		switch st.Phase {
+		case v1.UpdatePhase_UPDATE_PHASE_IDLE, v1.UpdatePhase_UPDATE_PHASE_UNSPECIFIED, v1.UpdatePhase_UPDATE_PHASE_COMPLETED:
+			// A finished update must not hide a newer release published afterwards.
+			if newer {
+				st.Phase = v1.UpdatePhase_UPDATE_PHASE_AVAILABLE
+				st.TargetVersion = latestVer
+				st.ProgressPercent = 0
+				st.Message = fmt.Sprintf("可更新至 v%s", updater.NormalizeVersion(latestVer))
+			}
+		case v1.UpdatePhase_UPDATE_PHASE_AVAILABLE:
+			// A stale "available" (worker already at or above latest) is cleared.
+			if !newer {
+				st.Phase = v1.UpdatePhase_UPDATE_PHASE_IDLE
+				st.TargetVersion = ""
+				st.Message = "当前已是最新版本"
+			} else {
+				st.TargetVersion = latestVer
+				st.Message = fmt.Sprintf("可更新至 v%s", updater.NormalizeVersion(latestVer))
+			}
 		}
 	}
 	return st

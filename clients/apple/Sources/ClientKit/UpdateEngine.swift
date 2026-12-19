@@ -19,28 +19,109 @@ public struct AppBuildVersion: Equatable, Sendable {
         return "v\(shortVersion) (Build \(buildNumber) · \(commitSHA))"
     }
 
-    public var numericComponents: [Int] {
-        let core = shortVersion.split(separator: "-", maxSplits: 1).first.map(String.init) ?? shortVersion
-        return core.split(separator: ".").map { Int($0) ?? 0 }
+    /// Strict semantic-version comparison of two version strings (track prefixes such as
+    /// "macos-v"/"control-v"/"worker-v"/"v" are ignored). Returns >0 if a > b, <0 if a < b, 0 if equal.
+    /// Mirrors the control plane's CompareVersions: numeric core segments compared as integers
+    /// (0.1.10 > 0.1.9), missing segments count as 0 (0.1 == 0.1.0), build metadata ("+...") ignored,
+    /// a prerelease ranks below its release (0.1.9-rc.1 < 0.1.9), and unparseable versions
+    /// ("dev", "") sort below every parseable version.
+    public static func compareVersionStrings(_ a: String, _ b: String) -> Int {
+        let pa = parseSemanticVersion(a)
+        let pb = parseSemanticVersion(b)
+        switch (pa, pb) {
+        case (nil, nil): return 0
+        case (nil, _): return -1
+        case (_, nil): return 1
+        default: break
+        }
+        guard let va = pa, let vb = pb else { return 0 }
+        let count = max(va.core.count, vb.core.count)
+        for idx in 0..<count {
+            let l = idx < va.core.count ? va.core[idx] : 0
+            let r = idx < vb.core.count ? vb.core[idx] : 0
+            if l != r { return l > r ? 1 : -1 }
+        }
+        switch (va.pre, vb.pre) {
+        case (nil, nil): return 0
+        case (nil, _): return 1
+        case (_, nil): return -1
+        case let (x?, y?): return comparePrerelease(x, y)
+        }
     }
 
-    public func isNewer(than other: AppBuildVersion) -> Bool {
-        let lhs = self.numericComponents
-        let rhs = other.numericComponents
-        let count = max(lhs.count, rhs.count)
-        for idx in 0..<count {
-            let l = idx < lhs.count ? lhs[idx] : 0
-            let r = idx < rhs.count ? rhs[idx] : 0
-            if l != r {
-                return l > r
+    public static func isValidVersionString(_ raw: String) -> Bool {
+        parseSemanticVersion(raw) != nil
+    }
+
+    /// Whether `candidate` is a strictly newer, valid version than `current`.
+    public static func isVersionString(_ candidate: String, newerThan current: String) -> Bool {
+        guard isValidVersionString(candidate) else { return false }
+        return compareVersionStrings(candidate, current) > 0
+    }
+
+    static func parseSemanticVersion(_ raw: String) -> (core: [Int], pre: String?)? {
+        var clean = normalizeVersionString(raw)
+        if clean == "0.0.0" && raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
+        if let plus = clean.firstIndex(of: "+") { clean = String(clean[..<plus]) }
+        var pre: String? = nil
+        if let dash = clean.firstIndex(of: "-") {
+            let suffix = String(clean[clean.index(after: dash)...])
+            if suffix.isEmpty { return nil }
+            pre = suffix
+            clean = String(clean[..<dash])
+        }
+        if clean.isEmpty { return nil }
+        var core: [Int] = []
+        for seg in clean.split(separator: ".", omittingEmptySubsequences: false) {
+            guard !seg.isEmpty, seg.allSatisfy({ $0.isASCII && $0.isNumber }), let n = Int(seg) else { return nil }
+            core.append(n)
+        }
+        return (core, pre)
+    }
+
+    static func comparePrerelease(_ a: String, _ b: String) -> Int {
+        let xa = a.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        let xb = b.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        for idx in 0..<min(xa.count, xb.count) {
+            let x = xa[idx], y = xb[idx]
+            let xn = x.allSatisfy({ $0.isASCII && $0.isNumber }) ? Int(x) : nil
+            let yn = y.allSatisfy({ $0.isASCII && $0.isNumber }) ? Int(y) : nil
+            switch (xn, yn) {
+            case let (l?, r?):
+                if l != r { return l > r ? 1 : -1 }
+            case (_?, nil): return -1 // numeric identifiers rank below alphanumeric ones
+            case (nil, _?): return 1
+            default:
+                if x != y { return x > y ? 1 : -1 }
             }
+        }
+        if xa.count != xb.count { return xa.count > xb.count ? 1 : -1 }
+        return 0
+    }
+
+    public var numericComponents: [Int] {
+        AppBuildVersion.parseSemanticVersion(shortVersion)?.core ?? [0]
+    }
+
+    /// Strictly newer than `other`: higher semantic version, or the same version with a higher build number.
+    public func isNewer(than other: AppBuildVersion) -> Bool {
+        let cmp = AppBuildVersion.compareVersionStrings(self.shortVersion, other.shortVersion)
+        if cmp != 0 {
+            return cmp > 0
+        }
+        // An unparseable running version (e.g. "dev") is older than any valid release.
+        if !AppBuildVersion.isValidVersionString(other.shortVersion) && AppBuildVersion.isValidVersionString(self.shortVersion) {
+            return true
+        }
+        if !AppBuildVersion.isValidVersionString(self.shortVersion) {
+            return false
         }
         return self.buildNumber > other.buildNumber
     }
 
     public static func normalizeVersionString(_ raw: String) -> String {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        for prefix in ["macos-ui-v", "macos-v", "ui-v", "v", "V"] {
+        for prefix in ["control-v", "worker-v", "macos-ui-v", "macos-v", "ui-v", "v", "V"] {
             if s.hasPrefix(prefix) {
                 s.removeFirst(prefix.count)
                 break
@@ -51,7 +132,7 @@ public struct AppBuildVersion: Equatable, Sendable {
 
     public static func inferFromTag(_ tag: String) -> AppBuildVersion {
         let clean = normalizeVersionString(tag)
-        let parts = clean.split(separator: ".").compactMap { Int($0) }
+        let parts = parseSemanticVersion(clean)?.core ?? []
         let inferredBuild = parts.count >= 3 ? parts[2] : 0
         return AppBuildVersion(shortVersion: clean, buildNumber: inferredBuild)
     }
@@ -128,6 +209,44 @@ public enum UpdateEngine {
     public static let expectedManifestAssetName = "HarnessGroup-macos-manifest.json"
     public static let expectedSHA256AssetName = "HarnessGroup-macos.zip.sha256"
 
+    /// Default GitHub Releases list URL: 100 items per page; callers follow `Link: rel="next"`.
+    public static func releasesListURL(repo: String) -> String {
+        "https://api.github.com/repos/\(repo)/releases?per_page=100"
+    }
+
+    /// Extracts the `rel="next"` URL from a GitHub `Link` response header, if any.
+    public static func nextPageURL(fromLinkHeader header: String?) -> String? {
+        guard let header, !header.isEmpty else { return nil }
+        for part in header.split(separator: ",") {
+            let segs = part.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard segs.count >= 2 else { continue }
+            let urlPart = segs[0]
+            guard urlPart.hasPrefix("<"), urlPart.hasSuffix(">") else { continue }
+            if segs.dropFirst().contains(where: { $0 == "rel=\"next\"" || $0 == "rel=next" }) {
+                return String(urlPart.dropFirst().dropLast())
+            }
+        }
+        return nil
+    }
+
+    /// Merges several GitHub Releases list pages (JSON arrays) into one JSON array.
+    public static func mergeReleasePages(_ pages: [Data]) throws -> Data {
+        var merged: [Any] = []
+        for page in pages {
+            let obj = try JSONSerialization.jsonObject(with: page)
+            if let arr = obj as? [Any] {
+                merged.append(contentsOf: arr)
+            } else if obj is [String: Any] {
+                merged.append(obj)
+            } else {
+                throw NSError(domain: "HarnessUpdater", code: 422, userInfo: [
+                    NSLocalizedDescriptionKey: "无法解析 GitHub Releases 响应数据"
+                ])
+            }
+        }
+        return try JSONSerialization.data(withJSONObject: merged)
+    }
+
     /// Selects the newest non-draft GitHub Release that includes a macOS `.zip` bundle asset.
     public static func selectLatestMacOSRelease(from releasesJSON: Data) throws -> MacOSReleaseCandidate? {
         let decoder = JSONDecoder()
@@ -150,7 +269,11 @@ public enum UpdateEngine {
         for rel in releases {
             if rel.draft == true { continue }
             if rel.prerelease == true { continue }
-            if rel.tagName.hasPrefix("control-v") || rel.tagName.hasPrefix("worker-v") { continue }
+            // Only macOS UI releases (macos-v*, or legacy ui-v*) with a parseable version qualify.
+            let tag = rel.tagName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard tag.hasPrefix("macos-v") || tag.hasPrefix("macos-ui-v") || tag.hasPrefix("ui-v") else { continue }
+            guard AppBuildVersion.isValidVersionString(tag) else { continue }
+            if AppBuildVersion.normalizeVersionString(tag).contains("-") { continue } // prerelease tag
             let assets = rel.assets ?? []
             guard let zipAsset = assets.first(where: { $0.name == expectedZipAssetName })
                 ?? assets.first(where: { $0.name.lowercased().contains("macos") && $0.name.lowercased().hasSuffix(".zip") }) else {
@@ -189,8 +312,13 @@ public enum UpdateEngine {
             return candidate
         }
         var updated = candidate
+        // The tag is the release identity; only trust the manifest version if it agrees with the tag.
+        let tagVersion = AppBuildVersion.normalizeVersionString(candidate.tagName)
+        let manifestVersion = AppBuildVersion.normalizeVersionString(manifest.version)
+        let useManifest = AppBuildVersion.isValidVersionString(manifestVersion)
+            && AppBuildVersion.compareVersionStrings(manifestVersion, tagVersion) == 0
         updated.version = AppBuildVersion(
-            shortVersion: manifest.version,
+            shortVersion: useManifest ? manifest.version : tagVersion,
             buildNumber: manifest.build,
             commitSHA: manifest.commit ?? ""
         )
