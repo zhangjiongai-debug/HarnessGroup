@@ -94,85 +94,49 @@ public nonisolated struct HV1GetSystemInfoResponse: Sendable {
   public init() {}
 }
 
-public nonisolated struct HV1Project: @unchecked Sendable {
+public nonisolated struct HV1Project: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var id: String {
-    get {_storage._id}
-    set {_uniqueStorage()._id = newValue}
-  }
+  public var id: String = String()
 
-  public var tenantID: String {
-    get {_storage._tenantID}
-    set {_uniqueStorage()._tenantID = newValue}
-  }
+  public var tenantID: String = String()
 
-  public var name: String {
-    get {_storage._name}
-    set {_uniqueStorage()._name = newValue}
-  }
+  public var name: String = String()
 
-  public var defaultRepoURL: String {
-    get {_storage._defaultRepoURL}
-    set {_uniqueStorage()._defaultRepoURL = newValue}
-  }
+  public var defaultRepoURL: String = String()
 
-  public var defaultBranch: String {
-    get {_storage._defaultBranch}
-    set {_uniqueStorage()._defaultBranch = newValue}
-  }
+  public var defaultBranch: String = String()
 
-  public var gitUsername: String {
-    get {_storage._gitUsername}
-    set {_uniqueStorage()._gitUsername = newValue}
-  }
+  public var gitUsername: String = String()
 
-  public var hasGitSecret_p: Bool {
-    get {_storage._hasGitSecret_p}
-    set {_uniqueStorage()._hasGitSecret_p = newValue}
-  }
+  public var hasGitSecret_p: Bool = false
 
-  public var defaultSkillIds: [String] {
-    get {_storage._defaultSkillIds}
-    set {_uniqueStorage()._defaultSkillIds = newValue}
-  }
+  public var defaultSkillIds: [String] = []
 
-  public var defaultMcpIds: [String] {
-    get {_storage._defaultMcpIds}
-    set {_uniqueStorage()._defaultMcpIds = newValue}
-  }
+  public var defaultMcpIds: [String] = []
 
-  public var defaultModelProfileID: String {
-    get {_storage._defaultModelProfileID}
-    set {_uniqueStorage()._defaultModelProfileID = newValue}
-  }
+  public var defaultModelProfileID: String = String()
 
   public var defaultPolicy: HV1ExecutionPolicy {
-    get {_storage._defaultPolicy ?? HV1ExecutionPolicy()}
-    set {_uniqueStorage()._defaultPolicy = newValue}
+    get {_defaultPolicy ?? HV1ExecutionPolicy()}
+    set {_defaultPolicy = newValue}
   }
   /// Returns true if `defaultPolicy` has been explicitly set.
-  public var hasDefaultPolicy: Bool {_storage._defaultPolicy != nil}
+  public var hasDefaultPolicy: Bool {self._defaultPolicy != nil}
   /// Clears the value of `defaultPolicy`. Subsequent reads from it will return its default value.
-  public mutating func clearDefaultPolicy() {_uniqueStorage()._defaultPolicy = nil}
+  public mutating func clearDefaultPolicy() {self._defaultPolicy = nil}
 
-  public var createdAtUnixMs: Int64 {
-    get {_storage._createdAtUnixMs}
-    set {_uniqueStorage()._createdAtUnixMs = newValue}
-  }
+  public var createdAtUnixMs: Int64 = 0
 
-  public var updatedAtUnixMs: Int64 {
-    get {_storage._updatedAtUnixMs}
-    set {_uniqueStorage()._updatedAtUnixMs = newValue}
-  }
+  public var updatedAtUnixMs: Int64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _storage = _StorageClass.defaultInstance
+  fileprivate var _defaultPolicy: HV1ExecutionPolicy? = nil
 }
 
 public nonisolated struct HV1UpsertProjectRequest: Sendable {
@@ -2215,151 +2179,91 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
   public static let protoMessageName: String = _protobuf_package + ".Project"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}tenant_id\0\u{1}name\0\u{3}default_repo_url\0\u{3}default_branch\0\u{3}git_username\0\u{3}has_git_secret\0\u{4}\u{2}default_skill_ids\0\u{3}default_mcp_ids\0\u{3}default_model_profile_id\0\u{3}default_policy\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{b}local_dir_path\0\u{c}\u{8}\u{1}")
 
-  fileprivate class _StorageClass {
-    var _id: String = String()
-    var _tenantID: String = String()
-    var _name: String = String()
-    var _defaultRepoURL: String = String()
-    var _defaultBranch: String = String()
-    var _gitUsername: String = String()
-    var _hasGitSecret_p: Bool = false
-    var _defaultSkillIds: [String] = []
-    var _defaultMcpIds: [String] = []
-    var _defaultModelProfileID: String = String()
-    var _defaultPolicy: HV1ExecutionPolicy? = nil
-    var _createdAtUnixMs: Int64 = 0
-    var _updatedAtUnixMs: Int64 = 0
-
-      // This property is used as the initial default value for new instances of the type.
-      // The type itself is protecting the reference to its storage via CoW semantics.
-      // This will force a copy to be made of this reference when the first mutation occurs;
-      // hence, it is safe to mark this as `nonisolated(unsafe)`.
-      static nonisolated(unsafe) let defaultInstance = _StorageClass()
-
-    private init() {}
-
-    init(copying source: _StorageClass) {
-      _id = source._id
-      _tenantID = source._tenantID
-      _name = source._name
-      _defaultRepoURL = source._defaultRepoURL
-      _defaultBranch = source._defaultBranch
-      _gitUsername = source._gitUsername
-      _hasGitSecret_p = source._hasGitSecret_p
-      _defaultSkillIds = source._defaultSkillIds
-      _defaultMcpIds = source._defaultMcpIds
-      _defaultModelProfileID = source._defaultModelProfileID
-      _defaultPolicy = source._defaultPolicy
-      _createdAtUnixMs = source._createdAtUnixMs
-      _updatedAtUnixMs = source._updatedAtUnixMs
-    }
-  }
-
-  fileprivate mutating func _uniqueStorage() -> _StorageClass {
-    if !isKnownUniquelyReferenced(&_storage) {
-      _storage = _StorageClass(copying: _storage)
-    }
-    return _storage
-  }
-
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    _ = _uniqueStorage()
-    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
-      while let fieldNumber = try decoder.nextFieldNumber() {
-        // The use of inline closures is to circumvent an issue where the compiler
-        // allocates stack space for every case branch when no optimizations are
-        // enabled. https://github.com/apple/swift-protobuf/issues/1034
-        switch fieldNumber {
-        case 1: try { try decoder.decodeSingularStringField(value: &_storage._id) }()
-        case 2: try { try decoder.decodeSingularStringField(value: &_storage._tenantID) }()
-        case 3: try { try decoder.decodeSingularStringField(value: &_storage._name) }()
-        case 4: try { try decoder.decodeSingularStringField(value: &_storage._defaultRepoURL) }()
-        case 5: try { try decoder.decodeSingularStringField(value: &_storage._defaultBranch) }()
-        case 6: try { try decoder.decodeSingularStringField(value: &_storage._gitUsername) }()
-        case 7: try { try decoder.decodeSingularBoolField(value: &_storage._hasGitSecret_p) }()
-        case 9: try { try decoder.decodeRepeatedStringField(value: &_storage._defaultSkillIds) }()
-        case 10: try { try decoder.decodeRepeatedStringField(value: &_storage._defaultMcpIds) }()
-        case 11: try { try decoder.decodeSingularStringField(value: &_storage._defaultModelProfileID) }()
-        case 12: try { try decoder.decodeSingularMessageField(value: &_storage._defaultPolicy) }()
-        case 13: try { try decoder.decodeSingularInt64Field(value: &_storage._createdAtUnixMs) }()
-        case 14: try { try decoder.decodeSingularInt64Field(value: &_storage._updatedAtUnixMs) }()
-        default: break
-        }
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.tenantID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.defaultRepoURL) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.defaultBranch) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.gitUsername) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.hasGitSecret_p) }()
+      case 9: try { try decoder.decodeRepeatedStringField(value: &self.defaultSkillIds) }()
+      case 10: try { try decoder.decodeRepeatedStringField(value: &self.defaultMcpIds) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self.defaultModelProfileID) }()
+      case 12: try { try decoder.decodeSingularMessageField(value: &self._defaultPolicy) }()
+      case 13: try { try decoder.decodeSingularInt64Field(value: &self.createdAtUnixMs) }()
+      case 14: try { try decoder.decodeSingularInt64Field(value: &self.updatedAtUnixMs) }()
+      default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every if/case branch local when no optimizations
-      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-      // https://github.com/apple/swift-protobuf/issues/1182
-      if !_storage._id.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._id, fieldNumber: 1)
-      }
-      if !_storage._tenantID.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._tenantID, fieldNumber: 2)
-      }
-      if !_storage._name.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._name, fieldNumber: 3)
-      }
-      if !_storage._defaultRepoURL.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._defaultRepoURL, fieldNumber: 4)
-      }
-      if !_storage._defaultBranch.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._defaultBranch, fieldNumber: 5)
-      }
-      if !_storage._gitUsername.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._gitUsername, fieldNumber: 6)
-      }
-      if _storage._hasGitSecret_p != false {
-        try visitor.visitSingularBoolField(value: _storage._hasGitSecret_p, fieldNumber: 7)
-      }
-      if !_storage._defaultSkillIds.isEmpty {
-        try visitor.visitRepeatedStringField(value: _storage._defaultSkillIds, fieldNumber: 9)
-      }
-      if !_storage._defaultMcpIds.isEmpty {
-        try visitor.visitRepeatedStringField(value: _storage._defaultMcpIds, fieldNumber: 10)
-      }
-      if !_storage._defaultModelProfileID.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._defaultModelProfileID, fieldNumber: 11)
-      }
-      try { if let v = _storage._defaultPolicy {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
-      } }()
-      if _storage._createdAtUnixMs != 0 {
-        try visitor.visitSingularInt64Field(value: _storage._createdAtUnixMs, fieldNumber: 13)
-      }
-      if _storage._updatedAtUnixMs != 0 {
-        try visitor.visitSingularInt64Field(value: _storage._updatedAtUnixMs, fieldNumber: 14)
-      }
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.tenantID.isEmpty {
+      try visitor.visitSingularStringField(value: self.tenantID, fieldNumber: 2)
+    }
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 3)
+    }
+    if !self.defaultRepoURL.isEmpty {
+      try visitor.visitSingularStringField(value: self.defaultRepoURL, fieldNumber: 4)
+    }
+    if !self.defaultBranch.isEmpty {
+      try visitor.visitSingularStringField(value: self.defaultBranch, fieldNumber: 5)
+    }
+    if !self.gitUsername.isEmpty {
+      try visitor.visitSingularStringField(value: self.gitUsername, fieldNumber: 6)
+    }
+    if self.hasGitSecret_p != false {
+      try visitor.visitSingularBoolField(value: self.hasGitSecret_p, fieldNumber: 7)
+    }
+    if !self.defaultSkillIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.defaultSkillIds, fieldNumber: 9)
+    }
+    if !self.defaultMcpIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.defaultMcpIds, fieldNumber: 10)
+    }
+    if !self.defaultModelProfileID.isEmpty {
+      try visitor.visitSingularStringField(value: self.defaultModelProfileID, fieldNumber: 11)
+    }
+    try { if let v = self._defaultPolicy {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+    } }()
+    if self.createdAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.createdAtUnixMs, fieldNumber: 13)
+    }
+    if self.updatedAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.updatedAtUnixMs, fieldNumber: 14)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1Project, rhs: HV1Project) -> Bool {
-    if lhs._storage !== rhs._storage {
-      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
-        let _storage = _args.0
-        let rhs_storage = _args.1
-        if _storage._id != rhs_storage._id {return false}
-        if _storage._tenantID != rhs_storage._tenantID {return false}
-        if _storage._name != rhs_storage._name {return false}
-        if _storage._defaultRepoURL != rhs_storage._defaultRepoURL {return false}
-        if _storage._defaultBranch != rhs_storage._defaultBranch {return false}
-        if _storage._gitUsername != rhs_storage._gitUsername {return false}
-        if _storage._hasGitSecret_p != rhs_storage._hasGitSecret_p {return false}
-        if _storage._defaultSkillIds != rhs_storage._defaultSkillIds {return false}
-        if _storage._defaultMcpIds != rhs_storage._defaultMcpIds {return false}
-        if _storage._defaultModelProfileID != rhs_storage._defaultModelProfileID {return false}
-        if _storage._defaultPolicy != rhs_storage._defaultPolicy {return false}
-        if _storage._createdAtUnixMs != rhs_storage._createdAtUnixMs {return false}
-        if _storage._updatedAtUnixMs != rhs_storage._updatedAtUnixMs {return false}
-        return true
-      }
-      if !storagesAreEqual {return false}
-    }
+    if lhs.id != rhs.id {return false}
+    if lhs.tenantID != rhs.tenantID {return false}
+    if lhs.name != rhs.name {return false}
+    if lhs.defaultRepoURL != rhs.defaultRepoURL {return false}
+    if lhs.defaultBranch != rhs.defaultBranch {return false}
+    if lhs.gitUsername != rhs.gitUsername {return false}
+    if lhs.hasGitSecret_p != rhs.hasGitSecret_p {return false}
+    if lhs.defaultSkillIds != rhs.defaultSkillIds {return false}
+    if lhs.defaultMcpIds != rhs.defaultMcpIds {return false}
+    if lhs.defaultModelProfileID != rhs.defaultModelProfileID {return false}
+    if lhs._defaultPolicy != rhs._defaultPolicy {return false}
+    if lhs.createdAtUnixMs != rhs.createdAtUnixMs {return false}
+    if lhs.updatedAtUnixMs != rhs.updatedAtUnixMs {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

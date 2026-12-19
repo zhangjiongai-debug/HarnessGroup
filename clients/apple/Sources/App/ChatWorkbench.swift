@@ -496,12 +496,14 @@ private struct ApprovalCardView: View {
     @EnvironmentObject private var store: EndpointStore
     let request: InterruptRequestDTO
 
+    private var isDoomLoop: Bool { request.toolName == "doom_loop" }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Image(systemName: "hand.raised.fill")
+                Image(systemName: isDoomLoop ? "arrow.triangle.2.circlepath.circle.fill" : "hand.raised.fill")
                     .foregroundStyle(.orange)
-                Text("需要审批 · \(request.toolName)")
+                Text(isDoomLoop ? "死循环保护 · 疑似重复空转" : "需要审批 · \(request.toolName)")
                     .font(.subheadline.weight(.bold))
                 Spacer()
             }
@@ -518,19 +520,19 @@ private struct ApprovalCardView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Button("允许一次") {
+                    Button(isDoomLoop ? "继续执行" : "允许一次") {
                         store.resolveInterrupt(request, decision: .allowOnce)
                     }
                     .buttonStyle(.borderedProminent)
 
-                    Button("本轮全部允许") {
+                    Button(isDoomLoop ? "本轮不再提示" : "本轮全部允许") {
                         store.resolveInterrupt(request, decision: .allowAlways)
                     }
                     .buttonStyle(.bordered)
 
                     Spacer()
 
-                    Button("拒绝", role: .destructive) {
+                    Button(isDoomLoop ? "暂停任务" : "拒绝", role: .destructive) {
                         store.resolveInterrupt(request, decision: .deny)
                     }
                     .buttonStyle(.bordered)

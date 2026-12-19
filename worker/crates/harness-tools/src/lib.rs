@@ -2,6 +2,7 @@ pub mod mcp;
 pub mod permissions;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -184,6 +185,8 @@ pub struct ToolSuite {
     observed_mtimes: DashMap<PathBuf, SystemTime>,
     todos: Mutex<Vec<TodoItem>>,
     bg_results: Arc<Mutex<Vec<String>>>,
+    bg_running: Arc<AtomicUsize>,
+    bg_notify: Arc<tokio::sync::Notify>,
     github_auth: Option<Arc<EphemeralGitHubAuth>>,
 }
 
@@ -207,6 +210,8 @@ impl ToolSuite {
             observed_mtimes: DashMap::new(),
             todos: Mutex::new(initial_todos),
             bg_results: Arc::new(Mutex::new(Vec::new())),
+            bg_running: Arc::new(AtomicUsize::new(0)),
+            bg_notify: Arc::new(tokio::sync::Notify::new()),
             github_auth: None,
         }
     }
@@ -225,6 +230,37 @@ impl ToolSuite {
             .lock()
             .map(|mut g| std::mem::take(&mut *g))
             .unwrap_or_default()
+    }
+
+    pub fn has_running_background_jobs(&self) -> bool {
+        self.bg_running.load(Ordering::SeqCst) > 0
+    }
+
+    /// Waits for at least one running background job to finish (or returns immediately if results
+    /// are already buffered or no jobs are running). Respects cancellation.
+    pub async fn wait_for_background_results(&self, cancel: &CancellationToken) -> Vec<String> {
+        loop {
+            let ready = self.drain_background_results();
+            if !ready.is_empty() {
+                return ready;
+            }
+            if !self.has_running_background_jobs() || cancel.is_cancelled() {
+                return Vec::new();
+            }
+            let notified = self.bg_notify.notified();
+            // Re-check after registering waiter to avoid missed wakeups.
+            let ready = self.drain_background_results();
+            if !ready.is_empty() {
+                return ready;
+            }
+            if !self.has_running_background_jobs() {
+                return Vec::new();
+            }
+            tokio::select! {
+                _ = cancel.cancelled() => return Vec::new(),
+                _ = notified => {}
+            }
+        }
     }
 
     pub fn definitions(&self) -> Vec<ToolDefinition> {
@@ -355,8 +391,38 @@ impl ToolSuite {
             });
         }
 
+        defs.push(ToolDefinition {
+            name: "subagent".to_string(),
+            description: "Delegate a focused subtask to an isolated child agent with its own context, turn limit, and timeout.".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "prompt": { "type": "string", "description": "Clear task description and expected output for the subagent" },
+                    "readonly": { "type": "boolean", "description": "Restrict subagent to read-only inspection tools (default false)" },
+                    "max_turns": { "type": "integer", "description": "Optional turn ceiling override (defaults to policy subagent_max_turns)" },
+                    "timeout_seconds": { "type": "integer", "description": "Optional wall-clock timeout in seconds (defaults to policy subagent_timeout_seconds)" }
+                },
+                "required": ["prompt"]
+            }),
+        });
+
         defs.extend(self.mcp_hub.tool_definitions());
         defs
+    }
+
+    pub fn definitions_for_subagent(&self, readonly: bool) -> Vec<ToolDefinition> {
+        self.definitions()
+            .into_iter()
+            .filter(|d| {
+                if d.name == "subagent" {
+                    return false;
+                }
+                if readonly && matches!(d.name.as_str(), "write_file" | "edit_file") {
+                    return false;
+                }
+                true
+            })
+            .collect()
     }
 
     pub async fn execute(
@@ -461,10 +527,24 @@ impl ToolSuite {
             let cmd_owned = cmd.to_string();
             let reg = Arc::clone(&self.proc_registry);
             let sink = Arc::clone(&self.bg_results);
+            let running = Arc::clone(&self.bg_running);
+            let notify = Arc::clone(&self.bg_notify);
             let gh_bg = self.github_auth.clone();
             let cancel_clone = cancel.clone();
             let jid = job_id.clone();
+            running.fetch_add(1, Ordering::SeqCst);
             tokio::spawn(async move {
+                struct BgGuard {
+                    running: Arc<AtomicUsize>,
+                    notify: Arc<tokio::sync::Notify>,
+                }
+                impl Drop for BgGuard {
+                    fn drop(&mut self) {
+                        self.running.fetch_sub(1, Ordering::SeqCst);
+                        self.notify.notify_waiters();
+                    }
+                }
+                let _guard = BgGuard { running, notify };
                 if let Ok(res) = run_shell_command(
                     &cmd_owned,
                     &sb_cfg,

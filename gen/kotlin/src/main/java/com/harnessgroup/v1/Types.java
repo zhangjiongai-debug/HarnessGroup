@@ -291,7 +291,7 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "s\"\221\001\n\rShellHookSpec\022+\n\005stage\030\001 \001(\0162\025.har" +
         "ness.v1.HookStageR\005stage\022\030\n\007matcher\030\002 \001(" +
         "\tR\007matcher\022\030\n\007command\030\003 \001(\tR\007command\022\037\n\013" +
-        "timeout_sec\030\004 \001(\005R\ntimeoutSec\"\326\004\n\017Execut" +
+        "timeout_sec\030\004 \001(\005R\ntimeoutSec\"\217\t\n\017Execut" +
         "ionPolicy\022C\n\017permission_mode\030\001 \001(\0162\032.har" +
         "ness.v1.PermissionModeR\016permissionMode\0223" +
         "\n\007sandbox\030\002 \001(\0132\031.harness.v1.SandboxPoli" +
@@ -306,72 +306,86 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "(\010R\022checkpointsEnabled\022/\n\005hooks\030\n \003(\0132\031." +
         "harness.v1.ShellHookSpecR\005hooks\0220\n\024custo" +
         "m_system_prompt\030\013 \001(\tR\022customSystemPromp" +
-        "t\022\033\n\tplan_mode\030\014 \001(\010R\010planMode\"\365\001\n\014Artif" +
-        "actMeta\022\016\n\002id\030\001 \001(\tR\002id\022\025\n\006run_id\030\002 \001(\tR" +
-        "\005runId\022\032\n\010filename\030\003 \001(\tR\010filename\022\033\n\tmi" +
-        "me_type\030\004 \001(\tR\010mimeType\022\035\n\nsize_bytes\030\005 " +
-        "\001(\003R\tsizeBytes\022\026\n\006sha256\030\006 \001(\tR\006sha256\022!" +
-        "\n\014download_url\030\007 \001(\tR\013downloadUrl\022+\n\022exp" +
-        "ires_at_unix_ms\030\010 \001(\003R\017expiresAtUnixMs\"\261" +
-        "\001\n\016FileChangeDiff\022\022\n\004path\030\001 \001(\tR\004path\022!\n" +
-        "\014unified_diff\030\002 \001(\tR\013unifiedDiff\022\037\n\013chan" +
-        "ge_kind\030\003 \001(\tR\nchangeKind\022\033\n\ttool_name\030\004" +
-        " \001(\tR\010toolName\022*\n\021timestamp_unix_ms\030\005 \001(" +
-        "\003R\017timestampUnixMs\"\262\001\n\nGitOutcome\022\031\n\010hea" +
-        "d_sha\030\001 \001(\tR\007headSha\022\026\n\006branch\030\002 \001(\tR\006br" +
-        "anch\022\026\n\006pushed\030\003 \001(\010R\006pushed\0224\n\026uncommit" +
-        "ted_diff_patch\030\004 \001(\tR\024uncommittedDiffPat" +
-        "ch\022#\n\rchanged_files\030\005 \003(\tR\014changedFiles\"" +
-        "\274\003\n\014UpdateStatus\022-\n\005phase\030\001 \001(\0162\027.harnes" +
-        "s.v1.UpdatePhaseR\005phase\022\'\n\017current_versi" +
-        "on\030\002 \001(\tR\016currentVersion\022%\n\016target_versi" +
-        "on\030\003 \001(\tR\rtargetVersion\022%\n\016latest_versio" +
-        "n\030\004 \001(\tR\rlatestVersion\022\032\n\010platform\030\005 \001(\t" +
-        "R\010platform\022)\n\020downloaded_bytes\030\006 \001(\003R\017do" +
-        "wnloadedBytes\022\037\n\013total_bytes\030\007 \001(\003R\ntota" +
-        "lBytes\022)\n\020progress_percent\030\010 \001(\001R\017progre" +
-        "ssPercent\022\030\n\007message\030\t \001(\tR\007message\022\024\n\005e" +
-        "rror\030\n \001(\tR\005error\022+\n\022updated_at_unix_ms\030" +
-        "\013 \001(\003R\017updatedAtUnixMs\022\026\n\006commit\030\014 \001(\tR\006" +
-        "commit*z\n\nTodoStatus\022\033\n\027TODO_STATUS_UNSP" +
-        "ECIFIED\020\000\022\027\n\023TODO_STATUS_PENDING\020\001\022\033\n\027TO" +
-        "DO_STATUS_IN_PROGRESS\020\002\022\031\n\025TODO_STATUS_C" +
-        "OMPLETED\020\003*\221\002\n\rUsageCategory\022\036\n\032USAGE_CA" +
-        "TEGORY_UNSPECIFIED\020\000\022\027\n\023USAGE_CATEGORY_M" +
-        "AIN\020\001\022\031\n\025USAGE_CATEGORY_MEMORY\020\002\022\035\n\031USAG" +
-        "E_CATEGORY_COMPACTION\020\003\022\030\n\024USAGE_CATEGOR" +
-        "Y_TITLE\020\004\022\033\n\027USAGE_CATEGORY_WORKFLOW\020\005\022\033" +
-        "\n\027USAGE_CATEGORY_SUBAGENT\020\006\022\033\n\027USAGE_CAT" +
-        "EGORY_TEAMMATE\020\007\022\034\n\030USAGE_CATEGORY_EVALU" +
-        "ATOR\020\010*t\n\020MemoryMutationOp\022\"\n\036MEMORY_MUT" +
-        "ATION_OP_UNSPECIFIED\020\000\022\035\n\031MEMORY_MUTATIO" +
-        "N_OP_UPSERT\020\001\022\035\n\031MEMORY_MUTATION_OP_DELE" +
-        "TE\020\002*\256\001\n\014ProviderKind\022\035\n\031PROVIDER_KIND_U" +
-        "NSPECIFIED\020\000\022#\n\037PROVIDER_KIND_OPENAI_COM" +
-        "PATIBLE\020\001\022\"\n\036PROVIDER_KIND_OPENAI_RESPON" +
-        "SES\020\002\022\033\n\027PROVIDER_KIND_ANTHROPIC\020\003\022\031\n\025PR" +
-        "OVIDER_KIND_CHATGPT\020\004*\243\001\n\017ReasoningEffor" +
-        "t\022 \n\034REASONING_EFFORT_UNSPECIFIED\020\000\022\034\n\030R" +
-        "EASONING_EFFORT_MINIMAL\020\001\022\030\n\024REASONING_E" +
-        "FFORT_LOW\020\002\022\033\n\027REASONING_EFFORT_MEDIUM\020\003" +
-        "\022\031\n\025REASONING_EFFORT_HIGH\020\004*\213\001\n\016Permissi" +
-        "onMode\022\037\n\033PERMISSION_MODE_UNSPECIFIED\020\000\022" +
-        "\027\n\023PERMISSION_MODE_ASK\020\001\022 \n\034PERMISSION_M" +
-        "ODE_AUTO_APPROVE\020\002\022\035\n\031PERMISSION_MODE_RE" +
-        "AD_ONLY\020\003*\232\001\n\tHookStage\022\032\n\026HOOK_STAGE_UN" +
-        "SPECIFIED\020\000\022!\n\035HOOK_STAGE_USER_PROMPT_SU" +
-        "BMIT\020\001\022\033\n\027HOOK_STAGE_PRE_TOOL_USE\020\002\022\034\n\030H" +
-        "OOK_STAGE_POST_TOOL_USE\020\003\022\023\n\017HOOK_STAGE_" +
-        "STOP\020\004*\347\001\n\013UpdatePhase\022\034\n\030UPDATE_PHASE_U" +
-        "NSPECIFIED\020\000\022\025\n\021UPDATE_PHASE_IDLE\020\001\022\031\n\025U" +
-        "PDATE_PHASE_CHECKING\020\002\022\032\n\026UPDATE_PHASE_A" +
-        "VAILABLE\020\003\022\034\n\030UPDATE_PHASE_DOWNLOADING\020\004" +
-        "\022\031\n\025UPDATE_PHASE_UPDATING\020\005\022\032\n\026UPDATE_PH" +
-        "ASE_COMPLETED\020\006\022\027\n\023UPDATE_PHASE_FAILED\020\007" +
-        "Br\n\023com.harnessgroup.v1P\001ZFgithub.com/zh" +
-        "angjiongai-debug/HarnessGroup/gen/go/har" +
-        "ness/v1;harnessv1\252\002\nHarness.V1\272\002\003HV1b\006pr" +
-        "oto3"
+        "t\022\033\n\tplan_mode\030\014 \001(\010R\010planMode\022$\n\013limit_" +
+        "turns\030\r \001(\010H\000R\nlimitTurns\210\001\001\0225\n\024doom_loo" +
+        "p_protection\030\016 \001(\010H\001R\022doomLoopProtection" +
+        "\210\001\001\0220\n\024background_max_turns\030\017 \001(\005R\022backg" +
+        "roundMaxTurns\022,\n\022subagent_max_turns\030\020 \001(" +
+        "\005R\020subagentMaxTurns\0228\n\030subagent_timeout_" +
+        "seconds\030\021 \001(\005R\026subagentTimeoutSeconds\0220\n" +
+        "\024custom_context_limit\030\022 \001(\010R\022customConte" +
+        "xtLimit\022,\n\022context_char_limit\030\023 \001(\005R\020con" +
+        "textCharLimit\022:\n\027context_soft_cap_tokens" +
+        "\030\024 \001(\005H\002R\024contextSoftCapTokens\210\001\001\022 \n\taut" +
+        "o_wake\030\025 \001(\010H\003R\010autoWake\210\001\001\022/\n\023headless_" +
+        "background\030\026 \001(\010R\022headlessBackgroundB\016\n\014" +
+        "_limit_turnsB\027\n\025_doom_loop_protectionB\032\n" +
+        "\030_context_soft_cap_tokensB\014\n\n_auto_wake\"" +
+        "\365\001\n\014ArtifactMeta\022\016\n\002id\030\001 \001(\tR\002id\022\025\n\006run_" +
+        "id\030\002 \001(\tR\005runId\022\032\n\010filename\030\003 \001(\tR\010filen" +
+        "ame\022\033\n\tmime_type\030\004 \001(\tR\010mimeType\022\035\n\nsize" +
+        "_bytes\030\005 \001(\003R\tsizeBytes\022\026\n\006sha256\030\006 \001(\tR" +
+        "\006sha256\022!\n\014download_url\030\007 \001(\tR\013downloadU" +
+        "rl\022+\n\022expires_at_unix_ms\030\010 \001(\003R\017expiresA" +
+        "tUnixMs\"\261\001\n\016FileChangeDiff\022\022\n\004path\030\001 \001(\t" +
+        "R\004path\022!\n\014unified_diff\030\002 \001(\tR\013unifiedDif" +
+        "f\022\037\n\013change_kind\030\003 \001(\tR\nchangeKind\022\033\n\tto" +
+        "ol_name\030\004 \001(\tR\010toolName\022*\n\021timestamp_uni" +
+        "x_ms\030\005 \001(\003R\017timestampUnixMs\"\262\001\n\nGitOutco" +
+        "me\022\031\n\010head_sha\030\001 \001(\tR\007headSha\022\026\n\006branch\030" +
+        "\002 \001(\tR\006branch\022\026\n\006pushed\030\003 \001(\010R\006pushed\0224\n" +
+        "\026uncommitted_diff_patch\030\004 \001(\tR\024uncommitt" +
+        "edDiffPatch\022#\n\rchanged_files\030\005 \003(\tR\014chan" +
+        "gedFiles\"\274\003\n\014UpdateStatus\022-\n\005phase\030\001 \001(\016" +
+        "2\027.harness.v1.UpdatePhaseR\005phase\022\'\n\017curr" +
+        "ent_version\030\002 \001(\tR\016currentVersion\022%\n\016tar" +
+        "get_version\030\003 \001(\tR\rtargetVersion\022%\n\016late" +
+        "st_version\030\004 \001(\tR\rlatestVersion\022\032\n\010platf" +
+        "orm\030\005 \001(\tR\010platform\022)\n\020downloaded_bytes\030" +
+        "\006 \001(\003R\017downloadedBytes\022\037\n\013total_bytes\030\007 " +
+        "\001(\003R\ntotalBytes\022)\n\020progress_percent\030\010 \001(" +
+        "\001R\017progressPercent\022\030\n\007message\030\t \001(\tR\007mes" +
+        "sage\022\024\n\005error\030\n \001(\tR\005error\022+\n\022updated_at" +
+        "_unix_ms\030\013 \001(\003R\017updatedAtUnixMs\022\026\n\006commi" +
+        "t\030\014 \001(\tR\006commit*z\n\nTodoStatus\022\033\n\027TODO_ST" +
+        "ATUS_UNSPECIFIED\020\000\022\027\n\023TODO_STATUS_PENDIN" +
+        "G\020\001\022\033\n\027TODO_STATUS_IN_PROGRESS\020\002\022\031\n\025TODO" +
+        "_STATUS_COMPLETED\020\003*\221\002\n\rUsageCategory\022\036\n" +
+        "\032USAGE_CATEGORY_UNSPECIFIED\020\000\022\027\n\023USAGE_C" +
+        "ATEGORY_MAIN\020\001\022\031\n\025USAGE_CATEGORY_MEMORY\020" +
+        "\002\022\035\n\031USAGE_CATEGORY_COMPACTION\020\003\022\030\n\024USAG" +
+        "E_CATEGORY_TITLE\020\004\022\033\n\027USAGE_CATEGORY_WOR" +
+        "KFLOW\020\005\022\033\n\027USAGE_CATEGORY_SUBAGENT\020\006\022\033\n\027" +
+        "USAGE_CATEGORY_TEAMMATE\020\007\022\034\n\030USAGE_CATEG" +
+        "ORY_EVALUATOR\020\010*t\n\020MemoryMutationOp\022\"\n\036M" +
+        "EMORY_MUTATION_OP_UNSPECIFIED\020\000\022\035\n\031MEMOR" +
+        "Y_MUTATION_OP_UPSERT\020\001\022\035\n\031MEMORY_MUTATIO" +
+        "N_OP_DELETE\020\002*\256\001\n\014ProviderKind\022\035\n\031PROVID" +
+        "ER_KIND_UNSPECIFIED\020\000\022#\n\037PROVIDER_KIND_O" +
+        "PENAI_COMPATIBLE\020\001\022\"\n\036PROVIDER_KIND_OPEN" +
+        "AI_RESPONSES\020\002\022\033\n\027PROVIDER_KIND_ANTHROPI" +
+        "C\020\003\022\031\n\025PROVIDER_KIND_CHATGPT\020\004*\243\001\n\017Reaso" +
+        "ningEffort\022 \n\034REASONING_EFFORT_UNSPECIFI" +
+        "ED\020\000\022\034\n\030REASONING_EFFORT_MINIMAL\020\001\022\030\n\024RE" +
+        "ASONING_EFFORT_LOW\020\002\022\033\n\027REASONING_EFFORT" +
+        "_MEDIUM\020\003\022\031\n\025REASONING_EFFORT_HIGH\020\004*\213\001\n" +
+        "\016PermissionMode\022\037\n\033PERMISSION_MODE_UNSPE" +
+        "CIFIED\020\000\022\027\n\023PERMISSION_MODE_ASK\020\001\022 \n\034PER" +
+        "MISSION_MODE_AUTO_APPROVE\020\002\022\035\n\031PERMISSIO" +
+        "N_MODE_READ_ONLY\020\003*\232\001\n\tHookStage\022\032\n\026HOOK" +
+        "_STAGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE_USER_" +
+        "PROMPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_TOOL_U" +
+        "SE\020\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003\022\023\n\017HO" +
+        "OK_STAGE_STOP\020\004*\347\001\n\013UpdatePhase\022\034\n\030UPDAT" +
+        "E_PHASE_UNSPECIFIED\020\000\022\025\n\021UPDATE_PHASE_ID" +
+        "LE\020\001\022\031\n\025UPDATE_PHASE_CHECKING\020\002\022\032\n\026UPDAT" +
+        "E_PHASE_AVAILABLE\020\003\022\034\n\030UPDATE_PHASE_DOWN" +
+        "LOADING\020\004\022\031\n\025UPDATE_PHASE_UPDATING\020\005\022\032\n\026" +
+        "UPDATE_PHASE_COMPLETED\020\006\022\027\n\023UPDATE_PHASE" +
+        "_FAILED\020\007Br\n\023com.harnessgroup.v1P\001ZFgith" +
+        "ub.com/zhangjiongai-debug/HarnessGroup/g" +
+        "en/go/harness/v1;harnessv1\252\002\nHarness.V1\272" +
+        "\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -537,7 +551,7 @@ public final class Types extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_ExecutionPolicy_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ExecutionPolicy_descriptor,
-        new java.lang.String[] { "PermissionMode", "Sandbox", "AllowedCommandPrefixes", "DeniedCommandPrefixes", "MaxRounds", "InterruptTimeoutSec", "MaxArtifactBytes", "GoalCondition", "CheckpointsEnabled", "Hooks", "CustomSystemPrompt", "PlanMode", });
+        new java.lang.String[] { "PermissionMode", "Sandbox", "AllowedCommandPrefixes", "DeniedCommandPrefixes", "MaxRounds", "InterruptTimeoutSec", "MaxArtifactBytes", "GoalCondition", "CheckpointsEnabled", "Hooks", "CustomSystemPrompt", "PlanMode", "LimitTurns", "DoomLoopProtection", "BackgroundMaxTurns", "SubagentMaxTurns", "SubagentTimeoutSeconds", "CustomContextLimit", "ContextCharLimit", "ContextSoftCapTokens", "AutoWake", "HeadlessBackground", });
     internal_static_harness_v1_ArtifactMeta_descriptor =
       getDescriptor().getMessageType(22);
     internal_static_harness_v1_ArtifactMeta_fieldAccessorTable = new

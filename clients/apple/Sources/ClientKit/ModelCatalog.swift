@@ -110,4 +110,90 @@ enum ModelCatalog {
             UserDefaults.standard.set(data, forKey: key)
         }
     }
+
+    /// Estimated total input context window (in tokens) inferred from the model identifier.
+    /// Mirrors HarnessStudio ProviderProfile.estimatedContextWindow(model:).
+    static func estimatedContextWindow(model: String) -> Int {
+        let m = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if m.contains("1m") || m.contains("1000k") { return 1_000_000 }
+        if m.contains("256k") { return 256_000 }
+        if m.contains("200k") { return 200_000 }
+        if m.contains("128k") { return 128_000 }
+        if m.contains("64k") { return 64_000 }
+        if m.contains("32k") { return 32_000 }
+        if m.contains("16k") { return 16_000 }
+        if m.contains("8k") { return 8_192 }
+        if m.contains("gemini") || m.contains("gpt-4.1") || m.contains("qwen-long") { return 1_000_000 }
+        if m.contains("gpt-5") || m.contains("codex") { return 272_000 }
+        if m.contains("kimi-k2") { return 256_000 }
+        if m.contains("claude") || m.hasPrefix("o1") || m.hasPrefix("o3") || m.hasPrefix("o4")
+            || m.contains("glm-4.5") || m.contains("glm-4.6") || m.contains("glm-5") {
+            return 200_000
+        }
+        if m.contains("gpt-3.5") { return 16_000 }
+        if [":7b", ":8b", "-7b", "-8b"].contains(where: { m.contains($0) }) { return 64_000 }
+        return 128_000
+    }
+}
+
+/// Core runtime execution settings aligned with HarnessStudio's General -> 运行 section.
+struct RuntimeSettings: Codable, Equatable, Sendable {
+    static let storageKey = "runtime.settings.v1"
+
+    /// False by default: interactive main sessions run without a fixed turn ceiling and rely on doom-loop guards.
+    var limitTurns: Bool = false
+    var maxTurns: Int = 120
+    var doomLoopProtection: Bool = true
+    /// Hard turn ceiling for unattended background / scheduled runs.
+    var backgroundMaxTurns: Int = 80
+    /// Subagent defaults: turn ceiling and wall-clock timeout (seconds).
+    var subagentMaxTurns: Int = 30
+    var subagentTimeoutSeconds: Int = 900
+    /// False by default: auto-compaction scales to min(model_window * 80%, contextSoftCapTokens).
+    var customContextLimit: Bool = false
+    var contextCharLimit: Int = 100_000
+    /// Soft token cap for auto-compaction (0 disables the soft cap).
+    var contextSoftCapTokens: Int = 80_000
+    /// Auto-wake the agent when background tasks or team messages complete.
+    var autoWake: Bool = true
+
+    var effectiveInteractiveMaxTurns: Int {
+        limitTurns ? max(1, maxTurns) : 0
+    }
+
+    func effectiveAutoCompactionTokens(forModel model: String?) -> Int {
+        let window = model.map { ModelCatalog.estimatedContextWindow(model: $0) } ?? 128_000
+        let rawLimit = max(4_096, Int(Double(window) * 0.80))
+        return contextSoftCapTokens > 0 ? min(rawLimit, max(4_096, contextSoftCapTokens)) : rawLimit
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = RuntimeSettings()
+        limitTurns = try c.decodeIfPresent(Bool.self, forKey: .limitTurns) ?? d.limitTurns
+        maxTurns = try c.decodeIfPresent(Int.self, forKey: .maxTurns) ?? d.maxTurns
+        doomLoopProtection = try c.decodeIfPresent(Bool.self, forKey: .doomLoopProtection) ?? d.doomLoopProtection
+        backgroundMaxTurns = try c.decodeIfPresent(Int.self, forKey: .backgroundMaxTurns) ?? d.backgroundMaxTurns
+        subagentMaxTurns = try c.decodeIfPresent(Int.self, forKey: .subagentMaxTurns) ?? d.subagentMaxTurns
+        subagentTimeoutSeconds = try c.decodeIfPresent(Int.self, forKey: .subagentTimeoutSeconds) ?? d.subagentTimeoutSeconds
+        customContextLimit = try c.decodeIfPresent(Bool.self, forKey: .customContextLimit) ?? d.customContextLimit
+        contextCharLimit = try c.decodeIfPresent(Int.self, forKey: .contextCharLimit) ?? d.contextCharLimit
+        contextSoftCapTokens = try c.decodeIfPresent(Int.self, forKey: .contextSoftCapTokens) ?? d.contextSoftCapTokens
+        autoWake = try c.decodeIfPresent(Bool.self, forKey: .autoWake) ?? d.autoWake
+    }
+
+    static func load(from defaults: UserDefaults = .standard) -> RuntimeSettings {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(RuntimeSettings.self, from: data)
+        else { return RuntimeSettings() }
+        return decoded
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(self) {
+            defaults.set(data, forKey: Self.storageKey)
+        }
+    }
 }

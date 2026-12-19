@@ -646,12 +646,25 @@ func resolvePolicy(override *v1.ExecutionPolicy, proj *store.StoredProject) *v1.
 	if proj != nil && proj.Project != nil && proj.Project.DefaultPolicy != nil {
 		return proj.Project.DefaultPolicy
 	}
+	limitTurns := false
+	doomLoop := true
+	softCap := int32(80_000)
+	autoWake := true
 	return &v1.ExecutionPolicy{
-		PermissionMode:      v1.PermissionMode_PERMISSION_MODE_ASK,
-		MaxRounds:           40,
-		InterruptTimeoutSec: 1800,
-		MaxArtifactBytes:    512 * 1024 * 1024,
-		CheckpointsEnabled:  true,
+		PermissionMode:         v1.PermissionMode_PERMISSION_MODE_ASK,
+		MaxRounds:              120,
+		InterruptTimeoutSec:    1800,
+		MaxArtifactBytes:       512 * 1024 * 1024,
+		CheckpointsEnabled:     true,
+		LimitTurns:             &limitTurns,
+		DoomLoopProtection:     &doomLoop,
+		BackgroundMaxTurns:     80,
+		SubagentMaxTurns:       30,
+		SubagentTimeoutSeconds: 900,
+		CustomContextLimit:     false,
+		ContextCharLimit:       100_000,
+		ContextSoftCapTokens:   &softCap,
+		AutoWake:               &autoWake,
 		Sandbox: &v1.SandboxPolicy{
 			Enabled:      true,
 			AllowNetwork: false,

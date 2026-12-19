@@ -947,48 +947,158 @@ public nonisolated struct HV1ShellHookSpec: Sendable {
   public init() {}
 }
 
-public nonisolated struct HV1ExecutionPolicy: Sendable {
+public nonisolated struct HV1ExecutionPolicy: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var permissionMode: HV1PermissionMode = .unspecified
+  public var permissionMode: HV1PermissionMode {
+    get {_storage._permissionMode}
+    set {_uniqueStorage()._permissionMode = newValue}
+  }
 
   public var sandbox: HV1SandboxPolicy {
-    get {_sandbox ?? HV1SandboxPolicy()}
-    set {_sandbox = newValue}
+    get {_storage._sandbox ?? HV1SandboxPolicy()}
+    set {_uniqueStorage()._sandbox = newValue}
   }
   /// Returns true if `sandbox` has been explicitly set.
-  public var hasSandbox: Bool {self._sandbox != nil}
+  public var hasSandbox: Bool {_storage._sandbox != nil}
   /// Clears the value of `sandbox`. Subsequent reads from it will return its default value.
-  public mutating func clearSandbox() {self._sandbox = nil}
+  public mutating func clearSandbox() {_uniqueStorage()._sandbox = nil}
 
-  public var allowedCommandPrefixes: [String] = []
+  public var allowedCommandPrefixes: [String] {
+    get {_storage._allowedCommandPrefixes}
+    set {_uniqueStorage()._allowedCommandPrefixes = newValue}
+  }
 
-  public var deniedCommandPrefixes: [String] = []
+  public var deniedCommandPrefixes: [String] {
+    get {_storage._deniedCommandPrefixes}
+    set {_uniqueStorage()._deniedCommandPrefixes = newValue}
+  }
 
-  public var maxRounds: Int32 = 0
+  public var maxRounds: Int32 {
+    get {_storage._maxRounds}
+    set {_uniqueStorage()._maxRounds = newValue}
+  }
 
-  public var interruptTimeoutSec: Int32 = 0
+  public var interruptTimeoutSec: Int32 {
+    get {_storage._interruptTimeoutSec}
+    set {_uniqueStorage()._interruptTimeoutSec = newValue}
+  }
 
-  public var maxArtifactBytes: Int64 = 0
+  public var maxArtifactBytes: Int64 {
+    get {_storage._maxArtifactBytes}
+    set {_uniqueStorage()._maxArtifactBytes = newValue}
+  }
 
-  public var goalCondition: String = String()
+  public var goalCondition: String {
+    get {_storage._goalCondition}
+    set {_uniqueStorage()._goalCondition = newValue}
+  }
 
-  public var checkpointsEnabled: Bool = false
+  public var checkpointsEnabled: Bool {
+    get {_storage._checkpointsEnabled}
+    set {_uniqueStorage()._checkpointsEnabled = newValue}
+  }
 
-  public var hooks: [HV1ShellHookSpec] = []
+  public var hooks: [HV1ShellHookSpec] {
+    get {_storage._hooks}
+    set {_uniqueStorage()._hooks = newValue}
+  }
 
-  public var customSystemPrompt: String = String()
+  public var customSystemPrompt: String {
+    get {_storage._customSystemPrompt}
+    set {_uniqueStorage()._customSystemPrompt = newValue}
+  }
 
   /// Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
-  public var planMode: Bool = false
+  public var planMode: Bool {
+    get {_storage._planMode}
+    set {_uniqueStorage()._planMode = newValue}
+  }
+
+  /// Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+  public var limitTurns: Bool {
+    get {_storage._limitTurns ?? false}
+    set {_uniqueStorage()._limitTurns = newValue}
+  }
+  /// Returns true if `limitTurns` has been explicitly set.
+  public var hasLimitTurns: Bool {_storage._limitTurns != nil}
+  /// Clears the value of `limitTurns`. Subsequent reads from it will return its default value.
+  public mutating func clearLimitTurns() {_uniqueStorage()._limitTurns = nil}
+
+  /// Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+  public var doomLoopProtection: Bool {
+    get {_storage._doomLoopProtection ?? false}
+    set {_uniqueStorage()._doomLoopProtection = newValue}
+  }
+  /// Returns true if `doomLoopProtection` has been explicitly set.
+  public var hasDoomLoopProtection: Bool {_storage._doomLoopProtection != nil}
+  /// Clears the value of `doomLoopProtection`. Subsequent reads from it will return its default value.
+  public mutating func clearDoomLoopProtection() {_uniqueStorage()._doomLoopProtection = nil}
+
+  /// Hard turn ceiling for unattended background/scheduled runs (default 80).
+  public var backgroundMaxTurns: Int32 {
+    get {_storage._backgroundMaxTurns}
+    set {_uniqueStorage()._backgroundMaxTurns = newValue}
+  }
+
+  /// Subagent default turn ceiling (default 30).
+  public var subagentMaxTurns: Int32 {
+    get {_storage._subagentMaxTurns}
+    set {_uniqueStorage()._subagentMaxTurns = newValue}
+  }
+
+  /// Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+  public var subagentTimeoutSeconds: Int32 {
+    get {_storage._subagentTimeoutSeconds}
+    set {_uniqueStorage()._subagentTimeoutSeconds = newValue}
+  }
+
+  /// When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+  /// When true, auto-compaction triggers strictly by context_char_limit.
+  public var customContextLimit: Bool {
+    get {_storage._customContextLimit}
+    set {_uniqueStorage()._customContextLimit = newValue}
+  }
+
+  /// Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+  public var contextCharLimit: Int32 {
+    get {_storage._contextCharLimit}
+    set {_uniqueStorage()._contextCharLimit = newValue}
+  }
+
+  /// Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+  public var contextSoftCapTokens: Int32 {
+    get {_storage._contextSoftCapTokens ?? 0}
+    set {_uniqueStorage()._contextSoftCapTokens = newValue}
+  }
+  /// Returns true if `contextSoftCapTokens` has been explicitly set.
+  public var hasContextSoftCapTokens: Bool {_storage._contextSoftCapTokens != nil}
+  /// Clears the value of `contextSoftCapTokens`. Subsequent reads from it will return its default value.
+  public mutating func clearContextSoftCapTokens() {_uniqueStorage()._contextSoftCapTokens = nil}
+
+  /// Auto-wake the agent when background tasks or team messages complete (default true).
+  public var autoWake: Bool {
+    get {_storage._autoWake ?? false}
+    set {_uniqueStorage()._autoWake = newValue}
+  }
+  /// Returns true if `autoWake` has been explicitly set.
+  public var hasAutoWake: Bool {_storage._autoWake != nil}
+  /// Clears the value of `autoWake`. Subsequent reads from it will return its default value.
+  public mutating func clearAutoWake() {_uniqueStorage()._autoWake = nil}
+
+  /// Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+  public var headlessBackground: Bool {
+    get {_storage._headlessBackground}
+    set {_uniqueStorage()._headlessBackground = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _sandbox: HV1SandboxPolicy? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct HV1ArtifactMeta: Sendable {
@@ -2313,88 +2423,216 @@ nonisolated extension HV1ShellHookSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ExecutionPolicy"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}permission_mode\0\u{1}sandbox\0\u{3}allowed_command_prefixes\0\u{3}denied_command_prefixes\0\u{3}max_rounds\0\u{3}interrupt_timeout_sec\0\u{3}max_artifact_bytes\0\u{3}goal_condition\0\u{3}checkpoints_enabled\0\u{1}hooks\0\u{3}custom_system_prompt\0\u{3}plan_mode\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}permission_mode\0\u{1}sandbox\0\u{3}allowed_command_prefixes\0\u{3}denied_command_prefixes\0\u{3}max_rounds\0\u{3}interrupt_timeout_sec\0\u{3}max_artifact_bytes\0\u{3}goal_condition\0\u{3}checkpoints_enabled\0\u{1}hooks\0\u{3}custom_system_prompt\0\u{3}plan_mode\0\u{3}limit_turns\0\u{3}doom_loop_protection\0\u{3}background_max_turns\0\u{3}subagent_max_turns\0\u{3}subagent_timeout_seconds\0\u{3}custom_context_limit\0\u{3}context_char_limit\0\u{3}context_soft_cap_tokens\0\u{3}auto_wake\0\u{3}headless_background\0")
+
+  fileprivate class _StorageClass {
+    var _permissionMode: HV1PermissionMode = .unspecified
+    var _sandbox: HV1SandboxPolicy? = nil
+    var _allowedCommandPrefixes: [String] = []
+    var _deniedCommandPrefixes: [String] = []
+    var _maxRounds: Int32 = 0
+    var _interruptTimeoutSec: Int32 = 0
+    var _maxArtifactBytes: Int64 = 0
+    var _goalCondition: String = String()
+    var _checkpointsEnabled: Bool = false
+    var _hooks: [HV1ShellHookSpec] = []
+    var _customSystemPrompt: String = String()
+    var _planMode: Bool = false
+    var _limitTurns: Bool? = nil
+    var _doomLoopProtection: Bool? = nil
+    var _backgroundMaxTurns: Int32 = 0
+    var _subagentMaxTurns: Int32 = 0
+    var _subagentTimeoutSeconds: Int32 = 0
+    var _customContextLimit: Bool = false
+    var _contextCharLimit: Int32 = 0
+    var _contextSoftCapTokens: Int32? = nil
+    var _autoWake: Bool? = nil
+    var _headlessBackground: Bool = false
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _permissionMode = source._permissionMode
+      _sandbox = source._sandbox
+      _allowedCommandPrefixes = source._allowedCommandPrefixes
+      _deniedCommandPrefixes = source._deniedCommandPrefixes
+      _maxRounds = source._maxRounds
+      _interruptTimeoutSec = source._interruptTimeoutSec
+      _maxArtifactBytes = source._maxArtifactBytes
+      _goalCondition = source._goalCondition
+      _checkpointsEnabled = source._checkpointsEnabled
+      _hooks = source._hooks
+      _customSystemPrompt = source._customSystemPrompt
+      _planMode = source._planMode
+      _limitTurns = source._limitTurns
+      _doomLoopProtection = source._doomLoopProtection
+      _backgroundMaxTurns = source._backgroundMaxTurns
+      _subagentMaxTurns = source._subagentMaxTurns
+      _subagentTimeoutSeconds = source._subagentTimeoutSeconds
+      _customContextLimit = source._customContextLimit
+      _contextCharLimit = source._contextCharLimit
+      _contextSoftCapTokens = source._contextSoftCapTokens
+      _autoWake = source._autoWake
+      _headlessBackground = source._headlessBackground
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularEnumField(value: &self.permissionMode) }()
-      case 2: try { try decoder.decodeSingularMessageField(value: &self._sandbox) }()
-      case 3: try { try decoder.decodeRepeatedStringField(value: &self.allowedCommandPrefixes) }()
-      case 4: try { try decoder.decodeRepeatedStringField(value: &self.deniedCommandPrefixes) }()
-      case 5: try { try decoder.decodeSingularInt32Field(value: &self.maxRounds) }()
-      case 6: try { try decoder.decodeSingularInt32Field(value: &self.interruptTimeoutSec) }()
-      case 7: try { try decoder.decodeSingularInt64Field(value: &self.maxArtifactBytes) }()
-      case 8: try { try decoder.decodeSingularStringField(value: &self.goalCondition) }()
-      case 9: try { try decoder.decodeSingularBoolField(value: &self.checkpointsEnabled) }()
-      case 10: try { try decoder.decodeRepeatedMessageField(value: &self.hooks) }()
-      case 11: try { try decoder.decodeSingularStringField(value: &self.customSystemPrompt) }()
-      case 12: try { try decoder.decodeSingularBoolField(value: &self.planMode) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularEnumField(value: &_storage._permissionMode) }()
+        case 2: try { try decoder.decodeSingularMessageField(value: &_storage._sandbox) }()
+        case 3: try { try decoder.decodeRepeatedStringField(value: &_storage._allowedCommandPrefixes) }()
+        case 4: try { try decoder.decodeRepeatedStringField(value: &_storage._deniedCommandPrefixes) }()
+        case 5: try { try decoder.decodeSingularInt32Field(value: &_storage._maxRounds) }()
+        case 6: try { try decoder.decodeSingularInt32Field(value: &_storage._interruptTimeoutSec) }()
+        case 7: try { try decoder.decodeSingularInt64Field(value: &_storage._maxArtifactBytes) }()
+        case 8: try { try decoder.decodeSingularStringField(value: &_storage._goalCondition) }()
+        case 9: try { try decoder.decodeSingularBoolField(value: &_storage._checkpointsEnabled) }()
+        case 10: try { try decoder.decodeRepeatedMessageField(value: &_storage._hooks) }()
+        case 11: try { try decoder.decodeSingularStringField(value: &_storage._customSystemPrompt) }()
+        case 12: try { try decoder.decodeSingularBoolField(value: &_storage._planMode) }()
+        case 13: try { try decoder.decodeSingularBoolField(value: &_storage._limitTurns) }()
+        case 14: try { try decoder.decodeSingularBoolField(value: &_storage._doomLoopProtection) }()
+        case 15: try { try decoder.decodeSingularInt32Field(value: &_storage._backgroundMaxTurns) }()
+        case 16: try { try decoder.decodeSingularInt32Field(value: &_storage._subagentMaxTurns) }()
+        case 17: try { try decoder.decodeSingularInt32Field(value: &_storage._subagentTimeoutSeconds) }()
+        case 18: try { try decoder.decodeSingularBoolField(value: &_storage._customContextLimit) }()
+        case 19: try { try decoder.decodeSingularInt32Field(value: &_storage._contextCharLimit) }()
+        case 20: try { try decoder.decodeSingularInt32Field(value: &_storage._contextSoftCapTokens) }()
+        case 21: try { try decoder.decodeSingularBoolField(value: &_storage._autoWake) }()
+        case 22: try { try decoder.decodeSingularBoolField(value: &_storage._headlessBackground) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if self.permissionMode != .unspecified {
-      try visitor.visitSingularEnumField(value: self.permissionMode, fieldNumber: 1)
-    }
-    try { if let v = self._sandbox {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
-    } }()
-    if !self.allowedCommandPrefixes.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.allowedCommandPrefixes, fieldNumber: 3)
-    }
-    if !self.deniedCommandPrefixes.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.deniedCommandPrefixes, fieldNumber: 4)
-    }
-    if self.maxRounds != 0 {
-      try visitor.visitSingularInt32Field(value: self.maxRounds, fieldNumber: 5)
-    }
-    if self.interruptTimeoutSec != 0 {
-      try visitor.visitSingularInt32Field(value: self.interruptTimeoutSec, fieldNumber: 6)
-    }
-    if self.maxArtifactBytes != 0 {
-      try visitor.visitSingularInt64Field(value: self.maxArtifactBytes, fieldNumber: 7)
-    }
-    if !self.goalCondition.isEmpty {
-      try visitor.visitSingularStringField(value: self.goalCondition, fieldNumber: 8)
-    }
-    if self.checkpointsEnabled != false {
-      try visitor.visitSingularBoolField(value: self.checkpointsEnabled, fieldNumber: 9)
-    }
-    if !self.hooks.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.hooks, fieldNumber: 10)
-    }
-    if !self.customSystemPrompt.isEmpty {
-      try visitor.visitSingularStringField(value: self.customSystemPrompt, fieldNumber: 11)
-    }
-    if self.planMode != false {
-      try visitor.visitSingularBoolField(value: self.planMode, fieldNumber: 12)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if _storage._permissionMode != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._permissionMode, fieldNumber: 1)
+      }
+      try { if let v = _storage._sandbox {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+      } }()
+      if !_storage._allowedCommandPrefixes.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._allowedCommandPrefixes, fieldNumber: 3)
+      }
+      if !_storage._deniedCommandPrefixes.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._deniedCommandPrefixes, fieldNumber: 4)
+      }
+      if _storage._maxRounds != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._maxRounds, fieldNumber: 5)
+      }
+      if _storage._interruptTimeoutSec != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._interruptTimeoutSec, fieldNumber: 6)
+      }
+      if _storage._maxArtifactBytes != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._maxArtifactBytes, fieldNumber: 7)
+      }
+      if !_storage._goalCondition.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._goalCondition, fieldNumber: 8)
+      }
+      if _storage._checkpointsEnabled != false {
+        try visitor.visitSingularBoolField(value: _storage._checkpointsEnabled, fieldNumber: 9)
+      }
+      if !_storage._hooks.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._hooks, fieldNumber: 10)
+      }
+      if !_storage._customSystemPrompt.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._customSystemPrompt, fieldNumber: 11)
+      }
+      if _storage._planMode != false {
+        try visitor.visitSingularBoolField(value: _storage._planMode, fieldNumber: 12)
+      }
+      try { if let v = _storage._limitTurns {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 13)
+      } }()
+      try { if let v = _storage._doomLoopProtection {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 14)
+      } }()
+      if _storage._backgroundMaxTurns != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._backgroundMaxTurns, fieldNumber: 15)
+      }
+      if _storage._subagentMaxTurns != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._subagentMaxTurns, fieldNumber: 16)
+      }
+      if _storage._subagentTimeoutSeconds != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._subagentTimeoutSeconds, fieldNumber: 17)
+      }
+      if _storage._customContextLimit != false {
+        try visitor.visitSingularBoolField(value: _storage._customContextLimit, fieldNumber: 18)
+      }
+      if _storage._contextCharLimit != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._contextCharLimit, fieldNumber: 19)
+      }
+      try { if let v = _storage._contextSoftCapTokens {
+        try visitor.visitSingularInt32Field(value: v, fieldNumber: 20)
+      } }()
+      try { if let v = _storage._autoWake {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 21)
+      } }()
+      if _storage._headlessBackground != false {
+        try visitor.visitSingularBoolField(value: _storage._headlessBackground, fieldNumber: 22)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1ExecutionPolicy, rhs: HV1ExecutionPolicy) -> Bool {
-    if lhs.permissionMode != rhs.permissionMode {return false}
-    if lhs._sandbox != rhs._sandbox {return false}
-    if lhs.allowedCommandPrefixes != rhs.allowedCommandPrefixes {return false}
-    if lhs.deniedCommandPrefixes != rhs.deniedCommandPrefixes {return false}
-    if lhs.maxRounds != rhs.maxRounds {return false}
-    if lhs.interruptTimeoutSec != rhs.interruptTimeoutSec {return false}
-    if lhs.maxArtifactBytes != rhs.maxArtifactBytes {return false}
-    if lhs.goalCondition != rhs.goalCondition {return false}
-    if lhs.checkpointsEnabled != rhs.checkpointsEnabled {return false}
-    if lhs.hooks != rhs.hooks {return false}
-    if lhs.customSystemPrompt != rhs.customSystemPrompt {return false}
-    if lhs.planMode != rhs.planMode {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._permissionMode != rhs_storage._permissionMode {return false}
+        if _storage._sandbox != rhs_storage._sandbox {return false}
+        if _storage._allowedCommandPrefixes != rhs_storage._allowedCommandPrefixes {return false}
+        if _storage._deniedCommandPrefixes != rhs_storage._deniedCommandPrefixes {return false}
+        if _storage._maxRounds != rhs_storage._maxRounds {return false}
+        if _storage._interruptTimeoutSec != rhs_storage._interruptTimeoutSec {return false}
+        if _storage._maxArtifactBytes != rhs_storage._maxArtifactBytes {return false}
+        if _storage._goalCondition != rhs_storage._goalCondition {return false}
+        if _storage._checkpointsEnabled != rhs_storage._checkpointsEnabled {return false}
+        if _storage._hooks != rhs_storage._hooks {return false}
+        if _storage._customSystemPrompt != rhs_storage._customSystemPrompt {return false}
+        if _storage._planMode != rhs_storage._planMode {return false}
+        if _storage._limitTurns != rhs_storage._limitTurns {return false}
+        if _storage._doomLoopProtection != rhs_storage._doomLoopProtection {return false}
+        if _storage._backgroundMaxTurns != rhs_storage._backgroundMaxTurns {return false}
+        if _storage._subagentMaxTurns != rhs_storage._subagentMaxTurns {return false}
+        if _storage._subagentTimeoutSeconds != rhs_storage._subagentTimeoutSeconds {return false}
+        if _storage._customContextLimit != rhs_storage._customContextLimit {return false}
+        if _storage._contextCharLimit != rhs_storage._contextCharLimit {return false}
+        if _storage._contextSoftCapTokens != rhs_storage._contextSoftCapTokens {return false}
+        if _storage._autoWake != rhs_storage._autoWake {return false}
+        if _storage._headlessBackground != rhs_storage._headlessBackground {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -320,6 +320,37 @@ pub struct ExecutionPolicy {
     /// Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
     #[prost(bool, tag="12")]
     pub plan_mode: bool,
+    /// Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+    #[prost(bool, optional, tag="13")]
+    pub limit_turns: ::core::option::Option<bool>,
+    /// Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+    #[prost(bool, optional, tag="14")]
+    pub doom_loop_protection: ::core::option::Option<bool>,
+    /// Hard turn ceiling for unattended background/scheduled runs (default 80).
+    #[prost(int32, tag="15")]
+    pub background_max_turns: i32,
+    /// Subagent default turn ceiling (default 30).
+    #[prost(int32, tag="16")]
+    pub subagent_max_turns: i32,
+    /// Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+    #[prost(int32, tag="17")]
+    pub subagent_timeout_seconds: i32,
+    /// When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+    /// When true, auto-compaction triggers strictly by context_char_limit.
+    #[prost(bool, tag="18")]
+    pub custom_context_limit: bool,
+    /// Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+    #[prost(int32, tag="19")]
+    pub context_char_limit: i32,
+    /// Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+    #[prost(int32, optional, tag="20")]
+    pub context_soft_cap_tokens: ::core::option::Option<i32>,
+    /// Auto-wake the agent when background tasks or team messages complete (default true).
+    #[prost(bool, optional, tag="21")]
+    pub auto_wake: ::core::option::Option<bool>,
+    /// Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+    #[prost(bool, tag="22")]
+    pub headless_background: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ArtifactMeta {

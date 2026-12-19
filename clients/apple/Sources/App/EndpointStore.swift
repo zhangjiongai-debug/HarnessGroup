@@ -226,10 +226,19 @@ final class EndpointStore: ObservableObject {
         ExecutionPolicyDTO(
             permissionMode: permissionMode,
             sandbox: SandboxPolicyDTO(enabled: sandboxEnabled, allowNetwork: sandboxAllowNetwork),
-            maxRounds: Int32(maxRounds),
+            maxRounds: Int32(runtimeSettings.effectiveInteractiveMaxTurns),
             goalCondition: goalCondition,
             checkpointsEnabled: true,
-            planMode: planMode ? true : nil
+            planMode: planMode ? true : nil,
+            limitTurns: runtimeSettings.limitTurns,
+            doomLoopProtection: runtimeSettings.doomLoopProtection,
+            backgroundMaxTurns: Int32(runtimeSettings.backgroundMaxTurns),
+            subagentMaxTurns: Int32(runtimeSettings.subagentMaxTurns),
+            subagentTimeoutSeconds: Int32(runtimeSettings.subagentTimeoutSeconds),
+            customContextLimit: runtimeSettings.customContextLimit,
+            contextCharLimit: Int32(runtimeSettings.contextCharLimit),
+            contextSoftCapTokens: Int32(runtimeSettings.contextSoftCapTokens),
+            autoWake: runtimeSettings.autoWake
         )
     }
 
@@ -238,7 +247,12 @@ final class EndpointStore: ObservableObject {
         showProjectEditorSheet = true
     }
 
-    @Published var maxRounds = 40
+    @Published var runtimeSettings: RuntimeSettings = RuntimeSettings.load() {
+        didSet { runtimeSettings.save() }
+    }
+    var selectedModelProfile: ModelProfileDTO? {
+        modelProfiles.first(where: { $0.id == selectedModelProfileID }) ?? modelProfiles.first
+    }
     @Published var showAddEndpointSheet: Bool = false
     @Published var showProjectEditorSheet: Bool = false
 
@@ -599,7 +613,7 @@ final class EndpointStore: ObservableObject {
                 self.runStatus = res.status ?? .queued
                 self.runStatusDetail = "任务已提交…"
                 self.runRound = 0
-                self.runMaxRounds = Int32(self.maxRounds)
+                self.runMaxRounds = Int32(self.runtimeSettings.effectiveInteractiveMaxTurns)
                 self.runStartedAt = Date()
                 self.runEndedAt = nil
                 self.lastSeenSeqByRun[res.runId] = 0
@@ -735,7 +749,7 @@ final class EndpointStore: ObservableObject {
             runStatus = sc.status
             runStatusDetail = sc.detail ?? sc.status.badgeText
             if let r = sc.round, r > 0 { runRound = r }
-            if let mr = sc.maxRounds, mr > 0 { runMaxRounds = mr }
+            if let mr = sc.maxRounds { runMaxRounds = max(0, mr) }
             if runStartedAt == nil && !sc.status.isTerminal { runStartedAt = Date() }
             if sc.status.isTerminal {
                 liveDraft = nil

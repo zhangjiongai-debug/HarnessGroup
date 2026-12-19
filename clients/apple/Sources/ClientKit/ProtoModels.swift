@@ -454,10 +454,20 @@ struct SandboxPolicyDTO: Codable, Equatable, Sendable {
 struct ExecutionPolicyDTO: Codable, Equatable, Sendable {
     var permissionMode: PermissionModeDTO = .ask
     var sandbox: SandboxPolicyDTO? = SandboxPolicyDTO()
-    var maxRounds: Int32 = 40
+    var maxRounds: Int32 = 0
     var goalCondition: String?
     var checkpointsEnabled: Bool = true
     var planMode: Bool?
+    var limitTurns: Bool?
+    var doomLoopProtection: Bool?
+    var backgroundMaxTurns: Int32?
+    var subagentMaxTurns: Int32?
+    var subagentTimeoutSeconds: Int32?
+    var customContextLimit: Bool?
+    var contextCharLimit: Int32?
+    var contextSoftCapTokens: Int32?
+    var autoWake: Bool?
+    var headlessBackground: Bool?
 }
 
 // MARK: - Catalog & Cluster DTOs

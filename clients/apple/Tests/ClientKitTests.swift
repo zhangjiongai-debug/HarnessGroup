@@ -59,6 +59,7 @@ struct ClientKitTestRunner {
 
         try testModelCatalog()
         try testCompactionModelSettings()
+        try testRuntimeSettings()
         try testCompactDisplayAndGitHubAppDTO()
         let usage = try JSONDecoder().decode([UsageRecordDTO].self, from: Data(#"[{"usage":{"inputTokens":"42"}},{"category":"USAGE_CATEGORY_MAIN"},{"category":"USAGE_CATEGORY_COMPACTION","usage":{"outputTokens":"15"}},{"category":3},{"category":2}]"#.utf8))
         precondition(usage.filter(\.isMain).count == 2 && usage.filter(\.isCompaction).count == 2)
@@ -282,6 +283,57 @@ struct ClientKitTestRunner {
         assert(decoded.compactionReasoningLevel == .low)
         assert(decoded.reasoningLevel == .high)
         print("Compaction model settings tests passed!")
+    }
+
+    static func testRuntimeSettings() throws {
+        var settings = RuntimeSettings()
+        assert(settings.limitTurns == false)
+        assert(settings.maxTurns == 120)
+        assert(settings.effectiveInteractiveMaxTurns == 0)
+        assert(settings.doomLoopProtection == true)
+        assert(settings.backgroundMaxTurns == 80)
+        assert(settings.subagentMaxTurns == 30)
+        assert(settings.subagentTimeoutSeconds == 900)
+        assert(settings.customContextLimit == false)
+        assert(settings.contextCharLimit == 100_000)
+        assert(settings.contextSoftCapTokens == 80_000)
+        assert(settings.autoWake == true)
+
+        // Estimated context window & effective auto compaction tokens
+        assert(ModelCatalog.estimatedContextWindow(model: "gpt-5.4") == 272_000)
+        assert(ModelCatalog.estimatedContextWindow(model: "claude-sonnet-4-5") == 200_000)
+        assert(ModelCatalog.estimatedContextWindow(model: "gemini-2.5-pro") == 1_000_000)
+        assert(settings.effectiveAutoCompactionTokens(forModel: "gpt-5.4") == 80_000)
+        settings.contextSoftCapTokens = 0
+        assert(settings.effectiveAutoCompactionTokens(forModel: "gpt-5.4") == 217_600)
+
+        // Round-trip RuntimeSettings & ExecutionPolicyDTO
+        settings.limitTurns = true
+        settings.maxTurns = 150
+        settings.doomLoopProtection = false
+        settings.autoWake = false
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(RuntimeSettings.self, from: data)
+        assert(decoded == settings)
+        assert(decoded.effectiveInteractiveMaxTurns == 150)
+
+        let policy = ExecutionPolicyDTO(
+            permissionMode: .ask,
+            maxRounds: Int32(decoded.effectiveInteractiveMaxTurns),
+            limitTurns: decoded.limitTurns,
+            doomLoopProtection: decoded.doomLoopProtection,
+            backgroundMaxTurns: Int32(decoded.backgroundMaxTurns),
+            subagentMaxTurns: Int32(decoded.subagentMaxTurns),
+            subagentTimeoutSeconds: Int32(decoded.subagentTimeoutSeconds),
+            customContextLimit: decoded.customContextLimit,
+            contextCharLimit: Int32(decoded.contextCharLimit),
+            contextSoftCapTokens: Int32(decoded.contextSoftCapTokens),
+            autoWake: decoded.autoWake
+        )
+        let policyData = try JSONEncoder().encode(policy)
+        let policyDecoded = try JSONDecoder().decode(ExecutionPolicyDTO.self, from: policyData)
+        assert(policyDecoded == policy)
+        print("Runtime settings tests passed!")
     }
 
     static func testCompactDisplayAndGitHubAppDTO() throws {

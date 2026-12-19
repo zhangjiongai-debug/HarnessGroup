@@ -255,6 +255,27 @@ message ExecutionPolicy {
   string custom_system_prompt = 11;
   // Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
   bool plan_mode = 12;
+  // Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+  optional bool limit_turns = 13;
+  // Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+  optional bool doom_loop_protection = 14;
+  // Hard turn ceiling for unattended background/scheduled runs (default 80).
+  int32 background_max_turns = 15;
+  // Subagent default turn ceiling (default 30).
+  int32 subagent_max_turns = 16;
+  // Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+  int32 subagent_timeout_seconds = 17;
+  // When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+  // When true, auto-compaction triggers strictly by context_char_limit.
+  bool custom_context_limit = 18;
+  // Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+  int32 context_char_limit = 19;
+  // Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+  optional int32 context_soft_cap_tokens = 20;
+  // Auto-wake the agent when background tasks or team messages complete (default true).
+  optional bool auto_wake = 21;
+  // Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+  bool headless_background = 22;
 }
 
 message ArtifactMeta {

@@ -4885,6 +4885,36 @@ impl serde::Serialize for ExecutionPolicy {
         if self.plan_mode {
             len += 1;
         }
+        if self.limit_turns.is_some() {
+            len += 1;
+        }
+        if self.doom_loop_protection.is_some() {
+            len += 1;
+        }
+        if self.background_max_turns != 0 {
+            len += 1;
+        }
+        if self.subagent_max_turns != 0 {
+            len += 1;
+        }
+        if self.subagent_timeout_seconds != 0 {
+            len += 1;
+        }
+        if self.custom_context_limit {
+            len += 1;
+        }
+        if self.context_char_limit != 0 {
+            len += 1;
+        }
+        if self.context_soft_cap_tokens.is_some() {
+            len += 1;
+        }
+        if self.auto_wake.is_some() {
+            len += 1;
+        }
+        if self.headless_background {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ExecutionPolicy", len)?;
         if self.permission_mode != 0 {
             let v = PermissionMode::try_from(self.permission_mode)
@@ -4926,6 +4956,36 @@ impl serde::Serialize for ExecutionPolicy {
         if self.plan_mode {
             struct_ser.serialize_field("planMode", &self.plan_mode)?;
         }
+        if let Some(v) = self.limit_turns.as_ref() {
+            struct_ser.serialize_field("limitTurns", v)?;
+        }
+        if let Some(v) = self.doom_loop_protection.as_ref() {
+            struct_ser.serialize_field("doomLoopProtection", v)?;
+        }
+        if self.background_max_turns != 0 {
+            struct_ser.serialize_field("backgroundMaxTurns", &self.background_max_turns)?;
+        }
+        if self.subagent_max_turns != 0 {
+            struct_ser.serialize_field("subagentMaxTurns", &self.subagent_max_turns)?;
+        }
+        if self.subagent_timeout_seconds != 0 {
+            struct_ser.serialize_field("subagentTimeoutSeconds", &self.subagent_timeout_seconds)?;
+        }
+        if self.custom_context_limit {
+            struct_ser.serialize_field("customContextLimit", &self.custom_context_limit)?;
+        }
+        if self.context_char_limit != 0 {
+            struct_ser.serialize_field("contextCharLimit", &self.context_char_limit)?;
+        }
+        if let Some(v) = self.context_soft_cap_tokens.as_ref() {
+            struct_ser.serialize_field("contextSoftCapTokens", v)?;
+        }
+        if let Some(v) = self.auto_wake.as_ref() {
+            struct_ser.serialize_field("autoWake", v)?;
+        }
+        if self.headless_background {
+            struct_ser.serialize_field("headlessBackground", &self.headless_background)?;
+        }
         struct_ser.end()
     }
 }
@@ -4958,6 +5018,26 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
             "customSystemPrompt",
             "plan_mode",
             "planMode",
+            "limit_turns",
+            "limitTurns",
+            "doom_loop_protection",
+            "doomLoopProtection",
+            "background_max_turns",
+            "backgroundMaxTurns",
+            "subagent_max_turns",
+            "subagentMaxTurns",
+            "subagent_timeout_seconds",
+            "subagentTimeoutSeconds",
+            "custom_context_limit",
+            "customContextLimit",
+            "context_char_limit",
+            "contextCharLimit",
+            "context_soft_cap_tokens",
+            "contextSoftCapTokens",
+            "auto_wake",
+            "autoWake",
+            "headless_background",
+            "headlessBackground",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -4974,6 +5054,16 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
             Hooks,
             CustomSystemPrompt,
             PlanMode,
+            LimitTurns,
+            DoomLoopProtection,
+            BackgroundMaxTurns,
+            SubagentMaxTurns,
+            SubagentTimeoutSeconds,
+            CustomContextLimit,
+            ContextCharLimit,
+            ContextSoftCapTokens,
+            AutoWake,
+            HeadlessBackground,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -5007,6 +5097,16 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                             "hooks" => Ok(GeneratedField::Hooks),
                             "customSystemPrompt" | "custom_system_prompt" => Ok(GeneratedField::CustomSystemPrompt),
                             "planMode" | "plan_mode" => Ok(GeneratedField::PlanMode),
+                            "limitTurns" | "limit_turns" => Ok(GeneratedField::LimitTurns),
+                            "doomLoopProtection" | "doom_loop_protection" => Ok(GeneratedField::DoomLoopProtection),
+                            "backgroundMaxTurns" | "background_max_turns" => Ok(GeneratedField::BackgroundMaxTurns),
+                            "subagentMaxTurns" | "subagent_max_turns" => Ok(GeneratedField::SubagentMaxTurns),
+                            "subagentTimeoutSeconds" | "subagent_timeout_seconds" => Ok(GeneratedField::SubagentTimeoutSeconds),
+                            "customContextLimit" | "custom_context_limit" => Ok(GeneratedField::CustomContextLimit),
+                            "contextCharLimit" | "context_char_limit" => Ok(GeneratedField::ContextCharLimit),
+                            "contextSoftCapTokens" | "context_soft_cap_tokens" => Ok(GeneratedField::ContextSoftCapTokens),
+                            "autoWake" | "auto_wake" => Ok(GeneratedField::AutoWake),
+                            "headlessBackground" | "headless_background" => Ok(GeneratedField::HeadlessBackground),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -5038,6 +5138,16 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                 let mut hooks__ = None;
                 let mut custom_system_prompt__ = None;
                 let mut plan_mode__ = None;
+                let mut limit_turns__ = None;
+                let mut doom_loop_protection__ = None;
+                let mut background_max_turns__ = None;
+                let mut subagent_max_turns__ = None;
+                let mut subagent_timeout_seconds__ = None;
+                let mut custom_context_limit__ = None;
+                let mut context_char_limit__ = None;
+                let mut context_soft_cap_tokens__ = None;
+                let mut auto_wake__ = None;
+                let mut headless_background__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::PermissionMode => {
@@ -5118,6 +5228,76 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                             }
                             plan_mode__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::LimitTurns => {
+                            if limit_turns__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("limitTurns"));
+                            }
+                            limit_turns__ = map_.next_value()?;
+                        }
+                        GeneratedField::DoomLoopProtection => {
+                            if doom_loop_protection__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("doomLoopProtection"));
+                            }
+                            doom_loop_protection__ = map_.next_value()?;
+                        }
+                        GeneratedField::BackgroundMaxTurns => {
+                            if background_max_turns__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("backgroundMaxTurns"));
+                            }
+                            background_max_turns__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::SubagentMaxTurns => {
+                            if subagent_max_turns__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("subagentMaxTurns"));
+                            }
+                            subagent_max_turns__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::SubagentTimeoutSeconds => {
+                            if subagent_timeout_seconds__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("subagentTimeoutSeconds"));
+                            }
+                            subagent_timeout_seconds__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::CustomContextLimit => {
+                            if custom_context_limit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("customContextLimit"));
+                            }
+                            custom_context_limit__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ContextCharLimit => {
+                            if context_char_limit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("contextCharLimit"));
+                            }
+                            context_char_limit__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::ContextSoftCapTokens => {
+                            if context_soft_cap_tokens__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("contextSoftCapTokens"));
+                            }
+                            context_soft_cap_tokens__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::AutoWake => {
+                            if auto_wake__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("autoWake"));
+                            }
+                            auto_wake__ = map_.next_value()?;
+                        }
+                        GeneratedField::HeadlessBackground => {
+                            if headless_background__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("headlessBackground"));
+                            }
+                            headless_background__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(ExecutionPolicy {
@@ -5133,6 +5313,16 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                     hooks: hooks__.unwrap_or_default(),
                     custom_system_prompt: custom_system_prompt__.unwrap_or_default(),
                     plan_mode: plan_mode__.unwrap_or_default(),
+                    limit_turns: limit_turns__,
+                    doom_loop_protection: doom_loop_protection__,
+                    background_max_turns: background_max_turns__.unwrap_or_default(),
+                    subagent_max_turns: subagent_max_turns__.unwrap_or_default(),
+                    subagent_timeout_seconds: subagent_timeout_seconds__.unwrap_or_default(),
+                    custom_context_limit: custom_context_limit__.unwrap_or_default(),
+                    context_char_limit: context_char_limit__.unwrap_or_default(),
+                    context_soft_cap_tokens: context_soft_cap_tokens__,
+                    auto_wake: auto_wake__,
+                    headless_background: headless_background__.unwrap_or_default(),
                 })
             }
         }

@@ -116,7 +116,7 @@ namespace Harness.V1 {
             "DVNoZWxsSG9va1NwZWMSKwoFc3RhZ2UYASABKA4yFS5oYXJuZXNzLnYxLkhv",
             "b2tTdGFnZVIFc3RhZ2USGAoHbWF0Y2hlchgCIAEoCVIHbWF0Y2hlchIYCgdj",
             "b21tYW5kGAMgASgJUgdjb21tYW5kEh8KC3RpbWVvdXRfc2VjGAQgASgFUgp0",
-            "aW1lb3V0U2VjItYECg9FeGVjdXRpb25Qb2xpY3kSQwoPcGVybWlzc2lvbl9t",
+            "aW1lb3V0U2VjIo8JCg9FeGVjdXRpb25Qb2xpY3kSQwoPcGVybWlzc2lvbl9t",
             "b2RlGAEgASgOMhouaGFybmVzcy52MS5QZXJtaXNzaW9uTW9kZVIOcGVybWlz",
             "c2lvbk1vZGUSMwoHc2FuZGJveBgCIAEoCzIZLmhhcm5lc3MudjEuU2FuZGJv",
             "eFBvbGljeVIHc2FuZGJveBI4ChhhbGxvd2VkX2NvbW1hbmRfcHJlZml4ZXMY",
@@ -129,64 +129,77 @@ namespace Harness.V1 {
             "bmFibGVkGAkgASgIUhJjaGVja3BvaW50c0VuYWJsZWQSLwoFaG9va3MYCiAD",
             "KAsyGS5oYXJuZXNzLnYxLlNoZWxsSG9va1NwZWNSBWhvb2tzEjAKFGN1c3Rv",
             "bV9zeXN0ZW1fcHJvbXB0GAsgASgJUhJjdXN0b21TeXN0ZW1Qcm9tcHQSGwoJ",
-            "cGxhbl9tb2RlGAwgASgIUghwbGFuTW9kZSL1AQoMQXJ0aWZhY3RNZXRhEg4K",
-            "AmlkGAEgASgJUgJpZBIVCgZydW5faWQYAiABKAlSBXJ1bklkEhoKCGZpbGVu",
-            "YW1lGAMgASgJUghmaWxlbmFtZRIbCgltaW1lX3R5cGUYBCABKAlSCG1pbWVU",
-            "eXBlEh0KCnNpemVfYnl0ZXMYBSABKANSCXNpemVCeXRlcxIWCgZzaGEyNTYY",
-            "BiABKAlSBnNoYTI1NhIhCgxkb3dubG9hZF91cmwYByABKAlSC2Rvd25sb2Fk",
-            "VXJsEisKEmV4cGlyZXNfYXRfdW5peF9tcxgIIAEoA1IPZXhwaXJlc0F0VW5p",
-            "eE1zIrEBCg5GaWxlQ2hhbmdlRGlmZhISCgRwYXRoGAEgASgJUgRwYXRoEiEK",
-            "DHVuaWZpZWRfZGlmZhgCIAEoCVILdW5pZmllZERpZmYSHwoLY2hhbmdlX2tp",
-            "bmQYAyABKAlSCmNoYW5nZUtpbmQSGwoJdG9vbF9uYW1lGAQgASgJUgh0b29s",
-            "TmFtZRIqChF0aW1lc3RhbXBfdW5peF9tcxgFIAEoA1IPdGltZXN0YW1wVW5p",
-            "eE1zIrIBCgpHaXRPdXRjb21lEhkKCGhlYWRfc2hhGAEgASgJUgdoZWFkU2hh",
-            "EhYKBmJyYW5jaBgCIAEoCVIGYnJhbmNoEhYKBnB1c2hlZBgDIAEoCFIGcHVz",
-            "aGVkEjQKFnVuY29tbWl0dGVkX2RpZmZfcGF0Y2gYBCABKAlSFHVuY29tbWl0",
-            "dGVkRGlmZlBhdGNoEiMKDWNoYW5nZWRfZmlsZXMYBSADKAlSDGNoYW5nZWRG",
-            "aWxlcyK8AwoMVXBkYXRlU3RhdHVzEi0KBXBoYXNlGAEgASgOMhcuaGFybmVz",
-            "cy52MS5VcGRhdGVQaGFzZVIFcGhhc2USJwoPY3VycmVudF92ZXJzaW9uGAIg",
-            "ASgJUg5jdXJyZW50VmVyc2lvbhIlCg50YXJnZXRfdmVyc2lvbhgDIAEoCVIN",
-            "dGFyZ2V0VmVyc2lvbhIlCg5sYXRlc3RfdmVyc2lvbhgEIAEoCVINbGF0ZXN0",
-            "VmVyc2lvbhIaCghwbGF0Zm9ybRgFIAEoCVIIcGxhdGZvcm0SKQoQZG93bmxv",
-            "YWRlZF9ieXRlcxgGIAEoA1IPZG93bmxvYWRlZEJ5dGVzEh8KC3RvdGFsX2J5",
-            "dGVzGAcgASgDUgp0b3RhbEJ5dGVzEikKEHByb2dyZXNzX3BlcmNlbnQYCCAB",
-            "KAFSD3Byb2dyZXNzUGVyY2VudBIYCgdtZXNzYWdlGAkgASgJUgdtZXNzYWdl",
-            "EhQKBWVycm9yGAogASgJUgVlcnJvchIrChJ1cGRhdGVkX2F0X3VuaXhfbXMY",
-            "CyABKANSD3VwZGF0ZWRBdFVuaXhNcxIWCgZjb21taXQYDCABKAlSBmNvbW1p",
-            "dCp6CgpUb2RvU3RhdHVzEhsKF1RPRE9fU1RBVFVTX1VOU1BFQ0lGSUVEEAAS",
-            "FwoTVE9ET19TVEFUVVNfUEVORElORxABEhsKF1RPRE9fU1RBVFVTX0lOX1BS",
-            "T0dSRVNTEAISGQoVVE9ET19TVEFUVVNfQ09NUExFVEVEEAMqkQIKDVVzYWdl",
-            "Q2F0ZWdvcnkSHgoaVVNBR0VfQ0FURUdPUllfVU5TUEVDSUZJRUQQABIXChNV",
-            "U0FHRV9DQVRFR09SWV9NQUlOEAESGQoVVVNBR0VfQ0FURUdPUllfTUVNT1JZ",
-            "EAISHQoZVVNBR0VfQ0FURUdPUllfQ09NUEFDVElPThADEhgKFFVTQUdFX0NB",
-            "VEVHT1JZX1RJVExFEAQSGwoXVVNBR0VfQ0FURUdPUllfV09SS0ZMT1cQBRIb",
-            "ChdVU0FHRV9DQVRFR09SWV9TVUJBR0VOVBAGEhsKF1VTQUdFX0NBVEVHT1JZ",
-            "X1RFQU1NQVRFEAcSHAoYVVNBR0VfQ0FURUdPUllfRVZBTFVBVE9SEAgqdAoQ",
-            "TWVtb3J5TXV0YXRpb25PcBIiCh5NRU1PUllfTVVUQVRJT05fT1BfVU5TUEVD",
-            "SUZJRUQQABIdChlNRU1PUllfTVVUQVRJT05fT1BfVVBTRVJUEAESHQoZTUVN",
-            "T1JZX01VVEFUSU9OX09QX0RFTEVURRACKq4BCgxQcm92aWRlcktpbmQSHQoZ",
-            "UFJPVklERVJfS0lORF9VTlNQRUNJRklFRBAAEiMKH1BST1ZJREVSX0tJTkRf",
-            "T1BFTkFJX0NPTVBBVElCTEUQARIiCh5QUk9WSURFUl9LSU5EX09QRU5BSV9S",
-            "RVNQT05TRVMQAhIbChdQUk9WSURFUl9LSU5EX0FOVEhST1BJQxADEhkKFVBS",
-            "T1ZJREVSX0tJTkRfQ0hBVEdQVBAEKqMBCg9SZWFzb25pbmdFZmZvcnQSIAoc",
-            "UkVBU09OSU5HX0VGRk9SVF9VTlNQRUNJRklFRBAAEhwKGFJFQVNPTklOR19F",
-            "RkZPUlRfTUlOSU1BTBABEhgKFFJFQVNPTklOR19FRkZPUlRfTE9XEAISGwoX",
-            "UkVBU09OSU5HX0VGRk9SVF9NRURJVU0QAxIZChVSRUFTT05JTkdfRUZGT1JU",
-            "X0hJR0gQBCqLAQoOUGVybWlzc2lvbk1vZGUSHwobUEVSTUlTU0lPTl9NT0RF",
-            "X1VOU1BFQ0lGSUVEEAASFwoTUEVSTUlTU0lPTl9NT0RFX0FTSxABEiAKHFBF",
-            "Uk1JU1NJT05fTU9ERV9BVVRPX0FQUFJPVkUQAhIdChlQRVJNSVNTSU9OX01P",
-            "REVfUkVBRF9PTkxZEAMqmgEKCUhvb2tTdGFnZRIaChZIT09LX1NUQUdFX1VO",
-            "U1BFQ0lGSUVEEAASIQodSE9PS19TVEFHRV9VU0VSX1BST01QVF9TVUJNSVQQ",
-            "ARIbChdIT09LX1NUQUdFX1BSRV9UT09MX1VTRRACEhwKGEhPT0tfU1RBR0Vf",
-            "UE9TVF9UT09MX1VTRRADEhMKD0hPT0tfU1RBR0VfU1RPUBAEKucBCgtVcGRh",
-            "dGVQaGFzZRIcChhVUERBVEVfUEhBU0VfVU5TUEVDSUZJRUQQABIVChFVUERB",
-            "VEVfUEhBU0VfSURMRRABEhkKFVVQREFURV9QSEFTRV9DSEVDS0lORxACEhoK",
-            "FlVQREFURV9QSEFTRV9BVkFJTEFCTEUQAxIcChhVUERBVEVfUEhBU0VfRE9X",
-            "TkxPQURJTkcQBBIZChVVUERBVEVfUEhBU0VfVVBEQVRJTkcQBRIaChZVUERB",
-            "VEVfUEhBU0VfQ09NUExFVEVEEAYSFwoTVVBEQVRFX1BIQVNFX0ZBSUxFRBAH",
-            "QnIKE2NvbS5oYXJuZXNzZ3JvdXAudjFQAVpGZ2l0aHViLmNvbS96aGFuZ2pp",
-            "b25nYWktZGVidWcvSGFybmVzc0dyb3VwL2dlbi9nby9oYXJuZXNzL3YxO2hh",
-            "cm5lc3N2MaoCCkhhcm5lc3MuVjG6AgNIVjFiBnByb3RvMw=="));
+            "cGxhbl9tb2RlGAwgASgIUghwbGFuTW9kZRIkCgtsaW1pdF90dXJucxgNIAEo",
+            "CEgAUgpsaW1pdFR1cm5ziAEBEjUKFGRvb21fbG9vcF9wcm90ZWN0aW9uGA4g",
+            "ASgISAFSEmRvb21Mb29wUHJvdGVjdGlvbogBARIwChRiYWNrZ3JvdW5kX21h",
+            "eF90dXJucxgPIAEoBVISYmFja2dyb3VuZE1heFR1cm5zEiwKEnN1YmFnZW50",
+            "X21heF90dXJucxgQIAEoBVIQc3ViYWdlbnRNYXhUdXJucxI4ChhzdWJhZ2Vu",
+            "dF90aW1lb3V0X3NlY29uZHMYESABKAVSFnN1YmFnZW50VGltZW91dFNlY29u",
+            "ZHMSMAoUY3VzdG9tX2NvbnRleHRfbGltaXQYEiABKAhSEmN1c3RvbUNvbnRl",
+            "eHRMaW1pdBIsChJjb250ZXh0X2NoYXJfbGltaXQYEyABKAVSEGNvbnRleHRD",
+            "aGFyTGltaXQSOgoXY29udGV4dF9zb2Z0X2NhcF90b2tlbnMYFCABKAVIAlIU",
+            "Y29udGV4dFNvZnRDYXBUb2tlbnOIAQESIAoJYXV0b193YWtlGBUgASgISANS",
+            "CGF1dG9XYWtliAEBEi8KE2hlYWRsZXNzX2JhY2tncm91bmQYFiABKAhSEmhl",
+            "YWRsZXNzQmFja2dyb3VuZEIOCgxfbGltaXRfdHVybnNCFwoVX2Rvb21fbG9v",
+            "cF9wcm90ZWN0aW9uQhoKGF9jb250ZXh0X3NvZnRfY2FwX3Rva2Vuc0IMCgpf",
+            "YXV0b193YWtlIvUBCgxBcnRpZmFjdE1ldGESDgoCaWQYASABKAlSAmlkEhUK",
+            "BnJ1bl9pZBgCIAEoCVIFcnVuSWQSGgoIZmlsZW5hbWUYAyABKAlSCGZpbGVu",
+            "YW1lEhsKCW1pbWVfdHlwZRgEIAEoCVIIbWltZVR5cGUSHQoKc2l6ZV9ieXRl",
+            "cxgFIAEoA1IJc2l6ZUJ5dGVzEhYKBnNoYTI1NhgGIAEoCVIGc2hhMjU2EiEK",
+            "DGRvd25sb2FkX3VybBgHIAEoCVILZG93bmxvYWRVcmwSKwoSZXhwaXJlc19h",
+            "dF91bml4X21zGAggASgDUg9leHBpcmVzQXRVbml4TXMisQEKDkZpbGVDaGFu",
+            "Z2VEaWZmEhIKBHBhdGgYASABKAlSBHBhdGgSIQoMdW5pZmllZF9kaWZmGAIg",
+            "ASgJUgt1bmlmaWVkRGlmZhIfCgtjaGFuZ2Vfa2luZBgDIAEoCVIKY2hhbmdl",
+            "S2luZBIbCgl0b29sX25hbWUYBCABKAlSCHRvb2xOYW1lEioKEXRpbWVzdGFt",
+            "cF91bml4X21zGAUgASgDUg90aW1lc3RhbXBVbml4TXMisgEKCkdpdE91dGNv",
+            "bWUSGQoIaGVhZF9zaGEYASABKAlSB2hlYWRTaGESFgoGYnJhbmNoGAIgASgJ",
+            "UgZicmFuY2gSFgoGcHVzaGVkGAMgASgIUgZwdXNoZWQSNAoWdW5jb21taXR0",
+            "ZWRfZGlmZl9wYXRjaBgEIAEoCVIUdW5jb21taXR0ZWREaWZmUGF0Y2gSIwoN",
+            "Y2hhbmdlZF9maWxlcxgFIAMoCVIMY2hhbmdlZEZpbGVzIrwDCgxVcGRhdGVT",
+            "dGF0dXMSLQoFcGhhc2UYASABKA4yFy5oYXJuZXNzLnYxLlVwZGF0ZVBoYXNl",
+            "UgVwaGFzZRInCg9jdXJyZW50X3ZlcnNpb24YAiABKAlSDmN1cnJlbnRWZXJz",
+            "aW9uEiUKDnRhcmdldF92ZXJzaW9uGAMgASgJUg10YXJnZXRWZXJzaW9uEiUK",
+            "DmxhdGVzdF92ZXJzaW9uGAQgASgJUg1sYXRlc3RWZXJzaW9uEhoKCHBsYXRm",
+            "b3JtGAUgASgJUghwbGF0Zm9ybRIpChBkb3dubG9hZGVkX2J5dGVzGAYgASgD",
+            "Ug9kb3dubG9hZGVkQnl0ZXMSHwoLdG90YWxfYnl0ZXMYByABKANSCnRvdGFs",
+            "Qnl0ZXMSKQoQcHJvZ3Jlc3NfcGVyY2VudBgIIAEoAVIPcHJvZ3Jlc3NQZXJj",
+            "ZW50EhgKB21lc3NhZ2UYCSABKAlSB21lc3NhZ2USFAoFZXJyb3IYCiABKAlS",
+            "BWVycm9yEisKEnVwZGF0ZWRfYXRfdW5peF9tcxgLIAEoA1IPdXBkYXRlZEF0",
+            "VW5peE1zEhYKBmNvbW1pdBgMIAEoCVIGY29tbWl0KnoKClRvZG9TdGF0dXMS",
+            "GwoXVE9ET19TVEFUVVNfVU5TUEVDSUZJRUQQABIXChNUT0RPX1NUQVRVU19Q",
+            "RU5ESU5HEAESGwoXVE9ET19TVEFUVVNfSU5fUFJPR1JFU1MQAhIZChVUT0RP",
+            "X1NUQVRVU19DT01QTEVURUQQAyqRAgoNVXNhZ2VDYXRlZ29yeRIeChpVU0FH",
+            "RV9DQVRFR09SWV9VTlNQRUNJRklFRBAAEhcKE1VTQUdFX0NBVEVHT1JZX01B",
+            "SU4QARIZChVVU0FHRV9DQVRFR09SWV9NRU1PUlkQAhIdChlVU0FHRV9DQVRF",
+            "R09SWV9DT01QQUNUSU9OEAMSGAoUVVNBR0VfQ0FURUdPUllfVElUTEUQBBIb",
+            "ChdVU0FHRV9DQVRFR09SWV9XT1JLRkxPVxAFEhsKF1VTQUdFX0NBVEVHT1JZ",
+            "X1NVQkFHRU5UEAYSGwoXVVNBR0VfQ0FURUdPUllfVEVBTU1BVEUQBxIcChhV",
+            "U0FHRV9DQVRFR09SWV9FVkFMVUFUT1IQCCp0ChBNZW1vcnlNdXRhdGlvbk9w",
+            "EiIKHk1FTU9SWV9NVVRBVElPTl9PUF9VTlNQRUNJRklFRBAAEh0KGU1FTU9S",
+            "WV9NVVRBVElPTl9PUF9VUFNFUlQQARIdChlNRU1PUllfTVVUQVRJT05fT1Bf",
+            "REVMRVRFEAIqrgEKDFByb3ZpZGVyS2luZBIdChlQUk9WSURFUl9LSU5EX1VO",
+            "U1BFQ0lGSUVEEAASIwofUFJPVklERVJfS0lORF9PUEVOQUlfQ09NUEFUSUJM",
+            "RRABEiIKHlBST1ZJREVSX0tJTkRfT1BFTkFJX1JFU1BPTlNFUxACEhsKF1BS",
+            "T1ZJREVSX0tJTkRfQU5USFJPUElDEAMSGQoVUFJPVklERVJfS0lORF9DSEFU",
+            "R1BUEAQqowEKD1JlYXNvbmluZ0VmZm9ydBIgChxSRUFTT05JTkdfRUZGT1JU",
+            "X1VOU1BFQ0lGSUVEEAASHAoYUkVBU09OSU5HX0VGRk9SVF9NSU5JTUFMEAES",
+            "GAoUUkVBU09OSU5HX0VGRk9SVF9MT1cQAhIbChdSRUFTT05JTkdfRUZGT1JU",
+            "X01FRElVTRADEhkKFVJFQVNPTklOR19FRkZPUlRfSElHSBAEKosBCg5QZXJt",
+            "aXNzaW9uTW9kZRIfChtQRVJNSVNTSU9OX01PREVfVU5TUEVDSUZJRUQQABIX",
+            "ChNQRVJNSVNTSU9OX01PREVfQVNLEAESIAocUEVSTUlTU0lPTl9NT0RFX0FV",
+            "VE9fQVBQUk9WRRACEh0KGVBFUk1JU1NJT05fTU9ERV9SRUFEX09OTFkQAyqa",
+            "AQoJSG9va1N0YWdlEhoKFkhPT0tfU1RBR0VfVU5TUEVDSUZJRUQQABIhCh1I",
+            "T09LX1NUQUdFX1VTRVJfUFJPTVBUX1NVQk1JVBABEhsKF0hPT0tfU1RBR0Vf",
+            "UFJFX1RPT0xfVVNFEAISHAoYSE9PS19TVEFHRV9QT1NUX1RPT0xfVVNFEAMS",
+            "EwoPSE9PS19TVEFHRV9TVE9QEAQq5wEKC1VwZGF0ZVBoYXNlEhwKGFVQREFU",
+            "RV9QSEFTRV9VTlNQRUNJRklFRBAAEhUKEVVQREFURV9QSEFTRV9JRExFEAES",
+            "GQoVVVBEQVRFX1BIQVNFX0NIRUNLSU5HEAISGgoWVVBEQVRFX1BIQVNFX0FW",
+            "QUlMQUJMRRADEhwKGFVQREFURV9QSEFTRV9ET1dOTE9BRElORxAEEhkKFVVQ",
+            "REFURV9QSEFTRV9VUERBVElORxAFEhoKFlVQREFURV9QSEFTRV9DT01QTEVU",
+            "RUQQBhIXChNVUERBVEVfUEhBU0VfRkFJTEVEEAdCcgoTY29tLmhhcm5lc3Nn",
+            "cm91cC52MVABWkZnaXRodWIuY29tL3poYW5namlvbmdhaS1kZWJ1Zy9IYXJu",
+            "ZXNzR3JvdXAvZ2VuL2dvL2hhcm5lc3MvdjE7aGFybmVzc3YxqgIKSGFybmVz",
+            "cy5WMboCA0hWMWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.TodoStatus), typeof(global::Harness.V1.UsageCategory), typeof(global::Harness.V1.MemoryMutationOp), typeof(global::Harness.V1.ProviderKind), typeof(global::Harness.V1.ReasoningEffort), typeof(global::Harness.V1.PermissionMode), typeof(global::Harness.V1.HookStage), typeof(global::Harness.V1.UpdatePhase), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -211,7 +224,7 @@ namespace Harness.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ModelRouting), global::Harness.V1.ModelRouting.Parser, new[]{ "Main", "Evaluator", "Lightweight" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.SandboxPolicy), global::Harness.V1.SandboxPolicy.Parser, new[]{ "Enabled", "AllowNetwork", "ExtraWritablePaths", "ProtectedWritePaths" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ShellHookSpec), global::Harness.V1.ShellHookSpec.Parser, new[]{ "Stage", "Matcher", "Command", "TimeoutSec" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ExecutionPolicy), global::Harness.V1.ExecutionPolicy.Parser, new[]{ "PermissionMode", "Sandbox", "AllowedCommandPrefixes", "DeniedCommandPrefixes", "MaxRounds", "InterruptTimeoutSec", "MaxArtifactBytes", "GoalCondition", "CheckpointsEnabled", "Hooks", "CustomSystemPrompt", "PlanMode" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ExecutionPolicy), global::Harness.V1.ExecutionPolicy.Parser, new[]{ "PermissionMode", "Sandbox", "AllowedCommandPrefixes", "DeniedCommandPrefixes", "MaxRounds", "InterruptTimeoutSec", "MaxArtifactBytes", "GoalCondition", "CheckpointsEnabled", "Hooks", "CustomSystemPrompt", "PlanMode", "LimitTurns", "DoomLoopProtection", "BackgroundMaxTurns", "SubagentMaxTurns", "SubagentTimeoutSeconds", "CustomContextLimit", "ContextCharLimit", "ContextSoftCapTokens", "AutoWake", "HeadlessBackground" }, new[]{ "LimitTurns", "DoomLoopProtection", "ContextSoftCapTokens", "AutoWake" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ArtifactMeta), global::Harness.V1.ArtifactMeta.Parser, new[]{ "Id", "RunId", "Filename", "MimeType", "SizeBytes", "Sha256", "DownloadUrl", "ExpiresAtUnixMs" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.FileChangeDiff), global::Harness.V1.FileChangeDiff.Parser, new[]{ "Path", "UnifiedDiff", "ChangeKind", "ToolName", "TimestampUnixMs" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.GitOutcome), global::Harness.V1.GitOutcome.Parser, new[]{ "HeadSha", "Branch", "Pushed", "UncommittedDiffPatch", "ChangedFiles" }, null, null, null, null),
@@ -7550,6 +7563,7 @@ namespace Harness.V1 {
   {
     private static readonly pb::MessageParser<ExecutionPolicy> _parser = new pb::MessageParser<ExecutionPolicy>(() => new ExecutionPolicy());
     private pb::UnknownFieldSet _unknownFields;
+    private int _hasBits0;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pb::MessageParser<ExecutionPolicy> Parser { get { return _parser; } }
@@ -7577,6 +7591,7 @@ namespace Harness.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public ExecutionPolicy(ExecutionPolicy other) : this() {
+      _hasBits0 = other._hasBits0;
       permissionMode_ = other.permissionMode_;
       sandbox_ = other.sandbox_ != null ? other.sandbox_.Clone() : null;
       allowedCommandPrefixes_ = other.allowedCommandPrefixes_.Clone();
@@ -7589,6 +7604,16 @@ namespace Harness.V1 {
       hooks_ = other.hooks_.Clone();
       customSystemPrompt_ = other.customSystemPrompt_;
       planMode_ = other.planMode_;
+      limitTurns_ = other.limitTurns_;
+      doomLoopProtection_ = other.doomLoopProtection_;
+      backgroundMaxTurns_ = other.backgroundMaxTurns_;
+      subagentMaxTurns_ = other.subagentMaxTurns_;
+      subagentTimeoutSeconds_ = other.subagentTimeoutSeconds_;
+      customContextLimit_ = other.customContextLimit_;
+      contextCharLimit_ = other.contextCharLimit_;
+      contextSoftCapTokens_ = other.contextSoftCapTokens_;
+      autoWake_ = other.autoWake_;
+      headlessBackground_ = other.headlessBackground_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -7744,6 +7769,237 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "limit_turns" field.</summary>
+    public const int LimitTurnsFieldNumber = 13;
+    private readonly static bool LimitTurnsDefaultValue = false;
+
+    private bool limitTurns_;
+    /**
+     * <summary>
+     *  Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool LimitTurns {
+      get { if ((_hasBits0 & 1) != 0) { return limitTurns_; } else { return LimitTurnsDefaultValue; } }
+      set {
+        _hasBits0 |= 1;
+        limitTurns_ = value;
+      }
+    }
+    /// <summary>Gets whether the "limit_turns" field is set</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool HasLimitTurns {
+      get { return (_hasBits0 & 1) != 0; }
+    }
+    /// <summary>Clears the value of the "limit_turns" field</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void ClearLimitTurns() {
+      _hasBits0 &= ~1;
+    }
+
+    /// <summary>Field number for the "doom_loop_protection" field.</summary>
+    public const int DoomLoopProtectionFieldNumber = 14;
+    private readonly static bool DoomLoopProtectionDefaultValue = false;
+
+    private bool doomLoopProtection_;
+    /**
+     * <summary>
+     *  Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool DoomLoopProtection {
+      get { if ((_hasBits0 & 2) != 0) { return doomLoopProtection_; } else { return DoomLoopProtectionDefaultValue; } }
+      set {
+        _hasBits0 |= 2;
+        doomLoopProtection_ = value;
+      }
+    }
+    /// <summary>Gets whether the "doom_loop_protection" field is set</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool HasDoomLoopProtection {
+      get { return (_hasBits0 & 2) != 0; }
+    }
+    /// <summary>Clears the value of the "doom_loop_protection" field</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void ClearDoomLoopProtection() {
+      _hasBits0 &= ~2;
+    }
+
+    /// <summary>Field number for the "background_max_turns" field.</summary>
+    public const int BackgroundMaxTurnsFieldNumber = 15;
+    private int backgroundMaxTurns_;
+    /**
+     * <summary>
+     *  Hard turn ceiling for unattended background/scheduled runs (default 80).
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int BackgroundMaxTurns {
+      get { return backgroundMaxTurns_; }
+      set {
+        backgroundMaxTurns_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "subagent_max_turns" field.</summary>
+    public const int SubagentMaxTurnsFieldNumber = 16;
+    private int subagentMaxTurns_;
+    /**
+     * <summary>
+     *  Subagent default turn ceiling (default 30).
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int SubagentMaxTurns {
+      get { return subagentMaxTurns_; }
+      set {
+        subagentMaxTurns_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "subagent_timeout_seconds" field.</summary>
+    public const int SubagentTimeoutSecondsFieldNumber = 17;
+    private int subagentTimeoutSeconds_;
+    /**
+     * <summary>
+     *  Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int SubagentTimeoutSeconds {
+      get { return subagentTimeoutSeconds_; }
+      set {
+        subagentTimeoutSeconds_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "custom_context_limit" field.</summary>
+    public const int CustomContextLimitFieldNumber = 18;
+    private bool customContextLimit_;
+    /**
+     * <summary>
+     *  When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+     *  When true, auto-compaction triggers strictly by context_char_limit.
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool CustomContextLimit {
+      get { return customContextLimit_; }
+      set {
+        customContextLimit_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "context_char_limit" field.</summary>
+    public const int ContextCharLimitFieldNumber = 19;
+    private int contextCharLimit_;
+    /**
+     * <summary>
+     *  Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int ContextCharLimit {
+      get { return contextCharLimit_; }
+      set {
+        contextCharLimit_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "context_soft_cap_tokens" field.</summary>
+    public const int ContextSoftCapTokensFieldNumber = 20;
+    private readonly static int ContextSoftCapTokensDefaultValue = 0;
+
+    private int contextSoftCapTokens_;
+    /**
+     * <summary>
+     *  Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int ContextSoftCapTokens {
+      get { if ((_hasBits0 & 4) != 0) { return contextSoftCapTokens_; } else { return ContextSoftCapTokensDefaultValue; } }
+      set {
+        _hasBits0 |= 4;
+        contextSoftCapTokens_ = value;
+      }
+    }
+    /// <summary>Gets whether the "context_soft_cap_tokens" field is set</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool HasContextSoftCapTokens {
+      get { return (_hasBits0 & 4) != 0; }
+    }
+    /// <summary>Clears the value of the "context_soft_cap_tokens" field</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void ClearContextSoftCapTokens() {
+      _hasBits0 &= ~4;
+    }
+
+    /// <summary>Field number for the "auto_wake" field.</summary>
+    public const int AutoWakeFieldNumber = 21;
+    private readonly static bool AutoWakeDefaultValue = false;
+
+    private bool autoWake_;
+    /**
+     * <summary>
+     *  Auto-wake the agent when background tasks or team messages complete (default true).
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool AutoWake {
+      get { if ((_hasBits0 & 8) != 0) { return autoWake_; } else { return AutoWakeDefaultValue; } }
+      set {
+        _hasBits0 |= 8;
+        autoWake_ = value;
+      }
+    }
+    /// <summary>Gets whether the "auto_wake" field is set</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool HasAutoWake {
+      get { return (_hasBits0 & 8) != 0; }
+    }
+    /// <summary>Clears the value of the "auto_wake" field</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void ClearAutoWake() {
+      _hasBits0 &= ~8;
+    }
+
+    /// <summary>Field number for the "headless_background" field.</summary>
+    public const int HeadlessBackgroundFieldNumber = 22;
+    private bool headlessBackground_;
+    /**
+     * <summary>
+     *  Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool HeadlessBackground {
+      get { return headlessBackground_; }
+      set {
+        headlessBackground_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -7771,6 +8027,16 @@ namespace Harness.V1 {
       if(!hooks_.Equals(other.hooks_)) return false;
       if (CustomSystemPrompt != other.CustomSystemPrompt) return false;
       if (PlanMode != other.PlanMode) return false;
+      if (LimitTurns != other.LimitTurns) return false;
+      if (DoomLoopProtection != other.DoomLoopProtection) return false;
+      if (BackgroundMaxTurns != other.BackgroundMaxTurns) return false;
+      if (SubagentMaxTurns != other.SubagentMaxTurns) return false;
+      if (SubagentTimeoutSeconds != other.SubagentTimeoutSeconds) return false;
+      if (CustomContextLimit != other.CustomContextLimit) return false;
+      if (ContextCharLimit != other.ContextCharLimit) return false;
+      if (ContextSoftCapTokens != other.ContextSoftCapTokens) return false;
+      if (AutoWake != other.AutoWake) return false;
+      if (HeadlessBackground != other.HeadlessBackground) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -7790,6 +8056,16 @@ namespace Harness.V1 {
       hash ^= hooks_.GetHashCode();
       if (CustomSystemPrompt.Length != 0) hash ^= CustomSystemPrompt.GetHashCode();
       if (PlanMode != false) hash ^= PlanMode.GetHashCode();
+      if (HasLimitTurns) hash ^= LimitTurns.GetHashCode();
+      if (HasDoomLoopProtection) hash ^= DoomLoopProtection.GetHashCode();
+      if (BackgroundMaxTurns != 0) hash ^= BackgroundMaxTurns.GetHashCode();
+      if (SubagentMaxTurns != 0) hash ^= SubagentMaxTurns.GetHashCode();
+      if (SubagentTimeoutSeconds != 0) hash ^= SubagentTimeoutSeconds.GetHashCode();
+      if (CustomContextLimit != false) hash ^= CustomContextLimit.GetHashCode();
+      if (ContextCharLimit != 0) hash ^= ContextCharLimit.GetHashCode();
+      if (HasContextSoftCapTokens) hash ^= ContextSoftCapTokens.GetHashCode();
+      if (HasAutoWake) hash ^= AutoWake.GetHashCode();
+      if (HeadlessBackground != false) hash ^= HeadlessBackground.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -7847,6 +8123,46 @@ namespace Harness.V1 {
         output.WriteRawTag(96);
         output.WriteBool(PlanMode);
       }
+      if (HasLimitTurns) {
+        output.WriteRawTag(104);
+        output.WriteBool(LimitTurns);
+      }
+      if (HasDoomLoopProtection) {
+        output.WriteRawTag(112);
+        output.WriteBool(DoomLoopProtection);
+      }
+      if (BackgroundMaxTurns != 0) {
+        output.WriteRawTag(120);
+        output.WriteInt32(BackgroundMaxTurns);
+      }
+      if (SubagentMaxTurns != 0) {
+        output.WriteRawTag(128, 1);
+        output.WriteInt32(SubagentMaxTurns);
+      }
+      if (SubagentTimeoutSeconds != 0) {
+        output.WriteRawTag(136, 1);
+        output.WriteInt32(SubagentTimeoutSeconds);
+      }
+      if (CustomContextLimit != false) {
+        output.WriteRawTag(144, 1);
+        output.WriteBool(CustomContextLimit);
+      }
+      if (ContextCharLimit != 0) {
+        output.WriteRawTag(152, 1);
+        output.WriteInt32(ContextCharLimit);
+      }
+      if (HasContextSoftCapTokens) {
+        output.WriteRawTag(160, 1);
+        output.WriteInt32(ContextSoftCapTokens);
+      }
+      if (HasAutoWake) {
+        output.WriteRawTag(168, 1);
+        output.WriteBool(AutoWake);
+      }
+      if (HeadlessBackground != false) {
+        output.WriteRawTag(176, 1);
+        output.WriteBool(HeadlessBackground);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -7896,6 +8212,46 @@ namespace Harness.V1 {
         output.WriteRawTag(96);
         output.WriteBool(PlanMode);
       }
+      if (HasLimitTurns) {
+        output.WriteRawTag(104);
+        output.WriteBool(LimitTurns);
+      }
+      if (HasDoomLoopProtection) {
+        output.WriteRawTag(112);
+        output.WriteBool(DoomLoopProtection);
+      }
+      if (BackgroundMaxTurns != 0) {
+        output.WriteRawTag(120);
+        output.WriteInt32(BackgroundMaxTurns);
+      }
+      if (SubagentMaxTurns != 0) {
+        output.WriteRawTag(128, 1);
+        output.WriteInt32(SubagentMaxTurns);
+      }
+      if (SubagentTimeoutSeconds != 0) {
+        output.WriteRawTag(136, 1);
+        output.WriteInt32(SubagentTimeoutSeconds);
+      }
+      if (CustomContextLimit != false) {
+        output.WriteRawTag(144, 1);
+        output.WriteBool(CustomContextLimit);
+      }
+      if (ContextCharLimit != 0) {
+        output.WriteRawTag(152, 1);
+        output.WriteInt32(ContextCharLimit);
+      }
+      if (HasContextSoftCapTokens) {
+        output.WriteRawTag(160, 1);
+        output.WriteInt32(ContextSoftCapTokens);
+      }
+      if (HasAutoWake) {
+        output.WriteRawTag(168, 1);
+        output.WriteBool(AutoWake);
+      }
+      if (HeadlessBackground != false) {
+        output.WriteRawTag(176, 1);
+        output.WriteBool(HeadlessBackground);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -7935,6 +8291,36 @@ namespace Harness.V1 {
       }
       if (PlanMode != false) {
         size += 1 + 1;
+      }
+      if (HasLimitTurns) {
+        size += 1 + 1;
+      }
+      if (HasDoomLoopProtection) {
+        size += 1 + 1;
+      }
+      if (BackgroundMaxTurns != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(BackgroundMaxTurns);
+      }
+      if (SubagentMaxTurns != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeInt32Size(SubagentMaxTurns);
+      }
+      if (SubagentTimeoutSeconds != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeInt32Size(SubagentTimeoutSeconds);
+      }
+      if (CustomContextLimit != false) {
+        size += 2 + 1;
+      }
+      if (ContextCharLimit != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeInt32Size(ContextCharLimit);
+      }
+      if (HasContextSoftCapTokens) {
+        size += 2 + pb::CodedOutputStream.ComputeInt32Size(ContextSoftCapTokens);
+      }
+      if (HasAutoWake) {
+        size += 2 + 1;
+      }
+      if (HeadlessBackground != false) {
+        size += 2 + 1;
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -7980,6 +8366,36 @@ namespace Harness.V1 {
       }
       if (other.PlanMode != false) {
         PlanMode = other.PlanMode;
+      }
+      if (other.HasLimitTurns) {
+        LimitTurns = other.LimitTurns;
+      }
+      if (other.HasDoomLoopProtection) {
+        DoomLoopProtection = other.DoomLoopProtection;
+      }
+      if (other.BackgroundMaxTurns != 0) {
+        BackgroundMaxTurns = other.BackgroundMaxTurns;
+      }
+      if (other.SubagentMaxTurns != 0) {
+        SubagentMaxTurns = other.SubagentMaxTurns;
+      }
+      if (other.SubagentTimeoutSeconds != 0) {
+        SubagentTimeoutSeconds = other.SubagentTimeoutSeconds;
+      }
+      if (other.CustomContextLimit != false) {
+        CustomContextLimit = other.CustomContextLimit;
+      }
+      if (other.ContextCharLimit != 0) {
+        ContextCharLimit = other.ContextCharLimit;
+      }
+      if (other.HasContextSoftCapTokens) {
+        ContextSoftCapTokens = other.ContextSoftCapTokens;
+      }
+      if (other.HasAutoWake) {
+        AutoWake = other.AutoWake;
+      }
+      if (other.HeadlessBackground != false) {
+        HeadlessBackground = other.HeadlessBackground;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -8051,6 +8467,46 @@ namespace Harness.V1 {
             PlanMode = input.ReadBool();
             break;
           }
+          case 104: {
+            LimitTurns = input.ReadBool();
+            break;
+          }
+          case 112: {
+            DoomLoopProtection = input.ReadBool();
+            break;
+          }
+          case 120: {
+            BackgroundMaxTurns = input.ReadInt32();
+            break;
+          }
+          case 128: {
+            SubagentMaxTurns = input.ReadInt32();
+            break;
+          }
+          case 136: {
+            SubagentTimeoutSeconds = input.ReadInt32();
+            break;
+          }
+          case 144: {
+            CustomContextLimit = input.ReadBool();
+            break;
+          }
+          case 152: {
+            ContextCharLimit = input.ReadInt32();
+            break;
+          }
+          case 160: {
+            ContextSoftCapTokens = input.ReadInt32();
+            break;
+          }
+          case 168: {
+            AutoWake = input.ReadBool();
+            break;
+          }
+          case 176: {
+            HeadlessBackground = input.ReadBool();
+            break;
+          }
         }
       }
     #endif
@@ -8119,6 +8575,46 @@ namespace Harness.V1 {
           }
           case 96: {
             PlanMode = input.ReadBool();
+            break;
+          }
+          case 104: {
+            LimitTurns = input.ReadBool();
+            break;
+          }
+          case 112: {
+            DoomLoopProtection = input.ReadBool();
+            break;
+          }
+          case 120: {
+            BackgroundMaxTurns = input.ReadInt32();
+            break;
+          }
+          case 128: {
+            SubagentMaxTurns = input.ReadInt32();
+            break;
+          }
+          case 136: {
+            SubagentTimeoutSeconds = input.ReadInt32();
+            break;
+          }
+          case 144: {
+            CustomContextLimit = input.ReadBool();
+            break;
+          }
+          case 152: {
+            ContextCharLimit = input.ReadInt32();
+            break;
+          }
+          case 160: {
+            ContextSoftCapTokens = input.ReadInt32();
+            break;
+          }
+          case 168: {
+            AutoWake = input.ReadBool();
+            break;
+          }
+          case 176: {
+            HeadlessBackground = input.ReadBool();
             break;
           }
         }

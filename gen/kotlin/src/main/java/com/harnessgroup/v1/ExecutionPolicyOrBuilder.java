@@ -167,4 +167,141 @@ public interface ExecutionPolicyOrBuilder extends
    * @return The planMode.
    */
   boolean getPlanMode();
+
+  /**
+   * <pre>
+   * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+   * </pre>
+   *
+   * <code>optional bool limit_turns = 13 [json_name = "limitTurns"];</code>
+   * @return Whether the limitTurns field is set.
+   */
+  boolean hasLimitTurns();
+  /**
+   * <pre>
+   * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+   * </pre>
+   *
+   * <code>optional bool limit_turns = 13 [json_name = "limitTurns"];</code>
+   * @return The limitTurns.
+   */
+  boolean getLimitTurns();
+
+  /**
+   * <pre>
+   * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+   * </pre>
+   *
+   * <code>optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];</code>
+   * @return Whether the doomLoopProtection field is set.
+   */
+  boolean hasDoomLoopProtection();
+  /**
+   * <pre>
+   * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+   * </pre>
+   *
+   * <code>optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];</code>
+   * @return The doomLoopProtection.
+   */
+  boolean getDoomLoopProtection();
+
+  /**
+   * <pre>
+   * Hard turn ceiling for unattended background/scheduled runs (default 80).
+   * </pre>
+   *
+   * <code>int32 background_max_turns = 15 [json_name = "backgroundMaxTurns"];</code>
+   * @return The backgroundMaxTurns.
+   */
+  int getBackgroundMaxTurns();
+
+  /**
+   * <pre>
+   * Subagent default turn ceiling (default 30).
+   * </pre>
+   *
+   * <code>int32 subagent_max_turns = 16 [json_name = "subagentMaxTurns"];</code>
+   * @return The subagentMaxTurns.
+   */
+  int getSubagentMaxTurns();
+
+  /**
+   * <pre>
+   * Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+   * </pre>
+   *
+   * <code>int32 subagent_timeout_seconds = 17 [json_name = "subagentTimeoutSeconds"];</code>
+   * @return The subagentTimeoutSeconds.
+   */
+  int getSubagentTimeoutSeconds();
+
+  /**
+   * <pre>
+   * When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+   * When true, auto-compaction triggers strictly by context_char_limit.
+   * </pre>
+   *
+   * <code>bool custom_context_limit = 18 [json_name = "customContextLimit"];</code>
+   * @return The customContextLimit.
+   */
+  boolean getCustomContextLimit();
+
+  /**
+   * <pre>
+   * Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+   * </pre>
+   *
+   * <code>int32 context_char_limit = 19 [json_name = "contextCharLimit"];</code>
+   * @return The contextCharLimit.
+   */
+  int getContextCharLimit();
+
+  /**
+   * <pre>
+   * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+   * </pre>
+   *
+   * <code>optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];</code>
+   * @return Whether the contextSoftCapTokens field is set.
+   */
+  boolean hasContextSoftCapTokens();
+  /**
+   * <pre>
+   * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+   * </pre>
+   *
+   * <code>optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];</code>
+   * @return The contextSoftCapTokens.
+   */
+  int getContextSoftCapTokens();
+
+  /**
+   * <pre>
+   * Auto-wake the agent when background tasks or team messages complete (default true).
+   * </pre>
+   *
+   * <code>optional bool auto_wake = 21 [json_name = "autoWake"];</code>
+   * @return Whether the autoWake field is set.
+   */
+  boolean hasAutoWake();
+  /**
+   * <pre>
+   * Auto-wake the agent when background tasks or team messages complete (default true).
+   * </pre>
+   *
+   * <code>optional bool auto_wake = 21 [json_name = "autoWake"];</code>
+   * @return The autoWake.
+   */
+  boolean getAutoWake();
+
+  /**
+   * <pre>
+   * Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+   * </pre>
+   *
+   * <code>bool headless_background = 22 [json_name = "headlessBackground"];</code>
+   * @return The headlessBackground.
+   */
+  boolean getHeadlessBackground();
 }

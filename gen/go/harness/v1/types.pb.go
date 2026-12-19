@@ -2143,9 +2143,30 @@ type ExecutionPolicy struct {
 	Hooks                  []*ShellHookSpec       `protobuf:"bytes,10,rep,name=hooks,proto3" json:"hooks,omitempty"`
 	CustomSystemPrompt     string                 `protobuf:"bytes,11,opt,name=custom_system_prompt,json=customSystemPrompt,proto3" json:"custom_system_prompt,omitempty"`
 	// Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
-	PlanMode      bool `protobuf:"varint,12,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PlanMode bool `protobuf:"varint,12,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
+	// Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+	LimitTurns *bool `protobuf:"varint,13,opt,name=limit_turns,json=limitTurns,proto3,oneof" json:"limit_turns,omitempty"`
+	// Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+	DoomLoopProtection *bool `protobuf:"varint,14,opt,name=doom_loop_protection,json=doomLoopProtection,proto3,oneof" json:"doom_loop_protection,omitempty"`
+	// Hard turn ceiling for unattended background/scheduled runs (default 80).
+	BackgroundMaxTurns int32 `protobuf:"varint,15,opt,name=background_max_turns,json=backgroundMaxTurns,proto3" json:"background_max_turns,omitempty"`
+	// Subagent default turn ceiling (default 30).
+	SubagentMaxTurns int32 `protobuf:"varint,16,opt,name=subagent_max_turns,json=subagentMaxTurns,proto3" json:"subagent_max_turns,omitempty"`
+	// Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+	SubagentTimeoutSeconds int32 `protobuf:"varint,17,opt,name=subagent_timeout_seconds,json=subagentTimeoutSeconds,proto3" json:"subagent_timeout_seconds,omitempty"`
+	// When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+	// When true, auto-compaction triggers strictly by context_char_limit.
+	CustomContextLimit bool `protobuf:"varint,18,opt,name=custom_context_limit,json=customContextLimit,proto3" json:"custom_context_limit,omitempty"`
+	// Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+	ContextCharLimit int32 `protobuf:"varint,19,opt,name=context_char_limit,json=contextCharLimit,proto3" json:"context_char_limit,omitempty"`
+	// Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+	ContextSoftCapTokens *int32 `protobuf:"varint,20,opt,name=context_soft_cap_tokens,json=contextSoftCapTokens,proto3,oneof" json:"context_soft_cap_tokens,omitempty"`
+	// Auto-wake the agent when background tasks or team messages complete (default true).
+	AutoWake *bool `protobuf:"varint,21,opt,name=auto_wake,json=autoWake,proto3,oneof" json:"auto_wake,omitempty"`
+	// Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+	HeadlessBackground bool `protobuf:"varint,22,opt,name=headless_background,json=headlessBackground,proto3" json:"headless_background,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ExecutionPolicy) Reset() {
@@ -2258,6 +2279,76 @@ func (x *ExecutionPolicy) GetCustomSystemPrompt() string {
 func (x *ExecutionPolicy) GetPlanMode() bool {
 	if x != nil {
 		return x.PlanMode
+	}
+	return false
+}
+
+func (x *ExecutionPolicy) GetLimitTurns() bool {
+	if x != nil && x.LimitTurns != nil {
+		return *x.LimitTurns
+	}
+	return false
+}
+
+func (x *ExecutionPolicy) GetDoomLoopProtection() bool {
+	if x != nil && x.DoomLoopProtection != nil {
+		return *x.DoomLoopProtection
+	}
+	return false
+}
+
+func (x *ExecutionPolicy) GetBackgroundMaxTurns() int32 {
+	if x != nil {
+		return x.BackgroundMaxTurns
+	}
+	return 0
+}
+
+func (x *ExecutionPolicy) GetSubagentMaxTurns() int32 {
+	if x != nil {
+		return x.SubagentMaxTurns
+	}
+	return 0
+}
+
+func (x *ExecutionPolicy) GetSubagentTimeoutSeconds() int32 {
+	if x != nil {
+		return x.SubagentTimeoutSeconds
+	}
+	return 0
+}
+
+func (x *ExecutionPolicy) GetCustomContextLimit() bool {
+	if x != nil {
+		return x.CustomContextLimit
+	}
+	return false
+}
+
+func (x *ExecutionPolicy) GetContextCharLimit() int32 {
+	if x != nil {
+		return x.ContextCharLimit
+	}
+	return 0
+}
+
+func (x *ExecutionPolicy) GetContextSoftCapTokens() int32 {
+	if x != nil && x.ContextSoftCapTokens != nil {
+		return *x.ContextSoftCapTokens
+	}
+	return 0
+}
+
+func (x *ExecutionPolicy) GetAutoWake() bool {
+	if x != nil && x.AutoWake != nil {
+		return *x.AutoWake
+	}
+	return false
+}
+
+func (x *ExecutionPolicy) GetHeadlessBackground() bool {
+	if x != nil {
+		return x.HeadlessBackground
 	}
 	return false
 }
@@ -2801,7 +2892,7 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\amatcher\x18\x02 \x01(\tR\amatcher\x12\x18\n" +
 	"\acommand\x18\x03 \x01(\tR\acommand\x12\x1f\n" +
 	"\vtimeout_sec\x18\x04 \x01(\x05R\n" +
-	"timeoutSec\"\xd6\x04\n" +
+	"timeoutSec\"\x8f\t\n" +
 	"\x0fExecutionPolicy\x12C\n" +
 	"\x0fpermission_mode\x18\x01 \x01(\x0e2\x1a.harness.v1.PermissionModeR\x0epermissionMode\x123\n" +
 	"\asandbox\x18\x02 \x01(\v2\x19.harness.v1.SandboxPolicyR\asandbox\x128\n" +
@@ -2816,7 +2907,23 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x05hooks\x18\n" +
 	" \x03(\v2\x19.harness.v1.ShellHookSpecR\x05hooks\x120\n" +
 	"\x14custom_system_prompt\x18\v \x01(\tR\x12customSystemPrompt\x12\x1b\n" +
-	"\tplan_mode\x18\f \x01(\bR\bplanMode\"\xf5\x01\n" +
+	"\tplan_mode\x18\f \x01(\bR\bplanMode\x12$\n" +
+	"\vlimit_turns\x18\r \x01(\bH\x00R\n" +
+	"limitTurns\x88\x01\x01\x125\n" +
+	"\x14doom_loop_protection\x18\x0e \x01(\bH\x01R\x12doomLoopProtection\x88\x01\x01\x120\n" +
+	"\x14background_max_turns\x18\x0f \x01(\x05R\x12backgroundMaxTurns\x12,\n" +
+	"\x12subagent_max_turns\x18\x10 \x01(\x05R\x10subagentMaxTurns\x128\n" +
+	"\x18subagent_timeout_seconds\x18\x11 \x01(\x05R\x16subagentTimeoutSeconds\x120\n" +
+	"\x14custom_context_limit\x18\x12 \x01(\bR\x12customContextLimit\x12,\n" +
+	"\x12context_char_limit\x18\x13 \x01(\x05R\x10contextCharLimit\x12:\n" +
+	"\x17context_soft_cap_tokens\x18\x14 \x01(\x05H\x02R\x14contextSoftCapTokens\x88\x01\x01\x12 \n" +
+	"\tauto_wake\x18\x15 \x01(\bH\x03R\bautoWake\x88\x01\x01\x12/\n" +
+	"\x13headless_background\x18\x16 \x01(\bR\x12headlessBackgroundB\x0e\n" +
+	"\f_limit_turnsB\x17\n" +
+	"\x15_doom_loop_protectionB\x1a\n" +
+	"\x18_context_soft_cap_tokensB\f\n" +
+	"\n" +
+	"_auto_wake\"\xf5\x01\n" +
 	"\fArtifactMeta\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1a\n" +
@@ -3020,6 +3127,7 @@ func file_harness_v1_types_proto_init() {
 		(*McpServerSpec_Http)(nil),
 	}
 	file_harness_v1_types_proto_msgTypes[17].OneofWrappers = []any{}
+	file_harness_v1_types_proto_msgTypes[21].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

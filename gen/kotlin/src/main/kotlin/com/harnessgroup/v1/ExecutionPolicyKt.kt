@@ -417,6 +417,302 @@ public object ExecutionPolicyKt {
     public fun clearPlanMode() {
       _builder.clearPlanMode()
     }
+
+    /**
+     * ```
+     * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+     * ```
+     *
+     * `optional bool limit_turns = 13 [json_name = "limitTurns"];`
+     */
+    public var limitTurns: kotlin.Boolean
+      @kotlin.jvm.JvmName("getLimitTurns")
+        get() = _builder.limitTurns
+      @kotlin.jvm.JvmName("setLimitTurns")
+        set(value) {
+        _builder.limitTurns = value
+      }
+    /**
+     * ```
+     * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+     * ```
+     *
+     * `optional bool limit_turns = 13 [json_name = "limitTurns"];`
+     */
+    public fun clearLimitTurns() {
+      _builder.clearLimitTurns()
+    }
+    /**
+     * ```
+     * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+     * ```
+     *
+     * `optional bool limit_turns = 13 [json_name = "limitTurns"];`
+     * @return Whether the limitTurns field is set.
+     */
+    public fun hasLimitTurns(): kotlin.Boolean {
+      return _builder.hasLimitTurns()
+    }
+
+    /**
+     * ```
+     * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+     * ```
+     *
+     * `optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];`
+     */
+    public var doomLoopProtection: kotlin.Boolean
+      @kotlin.jvm.JvmName("getDoomLoopProtection")
+        get() = _builder.doomLoopProtection
+      @kotlin.jvm.JvmName("setDoomLoopProtection")
+        set(value) {
+        _builder.doomLoopProtection = value
+      }
+    /**
+     * ```
+     * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+     * ```
+     *
+     * `optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];`
+     */
+    public fun clearDoomLoopProtection() {
+      _builder.clearDoomLoopProtection()
+    }
+    /**
+     * ```
+     * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+     * ```
+     *
+     * `optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];`
+     * @return Whether the doomLoopProtection field is set.
+     */
+    public fun hasDoomLoopProtection(): kotlin.Boolean {
+      return _builder.hasDoomLoopProtection()
+    }
+
+    /**
+     * ```
+     * Hard turn ceiling for unattended background/scheduled runs (default 80).
+     * ```
+     *
+     * `int32 background_max_turns = 15 [json_name = "backgroundMaxTurns"];`
+     */
+    public var backgroundMaxTurns: kotlin.Int
+      @kotlin.jvm.JvmName("getBackgroundMaxTurns")
+        get() = _builder.backgroundMaxTurns
+      @kotlin.jvm.JvmName("setBackgroundMaxTurns")
+        set(value) {
+        _builder.backgroundMaxTurns = value
+      }
+    /**
+     * ```
+     * Hard turn ceiling for unattended background/scheduled runs (default 80).
+     * ```
+     *
+     * `int32 background_max_turns = 15 [json_name = "backgroundMaxTurns"];`
+     */
+    public fun clearBackgroundMaxTurns() {
+      _builder.clearBackgroundMaxTurns()
+    }
+
+    /**
+     * ```
+     * Subagent default turn ceiling (default 30).
+     * ```
+     *
+     * `int32 subagent_max_turns = 16 [json_name = "subagentMaxTurns"];`
+     */
+    public var subagentMaxTurns: kotlin.Int
+      @kotlin.jvm.JvmName("getSubagentMaxTurns")
+        get() = _builder.subagentMaxTurns
+      @kotlin.jvm.JvmName("setSubagentMaxTurns")
+        set(value) {
+        _builder.subagentMaxTurns = value
+      }
+    /**
+     * ```
+     * Subagent default turn ceiling (default 30).
+     * ```
+     *
+     * `int32 subagent_max_turns = 16 [json_name = "subagentMaxTurns"];`
+     */
+    public fun clearSubagentMaxTurns() {
+      _builder.clearSubagentMaxTurns()
+    }
+
+    /**
+     * ```
+     * Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+     * ```
+     *
+     * `int32 subagent_timeout_seconds = 17 [json_name = "subagentTimeoutSeconds"];`
+     */
+    public var subagentTimeoutSeconds: kotlin.Int
+      @kotlin.jvm.JvmName("getSubagentTimeoutSeconds")
+        get() = _builder.subagentTimeoutSeconds
+      @kotlin.jvm.JvmName("setSubagentTimeoutSeconds")
+        set(value) {
+        _builder.subagentTimeoutSeconds = value
+      }
+    /**
+     * ```
+     * Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+     * ```
+     *
+     * `int32 subagent_timeout_seconds = 17 [json_name = "subagentTimeoutSeconds"];`
+     */
+    public fun clearSubagentTimeoutSeconds() {
+      _builder.clearSubagentTimeoutSeconds()
+    }
+
+    /**
+     * ```
+     * When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+     * When true, auto-compaction triggers strictly by context_char_limit.
+     * ```
+     *
+     * `bool custom_context_limit = 18 [json_name = "customContextLimit"];`
+     */
+    public var customContextLimit: kotlin.Boolean
+      @kotlin.jvm.JvmName("getCustomContextLimit")
+        get() = _builder.customContextLimit
+      @kotlin.jvm.JvmName("setCustomContextLimit")
+        set(value) {
+        _builder.customContextLimit = value
+      }
+    /**
+     * ```
+     * When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+     * When true, auto-compaction triggers strictly by context_char_limit.
+     * ```
+     *
+     * `bool custom_context_limit = 18 [json_name = "customContextLimit"];`
+     */
+    public fun clearCustomContextLimit() {
+      _builder.clearCustomContextLimit()
+    }
+
+    /**
+     * ```
+     * Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+     * ```
+     *
+     * `int32 context_char_limit = 19 [json_name = "contextCharLimit"];`
+     */
+    public var contextCharLimit: kotlin.Int
+      @kotlin.jvm.JvmName("getContextCharLimit")
+        get() = _builder.contextCharLimit
+      @kotlin.jvm.JvmName("setContextCharLimit")
+        set(value) {
+        _builder.contextCharLimit = value
+      }
+    /**
+     * ```
+     * Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+     * ```
+     *
+     * `int32 context_char_limit = 19 [json_name = "contextCharLimit"];`
+     */
+    public fun clearContextCharLimit() {
+      _builder.clearContextCharLimit()
+    }
+
+    /**
+     * ```
+     * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+     * ```
+     *
+     * `optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];`
+     */
+    public var contextSoftCapTokens: kotlin.Int
+      @kotlin.jvm.JvmName("getContextSoftCapTokens")
+        get() = _builder.contextSoftCapTokens
+      @kotlin.jvm.JvmName("setContextSoftCapTokens")
+        set(value) {
+        _builder.contextSoftCapTokens = value
+      }
+    /**
+     * ```
+     * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+     * ```
+     *
+     * `optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];`
+     */
+    public fun clearContextSoftCapTokens() {
+      _builder.clearContextSoftCapTokens()
+    }
+    /**
+     * ```
+     * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+     * ```
+     *
+     * `optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];`
+     * @return Whether the contextSoftCapTokens field is set.
+     */
+    public fun hasContextSoftCapTokens(): kotlin.Boolean {
+      return _builder.hasContextSoftCapTokens()
+    }
+
+    /**
+     * ```
+     * Auto-wake the agent when background tasks or team messages complete (default true).
+     * ```
+     *
+     * `optional bool auto_wake = 21 [json_name = "autoWake"];`
+     */
+    public var autoWake: kotlin.Boolean
+      @kotlin.jvm.JvmName("getAutoWake")
+        get() = _builder.autoWake
+      @kotlin.jvm.JvmName("setAutoWake")
+        set(value) {
+        _builder.autoWake = value
+      }
+    /**
+     * ```
+     * Auto-wake the agent when background tasks or team messages complete (default true).
+     * ```
+     *
+     * `optional bool auto_wake = 21 [json_name = "autoWake"];`
+     */
+    public fun clearAutoWake() {
+      _builder.clearAutoWake()
+    }
+    /**
+     * ```
+     * Auto-wake the agent when background tasks or team messages complete (default true).
+     * ```
+     *
+     * `optional bool auto_wake = 21 [json_name = "autoWake"];`
+     * @return Whether the autoWake field is set.
+     */
+    public fun hasAutoWake(): kotlin.Boolean {
+      return _builder.hasAutoWake()
+    }
+
+    /**
+     * ```
+     * Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+     * ```
+     *
+     * `bool headless_background = 22 [json_name = "headlessBackground"];`
+     */
+    public var headlessBackground: kotlin.Boolean
+      @kotlin.jvm.JvmName("getHeadlessBackground")
+        get() = _builder.headlessBackground
+      @kotlin.jvm.JvmName("setHeadlessBackground")
+        set(value) {
+        _builder.headlessBackground = value
+      }
+    /**
+     * ```
+     * Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+     * ```
+     *
+     * `bool headless_background = 22 [json_name = "headlessBackground"];`
+     */
+    public fun clearHeadlessBackground() {
+      _builder.clearHeadlessBackground()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

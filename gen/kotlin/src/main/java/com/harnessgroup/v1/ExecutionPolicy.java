@@ -371,6 +371,205 @@ private static final long serialVersionUID = 0L;
     return planMode_;
   }
 
+  public static final int LIMIT_TURNS_FIELD_NUMBER = 13;
+  private boolean limitTurns_ = false;
+  /**
+   * <pre>
+   * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+   * </pre>
+   *
+   * <code>optional bool limit_turns = 13 [json_name = "limitTurns"];</code>
+   * @return Whether the limitTurns field is set.
+   */
+  @java.lang.Override
+  public boolean hasLimitTurns() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+   * </pre>
+   *
+   * <code>optional bool limit_turns = 13 [json_name = "limitTurns"];</code>
+   * @return The limitTurns.
+   */
+  @java.lang.Override
+  public boolean getLimitTurns() {
+    return limitTurns_;
+  }
+
+  public static final int DOOM_LOOP_PROTECTION_FIELD_NUMBER = 14;
+  private boolean doomLoopProtection_ = false;
+  /**
+   * <pre>
+   * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+   * </pre>
+   *
+   * <code>optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];</code>
+   * @return Whether the doomLoopProtection field is set.
+   */
+  @java.lang.Override
+  public boolean hasDoomLoopProtection() {
+    return ((bitField0_ & 0x00000004) != 0);
+  }
+  /**
+   * <pre>
+   * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+   * </pre>
+   *
+   * <code>optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];</code>
+   * @return The doomLoopProtection.
+   */
+  @java.lang.Override
+  public boolean getDoomLoopProtection() {
+    return doomLoopProtection_;
+  }
+
+  public static final int BACKGROUND_MAX_TURNS_FIELD_NUMBER = 15;
+  private int backgroundMaxTurns_ = 0;
+  /**
+   * <pre>
+   * Hard turn ceiling for unattended background/scheduled runs (default 80).
+   * </pre>
+   *
+   * <code>int32 background_max_turns = 15 [json_name = "backgroundMaxTurns"];</code>
+   * @return The backgroundMaxTurns.
+   */
+  @java.lang.Override
+  public int getBackgroundMaxTurns() {
+    return backgroundMaxTurns_;
+  }
+
+  public static final int SUBAGENT_MAX_TURNS_FIELD_NUMBER = 16;
+  private int subagentMaxTurns_ = 0;
+  /**
+   * <pre>
+   * Subagent default turn ceiling (default 30).
+   * </pre>
+   *
+   * <code>int32 subagent_max_turns = 16 [json_name = "subagentMaxTurns"];</code>
+   * @return The subagentMaxTurns.
+   */
+  @java.lang.Override
+  public int getSubagentMaxTurns() {
+    return subagentMaxTurns_;
+  }
+
+  public static final int SUBAGENT_TIMEOUT_SECONDS_FIELD_NUMBER = 17;
+  private int subagentTimeoutSeconds_ = 0;
+  /**
+   * <pre>
+   * Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+   * </pre>
+   *
+   * <code>int32 subagent_timeout_seconds = 17 [json_name = "subagentTimeoutSeconds"];</code>
+   * @return The subagentTimeoutSeconds.
+   */
+  @java.lang.Override
+  public int getSubagentTimeoutSeconds() {
+    return subagentTimeoutSeconds_;
+  }
+
+  public static final int CUSTOM_CONTEXT_LIMIT_FIELD_NUMBER = 18;
+  private boolean customContextLimit_ = false;
+  /**
+   * <pre>
+   * When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+   * When true, auto-compaction triggers strictly by context_char_limit.
+   * </pre>
+   *
+   * <code>bool custom_context_limit = 18 [json_name = "customContextLimit"];</code>
+   * @return The customContextLimit.
+   */
+  @java.lang.Override
+  public boolean getCustomContextLimit() {
+    return customContextLimit_;
+  }
+
+  public static final int CONTEXT_CHAR_LIMIT_FIELD_NUMBER = 19;
+  private int contextCharLimit_ = 0;
+  /**
+   * <pre>
+   * Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+   * </pre>
+   *
+   * <code>int32 context_char_limit = 19 [json_name = "contextCharLimit"];</code>
+   * @return The contextCharLimit.
+   */
+  @java.lang.Override
+  public int getContextCharLimit() {
+    return contextCharLimit_;
+  }
+
+  public static final int CONTEXT_SOFT_CAP_TOKENS_FIELD_NUMBER = 20;
+  private int contextSoftCapTokens_ = 0;
+  /**
+   * <pre>
+   * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+   * </pre>
+   *
+   * <code>optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];</code>
+   * @return Whether the contextSoftCapTokens field is set.
+   */
+  @java.lang.Override
+  public boolean hasContextSoftCapTokens() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <pre>
+   * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+   * </pre>
+   *
+   * <code>optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];</code>
+   * @return The contextSoftCapTokens.
+   */
+  @java.lang.Override
+  public int getContextSoftCapTokens() {
+    return contextSoftCapTokens_;
+  }
+
+  public static final int AUTO_WAKE_FIELD_NUMBER = 21;
+  private boolean autoWake_ = false;
+  /**
+   * <pre>
+   * Auto-wake the agent when background tasks or team messages complete (default true).
+   * </pre>
+   *
+   * <code>optional bool auto_wake = 21 [json_name = "autoWake"];</code>
+   * @return Whether the autoWake field is set.
+   */
+  @java.lang.Override
+  public boolean hasAutoWake() {
+    return ((bitField0_ & 0x00000010) != 0);
+  }
+  /**
+   * <pre>
+   * Auto-wake the agent when background tasks or team messages complete (default true).
+   * </pre>
+   *
+   * <code>optional bool auto_wake = 21 [json_name = "autoWake"];</code>
+   * @return The autoWake.
+   */
+  @java.lang.Override
+  public boolean getAutoWake() {
+    return autoWake_;
+  }
+
+  public static final int HEADLESS_BACKGROUND_FIELD_NUMBER = 22;
+  private boolean headlessBackground_ = false;
+  /**
+   * <pre>
+   * Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+   * </pre>
+   *
+   * <code>bool headless_background = 22 [json_name = "headlessBackground"];</code>
+   * @return The headlessBackground.
+   */
+  @java.lang.Override
+  public boolean getHeadlessBackground() {
+    return headlessBackground_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -418,6 +617,36 @@ private static final long serialVersionUID = 0L;
     }
     if (planMode_ != false) {
       output.writeBool(12, planMode_);
+    }
+    if (((bitField0_ & 0x00000002) != 0)) {
+      output.writeBool(13, limitTurns_);
+    }
+    if (((bitField0_ & 0x00000004) != 0)) {
+      output.writeBool(14, doomLoopProtection_);
+    }
+    if (backgroundMaxTurns_ != 0) {
+      output.writeInt32(15, backgroundMaxTurns_);
+    }
+    if (subagentMaxTurns_ != 0) {
+      output.writeInt32(16, subagentMaxTurns_);
+    }
+    if (subagentTimeoutSeconds_ != 0) {
+      output.writeInt32(17, subagentTimeoutSeconds_);
+    }
+    if (customContextLimit_ != false) {
+      output.writeBool(18, customContextLimit_);
+    }
+    if (contextCharLimit_ != 0) {
+      output.writeInt32(19, contextCharLimit_);
+    }
+    if (((bitField0_ & 0x00000008) != 0)) {
+      output.writeInt32(20, contextSoftCapTokens_);
+    }
+    if (((bitField0_ & 0x00000010) != 0)) {
+      output.writeBool(21, autoWake_);
+    }
+    if (headlessBackground_ != false) {
+      output.writeBool(22, headlessBackground_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -482,6 +711,46 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(12, planMode_);
     }
+    if (((bitField0_ & 0x00000002) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(13, limitTurns_);
+    }
+    if (((bitField0_ & 0x00000004) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(14, doomLoopProtection_);
+    }
+    if (backgroundMaxTurns_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(15, backgroundMaxTurns_);
+    }
+    if (subagentMaxTurns_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(16, subagentMaxTurns_);
+    }
+    if (subagentTimeoutSeconds_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(17, subagentTimeoutSeconds_);
+    }
+    if (customContextLimit_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(18, customContextLimit_);
+    }
+    if (contextCharLimit_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(19, contextCharLimit_);
+    }
+    if (((bitField0_ & 0x00000008) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(20, contextSoftCapTokens_);
+    }
+    if (((bitField0_ & 0x00000010) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(21, autoWake_);
+    }
+    if (headlessBackground_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(22, headlessBackground_);
+    }
     return size;
   }
   @java.lang.Override
@@ -532,6 +801,38 @@ private static final long serialVersionUID = 0L;
         .equals(other.getCustomSystemPrompt())) return false;
     if (getPlanMode()
         != other.getPlanMode()) return false;
+    if (hasLimitTurns() != other.hasLimitTurns()) return false;
+    if (hasLimitTurns()) {
+      if (getLimitTurns()
+          != other.getLimitTurns()) return false;
+    }
+    if (hasDoomLoopProtection() != other.hasDoomLoopProtection()) return false;
+    if (hasDoomLoopProtection()) {
+      if (getDoomLoopProtection()
+          != other.getDoomLoopProtection()) return false;
+    }
+    if (getBackgroundMaxTurns()
+        != other.getBackgroundMaxTurns()) return false;
+    if (getSubagentMaxTurns()
+        != other.getSubagentMaxTurns()) return false;
+    if (getSubagentTimeoutSeconds()
+        != other.getSubagentTimeoutSeconds()) return false;
+    if (getCustomContextLimit()
+        != other.getCustomContextLimit()) return false;
+    if (getContextCharLimit()
+        != other.getContextCharLimit()) return false;
+    if (hasContextSoftCapTokens() != other.hasContextSoftCapTokens()) return false;
+    if (hasContextSoftCapTokens()) {
+      if (getContextSoftCapTokens()
+          != other.getContextSoftCapTokens()) return false;
+    }
+    if (hasAutoWake() != other.hasAutoWake()) return false;
+    if (hasAutoWake()) {
+      if (getAutoWake()
+          != other.getAutoWake()) return false;
+    }
+    if (getHeadlessBackground()
+        != other.getHeadlessBackground()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -578,6 +879,39 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + PLAN_MODE_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getPlanMode());
+    if (hasLimitTurns()) {
+      hash = (37 * hash) + LIMIT_TURNS_FIELD_NUMBER;
+      hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+          getLimitTurns());
+    }
+    if (hasDoomLoopProtection()) {
+      hash = (37 * hash) + DOOM_LOOP_PROTECTION_FIELD_NUMBER;
+      hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+          getDoomLoopProtection());
+    }
+    hash = (37 * hash) + BACKGROUND_MAX_TURNS_FIELD_NUMBER;
+    hash = (53 * hash) + getBackgroundMaxTurns();
+    hash = (37 * hash) + SUBAGENT_MAX_TURNS_FIELD_NUMBER;
+    hash = (53 * hash) + getSubagentMaxTurns();
+    hash = (37 * hash) + SUBAGENT_TIMEOUT_SECONDS_FIELD_NUMBER;
+    hash = (53 * hash) + getSubagentTimeoutSeconds();
+    hash = (37 * hash) + CUSTOM_CONTEXT_LIMIT_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getCustomContextLimit());
+    hash = (37 * hash) + CONTEXT_CHAR_LIMIT_FIELD_NUMBER;
+    hash = (53 * hash) + getContextCharLimit();
+    if (hasContextSoftCapTokens()) {
+      hash = (37 * hash) + CONTEXT_SOFT_CAP_TOKENS_FIELD_NUMBER;
+      hash = (53 * hash) + getContextSoftCapTokens();
+    }
+    if (hasAutoWake()) {
+      hash = (37 * hash) + AUTO_WAKE_FIELD_NUMBER;
+      hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+          getAutoWake());
+    }
+    hash = (37 * hash) + HEADLESS_BACKGROUND_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getHeadlessBackground());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -737,9 +1071,19 @@ private static final long serialVersionUID = 0L;
         hooks_ = null;
         hooksBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000200);;
+      bitField0_ = (bitField0_ & ~0x00002000);;
       customSystemPrompt_ = "";
       planMode_ = false;
+      limitTurns_ = false;
+      doomLoopProtection_ = false;
+      backgroundMaxTurns_ = 0;
+      subagentMaxTurns_ = 0;
+      subagentTimeoutSeconds_ = 0;
+      customContextLimit_ = false;
+      contextCharLimit_ = 0;
+      contextSoftCapTokens_ = 0;
+      autoWake_ = false;
+      headlessBackground_ = false;
       return this;
     }
 
@@ -781,38 +1125,54 @@ private static final long serialVersionUID = 0L;
         to_bitField0_ |= 0x00000001;
       }
       if (((from_bitField0_ & 0x00000002) != 0)) {
+        result.limitTurns_ = limitTurns_;
+        to_bitField0_ |= 0x00000002;
+      }
+      if (((from_bitField0_ & 0x00000004) != 0)) {
+        result.doomLoopProtection_ = doomLoopProtection_;
+        to_bitField0_ |= 0x00000004;
+      }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
+        result.contextSoftCapTokens_ = contextSoftCapTokens_;
+        to_bitField0_ |= 0x00000008;
+      }
+      if (((from_bitField0_ & 0x00000010) != 0)) {
+        result.autoWake_ = autoWake_;
+        to_bitField0_ |= 0x00000010;
+      }
+      if (((from_bitField0_ & 0x00000020) != 0)) {
         result.permissionMode_ = permissionMode_;
         ;
       }
-      if (((from_bitField0_ & 0x00000004) != 0)) {
+      if (((from_bitField0_ & 0x00000040) != 0)) {
         allowedCommandPrefixes_.makeImmutable();
         result.allowedCommandPrefixes_ = allowedCommandPrefixes_;
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000080) != 0)) {
         deniedCommandPrefixes_.makeImmutable();
         result.deniedCommandPrefixes_ = deniedCommandPrefixes_;
       }
-      if (((from_bitField0_ & 0x00000010) != 0)) {
+      if (((from_bitField0_ & 0x00000100) != 0)) {
         result.maxRounds_ = maxRounds_;
         
       }
-      if (((from_bitField0_ & 0x00000020) != 0)) {
+      if (((from_bitField0_ & 0x00000200) != 0)) {
         result.interruptTimeoutSec_ = interruptTimeoutSec_;
         
       }
-      if (((from_bitField0_ & 0x00000040) != 0)) {
+      if (((from_bitField0_ & 0x00000400) != 0)) {
         result.maxArtifactBytes_ = maxArtifactBytes_;
         
       }
-      if (((from_bitField0_ & 0x00000080) != 0)) {
+      if (((from_bitField0_ & 0x00000800) != 0)) {
         result.goalCondition_ = goalCondition_;
         ;
       }
-      if (((from_bitField0_ & 0x00000100) != 0)) {
+      if (((from_bitField0_ & 0x00001000) != 0)) {
         result.checkpointsEnabled_ = checkpointsEnabled_;
         
       }
-      if (((from_bitField0_ & 0x00000200) != 0)) {
+      if (((from_bitField0_ & 0x00002000) != 0)) {
       if (hooksBuilder_ == null) {
         hooks_.makeImmutable();
         result.hooks_ = hooks_;
@@ -820,12 +1180,36 @@ private static final long serialVersionUID = 0L;
         result.hooks_ = hooksBuilder_.buildProtobufList();
       }
       }
-      if (((from_bitField0_ & 0x00000400) != 0)) {
+      if (((from_bitField0_ & 0x00004000) != 0)) {
         result.customSystemPrompt_ = customSystemPrompt_;
         ;
       }
-      if (((from_bitField0_ & 0x00000800) != 0)) {
+      if (((from_bitField0_ & 0x00008000) != 0)) {
         result.planMode_ = planMode_;
+        
+      }
+      if (((from_bitField0_ & 0x00010000) != 0)) {
+        result.backgroundMaxTurns_ = backgroundMaxTurns_;
+        
+      }
+      if (((from_bitField0_ & 0x00020000) != 0)) {
+        result.subagentMaxTurns_ = subagentMaxTurns_;
+        
+      }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
+        result.subagentTimeoutSeconds_ = subagentTimeoutSeconds_;
+        
+      }
+      if (((from_bitField0_ & 0x00080000) != 0)) {
+        result.customContextLimit_ = customContextLimit_;
+        
+      }
+      if (((from_bitField0_ & 0x00100000) != 0)) {
+        result.contextCharLimit_ = contextCharLimit_;
+        
+      }
+      if (((from_bitField0_ & 0x00200000) != 0)) {
+        result.headlessBackground_ = headlessBackground_;
         
       }
       result.bitField0_ |= to_bitField0_;
@@ -852,7 +1236,7 @@ private static final long serialVersionUID = 0L;
       if (!other.allowedCommandPrefixes_.isEmpty()) {
         if (allowedCommandPrefixes_.isEmpty()) {
           allowedCommandPrefixes_ = other.allowedCommandPrefixes_;
-          bitField0_ |= 0x00000004;
+          bitField0_ |= 0x00000040;
         } else {
           ensureAllowedCommandPrefixesIsMutable();
           allowedCommandPrefixes_.addAll(other.allowedCommandPrefixes_);
@@ -862,7 +1246,7 @@ private static final long serialVersionUID = 0L;
       if (!other.deniedCommandPrefixes_.isEmpty()) {
         if (deniedCommandPrefixes_.isEmpty()) {
           deniedCommandPrefixes_ = other.deniedCommandPrefixes_;
-          bitField0_ |= 0x00000008;
+          bitField0_ |= 0x00000080;
         } else {
           ensureDeniedCommandPrefixesIsMutable();
           deniedCommandPrefixes_.addAll(other.deniedCommandPrefixes_);
@@ -880,7 +1264,7 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getGoalCondition().isEmpty()) {
         goalCondition_ = other.goalCondition_;
-        bitField0_ |= 0x00000080;
+        bitField0_ |= 0x00000800;
         onChanged();
       }
       if (other.getCheckpointsEnabled() != false) {
@@ -890,7 +1274,7 @@ private static final long serialVersionUID = 0L;
         if (!other.hooks_.isEmpty()) {
           if (hooks_.isEmpty()) {
             hooks_ = other.hooks_;
-            bitField0_ |= 0x00000200;
+            bitField0_ |= 0x00002000;
           } else {
             ensureHooksIsMutable();
             hooks_.addAll(other.hooks_);
@@ -903,24 +1287,54 @@ private static final long serialVersionUID = 0L;
             hooksBuilder_.dispose();
             hooksBuilder_ = null;
             hooks_ = other.hooks_;
-            bitField0_ |= 0x00000200;
+            bitField0_ |= 0x00002000;
             hooksBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetHooksFieldBuilder() : null;
           } else {
             hooksBuilder_.addAllMessages(other.hooks_);
-            bitField0_ |= 0x00000200;
+            bitField0_ |= 0x00002000;
           }
           onChanged();
         }
       }
       if (!other.getCustomSystemPrompt().isEmpty()) {
         customSystemPrompt_ = other.customSystemPrompt_;
-        bitField0_ |= 0x00000400;
+        bitField0_ |= 0x00004000;
         onChanged();
       }
       if (other.getPlanMode() != false) {
         setPlanMode(other.getPlanMode());
+      }
+      if (other.hasLimitTurns()) {
+        setLimitTurns(other.getLimitTurns());
+      }
+      if (other.hasDoomLoopProtection()) {
+        setDoomLoopProtection(other.getDoomLoopProtection());
+      }
+      if (other.getBackgroundMaxTurns() != 0) {
+        setBackgroundMaxTurns(other.getBackgroundMaxTurns());
+      }
+      if (other.getSubagentMaxTurns() != 0) {
+        setSubagentMaxTurns(other.getSubagentMaxTurns());
+      }
+      if (other.getSubagentTimeoutSeconds() != 0) {
+        setSubagentTimeoutSeconds(other.getSubagentTimeoutSeconds());
+      }
+      if (other.getCustomContextLimit() != false) {
+        setCustomContextLimit(other.getCustomContextLimit());
+      }
+      if (other.getContextCharLimit() != 0) {
+        setContextCharLimit(other.getContextCharLimit());
+      }
+      if (other.hasContextSoftCapTokens()) {
+        setContextSoftCapTokens(other.getContextSoftCapTokens());
+      }
+      if (other.hasAutoWake()) {
+        setAutoWake(other.getAutoWake());
+      }
+      if (other.getHeadlessBackground() != false) {
+        setHeadlessBackground(other.getHeadlessBackground());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -948,7 +1362,7 @@ private static final long serialVersionUID = 0L;
               break;
             case 8: {
               permissionMode_ = input.readEnum();
-              bitField0_ |= 0x00000002;
+              bitField0_ |= 0x00000020;
               break;
             } // case 8
             case 18: {
@@ -967,27 +1381,27 @@ private static final long serialVersionUID = 0L;
             } // case 34
             case 40: {
               maxRounds_ = input.readInt32();
-              bitField0_ |= 0x00000010;
+              bitField0_ |= 0x00000100;
               break;
             } // case 40
             case 48: {
               interruptTimeoutSec_ = input.readInt32();
-              bitField0_ |= 0x00000020;
+              bitField0_ |= 0x00000200;
               break;
             } // case 48
             case 56: {
               maxArtifactBytes_ = input.readInt64();
-              bitField0_ |= 0x00000040;
+              bitField0_ |= 0x00000400;
               break;
             } // case 56
             case 66: {
               goalCondition_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000080;
+              bitField0_ |= 0x00000800;
               break;
             } // case 66
             case 72: {
               checkpointsEnabled_ = input.readBool();
-              bitField0_ |= 0x00000100;
+              bitField0_ |= 0x00001000;
               break;
             } // case 72
             case 82: {
@@ -999,21 +1413,71 @@ private static final long serialVersionUID = 0L;
                 hooks_.add(m);
               } else {
                 hooksBuilder_.addMessage(m);
-                bitField0_ |= 0x00000200;
+                bitField0_ |= 0x00002000;
                 onChanged();
               }
               break;
             } // case 82
             case 90: {
               customSystemPrompt_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000400;
+              bitField0_ |= 0x00004000;
               break;
             } // case 90
             case 96: {
               planMode_ = input.readBool();
-              bitField0_ |= 0x00000800;
+              bitField0_ |= 0x00008000;
               break;
             } // case 96
+            case 104: {
+              limitTurns_ = input.readBool();
+              bitField0_ |= 0x00000002;
+              break;
+            } // case 104
+            case 112: {
+              doomLoopProtection_ = input.readBool();
+              bitField0_ |= 0x00000004;
+              break;
+            } // case 112
+            case 120: {
+              backgroundMaxTurns_ = input.readInt32();
+              bitField0_ |= 0x00010000;
+              break;
+            } // case 120
+            case 128: {
+              subagentMaxTurns_ = input.readInt32();
+              bitField0_ |= 0x00020000;
+              break;
+            } // case 128
+            case 136: {
+              subagentTimeoutSeconds_ = input.readInt32();
+              bitField0_ |= 0x00040000;
+              break;
+            } // case 136
+            case 144: {
+              customContextLimit_ = input.readBool();
+              bitField0_ |= 0x00080000;
+              break;
+            } // case 144
+            case 152: {
+              contextCharLimit_ = input.readInt32();
+              bitField0_ |= 0x00100000;
+              break;
+            } // case 152
+            case 160: {
+              contextSoftCapTokens_ = input.readInt32();
+              bitField0_ |= 0x00000008;
+              break;
+            } // case 160
+            case 168: {
+              autoWake_ = input.readBool();
+              bitField0_ |= 0x00000010;
+              break;
+            } // case 168
+            case 176: {
+              headlessBackground_ = input.readBool();
+              bitField0_ |= 0x00200000;
+              break;
+            } // case 176
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1046,7 +1510,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder setPermissionModeValue(int value) {
       permissionMode_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000020;
       onChanged();
       return this;
     }
@@ -1067,7 +1531,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder setPermissionMode(com.harnessgroup.v1.PermissionMode value) {
       java.util.Objects.requireNonNull(value);
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000020;
       permissionMode_ = value.getNumber();
       onChanged();
       return this;
@@ -1077,7 +1541,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearPermissionMode() {
-      bitField0_ = (bitField0_ & ~0x00000002);
+      bitField0_ = (bitField0_ & ~0x00000020);
       permissionMode_ = 0;
       onChanged();
       return this;
@@ -1217,7 +1681,7 @@ private static final long serialVersionUID = 0L;
       if (!allowedCommandPrefixes_.isModifiable()) {
         allowedCommandPrefixes_ = new com.google.protobuf.LazyStringArrayList(allowedCommandPrefixes_);
       }
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000040;
     }
     /**
      * <code>repeated string allowed_command_prefixes = 3 [json_name = "allowedCommandPrefixes"];</code>
@@ -1263,7 +1727,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.set(index, value);
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1277,7 +1741,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1291,7 +1755,7 @@ private static final long serialVersionUID = 0L;
       ensureAllowedCommandPrefixesIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, allowedCommandPrefixes_);
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1302,7 +1766,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearAllowedCommandPrefixes() {
       allowedCommandPrefixes_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000004);;
+      bitField0_ = (bitField0_ & ~0x00000040);;
       onChanged();
       return this;
     }
@@ -1317,7 +1781,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1328,7 +1792,7 @@ private static final long serialVersionUID = 0L;
       if (!deniedCommandPrefixes_.isModifiable()) {
         deniedCommandPrefixes_ = new com.google.protobuf.LazyStringArrayList(deniedCommandPrefixes_);
       }
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000080;
     }
     /**
      * <code>repeated string denied_command_prefixes = 4 [json_name = "deniedCommandPrefixes"];</code>
@@ -1374,7 +1838,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.set(index, value);
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1388,7 +1852,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1402,7 +1866,7 @@ private static final long serialVersionUID = 0L;
       ensureDeniedCommandPrefixesIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, deniedCommandPrefixes_);
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1413,7 +1877,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearDeniedCommandPrefixes() {
       deniedCommandPrefixes_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000008);;
+      bitField0_ = (bitField0_ & ~0x00000080);;
       onChanged();
       return this;
     }
@@ -1428,7 +1892,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1450,7 +1914,7 @@ private static final long serialVersionUID = 0L;
     public Builder setMaxRounds(int value) {
 
       maxRounds_ = value;
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1459,7 +1923,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearMaxRounds() {
-      bitField0_ = (bitField0_ & ~0x00000010);
+      bitField0_ = (bitField0_ & ~0x00000100);
       maxRounds_ = 0;
       onChanged();
       return this;
@@ -1482,7 +1946,7 @@ private static final long serialVersionUID = 0L;
     public Builder setInterruptTimeoutSec(int value) {
 
       interruptTimeoutSec_ = value;
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1491,7 +1955,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearInterruptTimeoutSec() {
-      bitField0_ = (bitField0_ & ~0x00000020);
+      bitField0_ = (bitField0_ & ~0x00000200);
       interruptTimeoutSec_ = 0;
       onChanged();
       return this;
@@ -1514,7 +1978,7 @@ private static final long serialVersionUID = 0L;
     public Builder setMaxArtifactBytes(long value) {
 
       maxArtifactBytes_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -1523,7 +1987,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearMaxArtifactBytes() {
-      bitField0_ = (bitField0_ & ~0x00000040);
+      bitField0_ = (bitField0_ & ~0x00000400);
       maxArtifactBytes_ = 0L;
       onChanged();
       return this;
@@ -1572,7 +2036,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       goalCondition_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -1582,7 +2046,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearGoalCondition() {
       goalCondition_ = getDefaultInstance().getGoalCondition();
-      bitField0_ = (bitField0_ & ~0x00000080);
+      bitField0_ = (bitField0_ & ~0x00000800);
       onChanged();
       return this;
     }
@@ -1596,7 +2060,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       goalCondition_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -1618,7 +2082,7 @@ private static final long serialVersionUID = 0L;
     public Builder setCheckpointsEnabled(boolean value) {
 
       checkpointsEnabled_ = value;
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -1627,7 +2091,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearCheckpointsEnabled() {
-      bitField0_ = (bitField0_ & ~0x00000100);
+      bitField0_ = (bitField0_ & ~0x00001000);
       checkpointsEnabled_ = false;
       onChanged();
       return this;
@@ -1639,7 +2103,7 @@ private static final long serialVersionUID = 0L;
       if (!hooks_.isModifiable()) {
         hooks_ = makeMutableCopy(hooks_);
       }
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00002000;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.ShellHookSpec, com.harnessgroup.v1.ShellHookSpec.Builder, com.harnessgroup.v1.ShellHookSpecOrBuilder> hooksBuilder_;
@@ -1687,7 +2151,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00000200;
+        bitField0_ |= 0x00002000;
         onChanged();
       }
       return this;
@@ -1711,7 +2175,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.addMessage(value);
-        bitField0_ |= 0x00000200;
+        bitField0_ |= 0x00002000;
         onChanged();
       }
       return this;
@@ -1728,7 +2192,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00000200;
+        bitField0_ |= 0x00002000;
         onChanged();
       }
       return this;
@@ -1761,7 +2225,7 @@ private static final long serialVersionUID = 0L;
         hooksBuilder_.addAllMessages(values);
       }
       if (getHooksCount() > 0) {
-        bitField0_ |= 0x00000200;;
+        bitField0_ |= 0x00002000;;
       }
       onChanged();
       return this;
@@ -1775,7 +2239,7 @@ private static final long serialVersionUID = 0L;
       } else {
         hooksBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000200);
+      bitField0_ = (bitField0_ & ~0x00002000);
       onChanged();
       return this;
     }
@@ -1790,7 +2254,7 @@ private static final long serialVersionUID = 0L;
         hooksBuilder_.remove(index);
       }
       if (getHooksCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00000200);;
+        bitField0_ = (bitField0_ & ~0x00002000);;
       }
       onChanged();
       return this;
@@ -1828,7 +2292,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.ShellHookSpec hooks = 10 [json_name = "hooks"];</code>
      */
     public com.harnessgroup.v1.ShellHookSpec.Builder addHooksBuilder() {
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00002000;
       onChanged();
       return internalGetHooksFieldBuilder().addBuilder(
           com.harnessgroup.v1.ShellHookSpec.getDefaultInstance());
@@ -1838,7 +2302,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.ShellHookSpec.Builder addHooksBuilder(
         int index) {
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00002000;
       onChanged();
       return internalGetHooksFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.ShellHookSpec.getDefaultInstance());
@@ -1862,7 +2326,7 @@ private static final long serialVersionUID = 0L;
                 isClean());
         hooks_ = null;
       }
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00002000;
       onChanged();
       return hooksBuilder_;
     }
@@ -1910,7 +2374,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       customSystemPrompt_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }
@@ -1920,7 +2384,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearCustomSystemPrompt() {
       customSystemPrompt_ = getDefaultInstance().getCustomSystemPrompt();
-      bitField0_ = (bitField0_ & ~0x00000400);
+      bitField0_ = (bitField0_ & ~0x00004000);
       onChanged();
       return this;
     }
@@ -1934,7 +2398,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       customSystemPrompt_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }
@@ -1964,7 +2428,7 @@ private static final long serialVersionUID = 0L;
     public Builder setPlanMode(boolean value) {
 
       planMode_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00008000;
       onChanged();
       return this;
     }
@@ -1977,8 +2441,499 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearPlanMode() {
-      bitField0_ = (bitField0_ & ~0x00000800);
+      bitField0_ = (bitField0_ & ~0x00008000);
       planMode_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean limitTurns_ ;
+    /**
+     * <pre>
+     * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+     * </pre>
+     *
+     * <code>optional bool limit_turns = 13 [json_name = "limitTurns"];</code>
+     * @return Whether the limitTurns field is set.
+     */
+    @java.lang.Override
+    public boolean hasLimitTurns() {
+      return ((bitField0_ & 0x00000002) != 0);
+    }
+    /**
+     * <pre>
+     * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+     * </pre>
+     *
+     * <code>optional bool limit_turns = 13 [json_name = "limitTurns"];</code>
+     * @return The limitTurns.
+     */
+    @java.lang.Override
+    public boolean getLimitTurns() {
+      return limitTurns_;
+    }
+    /**
+     * <pre>
+     * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+     * </pre>
+     *
+     * <code>optional bool limit_turns = 13 [json_name = "limitTurns"];</code>
+     * @param value The limitTurns to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLimitTurns(boolean value) {
+
+      limitTurns_ = value;
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Interactive turn limit toggle. When explicitly false (or unset with max_rounds == 0), interactive runs have no fixed turn cap.
+     * </pre>
+     *
+     * <code>optional bool limit_turns = 13 [json_name = "limitTurns"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLimitTurns() {
+      bitField0_ = (bitField0_ & ~0x00000002);
+      limitTurns_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean doomLoopProtection_ ;
+    /**
+     * <pre>
+     * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+     * </pre>
+     *
+     * <code>optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];</code>
+     * @return Whether the doomLoopProtection field is set.
+     */
+    @java.lang.Override
+    public boolean hasDoomLoopProtection() {
+      return ((bitField0_ & 0x00000004) != 0);
+    }
+    /**
+     * <pre>
+     * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+     * </pre>
+     *
+     * <code>optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];</code>
+     * @return The doomLoopProtection.
+     */
+    @java.lang.Override
+    public boolean getDoomLoopProtection() {
+      return doomLoopProtection_;
+    }
+    /**
+     * <pre>
+     * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+     * </pre>
+     *
+     * <code>optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];</code>
+     * @param value The doomLoopProtection to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDoomLoopProtection(boolean value) {
+
+      doomLoopProtection_ = value;
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Doom-loop protection: pause or ask the user on repeated identical tool calls or prolonged read-only loops (default true).
+     * </pre>
+     *
+     * <code>optional bool doom_loop_protection = 14 [json_name = "doomLoopProtection"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDoomLoopProtection() {
+      bitField0_ = (bitField0_ & ~0x00000004);
+      doomLoopProtection_ = false;
+      onChanged();
+      return this;
+    }
+
+    private int backgroundMaxTurns_ ;
+    /**
+     * <pre>
+     * Hard turn ceiling for unattended background/scheduled runs (default 80).
+     * </pre>
+     *
+     * <code>int32 background_max_turns = 15 [json_name = "backgroundMaxTurns"];</code>
+     * @return The backgroundMaxTurns.
+     */
+    @java.lang.Override
+    public int getBackgroundMaxTurns() {
+      return backgroundMaxTurns_;
+    }
+    /**
+     * <pre>
+     * Hard turn ceiling for unattended background/scheduled runs (default 80).
+     * </pre>
+     *
+     * <code>int32 background_max_turns = 15 [json_name = "backgroundMaxTurns"];</code>
+     * @param value The backgroundMaxTurns to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBackgroundMaxTurns(int value) {
+
+      backgroundMaxTurns_ = value;
+      bitField0_ |= 0x00010000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Hard turn ceiling for unattended background/scheduled runs (default 80).
+     * </pre>
+     *
+     * <code>int32 background_max_turns = 15 [json_name = "backgroundMaxTurns"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBackgroundMaxTurns() {
+      bitField0_ = (bitField0_ & ~0x00010000);
+      backgroundMaxTurns_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private int subagentMaxTurns_ ;
+    /**
+     * <pre>
+     * Subagent default turn ceiling (default 30).
+     * </pre>
+     *
+     * <code>int32 subagent_max_turns = 16 [json_name = "subagentMaxTurns"];</code>
+     * @return The subagentMaxTurns.
+     */
+    @java.lang.Override
+    public int getSubagentMaxTurns() {
+      return subagentMaxTurns_;
+    }
+    /**
+     * <pre>
+     * Subagent default turn ceiling (default 30).
+     * </pre>
+     *
+     * <code>int32 subagent_max_turns = 16 [json_name = "subagentMaxTurns"];</code>
+     * @param value The subagentMaxTurns to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSubagentMaxTurns(int value) {
+
+      subagentMaxTurns_ = value;
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Subagent default turn ceiling (default 30).
+     * </pre>
+     *
+     * <code>int32 subagent_max_turns = 16 [json_name = "subagentMaxTurns"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSubagentMaxTurns() {
+      bitField0_ = (bitField0_ & ~0x00020000);
+      subagentMaxTurns_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private int subagentTimeoutSeconds_ ;
+    /**
+     * <pre>
+     * Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+     * </pre>
+     *
+     * <code>int32 subagent_timeout_seconds = 17 [json_name = "subagentTimeoutSeconds"];</code>
+     * @return The subagentTimeoutSeconds.
+     */
+    @java.lang.Override
+    public int getSubagentTimeoutSeconds() {
+      return subagentTimeoutSeconds_;
+    }
+    /**
+     * <pre>
+     * Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+     * </pre>
+     *
+     * <code>int32 subagent_timeout_seconds = 17 [json_name = "subagentTimeoutSeconds"];</code>
+     * @param value The subagentTimeoutSeconds to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSubagentTimeoutSeconds(int value) {
+
+      subagentTimeoutSeconds_ = value;
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Subagent wall-clock timeout in seconds (default 900 = 15 minutes).
+     * </pre>
+     *
+     * <code>int32 subagent_timeout_seconds = 17 [json_name = "subagentTimeoutSeconds"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSubagentTimeoutSeconds() {
+      bitField0_ = (bitField0_ & ~0x00040000);
+      subagentTimeoutSeconds_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean customContextLimit_ ;
+    /**
+     * <pre>
+     * When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+     * When true, auto-compaction triggers strictly by context_char_limit.
+     * </pre>
+     *
+     * <code>bool custom_context_limit = 18 [json_name = "customContextLimit"];</code>
+     * @return The customContextLimit.
+     */
+    @java.lang.Override
+    public boolean getCustomContextLimit() {
+      return customContextLimit_;
+    }
+    /**
+     * <pre>
+     * When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+     * When true, auto-compaction triggers strictly by context_char_limit.
+     * </pre>
+     *
+     * <code>bool custom_context_limit = 18 [json_name = "customContextLimit"];</code>
+     * @param value The customContextLimit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCustomContextLimit(boolean value) {
+
+      customContextLimit_ = value;
+      bitField0_ |= 0x00080000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When false (default), auto-compaction scales to min(model_window * 80%, context_soft_cap_tokens) using real API input tokens.
+     * When true, auto-compaction triggers strictly by context_char_limit.
+     * </pre>
+     *
+     * <code>bool custom_context_limit = 18 [json_name = "customContextLimit"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCustomContextLimit() {
+      bitField0_ = (bitField0_ & ~0x00080000);
+      customContextLimit_ = false;
+      onChanged();
+      return this;
+    }
+
+    private int contextCharLimit_ ;
+    /**
+     * <pre>
+     * Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+     * </pre>
+     *
+     * <code>int32 context_char_limit = 19 [json_name = "contextCharLimit"];</code>
+     * @return The contextCharLimit.
+     */
+    @java.lang.Override
+    public int getContextCharLimit() {
+      return contextCharLimit_;
+    }
+    /**
+     * <pre>
+     * Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+     * </pre>
+     *
+     * <code>int32 context_char_limit = 19 [json_name = "contextCharLimit"];</code>
+     * @param value The contextCharLimit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setContextCharLimit(int value) {
+
+      contextCharLimit_ = value;
+      bitField0_ |= 0x00100000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Custom context compaction character threshold used when custom_context_limit is true (default 100000).
+     * </pre>
+     *
+     * <code>int32 context_char_limit = 19 [json_name = "contextCharLimit"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearContextCharLimit() {
+      bitField0_ = (bitField0_ & ~0x00100000);
+      contextCharLimit_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private int contextSoftCapTokens_ ;
+    /**
+     * <pre>
+     * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+     * </pre>
+     *
+     * <code>optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];</code>
+     * @return Whether the contextSoftCapTokens field is set.
+     */
+    @java.lang.Override
+    public boolean hasContextSoftCapTokens() {
+      return ((bitField0_ & 0x00000008) != 0);
+    }
+    /**
+     * <pre>
+     * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+     * </pre>
+     *
+     * <code>optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];</code>
+     * @return The contextSoftCapTokens.
+     */
+    @java.lang.Override
+    public int getContextSoftCapTokens() {
+      return contextSoftCapTokens_;
+    }
+    /**
+     * <pre>
+     * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+     * </pre>
+     *
+     * <code>optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];</code>
+     * @param value The contextSoftCapTokens to set.
+     * @return This builder for chaining.
+     */
+    public Builder setContextSoftCapTokens(int value) {
+
+      contextSoftCapTokens_ = value;
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Soft token cap for auto-compaction (default 80000; 0 disables the soft cap).
+     * </pre>
+     *
+     * <code>optional int32 context_soft_cap_tokens = 20 [json_name = "contextSoftCapTokens"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearContextSoftCapTokens() {
+      bitField0_ = (bitField0_ & ~0x00000008);
+      contextSoftCapTokens_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean autoWake_ ;
+    /**
+     * <pre>
+     * Auto-wake the agent when background tasks or team messages complete (default true).
+     * </pre>
+     *
+     * <code>optional bool auto_wake = 21 [json_name = "autoWake"];</code>
+     * @return Whether the autoWake field is set.
+     */
+    @java.lang.Override
+    public boolean hasAutoWake() {
+      return ((bitField0_ & 0x00000010) != 0);
+    }
+    /**
+     * <pre>
+     * Auto-wake the agent when background tasks or team messages complete (default true).
+     * </pre>
+     *
+     * <code>optional bool auto_wake = 21 [json_name = "autoWake"];</code>
+     * @return The autoWake.
+     */
+    @java.lang.Override
+    public boolean getAutoWake() {
+      return autoWake_;
+    }
+    /**
+     * <pre>
+     * Auto-wake the agent when background tasks or team messages complete (default true).
+     * </pre>
+     *
+     * <code>optional bool auto_wake = 21 [json_name = "autoWake"];</code>
+     * @param value The autoWake to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAutoWake(boolean value) {
+
+      autoWake_ = value;
+      bitField0_ |= 0x00000010;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Auto-wake the agent when background tasks or team messages complete (default true).
+     * </pre>
+     *
+     * <code>optional bool auto_wake = 21 [json_name = "autoWake"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAutoWake() {
+      bitField0_ = (bitField0_ & ~0x00000010);
+      autoWake_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean headlessBackground_ ;
+    /**
+     * <pre>
+     * Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+     * </pre>
+     *
+     * <code>bool headless_background = 22 [json_name = "headlessBackground"];</code>
+     * @return The headlessBackground.
+     */
+    @java.lang.Override
+    public boolean getHeadlessBackground() {
+      return headlessBackground_;
+    }
+    /**
+     * <pre>
+     * Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+     * </pre>
+     *
+     * <code>bool headless_background = 22 [json_name = "headlessBackground"];</code>
+     * @param value The headlessBackground to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHeadlessBackground(boolean value) {
+
+      headlessBackground_ = value;
+      bitField0_ |= 0x00200000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
+     * </pre>
+     *
+     * <code>bool headless_background = 22 [json_name = "headlessBackground"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHeadlessBackground() {
+      bitField0_ = (bitField0_ & ~0x00200000);
+      headlessBackground_ = false;
       onChanged();
       return this;
     }

@@ -106,6 +106,69 @@ private struct GeneralSettingsView: View {
     var body: some View {
         Form {
             ClientUpdateSettingsSection()
+            Section("运行") {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Toggle("限制交互会话最大轮数", isOn: $store.runtimeSettings.limitTurns)
+                        Spacer()
+                        if store.runtimeSettings.limitTurns {
+                            Stepper("\(store.runtimeSettings.maxTurns) 轮", value: $store.runtimeSettings.maxTurns, in: 5...500, step: 5)
+                                .monospacedDigit()
+                        } else {
+                            Text("不限（默认）")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("关闭时交互会话不设固定轮数上限，由死循环保护拦截重复空转。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Toggle("死循环保护（连续重复调用或空转时询问/暂停）", isOn: $store.runtimeSettings.doomLoopProtection)
+                Stepper("后台定时任务轮数上限：\(store.runtimeSettings.backgroundMaxTurns) 轮", value: $store.runtimeSettings.backgroundMaxTurns, in: 10...500, step: 10)
+                    .monospacedDigit()
+                Stepper("子智能体轮数上限：\(store.runtimeSettings.subagentMaxTurns) 轮", value: $store.runtimeSettings.subagentMaxTurns, in: 5...200, step: 5)
+                    .monospacedDigit()
+                Stepper("子智能体超时：\(store.runtimeSettings.subagentTimeoutSeconds / 60) 分钟", value: $store.runtimeSettings.subagentTimeoutSeconds, in: 60...7200, step: 60)
+                    .monospacedDigit()
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Toggle("自定义上下文压缩字符阈值", isOn: $store.runtimeSettings.customContextLimit)
+                        Spacer()
+                        if store.runtimeSettings.customContextLimit {
+                            Stepper("\(store.runtimeSettings.contextCharLimit / 1000)k 字符", value: $store.runtimeSettings.contextCharLimit, in: 20_000...1_000_000, step: 10_000)
+                                .monospacedDigit()
+                                .fixedSize()
+                        } else {
+                            let effective = store.runtimeSettings.effectiveAutoCompactionTokens(forModel: store.selectedModelProfile?.model)
+                            Text("自动（当前触发上限 \(effective / 1000)k tokens）")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if !store.runtimeSettings.customContextLimit {
+                        HStack {
+                            Text("上下文软上限（0 表示不限）")
+                            Spacer()
+                            Stepper(
+                                store.runtimeSettings.contextSoftCapTokens > 0
+                                    ? "\(store.runtimeSettings.contextSoftCapTokens / 1000)k tokens"
+                                    : "不限",
+                                value: $store.runtimeSettings.contextSoftCapTokens,
+                                in: 0...400_000,
+                                step: 16_000
+                            )
+                            .monospacedDigit()
+                            .fixedSize()
+                        }
+                    }
+                    Text("关闭自定义字符阈值时，按 min(模型窗口 × 80%, 软上限) 与真实 API 输入 token 触发批量压缩，避免超大窗口模型长期不清理旧工具输出。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Toggle("后台任务/团队消息完成后自动唤醒智能体", isOn: $store.runtimeSettings.autoWake)
+                Text("单次输出 token 上限跟随每个模型独立配置（设置 → 模型，默认自动）。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("工作台") {
                 Picker("每个工作区显示的最近会话", selection: $recentCount) {
                     ForEach([3, 5, 10, 20], id: \.self) { Text("\($0) 个").tag($0) }
@@ -124,12 +187,13 @@ private struct GeneralSettingsView: View {
                     Text("\(Int(editorHeight)) pt").monospacedDigit().frame(width: 60, alignment: .trailing)
                 }
             }
-            Button("恢复默认布局和字号") {
+            Button("恢复默认布局、字号和运行设置") {
                 store.showInspector = true
                 inspectorWidth = 326
                 editorHeight = 74
                 fontSize = 14
                 recentCount = 5
+                store.runtimeSettings = RuntimeSettings()
             }
         }.formStyle(.grouped)
     }
@@ -148,11 +212,10 @@ private struct PermissionSettingsView: View {
                     Label("已选择自动批准，请确认任务和工作区可信。", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange).font(.callout)
                 }
-                Stepper("每次任务最多执行 \(store.maxRounds) 轮", value: $store.maxRounds, in: 1...Int(Int32.max))
             } header: {
                 Text("任务执行")
             } footer: {
-                Text("与输入框的权限设置同步，适用于之后提交的任务。重新启动应用时恢复默认值。")
+                Text("与输入框的权限设置同步，适用于之后提交的任务。重新启动应用时恢复默认值。轮数上限与运行保护请在「设置 → 通用 → 运行」中配置。")
             }
             Section("终端沙箱") {
                 Toggle("启用沙箱", isOn: $store.sandboxEnabled)
@@ -162,9 +225,8 @@ private struct PermissionSettingsView: View {
                         .font(.callout).foregroundStyle(.orange)
                 }
             }
-            Button("恢复默认权限和轮数") {
+            Button("恢复默认权限和沙箱") {
                 store.permissionMode = .ask
-                store.maxRounds = 40
                 store.sandboxEnabled = true
                 store.sandboxAllowNetwork = false
             }
