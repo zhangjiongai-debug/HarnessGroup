@@ -35,6 +35,20 @@ final class AppUpdater: ObservableObject {
     var backgroundLoop: Task<Void, Never>?
     var backgroundBusy = false
     var installWhenStaged = false
+    // Scheduler + conditional-request state for AppBackgroundUpdate.swift.
+    var backgroundLastCheckAt: Date?
+    var backgroundReleasesETag: String?
+    var backgroundReleasesCache: Data?
+    var backgroundWaitContinuation: CheckedContinuation<Bool, Never>?
+    var backgroundWaitTimer: Task<Void, Never>?
+    var backgroundActivityObservers: [NSObjectProtocol] = []
+    /// Session without a URL cache so conditional requests (If-None-Match) surface real 304 responses.
+    static let backgroundCheckSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: config)
+    }()
 
     init() {
         let info = Bundle.main.infoDictionary ?? [:]

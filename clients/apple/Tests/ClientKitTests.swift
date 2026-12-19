@@ -157,6 +157,8 @@ struct ClientKitTestRunner {
         let pickedStable = try UpdateEngine.selectLatestMacOSRelease(from: Data(withDraft.utf8))
         assert(pickedStable?.tagName == "macos-v0.1.10", "Draft and prerelease releases should be ignored")
 
+        try testBackgroundUpdatePolicy()
+
         print("All macOS ClientKit tests passed!")
         try testSidebarCatalog()
     }
@@ -214,5 +216,41 @@ struct ClientKitTestRunner {
             assert(decoded.reasoningLevel == effort)
             if effort == .automatic { assert(decoded.reasoningEffort == nil) }
         }
+    }
+}
+
+extension ClientKitTestRunner {
+    static func testBackgroundUpdatePolicy() throws {
+        func v(_ s: String) -> AppBuildVersion { AppBuildVersion.inferFromTag(s) }
+
+        // Cadence: 30 s while active, 30 min while inactive.
+        assert(UpdateEngine.backgroundCheckInterval(appIsActive: true) == 30)
+        assert(UpdateEngine.backgroundCheckInterval(appIsActive: false) == 1800)
+        assert(UpdateEngine.backgroundSecondsUntilNextCheck(appIsActive: true, secondsSinceLastCheck: nil) == 0)
+        assert(UpdateEngine.backgroundSecondsUntilNextCheck(appIsActive: true, secondsSinceLastCheck: 10) == 20)
+        assert(UpdateEngine.backgroundSecondsUntilNextCheck(appIsActive: true, secondsSinceLastCheck: 30) == 0)
+        assert(UpdateEngine.backgroundSecondsUntilNextCheck(appIsActive: false, secondsSinceLastCheck: 60) == 1740)
+        // Becoming active again while waiting out the 30 min inactive interval:
+        // >= 30 s since last check -> check immediately; otherwise wait the remainder up to 30 s.
+        assert(UpdateEngine.backgroundSecondsUntilNextCheck(appIsActive: true, secondsSinceLastCheck: 60) == 0)
+        assert(UpdateEngine.backgroundSecondsUntilNextCheck(appIsActive: true, secondsSinceLastCheck: 12) == 18)
+        // Resigning active while waiting the 30 s active interval -> next wait extends to 30 min.
+        assert(UpdateEngine.backgroundSecondsUntilNextCheck(appIsActive: false, secondsSinceLastCheck: 12) == 1788)
+
+        let current = v("macos-v0.1.12")
+        // Nothing staged: download anything newer than current.
+        assert(UpdateEngine.shouldDownloadBackgroundCandidate(candidate: v("macos-v0.1.13"), current: current, staged: nil))
+        assert(!UpdateEngine.shouldDownloadBackgroundCandidate(candidate: v("macos-v0.1.12"), current: current, staged: nil))
+        assert(!UpdateEngine.shouldDownloadBackgroundCandidate(candidate: v("macos-v0.1.11"), current: current, staged: nil))
+        // 0.1.13 staged and ready: keep checking; 0.1.14 supersedes it.
+        assert(UpdateEngine.shouldDownloadBackgroundCandidate(
+            candidate: v("macos-v0.1.14"), current: current, staged: v("macos-v0.1.13")))
+        // Same as staged: skip download.
+        assert(!UpdateEngine.shouldDownloadBackgroundCandidate(
+            candidate: v("macos-v0.1.13"), current: current, staged: v("macos-v0.1.13")))
+        // Older than staged: never downgrade.
+        assert(!UpdateEngine.shouldDownloadBackgroundCandidate(
+            candidate: v("macos-v0.1.13"), current: current, staged: v("macos-v0.1.14")))
+        print("Background update policy tests passed!")
     }
 }

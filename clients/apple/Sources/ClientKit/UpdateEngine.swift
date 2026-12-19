@@ -214,3 +214,35 @@ public enum UpdateEngine {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 }
+
+// MARK: - Background update scheduling & supersede decisions (pure helpers)
+
+extension UpdateEngine {
+    /// Background check interval while the app is active (the user is working in it).
+    public static let backgroundActiveCheckInterval: TimeInterval = 30
+    /// Background check interval while the app is not active.
+    public static let backgroundInactiveCheckInterval: TimeInterval = 30 * 60
+
+    public static func backgroundCheckInterval(appIsActive: Bool) -> TimeInterval {
+        appIsActive ? backgroundActiveCheckInterval : backgroundInactiveCheckInterval
+    }
+
+    /// Seconds to wait before the next background check. 0 means "check now".
+    /// A nil secondsSinceLastCheck means no check has run yet.
+    public static func backgroundSecondsUntilNextCheck(
+        appIsActive: Bool, secondsSinceLastCheck: TimeInterval?
+    ) -> TimeInterval {
+        guard let elapsed = secondsSinceLastCheck else { return 0 }
+        return max(0, backgroundCheckInterval(appIsActive: appIsActive) - max(0, elapsed))
+    }
+
+    /// Whether a background candidate should be downloaded: it must be strictly newer than the
+    /// running version and, if an update is already staged and ready, strictly newer than that too.
+    public static func shouldDownloadBackgroundCandidate(
+        candidate: AppBuildVersion, current: AppBuildVersion, staged: AppBuildVersion?
+    ) -> Bool {
+        guard candidate.isNewer(than: current) else { return false }
+        if let staged, !candidate.isNewer(than: staged) { return false }
+        return true
+    }
+}

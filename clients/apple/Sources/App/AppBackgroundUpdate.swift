@@ -3,9 +3,13 @@ import Foundation
 
 /// Background client-only updates: periodically checks GitHub for a newer macos-v* release,
 /// downloads and SHA-256 verifies it ahead of time, and lets the sidebar badge install it.
+///
+/// Cadence: every 30 s while the app is active (frontmost), every 30 min while it is not.
+/// Becoming active again wakes the scheduler immediately. Checks continue even after an
+/// update has been downloaded and staged, and a newer release supersedes the staged one.
+/// Background checks use conditional requests (ETag / If-None-Match); a 304 does not count
+/// against GitHub's unauthenticated rate limit.
 extension AppUpdater {
-    /// How often the background check runs while the app is open.
-    static let backgroundCheckInterval: Duration = .seconds(30 * 60)
     /// Delay before the first background check after launch.
     static let backgroundInitialDelay: Duration = .seconds(5)
 
@@ -28,14 +32,75 @@ extension AppUpdater {
 
     func startBackgroundUpdateChecks() {
         guard backgroundLoop == nil else { return }
+        observeAppActivationForBackgroundChecks()
         backgroundLoop = Task { [weak self] in
             try? await Task.sleep(for: Self.backgroundInitialDelay)
             while !Task.isCancelled {
-                await self?.runBackgroundUpdateCheck()
-                try? await Task.sleep(for: Self.backgroundCheckInterval)
+                guard let self else { return }
+                await self.runBackgroundUpdateCheck()
+                self.backgroundLastCheckAt = Date()
+                await self.waitForNextBackgroundCheck()
             }
         }
     }
+
+    // MARK: - Scheduling
+
+    private func observeAppActivationForBackgroundChecks() {
+        guard backgroundActivityObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    // Wake the sleeping scheduler so it re-evaluates the interval for the new state.
+                    self?.wakeBackgroundScheduler()
+                }
+            }
+            backgroundActivityObservers.append(token)
+        }
+    }
+
+    /// Sleeps until the next check is due, waking early when the app's active state changes.
+    private func waitForNextBackgroundCheck() async {
+        while !Task.isCancelled {
+            let elapsed = backgroundLastCheckAt.map { Date().timeIntervalSince($0) }
+            let wait = UpdateEngine.backgroundSecondsUntilNextCheck(
+                appIsActive: NSApp.isActive, secondsSinceLastCheck: elapsed)
+            if wait <= 0 { return }
+            let finished = await interruptibleBackgroundSleep(seconds: wait)
+            if finished { return }
+            // Interrupted by an activation change: loop and recompute the remaining wait.
+        }
+    }
+
+    /// Returns true if the sleep ran to completion, false if it was interrupted.
+    private func interruptibleBackgroundSleep(seconds: TimeInterval) async -> Bool {
+        await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+            backgroundWaitContinuation = cont
+            backgroundWaitTimer = Task { [weak self] in
+                do {
+                    try await Task.sleep(for: .milliseconds(Int((seconds * 1000).rounded(.up))))
+                } catch {
+                    return
+                }
+                self?.finishBackgroundWait(completed: true)
+            }
+        }
+    }
+
+    private func finishBackgroundWait(completed: Bool) {
+        guard let cont = backgroundWaitContinuation else { return }
+        backgroundWaitContinuation = nil
+        backgroundWaitTimer?.cancel()
+        backgroundWaitTimer = nil
+        cont.resume(returning: completed)
+    }
+
+    private func wakeBackgroundScheduler() {
+        finishBackgroundWait(completed: false)
+    }
+
+    // MARK: - Staging locations
 
     private var stagingDirectory: URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -47,8 +112,69 @@ extension AppUpdater {
 
     private func stagedZipURL(for candidate: MacOSReleaseCandidate) -> URL {
         let safe = candidate.tagName.replacingOccurrences(of: "/", with: "_")
-        return stagingDirectory.appendingPathComponent(safe, isDirectory: true)
+        // Unique per attempt so a re-download never overwrites a zip that is already staged.
+        let unique = String(UUID().uuidString.prefix(8))
+        return stagingDirectory.appendingPathComponent("\(safe)-\(unique)", isDirectory: true)
             .appendingPathComponent(UpdateEngine.expectedZipAssetName)
+    }
+
+    /// The version of the update that is downloaded, verified and ready to install (if any).
+    private var readyStagedVersion: AppBuildVersion? {
+        guard backgroundUpdateReady, let staged = backgroundCandidate,
+              let zip = backgroundStagedZip, FileManager.default.fileExists(atPath: zip.path) else { return nil }
+        return staged.version
+    }
+
+    // MARK: - Checking
+
+    private func backgroundReleasesAPIURL() -> URL? {
+        let apiURLString: String
+        if let customURL = ProcessInfo.processInfo.environment["HARNESS_UPDATE_API_URL"],
+           !customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            apiURLString = customURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            apiURLString = "https://api.github.com/repos/\(githubRepo)/releases?per_page=30"
+        }
+        return URL(string: apiURLString)
+    }
+
+    /// Conditional GET of the releases list. Returns nil when GitHub answers 304 Not Modified
+    /// and nothing is cached (treated as "no change").
+    private func fetchBackgroundReleasesList() async throws -> Data? {
+        guard let apiURL = backgroundReleasesAPIURL() else { return nil }
+        var req = URLRequest(url: apiURL)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 30
+        req.setValue("HarnessGroup-macOS-Updater", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        if let etag = backgroundReleasesETag, backgroundReleasesCache != nil {
+            req.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+        if let token = ProcessInfo.processInfo.environment["HARNESS_GITHUB_TOKEN"]
+            ?? ProcessInfo.processInfo.environment["GITHUB_TOKEN"],
+           !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            req.setValue("Bearer \(token.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
+        }
+        let (data, resp) = try await Self.backgroundCheckSession.data(for: req)
+        let http = resp as? HTTPURLResponse
+        let status = http?.statusCode ?? 500
+        if status == 304 {
+            return backgroundReleasesCache
+        }
+        guard (200..<300).contains(status) else {
+            // Includes 403 rate limiting: thrown, swallowed by the caller, retried next tick.
+            throw NSError(domain: "HarnessUpdater", code: status, userInfo: [
+                NSLocalizedDescriptionKey: "请求 GitHub Releases 失败 (HTTP \(status))"
+            ])
+        }
+        if let etag = http?.value(forHTTPHeaderField: "ETag"), !etag.isEmpty {
+            backgroundReleasesETag = etag
+            backgroundReleasesCache = data
+        } else {
+            backgroundReleasesETag = nil
+            backgroundReleasesCache = nil
+        }
+        return data
     }
 
     func runBackgroundUpdateCheck() async {
@@ -56,17 +182,25 @@ extension AppUpdater {
         backgroundBusy = true
         defer { backgroundBusy = false }
         do {
-            let apiURLString: String
-            if let customURL = ProcessInfo.processInfo.environment["HARNESS_UPDATE_API_URL"],
-               !customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                apiURLString = customURL.trimmingCharacters(in: .whitespacesAndNewlines)
-            } else {
-                apiURLString = "https://api.github.com/repos/\(githubRepo)/releases?per_page=30"
-            }
-            guard let apiURL = URL(string: apiURLString) else { return }
-            let data = try await Self.fetchGitHubData(from: apiURL, acceptJSONAPI: true)
+            guard let data = try await fetchBackgroundReleasesList() else { return }
             guard var candidate = try UpdateEngine.selectLatestMacOSRelease(from: data) else {
                 clearBackgroundUpdate()
+                return
+            }
+            guard candidate.version.isNewer(than: currentVersion) else {
+                clearBackgroundUpdate()
+                return
+            }
+            // Keep checking even when an update is already staged; only download if strictly newer
+            // than both the running version and the staged version.
+            let stagedReady = readyStagedVersion
+            guard UpdateEngine.shouldDownloadBackgroundCandidate(
+                candidate: candidate.version, current: currentVersion, staged: stagedReady) else {
+                return
+            }
+            // Same release already staged (e.g. identical version numbers)? Skip.
+            if let staged = backgroundCandidate, stagedReady != nil,
+               staged.tagName == candidate.tagName, staged.zipDownloadURL == candidate.zipDownloadURL {
                 return
             }
             if let manifestURLStr = candidate.manifestDownloadURL,
@@ -82,18 +216,15 @@ extension AppUpdater {
             }
             // Never stage a package we cannot verify.
             guard let sha = candidate.expectedSHA256, !sha.isEmpty else { return }
-            guard candidate.version.isNewer(than: currentVersion) else {
-                clearBackgroundUpdate()
+            // The manifest may carry a different version; re-evaluate against it.
+            guard UpdateEngine.shouldDownloadBackgroundCandidate(
+                candidate: candidate.version, current: currentVersion, staged: readyStagedVersion) else {
                 return
             }
-            // Already staged this exact release.
-            if let staged = backgroundCandidate, staged.tagName == candidate.tagName,
-               staged.zipDownloadURL == candidate.zipDownloadURL, backgroundUpdateReady {
-                return
-            }
+            if backgroundInstalling { return }
             await stageBackgroundUpdate(candidate)
         } catch {
-            // Network hiccups are silent in the background; the next periodic check retries.
+            // Network hiccups / transient HTTP errors are silent in the background; the next check retries.
         }
     }
 
@@ -106,15 +237,36 @@ extension AppUpdater {
         try? FileManager.default.removeItem(at: stagingDirectory)
     }
 
+    /// Removes everything in the staging directory except the directory containing the kept zip.
+    private func removeStagedFiles(except keep: URL?) {
+        let fm = FileManager.default
+        let keepDir = keep?.deletingLastPathComponent().standardizedFileURL.path
+        guard let entries = try? fm.contentsOfDirectory(at: stagingDirectory, includingPropertiesForKeys: nil) else { return }
+        for entry in entries where entry.standardizedFileURL.path != keepDir {
+            try? fm.removeItem(at: entry)
+        }
+    }
+
     private func stageBackgroundUpdate(_ candidate: MacOSReleaseCandidate) async {
         let version = candidate.version.shortVersion
         let zipFile = stagedZipURL(for: candidate)
-        backgroundCandidate = candidate
-        backgroundUpdate = .downloading(version: version, progress: 0)
+        let zipDir = zipFile.deletingLastPathComponent()
+
+        // If an older update is already staged and ready, keep it (and the badge on it) intact
+        // until the newer package is downloaded and verified.
+        let previousCandidate = backgroundCandidate
+        let previousZip = backgroundStagedZip
+        let keepPrevious = readyStagedVersion != nil && previousZip != nil
+        let previousState = backgroundUpdate
+
+        if !keepPrevious {
+            backgroundCandidate = candidate
+            backgroundUpdate = .downloading(version: version, progress: 0)
+            // Drop leftovers from earlier failed attempts; nothing is staged right now.
+            removeStagedFiles(except: nil)
+        }
         do {
-            try? FileManager.default.removeItem(at: stagingDirectory)
-            try FileManager.default.createDirectory(
-                at: zipFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: zipDir, withIntermediateDirectories: true)
             guard let zipURL = URL(string: candidate.zipDownloadURL) else {
                 throw NSError(domain: "HarnessUpdater", code: 400, userInfo: [
                     NSLocalizedDescriptionKey: "无效的更新包下载地址"
@@ -122,6 +274,7 @@ extension AppUpdater {
             }
             try await downloadFileWithProgress(from: zipURL, to: zipFile, expectedSize: candidate.zipSizeBytes) {
                 received, total in
+                guard !keepPrevious else { return }
                 let frac = total > 0 ? min(1.0, Double(received) / Double(total)) : 0
                 if case .downloading = self.backgroundUpdate {
                     self.backgroundUpdate = .downloading(version: version, progress: frac)
@@ -132,25 +285,45 @@ extension AppUpdater {
                     NSLocalizedDescriptionKey: "Release 未提供 SHA-256 校验值"
                 ])
             }
-            if true {
-                let actualSHA = try await Task.detached(priority: .utility) {
-                    try UpdateEngine.computeSHA256Hex(of: zipFile)
-                }.value
-                guard actualSHA.lowercased() == expectedSHA.lowercased() else {
-                    throw NSError(domain: "HarnessUpdater", code: 409, userInfo: [
-                        NSLocalizedDescriptionKey: "更新包 SHA-256 校验不匹配"
-                    ])
-                }
+            let actualSHA = try await Task.detached(priority: .utility) {
+                try UpdateEngine.computeSHA256Hex(of: zipFile)
+            }.value
+            guard actualSHA.lowercased() == expectedSHA.lowercased() else {
+                throw NSError(domain: "HarnessUpdater", code: 409, userInfo: [
+                    NSLocalizedDescriptionKey: "更新包 SHA-256 校验不匹配"
+                ])
             }
+
+            if backgroundInstalling {
+                // The user started installing the previously staged update; don't touch its files.
+                try? FileManager.default.removeItem(at: zipDir)
+                return
+            }
+            if keepPrevious, let prev = previousCandidate, !candidate.version.isNewer(than: prev.version) {
+                // Shouldn't happen, but never downgrade a staged update.
+                try? FileManager.default.removeItem(at: zipDir)
+                return
+            }
+            // Atomically switch the staged update to the newer verified package.
+            backgroundCandidate = candidate
             backgroundStagedZip = zipFile
             backgroundUpdate = .ready(version: version)
+            removeStagedFiles(except: zipFile)
             if installWhenStaged {
                 installWhenStaged = false
                 await applyBackgroundUpdate()
             }
         } catch {
-            try? FileManager.default.removeItem(at: stagingDirectory)
+            try? FileManager.default.removeItem(at: zipDir)
+            if keepPrevious {
+                // Keep the previously staged update ready.
+                backgroundCandidate = previousCandidate
+                backgroundStagedZip = previousZip
+                if !backgroundInstalling { backgroundUpdate = previousState }
+                return
+            }
             backgroundStagedZip = nil
+            backgroundCandidate = nil
             let wanted = installWhenStaged
             installWhenStaged = false
             backgroundUpdate = .none
