@@ -403,6 +403,70 @@ func (HookStage) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_types_proto_rawDescGZIP(), []int{6}
 }
 
+type UpdatePhase int32
+
+const (
+	UpdatePhase_UPDATE_PHASE_UNSPECIFIED UpdatePhase = 0
+	UpdatePhase_UPDATE_PHASE_IDLE        UpdatePhase = 1
+	UpdatePhase_UPDATE_PHASE_CHECKING    UpdatePhase = 2
+	UpdatePhase_UPDATE_PHASE_AVAILABLE   UpdatePhase = 3
+	UpdatePhase_UPDATE_PHASE_DOWNLOADING UpdatePhase = 4
+	UpdatePhase_UPDATE_PHASE_UPDATING    UpdatePhase = 5
+	UpdatePhase_UPDATE_PHASE_COMPLETED   UpdatePhase = 6
+	UpdatePhase_UPDATE_PHASE_FAILED      UpdatePhase = 7
+)
+
+// Enum value maps for UpdatePhase.
+var (
+	UpdatePhase_name = map[int32]string{
+		0: "UPDATE_PHASE_UNSPECIFIED",
+		1: "UPDATE_PHASE_IDLE",
+		2: "UPDATE_PHASE_CHECKING",
+		3: "UPDATE_PHASE_AVAILABLE",
+		4: "UPDATE_PHASE_DOWNLOADING",
+		5: "UPDATE_PHASE_UPDATING",
+		6: "UPDATE_PHASE_COMPLETED",
+		7: "UPDATE_PHASE_FAILED",
+	}
+	UpdatePhase_value = map[string]int32{
+		"UPDATE_PHASE_UNSPECIFIED": 0,
+		"UPDATE_PHASE_IDLE":        1,
+		"UPDATE_PHASE_CHECKING":    2,
+		"UPDATE_PHASE_AVAILABLE":   3,
+		"UPDATE_PHASE_DOWNLOADING": 4,
+		"UPDATE_PHASE_UPDATING":    5,
+		"UPDATE_PHASE_COMPLETED":   6,
+		"UPDATE_PHASE_FAILED":      7,
+	}
+)
+
+func (x UpdatePhase) Enum() *UpdatePhase {
+	p := new(UpdatePhase)
+	*p = x
+	return p
+}
+
+func (x UpdatePhase) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpdatePhase) Descriptor() protoreflect.EnumDescriptor {
+	return file_harness_v1_types_proto_enumTypes[7].Descriptor()
+}
+
+func (UpdatePhase) Type() protoreflect.EnumType {
+	return &file_harness_v1_types_proto_enumTypes[7]
+}
+
+func (x UpdatePhase) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpdatePhase.Descriptor instead.
+func (UpdatePhase) EnumDescriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{7}
+}
+
 // Encrypted reasoning state preserved across stateless multi-turn OpenAI Responses calls.
 type EncryptedReasoning struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
@@ -2447,6 +2511,138 @@ func (x *GitOutcome) GetChangedFiles() []string {
 	return nil
 }
 
+type UpdateStatus struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Phase           UpdatePhase            `protobuf:"varint,1,opt,name=phase,proto3,enum=harness.v1.UpdatePhase" json:"phase,omitempty"`
+	CurrentVersion  string                 `protobuf:"bytes,2,opt,name=current_version,json=currentVersion,proto3" json:"current_version,omitempty"`
+	TargetVersion   string                 `protobuf:"bytes,3,opt,name=target_version,json=targetVersion,proto3" json:"target_version,omitempty"`
+	LatestVersion   string                 `protobuf:"bytes,4,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
+	Platform        string                 `protobuf:"bytes,5,opt,name=platform,proto3" json:"platform,omitempty"`
+	DownloadedBytes int64                  `protobuf:"varint,6,opt,name=downloaded_bytes,json=downloadedBytes,proto3" json:"downloaded_bytes,omitempty"`
+	TotalBytes      int64                  `protobuf:"varint,7,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
+	ProgressPercent float64                `protobuf:"fixed64,8,opt,name=progress_percent,json=progressPercent,proto3" json:"progress_percent,omitempty"`
+	Message         string                 `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
+	Error           string                 `protobuf:"bytes,10,opt,name=error,proto3" json:"error,omitempty"`
+	UpdatedAtUnixMs int64                  `protobuf:"varint,11,opt,name=updated_at_unix_ms,json=updatedAtUnixMs,proto3" json:"updated_at_unix_ms,omitempty"`
+	Commit          string                 `protobuf:"bytes,12,opt,name=commit,proto3" json:"commit,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *UpdateStatus) Reset() {
+	*x = UpdateStatus{}
+	mi := &file_harness_v1_types_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStatus) ProtoMessage() {}
+
+func (x *UpdateStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_types_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStatus.ProtoReflect.Descriptor instead.
+func (*UpdateStatus) Descriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *UpdateStatus) GetPhase() UpdatePhase {
+	if x != nil {
+		return x.Phase
+	}
+	return UpdatePhase_UPDATE_PHASE_UNSPECIFIED
+}
+
+func (x *UpdateStatus) GetCurrentVersion() string {
+	if x != nil {
+		return x.CurrentVersion
+	}
+	return ""
+}
+
+func (x *UpdateStatus) GetTargetVersion() string {
+	if x != nil {
+		return x.TargetVersion
+	}
+	return ""
+}
+
+func (x *UpdateStatus) GetLatestVersion() string {
+	if x != nil {
+		return x.LatestVersion
+	}
+	return ""
+}
+
+func (x *UpdateStatus) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *UpdateStatus) GetDownloadedBytes() int64 {
+	if x != nil {
+		return x.DownloadedBytes
+	}
+	return 0
+}
+
+func (x *UpdateStatus) GetTotalBytes() int64 {
+	if x != nil {
+		return x.TotalBytes
+	}
+	return 0
+}
+
+func (x *UpdateStatus) GetProgressPercent() float64 {
+	if x != nil {
+		return x.ProgressPercent
+	}
+	return 0
+}
+
+func (x *UpdateStatus) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *UpdateStatus) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *UpdateStatus) GetUpdatedAtUnixMs() int64 {
+	if x != nil {
+		return x.UpdatedAtUnixMs
+	}
+	return 0
+}
+
+func (x *UpdateStatus) GetCommit() string {
+	if x != nil {
+		return x.Commit
+	}
+	return ""
+}
+
 var File_harness_v1_types_proto protoreflect.FileDescriptor
 
 const file_harness_v1_types_proto_rawDesc = "" +
@@ -2641,7 +2837,22 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x16\n" +
 	"\x06pushed\x18\x03 \x01(\bR\x06pushed\x124\n" +
 	"\x16uncommitted_diff_patch\x18\x04 \x01(\tR\x14uncommittedDiffPatch\x12#\n" +
-	"\rchanged_files\x18\x05 \x03(\tR\fchangedFiles*z\n" +
+	"\rchanged_files\x18\x05 \x03(\tR\fchangedFiles\"\xbc\x03\n" +
+	"\fUpdateStatus\x12-\n" +
+	"\x05phase\x18\x01 \x01(\x0e2\x17.harness.v1.UpdatePhaseR\x05phase\x12'\n" +
+	"\x0fcurrent_version\x18\x02 \x01(\tR\x0ecurrentVersion\x12%\n" +
+	"\x0etarget_version\x18\x03 \x01(\tR\rtargetVersion\x12%\n" +
+	"\x0elatest_version\x18\x04 \x01(\tR\rlatestVersion\x12\x1a\n" +
+	"\bplatform\x18\x05 \x01(\tR\bplatform\x12)\n" +
+	"\x10downloaded_bytes\x18\x06 \x01(\x03R\x0fdownloadedBytes\x12\x1f\n" +
+	"\vtotal_bytes\x18\a \x01(\x03R\n" +
+	"totalBytes\x12)\n" +
+	"\x10progress_percent\x18\b \x01(\x01R\x0fprogressPercent\x12\x18\n" +
+	"\amessage\x18\t \x01(\tR\amessage\x12\x14\n" +
+	"\x05error\x18\n" +
+	" \x01(\tR\x05error\x12+\n" +
+	"\x12updated_at_unix_ms\x18\v \x01(\x03R\x0fupdatedAtUnixMs\x12\x16\n" +
+	"\x06commit\x18\f \x01(\tR\x06commit*z\n" +
 	"\n" +
 	"TodoStatus\x12\x1b\n" +
 	"\x17TODO_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -2683,7 +2894,16 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x1dHOOK_STAGE_USER_PROMPT_SUBMIT\x10\x01\x12\x1b\n" +
 	"\x17HOOK_STAGE_PRE_TOOL_USE\x10\x02\x12\x1c\n" +
 	"\x18HOOK_STAGE_POST_TOOL_USE\x10\x03\x12\x13\n" +
-	"\x0fHOOK_STAGE_STOP\x10\x04Br\n" +
+	"\x0fHOOK_STAGE_STOP\x10\x04*\xe7\x01\n" +
+	"\vUpdatePhase\x12\x1c\n" +
+	"\x18UPDATE_PHASE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11UPDATE_PHASE_IDLE\x10\x01\x12\x19\n" +
+	"\x15UPDATE_PHASE_CHECKING\x10\x02\x12\x1a\n" +
+	"\x16UPDATE_PHASE_AVAILABLE\x10\x03\x12\x1c\n" +
+	"\x18UPDATE_PHASE_DOWNLOADING\x10\x04\x12\x19\n" +
+	"\x15UPDATE_PHASE_UPDATING\x10\x05\x12\x1a\n" +
+	"\x16UPDATE_PHASE_COMPLETED\x10\x06\x12\x17\n" +
+	"\x13UPDATE_PHASE_FAILED\x10\aBr\n" +
 	"\x13com.harnessgroup.v1P\x01ZFgithub.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1;harnessv1\xaa\x02\n" +
 	"Harness.V1\xba\x02\x03HV1b\x06proto3"
 
@@ -2699,8 +2919,8 @@ func file_harness_v1_types_proto_rawDescGZIP() []byte {
 	return file_harness_v1_types_proto_rawDescData
 }
 
-var file_harness_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_harness_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_harness_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_harness_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_harness_v1_types_proto_goTypes = []any{
 	(TodoStatus)(0),            // 0: harness.v1.TodoStatus
 	(UsageCategory)(0),         // 1: harness.v1.UsageCategory
@@ -2709,70 +2929,73 @@ var file_harness_v1_types_proto_goTypes = []any{
 	(ReasoningEffort)(0),       // 4: harness.v1.ReasoningEffort
 	(PermissionMode)(0),        // 5: harness.v1.PermissionMode
 	(HookStage)(0),             // 6: harness.v1.HookStage
-	(*EncryptedReasoning)(nil), // 7: harness.v1.EncryptedReasoning
-	(*ToolUse)(nil),            // 8: harness.v1.ToolUse
-	(*ToolResult)(nil),         // 9: harness.v1.ToolResult
-	(*ImageRef)(nil),           // 10: harness.v1.ImageRef
-	(*ContentBlock)(nil),       // 11: harness.v1.ContentBlock
-	(*ChatMessage)(nil),        // 12: harness.v1.ChatMessage
-	(*TodoItem)(nil),           // 13: harness.v1.TodoItem
-	(*TokenUsage)(nil),         // 14: harness.v1.TokenUsage
-	(*UsageRecord)(nil),        // 15: harness.v1.UsageRecord
-	(*MemoryItem)(nil),         // 16: harness.v1.MemoryItem
-	(*MemoryMutation)(nil),     // 17: harness.v1.MemoryMutation
-	(*SkillFile)(nil),          // 18: harness.v1.SkillFile
-	(*SkillBundle)(nil),        // 19: harness.v1.SkillBundle
-	(*StdioMcp)(nil),           // 20: harness.v1.StdioMcp
-	(*HttpMcp)(nil),            // 21: harness.v1.HttpMcp
-	(*McpServerSpec)(nil),      // 22: harness.v1.McpServerSpec
-	(*AcpAgentSpec)(nil),       // 23: harness.v1.AcpAgentSpec
-	(*ModelEndpoint)(nil),      // 24: harness.v1.ModelEndpoint
-	(*ModelRouting)(nil),       // 25: harness.v1.ModelRouting
-	(*SandboxPolicy)(nil),      // 26: harness.v1.SandboxPolicy
-	(*ShellHookSpec)(nil),      // 27: harness.v1.ShellHookSpec
-	(*ExecutionPolicy)(nil),    // 28: harness.v1.ExecutionPolicy
-	(*ArtifactMeta)(nil),       // 29: harness.v1.ArtifactMeta
-	(*FileChangeDiff)(nil),     // 30: harness.v1.FileChangeDiff
-	(*GitOutcome)(nil),         // 31: harness.v1.GitOutcome
-	nil,                        // 32: harness.v1.StdioMcp.EnvEntry
-	nil,                        // 33: harness.v1.HttpMcp.HeadersEntry
-	nil,                        // 34: harness.v1.AcpAgentSpec.EnvEntry
-	nil,                        // 35: harness.v1.ModelEndpoint.ExtraHeadersEntry
+	(UpdatePhase)(0),           // 7: harness.v1.UpdatePhase
+	(*EncryptedReasoning)(nil), // 8: harness.v1.EncryptedReasoning
+	(*ToolUse)(nil),            // 9: harness.v1.ToolUse
+	(*ToolResult)(nil),         // 10: harness.v1.ToolResult
+	(*ImageRef)(nil),           // 11: harness.v1.ImageRef
+	(*ContentBlock)(nil),       // 12: harness.v1.ContentBlock
+	(*ChatMessage)(nil),        // 13: harness.v1.ChatMessage
+	(*TodoItem)(nil),           // 14: harness.v1.TodoItem
+	(*TokenUsage)(nil),         // 15: harness.v1.TokenUsage
+	(*UsageRecord)(nil),        // 16: harness.v1.UsageRecord
+	(*MemoryItem)(nil),         // 17: harness.v1.MemoryItem
+	(*MemoryMutation)(nil),     // 18: harness.v1.MemoryMutation
+	(*SkillFile)(nil),          // 19: harness.v1.SkillFile
+	(*SkillBundle)(nil),        // 20: harness.v1.SkillBundle
+	(*StdioMcp)(nil),           // 21: harness.v1.StdioMcp
+	(*HttpMcp)(nil),            // 22: harness.v1.HttpMcp
+	(*McpServerSpec)(nil),      // 23: harness.v1.McpServerSpec
+	(*AcpAgentSpec)(nil),       // 24: harness.v1.AcpAgentSpec
+	(*ModelEndpoint)(nil),      // 25: harness.v1.ModelEndpoint
+	(*ModelRouting)(nil),       // 26: harness.v1.ModelRouting
+	(*SandboxPolicy)(nil),      // 27: harness.v1.SandboxPolicy
+	(*ShellHookSpec)(nil),      // 28: harness.v1.ShellHookSpec
+	(*ExecutionPolicy)(nil),    // 29: harness.v1.ExecutionPolicy
+	(*ArtifactMeta)(nil),       // 30: harness.v1.ArtifactMeta
+	(*FileChangeDiff)(nil),     // 31: harness.v1.FileChangeDiff
+	(*GitOutcome)(nil),         // 32: harness.v1.GitOutcome
+	(*UpdateStatus)(nil),       // 33: harness.v1.UpdateStatus
+	nil,                        // 34: harness.v1.StdioMcp.EnvEntry
+	nil,                        // 35: harness.v1.HttpMcp.HeadersEntry
+	nil,                        // 36: harness.v1.AcpAgentSpec.EnvEntry
+	nil,                        // 37: harness.v1.ModelEndpoint.ExtraHeadersEntry
 }
 var file_harness_v1_types_proto_depIdxs = []int32{
-	10, // 0: harness.v1.ToolResult.images:type_name -> harness.v1.ImageRef
-	7,  // 1: harness.v1.ContentBlock.reasoning:type_name -> harness.v1.EncryptedReasoning
-	8,  // 2: harness.v1.ContentBlock.tool_use:type_name -> harness.v1.ToolUse
-	9,  // 3: harness.v1.ContentBlock.tool_result:type_name -> harness.v1.ToolResult
-	10, // 4: harness.v1.ContentBlock.image:type_name -> harness.v1.ImageRef
-	11, // 5: harness.v1.ChatMessage.blocks:type_name -> harness.v1.ContentBlock
-	10, // 6: harness.v1.ChatMessage.compacted_images:type_name -> harness.v1.ImageRef
+	11, // 0: harness.v1.ToolResult.images:type_name -> harness.v1.ImageRef
+	8,  // 1: harness.v1.ContentBlock.reasoning:type_name -> harness.v1.EncryptedReasoning
+	9,  // 2: harness.v1.ContentBlock.tool_use:type_name -> harness.v1.ToolUse
+	10, // 3: harness.v1.ContentBlock.tool_result:type_name -> harness.v1.ToolResult
+	11, // 4: harness.v1.ContentBlock.image:type_name -> harness.v1.ImageRef
+	12, // 5: harness.v1.ChatMessage.blocks:type_name -> harness.v1.ContentBlock
+	11, // 6: harness.v1.ChatMessage.compacted_images:type_name -> harness.v1.ImageRef
 	0,  // 7: harness.v1.TodoItem.status:type_name -> harness.v1.TodoStatus
 	1,  // 8: harness.v1.UsageRecord.category:type_name -> harness.v1.UsageCategory
-	14, // 9: harness.v1.UsageRecord.usage:type_name -> harness.v1.TokenUsage
+	15, // 9: harness.v1.UsageRecord.usage:type_name -> harness.v1.TokenUsage
 	2,  // 10: harness.v1.MemoryMutation.op:type_name -> harness.v1.MemoryMutationOp
-	16, // 11: harness.v1.MemoryMutation.item:type_name -> harness.v1.MemoryItem
-	18, // 12: harness.v1.SkillBundle.bundled_files:type_name -> harness.v1.SkillFile
-	32, // 13: harness.v1.StdioMcp.env:type_name -> harness.v1.StdioMcp.EnvEntry
-	33, // 14: harness.v1.HttpMcp.headers:type_name -> harness.v1.HttpMcp.HeadersEntry
-	20, // 15: harness.v1.McpServerSpec.stdio:type_name -> harness.v1.StdioMcp
-	21, // 16: harness.v1.McpServerSpec.http:type_name -> harness.v1.HttpMcp
-	34, // 17: harness.v1.AcpAgentSpec.env:type_name -> harness.v1.AcpAgentSpec.EnvEntry
+	17, // 11: harness.v1.MemoryMutation.item:type_name -> harness.v1.MemoryItem
+	19, // 12: harness.v1.SkillBundle.bundled_files:type_name -> harness.v1.SkillFile
+	34, // 13: harness.v1.StdioMcp.env:type_name -> harness.v1.StdioMcp.EnvEntry
+	35, // 14: harness.v1.HttpMcp.headers:type_name -> harness.v1.HttpMcp.HeadersEntry
+	21, // 15: harness.v1.McpServerSpec.stdio:type_name -> harness.v1.StdioMcp
+	22, // 16: harness.v1.McpServerSpec.http:type_name -> harness.v1.HttpMcp
+	36, // 17: harness.v1.AcpAgentSpec.env:type_name -> harness.v1.AcpAgentSpec.EnvEntry
 	3,  // 18: harness.v1.ModelEndpoint.kind:type_name -> harness.v1.ProviderKind
-	35, // 19: harness.v1.ModelEndpoint.extra_headers:type_name -> harness.v1.ModelEndpoint.ExtraHeadersEntry
+	37, // 19: harness.v1.ModelEndpoint.extra_headers:type_name -> harness.v1.ModelEndpoint.ExtraHeadersEntry
 	4,  // 20: harness.v1.ModelEndpoint.reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	24, // 21: harness.v1.ModelRouting.main:type_name -> harness.v1.ModelEndpoint
-	24, // 22: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
-	24, // 23: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
+	25, // 21: harness.v1.ModelRouting.main:type_name -> harness.v1.ModelEndpoint
+	25, // 22: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
+	25, // 23: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
 	6,  // 24: harness.v1.ShellHookSpec.stage:type_name -> harness.v1.HookStage
 	5,  // 25: harness.v1.ExecutionPolicy.permission_mode:type_name -> harness.v1.PermissionMode
-	26, // 26: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
-	27, // 27: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
-	28, // [28:28] is the sub-list for method output_type
-	28, // [28:28] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	27, // 26: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
+	28, // 27: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
+	7,  // 28: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
+	29, // [29:29] is the sub-list for method output_type
+	29, // [29:29] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_types_proto_init() }
@@ -2798,8 +3021,8 @@ func file_harness_v1_types_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_types_proto_rawDesc), len(file_harness_v1_types_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   29,
+			NumEnums:      8,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

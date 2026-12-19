@@ -2736,6 +2736,126 @@ pub mod cluster_admin_service_client {
             self.inner.unary(req, path, codec).await
         }
         ///
+        pub async fn get_control_update_status(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetControlUpdateStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetControlUpdateStatusResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ClusterAdminService/GetControlUpdateStatus",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.ClusterAdminService",
+                        "GetControlUpdateStatus",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
+        pub async fn trigger_control_update(
+            &mut self,
+            request: impl tonic::IntoRequest<super::TriggerControlUpdateRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TriggerControlUpdateResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ClusterAdminService/TriggerControlUpdate",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.ClusterAdminService",
+                        "TriggerControlUpdate",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
+        pub async fn check_worker_updates(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CheckWorkerUpdatesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CheckWorkerUpdatesResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ClusterAdminService/CheckWorkerUpdates",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.ClusterAdminService",
+                        "CheckWorkerUpdates",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
+        pub async fn trigger_worker_update(
+            &mut self,
+            request: impl tonic::IntoRequest<super::TriggerWorkerUpdateRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TriggerWorkerUpdateResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ClusterAdminService/TriggerWorkerUpdate",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.ClusterAdminService",
+                        "TriggerWorkerUpdate",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
         pub async fn upsert_ssh_host(
             &mut self,
             request: impl tonic::IntoRequest<super::UpsertSshHostRequest>,
@@ -3035,6 +3155,38 @@ pub mod cluster_admin_service_server {
             tonic::Status,
         >;
         ///
+        async fn get_control_update_status(
+            &self,
+            request: tonic::Request<super::GetControlUpdateStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetControlUpdateStatusResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn trigger_control_update(
+            &self,
+            request: tonic::Request<super::TriggerControlUpdateRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TriggerControlUpdateResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn check_worker_updates(
+            &self,
+            request: tonic::Request<super::CheckWorkerUpdatesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CheckWorkerUpdatesResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn trigger_worker_update(
+            &self,
+            request: tonic::Request<super::TriggerWorkerUpdateRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TriggerWorkerUpdateResponse>,
+            tonic::Status,
+        >;
+        ///
         async fn upsert_ssh_host(
             &self,
             request: tonic::Request<super::UpsertSshHostRequest>,
@@ -3223,6 +3375,202 @@ pub mod cluster_admin_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = ListWorkersSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ClusterAdminService/GetControlUpdateStatus" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetControlUpdateStatusSvc<T: ClusterAdminService>(pub Arc<T>);
+                    impl<
+                        T: ClusterAdminService,
+                    > tonic::server::UnaryService<super::GetControlUpdateStatusRequest>
+                    for GetControlUpdateStatusSvc<T> {
+                        type Response = super::GetControlUpdateStatusResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetControlUpdateStatusRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ClusterAdminService>::get_control_update_status(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetControlUpdateStatusSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ClusterAdminService/TriggerControlUpdate" => {
+                    #[allow(non_camel_case_types)]
+                    struct TriggerControlUpdateSvc<T: ClusterAdminService>(pub Arc<T>);
+                    impl<
+                        T: ClusterAdminService,
+                    > tonic::server::UnaryService<super::TriggerControlUpdateRequest>
+                    for TriggerControlUpdateSvc<T> {
+                        type Response = super::TriggerControlUpdateResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::TriggerControlUpdateRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ClusterAdminService>::trigger_control_update(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = TriggerControlUpdateSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ClusterAdminService/CheckWorkerUpdates" => {
+                    #[allow(non_camel_case_types)]
+                    struct CheckWorkerUpdatesSvc<T: ClusterAdminService>(pub Arc<T>);
+                    impl<
+                        T: ClusterAdminService,
+                    > tonic::server::UnaryService<super::CheckWorkerUpdatesRequest>
+                    for CheckWorkerUpdatesSvc<T> {
+                        type Response = super::CheckWorkerUpdatesResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CheckWorkerUpdatesRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ClusterAdminService>::check_worker_updates(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CheckWorkerUpdatesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ClusterAdminService/TriggerWorkerUpdate" => {
+                    #[allow(non_camel_case_types)]
+                    struct TriggerWorkerUpdateSvc<T: ClusterAdminService>(pub Arc<T>);
+                    impl<
+                        T: ClusterAdminService,
+                    > tonic::server::UnaryService<super::TriggerWorkerUpdateRequest>
+                    for TriggerWorkerUpdateSvc<T> {
+                        type Response = super::TriggerWorkerUpdateResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::TriggerWorkerUpdateRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ClusterAdminService>::trigger_worker_update(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = TriggerWorkerUpdateSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

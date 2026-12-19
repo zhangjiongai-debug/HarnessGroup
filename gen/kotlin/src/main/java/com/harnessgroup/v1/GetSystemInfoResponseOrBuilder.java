@@ -98,4 +98,28 @@ public interface GetSystemInfoResponseOrBuilder extends
    * @return The onlineWorkers.
    */
   int getOnlineWorkers();
+
+  /**
+   * <code>string build_version = 9 [json_name = "buildVersion"];</code>
+   * @return The buildVersion.
+   */
+  java.lang.String getBuildVersion();
+  /**
+   * <code>string build_version = 9 [json_name = "buildVersion"];</code>
+   * @return The bytes for buildVersion.
+   */
+  com.google.protobuf.ByteString
+      getBuildVersionBytes();
+
+  /**
+   * <code>string build_commit = 10 [json_name = "buildCommit"];</code>
+   * @return The buildCommit.
+   */
+  java.lang.String getBuildCommit();
+  /**
+   * <code>string build_commit = 10 [json_name = "buildCommit"];</code>
+   * @return The bytes for buildCommit.
+   */
+  com.google.protobuf.ByteString
+      getBuildCommitBytes();
 }

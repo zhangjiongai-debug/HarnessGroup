@@ -146,6 +146,7 @@ public enum UpdateEngine {
 
         for rel in releases {
             if rel.draft == true { continue }
+            if rel.tagName.hasPrefix("control-v") || rel.tagName.hasPrefix("worker-v") { continue }
             let assets = rel.assets ?? []
             guard let zipAsset = assets.first(where: { $0.name == expectedZipAssetName })
                 ?? assets.first(where: { $0.name.lowercased().contains("macos") && $0.name.lowercased().hasSuffix(".zip") }) else {

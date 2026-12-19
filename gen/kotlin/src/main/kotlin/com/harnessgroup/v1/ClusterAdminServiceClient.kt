@@ -25,6 +25,54 @@ public class ClusterAdminServiceClient(
   )
 
 
+  override suspend fun getControlUpdateStatus(request: GetControlUpdateStatusRequest, headers: Headers): ResponseMessage<GetControlUpdateStatusResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ClusterAdminService/GetControlUpdateStatus",
+      com.harnessgroup.v1.GetControlUpdateStatusRequest::class,
+      com.harnessgroup.v1.GetControlUpdateStatusResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun triggerControlUpdate(request: TriggerControlUpdateRequest, headers: Headers): ResponseMessage<TriggerControlUpdateResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ClusterAdminService/TriggerControlUpdate",
+      com.harnessgroup.v1.TriggerControlUpdateRequest::class,
+      com.harnessgroup.v1.TriggerControlUpdateResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun checkWorkerUpdates(request: CheckWorkerUpdatesRequest, headers: Headers): ResponseMessage<CheckWorkerUpdatesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ClusterAdminService/CheckWorkerUpdates",
+      com.harnessgroup.v1.CheckWorkerUpdatesRequest::class,
+      com.harnessgroup.v1.CheckWorkerUpdatesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun triggerWorkerUpdate(request: TriggerWorkerUpdateRequest, headers: Headers): ResponseMessage<TriggerWorkerUpdateResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ClusterAdminService/TriggerWorkerUpdate",
+      com.harnessgroup.v1.TriggerWorkerUpdateRequest::class,
+      com.harnessgroup.v1.TriggerWorkerUpdateResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun upsertSshHost(request: UpsertSshHostRequest, headers: Headers): ResponseMessage<UpsertSshHostResponse> = client.unary(
     request,
     headers,

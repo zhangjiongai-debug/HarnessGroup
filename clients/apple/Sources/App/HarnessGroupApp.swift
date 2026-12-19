@@ -27,12 +27,14 @@ struct HarnessGroupApp: App {
     @Environment(\.openWindow) private var openWindow
     @StateObject private var store = EndpointStore()
     @StateObject private var updater = AppUpdater()
+    @StateObject private var clusterUpdater = ClusterUpdater()
 
     var body: some Scene {
         Window("HarnessGroup", id: "main") {
             MainWorkbenchView()
                 .environmentObject(store)
                 .environmentObject(updater)
+                .environmentObject(clusterUpdater)
                 .frame(minWidth: 1040, minHeight: 680)
                 .onAppear {
                     appDelegate.openWindow = openWindow

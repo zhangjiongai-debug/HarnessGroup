@@ -10,6 +10,14 @@ import com.connectrpc.ResponseMessage
 public interface ClusterAdminServiceClientInterface {
   public suspend fun listWorkers(request: ListWorkersRequest, headers: Headers = emptyMap()): ResponseMessage<ListWorkersResponse>
 
+  public suspend fun getControlUpdateStatus(request: GetControlUpdateStatusRequest, headers: Headers = emptyMap()): ResponseMessage<GetControlUpdateStatusResponse>
+
+  public suspend fun triggerControlUpdate(request: TriggerControlUpdateRequest, headers: Headers = emptyMap()): ResponseMessage<TriggerControlUpdateResponse>
+
+  public suspend fun checkWorkerUpdates(request: CheckWorkerUpdatesRequest, headers: Headers = emptyMap()): ResponseMessage<CheckWorkerUpdatesResponse>
+
+  public suspend fun triggerWorkerUpdate(request: TriggerWorkerUpdateRequest, headers: Headers = emptyMap()): ResponseMessage<TriggerWorkerUpdateResponse>
+
   public suspend fun upsertSshHost(request: UpsertSshHostRequest, headers: Headers = emptyMap()): ResponseMessage<UpsertSshHostResponse>
 
   public suspend fun listSshHosts(request: ListSshHostsRequest, headers: Headers = emptyMap()): ResponseMessage<ListSshHostsResponse>

@@ -242,6 +242,23 @@ public object WorkerHelloKt {
     public fun clearAuthToken() {
       _builder.clearAuthToken()
     }
+
+    /**
+     * `string build_commit = 11 [json_name = "buildCommit"];`
+     */
+    public var buildCommit: kotlin.String
+      @kotlin.jvm.JvmName("getBuildCommit")
+        get() = _builder.buildCommit
+      @kotlin.jvm.JvmName("setBuildCommit")
+        set(value) {
+        _builder.buildCommit = value
+      }
+    /**
+     * `string build_commit = 11 [json_name = "buildCommit"];`
+     */
+    public fun clearBuildCommit() {
+      _builder.clearBuildCommit()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

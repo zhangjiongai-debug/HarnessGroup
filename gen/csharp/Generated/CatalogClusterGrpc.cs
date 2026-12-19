@@ -1036,6 +1036,22 @@ namespace Harness.V1 {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListWorkersResponse> __Marshaller_harness_v1_ListWorkersResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListWorkersResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GetControlUpdateStatusRequest> __Marshaller_harness_v1_GetControlUpdateStatusRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetControlUpdateStatusRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GetControlUpdateStatusResponse> __Marshaller_harness_v1_GetControlUpdateStatusResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetControlUpdateStatusResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.TriggerControlUpdateRequest> __Marshaller_harness_v1_TriggerControlUpdateRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.TriggerControlUpdateRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.TriggerControlUpdateResponse> __Marshaller_harness_v1_TriggerControlUpdateResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.TriggerControlUpdateResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CheckWorkerUpdatesRequest> __Marshaller_harness_v1_CheckWorkerUpdatesRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CheckWorkerUpdatesRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CheckWorkerUpdatesResponse> __Marshaller_harness_v1_CheckWorkerUpdatesResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CheckWorkerUpdatesResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.TriggerWorkerUpdateRequest> __Marshaller_harness_v1_TriggerWorkerUpdateRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.TriggerWorkerUpdateRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.TriggerWorkerUpdateResponse> __Marshaller_harness_v1_TriggerWorkerUpdateResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.TriggerWorkerUpdateResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.UpsertSshHostRequest> __Marshaller_harness_v1_UpsertSshHostRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.UpsertSshHostRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.UpsertSshHostResponse> __Marshaller_harness_v1_UpsertSshHostResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.UpsertSshHostResponse.Parser));
@@ -1083,6 +1099,38 @@ namespace Harness.V1 {
         "ListWorkers",
         __Marshaller_harness_v1_ListWorkersRequest,
         __Marshaller_harness_v1_ListWorkersResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.GetControlUpdateStatusRequest, global::Harness.V1.GetControlUpdateStatusResponse> __Method_GetControlUpdateStatus = new grpc::Method<global::Harness.V1.GetControlUpdateStatusRequest, global::Harness.V1.GetControlUpdateStatusResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "GetControlUpdateStatus",
+        __Marshaller_harness_v1_GetControlUpdateStatusRequest,
+        __Marshaller_harness_v1_GetControlUpdateStatusResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.TriggerControlUpdateRequest, global::Harness.V1.TriggerControlUpdateResponse> __Method_TriggerControlUpdate = new grpc::Method<global::Harness.V1.TriggerControlUpdateRequest, global::Harness.V1.TriggerControlUpdateResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "TriggerControlUpdate",
+        __Marshaller_harness_v1_TriggerControlUpdateRequest,
+        __Marshaller_harness_v1_TriggerControlUpdateResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.CheckWorkerUpdatesRequest, global::Harness.V1.CheckWorkerUpdatesResponse> __Method_CheckWorkerUpdates = new grpc::Method<global::Harness.V1.CheckWorkerUpdatesRequest, global::Harness.V1.CheckWorkerUpdatesResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "CheckWorkerUpdates",
+        __Marshaller_harness_v1_CheckWorkerUpdatesRequest,
+        __Marshaller_harness_v1_CheckWorkerUpdatesResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.TriggerWorkerUpdateRequest, global::Harness.V1.TriggerWorkerUpdateResponse> __Method_TriggerWorkerUpdate = new grpc::Method<global::Harness.V1.TriggerWorkerUpdateRequest, global::Harness.V1.TriggerWorkerUpdateResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "TriggerWorkerUpdate",
+        __Marshaller_harness_v1_TriggerWorkerUpdateRequest,
+        __Marshaller_harness_v1_TriggerWorkerUpdateResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.UpsertSshHostRequest, global::Harness.V1.UpsertSshHostResponse> __Method_UpsertSshHost = new grpc::Method<global::Harness.V1.UpsertSshHostRequest, global::Harness.V1.UpsertSshHostResponse>(
@@ -1176,6 +1224,30 @@ namespace Harness.V1 {
     {
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ListWorkersResponse> ListWorkers(global::Harness.V1.ListWorkersRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.GetControlUpdateStatusResponse> GetControlUpdateStatus(global::Harness.V1.GetControlUpdateStatusRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.TriggerControlUpdateResponse> TriggerControlUpdate(global::Harness.V1.TriggerControlUpdateRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.CheckWorkerUpdatesResponse> CheckWorkerUpdates(global::Harness.V1.CheckWorkerUpdatesRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.TriggerWorkerUpdateResponse> TriggerWorkerUpdate(global::Harness.V1.TriggerWorkerUpdateRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -1288,6 +1360,86 @@ namespace Harness.V1 {
       public virtual grpc::AsyncUnaryCall<global::Harness.V1.ListWorkersResponse> ListWorkersAsync(global::Harness.V1.ListWorkersRequest request, grpc::CallOptions options)
       {
         return CallInvoker.AsyncUnaryCall(__Method_ListWorkers, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GetControlUpdateStatusResponse GetControlUpdateStatus(global::Harness.V1.GetControlUpdateStatusRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetControlUpdateStatus(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GetControlUpdateStatusResponse GetControlUpdateStatus(global::Harness.V1.GetControlUpdateStatusRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_GetControlUpdateStatus, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GetControlUpdateStatusResponse> GetControlUpdateStatusAsync(global::Harness.V1.GetControlUpdateStatusRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetControlUpdateStatusAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GetControlUpdateStatusResponse> GetControlUpdateStatusAsync(global::Harness.V1.GetControlUpdateStatusRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_GetControlUpdateStatus, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.TriggerControlUpdateResponse TriggerControlUpdate(global::Harness.V1.TriggerControlUpdateRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return TriggerControlUpdate(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.TriggerControlUpdateResponse TriggerControlUpdate(global::Harness.V1.TriggerControlUpdateRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_TriggerControlUpdate, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.TriggerControlUpdateResponse> TriggerControlUpdateAsync(global::Harness.V1.TriggerControlUpdateRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return TriggerControlUpdateAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.TriggerControlUpdateResponse> TriggerControlUpdateAsync(global::Harness.V1.TriggerControlUpdateRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_TriggerControlUpdate, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CheckWorkerUpdatesResponse CheckWorkerUpdates(global::Harness.V1.CheckWorkerUpdatesRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CheckWorkerUpdates(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CheckWorkerUpdatesResponse CheckWorkerUpdates(global::Harness.V1.CheckWorkerUpdatesRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_CheckWorkerUpdates, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CheckWorkerUpdatesResponse> CheckWorkerUpdatesAsync(global::Harness.V1.CheckWorkerUpdatesRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CheckWorkerUpdatesAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CheckWorkerUpdatesResponse> CheckWorkerUpdatesAsync(global::Harness.V1.CheckWorkerUpdatesRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_CheckWorkerUpdates, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.TriggerWorkerUpdateResponse TriggerWorkerUpdate(global::Harness.V1.TriggerWorkerUpdateRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return TriggerWorkerUpdate(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.TriggerWorkerUpdateResponse TriggerWorkerUpdate(global::Harness.V1.TriggerWorkerUpdateRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_TriggerWorkerUpdate, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.TriggerWorkerUpdateResponse> TriggerWorkerUpdateAsync(global::Harness.V1.TriggerWorkerUpdateRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return TriggerWorkerUpdateAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.TriggerWorkerUpdateResponse> TriggerWorkerUpdateAsync(global::Harness.V1.TriggerWorkerUpdateRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_TriggerWorkerUpdate, null, options, request);
       }
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::Harness.V1.UpsertSshHostResponse UpsertSshHost(global::Harness.V1.UpsertSshHostRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
@@ -1504,6 +1656,10 @@ namespace Harness.V1 {
     {
       return grpc::ServerServiceDefinition.CreateBuilder()
           .AddMethod(__Method_ListWorkers, serviceImpl.ListWorkers)
+          .AddMethod(__Method_GetControlUpdateStatus, serviceImpl.GetControlUpdateStatus)
+          .AddMethod(__Method_TriggerControlUpdate, serviceImpl.TriggerControlUpdate)
+          .AddMethod(__Method_CheckWorkerUpdates, serviceImpl.CheckWorkerUpdates)
+          .AddMethod(__Method_TriggerWorkerUpdate, serviceImpl.TriggerWorkerUpdate)
           .AddMethod(__Method_UpsertSshHost, serviceImpl.UpsertSshHost)
           .AddMethod(__Method_ListSshHosts, serviceImpl.ListSshHosts)
           .AddMethod(__Method_DeploySshWorker, serviceImpl.DeploySshWorker)
@@ -1524,6 +1680,10 @@ namespace Harness.V1 {
     public static void BindService(grpc::ServiceBinderBase serviceBinder, ClusterAdminServiceBase serviceImpl)
     {
       serviceBinder.AddMethod(__Method_ListWorkers, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListWorkersRequest, global::Harness.V1.ListWorkersResponse>(serviceImpl.ListWorkers));
+      serviceBinder.AddMethod(__Method_GetControlUpdateStatus, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.GetControlUpdateStatusRequest, global::Harness.V1.GetControlUpdateStatusResponse>(serviceImpl.GetControlUpdateStatus));
+      serviceBinder.AddMethod(__Method_TriggerControlUpdate, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.TriggerControlUpdateRequest, global::Harness.V1.TriggerControlUpdateResponse>(serviceImpl.TriggerControlUpdate));
+      serviceBinder.AddMethod(__Method_CheckWorkerUpdates, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.CheckWorkerUpdatesRequest, global::Harness.V1.CheckWorkerUpdatesResponse>(serviceImpl.CheckWorkerUpdates));
+      serviceBinder.AddMethod(__Method_TriggerWorkerUpdate, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.TriggerWorkerUpdateRequest, global::Harness.V1.TriggerWorkerUpdateResponse>(serviceImpl.TriggerWorkerUpdate));
       serviceBinder.AddMethod(__Method_UpsertSshHost, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.UpsertSshHostRequest, global::Harness.V1.UpsertSshHostResponse>(serviceImpl.UpsertSshHost));
       serviceBinder.AddMethod(__Method_ListSshHosts, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListSshHostsRequest, global::Harness.V1.ListSshHostsResponse>(serviceImpl.ListSshHosts));
       serviceBinder.AddMethod(__Method_DeploySshWorker, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeploySshWorkerRequest, global::Harness.V1.DeploySshWorkerResponse>(serviceImpl.DeploySshWorker));

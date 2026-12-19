@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { UpdateStatus } from "./types_pb";
+import { file_harness_v1_types } from "./types_pb";
 import type { InterruptResolution, RunEvent, TaskCommitBundle, TaskDispatchBundle } from "./execution_pb";
 import { file_harness_v1_execution } from "./execution_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/tunnel.proto.
  */
 export const file_harness_v1_tunnel: GenFile = /*@__PURE__*/
-  fileDesc("ChdoYXJuZXNzL3YxL3R1bm5lbC5wcm90bxIKaGFybmVzcy52MSKhAgoLV29ya2VySGVsbG8SEQoJd29ya2VyX2lkGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSMwoGbGFiZWxzGAUgAygLMiMuaGFybmVzcy52MS5Xb3JrZXJIZWxsby5MYWJlbHNFbnRyeRIXCg9tYXhfY29uY3VycmVuY3kYBiABKAUSEwoLYXBpX3ZlcnNpb24YByABKAkSFQoNYnVpbGRfdmVyc2lvbhgIIAEoCRIWCg5vbmVzaG90X3J1bl9pZBgJIAEoCRISCgphdXRoX3Rva2VuGAogASgJGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiggEKD1dvcmtlckhlYXJ0YmVhdBIRCgl3b3JrZXJfaWQYASABKAkSFgoOYWN0aXZlX3J1bl9pZHMYAiADKAkSEwoLY3B1X3BlcmNlbnQYAyABKAESFAoMbWVtb3J5X2J5dGVzGAQgASgEEhkKEXRpbWVzdGFtcF91bml4X21zGAUgASgDIlYKCldlbGNvbWVBY2sSEwoLYXBpX3ZlcnNpb24YASABKAkSEwoLaW5zdGFuY2VfaWQYAiABKAkSHgoWaGVhcnRiZWF0X2ludGVydmFsX3NlYxgDIAEoBSL1AQoUV29ya2VyVG9Db250cm9sRnJhbWUSKAoFaGVsbG8YASABKAsyFy5oYXJuZXNzLnYxLldvcmtlckhlbGxvSAASMAoJaGVhcnRiZWF0GAIgASgLMhsuaGFybmVzcy52MS5Xb3JrZXJIZWFydGJlYXRIABIpCglydW5fZXZlbnQYAyABKAsyFC5oYXJuZXNzLnYxLlJ1bkV2ZW50SAASMgoKcnVuX2NvbW1pdBgEIAEoCzIcLmhhcm5lc3MudjEuVGFza0NvbW1pdEJ1bmRsZUgAEhkKD2Fja19jb250cm9sX3NlcRgFIAEoBEgAQgcKBWZyYW1lIocCChRDb250cm9sVG9Xb3JrZXJGcmFtZRITCgtjb250cm9sX3NlcRgBIAEoBBIpCgd3ZWxjb21lGAIgASgLMhYuaGFybmVzcy52MS5XZWxjb21lQWNrSAASNgoMZGlzcGF0Y2hfcnVuGAMgASgLMh4uaGFybmVzcy52MS5UYXNrRGlzcGF0Y2hCdW5kbGVIABI8ChFyZXNvbHZlX2ludGVycnVwdBgEIAEoCzIfLmhhcm5lc3MudjEuSW50ZXJydXB0UmVzb2x1dGlvbkgAEhcKDWNhbmNlbF9ydW5faWQYBSABKAlIABIXCg1hY2tfZXZlbnRfc2VxGAYgASgESABCBwoFZnJhbWUyawoTV29ya2VyVHVubmVsU2VydmljZRJUCgpPcGVuVHVubmVsEiAuaGFybmVzcy52MS5Xb3JrZXJUb0NvbnRyb2xGcmFtZRogLmhhcm5lc3MudjEuQ29udHJvbFRvV29ya2VyRnJhbWUoATABQnIKE2NvbS5oYXJuZXNzZ3JvdXAudjFQAVpGZ2l0aHViLmNvbS96aGFuZ2ppb25nYWktZGVidWcvSGFybmVzc0dyb3VwL2dlbi9nby9oYXJuZXNzL3YxO2hhcm5lc3N2MaoCCkhhcm5lc3MuVjG6AgNIVjFiBnByb3RvMw", [file_harness_v1_execution]);
+  fileDesc("ChdoYXJuZXNzL3YxL3R1bm5lbC5wcm90bxIKaGFybmVzcy52MSK3AgoLV29ya2VySGVsbG8SEQoJd29ya2VyX2lkGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSMwoGbGFiZWxzGAUgAygLMiMuaGFybmVzcy52MS5Xb3JrZXJIZWxsby5MYWJlbHNFbnRyeRIXCg9tYXhfY29uY3VycmVuY3kYBiABKAUSEwoLYXBpX3ZlcnNpb24YByABKAkSFQoNYnVpbGRfdmVyc2lvbhgIIAEoCRIWCg5vbmVzaG90X3J1bl9pZBgJIAEoCRISCgphdXRoX3Rva2VuGAogASgJEhQKDGJ1aWxkX2NvbW1pdBgLIAEoCRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIoIBCg9Xb3JrZXJIZWFydGJlYXQSEQoJd29ya2VyX2lkGAEgASgJEhYKDmFjdGl2ZV9ydW5faWRzGAIgAygJEhMKC2NwdV9wZXJjZW50GAMgASgBEhQKDG1lbW9yeV9ieXRlcxgEIAEoBBIZChF0aW1lc3RhbXBfdW5peF9tcxgFIAEoAyJWCgpXZWxjb21lQWNrEhMKC2FwaV92ZXJzaW9uGAEgASgJEhMKC2luc3RhbmNlX2lkGAIgASgJEh4KFmhlYXJ0YmVhdF9pbnRlcnZhbF9zZWMYAyABKAUiLQoTV29ya2VyVXBkYXRlQ29tbWFuZBIWCg50YXJnZXRfdmVyc2lvbhgBIAEoCSJRChJXb3JrZXJVcGRhdGVSZXBvcnQSEQoJd29ya2VyX2lkGAEgASgJEigKBnN0YXR1cxgCIAEoCzIYLmhhcm5lc3MudjEuVXBkYXRlU3RhdHVzIq4CChRXb3JrZXJUb0NvbnRyb2xGcmFtZRIoCgVoZWxsbxgBIAEoCzIXLmhhcm5lc3MudjEuV29ya2VySGVsbG9IABIwCgloZWFydGJlYXQYAiABKAsyGy5oYXJuZXNzLnYxLldvcmtlckhlYXJ0YmVhdEgAEikKCXJ1bl9ldmVudBgDIAEoCzIULmhhcm5lc3MudjEuUnVuRXZlbnRIABIyCgpydW5fY29tbWl0GAQgASgLMhwuaGFybmVzcy52MS5UYXNrQ29tbWl0QnVuZGxlSAASGQoPYWNrX2NvbnRyb2xfc2VxGAUgASgESAASNwoNdXBkYXRlX3JlcG9ydBgGIAEoCzIeLmhhcm5lc3MudjEuV29ya2VyVXBkYXRlUmVwb3J0SABCBwoFZnJhbWUiwQIKFENvbnRyb2xUb1dvcmtlckZyYW1lEhMKC2NvbnRyb2xfc2VxGAEgASgEEikKB3dlbGNvbWUYAiABKAsyFi5oYXJuZXNzLnYxLldlbGNvbWVBY2tIABI2CgxkaXNwYXRjaF9ydW4YAyABKAsyHi5oYXJuZXNzLnYxLlRhc2tEaXNwYXRjaEJ1bmRsZUgAEjwKEXJlc29sdmVfaW50ZXJydXB0GAQgASgLMh8uaGFybmVzcy52MS5JbnRlcnJ1cHRSZXNvbHV0aW9uSAASFwoNY2FuY2VsX3J1bl9pZBgFIAEoCUgAEhcKDWFja19ldmVudF9zZXEYBiABKARIABI4Cg11cGRhdGVfd29ya2VyGAcgASgLMh8uaGFybmVzcy52MS5Xb3JrZXJVcGRhdGVDb21tYW5kSABCBwoFZnJhbWUyawoTV29ya2VyVHVubmVsU2VydmljZRJUCgpPcGVuVHVubmVsEiAuaGFybmVzcy52MS5Xb3JrZXJUb0NvbnRyb2xGcmFtZRogLmhhcm5lc3MudjEuQ29udHJvbFRvV29ya2VyRnJhbWUoATABQnIKE2NvbS5oYXJuZXNzZ3JvdXAudjFQAVpGZ2l0aHViLmNvbS96aGFuZ2ppb25nYWktZGVidWcvSGFybmVzc0dyb3VwL2dlbi9nby9oYXJuZXNzL3YxO2hhcm5lc3N2MaoCCkhhcm5lc3MuVjG6AgNIVjFiBnByb3RvMw", [file_harness_v1_types, file_harness_v1_execution]);
 
 /**
  * @generated from message harness.v1.WorkerHello
@@ -67,6 +69,11 @@ export type WorkerHello = Message<"harness.v1.WorkerHello"> & {
    * @generated from field: string auth_token = 10;
    */
   authToken: string;
+
+  /**
+   * @generated from field: string build_commit = 11;
+   */
+  buildCommit: string;
 };
 
 /**
@@ -141,6 +148,45 @@ export const WelcomeAckSchema: GenMessage<WelcomeAck> = /*@__PURE__*/
   messageDesc(file_harness_v1_tunnel, 2);
 
 /**
+ * @generated from message harness.v1.WorkerUpdateCommand
+ */
+export type WorkerUpdateCommand = Message<"harness.v1.WorkerUpdateCommand"> & {
+  /**
+   * @generated from field: string target_version = 1;
+   */
+  targetVersion: string;
+};
+
+/**
+ * Describes the message harness.v1.WorkerUpdateCommand.
+ * Use `create(WorkerUpdateCommandSchema)` to create a new message.
+ */
+export const WorkerUpdateCommandSchema: GenMessage<WorkerUpdateCommand> = /*@__PURE__*/
+  messageDesc(file_harness_v1_tunnel, 3);
+
+/**
+ * @generated from message harness.v1.WorkerUpdateReport
+ */
+export type WorkerUpdateReport = Message<"harness.v1.WorkerUpdateReport"> & {
+  /**
+   * @generated from field: string worker_id = 1;
+   */
+  workerId: string;
+
+  /**
+   * @generated from field: harness.v1.UpdateStatus status = 2;
+   */
+  status?: UpdateStatus | undefined;
+};
+
+/**
+ * Describes the message harness.v1.WorkerUpdateReport.
+ * Use `create(WorkerUpdateReportSchema)` to create a new message.
+ */
+export const WorkerUpdateReportSchema: GenMessage<WorkerUpdateReport> = /*@__PURE__*/
+  messageDesc(file_harness_v1_tunnel, 4);
+
+/**
  * @generated from message harness.v1.WorkerToControlFrame
  */
 export type WorkerToControlFrame = Message<"harness.v1.WorkerToControlFrame"> & {
@@ -177,6 +223,12 @@ export type WorkerToControlFrame = Message<"harness.v1.WorkerToControlFrame"> & 
      */
     value: bigint;
     case: "ackControlSeq";
+  } | {
+    /**
+     * @generated from field: harness.v1.WorkerUpdateReport update_report = 6;
+     */
+    value: WorkerUpdateReport;
+    case: "updateReport";
   } | { case: undefined; value?: undefined };
 };
 
@@ -185,7 +237,7 @@ export type WorkerToControlFrame = Message<"harness.v1.WorkerToControlFrame"> & 
  * Use `create(WorkerToControlFrameSchema)` to create a new message.
  */
 export const WorkerToControlFrameSchema: GenMessage<WorkerToControlFrame> = /*@__PURE__*/
-  messageDesc(file_harness_v1_tunnel, 3);
+  messageDesc(file_harness_v1_tunnel, 5);
 
 /**
  * @generated from message harness.v1.ControlToWorkerFrame
@@ -229,6 +281,12 @@ export type ControlToWorkerFrame = Message<"harness.v1.ControlToWorkerFrame"> & 
      */
     value: bigint;
     case: "ackEventSeq";
+  } | {
+    /**
+     * @generated from field: harness.v1.WorkerUpdateCommand update_worker = 7;
+     */
+    value: WorkerUpdateCommand;
+    case: "updateWorker";
   } | { case: undefined; value?: undefined };
 };
 
@@ -237,7 +295,7 @@ export type ControlToWorkerFrame = Message<"harness.v1.ControlToWorkerFrame"> & 
  * Use `create(ControlToWorkerFrameSchema)` to create a new message.
  */
 export const ControlToWorkerFrameSchema: GenMessage<ControlToWorkerFrame> = /*@__PURE__*/
-  messageDesc(file_harness_v1_tunnel, 4);
+  messageDesc(file_harness_v1_tunnel, 6);
 
 /**
  * Reverse bidirectional gRPC tunnel established from stateless workers to the Control Plane.

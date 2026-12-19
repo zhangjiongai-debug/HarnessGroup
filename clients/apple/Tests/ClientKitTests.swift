@@ -112,6 +112,17 @@ struct ClientKitTestRunner {
         let emptySHA = try UpdateEngine.computeSHA256Hex(of: emptyTmp)
         assert(emptySHA == candidate.expectedSHA256, "Expected SHA-256 of empty file to match manifest")
 
+        let statusJSON = Data(#"{"phase":"UPDATE_PHASE_DOWNLOADING","currentVersion":"0.1.8","targetVersion":"0.1.9","latestVersion":"0.1.9","platform":"darwin-arm64","downloadedBytes":"524288","totalBytes":"1048576","progressPercent":50.0,"message":"正在下载…"}"#.utf8)
+        let decodedStatus = try JSONDecoder().decode(UpdateStatusDTO.self, from: statusJSON)
+        assert(decodedStatus.phase == .downloading)
+        assert(decodedStatus.downloadedBytes == 524288)
+        assert(decodedStatus.totalBytes == 1048576)
+        assert(decodedStatus.progressPercent == 50.0)
+
+        let mixedReleasesJSON = Data(#"[{"tag_name":"control-v0.1.99","draft":false,"assets":[{"name":"HarnessGroup-control-darwin-arm64.tar.gz","size":10,"browser_download_url":"https://example.com/c.tar.gz"}]},{"tag_name":"worker-v0.1.99","draft":false,"assets":[{"name":"HarnessGroup-worker-darwin-arm64.tar.gz","size":10,"browser_download_url":"https://example.com/w.tar.gz"}]},{"tag_name":"macos-v0.1.8","draft":false,"assets":[{"name":"HarnessGroup-macos.zip","size":1024,"browser_download_url":"https://example.com/app.zip"}]}]"#.utf8)
+        let picked = try UpdateEngine.selectLatestMacOSRelease(from: mixedReleasesJSON)
+        assert(picked?.tagName == "macos-v0.1.8")
+
         print("All macOS ClientKit tests passed!")
     }
 

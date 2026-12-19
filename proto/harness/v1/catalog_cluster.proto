@@ -28,6 +28,8 @@ message GetSystemInfoResponse {
   string arch = 6;
   string default_workspace_path = 7;
   int32 online_workers = 8;
+  string build_version = 9;
+  string build_commit = 10;
 }
 
 message Project {
@@ -320,6 +322,8 @@ message WorkerNodeInfo {
   bool online = 11;
   string connected_instance_id = 12;
   string version = 13;
+  UpdateStatus update_status = 14;
+  string build_commit = 15;
 }
 
 message ListWorkersRequest {}
@@ -445,8 +449,59 @@ message DeleteEnvTemplateResponse {
   bool ok = 1;
 }
 
+message GetControlUpdateStatusRequest {
+  bool check_remote = 1;
+}
+
+message GetControlUpdateStatusResponse {
+  UpdateStatus status = 1;
+}
+
+message TriggerControlUpdateRequest {
+  string target_version = 1;
+}
+
+message TriggerControlUpdateResponse {
+  UpdateStatus status = 1;
+}
+
+message WorkerUpdateEntry {
+  string worker_id = 1;
+  string hostname = 2;
+  string os = 3;
+  string arch = 4;
+  string platform = 5;
+  bool online = 6;
+  string current_version = 7;
+  UpdateStatus status = 8;
+}
+
+message CheckWorkerUpdatesRequest {
+  bool check_remote = 1;
+}
+
+message CheckWorkerUpdatesResponse {
+  string latest_version = 1;
+  string latest_commit = 2;
+  repeated WorkerUpdateEntry workers = 3;
+}
+
+message TriggerWorkerUpdateRequest {
+  repeated string worker_ids = 1;
+  string target_version = 2;
+}
+
+message TriggerWorkerUpdateResponse {
+  repeated WorkerUpdateEntry workers = 1;
+}
+
 service ClusterAdminService {
   rpc ListWorkers(ListWorkersRequest) returns (ListWorkersResponse);
+
+  rpc GetControlUpdateStatus(GetControlUpdateStatusRequest) returns (GetControlUpdateStatusResponse);
+  rpc TriggerControlUpdate(TriggerControlUpdateRequest) returns (TriggerControlUpdateResponse);
+  rpc CheckWorkerUpdates(CheckWorkerUpdatesRequest) returns (CheckWorkerUpdatesResponse);
+  rpc TriggerWorkerUpdate(TriggerWorkerUpdateRequest) returns (TriggerWorkerUpdateResponse);
 
   rpc UpsertSshHost(UpsertSshHostRequest) returns (UpsertSshHostResponse);
   rpc ListSshHosts(ListSshHostsRequest) returns (ListSshHostsResponse);

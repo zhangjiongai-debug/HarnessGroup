@@ -1,0 +1,141 @@
+name: Release Control Plane
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'control-plane/**'
+      - 'proto/**'
+      - 'gen/go/**'
+      - '.github/workflows/control-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: control-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build & Publish Control Plane
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: control-plane/go.mod
+
+      - name: Run Go unit tests
+        working-directory: control-plane
+        run: go test ./...
+
+      - name: Cross-compile and package Control Plane binaries
+        id: pkg
+        run: |
+          set -euo pipefail
+          BASE_VER="$(tr -d '[:space:]' < control-plane/VERSION)"
+          BUILD_NUM="$(git rev-list --count HEAD)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          DOT_COUNT="$(printf '%s' "$BASE_VER" | tr -cd '.' | wc -c | tr -d ' ')"
+          if [ "$DOT_COUNT" -eq 1 ]; then
+            APP_VERSION="${BASE_VER}.${BUILD_NUM}"
+          else
+            APP_VERSION="$BASE_VER"
+          fi
+          TAG_NAME="control-v${APP_VERSION}"
+          PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+          OUT_DIR="${PWD}/dist/control"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR"
+
+          LDFLAGS="-s -w -X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Version=${APP_VERSION} -X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Build=${BUILD_NUM} -X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Commit=${SHORT_SHA}"
+
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            PLATFORM="${GOOS}-${GOARCH}"
+            STAGE="${OUT_DIR}/stage-${PLATFORM}"
+            mkdir -p "$STAGE"
+            echo "Building harness-control for ${PLATFORM}..."
+            (cd control-plane && CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -ldflags "$LDFLAGS" -o "${STAGE}/harness-control" ./cmd/harness-control)
+            chmod +x "${STAGE}/harness-control"
+            ARCHIVE="HarnessGroup-control-${PLATFORM}.tar.gz"
+            tar -C "$STAGE" -czf "${OUT_DIR}/${ARCHIVE}" harness-control
+            SHA256="$(sha256sum "${OUT_DIR}/${ARCHIVE}" | awk '{print $1}')"
+            printf '%s  %s\n' "$SHA256" "$ARCHIVE" > "${OUT_DIR}/${ARCHIVE}.sha256"
+            rm -rf "$STAGE"
+          done
+
+          python3 - "$OUT_DIR" "$APP_VERSION" "$BUILD_NUM" "$SHORT_SHA" "$PUBLISHED_AT" <<'PYEOF'
+          import hashlib, json, os, sys
+          out_dir, version, build, commit, published_at = sys.argv[1:6]
+          assets = {}
+          for platform in ["darwin-arm64", "darwin-amd64", "linux-amd64", "linux-arm64"]:
+              name = f"HarnessGroup-control-{platform}.tar.gz"
+              path = os.path.join(out_dir, name)
+              h = hashlib.sha256(open(path, "rb").read()).hexdigest()
+              assets[platform] = {
+                  "asset_name": name,
+                  "sha256": h,
+                  "size": os.path.getsize(path),
+              }
+          manifest = {
+              "component": "control",
+              "version": version,
+              "build": int(build),
+              "commit": commit,
+              "published_at": published_at,
+              "assets": assets,
+          }
+          with open(os.path.join(out_dir, "HarnessGroup-control-manifest.json"), "w") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          PYEOF
+
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_VERSION: ${{ steps.pkg.outputs.app_version }}
+          TAG_NAME: ${{ steps.pkg.outputs.tag_name }}
+          SHORT_SHA: ${{ steps.pkg.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          NOTES="$(git log -n 5 --pretty=format:'- %s (%h)' -- control-plane proto || true)"
+          if [ -z "$NOTES" ]; then
+            NOTES="- Release Control Plane v${APP_VERSION} (${SHORT_SHA})"
+          fi
+
+          ASSETS=(
+            dist/control/HarnessGroup-control-darwin-arm64.tar.gz
+            dist/control/HarnessGroup-control-darwin-arm64.tar.gz.sha256
+            dist/control/HarnessGroup-control-darwin-amd64.tar.gz
+            dist/control/HarnessGroup-control-darwin-amd64.tar.gz.sha256
+            dist/control/HarnessGroup-control-linux-amd64.tar.gz
+            dist/control/HarnessGroup-control-linux-amd64.tar.gz.sha256
+            dist/control/HarnessGroup-control-linux-arm64.tar.gz
+            dist/control/HarnessGroup-control-linux-arm64.tar.gz.sha256
+            dist/control/HarnessGroup-control-manifest.json
+          )
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$TAG_NAME" "${ASSETS[@]}" \
+              --target "${GITHUB_SHA}" \
+              --title "HarnessGroup Control Plane v${APP_VERSION}" \
+              --notes "$NOTES" \
+              --latest=false
+          fi

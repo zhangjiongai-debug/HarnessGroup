@@ -343,6 +343,64 @@ public nonisolated enum HV1HookStage: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+public nonisolated enum HV1UpdatePhase: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case idle // = 1
+  case checking // = 2
+  case available // = 3
+  case downloading // = 4
+  case updating // = 5
+  case completed // = 6
+  case failed // = 7
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .idle
+    case 2: self = .checking
+    case 3: self = .available
+    case 4: self = .downloading
+    case 5: self = .updating
+    case 6: self = .completed
+    case 7: self = .failed
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .idle: return 1
+    case .checking: return 2
+    case .available: return 3
+    case .downloading: return 4
+    case .updating: return 5
+    case .completed: return 6
+    case .failed: return 7
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1UpdatePhase] = [
+    .unspecified,
+    .idle,
+    .checking,
+    .available,
+    .downloading,
+    .updating,
+    .completed,
+    .failed,
+  ]
+
+}
+
 /// Encrypted reasoning state preserved across stateless multi-turn OpenAI Responses calls.
 public nonisolated struct HV1EncryptedReasoning: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
@@ -996,6 +1054,40 @@ public nonisolated struct HV1GitOutcome: Sendable {
   public init() {}
 }
 
+public nonisolated struct HV1UpdateStatus: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var phase: HV1UpdatePhase = .unspecified
+
+  public var currentVersion: String = String()
+
+  public var targetVersion: String = String()
+
+  public var latestVersion: String = String()
+
+  public var platform: String = String()
+
+  public var downloadedBytes: Int64 = 0
+
+  public var totalBytes: Int64 = 0
+
+  public var progressPercent: Double = 0
+
+  public var message: String = String()
+
+  public var error: String = String()
+
+  public var updatedAtUnixMs: Int64 = 0
+
+  public var commit: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "harness.v1"
@@ -1026,6 +1118,10 @@ nonisolated extension HV1PermissionMode: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension HV1HookStage: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0HOOK_STAGE_UNSPECIFIED\0\u{1}HOOK_STAGE_USER_PROMPT_SUBMIT\0\u{1}HOOK_STAGE_PRE_TOOL_USE\0\u{1}HOOK_STAGE_POST_TOOL_USE\0\u{1}HOOK_STAGE_STOP\0")
+}
+
+nonisolated extension HV1UpdatePhase: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0UPDATE_PHASE_UNSPECIFIED\0\u{1}UPDATE_PHASE_IDLE\0\u{1}UPDATE_PHASE_CHECKING\0\u{1}UPDATE_PHASE_AVAILABLE\0\u{1}UPDATE_PHASE_DOWNLOADING\0\u{1}UPDATE_PHASE_UPDATING\0\u{1}UPDATE_PHASE_COMPLETED\0\u{1}UPDATE_PHASE_FAILED\0")
 }
 
 nonisolated extension HV1EncryptedReasoning: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -2460,6 +2556,91 @@ nonisolated extension HV1GitOutcome: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.pushed != rhs.pushed {return false}
     if lhs.uncommittedDiffPatch != rhs.uncommittedDiffPatch {return false}
     if lhs.changedFiles != rhs.changedFiles {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1UpdateStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".UpdateStatus"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}phase\0\u{3}current_version\0\u{3}target_version\0\u{3}latest_version\0\u{1}platform\0\u{3}downloaded_bytes\0\u{3}total_bytes\0\u{3}progress_percent\0\u{1}message\0\u{1}error\0\u{3}updated_at_unix_ms\0\u{1}commit\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.phase) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.currentVersion) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.targetVersion) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.latestVersion) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.platform) }()
+      case 6: try { try decoder.decodeSingularInt64Field(value: &self.downloadedBytes) }()
+      case 7: try { try decoder.decodeSingularInt64Field(value: &self.totalBytes) }()
+      case 8: try { try decoder.decodeSingularDoubleField(value: &self.progressPercent) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.message) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.error) }()
+      case 11: try { try decoder.decodeSingularInt64Field(value: &self.updatedAtUnixMs) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self.commit) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.phase != .unspecified {
+      try visitor.visitSingularEnumField(value: self.phase, fieldNumber: 1)
+    }
+    if !self.currentVersion.isEmpty {
+      try visitor.visitSingularStringField(value: self.currentVersion, fieldNumber: 2)
+    }
+    if !self.targetVersion.isEmpty {
+      try visitor.visitSingularStringField(value: self.targetVersion, fieldNumber: 3)
+    }
+    if !self.latestVersion.isEmpty {
+      try visitor.visitSingularStringField(value: self.latestVersion, fieldNumber: 4)
+    }
+    if !self.platform.isEmpty {
+      try visitor.visitSingularStringField(value: self.platform, fieldNumber: 5)
+    }
+    if self.downloadedBytes != 0 {
+      try visitor.visitSingularInt64Field(value: self.downloadedBytes, fieldNumber: 6)
+    }
+    if self.totalBytes != 0 {
+      try visitor.visitSingularInt64Field(value: self.totalBytes, fieldNumber: 7)
+    }
+    if self.progressPercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.progressPercent, fieldNumber: 8)
+    }
+    if !self.message.isEmpty {
+      try visitor.visitSingularStringField(value: self.message, fieldNumber: 9)
+    }
+    if !self.error.isEmpty {
+      try visitor.visitSingularStringField(value: self.error, fieldNumber: 10)
+    }
+    if self.updatedAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.updatedAtUnixMs, fieldNumber: 11)
+    }
+    if !self.commit.isEmpty {
+      try visitor.visitSingularStringField(value: self.commit, fieldNumber: 12)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1UpdateStatus, rhs: HV1UpdateStatus) -> Bool {
+    if lhs.phase != rhs.phase {return false}
+    if lhs.currentVersion != rhs.currentVersion {return false}
+    if lhs.targetVersion != rhs.targetVersion {return false}
+    if lhs.latestVersion != rhs.latestVersion {return false}
+    if lhs.platform != rhs.platform {return false}
+    if lhs.downloadedBytes != rhs.downloadedBytes {return false}
+    if lhs.totalBytes != rhs.totalBytes {return false}
+    if lhs.progressPercent != rhs.progressPercent {return false}
+    if lhs.message != rhs.message {return false}
+    if lhs.error != rhs.error {return false}
+    if lhs.updatedAtUnixMs != rhs.updatedAtUnixMs {return false}
+    if lhs.commit != rhs.commit {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

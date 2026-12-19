@@ -60,6 +60,7 @@ private static final long serialVersionUID = 0L;
     RUN_EVENT(3),
     RUN_COMMIT(4),
     ACK_CONTROL_SEQ(5),
+    UPDATE_REPORT(6),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -82,6 +83,7 @@ private static final long serialVersionUID = 0L;
         case 3: return RUN_EVENT;
         case 4: return RUN_COMMIT;
         case 5: return ACK_CONTROL_SEQ;
+        case 6: return UPDATE_REPORT;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -274,6 +276,45 @@ private static final long serialVersionUID = 0L;
     return 0L;
   }
 
+  public static final int UPDATE_REPORT_FIELD_NUMBER = 6;
+  /**
+   * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+   * @return Whether the updateReport field is set.
+   */
+  @java.lang.Override
+  public boolean hasUpdateReport() {
+    return frameCase_ == 6;
+  }
+  /**
+   * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+   * @return The updateReport.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.WorkerUpdateReport getUpdateReport() {
+    if (frameCase_ == 6) {
+       return (com.harnessgroup.v1.WorkerUpdateReport) frame_;
+    }
+    return com.harnessgroup.v1.WorkerUpdateReport.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.WorkerUpdateReportOrBuilder getUpdateReportOrBuilder() {
+    if (frameCase_ == 6) {
+       return (com.harnessgroup.v1.WorkerUpdateReport) frame_;
+    }
+    return com.harnessgroup.v1.WorkerUpdateReport.getDefaultInstance();
+  }
+  private void writeUpdateReportField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.WorkerUpdateReport tmp = (com.harnessgroup.v1.WorkerUpdateReport) frame_;
+    output.writeUInt32NoTag(50);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -304,6 +345,9 @@ private static final long serialVersionUID = 0L;
       output.writeUInt64(
           5, (long)((java.lang.Long) frame_));
     }
+    if (frameCase_ == 6) {
+      writeUpdateReportField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -328,6 +372,10 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeUInt64Size(
             5, (long)((java.lang.Long) frame_));
+    }
+    if (frameCase_ == 6) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(6, (com.harnessgroup.v1.WorkerUpdateReport) frame_);
     }
     return size;
   }
@@ -375,6 +423,10 @@ private static final long serialVersionUID = 0L;
         if (getAckControlSeq()
             != other.getAckControlSeq()) return false;
         break;
+      case 6:
+        if (!getUpdateReport()
+            .equals(other.getUpdateReport())) return false;
+        break;
       case 0:
       default:
     }
@@ -410,6 +462,10 @@ private static final long serialVersionUID = 0L;
         hash = (37 * hash) + ACK_CONTROL_SEQ_FIELD_NUMBER;
         hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
             getAckControlSeq());
+        break;
+      case 6:
+        hash = (37 * hash) + UPDATE_REPORT_FIELD_NUMBER;
+        hash = (53 * hash) + getUpdateReport().hashCode();
         break;
       case 0:
       default:
@@ -557,9 +613,12 @@ private static final long serialVersionUID = 0L;
       if (runCommitBuilder_ != null) {
         runCommitBuilder_.clear();
       }
+      if (updateReportBuilder_ != null) {
+        updateReportBuilder_.clear();
+      }
       frameCase_ = 0;
       frame_ = null;
-      bitField0_ = (bitField0_ & ~0x0000001f);
+      bitField0_ = (bitField0_ & ~0x0000003f);
       return this;
     }
 
@@ -622,6 +681,13 @@ private static final long serialVersionUID = 0L;
         result.frameCase_ = 4;
         ;
       }
+      if (((from_bitField0_ & 0x00000020) != 0)) {
+        result.frame_ = updateReportBuilder_ == null
+            ? frame_
+            : updateReportBuilder_.build();
+        result.frameCase_ = 6;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00000010);
       if ((from_bitField0_ & 0x00000010) != 0) {
         result.frameCase_ = frameCase_;
@@ -661,6 +727,10 @@ private static final long serialVersionUID = 0L;
         }
         case ACK_CONTROL_SEQ: {
           setAckControlSeq(other.getAckControlSeq());
+          break;
+        }
+        case UPDATE_REPORT: {
+          mergeUpdateReport(other.getUpdateReport());
           break;
         }
         case FRAME_NOT_SET: {
@@ -711,6 +781,10 @@ private static final long serialVersionUID = 0L;
               parseAckControlSeq(input);
               break;
             } // case 40
+            case 50: {
+              parseUpdateReport(input, extensionRegistry);
+              break;
+            } // case 50
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -735,7 +809,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearFrame() {
-      bitField0_ = (bitField0_ & ~0x0000001f);
+      bitField0_ = (bitField0_ & ~0x0000003f);
       frameCase_ = 0;
       frame_ = null;
       onChanged();
@@ -744,7 +818,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearFrameHasBits() {
-      bitField0_ = (bitField0_ & ~0x0000001f);
+      bitField0_ = (bitField0_ & ~0x0000003f);
     }
 
     private int bitField0_;
@@ -1518,6 +1592,183 @@ private static final long serialVersionUID = 0L;
         frameCase_ = 5;
         bitField0_ |= 0x00000010; // fallthrough
       case 5:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.WorkerUpdateReport, com.harnessgroup.v1.WorkerUpdateReport.Builder, com.harnessgroup.v1.WorkerUpdateReportOrBuilder> updateReportBuilder_;
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     * @return Whether the updateReport field is set.
+     */
+    @java.lang.Override
+    public boolean hasUpdateReport() {
+      return frameCase_ == 6;
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     * @return The updateReport.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.WorkerUpdateReport getUpdateReport() {
+      if (updateReportBuilder_ == null) {
+        if (frameCase_ == 6) {
+          return (com.harnessgroup.v1.WorkerUpdateReport) frame_;
+        }
+        return com.harnessgroup.v1.WorkerUpdateReport.getDefaultInstance();
+      } else {
+        if (frameCase_ == 6) {
+          return updateReportBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.WorkerUpdateReport.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     */
+    public Builder setUpdateReport(com.harnessgroup.v1.WorkerUpdateReport value) {
+      if (updateReportBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        updateReportBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 6;
+        bitField0_ |= 0x00000020; // fallthrough
+      case 6:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     */
+    public Builder setUpdateReport(
+        com.harnessgroup.v1.WorkerUpdateReport.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setUpdateReport(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     */
+    public Builder mergeUpdateReport(com.harnessgroup.v1.WorkerUpdateReport value) {
+      if (updateReportBuilder_ == null) {
+        if (frameCase_ == 6 &&
+            frame_ != com.harnessgroup.v1.WorkerUpdateReport.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.WorkerUpdateReport.newBuilder((com.harnessgroup.v1.WorkerUpdateReport) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 6) {
+          updateReportBuilder_.mergeFrom(value);
+        } else {
+          updateReportBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 6;
+        bitField0_ |= 0x00000020; // fallthrough
+      case 6:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     */
+    public Builder clearUpdateReport() {
+      if (updateReportBuilder_ == null) {
+        if (frameCase_ == 6) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000020);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 6) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000020);
+          frame_ = null;
+        }
+        updateReportBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     */
+    public com.harnessgroup.v1.WorkerUpdateReport.Builder getUpdateReportBuilder() {
+      return internalGetUpdateReportFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.WorkerUpdateReportOrBuilder getUpdateReportOrBuilder() {
+      if ((frameCase_ == 6) && (updateReportBuilder_ != null)) {
+        return updateReportBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 6) {
+          return (com.harnessgroup.v1.WorkerUpdateReport) frame_;
+        }
+        return com.harnessgroup.v1.WorkerUpdateReport.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.WorkerUpdateReport, com.harnessgroup.v1.WorkerUpdateReport.Builder, com.harnessgroup.v1.WorkerUpdateReportOrBuilder> 
+        internalGetUpdateReportFieldBuilder() {
+      if (updateReportBuilder_ == null) {
+        if (!(frameCase_ == 6)) {
+          frame_ = com.harnessgroup.v1.WorkerUpdateReport.getDefaultInstance();
+        }
+        updateReportBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.WorkerUpdateReport, com.harnessgroup.v1.WorkerUpdateReport.Builder, com.harnessgroup.v1.WorkerUpdateReportOrBuilder>(
+                (com.harnessgroup.v1.WorkerUpdateReport) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 6;
+        bitField0_ |= 0x00000020; // fallthrough
+      case 6:
+        break;
+      }
+      onChanged();
+      return updateReportBuilder_;
+    }
+    private void parseUpdateReport(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetUpdateReportFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 6;
+        bitField0_ |= 0x00000020; // fallthrough
+      case 6:
         break;
       }
     }

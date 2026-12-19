@@ -312,6 +312,47 @@ final class HarnessConnectClient: Sendable {
         return res.workers ?? []
     }
 
+    func getControlUpdateStatus(checkRemote: Bool) async throws -> UpdateStatusDTO {
+        struct Req: Encodable { var checkRemote: Bool }
+        struct Res: Decodable { var status: UpdateStatusDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ClusterAdminService/GetControlUpdateStatus",
+            request: Req(checkRemote: checkRemote)
+        )
+        return res.status ?? UpdateStatusDTO()
+    }
+
+    func triggerControlUpdate(targetVersion: String = "") async throws -> UpdateStatusDTO {
+        struct Req: Encodable { var targetVersion: String }
+        struct Res: Decodable { var status: UpdateStatusDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ClusterAdminService/TriggerControlUpdate",
+            request: Req(targetVersion: targetVersion)
+        )
+        return res.status ?? UpdateStatusDTO()
+    }
+
+    func checkWorkerUpdates(checkRemote: Bool) async throws -> CheckWorkerUpdatesResponseDTO {
+        struct Req: Encodable { var checkRemote: Bool }
+        return try await callUnary(
+            procedure: "/harness.v1.ClusterAdminService/CheckWorkerUpdates",
+            request: Req(checkRemote: checkRemote)
+        )
+    }
+
+    func triggerWorkerUpdate(workerIDs: [String] = [], targetVersion: String = "") async throws -> [WorkerUpdateEntryDTO] {
+        struct Req: Encodable {
+            var workerIds: [String]
+            var targetVersion: String
+        }
+        struct Res: Decodable { var workers: [WorkerUpdateEntryDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ClusterAdminService/TriggerWorkerUpdate",
+            request: Req(workerIds: workerIDs, targetVersion: targetVersion)
+        )
+        return res.workers ?? []
+    }
+
     func listEnvTemplates(clusterID: String = "") async throws -> [EnvTemplateDTO] {
         struct Req: Encodable { var clusterId: String }
         struct Res: Decodable { var templates: [EnvTemplateDTO]? }

@@ -367,6 +367,33 @@ pub struct GitOutcome {
     #[prost(string, repeated, tag="5")]
     pub changed_files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateStatus {
+    #[prost(enumeration="UpdatePhase", tag="1")]
+    pub phase: i32,
+    #[prost(string, tag="2")]
+    pub current_version: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub target_version: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub latest_version: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(int64, tag="6")]
+    pub downloaded_bytes: i64,
+    #[prost(int64, tag="7")]
+    pub total_bytes: i64,
+    #[prost(double, tag="8")]
+    pub progress_percent: f64,
+    #[prost(string, tag="9")]
+    pub message: ::prost::alloc::string::String,
+    #[prost(string, tag="10")]
+    pub error: ::prost::alloc::string::String,
+    #[prost(int64, tag="11")]
+    pub updated_at_unix_ms: i64,
+    #[prost(string, tag="12")]
+    pub commit: ::prost::alloc::string::String,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum TodoStatus {
@@ -605,6 +632,50 @@ impl HookStage {
             "HOOK_STAGE_PRE_TOOL_USE" => Some(Self::PreToolUse),
             "HOOK_STAGE_POST_TOOL_USE" => Some(Self::PostToolUse),
             "HOOK_STAGE_STOP" => Some(Self::Stop),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum UpdatePhase {
+    Unspecified = 0,
+    Idle = 1,
+    Checking = 2,
+    Available = 3,
+    Downloading = 4,
+    Updating = 5,
+    Completed = 6,
+    Failed = 7,
+}
+impl UpdatePhase {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "UPDATE_PHASE_UNSPECIFIED",
+            Self::Idle => "UPDATE_PHASE_IDLE",
+            Self::Checking => "UPDATE_PHASE_CHECKING",
+            Self::Available => "UPDATE_PHASE_AVAILABLE",
+            Self::Downloading => "UPDATE_PHASE_DOWNLOADING",
+            Self::Updating => "UPDATE_PHASE_UPDATING",
+            Self::Completed => "UPDATE_PHASE_COMPLETED",
+            Self::Failed => "UPDATE_PHASE_FAILED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "UPDATE_PHASE_UNSPECIFIED" => Some(Self::Unspecified),
+            "UPDATE_PHASE_IDLE" => Some(Self::Idle),
+            "UPDATE_PHASE_CHECKING" => Some(Self::Checking),
+            "UPDATE_PHASE_AVAILABLE" => Some(Self::Available),
+            "UPDATE_PHASE_DOWNLOADING" => Some(Self::Downloading),
+            "UPDATE_PHASE_UPDATING" => Some(Self::Updating),
+            "UPDATE_PHASE_COMPLETED" => Some(Self::Completed),
+            "UPDATE_PHASE_FAILED" => Some(Self::Failed),
             _ => None,
         }
     }
@@ -1137,6 +1208,10 @@ pub struct GetSystemInfoResponse {
     pub default_workspace_path: ::prost::alloc::string::String,
     #[prost(int32, tag="8")]
     pub online_workers: i32,
+    #[prost(string, tag="9")]
+    pub build_version: ::prost::alloc::string::String,
+    #[prost(string, tag="10")]
+    pub build_commit: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Project {
@@ -1512,6 +1587,10 @@ pub struct WorkerNodeInfo {
     pub connected_instance_id: ::prost::alloc::string::String,
     #[prost(string, tag="13")]
     pub version: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="14")]
+    pub update_status: ::core::option::Option<UpdateStatus>,
+    #[prost(string, tag="15")]
+    pub build_commit: ::prost::alloc::string::String,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListWorkersRequest {
@@ -1690,6 +1769,71 @@ pub struct DeleteEnvTemplateResponse {
     #[prost(bool, tag="1")]
     pub ok: bool,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetControlUpdateStatusRequest {
+    #[prost(bool, tag="1")]
+    pub check_remote: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetControlUpdateStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub status: ::core::option::Option<UpdateStatus>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TriggerControlUpdateRequest {
+    #[prost(string, tag="1")]
+    pub target_version: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TriggerControlUpdateResponse {
+    #[prost(message, optional, tag="1")]
+    pub status: ::core::option::Option<UpdateStatus>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WorkerUpdateEntry {
+    #[prost(string, tag="1")]
+    pub worker_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub hostname: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub os: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub arch: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub platform: ::prost::alloc::string::String,
+    #[prost(bool, tag="6")]
+    pub online: bool,
+    #[prost(string, tag="7")]
+    pub current_version: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="8")]
+    pub status: ::core::option::Option<UpdateStatus>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckWorkerUpdatesRequest {
+    #[prost(bool, tag="1")]
+    pub check_remote: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CheckWorkerUpdatesResponse {
+    #[prost(string, tag="1")]
+    pub latest_version: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub latest_commit: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="3")]
+    pub workers: ::prost::alloc::vec::Vec<WorkerUpdateEntry>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TriggerWorkerUpdateRequest {
+    #[prost(string, repeated, tag="1")]
+    pub worker_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="2")]
+    pub target_version: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TriggerWorkerUpdateResponse {
+    #[prost(message, repeated, tag="1")]
+    pub workers: ::prost::alloc::vec::Vec<WorkerUpdateEntry>,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum EndpointMode {
@@ -1738,6 +1882,8 @@ pub struct WorkerHello {
     pub oneshot_run_id: ::prost::alloc::string::String,
     #[prost(string, tag="10")]
     pub auth_token: ::prost::alloc::string::String,
+    #[prost(string, tag="11")]
+    pub build_commit: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct WorkerHeartbeat {
@@ -1761,9 +1907,21 @@ pub struct WelcomeAck {
     #[prost(int32, tag="3")]
     pub heartbeat_interval_sec: i32,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct WorkerUpdateCommand {
+    #[prost(string, tag="1")]
+    pub target_version: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WorkerUpdateReport {
+    #[prost(string, tag="1")]
+    pub worker_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub status: ::core::option::Option<UpdateStatus>,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct WorkerToControlFrame {
-    #[prost(oneof="worker_to_control_frame::Frame", tags="1, 2, 3, 4, 5")]
+    #[prost(oneof="worker_to_control_frame::Frame", tags="1, 2, 3, 4, 5, 6")]
     pub frame: ::core::option::Option<worker_to_control_frame::Frame>,
 }
 /// Nested message and enum types in `WorkerToControlFrame`.
@@ -1780,13 +1938,15 @@ pub mod worker_to_control_frame {
         RunCommit(super::TaskCommitBundle),
         #[prost(uint64, tag="5")]
         AckControlSeq(u64),
+        #[prost(message, tag="6")]
+        UpdateReport(super::WorkerUpdateReport),
     }
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ControlToWorkerFrame {
     #[prost(uint64, tag="1")]
     pub control_seq: u64,
-    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6")]
+    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7")]
     pub frame: ::core::option::Option<control_to_worker_frame::Frame>,
 }
 /// Nested message and enum types in `ControlToWorkerFrame`.
@@ -1803,6 +1963,8 @@ pub mod control_to_worker_frame {
         CancelRunId(::prost::alloc::string::String),
         #[prost(uint64, tag="6")]
         AckEventSeq(u64),
+        #[prost(message, tag="7")]
+        UpdateWorker(super::WorkerUpdateCommand),
     }
 }
 include!("harness.v1.serde.rs");

@@ -45,6 +45,8 @@ public nonisolated struct HV1WorkerHello: Sendable {
 
   public var authToken: String = String()
 
+  public var buildCommit: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -84,6 +86,41 @@ public nonisolated struct HV1WelcomeAck: Sendable {
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+}
+
+public nonisolated struct HV1WorkerUpdateCommand: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var targetVersion: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1WorkerUpdateReport: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var workerID: String = String()
+
+  public var status: HV1UpdateStatus {
+    get {_status ?? HV1UpdateStatus()}
+    set {_status = newValue}
+  }
+  /// Returns true if `status` has been explicitly set.
+  public var hasStatus: Bool {self._status != nil}
+  /// Clears the value of `status`. Subsequent reads from it will return its default value.
+  public mutating func clearStatus() {self._status = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _status: HV1UpdateStatus? = nil
 }
 
 public nonisolated struct HV1WorkerToControlFrame: Sendable {
@@ -133,6 +170,14 @@ public nonisolated struct HV1WorkerToControlFrame: Sendable {
     set {frame = .ackControlSeq(newValue)}
   }
 
+  public var updateReport: HV1WorkerUpdateReport {
+    get {
+      if case .updateReport(let v)? = frame {return v}
+      return HV1WorkerUpdateReport()
+    }
+    set {frame = .updateReport(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Frame: Equatable, Sendable {
@@ -141,6 +186,7 @@ public nonisolated struct HV1WorkerToControlFrame: Sendable {
     case runEvent(HV1RunEvent)
     case runCommit(HV1TaskCommitBundle)
     case ackControlSeq(UInt64)
+    case updateReport(HV1WorkerUpdateReport)
 
   }
 
@@ -196,6 +242,14 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     set {frame = .ackEventSeq(newValue)}
   }
 
+  public var updateWorker: HV1WorkerUpdateCommand {
+    get {
+      if case .updateWorker(let v)? = frame {return v}
+      return HV1WorkerUpdateCommand()
+    }
+    set {frame = .updateWorker(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Frame: Equatable, Sendable {
@@ -204,6 +258,7 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     case resolveInterrupt(HV1InterruptResolution)
     case cancelRunID(String)
     case ackEventSeq(UInt64)
+    case updateWorker(HV1WorkerUpdateCommand)
 
   }
 
@@ -216,7 +271,7 @@ fileprivate nonisolated let _protobuf_package = "harness.v1"
 
 nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkerHello"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}hostname\0\u{1}os\0\u{1}arch\0\u{1}labels\0\u{3}max_concurrency\0\u{3}api_version\0\u{3}build_version\0\u{3}oneshot_run_id\0\u{3}auth_token\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}hostname\0\u{1}os\0\u{1}arch\0\u{1}labels\0\u{3}max_concurrency\0\u{3}api_version\0\u{3}build_version\0\u{3}oneshot_run_id\0\u{3}auth_token\0\u{3}build_commit\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -234,6 +289,7 @@ nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._Mess
       case 8: try { try decoder.decodeSingularStringField(value: &self.buildVersion) }()
       case 9: try { try decoder.decodeSingularStringField(value: &self.oneshotRunID) }()
       case 10: try { try decoder.decodeSingularStringField(value: &self.authToken) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self.buildCommit) }()
       default: break
       }
     }
@@ -270,6 +326,9 @@ nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if !self.authToken.isEmpty {
       try visitor.visitSingularStringField(value: self.authToken, fieldNumber: 10)
     }
+    if !self.buildCommit.isEmpty {
+      try visitor.visitSingularStringField(value: self.buildCommit, fieldNumber: 11)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -284,6 +343,7 @@ nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if lhs.buildVersion != rhs.buildVersion {return false}
     if lhs.oneshotRunID != rhs.oneshotRunID {return false}
     if lhs.authToken != rhs.authToken {return false}
+    if lhs.buildCommit != rhs.buildCommit {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -379,9 +439,78 @@ nonisolated extension HV1WelcomeAck: SwiftProtobuf.Message, SwiftProtobuf._Messa
   }
 }
 
+nonisolated extension HV1WorkerUpdateCommand: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".WorkerUpdateCommand"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}target_version\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.targetVersion) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.targetVersion.isEmpty {
+      try visitor.visitSingularStringField(value: self.targetVersion, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1WorkerUpdateCommand, rhs: HV1WorkerUpdateCommand) -> Bool {
+    if lhs.targetVersion != rhs.targetVersion {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1WorkerUpdateReport: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".WorkerUpdateReport"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}status\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.workerID) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._status) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.workerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.workerID, fieldNumber: 1)
+    }
+    try { if let v = self._status {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1WorkerUpdateReport, rhs: HV1WorkerUpdateReport) -> Bool {
+    if lhs.workerID != rhs.workerID {return false}
+    if lhs._status != rhs._status {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkerToControlFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hello\0\u{1}heartbeat\0\u{3}run_event\0\u{3}run_commit\0\u{3}ack_control_seq\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hello\0\u{1}heartbeat\0\u{3}run_event\0\u{3}run_commit\0\u{3}ack_control_seq\0\u{3}update_report\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -449,6 +578,19 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
           self.frame = .ackControlSeq(v)
         }
       }()
+      case 6: try {
+        var v: HV1WorkerUpdateReport?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .updateReport(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .updateReport(v)
+        }
+      }()
       default: break
       }
     }
@@ -480,6 +622,10 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
       guard case .ackControlSeq(let v)? = self.frame else { preconditionFailure() }
       try visitor.visitSingularUInt64Field(value: v, fieldNumber: 5)
     }()
+    case .updateReport?: try {
+      guard case .updateReport(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -494,7 +640,7 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ControlToWorkerFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -558,6 +704,19 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
           self.frame = .ackEventSeq(v)
         }
       }()
+      case 7: try {
+        var v: HV1WorkerUpdateCommand?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .updateWorker(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .updateWorker(v)
+        }
+      }()
       default: break
       }
     }
@@ -591,6 +750,10 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
     case .ackEventSeq?: try {
       guard case .ackEventSeq(let v)? = self.frame else { preconditionFailure() }
       try visitor.visitSingularUInt64Field(value: v, fieldNumber: 6)
+    }()
+    case .updateWorker?: try {
+      guard case .updateWorker(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
     }()
     case nil: break
     }

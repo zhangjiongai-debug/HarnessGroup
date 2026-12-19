@@ -282,3 +282,29 @@ message GitOutcome {
   string uncommitted_diff_patch = 4;
   repeated string changed_files = 5;
 }
+
+enum UpdatePhase {
+  UPDATE_PHASE_UNSPECIFIED = 0;
+  UPDATE_PHASE_IDLE = 1;
+  UPDATE_PHASE_CHECKING = 2;
+  UPDATE_PHASE_AVAILABLE = 3;
+  UPDATE_PHASE_DOWNLOADING = 4;
+  UPDATE_PHASE_UPDATING = 5;
+  UPDATE_PHASE_COMPLETED = 6;
+  UPDATE_PHASE_FAILED = 7;
+}
+
+message UpdateStatus {
+  UpdatePhase phase = 1;
+  string current_version = 2;
+  string target_version = 3;
+  string latest_version = 4;
+  string platform = 5;
+  int64 downloaded_bytes = 6;
+  int64 total_bytes = 7;
+  double progress_percent = 8;
+  string message = 9;
+  string error = 10;
+  int64 updated_at_unix_ms = 11;
+  string commit = 12;
+}

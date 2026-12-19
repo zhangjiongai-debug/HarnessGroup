@@ -783,6 +783,225 @@ impl<'de> serde::Deserialize<'de> for ChatMessage {
         deserializer.deserialize_struct("harness.v1.ChatMessage", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for CheckWorkerUpdatesRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.check_remote {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CheckWorkerUpdatesRequest", len)?;
+        if self.check_remote {
+            struct_ser.serialize_field("checkRemote", &self.check_remote)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CheckWorkerUpdatesRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "check_remote",
+            "checkRemote",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            CheckRemote,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "checkRemote" | "check_remote" => Ok(GeneratedField::CheckRemote),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CheckWorkerUpdatesRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CheckWorkerUpdatesRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CheckWorkerUpdatesRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut check_remote__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::CheckRemote => {
+                            if check_remote__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkRemote"));
+                            }
+                            check_remote__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(CheckWorkerUpdatesRequest {
+                    check_remote: check_remote__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CheckWorkerUpdatesRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for CheckWorkerUpdatesResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.latest_version.is_empty() {
+            len += 1;
+        }
+        if !self.latest_commit.is_empty() {
+            len += 1;
+        }
+        if !self.workers.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CheckWorkerUpdatesResponse", len)?;
+        if !self.latest_version.is_empty() {
+            struct_ser.serialize_field("latestVersion", &self.latest_version)?;
+        }
+        if !self.latest_commit.is_empty() {
+            struct_ser.serialize_field("latestCommit", &self.latest_commit)?;
+        }
+        if !self.workers.is_empty() {
+            struct_ser.serialize_field("workers", &self.workers)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CheckWorkerUpdatesResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "latest_version",
+            "latestVersion",
+            "latest_commit",
+            "latestCommit",
+            "workers",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            LatestVersion,
+            LatestCommit,
+            Workers,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "latestVersion" | "latest_version" => Ok(GeneratedField::LatestVersion),
+                            "latestCommit" | "latest_commit" => Ok(GeneratedField::LatestCommit),
+                            "workers" => Ok(GeneratedField::Workers),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CheckWorkerUpdatesResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CheckWorkerUpdatesResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CheckWorkerUpdatesResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut latest_version__ = None;
+                let mut latest_commit__ = None;
+                let mut workers__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::LatestVersion => {
+                            if latest_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("latestVersion"));
+                            }
+                            latest_version__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::LatestCommit => {
+                            if latest_commit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("latestCommit"));
+                            }
+                            latest_commit__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Workers => {
+                            if workers__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workers"));
+                            }
+                            workers__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(CheckWorkerUpdatesResponse {
+                    latest_version: latest_version__.unwrap_or_default(),
+                    latest_commit: latest_commit__.unwrap_or_default(),
+                    workers: workers__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CheckWorkerUpdatesResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for ComputeTarget {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -1105,6 +1324,9 @@ impl serde::Serialize for ControlToWorkerFrame {
                     #[allow(clippy::needless_borrows_for_generic_args)]
                     struct_ser.serialize_field("ackEventSeq", ToString::to_string(&v).as_str())?;
                 }
+                control_to_worker_frame::Frame::UpdateWorker(v) => {
+                    struct_ser.serialize_field("updateWorker", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -1128,6 +1350,8 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
             "cancelRunId",
             "ack_event_seq",
             "ackEventSeq",
+            "update_worker",
+            "updateWorker",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -1138,6 +1362,7 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
             ResolveInterrupt,
             CancelRunId,
             AckEventSeq,
+            UpdateWorker,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -1165,6 +1390,7 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
                             "resolveInterrupt" | "resolve_interrupt" => Ok(GeneratedField::ResolveInterrupt),
                             "cancelRunId" | "cancel_run_id" => Ok(GeneratedField::CancelRunId),
                             "ackEventSeq" | "ack_event_seq" => Ok(GeneratedField::AckEventSeq),
+                            "updateWorker" | "update_worker" => Ok(GeneratedField::UpdateWorker),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -1228,6 +1454,13 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
                                 return Err(serde::de::Error::duplicate_field("ackEventSeq"));
                             }
                             frame__ = map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| control_to_worker_frame::Frame::AckEventSeq(x.0));
+                        }
+                        GeneratedField::UpdateWorker => {
+                            if frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updateWorker"));
+                            }
+                            frame__ = map_.next_value::<::std::option::Option<_>>()?.map(control_to_worker_frame::Frame::UpdateWorker)
+;
                         }
                     }
                 }
@@ -4204,6 +4437,189 @@ impl<'de> serde::Deserialize<'de> for FileChangeDiff {
         deserializer.deserialize_struct("harness.v1.FileChangeDiff", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for GetControlUpdateStatusRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.check_remote {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GetControlUpdateStatusRequest", len)?;
+        if self.check_remote {
+            struct_ser.serialize_field("checkRemote", &self.check_remote)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetControlUpdateStatusRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "check_remote",
+            "checkRemote",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            CheckRemote,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "checkRemote" | "check_remote" => Ok(GeneratedField::CheckRemote),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetControlUpdateStatusRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GetControlUpdateStatusRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GetControlUpdateStatusRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut check_remote__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::CheckRemote => {
+                            if check_remote__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkRemote"));
+                            }
+                            check_remote__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(GetControlUpdateStatusRequest {
+                    check_remote: check_remote__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GetControlUpdateStatusRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GetControlUpdateStatusResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.status.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GetControlUpdateStatusResponse", len)?;
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetControlUpdateStatusResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "status",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Status,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetControlUpdateStatusResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GetControlUpdateStatusResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GetControlUpdateStatusResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(GetControlUpdateStatusResponse {
+                    status: status__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GetControlUpdateStatusResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for GetRunRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -4673,6 +5089,12 @@ impl serde::Serialize for GetSystemInfoResponse {
         if self.online_workers != 0 {
             len += 1;
         }
+        if !self.build_version.is_empty() {
+            len += 1;
+        }
+        if !self.build_commit.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.GetSystemInfoResponse", len)?;
         if !self.api_version.is_empty() {
             struct_ser.serialize_field("apiVersion", &self.api_version)?;
@@ -4700,6 +5122,12 @@ impl serde::Serialize for GetSystemInfoResponse {
         if self.online_workers != 0 {
             struct_ser.serialize_field("onlineWorkers", &self.online_workers)?;
         }
+        if !self.build_version.is_empty() {
+            struct_ser.serialize_field("buildVersion", &self.build_version)?;
+        }
+        if !self.build_commit.is_empty() {
+            struct_ser.serialize_field("buildCommit", &self.build_commit)?;
+        }
         struct_ser.end()
     }
 }
@@ -4723,6 +5151,10 @@ impl<'de> serde::Deserialize<'de> for GetSystemInfoResponse {
             "defaultWorkspacePath",
             "online_workers",
             "onlineWorkers",
+            "build_version",
+            "buildVersion",
+            "build_commit",
+            "buildCommit",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -4735,6 +5167,8 @@ impl<'de> serde::Deserialize<'de> for GetSystemInfoResponse {
             Arch,
             DefaultWorkspacePath,
             OnlineWorkers,
+            BuildVersion,
+            BuildCommit,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -4764,6 +5198,8 @@ impl<'de> serde::Deserialize<'de> for GetSystemInfoResponse {
                             "arch" => Ok(GeneratedField::Arch),
                             "defaultWorkspacePath" | "default_workspace_path" => Ok(GeneratedField::DefaultWorkspacePath),
                             "onlineWorkers" | "online_workers" => Ok(GeneratedField::OnlineWorkers),
+                            "buildVersion" | "build_version" => Ok(GeneratedField::BuildVersion),
+                            "buildCommit" | "build_commit" => Ok(GeneratedField::BuildCommit),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -4791,6 +5227,8 @@ impl<'de> serde::Deserialize<'de> for GetSystemInfoResponse {
                 let mut arch__ = None;
                 let mut default_workspace_path__ = None;
                 let mut online_workers__ = None;
+                let mut build_version__ = None;
+                let mut build_commit__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::ApiVersion => {
@@ -4843,6 +5281,18 @@ impl<'de> serde::Deserialize<'de> for GetSystemInfoResponse {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::BuildVersion => {
+                            if build_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("buildVersion"));
+                            }
+                            build_version__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::BuildCommit => {
+                            if build_commit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("buildCommit"));
+                            }
+                            build_commit__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(GetSystemInfoResponse {
@@ -4854,6 +5304,8 @@ impl<'de> serde::Deserialize<'de> for GetSystemInfoResponse {
                     arch: arch__.unwrap_or_default(),
                     default_workspace_path: default_workspace_path__.unwrap_or_default(),
                     online_workers: online_workers__.unwrap_or_default(),
+                    build_version: build_version__.unwrap_or_default(),
+                    build_commit: build_commit__.unwrap_or_default(),
                 })
             }
         }
@@ -15718,6 +16170,479 @@ impl<'de> serde::Deserialize<'de> for ToolUse {
         deserializer.deserialize_struct("harness.v1.ToolUse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for TriggerControlUpdateRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.target_version.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TriggerControlUpdateRequest", len)?;
+        if !self.target_version.is_empty() {
+            struct_ser.serialize_field("targetVersion", &self.target_version)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TriggerControlUpdateRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "target_version",
+            "targetVersion",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            TargetVersion,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "targetVersion" | "target_version" => Ok(GeneratedField::TargetVersion),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TriggerControlUpdateRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TriggerControlUpdateRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TriggerControlUpdateRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut target_version__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::TargetVersion => {
+                            if target_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("targetVersion"));
+                            }
+                            target_version__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(TriggerControlUpdateRequest {
+                    target_version: target_version__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TriggerControlUpdateRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TriggerControlUpdateResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.status.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TriggerControlUpdateResponse", len)?;
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TriggerControlUpdateResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "status",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Status,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TriggerControlUpdateResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TriggerControlUpdateResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TriggerControlUpdateResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(TriggerControlUpdateResponse {
+                    status: status__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TriggerControlUpdateResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TriggerWorkerUpdateRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.worker_ids.is_empty() {
+            len += 1;
+        }
+        if !self.target_version.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TriggerWorkerUpdateRequest", len)?;
+        if !self.worker_ids.is_empty() {
+            struct_ser.serialize_field("workerIds", &self.worker_ids)?;
+        }
+        if !self.target_version.is_empty() {
+            struct_ser.serialize_field("targetVersion", &self.target_version)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TriggerWorkerUpdateRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "worker_ids",
+            "workerIds",
+            "target_version",
+            "targetVersion",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            WorkerIds,
+            TargetVersion,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "workerIds" | "worker_ids" => Ok(GeneratedField::WorkerIds),
+                            "targetVersion" | "target_version" => Ok(GeneratedField::TargetVersion),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TriggerWorkerUpdateRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TriggerWorkerUpdateRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TriggerWorkerUpdateRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut worker_ids__ = None;
+                let mut target_version__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::WorkerIds => {
+                            if worker_ids__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workerIds"));
+                            }
+                            worker_ids__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::TargetVersion => {
+                            if target_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("targetVersion"));
+                            }
+                            target_version__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(TriggerWorkerUpdateRequest {
+                    worker_ids: worker_ids__.unwrap_or_default(),
+                    target_version: target_version__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TriggerWorkerUpdateRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TriggerWorkerUpdateResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.workers.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TriggerWorkerUpdateResponse", len)?;
+        if !self.workers.is_empty() {
+            struct_ser.serialize_field("workers", &self.workers)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TriggerWorkerUpdateResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "workers",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Workers,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "workers" => Ok(GeneratedField::Workers),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TriggerWorkerUpdateResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TriggerWorkerUpdateResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TriggerWorkerUpdateResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut workers__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Workers => {
+                            if workers__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workers"));
+                            }
+                            workers__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(TriggerWorkerUpdateResponse {
+                    workers: workers__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TriggerWorkerUpdateResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for UpdatePhase {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "UPDATE_PHASE_UNSPECIFIED",
+            Self::Idle => "UPDATE_PHASE_IDLE",
+            Self::Checking => "UPDATE_PHASE_CHECKING",
+            Self::Available => "UPDATE_PHASE_AVAILABLE",
+            Self::Downloading => "UPDATE_PHASE_DOWNLOADING",
+            Self::Updating => "UPDATE_PHASE_UPDATING",
+            Self::Completed => "UPDATE_PHASE_COMPLETED",
+            Self::Failed => "UPDATE_PHASE_FAILED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for UpdatePhase {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "UPDATE_PHASE_UNSPECIFIED",
+            "UPDATE_PHASE_IDLE",
+            "UPDATE_PHASE_CHECKING",
+            "UPDATE_PHASE_AVAILABLE",
+            "UPDATE_PHASE_DOWNLOADING",
+            "UPDATE_PHASE_UPDATING",
+            "UPDATE_PHASE_COMPLETED",
+            "UPDATE_PHASE_FAILED",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UpdatePhase;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "UPDATE_PHASE_UNSPECIFIED" => Ok(UpdatePhase::Unspecified),
+                    "UPDATE_PHASE_IDLE" => Ok(UpdatePhase::Idle),
+                    "UPDATE_PHASE_CHECKING" => Ok(UpdatePhase::Checking),
+                    "UPDATE_PHASE_AVAILABLE" => Ok(UpdatePhase::Available),
+                    "UPDATE_PHASE_DOWNLOADING" => Ok(UpdatePhase::Downloading),
+                    "UPDATE_PHASE_UPDATING" => Ok(UpdatePhase::Updating),
+                    "UPDATE_PHASE_COMPLETED" => Ok(UpdatePhase::Completed),
+                    "UPDATE_PHASE_FAILED" => Ok(UpdatePhase::Failed),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
 impl serde::Serialize for UpdateSessionRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -15916,6 +16841,307 @@ impl<'de> serde::Deserialize<'de> for UpdateSessionResponse {
             }
         }
         deserializer.deserialize_struct("harness.v1.UpdateSessionResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for UpdateStatus {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.phase != 0 {
+            len += 1;
+        }
+        if !self.current_version.is_empty() {
+            len += 1;
+        }
+        if !self.target_version.is_empty() {
+            len += 1;
+        }
+        if !self.latest_version.is_empty() {
+            len += 1;
+        }
+        if !self.platform.is_empty() {
+            len += 1;
+        }
+        if self.downloaded_bytes != 0 {
+            len += 1;
+        }
+        if self.total_bytes != 0 {
+            len += 1;
+        }
+        if self.progress_percent != 0. {
+            len += 1;
+        }
+        if !self.message.is_empty() {
+            len += 1;
+        }
+        if !self.error.is_empty() {
+            len += 1;
+        }
+        if self.updated_at_unix_ms != 0 {
+            len += 1;
+        }
+        if !self.commit.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.UpdateStatus", len)?;
+        if self.phase != 0 {
+            let v = UpdatePhase::try_from(self.phase)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.phase)))?;
+            struct_ser.serialize_field("phase", &v)?;
+        }
+        if !self.current_version.is_empty() {
+            struct_ser.serialize_field("currentVersion", &self.current_version)?;
+        }
+        if !self.target_version.is_empty() {
+            struct_ser.serialize_field("targetVersion", &self.target_version)?;
+        }
+        if !self.latest_version.is_empty() {
+            struct_ser.serialize_field("latestVersion", &self.latest_version)?;
+        }
+        if !self.platform.is_empty() {
+            struct_ser.serialize_field("platform", &self.platform)?;
+        }
+        if self.downloaded_bytes != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("downloadedBytes", ToString::to_string(&self.downloaded_bytes).as_str())?;
+        }
+        if self.total_bytes != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("totalBytes", ToString::to_string(&self.total_bytes).as_str())?;
+        }
+        if self.progress_percent != 0. {
+            struct_ser.serialize_field("progressPercent", &self.progress_percent)?;
+        }
+        if !self.message.is_empty() {
+            struct_ser.serialize_field("message", &self.message)?;
+        }
+        if !self.error.is_empty() {
+            struct_ser.serialize_field("error", &self.error)?;
+        }
+        if self.updated_at_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("updatedAtUnixMs", ToString::to_string(&self.updated_at_unix_ms).as_str())?;
+        }
+        if !self.commit.is_empty() {
+            struct_ser.serialize_field("commit", &self.commit)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for UpdateStatus {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "phase",
+            "current_version",
+            "currentVersion",
+            "target_version",
+            "targetVersion",
+            "latest_version",
+            "latestVersion",
+            "platform",
+            "downloaded_bytes",
+            "downloadedBytes",
+            "total_bytes",
+            "totalBytes",
+            "progress_percent",
+            "progressPercent",
+            "message",
+            "error",
+            "updated_at_unix_ms",
+            "updatedAtUnixMs",
+            "commit",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Phase,
+            CurrentVersion,
+            TargetVersion,
+            LatestVersion,
+            Platform,
+            DownloadedBytes,
+            TotalBytes,
+            ProgressPercent,
+            Message,
+            Error,
+            UpdatedAtUnixMs,
+            Commit,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "phase" => Ok(GeneratedField::Phase),
+                            "currentVersion" | "current_version" => Ok(GeneratedField::CurrentVersion),
+                            "targetVersion" | "target_version" => Ok(GeneratedField::TargetVersion),
+                            "latestVersion" | "latest_version" => Ok(GeneratedField::LatestVersion),
+                            "platform" => Ok(GeneratedField::Platform),
+                            "downloadedBytes" | "downloaded_bytes" => Ok(GeneratedField::DownloadedBytes),
+                            "totalBytes" | "total_bytes" => Ok(GeneratedField::TotalBytes),
+                            "progressPercent" | "progress_percent" => Ok(GeneratedField::ProgressPercent),
+                            "message" => Ok(GeneratedField::Message),
+                            "error" => Ok(GeneratedField::Error),
+                            "updatedAtUnixMs" | "updated_at_unix_ms" => Ok(GeneratedField::UpdatedAtUnixMs),
+                            "commit" => Ok(GeneratedField::Commit),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UpdateStatus;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.UpdateStatus")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<UpdateStatus, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut phase__ = None;
+                let mut current_version__ = None;
+                let mut target_version__ = None;
+                let mut latest_version__ = None;
+                let mut platform__ = None;
+                let mut downloaded_bytes__ = None;
+                let mut total_bytes__ = None;
+                let mut progress_percent__ = None;
+                let mut message__ = None;
+                let mut error__ = None;
+                let mut updated_at_unix_ms__ = None;
+                let mut commit__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Phase => {
+                            if phase__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("phase"));
+                            }
+                            phase__ = Some(map_.next_value::<UpdatePhase>()? as i32);
+                        }
+                        GeneratedField::CurrentVersion => {
+                            if current_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("currentVersion"));
+                            }
+                            current_version__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::TargetVersion => {
+                            if target_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("targetVersion"));
+                            }
+                            target_version__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::LatestVersion => {
+                            if latest_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("latestVersion"));
+                            }
+                            latest_version__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Platform => {
+                            if platform__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("platform"));
+                            }
+                            platform__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DownloadedBytes => {
+                            if downloaded_bytes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("downloadedBytes"));
+                            }
+                            downloaded_bytes__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::TotalBytes => {
+                            if total_bytes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("totalBytes"));
+                            }
+                            total_bytes__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::ProgressPercent => {
+                            if progress_percent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("progressPercent"));
+                            }
+                            progress_percent__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Message => {
+                            if message__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("message"));
+                            }
+                            message__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Error => {
+                            if error__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("error"));
+                            }
+                            error__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::UpdatedAtUnixMs => {
+                            if updated_at_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updatedAtUnixMs"));
+                            }
+                            updated_at_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Commit => {
+                            if commit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("commit"));
+                            }
+                            commit__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(UpdateStatus {
+                    phase: phase__.unwrap_or_default(),
+                    current_version: current_version__.unwrap_or_default(),
+                    target_version: target_version__.unwrap_or_default(),
+                    latest_version: latest_version__.unwrap_or_default(),
+                    platform: platform__.unwrap_or_default(),
+                    downloaded_bytes: downloaded_bytes__.unwrap_or_default(),
+                    total_bytes: total_bytes__.unwrap_or_default(),
+                    progress_percent: progress_percent__.unwrap_or_default(),
+                    message: message__.unwrap_or_default(),
+                    error: error__.unwrap_or_default(),
+                    updated_at_unix_ms: updated_at_unix_ms__.unwrap_or_default(),
+                    commit: commit__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.UpdateStatus", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for UpsertEnvTemplateRequest {
@@ -18119,6 +19345,9 @@ impl serde::Serialize for WorkerHello {
         if !self.auth_token.is_empty() {
             len += 1;
         }
+        if !self.build_commit.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.WorkerHello", len)?;
         if !self.worker_id.is_empty() {
             struct_ser.serialize_field("workerId", &self.worker_id)?;
@@ -18150,6 +19379,9 @@ impl serde::Serialize for WorkerHello {
         if !self.auth_token.is_empty() {
             struct_ser.serialize_field("authToken", &self.auth_token)?;
         }
+        if !self.build_commit.is_empty() {
+            struct_ser.serialize_field("buildCommit", &self.build_commit)?;
+        }
         struct_ser.end()
     }
 }
@@ -18176,6 +19408,8 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
             "oneshotRunId",
             "auth_token",
             "authToken",
+            "build_commit",
+            "buildCommit",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -18190,6 +19424,7 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
             BuildVersion,
             OneshotRunId,
             AuthToken,
+            BuildCommit,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -18221,6 +19456,7 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
                             "buildVersion" | "build_version" => Ok(GeneratedField::BuildVersion),
                             "oneshotRunId" | "oneshot_run_id" => Ok(GeneratedField::OneshotRunId),
                             "authToken" | "auth_token" => Ok(GeneratedField::AuthToken),
+                            "buildCommit" | "build_commit" => Ok(GeneratedField::BuildCommit),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -18250,6 +19486,7 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
                 let mut build_version__ = None;
                 let mut oneshot_run_id__ = None;
                 let mut auth_token__ = None;
+                let mut build_commit__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::WorkerId => {
@@ -18316,6 +19553,12 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
                             }
                             auth_token__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::BuildCommit => {
+                            if build_commit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("buildCommit"));
+                            }
+                            build_commit__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(WorkerHello {
@@ -18329,6 +19572,7 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
                     build_version: build_version__.unwrap_or_default(),
                     oneshot_run_id: oneshot_run_id__.unwrap_or_default(),
                     auth_token: auth_token__.unwrap_or_default(),
+                    build_commit: build_commit__.unwrap_or_default(),
                 })
             }
         }
@@ -18382,6 +19626,12 @@ impl serde::Serialize for WorkerNodeInfo {
         if !self.version.is_empty() {
             len += 1;
         }
+        if self.update_status.is_some() {
+            len += 1;
+        }
+        if !self.build_commit.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.WorkerNodeInfo", len)?;
         if !self.worker_id.is_empty() {
             struct_ser.serialize_field("workerId", &self.worker_id)?;
@@ -18426,6 +19676,12 @@ impl serde::Serialize for WorkerNodeInfo {
         if !self.version.is_empty() {
             struct_ser.serialize_field("version", &self.version)?;
         }
+        if let Some(v) = self.update_status.as_ref() {
+            struct_ser.serialize_field("updateStatus", v)?;
+        }
+        if !self.build_commit.is_empty() {
+            struct_ser.serialize_field("buildCommit", &self.build_commit)?;
+        }
         struct_ser.end()
     }
 }
@@ -18456,6 +19712,10 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
             "connected_instance_id",
             "connectedInstanceId",
             "version",
+            "update_status",
+            "updateStatus",
+            "build_commit",
+            "buildCommit",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -18473,6 +19733,8 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
             Online,
             ConnectedInstanceId,
             Version,
+            UpdateStatus,
+            BuildCommit,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -18507,6 +19769,8 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
                             "online" => Ok(GeneratedField::Online),
                             "connectedInstanceId" | "connected_instance_id" => Ok(GeneratedField::ConnectedInstanceId),
                             "version" => Ok(GeneratedField::Version),
+                            "updateStatus" | "update_status" => Ok(GeneratedField::UpdateStatus),
+                            "buildCommit" | "build_commit" => Ok(GeneratedField::BuildCommit),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -18539,6 +19803,8 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
                 let mut online__ = None;
                 let mut connected_instance_id__ = None;
                 let mut version__ = None;
+                let mut update_status__ = None;
+                let mut build_commit__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::WorkerId => {
@@ -18631,6 +19897,18 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
                             }
                             version__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::UpdateStatus => {
+                            if update_status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updateStatus"));
+                            }
+                            update_status__ = map_.next_value()?;
+                        }
+                        GeneratedField::BuildCommit => {
+                            if build_commit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("buildCommit"));
+                            }
+                            build_commit__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(WorkerNodeInfo {
@@ -18647,6 +19925,8 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
                     online: online__.unwrap_or_default(),
                     connected_instance_id: connected_instance_id__.unwrap_or_default(),
                     version: version__.unwrap_or_default(),
+                    update_status: update_status__,
+                    build_commit: build_commit__.unwrap_or_default(),
                 })
             }
         }
@@ -18684,6 +19964,9 @@ impl serde::Serialize for WorkerToControlFrame {
                     #[allow(clippy::needless_borrows_for_generic_args)]
                     struct_ser.serialize_field("ackControlSeq", ToString::to_string(&v).as_str())?;
                 }
+                worker_to_control_frame::Frame::UpdateReport(v) => {
+                    struct_ser.serialize_field("updateReport", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -18704,6 +19987,8 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
             "runCommit",
             "ack_control_seq",
             "ackControlSeq",
+            "update_report",
+            "updateReport",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -18713,6 +19998,7 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
             RunEvent,
             RunCommit,
             AckControlSeq,
+            UpdateReport,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -18739,6 +20025,7 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
                             "runEvent" | "run_event" => Ok(GeneratedField::RunEvent),
                             "runCommit" | "run_commit" => Ok(GeneratedField::RunCommit),
                             "ackControlSeq" | "ack_control_seq" => Ok(GeneratedField::AckControlSeq),
+                            "updateReport" | "update_report" => Ok(GeneratedField::UpdateReport),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -18795,6 +20082,13 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
                             }
                             frame__ = map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| worker_to_control_frame::Frame::AckControlSeq(x.0));
                         }
+                        GeneratedField::UpdateReport => {
+                            if frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updateReport"));
+                            }
+                            frame__ = map_.next_value::<::std::option::Option<_>>()?.map(worker_to_control_frame::Frame::UpdateReport)
+;
+                        }
                     }
                 }
                 Ok(WorkerToControlFrame {
@@ -18803,6 +20097,419 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
             }
         }
         deserializer.deserialize_struct("harness.v1.WorkerToControlFrame", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for WorkerUpdateCommand {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.target_version.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.WorkerUpdateCommand", len)?;
+        if !self.target_version.is_empty() {
+            struct_ser.serialize_field("targetVersion", &self.target_version)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for WorkerUpdateCommand {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "target_version",
+            "targetVersion",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            TargetVersion,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "targetVersion" | "target_version" => Ok(GeneratedField::TargetVersion),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = WorkerUpdateCommand;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.WorkerUpdateCommand")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<WorkerUpdateCommand, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut target_version__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::TargetVersion => {
+                            if target_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("targetVersion"));
+                            }
+                            target_version__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(WorkerUpdateCommand {
+                    target_version: target_version__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.WorkerUpdateCommand", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for WorkerUpdateEntry {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.worker_id.is_empty() {
+            len += 1;
+        }
+        if !self.hostname.is_empty() {
+            len += 1;
+        }
+        if !self.os.is_empty() {
+            len += 1;
+        }
+        if !self.arch.is_empty() {
+            len += 1;
+        }
+        if !self.platform.is_empty() {
+            len += 1;
+        }
+        if self.online {
+            len += 1;
+        }
+        if !self.current_version.is_empty() {
+            len += 1;
+        }
+        if self.status.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.WorkerUpdateEntry", len)?;
+        if !self.worker_id.is_empty() {
+            struct_ser.serialize_field("workerId", &self.worker_id)?;
+        }
+        if !self.hostname.is_empty() {
+            struct_ser.serialize_field("hostname", &self.hostname)?;
+        }
+        if !self.os.is_empty() {
+            struct_ser.serialize_field("os", &self.os)?;
+        }
+        if !self.arch.is_empty() {
+            struct_ser.serialize_field("arch", &self.arch)?;
+        }
+        if !self.platform.is_empty() {
+            struct_ser.serialize_field("platform", &self.platform)?;
+        }
+        if self.online {
+            struct_ser.serialize_field("online", &self.online)?;
+        }
+        if !self.current_version.is_empty() {
+            struct_ser.serialize_field("currentVersion", &self.current_version)?;
+        }
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for WorkerUpdateEntry {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "worker_id",
+            "workerId",
+            "hostname",
+            "os",
+            "arch",
+            "platform",
+            "online",
+            "current_version",
+            "currentVersion",
+            "status",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            WorkerId,
+            Hostname,
+            Os,
+            Arch,
+            Platform,
+            Online,
+            CurrentVersion,
+            Status,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "workerId" | "worker_id" => Ok(GeneratedField::WorkerId),
+                            "hostname" => Ok(GeneratedField::Hostname),
+                            "os" => Ok(GeneratedField::Os),
+                            "arch" => Ok(GeneratedField::Arch),
+                            "platform" => Ok(GeneratedField::Platform),
+                            "online" => Ok(GeneratedField::Online),
+                            "currentVersion" | "current_version" => Ok(GeneratedField::CurrentVersion),
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = WorkerUpdateEntry;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.WorkerUpdateEntry")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<WorkerUpdateEntry, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut worker_id__ = None;
+                let mut hostname__ = None;
+                let mut os__ = None;
+                let mut arch__ = None;
+                let mut platform__ = None;
+                let mut online__ = None;
+                let mut current_version__ = None;
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::WorkerId => {
+                            if worker_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workerId"));
+                            }
+                            worker_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Hostname => {
+                            if hostname__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("hostname"));
+                            }
+                            hostname__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Os => {
+                            if os__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("os"));
+                            }
+                            os__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Arch => {
+                            if arch__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("arch"));
+                            }
+                            arch__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Platform => {
+                            if platform__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("platform"));
+                            }
+                            platform__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Online => {
+                            if online__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("online"));
+                            }
+                            online__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CurrentVersion => {
+                            if current_version__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("currentVersion"));
+                            }
+                            current_version__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(WorkerUpdateEntry {
+                    worker_id: worker_id__.unwrap_or_default(),
+                    hostname: hostname__.unwrap_or_default(),
+                    os: os__.unwrap_or_default(),
+                    arch: arch__.unwrap_or_default(),
+                    platform: platform__.unwrap_or_default(),
+                    online: online__.unwrap_or_default(),
+                    current_version: current_version__.unwrap_or_default(),
+                    status: status__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.WorkerUpdateEntry", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for WorkerUpdateReport {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.worker_id.is_empty() {
+            len += 1;
+        }
+        if self.status.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.WorkerUpdateReport", len)?;
+        if !self.worker_id.is_empty() {
+            struct_ser.serialize_field("workerId", &self.worker_id)?;
+        }
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for WorkerUpdateReport {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "worker_id",
+            "workerId",
+            "status",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            WorkerId,
+            Status,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "workerId" | "worker_id" => Ok(GeneratedField::WorkerId),
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = WorkerUpdateReport;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.WorkerUpdateReport")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<WorkerUpdateReport, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut worker_id__ = None;
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::WorkerId => {
+                            if worker_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workerId"));
+                            }
+                            worker_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(WorkerUpdateReport {
+                    worker_id: worker_id__.unwrap_or_default(),
+                    status: status__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.WorkerUpdateReport", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for WorkspaceSource {

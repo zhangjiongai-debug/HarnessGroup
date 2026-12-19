@@ -60,6 +60,7 @@ private static final long serialVersionUID = 0L;
     RESOLVE_INTERRUPT(4),
     CANCEL_RUN_ID(5),
     ACK_EVENT_SEQ(6),
+    UPDATE_WORKER(7),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -82,6 +83,7 @@ private static final long serialVersionUID = 0L;
         case 4: return RESOLVE_INTERRUPT;
         case 5: return CANCEL_RUN_ID;
         case 6: return ACK_EVENT_SEQ;
+        case 7: return UPDATE_WORKER;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -294,6 +296,45 @@ private static final long serialVersionUID = 0L;
     return 0L;
   }
 
+  public static final int UPDATE_WORKER_FIELD_NUMBER = 7;
+  /**
+   * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+   * @return Whether the updateWorker field is set.
+   */
+  @java.lang.Override
+  public boolean hasUpdateWorker() {
+    return frameCase_ == 7;
+  }
+  /**
+   * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+   * @return The updateWorker.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.WorkerUpdateCommand getUpdateWorker() {
+    if (frameCase_ == 7) {
+       return (com.harnessgroup.v1.WorkerUpdateCommand) frame_;
+    }
+    return com.harnessgroup.v1.WorkerUpdateCommand.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.WorkerUpdateCommandOrBuilder getUpdateWorkerOrBuilder() {
+    if (frameCase_ == 7) {
+       return (com.harnessgroup.v1.WorkerUpdateCommand) frame_;
+    }
+    return com.harnessgroup.v1.WorkerUpdateCommand.getDefaultInstance();
+  }
+  private void writeUpdateWorkerField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.WorkerUpdateCommand tmp = (com.harnessgroup.v1.WorkerUpdateCommand) frame_;
+    output.writeUInt32NoTag(58);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -327,6 +368,9 @@ private static final long serialVersionUID = 0L;
       output.writeUInt64(
           6, (long)((java.lang.Long) frame_));
     }
+    if (frameCase_ == 7) {
+      writeUpdateWorkerField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -354,6 +398,10 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeUInt64Size(
             6, (long)((java.lang.Long) frame_));
+    }
+    if (frameCase_ == 7) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(7, (com.harnessgroup.v1.WorkerUpdateCommand) frame_);
     }
     return size;
   }
@@ -403,6 +451,10 @@ private static final long serialVersionUID = 0L;
         if (getAckEventSeq()
             != other.getAckEventSeq()) return false;
         break;
+      case 7:
+        if (!getUpdateWorker()
+            .equals(other.getUpdateWorker())) return false;
+        break;
       case 0:
       default:
     }
@@ -441,6 +493,10 @@ private static final long serialVersionUID = 0L;
         hash = (37 * hash) + ACK_EVENT_SEQ_FIELD_NUMBER;
         hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
             getAckEventSeq());
+        break;
+      case 7:
+        hash = (37 * hash) + UPDATE_WORKER_FIELD_NUMBER;
+        hash = (53 * hash) + getUpdateWorker().hashCode();
         break;
       case 0:
       default:
@@ -586,9 +642,12 @@ private static final long serialVersionUID = 0L;
       if (resolveInterruptBuilder_ != null) {
         resolveInterruptBuilder_.clear();
       }
+      if (updateWorkerBuilder_ != null) {
+        updateWorkerBuilder_.clear();
+      }
       frameCase_ = 0;
       frame_ = null;
-      bitField0_ = (bitField0_ & ~0x0000003e);
+      bitField0_ = (bitField0_ & ~0x0000007e);
       return this;
     }
 
@@ -648,6 +707,13 @@ private static final long serialVersionUID = 0L;
         result.frameCase_ = 4;
         ;
       }
+      if (((from_bitField0_ & 0x00000040) != 0)) {
+        result.frame_ = updateWorkerBuilder_ == null
+            ? frame_
+            : updateWorkerBuilder_.build();
+        result.frameCase_ = 7;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00000030);
       if ((from_bitField0_ & 0x00000030) != 0) {
         result.frameCase_ = frameCase_;
@@ -700,6 +766,10 @@ private static final long serialVersionUID = 0L;
         }
         case ACK_EVENT_SEQ: {
           setAckEventSeq(other.getAckEventSeq());
+          break;
+        }
+        case UPDATE_WORKER: {
+          mergeUpdateWorker(other.getUpdateWorker());
           break;
         }
         case FRAME_NOT_SET: {
@@ -755,6 +825,10 @@ private static final long serialVersionUID = 0L;
               parseAckEventSeq(input);
               break;
             } // case 48
+            case 58: {
+              parseUpdateWorker(input, extensionRegistry);
+              break;
+            } // case 58
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -779,7 +853,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearFrame() {
-      bitField0_ = (bitField0_ & ~0x0000003e);
+      bitField0_ = (bitField0_ & ~0x0000007e);
       frameCase_ = 0;
       frame_ = null;
       onChanged();
@@ -788,7 +862,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearFrameHasBits() {
-      bitField0_ = (bitField0_ & ~0x0000003e);
+      bitField0_ = (bitField0_ & ~0x0000007e);
     }
 
     private int bitField0_;
@@ -1537,6 +1611,183 @@ private static final long serialVersionUID = 0L;
         frameCase_ = 6;
         bitField0_ |= 0x00000020; // fallthrough
       case 6:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.WorkerUpdateCommand, com.harnessgroup.v1.WorkerUpdateCommand.Builder, com.harnessgroup.v1.WorkerUpdateCommandOrBuilder> updateWorkerBuilder_;
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     * @return Whether the updateWorker field is set.
+     */
+    @java.lang.Override
+    public boolean hasUpdateWorker() {
+      return frameCase_ == 7;
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     * @return The updateWorker.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.WorkerUpdateCommand getUpdateWorker() {
+      if (updateWorkerBuilder_ == null) {
+        if (frameCase_ == 7) {
+          return (com.harnessgroup.v1.WorkerUpdateCommand) frame_;
+        }
+        return com.harnessgroup.v1.WorkerUpdateCommand.getDefaultInstance();
+      } else {
+        if (frameCase_ == 7) {
+          return updateWorkerBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.WorkerUpdateCommand.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     */
+    public Builder setUpdateWorker(com.harnessgroup.v1.WorkerUpdateCommand value) {
+      if (updateWorkerBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        updateWorkerBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 7;
+        bitField0_ |= 0x00000040; // fallthrough
+      case 7:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     */
+    public Builder setUpdateWorker(
+        com.harnessgroup.v1.WorkerUpdateCommand.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setUpdateWorker(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     */
+    public Builder mergeUpdateWorker(com.harnessgroup.v1.WorkerUpdateCommand value) {
+      if (updateWorkerBuilder_ == null) {
+        if (frameCase_ == 7 &&
+            frame_ != com.harnessgroup.v1.WorkerUpdateCommand.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.WorkerUpdateCommand.newBuilder((com.harnessgroup.v1.WorkerUpdateCommand) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 7) {
+          updateWorkerBuilder_.mergeFrom(value);
+        } else {
+          updateWorkerBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 7;
+        bitField0_ |= 0x00000040; // fallthrough
+      case 7:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     */
+    public Builder clearUpdateWorker() {
+      if (updateWorkerBuilder_ == null) {
+        if (frameCase_ == 7) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000040);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 7) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000040);
+          frame_ = null;
+        }
+        updateWorkerBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     */
+    public com.harnessgroup.v1.WorkerUpdateCommand.Builder getUpdateWorkerBuilder() {
+      return internalGetUpdateWorkerFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.WorkerUpdateCommandOrBuilder getUpdateWorkerOrBuilder() {
+      if ((frameCase_ == 7) && (updateWorkerBuilder_ != null)) {
+        return updateWorkerBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 7) {
+          return (com.harnessgroup.v1.WorkerUpdateCommand) frame_;
+        }
+        return com.harnessgroup.v1.WorkerUpdateCommand.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.WorkerUpdateCommand, com.harnessgroup.v1.WorkerUpdateCommand.Builder, com.harnessgroup.v1.WorkerUpdateCommandOrBuilder> 
+        internalGetUpdateWorkerFieldBuilder() {
+      if (updateWorkerBuilder_ == null) {
+        if (!(frameCase_ == 7)) {
+          frame_ = com.harnessgroup.v1.WorkerUpdateCommand.getDefaultInstance();
+        }
+        updateWorkerBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.WorkerUpdateCommand, com.harnessgroup.v1.WorkerUpdateCommand.Builder, com.harnessgroup.v1.WorkerUpdateCommandOrBuilder>(
+                (com.harnessgroup.v1.WorkerUpdateCommand) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 7;
+        bitField0_ |= 0x00000040; // fallthrough
+      case 7:
+        break;
+      }
+      onChanged();
+      return updateWorkerBuilder_;
+    }
+    private void parseUpdateWorker(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetUpdateWorkerFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 7;
+        bitField0_ |= 0x00000040; // fallthrough
+      case 7:
         break;
       }
     }

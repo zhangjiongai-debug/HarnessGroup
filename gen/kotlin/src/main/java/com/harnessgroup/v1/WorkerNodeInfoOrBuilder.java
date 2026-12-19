@@ -151,4 +151,31 @@ java.lang.String defaultValue);
    */
   com.google.protobuf.ByteString
       getVersionBytes();
+
+  /**
+   * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+   * @return Whether the updateStatus field is set.
+   */
+  boolean hasUpdateStatus();
+  /**
+   * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+   * @return The updateStatus.
+   */
+  com.harnessgroup.v1.UpdateStatus getUpdateStatus();
+  /**
+   * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+   */
+  com.harnessgroup.v1.UpdateStatusOrBuilder getUpdateStatusOrBuilder();
+
+  /**
+   * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+   * @return The buildCommit.
+   */
+  java.lang.String getBuildCommit();
+  /**
+   * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+   * @return The bytes for buildCommit.
+   */
+  com.google.protobuf.ByteString
+      getBuildCommitBytes();
 }

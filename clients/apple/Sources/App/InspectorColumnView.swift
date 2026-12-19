@@ -22,6 +22,7 @@ enum InspectorTab: String, CaseIterable {
 
 struct InspectorColumnView: View {
     @EnvironmentObject private var store: EndpointStore
+    @EnvironmentObject private var clusterUpdater: ClusterUpdater
     @Binding var tab: InspectorTab
     @State private var newMemSlug = ""
     @State private var newMemName = ""
@@ -320,34 +321,57 @@ struct InspectorColumnView: View {
             Text("计算节点")
                 .font(.callout.weight(.semibold))
             Spacer()
+            Button("检查更新") {
+                Task { await clusterUpdater.checkWorkerUpdates(store: store, checkRemote: true) }
+            }
+            .controlSize(.mini)
             Button("刷新") {
-                Task { await store.refreshWorkers() }
+                Task {
+                    await store.refreshWorkers()
+                    await clusterUpdater.checkWorkerUpdates(store: store, checkRemote: false)
+                }
             }
             .controlSize(.mini)
         }
-        if store.workers.isEmpty {
-            Text("暂无在线 Worker。可在终端运行:\n`./bin/harnessd worker --control-url \(store.currentEndpoint.baseURL)`")
+        if store.workers.isEmpty && clusterUpdater.workerEntries.isEmpty {
+            Text("暂无在线 Worker。可在终端运行:\n./bin/harnessd worker --control-url \(store.currentEndpoint.baseURL)")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
         }
         ForEach(store.workers) { w in
-            VStack(alignment: .leading, spacing: 4) {
+            let entry = clusterUpdater.workerEntries.first(where: { $0.workerId == w.workerId })
+            let liveStatus = entry?.status ?? w.updateStatus
+            VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Circle().fill(w.online ? Color.green : Color.gray).frame(width: 7, height: 7)
                     Text(w.workerId).font(.callout.weight(.semibold))
                     Spacer()
                     Text("槽位 \(w.activeRuns)/\(w.maxConcurrency)")
-                        .font(.callout)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text("\(w.hostname) · \(w.os)/\(w.arch)")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Text("\(w.hostname) · \(w.os)/\(w.arch) · v\(AppBuildVersion.normalizeVersionString(w.version))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if let st = liveStatus, st.phase != .idle && st.phase != .unspecified {
+                        UpdatePhaseBadge(phase: st.phase, progressPercent: st.progressPercent)
+                    }
+                    Button("更新") {
+                        clusterUpdater.triggerWorkerUpdate(store: store, workerIDs: [w.workerId])
+                    }
+                    .controlSize(.mini)
+                    .disabled(!w.online || (liveStatus?.phase.isActive == true))
+                }
+                if let st = liveStatus, st.phase != .idle && st.phase != .unspecified {
+                    UpdateStatusProgressView(status: st)
+                }
                 if !w.labels.isEmpty {
                     let tags = w.labels.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ", ")
                     Text(tags)
-                        .font(.callout.monospaced())
+                        .font(.caption.monospaced())
                         .foregroundStyle(.blue)
                 }
             }

@@ -11,6 +11,7 @@ import (
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/crypto"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 )
 
@@ -41,6 +42,8 @@ func (s *CatalogService) GetSystemInfo(
 		Os:                   runtime.GOOS,
 		Arch:                 runtime.GOARCH,
 		OnlineWorkers:        s.hub.OnlineCount(),
+		BuildVersion:         updater.Version,
+		BuildCommit:          updater.Commit,
 	}), nil
 }
 

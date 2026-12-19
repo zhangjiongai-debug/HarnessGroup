@@ -171,6 +171,40 @@ public object GetSystemInfoResponseKt {
     public fun clearOnlineWorkers() {
       _builder.clearOnlineWorkers()
     }
+
+    /**
+     * `string build_version = 9 [json_name = "buildVersion"];`
+     */
+    public var buildVersion: kotlin.String
+      @kotlin.jvm.JvmName("getBuildVersion")
+        get() = _builder.buildVersion
+      @kotlin.jvm.JvmName("setBuildVersion")
+        set(value) {
+        _builder.buildVersion = value
+      }
+    /**
+     * `string build_version = 9 [json_name = "buildVersion"];`
+     */
+    public fun clearBuildVersion() {
+      _builder.clearBuildVersion()
+    }
+
+    /**
+     * `string build_commit = 10 [json_name = "buildCommit"];`
+     */
+    public var buildCommit: kotlin.String
+      @kotlin.jvm.JvmName("getBuildCommit")
+        get() = _builder.buildCommit
+      @kotlin.jvm.JvmName("setBuildCommit")
+        set(value) {
+        _builder.buildCommit = value
+      }
+    /**
+     * `string build_commit = 10 [json_name = "buildCommit"];`
+     */
+    public fun clearBuildCommit() {
+      _builder.clearBuildCommit()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

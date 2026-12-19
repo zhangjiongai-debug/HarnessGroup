@@ -38,6 +38,7 @@ private static final long serialVersionUID = 0L;
     arch_ = "";
     connectedInstanceId_ = "";
     version_ = "";
+    buildCommit_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -451,6 +452,79 @@ java.lang.String defaultValue) {
     }
   }
 
+  public static final int UPDATE_STATUS_FIELD_NUMBER = 14;
+  private com.harnessgroup.v1.UpdateStatus updateStatus_;
+  /**
+   * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+   * @return Whether the updateStatus field is set.
+   */
+  @java.lang.Override
+  public boolean hasUpdateStatus() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+   * @return The updateStatus.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.UpdateStatus getUpdateStatus() {
+    return updateStatus_ == null ? com.harnessgroup.v1.UpdateStatus.getDefaultInstance() : updateStatus_;
+  }
+  /**
+   * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.UpdateStatusOrBuilder getUpdateStatusOrBuilder() {
+    return updateStatus_ == null ? com.harnessgroup.v1.UpdateStatus.getDefaultInstance() : updateStatus_;
+  }
+  private void writeUpdateStatusField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.UpdateStatus tmp = getUpdateStatus();
+    output.writeUInt32NoTag(114);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
+  public static final int BUILD_COMMIT_FIELD_NUMBER = 15;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object buildCommit_ = "";
+  /**
+   * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+   * @return The buildCommit.
+   */
+  @java.lang.Override
+  public java.lang.String getBuildCommit() {
+    java.lang.Object ref = buildCommit_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      buildCommit_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+   * @return The bytes for buildCommit.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getBuildCommitBytes() {
+    java.lang.Object ref = buildCommit_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      buildCommit_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -508,6 +582,12 @@ java.lang.String defaultValue) {
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(version_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 13, version_);
+    }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      writeUpdateStatusField(output);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(buildCommit_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 15, buildCommit_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -567,6 +647,13 @@ java.lang.String defaultValue) {
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(version_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(13, version_);
     }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(14, getUpdateStatus());
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(buildCommit_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(15, buildCommit_);
+    }
     return size;
   }
   @java.lang.Override
@@ -618,6 +705,13 @@ java.lang.String defaultValue) {
         .equals(other.getConnectedInstanceId())) return false;
     if (!getVersion()
         .equals(other.getVersion())) return false;
+    if (hasUpdateStatus() != other.hasUpdateStatus()) return false;
+    if (hasUpdateStatus()) {
+      if (!getUpdateStatus()
+          .equals(other.getUpdateStatus())) return false;
+    }
+    if (!getBuildCommit()
+        .equals(other.getBuildCommit())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -661,6 +755,12 @@ java.lang.String defaultValue) {
     hash = (53 * hash) + getConnectedInstanceId().hashCode();
     hash = (37 * hash) + VERSION_FIELD_NUMBER;
     hash = (53 * hash) + getVersion().hashCode();
+    if (hasUpdateStatus()) {
+      hash = (37 * hash) + UPDATE_STATUS_FIELD_NUMBER;
+      hash = (53 * hash) + getUpdateStatus().hashCode();
+    }
+    hash = (37 * hash) + BUILD_COMMIT_FIELD_NUMBER;
+    hash = (53 * hash) + getBuildCommit().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -806,13 +906,19 @@ java.lang.String defaultValue) {
 
     // Construct using com.harnessgroup.v1.WorkerNodeInfo.newBuilder()
     private Builder() {
-
+      maybeForceBuilderInitialization();
     }
 
     private Builder(
         com.google.protobuf.GeneratedMessage.BuilderParent parent) {
       super(parent);
-
+      maybeForceBuilderInitialization();
+    }
+    private void maybeForceBuilderInitialization() {
+      if (com.google.protobuf.GeneratedMessage
+              .alwaysUseFieldBuilders) {
+        internalGetUpdateStatusFieldBuilder();
+      }
     }
     @java.lang.Override
     public Builder clear() {
@@ -831,6 +937,12 @@ java.lang.String defaultValue) {
       online_ = false;
       connectedInstanceId_ = "";
       version_ = "";
+      updateStatus_ = null;
+      if (updateStatusBuilder_ != null) {
+        updateStatusBuilder_.dispose();
+        updateStatusBuilder_ = null;
+      }
+      buildCommit_ = "";
       return this;
     }
 
@@ -866,55 +978,65 @@ java.lang.String defaultValue) {
       int from_bitField0_ = bitField0_;
       int to_bitField0_ = 0;
       if (((from_bitField0_ & 0x00000001) != 0)) {
+        result.updateStatus_ = updateStatusBuilder_ == null
+            ? updateStatus_
+            : updateStatusBuilder_.build();
+        to_bitField0_ |= 0x00000001;
+      }
+      if (((from_bitField0_ & 0x00000002) != 0)) {
         result.workerId_ = workerId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000002) != 0)) {
+      if (((from_bitField0_ & 0x00000004) != 0)) {
         result.hostname_ = hostname_;
         ;
       }
-      if (((from_bitField0_ & 0x00000004) != 0)) {
+      if (((from_bitField0_ & 0x00000008) != 0)) {
         result.os_ = os_;
         ;
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000010) != 0)) {
         result.arch_ = arch_;
         ;
       }
-      if (((from_bitField0_ & 0x00000010) != 0)) {
+      if (((from_bitField0_ & 0x00000020) != 0)) {
         result.labels_ = internalGetLabels();
         result.labels_.makeImmutable();
       }
-      if (((from_bitField0_ & 0x00000020) != 0)) {
+      if (((from_bitField0_ & 0x00000040) != 0)) {
         result.maxConcurrency_ = maxConcurrency_;
         
       }
-      if (((from_bitField0_ & 0x00000040) != 0)) {
+      if (((from_bitField0_ & 0x00000080) != 0)) {
         result.activeRuns_ = activeRuns_;
         
       }
-      if (((from_bitField0_ & 0x00000080) != 0)) {
+      if (((from_bitField0_ & 0x00000100) != 0)) {
         result.cpuPercent_ = cpuPercent_;
         
       }
-      if (((from_bitField0_ & 0x00000100) != 0)) {
+      if (((from_bitField0_ & 0x00000200) != 0)) {
         result.memoryBytes_ = memoryBytes_;
         
       }
-      if (((from_bitField0_ & 0x00000200) != 0)) {
+      if (((from_bitField0_ & 0x00000400) != 0)) {
         result.lastHeartbeatUnixMs_ = lastHeartbeatUnixMs_;
         
       }
-      if (((from_bitField0_ & 0x00000400) != 0)) {
+      if (((from_bitField0_ & 0x00000800) != 0)) {
         result.online_ = online_;
         
       }
-      if (((from_bitField0_ & 0x00000800) != 0)) {
+      if (((from_bitField0_ & 0x00001000) != 0)) {
         result.connectedInstanceId_ = connectedInstanceId_;
         ;
       }
-      if (((from_bitField0_ & 0x00001000) != 0)) {
+      if (((from_bitField0_ & 0x00002000) != 0)) {
         result.version_ = version_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00004000) != 0)) {
+        result.buildCommit_ = buildCommit_;
         ;
       }
       result.bitField0_ |= to_bitField0_;
@@ -934,28 +1056,28 @@ java.lang.String defaultValue) {
       if (other == com.harnessgroup.v1.WorkerNodeInfo.getDefaultInstance()) return this;
       if (!other.getWorkerId().isEmpty()) {
         workerId_ = other.workerId_;
-        bitField0_ |= 0x00000001;
+        bitField0_ |= 0x00000002;
         onChanged();
       }
       if (!other.getHostname().isEmpty()) {
         hostname_ = other.hostname_;
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       if (!other.getOs().isEmpty()) {
         os_ = other.os_;
-        bitField0_ |= 0x00000004;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       if (!other.getArch().isEmpty()) {
         arch_ = other.arch_;
-        bitField0_ |= 0x00000008;
+        bitField0_ |= 0x00000010;
         onChanged();
       }
       if (other.getLabelsCount() > 0) {
         internalGetMutableLabels().mergeFrom(
             other.internalGetLabels());
-        bitField0_ |= 0x00000010;
+        bitField0_ |= 0x00000020;
       }
       if (other.getMaxConcurrency() != 0) {
         setMaxConcurrency(other.getMaxConcurrency());
@@ -977,12 +1099,20 @@ java.lang.String defaultValue) {
       }
       if (!other.getConnectedInstanceId().isEmpty()) {
         connectedInstanceId_ = other.connectedInstanceId_;
-        bitField0_ |= 0x00000800;
+        bitField0_ |= 0x00001000;
         onChanged();
       }
       if (!other.getVersion().isEmpty()) {
         version_ = other.version_;
-        bitField0_ |= 0x00001000;
+        bitField0_ |= 0x00002000;
+        onChanged();
+      }
+      if (other.hasUpdateStatus()) {
+        mergeUpdateStatus(other.getUpdateStatus());
+      }
+      if (!other.getBuildCommit().isEmpty()) {
+        buildCommit_ = other.buildCommit_;
+        bitField0_ |= 0x00004000;
         onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
@@ -1011,22 +1141,22 @@ java.lang.String defaultValue) {
               break;
             case 10: {
               workerId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000001;
+              bitField0_ |= 0x00000002;
               break;
             } // case 10
             case 18: {
               hostname_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000002;
+              bitField0_ |= 0x00000004;
               break;
             } // case 18
             case 26: {
               os_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000004;
+              bitField0_ |= 0x00000008;
               break;
             } // case 26
             case 34: {
               arch_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000008;
+              bitField0_ |= 0x00000010;
               break;
             } // case 34
             case 42: {
@@ -1035,49 +1165,58 @@ java.lang.String defaultValue) {
                   LabelsDefaultEntryHolder.defaultEntry.getParserForType(), extensionRegistry);
               internalGetMutableLabels().getMutableMap().put(
                   labels__.getKey(), labels__.getValue());
-              bitField0_ |= 0x00000010;
+              bitField0_ |= 0x00000020;
               break;
             } // case 42
             case 48: {
               maxConcurrency_ = input.readInt32();
-              bitField0_ |= 0x00000020;
+              bitField0_ |= 0x00000040;
               break;
             } // case 48
             case 56: {
               activeRuns_ = input.readInt32();
-              bitField0_ |= 0x00000040;
+              bitField0_ |= 0x00000080;
               break;
             } // case 56
             case 65: {
               cpuPercent_ = input.readDouble();
-              bitField0_ |= 0x00000080;
+              bitField0_ |= 0x00000100;
               break;
             } // case 65
             case 72: {
               memoryBytes_ = input.readUInt64();
-              bitField0_ |= 0x00000100;
+              bitField0_ |= 0x00000200;
               break;
             } // case 72
             case 80: {
               lastHeartbeatUnixMs_ = input.readInt64();
-              bitField0_ |= 0x00000200;
+              bitField0_ |= 0x00000400;
               break;
             } // case 80
             case 88: {
               online_ = input.readBool();
-              bitField0_ |= 0x00000400;
+              bitField0_ |= 0x00000800;
               break;
             } // case 88
             case 98: {
               connectedInstanceId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000800;
+              bitField0_ |= 0x00001000;
               break;
             } // case 98
             case 106: {
               version_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00001000;
+              bitField0_ |= 0x00002000;
               break;
             } // case 106
+            case 114: {
+              parseUpdateStatusField(input, extensionRegistry);
+              break;
+            } // case 114
+            case 122: {
+              buildCommit_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00004000;
+              break;
+            } // case 122
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1138,7 +1277,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       workerId_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -1148,7 +1287,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearWorkerId() {
       workerId_ = getDefaultInstance().getWorkerId();
-      bitField0_ = (bitField0_ & ~0x00000001);
+      bitField0_ = (bitField0_ & ~0x00000002);
       onChanged();
       return this;
     }
@@ -1162,7 +1301,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       workerId_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -1210,7 +1349,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       hostname_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -1220,7 +1359,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearHostname() {
       hostname_ = getDefaultInstance().getHostname();
-      bitField0_ = (bitField0_ & ~0x00000002);
+      bitField0_ = (bitField0_ & ~0x00000004);
       onChanged();
       return this;
     }
@@ -1234,7 +1373,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       hostname_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -1282,7 +1421,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       os_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -1292,7 +1431,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearOs() {
       os_ = getDefaultInstance().getOs();
-      bitField0_ = (bitField0_ & ~0x00000004);
+      bitField0_ = (bitField0_ & ~0x00000008);
       onChanged();
       return this;
     }
@@ -1306,7 +1445,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       os_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -1354,7 +1493,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       arch_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1364,7 +1503,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearArch() {
       arch_ = getDefaultInstance().getArch();
-      bitField0_ = (bitField0_ & ~0x00000008);
+      bitField0_ = (bitField0_ & ~0x00000010);
       onChanged();
       return this;
     }
@@ -1378,7 +1517,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       arch_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1402,7 +1541,7 @@ java.lang.String defaultValue) {
       if (!labels_.isMutable()) {
         labels_ = labels_.copy();
       }
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return labels_;
     }
@@ -1463,7 +1602,7 @@ java.lang.String defaultValue) {
       return map.get(key);
     }
     public Builder clearLabels() {
-      bitField0_ = (bitField0_ & ~0x00000010);
+      bitField0_ = (bitField0_ & ~0x00000020);
       internalGetMutableLabels().getMutableMap()
           .clear();
       return this;
@@ -1484,7 +1623,7 @@ java.lang.String defaultValue) {
     @java.lang.Deprecated
     public java.util.Map<java.lang.String, java.lang.String>
         getMutableLabels() {
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       return internalGetMutableLabels().getMutableMap();
     }
     /**
@@ -1497,7 +1636,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value, "map value");
       internalGetMutableLabels().getMutableMap()
           .put(key, value);
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       return this;
     }
     /**
@@ -1507,7 +1646,7 @@ java.lang.String defaultValue) {
         java.util.Map<java.lang.String, java.lang.String> values) {
       internalGetMutableLabels().getMutableMap()
           .putAll(values);
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       return this;
     }
 
@@ -1528,7 +1667,7 @@ java.lang.String defaultValue) {
     public Builder setMaxConcurrency(int value) {
 
       maxConcurrency_ = value;
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1537,7 +1676,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearMaxConcurrency() {
-      bitField0_ = (bitField0_ & ~0x00000020);
+      bitField0_ = (bitField0_ & ~0x00000040);
       maxConcurrency_ = 0;
       onChanged();
       return this;
@@ -1560,7 +1699,7 @@ java.lang.String defaultValue) {
     public Builder setActiveRuns(int value) {
 
       activeRuns_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1569,7 +1708,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearActiveRuns() {
-      bitField0_ = (bitField0_ & ~0x00000040);
+      bitField0_ = (bitField0_ & ~0x00000080);
       activeRuns_ = 0;
       onChanged();
       return this;
@@ -1592,7 +1731,7 @@ java.lang.String defaultValue) {
     public Builder setCpuPercent(double value) {
 
       cpuPercent_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1601,7 +1740,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearCpuPercent() {
-      bitField0_ = (bitField0_ & ~0x00000080);
+      bitField0_ = (bitField0_ & ~0x00000100);
       cpuPercent_ = 0D;
       onChanged();
       return this;
@@ -1624,7 +1763,7 @@ java.lang.String defaultValue) {
     public Builder setMemoryBytes(long value) {
 
       memoryBytes_ = value;
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1633,7 +1772,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearMemoryBytes() {
-      bitField0_ = (bitField0_ & ~0x00000100);
+      bitField0_ = (bitField0_ & ~0x00000200);
       memoryBytes_ = 0L;
       onChanged();
       return this;
@@ -1656,7 +1795,7 @@ java.lang.String defaultValue) {
     public Builder setLastHeartbeatUnixMs(long value) {
 
       lastHeartbeatUnixMs_ = value;
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -1665,7 +1804,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearLastHeartbeatUnixMs() {
-      bitField0_ = (bitField0_ & ~0x00000200);
+      bitField0_ = (bitField0_ & ~0x00000400);
       lastHeartbeatUnixMs_ = 0L;
       onChanged();
       return this;
@@ -1688,7 +1827,7 @@ java.lang.String defaultValue) {
     public Builder setOnline(boolean value) {
 
       online_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -1697,7 +1836,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearOnline() {
-      bitField0_ = (bitField0_ & ~0x00000400);
+      bitField0_ = (bitField0_ & ~0x00000800);
       online_ = false;
       onChanged();
       return this;
@@ -1746,7 +1885,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       connectedInstanceId_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -1756,7 +1895,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearConnectedInstanceId() {
       connectedInstanceId_ = getDefaultInstance().getConnectedInstanceId();
-      bitField0_ = (bitField0_ & ~0x00000800);
+      bitField0_ = (bitField0_ & ~0x00001000);
       onChanged();
       return this;
     }
@@ -1770,7 +1909,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       connectedInstanceId_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -1818,7 +1957,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       version_ = value;
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00002000;
       onChanged();
       return this;
     }
@@ -1828,7 +1967,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearVersion() {
       version_ = getDefaultInstance().getVersion();
-      bitField0_ = (bitField0_ & ~0x00001000);
+      bitField0_ = (bitField0_ & ~0x00002000);
       onChanged();
       return this;
     }
@@ -1842,7 +1981,207 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       version_ = value;
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00002000;
+      onChanged();
+      return this;
+    }
+
+    private com.harnessgroup.v1.UpdateStatus updateStatus_;
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.UpdateStatus, com.harnessgroup.v1.UpdateStatus.Builder, com.harnessgroup.v1.UpdateStatusOrBuilder> updateStatusBuilder_;
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     * @return Whether the updateStatus field is set.
+     */
+    public boolean hasUpdateStatus() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     * @return The updateStatus.
+     */
+    public com.harnessgroup.v1.UpdateStatus getUpdateStatus() {
+      if (updateStatusBuilder_ == null) {
+        return updateStatus_ == null ? com.harnessgroup.v1.UpdateStatus.getDefaultInstance() : updateStatus_;
+      } else {
+        return updateStatusBuilder_.getMessage();
+      }
+    }
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     */
+    public Builder setUpdateStatus(com.harnessgroup.v1.UpdateStatus value) {
+      if (updateStatusBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        updateStatus_ = value;
+      } else {
+        updateStatusBuilder_.setMessage(value);
+      }
+      bitField0_ |= 0x00000001;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     */
+    public Builder setUpdateStatus(
+        com.harnessgroup.v1.UpdateStatus.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setUpdateStatus(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     */
+    public Builder mergeUpdateStatus(com.harnessgroup.v1.UpdateStatus value) {
+      if (updateStatusBuilder_ == null) {
+        if (((bitField0_ & 0x00000001) != 0) &&
+          updateStatus_ != null &&
+          updateStatus_ != com.harnessgroup.v1.UpdateStatus.getDefaultInstance()) {
+          getUpdateStatusBuilder().mergeFrom(value);
+        } else {
+          updateStatus_ = value;
+        }
+      } else {
+        updateStatusBuilder_.mergeFrom(value);
+      }
+      if (updateStatus_ != null) {
+        bitField0_ |= 0x00000001;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     */
+    public Builder clearUpdateStatus() {
+      bitField0_ = (bitField0_ & ~0x00000001);
+      updateStatus_ = null;
+      if (updateStatusBuilder_ != null) {
+        updateStatusBuilder_.dispose();
+        updateStatusBuilder_ = null;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     */
+    public com.harnessgroup.v1.UpdateStatus.Builder getUpdateStatusBuilder() {
+      bitField0_ |= 0x00000001;
+      onChanged();
+      return internalGetUpdateStatusFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     */
+    public com.harnessgroup.v1.UpdateStatusOrBuilder getUpdateStatusOrBuilder() {
+      if (updateStatusBuilder_ != null) {
+        return updateStatusBuilder_.getMessageOrBuilder();
+      } else {
+        return updateStatus_ == null ?
+            com.harnessgroup.v1.UpdateStatus.getDefaultInstance() : updateStatus_;
+      }
+    }
+    /**
+     * <code>.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.UpdateStatus, com.harnessgroup.v1.UpdateStatus.Builder, com.harnessgroup.v1.UpdateStatusOrBuilder> 
+        internalGetUpdateStatusFieldBuilder() {
+      if (updateStatusBuilder_ == null) {
+        updateStatusBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.UpdateStatus, com.harnessgroup.v1.UpdateStatus.Builder, com.harnessgroup.v1.UpdateStatusOrBuilder>(
+                getUpdateStatus(),
+                getParentForChildren(),
+                isClean());
+        updateStatus_ = null;
+      }
+      bitField0_ |= 0x00000001;
+      return updateStatusBuilder_;
+    }
+    private void parseUpdateStatusField(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      final int oldLimit = input.pushLimitBeforeMessage();
+      if (updateStatus_ != null || updateStatusBuilder_ != null) {
+        internalGetUpdateStatusFieldBuilder().getBuilder()
+            .mergeFrom(input, extensionRegistry);
+      } else {
+        updateStatus_ = com.harnessgroup.v1.UpdateStatus.parser().parsePartialFrom(input, extensionRegistry);
+      }
+      input.popLimitAfterMessage(oldLimit);
+      bitField0_ |= 0x00000001;
+    }
+
+    private java.lang.Object buildCommit_ = "";
+    /**
+     * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+     * @return The buildCommit.
+     */
+    public java.lang.String getBuildCommit() {
+      java.lang.Object ref = buildCommit_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        buildCommit_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+     * @return The bytes for buildCommit.
+     */
+    public com.google.protobuf.ByteString
+        getBuildCommitBytes() {
+      java.lang.Object ref = buildCommit_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        buildCommit_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+     * @param value The buildCommit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBuildCommit(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      buildCommit_ = value;
+      bitField0_ |= 0x00004000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBuildCommit() {
+      buildCommit_ = getDefaultInstance().getBuildCommit();
+      bitField0_ = (bitField0_ & ~0x00004000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string build_commit = 15 [json_name = "buildCommit"];</code>
+     * @param value The bytes for buildCommit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBuildCommitBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      buildCommit_ = value;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }

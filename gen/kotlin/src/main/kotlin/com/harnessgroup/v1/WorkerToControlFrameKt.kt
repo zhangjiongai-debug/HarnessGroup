@@ -148,6 +148,30 @@ public object WorkerToControlFrameKt {
     public fun hasAckControlSeq(): kotlin.Boolean {
       return _builder.hasAckControlSeq()
     }
+
+    /**
+     * `.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];`
+     */
+    public var updateReport: com.harnessgroup.v1.WorkerUpdateReport
+      @kotlin.jvm.JvmName("getUpdateReport")
+        get() = _builder.updateReport
+      @kotlin.jvm.JvmName("setUpdateReport")
+        set(value) {
+        _builder.updateReport = value
+      }
+    /**
+     * `.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];`
+     */
+    public fun clearUpdateReport() {
+      _builder.clearUpdateReport()
+    }
+    /**
+     * `.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];`
+     * @return Whether the updateReport field is set.
+     */
+    public fun hasUpdateReport(): kotlin.Boolean {
+      return _builder.hasUpdateReport()
+    }
     public val frameCase: com.harnessgroup.v1.WorkerToControlFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -172,4 +196,7 @@ public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.runEventOrNull: com
 
 public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.runCommitOrNull: com.harnessgroup.v1.TaskCommitBundle?
   get() = if (hasRunCommit()) getRunCommit() else null
+
+public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.updateReportOrNull: com.harnessgroup.v1.WorkerUpdateReport?
+  get() = if (hasUpdateReport()) getUpdateReport() else null
 

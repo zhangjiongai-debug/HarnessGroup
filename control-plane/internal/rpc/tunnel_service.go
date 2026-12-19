@@ -179,6 +179,11 @@ func (s *WorkerTunnelService) OpenTunnel(
 				s.hub.UpdateHeartbeat(conn.WorkerID, f.Heartbeat)
 			}
 
+		case *v1.WorkerToControlFrame_UpdateReport:
+			if f.UpdateReport != nil && f.UpdateReport.Status != nil {
+				s.hub.UpdateWorkerUpdateStatus(conn.WorkerID, f.UpdateReport.Status)
+			}
+
 		case *v1.WorkerToControlFrame_RunEvent:
 			ev := f.RunEvent
 			if ev == nil {

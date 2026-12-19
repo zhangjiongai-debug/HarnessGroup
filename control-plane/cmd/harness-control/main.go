@@ -37,17 +37,29 @@ func main() {
 	}
 	defer st.Close()
 
+	var httpServer *http.Server
+	var restartExe string
+
 	srv, err := rpc.BuildControlServer(ctx, rpc.ServerConfig{
 		DataDir:      *dataDir,
 		PublicURL:    *publicURL,
 		WorkerBinDir: *workerBinDir,
 		InstanceID:   *instanceID,
+		RestartFn: func(exePath string) error {
+			restartExe = exePath
+			if httpServer != nil {
+				shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				_ = httpServer.Shutdown(shutCtx)
+			}
+			return nil
+		},
 	}, st)
 	if err != nil {
 		log.Fatalf("init control plane: %v", err)
 	}
 
-	httpServer := &http.Server{
+	httpServer = &http.Server{
 		Addr:              *listenAddr,
 		Handler:           srv.Handler,
 		ReadHeaderTimeout: 15 * time.Second,
@@ -60,8 +72,20 @@ func main() {
 		_ = httpServer.Shutdown(shutCtx)
 	}()
 
-	fmt.Printf("HarnessGroup Control Plane (%s) listening on %s (data=%s)\n", srv.InstanceID, *listenAddr, *dataDir)
+	fmt.Printf("HarnessGroup Control Plane (%s, %s) listening on %s (data=%s)\n", srv.InstanceID, srv.Updater.CurrentVersion(), *listenAddr, *dataDir)
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("listen: %v", err)
+	}
+
+	if restartExe != "" {
+		_ = st.Close()
+		if os.Getenv("HARNESS_MANAGED_RESTART") == "1" {
+			log.Printf("Control plane binary updated (%s); exiting for process manager restart.", restartExe)
+			return
+		}
+		log.Printf("Re-executing updated control plane binary: %s", restartExe)
+		if err := execSelf(restartExe); err != nil {
+			log.Fatalf("re-exec control plane: %v", err)
+		}
 	}
 }

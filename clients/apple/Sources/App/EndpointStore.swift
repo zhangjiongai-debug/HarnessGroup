@@ -235,7 +235,7 @@ final class EndpointStore: ObservableObject {
     @Published var showAddEndpointSheet: Bool = false
     @Published var showProjectEditorSheet: Bool = false
 
-    private var activeClient: HarnessConnectClient?
+    private(set) var activeClient: HarnessConnectClient?
     private var streamTask: Task<Void, Never>?
     private var lastSeenSeqByRun: [String: UInt64] = [:]
 

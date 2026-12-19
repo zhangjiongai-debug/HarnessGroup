@@ -145,4 +145,16 @@ java.lang.String defaultValue);
    */
   com.google.protobuf.ByteString
       getAuthTokenBytes();
+
+  /**
+   * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+   * @return The buildCommit.
+   */
+  java.lang.String getBuildCommit();
+  /**
+   * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+   * @return The bytes for buildCommit.
+   */
+  com.google.protobuf.ByteString
+      getBuildCommitBytes();
 }

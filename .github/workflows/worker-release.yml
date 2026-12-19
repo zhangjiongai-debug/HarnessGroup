@@ -1,0 +1,199 @@
+name: Release Worker
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'worker/**'
+      - 'proto/**'
+      - 'gen/rust/**'
+      - '.github/workflows/worker-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: worker-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Worker (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            run_tests: true
+            cross_linux_arm64: false
+          - platform: darwin-amd64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            run_tests: false
+            cross_linux_arm64: false
+          - platform: linux-amd64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            run_tests: true
+            cross_linux_arm64: false
+          - platform: linux-arm64
+            os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            run_tests: false
+            cross_linux_arm64: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain target
+        run: rustup target add ${{ matrix.target }}
+
+      - name: Install Linux arm64 cross-compiler
+        if: matrix.cross_linux_arm64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Run Rust workspace tests
+        if: matrix.run_tests
+        working-directory: worker
+        run: cargo test --workspace
+
+      - name: Build and package harnessd
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+        run: |
+          set -euo pipefail
+          BASE_VER="$(tr -d '[:space:]' < worker/VERSION)"
+          BUILD_NUM="$(git rev-list --count HEAD)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          DOT_COUNT="$(printf '%s' "$BASE_VER" | tr -cd '.' | wc -c | tr -d ' ')"
+          if [ "$DOT_COUNT" -eq 1 ]; then
+            APP_VERSION="${BASE_VER}.${BUILD_NUM}"
+          else
+            APP_VERSION="$BASE_VER"
+          fi
+
+          HARNESS_VERSION="$APP_VERSION" \
+          HARNESS_BUILD="$BUILD_NUM" \
+          HARNESS_COMMIT="$SHORT_SHA" \
+          cargo build --manifest-path worker/Cargo.toml --release --target ${{ matrix.target }} -p harnessd
+
+          OUT_DIR="${PWD}/dist/worker"
+          STAGE="${OUT_DIR}/stage-${{ matrix.platform }}"
+          mkdir -p "$STAGE"
+          cp "worker/target/${{ matrix.target }}/release/harnessd" "${STAGE}/harnessd"
+          chmod +x "${STAGE}/harnessd"
+
+          ARCHIVE="HarnessGroup-worker-${{ matrix.platform }}.tar.gz"
+          tar -C "$STAGE" -czf "${OUT_DIR}/${ARCHIVE}" harnessd
+          if command -v sha256sum >/dev/null 2>&1; then
+            SHA256="$(sha256sum "${OUT_DIR}/${ARCHIVE}" | awk '{print $1}')"
+          else
+            SHA256="$(shasum -a 256 "${OUT_DIR}/${ARCHIVE}" | awk '{print $1}')"
+          fi
+          printf '%s  %s\n' "$SHA256" "$ARCHIVE" > "${OUT_DIR}/${ARCHIVE}.sha256"
+          rm -rf "$STAGE"
+
+      - name: Upload worker archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-${{ matrix.platform }}
+          path: |
+            dist/worker/HarnessGroup-worker-${{ matrix.platform }}.tar.gz
+            dist/worker/HarnessGroup-worker-${{ matrix.platform }}.tar.gz.sha256
+
+  release:
+    name: Publish Worker Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download all worker artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist/worker
+          pattern: worker-*
+          merge-multiple: true
+
+      - name: Generate manifest and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE_VER="$(tr -d '[:space:]' < worker/VERSION)"
+          BUILD_NUM="$(git rev-list --count HEAD)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          DOT_COUNT="$(printf '%s' "$BASE_VER" | tr -cd '.' | wc -c | tr -d ' ')"
+          if [ "$DOT_COUNT" -eq 1 ]; then
+            APP_VERSION="${BASE_VER}.${BUILD_NUM}"
+          else
+            APP_VERSION="$BASE_VER"
+          fi
+          TAG_NAME="worker-v${APP_VERSION}"
+          PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+          python3 - dist/worker "$APP_VERSION" "$BUILD_NUM" "$SHORT_SHA" "$PUBLISHED_AT" <<'PYEOF'
+          import hashlib, json, os, sys
+          out_dir, version, build, commit, published_at = sys.argv[1:6]
+          assets = {}
+          for platform in ["darwin-arm64", "darwin-amd64", "linux-amd64", "linux-arm64"]:
+              name = f"HarnessGroup-worker-{platform}.tar.gz"
+              path = os.path.join(out_dir, name)
+              h = hashlib.sha256(open(path, "rb").read()).hexdigest()
+              assets[platform] = {
+                  "asset_name": name,
+                  "sha256": h,
+                  "size": os.path.getsize(path),
+              }
+          manifest = {
+              "component": "worker",
+              "version": version,
+              "build": int(build),
+              "commit": commit,
+              "published_at": published_at,
+              "assets": assets,
+          }
+          with open(os.path.join(out_dir, "HarnessGroup-worker-manifest.json"), "w") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          PYEOF
+
+          NOTES="$(git log -n 5 --pretty=format:'- %s (%h)' -- worker proto || true)"
+          if [ -z "$NOTES" ]; then
+            NOTES="- Release Worker v${APP_VERSION} (${SHORT_SHA})"
+          fi
+
+          ASSETS=(
+            dist/worker/HarnessGroup-worker-darwin-arm64.tar.gz
+            dist/worker/HarnessGroup-worker-darwin-arm64.tar.gz.sha256
+            dist/worker/HarnessGroup-worker-darwin-amd64.tar.gz
+            dist/worker/HarnessGroup-worker-darwin-amd64.tar.gz.sha256
+            dist/worker/HarnessGroup-worker-linux-amd64.tar.gz
+            dist/worker/HarnessGroup-worker-linux-amd64.tar.gz.sha256
+            dist/worker/HarnessGroup-worker-linux-arm64.tar.gz
+            dist/worker/HarnessGroup-worker-linux-arm64.tar.gz.sha256
+            dist/worker/HarnessGroup-worker-manifest.json
+          )
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$TAG_NAME" "${ASSETS[@]}" \
+              --target "${GITHUB_SHA}" \
+              --title "HarnessGroup Worker v${APP_VERSION}" \
+              --notes "$NOTES" \
+              --latest=false
+          fi

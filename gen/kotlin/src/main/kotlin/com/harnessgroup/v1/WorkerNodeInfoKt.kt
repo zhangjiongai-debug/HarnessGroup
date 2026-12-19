@@ -297,9 +297,56 @@ public object WorkerNodeInfoKt {
     public fun clearVersion() {
       _builder.clearVersion()
     }
+
+    /**
+     * `.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];`
+     */
+    public var updateStatus: com.harnessgroup.v1.UpdateStatus
+      @kotlin.jvm.JvmName("getUpdateStatus")
+        get() = _builder.updateStatus
+      @kotlin.jvm.JvmName("setUpdateStatus")
+        set(value) {
+        _builder.updateStatus = value
+      }
+    /**
+     * `.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];`
+     */
+    public fun clearUpdateStatus() {
+      _builder.clearUpdateStatus()
+    }
+    /**
+     * `.harness.v1.UpdateStatus update_status = 14 [json_name = "updateStatus"];`
+     * @return Whether the updateStatus field is set.
+     */
+    public fun hasUpdateStatus(): kotlin.Boolean {
+      return _builder.hasUpdateStatus()
+    }
+
+    public val WorkerNodeInfoKt.Dsl.updateStatusOrNull: com.harnessgroup.v1.UpdateStatus?
+      get() = _builder.updateStatusOrNull
+
+    /**
+     * `string build_commit = 15 [json_name = "buildCommit"];`
+     */
+    public var buildCommit: kotlin.String
+      @kotlin.jvm.JvmName("getBuildCommit")
+        get() = _builder.buildCommit
+      @kotlin.jvm.JvmName("setBuildCommit")
+        set(value) {
+        _builder.buildCommit = value
+      }
+    /**
+     * `string build_commit = 15 [json_name = "buildCommit"];`
+     */
+    public fun clearBuildCommit() {
+      _builder.clearBuildCommit()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.WorkerNodeInfo.copy(block: `com.harnessgroup.v1`.WorkerNodeInfoKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.WorkerNodeInfo =
   `com.harnessgroup.v1`.WorkerNodeInfoKt.Dsl._create(this.toBuilder()).apply { block() }._build()
+
+public val com.harnessgroup.v1.WorkerNodeInfoOrBuilder.updateStatusOrNull: com.harnessgroup.v1.UpdateStatus?
+  get() = if (hasUpdateStatus()) getUpdateStatus() else null
 

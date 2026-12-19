@@ -11,6 +11,7 @@ import (
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/deploy"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 )
 
@@ -20,6 +21,7 @@ type ClusterAdminService struct {
 	hub          *scheduler.Hub
 	workerBinDir string
 	publicURL    string
+	updater      *updater.Manager
 }
 
 func NewClusterAdminService(
@@ -28,6 +30,7 @@ func NewClusterAdminService(
 	hub *scheduler.Hub,
 	workerBinDir string,
 	publicURL string,
+	upd *updater.Manager,
 ) *ClusterAdminService {
 	return &ClusterAdminService{
 		store:        st,
@@ -35,6 +38,7 @@ func NewClusterAdminService(
 		hub:          hub,
 		workerBinDir: workerBinDir,
 		publicURL:    publicURL,
+		updater:      upd,
 	}
 }
 
@@ -224,4 +228,97 @@ func (s *ClusterAdminService) DeleteEnvTemplate(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&v1.DeleteEnvTemplateResponse{Ok: true}), nil
+}
+
+func (s *ClusterAdminService) GetControlUpdateStatus(
+	ctx context.Context,
+	req *connect.Request[v1.GetControlUpdateStatusRequest],
+) (*connect.Response[v1.GetControlUpdateStatusResponse], error) {
+	if s.updater == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("updater not initialized"))
+	}
+	st, err := s.updater.CheckControlUpdate(ctx, req.Msg.CheckRemote)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.GetControlUpdateStatusResponse{Status: st}), nil
+}
+
+func (s *ClusterAdminService) TriggerControlUpdate(
+	ctx context.Context,
+	req *connect.Request[v1.TriggerControlUpdateRequest],
+) (*connect.Response[v1.TriggerControlUpdateResponse], error) {
+	if s.updater == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("updater not initialized"))
+	}
+	st, err := s.updater.TriggerControlUpdate(ctx, req.Msg.TargetVersion)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.TriggerControlUpdateResponse{Status: st}), nil
+}
+
+func (s *ClusterAdminService) CheckWorkerUpdates(
+	ctx context.Context,
+	req *connect.Request[v1.CheckWorkerUpdatesRequest],
+) (*connect.Response[v1.CheckWorkerUpdatesResponse], error) {
+	var latestVer, latestCommit string
+	if s.updater != nil {
+		v, c, err := s.updater.CheckWorkerLatest(ctx, req.Msg.CheckRemote)
+		if err != nil && req.Msg.CheckRemote {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		latestVer, latestCommit = v, c
+	}
+	entries := s.hub.ListWorkerUpdateEntries(latestVer)
+	return connect.NewResponse(&v1.CheckWorkerUpdatesResponse{
+		LatestVersion: latestVer,
+		LatestCommit:  latestCommit,
+		Workers:       entries,
+	}), nil
+}
+
+func (s *ClusterAdminService) TriggerWorkerUpdate(
+	ctx context.Context,
+	req *connect.Request[v1.TriggerWorkerUpdateRequest],
+) (*connect.Response[v1.TriggerWorkerUpdateResponse], error) {
+	targetVer := strings.TrimSpace(req.Msg.TargetVersion)
+	if targetVer == "" && s.updater != nil {
+		if v, _, err := s.updater.CheckWorkerLatest(ctx, true); err == nil && v != "" {
+			targetVer = v
+		}
+	}
+
+	ids := req.Msg.WorkerIds
+	if len(ids) == 0 {
+		for _, w := range s.hub.ListWorkers() {
+			if w.Online {
+				ids = append(ids, w.WorkerId)
+			}
+		}
+	}
+
+	var entries []*v1.WorkerUpdateEntry
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		entry, err := s.hub.SendWorkerUpdate(id, targetVer)
+		if err != nil {
+			entries = append(entries, &v1.WorkerUpdateEntry{
+				WorkerId: id,
+				Online:   false,
+				Status: &v1.UpdateStatus{
+					Phase:         v1.UpdatePhase_UPDATE_PHASE_FAILED,
+					TargetVersion: targetVer,
+					Message:       "下发更新指令失败",
+					Error:         err.Error(),
+				},
+			})
+			continue
+		}
+		entries = append(entries, entry)
+	}
+	return connect.NewResponse(&v1.TriggerWorkerUpdateResponse{Workers: entries}), nil
 }

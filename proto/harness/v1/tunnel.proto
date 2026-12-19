@@ -1,6 +1,7 @@
 syntax = "proto3";
 package harness.v1;
 
+import "harness/v1/types.proto";
 import "harness/v1/execution.proto";
 
 option go_package = "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1;harnessv1";
@@ -20,6 +21,7 @@ message WorkerHello {
   string build_version = 8;
   string oneshot_run_id = 9;
   string auth_token = 10;
+  string build_commit = 11;
 }
 
 message WorkerHeartbeat {
@@ -36,6 +38,15 @@ message WelcomeAck {
   int32 heartbeat_interval_sec = 3;
 }
 
+message WorkerUpdateCommand {
+  string target_version = 1;
+}
+
+message WorkerUpdateReport {
+  string worker_id = 1;
+  UpdateStatus status = 2;
+}
+
 message WorkerToControlFrame {
   oneof frame {
     WorkerHello hello = 1;
@@ -43,6 +54,7 @@ message WorkerToControlFrame {
     RunEvent run_event = 3;
     TaskCommitBundle run_commit = 4;
     uint64 ack_control_seq = 5;
+    WorkerUpdateReport update_report = 6;
   }
 }
 
@@ -54,6 +66,7 @@ message ControlToWorkerFrame {
     InterruptResolution resolve_interrupt = 4;
     string cancel_run_id = 5;
     uint64 ack_event_seq = 6;
+    WorkerUpdateCommand update_worker = 7;
   }
 }
 

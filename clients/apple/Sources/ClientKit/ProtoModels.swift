@@ -438,9 +438,11 @@ struct SystemInfoDTO: Codable, Equatable, Sendable {
     var arch: String = ""
     var defaultWorkspacePath: String = ""
     var onlineWorkers: Int32 = 0
+    var buildVersion: String = ""
+    var buildCommit: String = ""
 
     enum CodingKeys: String, CodingKey {
-        case apiVersion, minCompatibleVersion, mode, instanceId, os, arch, defaultWorkspacePath, onlineWorkers
+        case apiVersion, minCompatibleVersion, mode, instanceId, os, arch, defaultWorkspacePath, onlineWorkers, buildVersion, buildCommit
     }
     init() {}
     init(from decoder: Decoder) throws {
@@ -453,6 +455,8 @@ struct SystemInfoDTO: Codable, Equatable, Sendable {
         arch = (try? c.decodeIfPresent(String.self, forKey: .arch)) ?? ""
         defaultWorkspacePath = (try? c.decodeIfPresent(String.self, forKey: .defaultWorkspacePath)) ?? ""
         onlineWorkers = (try? c.decodeIfPresent(Int32.self, forKey: .onlineWorkers)) ?? 0
+        buildVersion = (try? c.decodeIfPresent(String.self, forKey: .buildVersion)) ?? ""
+        buildCommit = (try? c.decodeIfPresent(String.self, forKey: .buildCommit)) ?? ""
     }
 }
 
@@ -595,6 +599,153 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+enum UpdatePhaseDTO: String, Codable, Equatable, Sendable {
+    case unspecified = "UPDATE_PHASE_UNSPECIFIED"
+    case idle = "UPDATE_PHASE_IDLE"
+    case checking = "UPDATE_PHASE_CHECKING"
+    case available = "UPDATE_PHASE_AVAILABLE"
+    case downloading = "UPDATE_PHASE_DOWNLOADING"
+    case updating = "UPDATE_PHASE_UPDATING"
+    case completed = "UPDATE_PHASE_COMPLETED"
+    case failed = "UPDATE_PHASE_FAILED"
+
+    var isActive: Bool {
+        self == .downloading || self == .updating || self == .checking
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) {
+            self = v
+            return
+        }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 1: self = .idle
+            case 2: self = .checking
+            case 3: self = .available
+            case 4: self = .downloading
+            case 5: self = .updating
+            case 6: self = .completed
+            case 7: self = .failed
+            default: self = .unspecified
+            }
+            return
+        }
+        self = .unspecified
+    }
+}
+
+struct UpdateStatusDTO: Codable, Equatable, Sendable {
+    var phase: UpdatePhaseDTO = .idle
+    var currentVersion: String = ""
+    var targetVersion: String = ""
+    var latestVersion: String = ""
+    var platform: String = ""
+    var downloadedBytes: Int64 = 0
+    var totalBytes: Int64 = 0
+    var progressPercent: Double = 0
+    var message: String = ""
+    var error: String = ""
+    var updatedAtUnixMs: Int64 = 0
+    var commit: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case phase, currentVersion, targetVersion, latestVersion, platform
+        case downloadedBytes, totalBytes, progressPercent, message, error
+        case updatedAtUnixMs, commit
+    }
+
+    init(
+        phase: UpdatePhaseDTO = .idle,
+        currentVersion: String = "",
+        targetVersion: String = "",
+        latestVersion: String = "",
+        platform: String = "",
+        downloadedBytes: Int64 = 0,
+        totalBytes: Int64 = 0,
+        progressPercent: Double = 0,
+        message: String = "",
+        error: String = "",
+        updatedAtUnixMs: Int64 = 0,
+        commit: String = ""
+    ) {
+        self.phase = phase
+        self.currentVersion = currentVersion
+        self.targetVersion = targetVersion
+        self.latestVersion = latestVersion
+        self.platform = platform
+        self.downloadedBytes = downloadedBytes
+        self.totalBytes = totalBytes
+        self.progressPercent = progressPercent
+        self.message = message
+        self.error = error
+        self.updatedAtUnixMs = updatedAtUnixMs
+        self.commit = commit
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        phase = (try? c.decodeIfPresent(UpdatePhaseDTO.self, forKey: .phase)) ?? .idle
+        currentVersion = (try? c.decodeIfPresent(String.self, forKey: .currentVersion)) ?? ""
+        targetVersion = (try? c.decodeIfPresent(String.self, forKey: .targetVersion)) ?? ""
+        latestVersion = (try? c.decodeIfPresent(String.self, forKey: .latestVersion)) ?? ""
+        platform = (try? c.decodeIfPresent(String.self, forKey: .platform)) ?? ""
+        downloadedBytes = ProtoNum.decodeInt64(c, forKey: .downloadedBytes)
+        totalBytes = ProtoNum.decodeInt64(c, forKey: .totalBytes)
+        progressPercent = (try? c.decodeIfPresent(Double.self, forKey: .progressPercent)) ?? 0
+        message = (try? c.decodeIfPresent(String.self, forKey: .message)) ?? ""
+        error = (try? c.decodeIfPresent(String.self, forKey: .error)) ?? ""
+        updatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .updatedAtUnixMs)
+        commit = (try? c.decodeIfPresent(String.self, forKey: .commit)) ?? ""
+    }
+}
+
+struct WorkerUpdateEntryDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { workerId }
+    var workerId: String = ""
+    var hostname: String = ""
+    var os: String = ""
+    var arch: String = ""
+    var platform: String = ""
+    var online: Bool = false
+    var currentVersion: String = ""
+    var status: UpdateStatusDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case workerId, hostname, os, arch, platform, online, currentVersion, status
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        workerId = (try? c.decodeIfPresent(String.self, forKey: .workerId)) ?? ""
+        hostname = (try? c.decodeIfPresent(String.self, forKey: .hostname)) ?? ""
+        os = (try? c.decodeIfPresent(String.self, forKey: .os)) ?? ""
+        arch = (try? c.decodeIfPresent(String.self, forKey: .arch)) ?? ""
+        platform = (try? c.decodeIfPresent(String.self, forKey: .platform)) ?? ""
+        online = (try? c.decodeIfPresent(Bool.self, forKey: .online)) ?? false
+        currentVersion = (try? c.decodeIfPresent(String.self, forKey: .currentVersion)) ?? ""
+        status = try? c.decodeIfPresent(UpdateStatusDTO.self, forKey: .status)
+    }
+}
+
+struct CheckWorkerUpdatesResponseDTO: Codable, Equatable, Sendable {
+    var latestVersion: String = ""
+    var latestCommit: String = ""
+    var workers: [WorkerUpdateEntryDTO] = []
+
+    enum CodingKeys: String, CodingKey {
+        case latestVersion, latestCommit, workers
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        latestVersion = (try? c.decodeIfPresent(String.self, forKey: .latestVersion)) ?? ""
+        latestCommit = (try? c.decodeIfPresent(String.self, forKey: .latestCommit)) ?? ""
+        workers = (try? c.decodeIfPresent([WorkerUpdateEntryDTO].self, forKey: .workers)) ?? []
+    }
+}
+
 struct WorkerNodeInfoDTO: Codable, Equatable, Identifiable, Sendable {
     var id: String { workerId }
     var workerId: String = ""
@@ -606,9 +757,11 @@ struct WorkerNodeInfoDTO: Codable, Equatable, Identifiable, Sendable {
     var activeRuns: Int32 = 0
     var online: Bool = true
     var version: String = ""
+    var buildCommit: String = ""
+    var updateStatus: UpdateStatusDTO?
 
     enum CodingKeys: String, CodingKey {
-        case workerId, hostname, os, arch, labels, maxConcurrency, activeRuns, online, version
+        case workerId, hostname, os, arch, labels, maxConcurrency, activeRuns, online, version, buildCommit, updateStatus
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -621,6 +774,8 @@ struct WorkerNodeInfoDTO: Codable, Equatable, Identifiable, Sendable {
         activeRuns = (try? c.decodeIfPresent(Int32.self, forKey: .activeRuns)) ?? 0
         online = (try? c.decodeIfPresent(Bool.self, forKey: .online)) ?? false
         version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? ""
+        buildCommit = (try? c.decodeIfPresent(String.self, forKey: .buildCommit)) ?? ""
+        updateStatus = try? c.decodeIfPresent(UpdateStatusDTO.self, forKey: .updateStatus)
     }
 }
 

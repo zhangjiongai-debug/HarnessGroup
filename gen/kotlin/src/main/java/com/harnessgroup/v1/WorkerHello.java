@@ -36,6 +36,7 @@ private static final long serialVersionUID = 0L;
     buildVersion_ = "";
     oneshotRunId_ = "";
     authToken_ = "";
+    buildCommit_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -472,6 +473,45 @@ java.lang.String defaultValue) {
     }
   }
 
+  public static final int BUILD_COMMIT_FIELD_NUMBER = 11;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object buildCommit_ = "";
+  /**
+   * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+   * @return The buildCommit.
+   */
+  @java.lang.Override
+  public java.lang.String getBuildCommit() {
+    java.lang.Object ref = buildCommit_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      buildCommit_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+   * @return The bytes for buildCommit.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getBuildCommitBytes() {
+    java.lang.Object ref = buildCommit_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      buildCommit_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -521,6 +561,9 @@ java.lang.String defaultValue) {
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(authToken_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 10, authToken_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(buildCommit_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 11, buildCommit_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -564,6 +607,9 @@ java.lang.String defaultValue) {
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(authToken_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(10, authToken_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(buildCommit_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(11, buildCommit_);
     }
     return size;
   }
@@ -609,6 +655,8 @@ java.lang.String defaultValue) {
         .equals(other.getOneshotRunId())) return false;
     if (!getAuthToken()
         .equals(other.getAuthToken())) return false;
+    if (!getBuildCommit()
+        .equals(other.getBuildCommit())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -642,6 +690,8 @@ java.lang.String defaultValue) {
     hash = (53 * hash) + getOneshotRunId().hashCode();
     hash = (37 * hash) + AUTH_TOKEN_FIELD_NUMBER;
     hash = (53 * hash) + getAuthToken().hashCode();
+    hash = (37 * hash) + BUILD_COMMIT_FIELD_NUMBER;
+    hash = (53 * hash) + getBuildCommit().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -805,6 +855,7 @@ java.lang.String defaultValue) {
       buildVersion_ = "";
       oneshotRunId_ = "";
       authToken_ = "";
+      buildCommit_ = "";
       return this;
     }
 
@@ -879,6 +930,10 @@ java.lang.String defaultValue) {
         result.authToken_ = authToken_;
         ;
       }
+      if (((from_bitField0_ & 0x00000400) != 0)) {
+        result.buildCommit_ = buildCommit_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -940,6 +995,11 @@ java.lang.String defaultValue) {
       if (!other.getAuthToken().isEmpty()) {
         authToken_ = other.authToken_;
         bitField0_ |= 0x00000200;
+        onChanged();
+      }
+      if (!other.getBuildCommit().isEmpty()) {
+        buildCommit_ = other.buildCommit_;
+        bitField0_ |= 0x00000400;
         onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
@@ -1020,6 +1080,11 @@ java.lang.String defaultValue) {
               bitField0_ |= 0x00000200;
               break;
             } // case 82
+            case 90: {
+              buildCommit_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000400;
+              break;
+            } // case 90
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1769,6 +1834,78 @@ java.lang.String defaultValue) {
       checkByteStringIsUtf8(value);
       authToken_ = value;
       bitField0_ |= 0x00000200;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object buildCommit_ = "";
+    /**
+     * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+     * @return The buildCommit.
+     */
+    public java.lang.String getBuildCommit() {
+      java.lang.Object ref = buildCommit_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        buildCommit_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+     * @return The bytes for buildCommit.
+     */
+    public com.google.protobuf.ByteString
+        getBuildCommitBytes() {
+      java.lang.Object ref = buildCommit_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        buildCommit_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+     * @param value The buildCommit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBuildCommit(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      buildCommit_ = value;
+      bitField0_ |= 0x00000400;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBuildCommit() {
+      buildCommit_ = getDefaultInstance().getBuildCommit();
+      bitField0_ = (bitField0_ & ~0x00000400);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string build_commit = 11 [json_name = "buildCommit"];</code>
+     * @param value The bytes for buildCommit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBuildCommitBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      buildCommit_ = value;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }

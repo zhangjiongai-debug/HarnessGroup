@@ -76,7 +76,7 @@ final class AppUpdater: ObservableObject {
                    !customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     apiURLString = customURL.trimmingCharacters(in: .whitespacesAndNewlines)
                 } else {
-                    apiURLString = "https://api.github.com/repos/\(repo)/releases?per_page=10"
+                    apiURLString = "https://api.github.com/repos/\(repo)/releases?per_page=30"
                 }
 
                 guard let apiURL = URL(string: apiURLString) else {
@@ -403,27 +403,43 @@ final class AppUpdater: ObservableObject {
 
 struct SoftwareUpdateSheetView: View {
     @ObservedObject var updater: AppUpdater
+    @EnvironmentObject private var store: EndpointStore
+    @EnvironmentObject private var clusterUpdater: ClusterUpdater
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                    .font(.system(size: 34))
+                    .font(.system(size: 32))
                     .foregroundStyle(.blue)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("HarnessGroup 软件版本更新")
+                    Text("HarnessGroup 三端版本更新")
                         .font(.headline)
-                    Text("当前版本: \(updater.currentVersion.displayString) · 仓库: \(updater.githubRepo)")
+                    Text("客户端 · 控制端 · 工作端统一检查与一键升级 · 仓库: \(updater.githubRepo)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button("全部重新检查") {
+                    updater.checkForUpdates()
+                    clusterUpdater.checkAll(store: store, checkRemote: true)
+                }
+                .controlSize(.small)
+                .disabled(clusterUpdater.isAnyUpdateActive)
             }
 
             Divider()
 
-            contentView
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    clientCard
+                    controlCard
+                    workersCard
+                }
+                .padding(.vertical, 2)
+            }
+            .frame(minHeight: 360, maxHeight: 520)
 
             Divider()
 
@@ -433,143 +449,265 @@ struct SoftwareUpdateSheetView: View {
                         .font(.caption)
                 }
                 Spacer()
-                footerButtons
+                Button("关闭") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
-        .frame(width: 540)
+        .frame(width: 600)
+        .onAppear {
+            clusterUpdater.checkAll(store: store, checkRemote: true)
+        }
     }
 
     @ViewBuilder
-    private var contentView: some View {
-        switch updater.state {
-        case .idle, .checking:
-            HStack(spacing: 10) {
-                ProgressView()
-                Text("正在查询 GitHub Releases 最新构建版本…")
-                    .font(.subheadline)
-            }
-            .padding(.vertical, 24)
-
-        case .upToDate(let latest):
-            VStack(alignment: .leading, spacing: 8) {
-                Label("当前已是最新版本", systemImage: "checkmark.seal.fill")
+    private var clientCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("客户端（macOS App）", systemImage: "macwindow")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.green)
-                if let latest {
-                    Text("GitHub 最新构建版本为 \(latest.version.displayString)。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("GitHub 仓库暂无已发布的 macOS 客户端 Release 构建包；当 UI 代码推送至 main 分支触发 CI/CD 发布后，即可在此一键更新。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Spacer()
+                Text(updater.currentVersion.displayString)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
             }
-            .padding(.vertical, 14)
 
-        case .updateAvailable(let candidate):
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Label("发现新版本: \(candidate.version.displayString)", systemImage: "sparkles")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.blue)
-                    Spacer()
-                    Text(ByteCountFormatter.string(fromByteCount: candidate.zipSizeBytes, countStyle: .file))
+            switch updater.state {
+            case .idle, .checking:
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("正在查询 macOS 客户端最新版本…")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
-                if !candidate.releaseNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("更新说明")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    ScrollView {
-                        Text(candidate.releaseNotes)
+            case .upToDate(let latest):
+                HStack {
+                    Label("当前已是最新版本", systemImage: "checkmark.seal.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.green)
+                    if let latest {
+                        Text("（最新 \(latest.version.displayString)）")
                             .font(.caption)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .foregroundStyle(.secondary)
                     }
-                    .frame(minHeight: 80, maxHeight: 160)
-                    .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
-                }
-            }
-
-        case .downloading(let candidate, let progress, let received, let total):
-            VStack(alignment: .leading, spacing: 10) {
-                Text("正在下载 \(candidate.version.displayString)…")
-                    .font(.subheadline.weight(.medium))
-                ProgressView(value: progress)
-                HStack {
-                    Text("\(Int(progress * 100))%")
                     Spacer()
-                    Text("\(ByteCountFormatter.string(fromByteCount: received, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: max(total, received), countStyle: .file))")
+                    if let latest {
+                        Button("重新安装") {
+                            updater.downloadAndInstall(latest)
+                        }
+                        .controlSize(.small)
+                    }
                 }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 12)
 
-        case .installing(_, let step):
-            HStack(spacing: 10) {
-                ProgressView()
-                Text(step)
-                    .font(.subheadline)
-            }
-            .padding(.vertical, 20)
+            case .updateAvailable(let candidate):
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Label("发现新版本: \(candidate.version.displayString)", systemImage: "sparkles")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.blue)
+                        Spacer()
+                        Text(ByteCountFormatter.string(fromByteCount: candidate.zipSizeBytes, countStyle: .file))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Button("更新客户端") {
+                            updater.downloadAndInstall(candidate)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
+                    if !candidate.releaseNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(candidate.releaseNotes)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(4)
+                    }
+                }
 
-        case .failed(let message):
-            VStack(alignment: .leading, spacing: 8) {
-                Label("版本更新失败", systemImage: "exclamationmark.triangle.fill")
+            case .downloading(let candidate, let progress, let received, let total):
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("正在下载 \(candidate.version.displayString)…")
+                            .font(.caption.weight(.medium))
+                        Spacer()
+                        Button("取消") { updater.cancelActiveOperation() }
+                            .controlSize(.mini)
+                    }
+                    ProgressView(value: progress)
+                    HStack {
+                        Text("下载中 \(Int(progress * 100))%")
+                        Spacer()
+                        Text("\(ByteCountFormatter.string(fromByteCount: received, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: max(total, received), countStyle: .file))")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+
+            case .installing(_, let step):
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(step)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+
+            case .failed(let message):
+                HStack {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                    Spacer()
+                    Button("重试") { updater.checkForUpdates() }
+                        .controlSize(.small)
+                }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
+    }
+
+    @ViewBuilder
+    private var controlCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("控制端（Control Plane）", systemImage: "server.rack")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.orange)
-                Text(message)
+                if let st = clusterUpdater.controlStatus {
+                    UpdatePhaseBadge(phase: st.phase, progressPercent: st.progressPercent)
+                }
+                Spacer()
+                if clusterUpdater.controlChecking {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button("检查") {
+                        Task { await clusterUpdater.checkControlUpdate(store: store, checkRemote: true) }
+                    }
+                    .controlSize(.small)
+                    .disabled(!store.isConnected || (clusterUpdater.controlStatus?.phase.isActive == true))
+                }
+                if let st = clusterUpdater.controlStatus,
+                   !st.latestVersion.isEmpty,
+                   !st.phase.isActive {
+                    Button(st.phase == .available ? "更新控制端" : "重新安装") {
+                        clusterUpdater.triggerControlUpdate(store: store)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(!store.isConnected)
+                }
+            }
+
+            if !store.isConnected && clusterUpdater.controlStatus?.phase.isActive != true {
+                Text("未连接到控制端，连接后即可在此检查并一键更新。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+            } else if let err = clusterUpdater.controlError {
+                Label(err, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            } else if let st = clusterUpdater.controlStatus {
+                HStack(spacing: 12) {
+                    Text("当前: v\(AppBuildVersion.normalizeVersionString(st.currentVersion))")
+                    if !st.platform.isEmpty {
+                        Text("平台: \(st.platform)")
+                    }
+                    if !st.latestVersion.isEmpty {
+                        Text("最新: v\(AppBuildVersion.normalizeVersionString(st.latestVersion))")
+                    }
+                }
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+
+                UpdateStatusProgressView(status: st)
+            } else {
+                Text("点击“检查”获取控制端版本信息。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .padding(.vertical, 12)
         }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
     }
 
     @ViewBuilder
-    private var footerButtons: some View {
-        switch updater.state {
-        case .checking:
-            Button("取消") {
-                updater.cancelActiveOperation()
-                dismiss()
-            }
-        case .downloading:
-            Button("取消下载") {
-                updater.cancelActiveOperation()
-            }
-        case .installing:
-            EmptyView()
-        case .updateAvailable(let candidate):
-            Button("稍后") { dismiss() }
-            Button("立即下载并更新") {
-                updater.downloadAndInstall(candidate)
-            }
-            .buttonStyle(.borderedProminent)
-        case .upToDate(let latest):
-            Button("重新检查") {
-                updater.checkForUpdates()
-            }
-            if let latest {
-                Button("重新安装此版本") {
-                    updater.downloadAndInstall(latest)
+    private var workersCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("工作端（计算节点）", systemImage: "cpu")
+                    .font(.subheadline.weight(.semibold))
+                if !clusterUpdater.workerLatestVersion.isEmpty {
+                    Text("最新: v\(AppBuildVersion.normalizeVersionString(clusterUpdater.workerLatestVersion))")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if clusterUpdater.workersChecking {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button("检查") {
+                        Task { await clusterUpdater.checkWorkerUpdates(store: store, checkRemote: true) }
+                    }
+                    .controlSize(.small)
+                    .disabled(!store.isConnected)
+                }
+                if !clusterUpdater.workerEntries.isEmpty {
+                    Button("全部更新") {
+                        clusterUpdater.triggerWorkerUpdate(store: store)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(!store.isConnected || clusterUpdater.workerEntries.allSatisfy { !$0.online })
                 }
             }
-            Button("关闭") { dismiss() }
-                .buttonStyle(.borderedProminent)
-        case .idle, .failed:
-            Button("关闭") { dismiss() }
-            Button("重试检查") {
-                updater.checkForUpdates()
+
+            if let err = clusterUpdater.workersError {
+                Label(err, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
             }
-            .buttonStyle(.borderedProminent)
+
+            if clusterUpdater.workerEntries.isEmpty {
+                Text("暂无在线工作节点。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(clusterUpdater.workerEntries) { entry in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(entry.online ? Color.green : Color.orange)
+                                .frame(width: 7, height: 7)
+                            Text(entry.workerId)
+                                .font(.caption.weight(.semibold))
+                            Text("(\(entry.hostname) · \(entry.platform))")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if let st = entry.status {
+                                UpdatePhaseBadge(phase: st.phase, progressPercent: st.progressPercent)
+                            }
+                            Button("更新") {
+                                clusterUpdater.triggerWorkerUpdate(store: store, workerIDs: [entry.workerId])
+                            }
+                            .controlSize(.mini)
+                            .disabled(!entry.online || (entry.status?.phase.isActive == true))
+                        }
+
+                        Text("当前版本: v\(AppBuildVersion.normalizeVersionString(entry.currentVersion))")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+
+                        if let st = entry.status,
+                           st.phase != .idle && st.phase != .unspecified {
+                            UpdateStatusProgressView(status: st)
+                        }
+                    }
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
+                }
+            }
         }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
     }
 }

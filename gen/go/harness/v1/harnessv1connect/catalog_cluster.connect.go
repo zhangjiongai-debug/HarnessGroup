@@ -104,6 +104,18 @@ const (
 	// ClusterAdminServiceListWorkersProcedure is the fully-qualified name of the ClusterAdminService's
 	// ListWorkers RPC.
 	ClusterAdminServiceListWorkersProcedure = "/harness.v1.ClusterAdminService/ListWorkers"
+	// ClusterAdminServiceGetControlUpdateStatusProcedure is the fully-qualified name of the
+	// ClusterAdminService's GetControlUpdateStatus RPC.
+	ClusterAdminServiceGetControlUpdateStatusProcedure = "/harness.v1.ClusterAdminService/GetControlUpdateStatus"
+	// ClusterAdminServiceTriggerControlUpdateProcedure is the fully-qualified name of the
+	// ClusterAdminService's TriggerControlUpdate RPC.
+	ClusterAdminServiceTriggerControlUpdateProcedure = "/harness.v1.ClusterAdminService/TriggerControlUpdate"
+	// ClusterAdminServiceCheckWorkerUpdatesProcedure is the fully-qualified name of the
+	// ClusterAdminService's CheckWorkerUpdates RPC.
+	ClusterAdminServiceCheckWorkerUpdatesProcedure = "/harness.v1.ClusterAdminService/CheckWorkerUpdates"
+	// ClusterAdminServiceTriggerWorkerUpdateProcedure is the fully-qualified name of the
+	// ClusterAdminService's TriggerWorkerUpdate RPC.
+	ClusterAdminServiceTriggerWorkerUpdateProcedure = "/harness.v1.ClusterAdminService/TriggerWorkerUpdate"
 	// ClusterAdminServiceUpsertSshHostProcedure is the fully-qualified name of the
 	// ClusterAdminService's UpsertSshHost RPC.
 	ClusterAdminServiceUpsertSshHostProcedure = "/harness.v1.ClusterAdminService/UpsertSshHost"
@@ -755,6 +767,10 @@ func (UnimplementedCatalogServiceHandler) DeleteMcpServer(context.Context, *conn
 // ClusterAdminServiceClient is a client for the harness.v1.ClusterAdminService service.
 type ClusterAdminServiceClient interface {
 	ListWorkers(context.Context, *connect.Request[v1.ListWorkersRequest]) (*connect.Response[v1.ListWorkersResponse], error)
+	GetControlUpdateStatus(context.Context, *connect.Request[v1.GetControlUpdateStatusRequest]) (*connect.Response[v1.GetControlUpdateStatusResponse], error)
+	TriggerControlUpdate(context.Context, *connect.Request[v1.TriggerControlUpdateRequest]) (*connect.Response[v1.TriggerControlUpdateResponse], error)
+	CheckWorkerUpdates(context.Context, *connect.Request[v1.CheckWorkerUpdatesRequest]) (*connect.Response[v1.CheckWorkerUpdatesResponse], error)
+	TriggerWorkerUpdate(context.Context, *connect.Request[v1.TriggerWorkerUpdateRequest]) (*connect.Response[v1.TriggerWorkerUpdateResponse], error)
 	UpsertSshHost(context.Context, *connect.Request[v1.UpsertSshHostRequest]) (*connect.Response[v1.UpsertSshHostResponse], error)
 	ListSshHosts(context.Context, *connect.Request[v1.ListSshHostsRequest]) (*connect.Response[v1.ListSshHostsResponse], error)
 	DeploySshWorker(context.Context, *connect.Request[v1.DeploySshWorkerRequest]) (*connect.Response[v1.DeploySshWorkerResponse], error)
@@ -782,6 +798,30 @@ func NewClusterAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+ClusterAdminServiceListWorkersProcedure,
 			connect.WithSchema(clusterAdminServiceMethods.ByName("ListWorkers")),
+			connect.WithClientOptions(opts...),
+		),
+		getControlUpdateStatus: connect.NewClient[v1.GetControlUpdateStatusRequest, v1.GetControlUpdateStatusResponse](
+			httpClient,
+			baseURL+ClusterAdminServiceGetControlUpdateStatusProcedure,
+			connect.WithSchema(clusterAdminServiceMethods.ByName("GetControlUpdateStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		triggerControlUpdate: connect.NewClient[v1.TriggerControlUpdateRequest, v1.TriggerControlUpdateResponse](
+			httpClient,
+			baseURL+ClusterAdminServiceTriggerControlUpdateProcedure,
+			connect.WithSchema(clusterAdminServiceMethods.ByName("TriggerControlUpdate")),
+			connect.WithClientOptions(opts...),
+		),
+		checkWorkerUpdates: connect.NewClient[v1.CheckWorkerUpdatesRequest, v1.CheckWorkerUpdatesResponse](
+			httpClient,
+			baseURL+ClusterAdminServiceCheckWorkerUpdatesProcedure,
+			connect.WithSchema(clusterAdminServiceMethods.ByName("CheckWorkerUpdates")),
+			connect.WithClientOptions(opts...),
+		),
+		triggerWorkerUpdate: connect.NewClient[v1.TriggerWorkerUpdateRequest, v1.TriggerWorkerUpdateResponse](
+			httpClient,
+			baseURL+ClusterAdminServiceTriggerWorkerUpdateProcedure,
+			connect.WithSchema(clusterAdminServiceMethods.ByName("TriggerWorkerUpdate")),
 			connect.WithClientOptions(opts...),
 		),
 		upsertSshHost: connect.NewClient[v1.UpsertSshHostRequest, v1.UpsertSshHostResponse](
@@ -849,22 +889,46 @@ func NewClusterAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 
 // clusterAdminServiceClient implements ClusterAdminServiceClient.
 type clusterAdminServiceClient struct {
-	listWorkers       *connect.Client[v1.ListWorkersRequest, v1.ListWorkersResponse]
-	upsertSshHost     *connect.Client[v1.UpsertSshHostRequest, v1.UpsertSshHostResponse]
-	listSshHosts      *connect.Client[v1.ListSshHostsRequest, v1.ListSshHostsResponse]
-	deploySshWorker   *connect.Client[v1.DeploySshWorkerRequest, v1.DeploySshWorkerResponse]
-	deleteSshHost     *connect.Client[v1.DeleteSshHostRequest, v1.DeleteSshHostResponse]
-	upsertK8SCluster  *connect.Client[v1.UpsertK8SClusterRequest, v1.UpsertK8SClusterResponse]
-	listK8SClusters   *connect.Client[v1.ListK8SClustersRequest, v1.ListK8SClustersResponse]
-	deleteK8SCluster  *connect.Client[v1.DeleteK8SClusterRequest, v1.DeleteK8SClusterResponse]
-	upsertEnvTemplate *connect.Client[v1.UpsertEnvTemplateRequest, v1.UpsertEnvTemplateResponse]
-	listEnvTemplates  *connect.Client[v1.ListEnvTemplatesRequest, v1.ListEnvTemplatesResponse]
-	deleteEnvTemplate *connect.Client[v1.DeleteEnvTemplateRequest, v1.DeleteEnvTemplateResponse]
+	listWorkers            *connect.Client[v1.ListWorkersRequest, v1.ListWorkersResponse]
+	getControlUpdateStatus *connect.Client[v1.GetControlUpdateStatusRequest, v1.GetControlUpdateStatusResponse]
+	triggerControlUpdate   *connect.Client[v1.TriggerControlUpdateRequest, v1.TriggerControlUpdateResponse]
+	checkWorkerUpdates     *connect.Client[v1.CheckWorkerUpdatesRequest, v1.CheckWorkerUpdatesResponse]
+	triggerWorkerUpdate    *connect.Client[v1.TriggerWorkerUpdateRequest, v1.TriggerWorkerUpdateResponse]
+	upsertSshHost          *connect.Client[v1.UpsertSshHostRequest, v1.UpsertSshHostResponse]
+	listSshHosts           *connect.Client[v1.ListSshHostsRequest, v1.ListSshHostsResponse]
+	deploySshWorker        *connect.Client[v1.DeploySshWorkerRequest, v1.DeploySshWorkerResponse]
+	deleteSshHost          *connect.Client[v1.DeleteSshHostRequest, v1.DeleteSshHostResponse]
+	upsertK8SCluster       *connect.Client[v1.UpsertK8SClusterRequest, v1.UpsertK8SClusterResponse]
+	listK8SClusters        *connect.Client[v1.ListK8SClustersRequest, v1.ListK8SClustersResponse]
+	deleteK8SCluster       *connect.Client[v1.DeleteK8SClusterRequest, v1.DeleteK8SClusterResponse]
+	upsertEnvTemplate      *connect.Client[v1.UpsertEnvTemplateRequest, v1.UpsertEnvTemplateResponse]
+	listEnvTemplates       *connect.Client[v1.ListEnvTemplatesRequest, v1.ListEnvTemplatesResponse]
+	deleteEnvTemplate      *connect.Client[v1.DeleteEnvTemplateRequest, v1.DeleteEnvTemplateResponse]
 }
 
 // ListWorkers calls harness.v1.ClusterAdminService.ListWorkers.
 func (c *clusterAdminServiceClient) ListWorkers(ctx context.Context, req *connect.Request[v1.ListWorkersRequest]) (*connect.Response[v1.ListWorkersResponse], error) {
 	return c.listWorkers.CallUnary(ctx, req)
+}
+
+// GetControlUpdateStatus calls harness.v1.ClusterAdminService.GetControlUpdateStatus.
+func (c *clusterAdminServiceClient) GetControlUpdateStatus(ctx context.Context, req *connect.Request[v1.GetControlUpdateStatusRequest]) (*connect.Response[v1.GetControlUpdateStatusResponse], error) {
+	return c.getControlUpdateStatus.CallUnary(ctx, req)
+}
+
+// TriggerControlUpdate calls harness.v1.ClusterAdminService.TriggerControlUpdate.
+func (c *clusterAdminServiceClient) TriggerControlUpdate(ctx context.Context, req *connect.Request[v1.TriggerControlUpdateRequest]) (*connect.Response[v1.TriggerControlUpdateResponse], error) {
+	return c.triggerControlUpdate.CallUnary(ctx, req)
+}
+
+// CheckWorkerUpdates calls harness.v1.ClusterAdminService.CheckWorkerUpdates.
+func (c *clusterAdminServiceClient) CheckWorkerUpdates(ctx context.Context, req *connect.Request[v1.CheckWorkerUpdatesRequest]) (*connect.Response[v1.CheckWorkerUpdatesResponse], error) {
+	return c.checkWorkerUpdates.CallUnary(ctx, req)
+}
+
+// TriggerWorkerUpdate calls harness.v1.ClusterAdminService.TriggerWorkerUpdate.
+func (c *clusterAdminServiceClient) TriggerWorkerUpdate(ctx context.Context, req *connect.Request[v1.TriggerWorkerUpdateRequest]) (*connect.Response[v1.TriggerWorkerUpdateResponse], error) {
+	return c.triggerWorkerUpdate.CallUnary(ctx, req)
 }
 
 // UpsertSshHost calls harness.v1.ClusterAdminService.UpsertSshHost.
@@ -920,6 +984,10 @@ func (c *clusterAdminServiceClient) DeleteEnvTemplate(ctx context.Context, req *
 // ClusterAdminServiceHandler is an implementation of the harness.v1.ClusterAdminService service.
 type ClusterAdminServiceHandler interface {
 	ListWorkers(context.Context, *connect.Request[v1.ListWorkersRequest]) (*connect.Response[v1.ListWorkersResponse], error)
+	GetControlUpdateStatus(context.Context, *connect.Request[v1.GetControlUpdateStatusRequest]) (*connect.Response[v1.GetControlUpdateStatusResponse], error)
+	TriggerControlUpdate(context.Context, *connect.Request[v1.TriggerControlUpdateRequest]) (*connect.Response[v1.TriggerControlUpdateResponse], error)
+	CheckWorkerUpdates(context.Context, *connect.Request[v1.CheckWorkerUpdatesRequest]) (*connect.Response[v1.CheckWorkerUpdatesResponse], error)
+	TriggerWorkerUpdate(context.Context, *connect.Request[v1.TriggerWorkerUpdateRequest]) (*connect.Response[v1.TriggerWorkerUpdateResponse], error)
 	UpsertSshHost(context.Context, *connect.Request[v1.UpsertSshHostRequest]) (*connect.Response[v1.UpsertSshHostResponse], error)
 	ListSshHosts(context.Context, *connect.Request[v1.ListSshHostsRequest]) (*connect.Response[v1.ListSshHostsResponse], error)
 	DeploySshWorker(context.Context, *connect.Request[v1.DeploySshWorkerRequest]) (*connect.Response[v1.DeploySshWorkerResponse], error)
@@ -943,6 +1011,30 @@ func NewClusterAdminServiceHandler(svc ClusterAdminServiceHandler, opts ...conne
 		ClusterAdminServiceListWorkersProcedure,
 		svc.ListWorkers,
 		connect.WithSchema(clusterAdminServiceMethods.ByName("ListWorkers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clusterAdminServiceGetControlUpdateStatusHandler := connect.NewUnaryHandler(
+		ClusterAdminServiceGetControlUpdateStatusProcedure,
+		svc.GetControlUpdateStatus,
+		connect.WithSchema(clusterAdminServiceMethods.ByName("GetControlUpdateStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clusterAdminServiceTriggerControlUpdateHandler := connect.NewUnaryHandler(
+		ClusterAdminServiceTriggerControlUpdateProcedure,
+		svc.TriggerControlUpdate,
+		connect.WithSchema(clusterAdminServiceMethods.ByName("TriggerControlUpdate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clusterAdminServiceCheckWorkerUpdatesHandler := connect.NewUnaryHandler(
+		ClusterAdminServiceCheckWorkerUpdatesProcedure,
+		svc.CheckWorkerUpdates,
+		connect.WithSchema(clusterAdminServiceMethods.ByName("CheckWorkerUpdates")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clusterAdminServiceTriggerWorkerUpdateHandler := connect.NewUnaryHandler(
+		ClusterAdminServiceTriggerWorkerUpdateProcedure,
+		svc.TriggerWorkerUpdate,
+		connect.WithSchema(clusterAdminServiceMethods.ByName("TriggerWorkerUpdate")),
 		connect.WithHandlerOptions(opts...),
 	)
 	clusterAdminServiceUpsertSshHostHandler := connect.NewUnaryHandler(
@@ -1009,6 +1101,14 @@ func NewClusterAdminServiceHandler(svc ClusterAdminServiceHandler, opts ...conne
 		switch r.URL.Path {
 		case ClusterAdminServiceListWorkersProcedure:
 			clusterAdminServiceListWorkersHandler.ServeHTTP(w, r)
+		case ClusterAdminServiceGetControlUpdateStatusProcedure:
+			clusterAdminServiceGetControlUpdateStatusHandler.ServeHTTP(w, r)
+		case ClusterAdminServiceTriggerControlUpdateProcedure:
+			clusterAdminServiceTriggerControlUpdateHandler.ServeHTTP(w, r)
+		case ClusterAdminServiceCheckWorkerUpdatesProcedure:
+			clusterAdminServiceCheckWorkerUpdatesHandler.ServeHTTP(w, r)
+		case ClusterAdminServiceTriggerWorkerUpdateProcedure:
+			clusterAdminServiceTriggerWorkerUpdateHandler.ServeHTTP(w, r)
 		case ClusterAdminServiceUpsertSshHostProcedure:
 			clusterAdminServiceUpsertSshHostHandler.ServeHTTP(w, r)
 		case ClusterAdminServiceListSshHostsProcedure:
@@ -1040,6 +1140,22 @@ type UnimplementedClusterAdminServiceHandler struct{}
 
 func (UnimplementedClusterAdminServiceHandler) ListWorkers(context.Context, *connect.Request[v1.ListWorkersRequest]) (*connect.Response[v1.ListWorkersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ClusterAdminService.ListWorkers is not implemented"))
+}
+
+func (UnimplementedClusterAdminServiceHandler) GetControlUpdateStatus(context.Context, *connect.Request[v1.GetControlUpdateStatusRequest]) (*connect.Response[v1.GetControlUpdateStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ClusterAdminService.GetControlUpdateStatus is not implemented"))
+}
+
+func (UnimplementedClusterAdminServiceHandler) TriggerControlUpdate(context.Context, *connect.Request[v1.TriggerControlUpdateRequest]) (*connect.Response[v1.TriggerControlUpdateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ClusterAdminService.TriggerControlUpdate is not implemented"))
+}
+
+func (UnimplementedClusterAdminServiceHandler) CheckWorkerUpdates(context.Context, *connect.Request[v1.CheckWorkerUpdatesRequest]) (*connect.Response[v1.CheckWorkerUpdatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ClusterAdminService.CheckWorkerUpdates is not implemented"))
+}
+
+func (UnimplementedClusterAdminServiceHandler) TriggerWorkerUpdate(context.Context, *connect.Request[v1.TriggerWorkerUpdateRequest]) (*connect.Response[v1.TriggerWorkerUpdateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ClusterAdminService.TriggerWorkerUpdate is not implemented"))
 }
 
 func (UnimplementedClusterAdminServiceHandler) UpsertSshHost(context.Context, *connect.Request[v1.UpsertSshHostRequest]) (*connect.Response[v1.UpsertSshHostResponse], error) {

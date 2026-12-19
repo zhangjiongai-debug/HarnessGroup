@@ -165,6 +165,30 @@ public object ControlToWorkerFrameKt {
     public fun hasAckEventSeq(): kotlin.Boolean {
       return _builder.hasAckEventSeq()
     }
+
+    /**
+     * `.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];`
+     */
+    public var updateWorker: com.harnessgroup.v1.WorkerUpdateCommand
+      @kotlin.jvm.JvmName("getUpdateWorker")
+        get() = _builder.updateWorker
+      @kotlin.jvm.JvmName("setUpdateWorker")
+        set(value) {
+        _builder.updateWorker = value
+      }
+    /**
+     * `.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];`
+     */
+    public fun clearUpdateWorker() {
+      _builder.clearUpdateWorker()
+    }
+    /**
+     * `.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];`
+     * @return Whether the updateWorker field is set.
+     */
+    public fun hasUpdateWorker(): kotlin.Boolean {
+      return _builder.hasUpdateWorker()
+    }
     public val frameCase: com.harnessgroup.v1.ControlToWorkerFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -186,4 +210,7 @@ public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.dispatchRunOrNull: 
 
 public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.resolveInterruptOrNull: com.harnessgroup.v1.InterruptResolution?
   get() = if (hasResolveInterrupt()) getResolveInterrupt() else null
+
+public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.updateWorkerOrNull: com.harnessgroup.v1.WorkerUpdateCommand?
+  get() = if (hasUpdateWorker()) getUpdateWorker() else null
 

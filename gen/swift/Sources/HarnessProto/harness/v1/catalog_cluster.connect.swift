@@ -231,6 +231,18 @@ public protocol HV1ClusterAdminServiceClientInterface: Sendable {
     func `listWorkers`(request: HV1ListWorkersRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListWorkersResponse>
 
     @available(iOS 13, *)
+    func `getControlUpdateStatus`(request: HV1GetControlUpdateStatusRequest, headers: Connect.Headers) async -> ResponseMessage<HV1GetControlUpdateStatusResponse>
+
+    @available(iOS 13, *)
+    func `triggerControlUpdate`(request: HV1TriggerControlUpdateRequest, headers: Connect.Headers) async -> ResponseMessage<HV1TriggerControlUpdateResponse>
+
+    @available(iOS 13, *)
+    func `checkWorkerUpdates`(request: HV1CheckWorkerUpdatesRequest, headers: Connect.Headers) async -> ResponseMessage<HV1CheckWorkerUpdatesResponse>
+
+    @available(iOS 13, *)
+    func `triggerWorkerUpdate`(request: HV1TriggerWorkerUpdateRequest, headers: Connect.Headers) async -> ResponseMessage<HV1TriggerWorkerUpdateResponse>
+
+    @available(iOS 13, *)
     func `upsertSshHost`(request: HV1UpsertSshHostRequest, headers: Connect.Headers) async -> ResponseMessage<HV1UpsertSshHostResponse>
 
     @available(iOS 13, *)
@@ -272,6 +284,26 @@ public final class HV1ClusterAdminServiceClient: HV1ClusterAdminServiceClientInt
     @available(iOS 13, *)
     public func `listWorkers`(request: HV1ListWorkersRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ListWorkersResponse> {
         return await self.client.unary(path: "/harness.v1.ClusterAdminService/ListWorkers", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getControlUpdateStatus`(request: HV1GetControlUpdateStatusRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1GetControlUpdateStatusResponse> {
+        return await self.client.unary(path: "/harness.v1.ClusterAdminService/GetControlUpdateStatus", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `triggerControlUpdate`(request: HV1TriggerControlUpdateRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1TriggerControlUpdateResponse> {
+        return await self.client.unary(path: "/harness.v1.ClusterAdminService/TriggerControlUpdate", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `checkWorkerUpdates`(request: HV1CheckWorkerUpdatesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1CheckWorkerUpdatesResponse> {
+        return await self.client.unary(path: "/harness.v1.ClusterAdminService/CheckWorkerUpdates", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `triggerWorkerUpdate`(request: HV1TriggerWorkerUpdateRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1TriggerWorkerUpdateResponse> {
+        return await self.client.unary(path: "/harness.v1.ClusterAdminService/TriggerWorkerUpdate", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
     @available(iOS 13, *)
@@ -327,6 +359,10 @@ public final class HV1ClusterAdminServiceClient: HV1ClusterAdminServiceClientInt
     public enum Metadata {
         public enum Methods {
             public static let listWorkers = Connect.MethodSpec(name: "ListWorkers", service: "harness.v1.ClusterAdminService", type: .unary)
+            public static let getControlUpdateStatus = Connect.MethodSpec(name: "GetControlUpdateStatus", service: "harness.v1.ClusterAdminService", type: .unary)
+            public static let triggerControlUpdate = Connect.MethodSpec(name: "TriggerControlUpdate", service: "harness.v1.ClusterAdminService", type: .unary)
+            public static let checkWorkerUpdates = Connect.MethodSpec(name: "CheckWorkerUpdates", service: "harness.v1.ClusterAdminService", type: .unary)
+            public static let triggerWorkerUpdate = Connect.MethodSpec(name: "TriggerWorkerUpdate", service: "harness.v1.ClusterAdminService", type: .unary)
             public static let upsertSshHost = Connect.MethodSpec(name: "UpsertSshHost", service: "harness.v1.ClusterAdminService", type: .unary)
             public static let listSshHosts = Connect.MethodSpec(name: "ListSshHosts", service: "harness.v1.ClusterAdminService", type: .unary)
             public static let deploySshWorker = Connect.MethodSpec(name: "DeploySshWorker", service: "harness.v1.ClusterAdminService", type: .unary)

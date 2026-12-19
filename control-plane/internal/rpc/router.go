@@ -13,6 +13,7 @@ import (
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/crypto"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater"
 	"github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1/harnessv1connect"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
@@ -23,6 +24,7 @@ type ServerConfig struct {
 	PublicURL    string
 	WorkerBinDir string
 	InstanceID   string
+	RestartFn    func(exePath string) error
 }
 
 type ControlServer struct {
@@ -32,6 +34,7 @@ type ControlServer struct {
 	Bus        *bus.EventBus
 	Hub        *scheduler.Hub
 	Artifacts  *artifacts.Handler
+	Updater    *updater.Manager
 	Handler    http.Handler
 }
 
@@ -58,7 +61,11 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	catPath, catH := harnessv1connect.NewCatalogServiceHandler(NewCatalogService(st, vault, hub))
 	mux.Handle(catPath, catH)
 
-	clusPath, clusH := harnessv1connect.NewClusterAdminServiceHandler(NewClusterAdminService(st, vault, hub, cfg.WorkerBinDir, cfg.PublicURL))
+	updMgr := updater.NewManager(updater.Config{
+		DataDir:   cfg.DataDir,
+		RestartFn: cfg.RestartFn,
+	})
+	clusPath, clusH := harnessv1connect.NewClusterAdminServiceHandler(NewClusterAdminService(st, vault, hub, cfg.WorkerBinDir, cfg.PublicURL, updMgr))
 	mux.Handle(clusPath, clusH)
 
 	execPath, execH := harnessv1connect.NewExecutionServiceHandler(NewExecutionService(st, vault, eb, hub, cfg.PublicURL))
@@ -105,6 +112,7 @@ code{background:#f5f5f7;padding:2px 6px;border-radius:4px}</style></head>
 		Bus:        eb,
 		Hub:        hub,
 		Artifacts:  artHandler,
+		Updater:    updMgr,
 		Handler:    h2c.NewHandler(wrapped, h2s),
 	}, nil
 }

@@ -1,5 +1,8 @@
+mod updater;
+
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -9,8 +12,8 @@ use harness_engine::{execute_stateless_run, InterruptBridge};
 use harness_llm::LlmClient;
 use harness_proto::harness::v1::worker_tunnel_service_client::WorkerTunnelServiceClient;
 use harness_proto::harness::v1::{
-    control_to_worker_frame, worker_to_control_frame, WorkerHeartbeat, WorkerHello,
-    WorkerToControlFrame,
+    control_to_worker_frame, worker_to_control_frame, UpdatePhase, WorkerHeartbeat, WorkerHello,
+    WorkerToControlFrame, WorkerUpdateReport,
 };
 use harness_proto::API_VERSION;
 use prost::Message;
@@ -161,6 +164,8 @@ async fn run_worker_tunnel_loop(
 
     let ring = Arc::new(Mutex::new(UnackedFrameRing::default()));
     let active_runs: Arc<DashMap<String, CancellationToken>> = Arc::new(DashMap::new());
+    let update_in_progress = Arc::new(AtomicBool::new(false));
+    let draining = Arc::new(AtomicBool::new(false));
     let interrupts = InterruptBridge::new();
     let llm = LlmClient::new();
 
@@ -254,9 +259,10 @@ async fn run_worker_tunnel_loop(
                 labels: labels.clone(),
                 max_concurrency,
                 api_version: API_VERSION.to_string(),
-                build_version: env!("CARGO_PKG_VERSION").to_string(),
+                build_version: updater::BUILD_VERSION.to_string(),
                 oneshot_run_id: oneshot_run_id.clone(),
                 auth_token: String::new(),
+                build_commit: updater::BUILD_COMMIT.to_string(),
             })),
         };
         if stream_tx.send(hello).await.is_err() {
@@ -348,6 +354,137 @@ async fn run_worker_tunnel_loop(
                         Some(control_to_worker_frame::Frame::CancelRunId(run_id)) => {
                             if let Some((_, tok)) = active_runs.remove(&run_id) {
                                 tok.cancel();
+                            }
+                        }
+                        Some(control_to_worker_frame::Frame::UpdateWorker(cmd)) => {
+                            if update_in_progress
+                                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                                .is_ok()
+                            {
+                                let target_ver = cmd.target_version.clone();
+                                let wid = worker_id.clone();
+                                let live_tx = Arc::clone(&live_tunnel_tx);
+                                let runs_ref = Arc::clone(&active_runs);
+                                let drain_flag = Arc::clone(&draining);
+                                let in_prog_flag = Arc::clone(&update_in_progress);
+                                let shut_upd = shutdown.clone();
+
+                                tokio::spawn(async move {
+                                    let send_report = |live_tx: Arc<Mutex<Option<mpsc::Sender<WorkerToControlFrame>>>>,
+                                                       wid: String,
+                                                       status: harness_proto::harness::v1::UpdateStatus| async move {
+                                        if let Some(tx) = live_tx.lock().await.as_ref() {
+                                            let _ = tx
+                                                .send(WorkerToControlFrame {
+                                                    frame: Some(worker_to_control_frame::Frame::UpdateReport(
+                                                        WorkerUpdateReport {
+                                                            worker_id: wid,
+                                                            status: Some(status),
+                                                        },
+                                                    )),
+                                                })
+                                                .await;
+                                        }
+                                    };
+
+                                    let cfg = match updater::UpdateConfig::from_env() {
+                                        Ok(c) => c,
+                                        Err(e) => {
+                                            tracing::error!("Worker update init failed: {e}");
+                                            in_prog_flag.store(false, Ordering::SeqCst);
+                                            return;
+                                        }
+                                    };
+
+                                    let (status_tx, mut status_rx) = mpsc::unbounded_channel();
+                                    let fwd_tx = Arc::clone(&live_tx);
+                                    let fwd_wid = wid.clone();
+                                    let fwd_task = tokio::spawn(async move {
+                                        while let Some(st) = status_rx.recv().await {
+                                            send_report(Arc::clone(&fwd_tx), fwd_wid.clone(), st).await;
+                                        }
+                                    });
+
+                                    let res = updater::perform_worker_update(&cfg, &target_ver, |st| {
+                                        let _ = status_tx.send(st);
+                                    })
+                                    .await;
+                                    drop(status_tx);
+                                    let _ = fwd_task.await;
+
+                                    match res {
+                                        Ok(new_ver) => {
+                                            drain_flag.store(true, Ordering::SeqCst);
+                                            if !runs_ref.is_empty() {
+                                                let st = updater::make_status(
+                                                    &cfg,
+                                                    UpdatePhase::Updating,
+                                                    &new_ver,
+                                                    0,
+                                                    0,
+                                                    100.0,
+                                                    format!("等待 {} 个运行中的任务排空…", runs_ref.len()),
+                                                    "",
+                                                );
+                                                send_report(Arc::clone(&live_tx), wid.clone(), st).await;
+                                                while !runs_ref.is_empty() && !shut_upd.is_cancelled() {
+                                                    tokio::time::sleep(Duration::from_millis(250)).await;
+                                                }
+                                            }
+
+                                            let st = updater::make_status(
+                                                &cfg,
+                                                UpdatePhase::Updating,
+                                                &new_ver,
+                                                0,
+                                                0,
+                                                100.0,
+                                                format!("已替换二进制，正在重启至 v{new_ver}…"),
+                                                "",
+                                            );
+                                            send_report(Arc::clone(&live_tx), wid.clone(), st).await;
+                                            tokio::time::sleep(Duration::from_millis(300)).await;
+
+                                            if std::env::var("HARNESS_MANAGED_RESTART").ok().as_deref() == Some("1") {
+                                                tracing::info!("Worker updated to v{new_ver}; exiting for supervisor restart.");
+                                                shut_upd.cancel();
+                                                return;
+                                            }
+                                            tracing::info!("Re-executing updated harnessd binary: {}", cfg.exe_path.display());
+                                            if let Err(e) = updater::exec_self(&cfg.exe_path) {
+                                                tracing::error!("Failed to exec updated worker: {e}");
+                                                let err_st = updater::make_status(
+                                                    &cfg,
+                                                    UpdatePhase::Failed,
+                                                    &new_ver,
+                                                    0,
+                                                    0,
+                                                    0.0,
+                                                    "工作节点重启失败",
+                                                    e.to_string(),
+                                                );
+                                                send_report(Arc::clone(&live_tx), wid.clone(), err_st).await;
+                                                drain_flag.store(false, Ordering::SeqCst);
+                                                in_prog_flag.store(false, Ordering::SeqCst);
+                                            }
+                                        }
+                                        Err(e) => {
+                                            tracing::error!("Worker self-update failed: {e}");
+                                            let err_st = updater::make_status(
+                                                &cfg,
+                                                UpdatePhase::Failed,
+                                                &target_ver,
+                                                0,
+                                                0,
+                                                0.0,
+                                                "工作节点更新失败",
+                                                e.to_string(),
+                                            );
+                                            send_report(Arc::clone(&live_tx), wid.clone(), err_st).await;
+                                            in_prog_flag.store(false, Ordering::SeqCst);
+                                        }
+                                    }
+                                });
                             }
                         }
                         Some(control_to_worker_frame::Frame::DispatchRun(bundle)) => {

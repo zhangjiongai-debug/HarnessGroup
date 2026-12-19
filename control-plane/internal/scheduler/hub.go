@@ -12,6 +12,7 @@ import (
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/bus"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
+	"google.golang.org/protobuf/proto"
 )
 
 var ErrNoWorkerAvailable = errors.New("no matching online worker available")
@@ -25,6 +26,7 @@ type WorkerConn struct {
 	Labels       map[string]string
 	MaxConc      int32
 	BuildVersion string
+	BuildCommit  string
 	OneshotRunID string
 	InstanceID   string
 
@@ -37,6 +39,8 @@ type WorkerConn struct {
 	lastHeartbeat time.Time
 	controlSeq    uint64
 	closed        bool
+	draining      bool
+	updateStatus  *v1.UpdateStatus
 }
 
 func (w *WorkerConn) NextSeq() uint64 {
@@ -81,6 +85,13 @@ func (w *WorkerConn) Snapshot(instanceID string) *v1.WorkerNodeInfo {
 		Online:              !w.closed,
 		ConnectedInstanceId: instanceID,
 		Version:             w.BuildVersion,
+		BuildCommit:         w.BuildCommit,
+		UpdateStatus: func() *v1.UpdateStatus {
+			if w.updateStatus == nil {
+				return nil
+			}
+			return proto.Clone(w.updateStatus).(*v1.UpdateStatus)
+		}(),
 	}
 }
 
@@ -97,9 +108,10 @@ type Hub struct {
 
 	mu         sync.Mutex
 	nextConnID uint64
-	workers    map[string]*WorkerConn
-	runToWork  map[string]string
-	pending    []*queuedTask
+	workers       map[string]*WorkerConn
+	runToWork     map[string]string
+	pending       []*queuedTask
+	workerUpdates map[string]*workerUpdateRecord
 }
 
 func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
@@ -107,8 +119,9 @@ func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
 		instanceID: instanceID,
 		store:      st,
 		bus:        eb,
-		workers:    make(map[string]*WorkerConn),
-		runToWork:  make(map[string]string),
+		workers:       make(map[string]*WorkerConn),
+		runToWork:     make(map[string]string),
+		workerUpdates: make(map[string]*workerUpdateRecord),
 	}
 }
 
@@ -149,6 +162,7 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 		Labels:        labels,
 		MaxConc:       maxConc,
 		BuildVersion:  hello.BuildVersion,
+		BuildCommit:   hello.BuildCommit,
 		OneshotRunID:  hello.OneshotRunId,
 		InstanceID:    h.instanceID,
 		SendCh:        make(chan *v1.ControlToWorkerFrame, 256),
@@ -164,6 +178,7 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 		prev.mu.Unlock()
 	}
 	h.workers[hello.WorkerId] = conn
+	h.onWorkerRegisteredLocked(conn)
 	h.drainPendingLocked()
 	h.mu.Unlock()
 	return conn
@@ -392,7 +407,7 @@ func (h *Hub) drainPendingLocked() {
 
 func (h *Hub) assignToWorkerLocked(w *WorkerConn, bundle *v1.TaskDispatchBundle) bool {
 	w.mu.Lock()
-	if w.closed || int32(len(w.activeRuns)) >= w.MaxConc {
+	if w.closed || w.draining || int32(len(w.activeRuns)) >= w.MaxConc {
 		w.mu.Unlock()
 		return false
 	}
@@ -465,7 +480,7 @@ func (h *Hub) pickWorkerLocked(bundle *v1.TaskDispatchBundle, warmWorkerID strin
 func (h *Hub) workerHasSlot(w *WorkerConn) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return !w.closed && int32(len(w.activeRuns)) < w.MaxConc
+	return !w.closed && !w.draining && int32(len(w.activeRuns)) < w.MaxConc
 }
 
 func matchesSelector(labels map[string]string, selector string) bool {

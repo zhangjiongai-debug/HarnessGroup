@@ -143,38 +143,53 @@ namespace Harness.V1 {
             "EhYKBmJyYW5jaBgCIAEoCVIGYnJhbmNoEhYKBnB1c2hlZBgDIAEoCFIGcHVz",
             "aGVkEjQKFnVuY29tbWl0dGVkX2RpZmZfcGF0Y2gYBCABKAlSFHVuY29tbWl0",
             "dGVkRGlmZlBhdGNoEiMKDWNoYW5nZWRfZmlsZXMYBSADKAlSDGNoYW5nZWRG",
-            "aWxlcyp6CgpUb2RvU3RhdHVzEhsKF1RPRE9fU1RBVFVTX1VOU1BFQ0lGSUVE",
-            "EAASFwoTVE9ET19TVEFUVVNfUEVORElORxABEhsKF1RPRE9fU1RBVFVTX0lO",
-            "X1BST0dSRVNTEAISGQoVVE9ET19TVEFUVVNfQ09NUExFVEVEEAMqkQIKDVVz",
-            "YWdlQ2F0ZWdvcnkSHgoaVVNBR0VfQ0FURUdPUllfVU5TUEVDSUZJRUQQABIX",
-            "ChNVU0FHRV9DQVRFR09SWV9NQUlOEAESGQoVVVNBR0VfQ0FURUdPUllfTUVN",
-            "T1JZEAISHQoZVVNBR0VfQ0FURUdPUllfQ09NUEFDVElPThADEhgKFFVTQUdF",
-            "X0NBVEVHT1JZX1RJVExFEAQSGwoXVVNBR0VfQ0FURUdPUllfV09SS0ZMT1cQ",
-            "BRIbChdVU0FHRV9DQVRFR09SWV9TVUJBR0VOVBAGEhsKF1VTQUdFX0NBVEVH",
-            "T1JZX1RFQU1NQVRFEAcSHAoYVVNBR0VfQ0FURUdPUllfRVZBTFVBVE9SEAgq",
-            "dAoQTWVtb3J5TXV0YXRpb25PcBIiCh5NRU1PUllfTVVUQVRJT05fT1BfVU5T",
-            "UEVDSUZJRUQQABIdChlNRU1PUllfTVVUQVRJT05fT1BfVVBTRVJUEAESHQoZ",
-            "TUVNT1JZX01VVEFUSU9OX09QX0RFTEVURRACKpMBCgxQcm92aWRlcktpbmQS",
-            "HQoZUFJPVklERVJfS0lORF9VTlNQRUNJRklFRBAAEiMKH1BST1ZJREVSX0tJ",
-            "TkRfT1BFTkFJX0NPTVBBVElCTEUQARIiCh5QUk9WSURFUl9LSU5EX09QRU5B",
-            "SV9SRVNQT05TRVMQAhIbChdQUk9WSURFUl9LSU5EX0FOVEhST1BJQxADKqMB",
-            "Cg9SZWFzb25pbmdFZmZvcnQSIAocUkVBU09OSU5HX0VGRk9SVF9VTlNQRUNJ",
-            "RklFRBAAEhwKGFJFQVNPTklOR19FRkZPUlRfTUlOSU1BTBABEhgKFFJFQVNP",
-            "TklOR19FRkZPUlRfTE9XEAISGwoXUkVBU09OSU5HX0VGRk9SVF9NRURJVU0Q",
-            "AxIZChVSRUFTT05JTkdfRUZGT1JUX0hJR0gQBCqLAQoOUGVybWlzc2lvbk1v",
-            "ZGUSHwobUEVSTUlTU0lPTl9NT0RFX1VOU1BFQ0lGSUVEEAASFwoTUEVSTUlT",
-            "U0lPTl9NT0RFX0FTSxABEiAKHFBFUk1JU1NJT05fTU9ERV9BVVRPX0FQUFJP",
-            "VkUQAhIdChlQRVJNSVNTSU9OX01PREVfUkVBRF9PTkxZEAMqmgEKCUhvb2tT",
-            "dGFnZRIaChZIT09LX1NUQUdFX1VOU1BFQ0lGSUVEEAASIQodSE9PS19TVEFH",
-            "RV9VU0VSX1BST01QVF9TVUJNSVQQARIbChdIT09LX1NUQUdFX1BSRV9UT09M",
-            "X1VTRRACEhwKGEhPT0tfU1RBR0VfUE9TVF9UT09MX1VTRRADEhMKD0hPT0tf",
-            "U1RBR0VfU1RPUBAEQnIKE2NvbS5oYXJuZXNzZ3JvdXAudjFQAVpGZ2l0aHVi",
-            "LmNvbS96aGFuZ2ppb25nYWktZGVidWcvSGFybmVzc0dyb3VwL2dlbi9nby9o",
-            "YXJuZXNzL3YxO2hhcm5lc3N2MaoCCkhhcm5lc3MuVjG6AgNIVjFiBnByb3Rv",
-            "Mw=="));
+            "aWxlcyK8AwoMVXBkYXRlU3RhdHVzEi0KBXBoYXNlGAEgASgOMhcuaGFybmVz",
+            "cy52MS5VcGRhdGVQaGFzZVIFcGhhc2USJwoPY3VycmVudF92ZXJzaW9uGAIg",
+            "ASgJUg5jdXJyZW50VmVyc2lvbhIlCg50YXJnZXRfdmVyc2lvbhgDIAEoCVIN",
+            "dGFyZ2V0VmVyc2lvbhIlCg5sYXRlc3RfdmVyc2lvbhgEIAEoCVINbGF0ZXN0",
+            "VmVyc2lvbhIaCghwbGF0Zm9ybRgFIAEoCVIIcGxhdGZvcm0SKQoQZG93bmxv",
+            "YWRlZF9ieXRlcxgGIAEoA1IPZG93bmxvYWRlZEJ5dGVzEh8KC3RvdGFsX2J5",
+            "dGVzGAcgASgDUgp0b3RhbEJ5dGVzEikKEHByb2dyZXNzX3BlcmNlbnQYCCAB",
+            "KAFSD3Byb2dyZXNzUGVyY2VudBIYCgdtZXNzYWdlGAkgASgJUgdtZXNzYWdl",
+            "EhQKBWVycm9yGAogASgJUgVlcnJvchIrChJ1cGRhdGVkX2F0X3VuaXhfbXMY",
+            "CyABKANSD3VwZGF0ZWRBdFVuaXhNcxIWCgZjb21taXQYDCABKAlSBmNvbW1p",
+            "dCp6CgpUb2RvU3RhdHVzEhsKF1RPRE9fU1RBVFVTX1VOU1BFQ0lGSUVEEAAS",
+            "FwoTVE9ET19TVEFUVVNfUEVORElORxABEhsKF1RPRE9fU1RBVFVTX0lOX1BS",
+            "T0dSRVNTEAISGQoVVE9ET19TVEFUVVNfQ09NUExFVEVEEAMqkQIKDVVzYWdl",
+            "Q2F0ZWdvcnkSHgoaVVNBR0VfQ0FURUdPUllfVU5TUEVDSUZJRUQQABIXChNV",
+            "U0FHRV9DQVRFR09SWV9NQUlOEAESGQoVVVNBR0VfQ0FURUdPUllfTUVNT1JZ",
+            "EAISHQoZVVNBR0VfQ0FURUdPUllfQ09NUEFDVElPThADEhgKFFVTQUdFX0NB",
+            "VEVHT1JZX1RJVExFEAQSGwoXVVNBR0VfQ0FURUdPUllfV09SS0ZMT1cQBRIb",
+            "ChdVU0FHRV9DQVRFR09SWV9TVUJBR0VOVBAGEhsKF1VTQUdFX0NBVEVHT1JZ",
+            "X1RFQU1NQVRFEAcSHAoYVVNBR0VfQ0FURUdPUllfRVZBTFVBVE9SEAgqdAoQ",
+            "TWVtb3J5TXV0YXRpb25PcBIiCh5NRU1PUllfTVVUQVRJT05fT1BfVU5TUEVD",
+            "SUZJRUQQABIdChlNRU1PUllfTVVUQVRJT05fT1BfVVBTRVJUEAESHQoZTUVN",
+            "T1JZX01VVEFUSU9OX09QX0RFTEVURRACKpMBCgxQcm92aWRlcktpbmQSHQoZ",
+            "UFJPVklERVJfS0lORF9VTlNQRUNJRklFRBAAEiMKH1BST1ZJREVSX0tJTkRf",
+            "T1BFTkFJX0NPTVBBVElCTEUQARIiCh5QUk9WSURFUl9LSU5EX09QRU5BSV9S",
+            "RVNQT05TRVMQAhIbChdQUk9WSURFUl9LSU5EX0FOVEhST1BJQxADKqMBCg9S",
+            "ZWFzb25pbmdFZmZvcnQSIAocUkVBU09OSU5HX0VGRk9SVF9VTlNQRUNJRklF",
+            "RBAAEhwKGFJFQVNPTklOR19FRkZPUlRfTUlOSU1BTBABEhgKFFJFQVNPTklO",
+            "R19FRkZPUlRfTE9XEAISGwoXUkVBU09OSU5HX0VGRk9SVF9NRURJVU0QAxIZ",
+            "ChVSRUFTT05JTkdfRUZGT1JUX0hJR0gQBCqLAQoOUGVybWlzc2lvbk1vZGUS",
+            "HwobUEVSTUlTU0lPTl9NT0RFX1VOU1BFQ0lGSUVEEAASFwoTUEVSTUlTU0lP",
+            "Tl9NT0RFX0FTSxABEiAKHFBFUk1JU1NJT05fTU9ERV9BVVRPX0FQUFJPVkUQ",
+            "AhIdChlQRVJNSVNTSU9OX01PREVfUkVBRF9PTkxZEAMqmgEKCUhvb2tTdGFn",
+            "ZRIaChZIT09LX1NUQUdFX1VOU1BFQ0lGSUVEEAASIQodSE9PS19TVEFHRV9V",
+            "U0VSX1BST01QVF9TVUJNSVQQARIbChdIT09LX1NUQUdFX1BSRV9UT09MX1VT",
+            "RRACEhwKGEhPT0tfU1RBR0VfUE9TVF9UT09MX1VTRRADEhMKD0hPT0tfU1RB",
+            "R0VfU1RPUBAEKucBCgtVcGRhdGVQaGFzZRIcChhVUERBVEVfUEhBU0VfVU5T",
+            "UEVDSUZJRUQQABIVChFVUERBVEVfUEhBU0VfSURMRRABEhkKFVVQREFURV9Q",
+            "SEFTRV9DSEVDS0lORxACEhoKFlVQREFURV9QSEFTRV9BVkFJTEFCTEUQAxIc",
+            "ChhVUERBVEVfUEhBU0VfRE9XTkxPQURJTkcQBBIZChVVUERBVEVfUEhBU0Vf",
+            "VVBEQVRJTkcQBRIaChZVUERBVEVfUEhBU0VfQ09NUExFVEVEEAYSFwoTVVBE",
+            "QVRFX1BIQVNFX0ZBSUxFRBAHQnIKE2NvbS5oYXJuZXNzZ3JvdXAudjFQAVpG",
+            "Z2l0aHViLmNvbS96aGFuZ2ppb25nYWktZGVidWcvSGFybmVzc0dyb3VwL2dl",
+            "bi9nby9oYXJuZXNzL3YxO2hhcm5lc3N2MaoCCkhhcm5lc3MuVjG6AgNIVjFi",
+            "BnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
-          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.TodoStatus), typeof(global::Harness.V1.UsageCategory), typeof(global::Harness.V1.MemoryMutationOp), typeof(global::Harness.V1.ProviderKind), typeof(global::Harness.V1.ReasoningEffort), typeof(global::Harness.V1.PermissionMode), typeof(global::Harness.V1.HookStage), }, null, new pbr::GeneratedClrTypeInfo[] {
+          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.TodoStatus), typeof(global::Harness.V1.UsageCategory), typeof(global::Harness.V1.MemoryMutationOp), typeof(global::Harness.V1.ProviderKind), typeof(global::Harness.V1.ReasoningEffort), typeof(global::Harness.V1.PermissionMode), typeof(global::Harness.V1.HookStage), typeof(global::Harness.V1.UpdatePhase), }, null, new pbr::GeneratedClrTypeInfo[] {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.EncryptedReasoning), global::Harness.V1.EncryptedReasoning.Parser, new[]{ "Id", "Summary", "EncryptedContent" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ToolUse), global::Harness.V1.ToolUse.Parser, new[]{ "Id", "Name", "InputJson" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ToolResult), global::Harness.V1.ToolResult.Parser, new[]{ "ToolUseId", "Content", "IsError", "Images" }, null, null, null, null),
@@ -199,7 +214,8 @@ namespace Harness.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ExecutionPolicy), global::Harness.V1.ExecutionPolicy.Parser, new[]{ "PermissionMode", "Sandbox", "AllowedCommandPrefixes", "DeniedCommandPrefixes", "MaxRounds", "InterruptTimeoutSec", "MaxArtifactBytes", "GoalCondition", "CheckpointsEnabled", "Hooks", "CustomSystemPrompt", "PlanMode" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ArtifactMeta), global::Harness.V1.ArtifactMeta.Parser, new[]{ "Id", "RunId", "Filename", "MimeType", "SizeBytes", "Sha256", "DownloadUrl", "ExpiresAtUnixMs" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.FileChangeDiff), global::Harness.V1.FileChangeDiff.Parser, new[]{ "Path", "UnifiedDiff", "ChangeKind", "ToolName", "TimestampUnixMs" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.GitOutcome), global::Harness.V1.GitOutcome.Parser, new[]{ "HeadSha", "Branch", "Pushed", "UncommittedDiffPatch", "ChangedFiles" }, null, null, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.GitOutcome), global::Harness.V1.GitOutcome.Parser, new[]{ "HeadSha", "Branch", "Pushed", "UncommittedDiffPatch", "ChangedFiles" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.UpdateStatus), global::Harness.V1.UpdateStatus.Parser, new[]{ "Phase", "CurrentVersion", "TargetVersion", "LatestVersion", "Platform", "DownloadedBytes", "TotalBytes", "ProgressPercent", "Message", "Error", "UpdatedAtUnixMs", "Commit" }, null, null, null, null)
           }));
     }
     #endregion
@@ -259,6 +275,17 @@ namespace Harness.V1 {
     [pbr::OriginalName("HOOK_STAGE_PRE_TOOL_USE")] PreToolUse = 2,
     [pbr::OriginalName("HOOK_STAGE_POST_TOOL_USE")] PostToolUse = 3,
     [pbr::OriginalName("HOOK_STAGE_STOP")] Stop = 4,
+  }
+
+  public enum UpdatePhase {
+    [pbr::OriginalName("UPDATE_PHASE_UNSPECIFIED")] Unspecified = 0,
+    [pbr::OriginalName("UPDATE_PHASE_IDLE")] Idle = 1,
+    [pbr::OriginalName("UPDATE_PHASE_CHECKING")] Checking = 2,
+    [pbr::OriginalName("UPDATE_PHASE_AVAILABLE")] Available = 3,
+    [pbr::OriginalName("UPDATE_PHASE_DOWNLOADING")] Downloading = 4,
+    [pbr::OriginalName("UPDATE_PHASE_UPDATING")] Updating = 5,
+    [pbr::OriginalName("UPDATE_PHASE_COMPLETED")] Completed = 6,
+    [pbr::OriginalName("UPDATE_PHASE_FAILED")] Failed = 7,
   }
 
   #endregion
@@ -9234,6 +9261,611 @@ namespace Harness.V1 {
           }
           case 42: {
             changedFiles_.AddEntriesFrom(ref input, _repeated_changedFiles_codec);
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class UpdateStatus : pb::IMessage<UpdateStatus>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<UpdateStatus> _parser = new pb::MessageParser<UpdateStatus>(() => new UpdateStatus());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<UpdateStatus> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Harness.V1.TypesReflection.Descriptor.MessageTypes[25]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public UpdateStatus() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public UpdateStatus(UpdateStatus other) : this() {
+      phase_ = other.phase_;
+      currentVersion_ = other.currentVersion_;
+      targetVersion_ = other.targetVersion_;
+      latestVersion_ = other.latestVersion_;
+      platform_ = other.platform_;
+      downloadedBytes_ = other.downloadedBytes_;
+      totalBytes_ = other.totalBytes_;
+      progressPercent_ = other.progressPercent_;
+      message_ = other.message_;
+      error_ = other.error_;
+      updatedAtUnixMs_ = other.updatedAtUnixMs_;
+      commit_ = other.commit_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public UpdateStatus Clone() {
+      return new UpdateStatus(this);
+    }
+
+    /// <summary>Field number for the "phase" field.</summary>
+    public const int PhaseFieldNumber = 1;
+    private global::Harness.V1.UpdatePhase phase_ = global::Harness.V1.UpdatePhase.Unspecified;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.UpdatePhase Phase {
+      get { return phase_; }
+      set {
+        phase_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "current_version" field.</summary>
+    public const int CurrentVersionFieldNumber = 2;
+    private string currentVersion_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string CurrentVersion {
+      get { return currentVersion_; }
+      set {
+        currentVersion_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "target_version" field.</summary>
+    public const int TargetVersionFieldNumber = 3;
+    private string targetVersion_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string TargetVersion {
+      get { return targetVersion_; }
+      set {
+        targetVersion_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "latest_version" field.</summary>
+    public const int LatestVersionFieldNumber = 4;
+    private string latestVersion_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string LatestVersion {
+      get { return latestVersion_; }
+      set {
+        latestVersion_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "platform" field.</summary>
+    public const int PlatformFieldNumber = 5;
+    private string platform_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Platform {
+      get { return platform_; }
+      set {
+        platform_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "downloaded_bytes" field.</summary>
+    public const int DownloadedBytesFieldNumber = 6;
+    private long downloadedBytes_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public long DownloadedBytes {
+      get { return downloadedBytes_; }
+      set {
+        downloadedBytes_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "total_bytes" field.</summary>
+    public const int TotalBytesFieldNumber = 7;
+    private long totalBytes_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public long TotalBytes {
+      get { return totalBytes_; }
+      set {
+        totalBytes_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "progress_percent" field.</summary>
+    public const int ProgressPercentFieldNumber = 8;
+    private double progressPercent_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public double ProgressPercent {
+      get { return progressPercent_; }
+      set {
+        progressPercent_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "message" field.</summary>
+    public const int MessageFieldNumber = 9;
+    private string message_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Message {
+      get { return message_; }
+      set {
+        message_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "error" field.</summary>
+    public const int ErrorFieldNumber = 10;
+    private string error_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Error {
+      get { return error_; }
+      set {
+        error_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "updated_at_unix_ms" field.</summary>
+    public const int UpdatedAtUnixMsFieldNumber = 11;
+    private long updatedAtUnixMs_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public long UpdatedAtUnixMs {
+      get { return updatedAtUnixMs_; }
+      set {
+        updatedAtUnixMs_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "commit" field.</summary>
+    public const int CommitFieldNumber = 12;
+    private string commit_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Commit {
+      get { return commit_; }
+      set {
+        commit_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as UpdateStatus);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(UpdateStatus other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (Phase != other.Phase) return false;
+      if (CurrentVersion != other.CurrentVersion) return false;
+      if (TargetVersion != other.TargetVersion) return false;
+      if (LatestVersion != other.LatestVersion) return false;
+      if (Platform != other.Platform) return false;
+      if (DownloadedBytes != other.DownloadedBytes) return false;
+      if (TotalBytes != other.TotalBytes) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseDoubleEqualityComparer.Equals(ProgressPercent, other.ProgressPercent)) return false;
+      if (Message != other.Message) return false;
+      if (Error != other.Error) return false;
+      if (UpdatedAtUnixMs != other.UpdatedAtUnixMs) return false;
+      if (Commit != other.Commit) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (Phase != global::Harness.V1.UpdatePhase.Unspecified) hash ^= Phase.GetHashCode();
+      if (CurrentVersion.Length != 0) hash ^= CurrentVersion.GetHashCode();
+      if (TargetVersion.Length != 0) hash ^= TargetVersion.GetHashCode();
+      if (LatestVersion.Length != 0) hash ^= LatestVersion.GetHashCode();
+      if (Platform.Length != 0) hash ^= Platform.GetHashCode();
+      if (DownloadedBytes != 0L) hash ^= DownloadedBytes.GetHashCode();
+      if (TotalBytes != 0L) hash ^= TotalBytes.GetHashCode();
+      if (ProgressPercent != 0D) hash ^= pbc::ProtobufEqualityComparers.BitwiseDoubleEqualityComparer.GetHashCode(ProgressPercent);
+      if (Message.Length != 0) hash ^= Message.GetHashCode();
+      if (Error.Length != 0) hash ^= Error.GetHashCode();
+      if (UpdatedAtUnixMs != 0L) hash ^= UpdatedAtUnixMs.GetHashCode();
+      if (Commit.Length != 0) hash ^= Commit.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (Phase != global::Harness.V1.UpdatePhase.Unspecified) {
+        output.WriteRawTag(8);
+        output.WriteEnum((int) Phase);
+      }
+      if (CurrentVersion.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(CurrentVersion);
+      }
+      if (TargetVersion.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(TargetVersion);
+      }
+      if (LatestVersion.Length != 0) {
+        output.WriteRawTag(34);
+        output.WriteString(LatestVersion);
+      }
+      if (Platform.Length != 0) {
+        output.WriteRawTag(42);
+        output.WriteString(Platform);
+      }
+      if (DownloadedBytes != 0L) {
+        output.WriteRawTag(48);
+        output.WriteInt64(DownloadedBytes);
+      }
+      if (TotalBytes != 0L) {
+        output.WriteRawTag(56);
+        output.WriteInt64(TotalBytes);
+      }
+      if (ProgressPercent != 0D) {
+        output.WriteRawTag(65);
+        output.WriteDouble(ProgressPercent);
+      }
+      if (Message.Length != 0) {
+        output.WriteRawTag(74);
+        output.WriteString(Message);
+      }
+      if (Error.Length != 0) {
+        output.WriteRawTag(82);
+        output.WriteString(Error);
+      }
+      if (UpdatedAtUnixMs != 0L) {
+        output.WriteRawTag(88);
+        output.WriteInt64(UpdatedAtUnixMs);
+      }
+      if (Commit.Length != 0) {
+        output.WriteRawTag(98);
+        output.WriteString(Commit);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (Phase != global::Harness.V1.UpdatePhase.Unspecified) {
+        output.WriteRawTag(8);
+        output.WriteEnum((int) Phase);
+      }
+      if (CurrentVersion.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(CurrentVersion);
+      }
+      if (TargetVersion.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(TargetVersion);
+      }
+      if (LatestVersion.Length != 0) {
+        output.WriteRawTag(34);
+        output.WriteString(LatestVersion);
+      }
+      if (Platform.Length != 0) {
+        output.WriteRawTag(42);
+        output.WriteString(Platform);
+      }
+      if (DownloadedBytes != 0L) {
+        output.WriteRawTag(48);
+        output.WriteInt64(DownloadedBytes);
+      }
+      if (TotalBytes != 0L) {
+        output.WriteRawTag(56);
+        output.WriteInt64(TotalBytes);
+      }
+      if (ProgressPercent != 0D) {
+        output.WriteRawTag(65);
+        output.WriteDouble(ProgressPercent);
+      }
+      if (Message.Length != 0) {
+        output.WriteRawTag(74);
+        output.WriteString(Message);
+      }
+      if (Error.Length != 0) {
+        output.WriteRawTag(82);
+        output.WriteString(Error);
+      }
+      if (UpdatedAtUnixMs != 0L) {
+        output.WriteRawTag(88);
+        output.WriteInt64(UpdatedAtUnixMs);
+      }
+      if (Commit.Length != 0) {
+        output.WriteRawTag(98);
+        output.WriteString(Commit);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (Phase != global::Harness.V1.UpdatePhase.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Phase);
+      }
+      if (CurrentVersion.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(CurrentVersion);
+      }
+      if (TargetVersion.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(TargetVersion);
+      }
+      if (LatestVersion.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(LatestVersion);
+      }
+      if (Platform.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Platform);
+      }
+      if (DownloadedBytes != 0L) {
+        size += 1 + pb::CodedOutputStream.ComputeInt64Size(DownloadedBytes);
+      }
+      if (TotalBytes != 0L) {
+        size += 1 + pb::CodedOutputStream.ComputeInt64Size(TotalBytes);
+      }
+      if (ProgressPercent != 0D) {
+        size += 1 + 8;
+      }
+      if (Message.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Message);
+      }
+      if (Error.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Error);
+      }
+      if (UpdatedAtUnixMs != 0L) {
+        size += 1 + pb::CodedOutputStream.ComputeInt64Size(UpdatedAtUnixMs);
+      }
+      if (Commit.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Commit);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(UpdateStatus other) {
+      if (other == null) {
+        return;
+      }
+      if (other.Phase != global::Harness.V1.UpdatePhase.Unspecified) {
+        Phase = other.Phase;
+      }
+      if (other.CurrentVersion.Length != 0) {
+        CurrentVersion = other.CurrentVersion;
+      }
+      if (other.TargetVersion.Length != 0) {
+        TargetVersion = other.TargetVersion;
+      }
+      if (other.LatestVersion.Length != 0) {
+        LatestVersion = other.LatestVersion;
+      }
+      if (other.Platform.Length != 0) {
+        Platform = other.Platform;
+      }
+      if (other.DownloadedBytes != 0L) {
+        DownloadedBytes = other.DownloadedBytes;
+      }
+      if (other.TotalBytes != 0L) {
+        TotalBytes = other.TotalBytes;
+      }
+      if (other.ProgressPercent != 0D) {
+        ProgressPercent = other.ProgressPercent;
+      }
+      if (other.Message.Length != 0) {
+        Message = other.Message;
+      }
+      if (other.Error.Length != 0) {
+        Error = other.Error;
+      }
+      if (other.UpdatedAtUnixMs != 0L) {
+        UpdatedAtUnixMs = other.UpdatedAtUnixMs;
+      }
+      if (other.Commit.Length != 0) {
+        Commit = other.Commit;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            Phase = (global::Harness.V1.UpdatePhase) input.ReadEnum();
+            break;
+          }
+          case 18: {
+            CurrentVersion = input.ReadString();
+            break;
+          }
+          case 26: {
+            TargetVersion = input.ReadString();
+            break;
+          }
+          case 34: {
+            LatestVersion = input.ReadString();
+            break;
+          }
+          case 42: {
+            Platform = input.ReadString();
+            break;
+          }
+          case 48: {
+            DownloadedBytes = input.ReadInt64();
+            break;
+          }
+          case 56: {
+            TotalBytes = input.ReadInt64();
+            break;
+          }
+          case 65: {
+            ProgressPercent = input.ReadDouble();
+            break;
+          }
+          case 74: {
+            Message = input.ReadString();
+            break;
+          }
+          case 82: {
+            Error = input.ReadString();
+            break;
+          }
+          case 88: {
+            UpdatedAtUnixMs = input.ReadInt64();
+            break;
+          }
+          case 98: {
+            Commit = input.ReadString();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            Phase = (global::Harness.V1.UpdatePhase) input.ReadEnum();
+            break;
+          }
+          case 18: {
+            CurrentVersion = input.ReadString();
+            break;
+          }
+          case 26: {
+            TargetVersion = input.ReadString();
+            break;
+          }
+          case 34: {
+            LatestVersion = input.ReadString();
+            break;
+          }
+          case 42: {
+            Platform = input.ReadString();
+            break;
+          }
+          case 48: {
+            DownloadedBytes = input.ReadInt64();
+            break;
+          }
+          case 56: {
+            TotalBytes = input.ReadInt64();
+            break;
+          }
+          case 65: {
+            ProgressPercent = input.ReadDouble();
+            break;
+          }
+          case 74: {
+            Message = input.ReadString();
+            break;
+          }
+          case 82: {
+            Error = input.ReadString();
+            break;
+          }
+          case 88: {
+            UpdatedAtUnixMs = input.ReadInt64();
+            break;
+          }
+          case 98: {
+            Commit = input.ReadString();
             break;
           }
         }

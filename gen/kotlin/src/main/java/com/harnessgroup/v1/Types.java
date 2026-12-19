@@ -171,6 +171,11 @@ public final class Types extends com.google.protobuf.GeneratedFile {
   static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_GitOutcome_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_UpdateStatus_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_UpdateStatus_fieldAccessorTable;
 
   public static com.google.protobuf.Descriptors.FileDescriptor
       getDescriptor() {
@@ -316,39 +321,56 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "d_sha\030\001 \001(\tR\007headSha\022\026\n\006branch\030\002 \001(\tR\006br" +
         "anch\022\026\n\006pushed\030\003 \001(\010R\006pushed\0224\n\026uncommit" +
         "ted_diff_patch\030\004 \001(\tR\024uncommittedDiffPat" +
-        "ch\022#\n\rchanged_files\030\005 \003(\tR\014changedFiles*" +
-        "z\n\nTodoStatus\022\033\n\027TODO_STATUS_UNSPECIFIED" +
-        "\020\000\022\027\n\023TODO_STATUS_PENDING\020\001\022\033\n\027TODO_STAT" +
-        "US_IN_PROGRESS\020\002\022\031\n\025TODO_STATUS_COMPLETE" +
-        "D\020\003*\221\002\n\rUsageCategory\022\036\n\032USAGE_CATEGORY_" +
-        "UNSPECIFIED\020\000\022\027\n\023USAGE_CATEGORY_MAIN\020\001\022\031" +
-        "\n\025USAGE_CATEGORY_MEMORY\020\002\022\035\n\031USAGE_CATEG" +
-        "ORY_COMPACTION\020\003\022\030\n\024USAGE_CATEGORY_TITLE" +
-        "\020\004\022\033\n\027USAGE_CATEGORY_WORKFLOW\020\005\022\033\n\027USAGE" +
-        "_CATEGORY_SUBAGENT\020\006\022\033\n\027USAGE_CATEGORY_T" +
-        "EAMMATE\020\007\022\034\n\030USAGE_CATEGORY_EVALUATOR\020\010*" +
-        "t\n\020MemoryMutationOp\022\"\n\036MEMORY_MUTATION_O" +
-        "P_UNSPECIFIED\020\000\022\035\n\031MEMORY_MUTATION_OP_UP" +
-        "SERT\020\001\022\035\n\031MEMORY_MUTATION_OP_DELETE\020\002*\223\001" +
-        "\n\014ProviderKind\022\035\n\031PROVIDER_KIND_UNSPECIF" +
-        "IED\020\000\022#\n\037PROVIDER_KIND_OPENAI_COMPATIBLE" +
-        "\020\001\022\"\n\036PROVIDER_KIND_OPENAI_RESPONSES\020\002\022\033" +
-        "\n\027PROVIDER_KIND_ANTHROPIC\020\003*\243\001\n\017Reasonin" +
-        "gEffort\022 \n\034REASONING_EFFORT_UNSPECIFIED\020" +
-        "\000\022\034\n\030REASONING_EFFORT_MINIMAL\020\001\022\030\n\024REASO" +
-        "NING_EFFORT_LOW\020\002\022\033\n\027REASONING_EFFORT_ME" +
-        "DIUM\020\003\022\031\n\025REASONING_EFFORT_HIGH\020\004*\213\001\n\016Pe" +
-        "rmissionMode\022\037\n\033PERMISSION_MODE_UNSPECIF" +
-        "IED\020\000\022\027\n\023PERMISSION_MODE_ASK\020\001\022 \n\034PERMIS" +
-        "SION_MODE_AUTO_APPROVE\020\002\022\035\n\031PERMISSION_M" +
-        "ODE_READ_ONLY\020\003*\232\001\n\tHookStage\022\032\n\026HOOK_ST" +
-        "AGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE_USER_PRO" +
-        "MPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_TOOL_USE\020" +
-        "\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003\022\023\n\017HOOK_" +
-        "STAGE_STOP\020\004Br\n\023com.harnessgroup.v1P\001ZFg" +
-        "ithub.com/zhangjiongai-debug/HarnessGrou" +
-        "p/gen/go/harness/v1;harnessv1\252\002\nHarness." +
-        "V1\272\002\003HV1b\006proto3"
+        "ch\022#\n\rchanged_files\030\005 \003(\tR\014changedFiles\"" +
+        "\274\003\n\014UpdateStatus\022-\n\005phase\030\001 \001(\0162\027.harnes" +
+        "s.v1.UpdatePhaseR\005phase\022\'\n\017current_versi" +
+        "on\030\002 \001(\tR\016currentVersion\022%\n\016target_versi" +
+        "on\030\003 \001(\tR\rtargetVersion\022%\n\016latest_versio" +
+        "n\030\004 \001(\tR\rlatestVersion\022\032\n\010platform\030\005 \001(\t" +
+        "R\010platform\022)\n\020downloaded_bytes\030\006 \001(\003R\017do" +
+        "wnloadedBytes\022\037\n\013total_bytes\030\007 \001(\003R\ntota" +
+        "lBytes\022)\n\020progress_percent\030\010 \001(\001R\017progre" +
+        "ssPercent\022\030\n\007message\030\t \001(\tR\007message\022\024\n\005e" +
+        "rror\030\n \001(\tR\005error\022+\n\022updated_at_unix_ms\030" +
+        "\013 \001(\003R\017updatedAtUnixMs\022\026\n\006commit\030\014 \001(\tR\006" +
+        "commit*z\n\nTodoStatus\022\033\n\027TODO_STATUS_UNSP" +
+        "ECIFIED\020\000\022\027\n\023TODO_STATUS_PENDING\020\001\022\033\n\027TO" +
+        "DO_STATUS_IN_PROGRESS\020\002\022\031\n\025TODO_STATUS_C" +
+        "OMPLETED\020\003*\221\002\n\rUsageCategory\022\036\n\032USAGE_CA" +
+        "TEGORY_UNSPECIFIED\020\000\022\027\n\023USAGE_CATEGORY_M" +
+        "AIN\020\001\022\031\n\025USAGE_CATEGORY_MEMORY\020\002\022\035\n\031USAG" +
+        "E_CATEGORY_COMPACTION\020\003\022\030\n\024USAGE_CATEGOR" +
+        "Y_TITLE\020\004\022\033\n\027USAGE_CATEGORY_WORKFLOW\020\005\022\033" +
+        "\n\027USAGE_CATEGORY_SUBAGENT\020\006\022\033\n\027USAGE_CAT" +
+        "EGORY_TEAMMATE\020\007\022\034\n\030USAGE_CATEGORY_EVALU" +
+        "ATOR\020\010*t\n\020MemoryMutationOp\022\"\n\036MEMORY_MUT" +
+        "ATION_OP_UNSPECIFIED\020\000\022\035\n\031MEMORY_MUTATIO" +
+        "N_OP_UPSERT\020\001\022\035\n\031MEMORY_MUTATION_OP_DELE" +
+        "TE\020\002*\223\001\n\014ProviderKind\022\035\n\031PROVIDER_KIND_U" +
+        "NSPECIFIED\020\000\022#\n\037PROVIDER_KIND_OPENAI_COM" +
+        "PATIBLE\020\001\022\"\n\036PROVIDER_KIND_OPENAI_RESPON" +
+        "SES\020\002\022\033\n\027PROVIDER_KIND_ANTHROPIC\020\003*\243\001\n\017R" +
+        "easoningEffort\022 \n\034REASONING_EFFORT_UNSPE" +
+        "CIFIED\020\000\022\034\n\030REASONING_EFFORT_MINIMAL\020\001\022\030" +
+        "\n\024REASONING_EFFORT_LOW\020\002\022\033\n\027REASONING_EF" +
+        "FORT_MEDIUM\020\003\022\031\n\025REASONING_EFFORT_HIGH\020\004" +
+        "*\213\001\n\016PermissionMode\022\037\n\033PERMISSION_MODE_U" +
+        "NSPECIFIED\020\000\022\027\n\023PERMISSION_MODE_ASK\020\001\022 \n" +
+        "\034PERMISSION_MODE_AUTO_APPROVE\020\002\022\035\n\031PERMI" +
+        "SSION_MODE_READ_ONLY\020\003*\232\001\n\tHookStage\022\032\n\026" +
+        "HOOK_STAGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE_U" +
+        "SER_PROMPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_TO" +
+        "OL_USE\020\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003\022\023" +
+        "\n\017HOOK_STAGE_STOP\020\004*\347\001\n\013UpdatePhase\022\034\n\030U" +
+        "PDATE_PHASE_UNSPECIFIED\020\000\022\025\n\021UPDATE_PHAS" +
+        "E_IDLE\020\001\022\031\n\025UPDATE_PHASE_CHECKING\020\002\022\032\n\026U" +
+        "PDATE_PHASE_AVAILABLE\020\003\022\034\n\030UPDATE_PHASE_" +
+        "DOWNLOADING\020\004\022\031\n\025UPDATE_PHASE_UPDATING\020\005" +
+        "\022\032\n\026UPDATE_PHASE_COMPLETED\020\006\022\027\n\023UPDATE_P" +
+        "HASE_FAILED\020\007Br\n\023com.harnessgroup.v1P\001ZF" +
+        "github.com/zhangjiongai-debug/HarnessGro" +
+        "up/gen/go/harness/v1;harnessv1\252\002\nHarness" +
+        ".V1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -533,6 +555,12 @@ public final class Types extends com.google.protobuf.GeneratedFile {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GitOutcome_descriptor,
         new java.lang.String[] { "HeadSha", "Branch", "Pushed", "UncommittedDiffPatch", "ChangedFiles", });
+    internal_static_harness_v1_UpdateStatus_descriptor =
+      getDescriptor().getMessageType(25);
+    internal_static_harness_v1_UpdateStatus_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_UpdateStatus_descriptor,
+        new java.lang.String[] { "Phase", "CurrentVersion", "TargetVersion", "LatestVersion", "Platform", "DownloadedBytes", "TotalBytes", "ProgressPercent", "Message", "Error", "UpdatedAtUnixMs", "Commit", });
     descriptor.resolveAllFeaturesImmutable();
   }
 

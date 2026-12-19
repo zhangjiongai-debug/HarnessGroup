@@ -89,5 +89,20 @@ public interface ControlToWorkerFrameOrBuilder extends
    */
   long getAckEventSeq();
 
+  /**
+   * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+   * @return Whether the updateWorker field is set.
+   */
+  boolean hasUpdateWorker();
+  /**
+   * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+   * @return The updateWorker.
+   */
+  com.harnessgroup.v1.WorkerUpdateCommand getUpdateWorker();
+  /**
+   * <code>.harness.v1.WorkerUpdateCommand update_worker = 7 [json_name = "updateWorker"];</code>
+   */
+  com.harnessgroup.v1.WorkerUpdateCommandOrBuilder getUpdateWorkerOrBuilder();
+
   com.harnessgroup.v1.ControlToWorkerFrame.FrameCase getFrameCase();
 }
