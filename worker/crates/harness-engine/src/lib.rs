@@ -1408,7 +1408,7 @@ where
         c.cancelled = true;
         return c;
     }
-    let summary = match result {
+    let (summary, usage) = match result {
         Ok(resp) => {
             let text = resp
                 .blocks
@@ -1419,11 +1419,12 @@ where
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
-            if text.trim().is_empty() {
+            let summary = if text.trim().is_empty() {
                 fallback
             } else {
                 text.trim().to_string()
-            }
+            };
+            (summary, resp.usage)
         }
         Err(e) => {
             let msg = format!("压缩上下文失败：{e}");
@@ -1435,6 +1436,15 @@ where
             return unchanged(msg);
         }
     };
+    let record = UsageRecord {
+        id: Uuid::new_v4().to_string(),
+        category: UsageCategory::Compaction as i32,
+        provider_name: endpoint.name.clone(),
+        model: endpoint.model.clone(),
+        usage: Some(usage.clone()),
+        recorded_at_unix_ms: now_ms(),
+    };
+    seq.emit(run_event::Payload::UsageRecorded(record.clone()));
     let compacted = build_compacted_history(&history, &summary);
     let done = format!("上下文压缩完成（{}）", duration_text(started));
     seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
@@ -1446,13 +1456,14 @@ where
     }));
     seq.emit(run_event::Payload::RunCompleted(RunCompleted {
         git_outcome: None,
-        total_usage: None,
+        total_usage: Some(usage),
         summary: done,
     }));
     TaskCommitBundle {
         run_id: bundle.run_id,
         session_id: bundle.session_id,
         final_messages: compacted,
+        usage_records: vec![record],
         final_todos: bundle.todos,
         ..Default::default()
     }
