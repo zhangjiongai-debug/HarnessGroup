@@ -52,6 +52,15 @@ public protocol HV1CatalogServiceClientInterface: Sendable {
     func `deleteModelProfile`(request: HV1DeleteModelProfileRequest, headers: Connect.Headers) async -> ResponseMessage<HV1DeleteModelProfileResponse>
 
     @available(iOS 13, *)
+    func `startChatGptOauth`(request: HV1StartChatGptOAuthRequest, headers: Connect.Headers) async -> ResponseMessage<HV1StartChatGptOAuthResponse>
+
+    @available(iOS 13, *)
+    func `completeChatGptOauth`(request: HV1CompleteChatGptOAuthRequest, headers: Connect.Headers) async -> ResponseMessage<HV1CompleteChatGptOAuthResponse>
+
+    @available(iOS 13, *)
+    func `signOutChatGptOauth`(request: HV1SignOutChatGptOAuthRequest, headers: Connect.Headers) async -> ResponseMessage<HV1SignOutChatGptOAuthResponse>
+
+    @available(iOS 13, *)
     func `listMemories`(request: HV1ListMemoriesRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListMemoriesResponse>
 
     @available(iOS 13, *)
@@ -153,6 +162,21 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
     }
 
     @available(iOS 13, *)
+    public func `startChatGptOauth`(request: HV1StartChatGptOAuthRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1StartChatGptOAuthResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/StartChatGptOAuth", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `completeChatGptOauth`(request: HV1CompleteChatGptOAuthRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1CompleteChatGptOAuthResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/CompleteChatGptOAuth", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `signOutChatGptOauth`(request: HV1SignOutChatGptOAuthRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1SignOutChatGptOAuthResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/SignOutChatGptOAuth", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `listMemories`(request: HV1ListMemoriesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ListMemoriesResponse> {
         return await self.client.unary(path: "/harness.v1.CatalogService/ListMemories", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -212,6 +236,9 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
             public static let listModelProfiles = Connect.MethodSpec(name: "ListModelProfiles", service: "harness.v1.CatalogService", type: .unary)
             public static let listProviderModels = Connect.MethodSpec(name: "ListProviderModels", service: "harness.v1.CatalogService", type: .unary)
             public static let deleteModelProfile = Connect.MethodSpec(name: "DeleteModelProfile", service: "harness.v1.CatalogService", type: .unary)
+            public static let startChatGptOauth = Connect.MethodSpec(name: "StartChatGptOAuth", service: "harness.v1.CatalogService", type: .unary)
+            public static let completeChatGptOauth = Connect.MethodSpec(name: "CompleteChatGptOAuth", service: "harness.v1.CatalogService", type: .unary)
+            public static let signOutChatGptOauth = Connect.MethodSpec(name: "SignOutChatGptOAuth", service: "harness.v1.CatalogService", type: .unary)
             public static let listMemories = Connect.MethodSpec(name: "ListMemories", service: "harness.v1.CatalogService", type: .unary)
             public static let upsertMemory = Connect.MethodSpec(name: "UpsertMemory", service: "harness.v1.CatalogService", type: .unary)
             public static let deleteMemory = Connect.MethodSpec(name: "DeleteMemory", service: "harness.v1.CatalogService", type: .unary)

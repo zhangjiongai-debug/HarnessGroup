@@ -49,7 +49,16 @@ struct ModelSettingsView: View {
             original?.reasoningEffort = current.reasoningEffort
         }
         .onChange(of: profile.baseUrl) { resetCatalog() }
-        .onChange(of: profile.kind) { resetCatalog() }
+        .onChange(of: profile.kind) { _, newKind in
+            if newKind == .chatGPT {
+                if !profile.baseUrl.isServiceURL || profile.baseUrl.trimmed.contains("deepseek") || profile.baseUrl.trimmed.contains("anthropic") {
+                    profile.baseUrl = ChatGPTOAuthClient.defaultAPIBase
+                }
+                profile.stream = true
+                apiKey = ""
+            }
+            resetCatalog()
+        }
         .onChange(of: apiKey) { resetCatalog() }
         .onDisappear {
             fetchTask?.cancel(); fetchTask = nil
@@ -120,6 +129,9 @@ struct ModelSettingsView: View {
                     Button("DeepSeek Chat") {
                         add("DeepSeek Chat", .openAICompatible, "https://api.deepseek.com/v1", "deepseek-chat")
                     }
+                    Button("ChatGPT 登录（使用 ChatGPT 套餐）") {
+                        add("ChatGPT", .chatGPT, ChatGPTOAuthClient.defaultAPIBase)
+                    }
                     Button("OpenAI Responses") { add("OpenAI", .openAIResponses, "https://api.openai.com/v1") }
                     Button("Anthropic Messages") { add("Anthropic", .anthropic, "https://api.anthropic.com") }
                     Divider()
@@ -150,14 +162,26 @@ struct ModelSettingsView: View {
                 Picker("接口类型", selection: $profile.kind) {
                     ForEach(ProviderKindDTO.allCases) { Text($0.displayName).tag($0) }
                 }
-                TextField("Base URL", text: $profile.baseUrl).font(.callout.monospaced())
-                SecureField("API 密钥", text: $apiKey, prompt: Text(profile.hasApiKey ? "已配置 · 留空保留原密钥" : "未设置"))
+                if profile.kind != .chatGPT {
+                    TextField("Base URL", text: $profile.baseUrl).font(.callout.monospaced())
+                    SecureField("API 密钥", text: $apiKey, prompt: Text(profile.hasApiKey ? "已配置 · 留空保留原密钥" : "未设置"))
+                } else {
+                    ChatGPTAccountSection(
+                        endpointID: endpointID,
+                        profile: $profile,
+                        ensureSavedProfile: ensureSavedForChatGPT,
+                        onProfileUpdated: applyOAuthProfileUpdate,
+                        onSignedIn: { fetchModels(autoSelectFirst: true) }
+                    )
+                }
                 modelListField
             } footer: {
                 if let fetchError {
                     Text(fetchError).foregroundStyle(.orange).textSelection(.enabled)
-                } else if !profile.baseUrl.isServiceURL {
+                } else if profile.kind != .chatGPT && !profile.baseUrl.isServiceURL {
                     Text("请填写完整的 HTTP 或 HTTPS 地址。").foregroundStyle(.orange)
+                } else if profile.kind == .chatGPT && !profile.isCredentialReady {
+                    Text("登录后可自动获取 ChatGPT 套餐可用模型列表。").foregroundStyle(.secondary)
                 } else {
                     if !options.isEmpty {
                         Text("可选 \(options.count) 个模型，也可手动输入模型 ID。")
@@ -168,20 +192,22 @@ struct ModelSettingsView: View {
             }
             Section {
                 Toggle("设为控制层默认模型", isOn: $profile.isDefault)
-                Toggle("流式输出", isOn: $profile.stream)
-                HStack {
-                    Toggle(
-                        "限制单次输出", isOn: Binding(get: { profile.maxTokens > 0 }, set: { profile.maxTokens = $0 ? 8192 : 0 }))
-                    if profile.maxTokens > 0 {
-                        TextField("Token", value: $profile.maxTokens, format: .number.grouping(.never))
-                            .labelsHidden().frame(width: 85).multilineTextAlignment(.trailing)
-                        Text("Token").foregroundStyle(.secondary)
+                if profile.kind != .chatGPT {
+                    Toggle("流式输出", isOn: $profile.stream)
+                    HStack {
+                        Toggle(
+                            "限制单次输出", isOn: Binding(get: { profile.maxTokens > 0 }, set: { profile.maxTokens = $0 ? 8192 : 0 }))
+                        if profile.maxTokens > 0 {
+                            TextField("Token", value: $profile.maxTokens, format: .number.grouping(.never))
+                                .labelsHidden().frame(width: 85).multilineTextAlignment(.trailing)
+                            Text("Token").foregroundStyle(.secondary)
+                        }
                     }
                 }
                 if profile.kind == .openAICompatible {
                     Toggle("使用 max_completion_tokens", isOn: $profile.useMaxCompletionTokens)
                 }
-                if profile.kind == .openAIResponses {
+                if profile.kind.usesResponsesAPI {
                     Picker("推理强度", selection: $profile.reasoningLevel) {
                         ForEach(ReasoningLevel.allCases) { level in Text(level.title).tag(level) }
                     }
@@ -215,7 +241,7 @@ struct ModelSettingsView: View {
                 } else {
                     fetchModels()
                 }
-            }.disabled(!profile.baseUrl.isServiceURL)
+            }.disabled(profile.kind == .chatGPT ? (profile.id.isEmpty || !profile.isCredentialReady) : !profile.baseUrl.isServiceURL)
         }
     }
 
@@ -228,9 +254,38 @@ struct ModelSettingsView: View {
         options = apiKey.trimmed.isEmpty ? ModelCatalog.cached(endpointID: endpointID, profile: profile) : []
     }
 
-    private func fetchModels() {
+    private func ensureSavedForChatGPT() async throws -> ModelProfileDTO {
+        var draft = profile
+        if draft.name.trimmed.isEmpty { draft.name = "ChatGPT" }
+        draft.baseUrl = ChatGPTOAuthClient.defaultAPIBase
+        draft.stream = true
+        if !draft.id.isEmpty && original?.kind == .chatGPT && !changed {
+            return draft
+        }
+        let saved = try await store.saveModelProfile(draft, apiKey: "", endpointID: endpointID)
+        profile = saved
+        original = saved
+        return saved
+    }
+
+    private func applyOAuthProfileUpdate(_ updated: ModelProfileDTO) {
+        profile.id = updated.id
+        profile.oauthConnected = updated.oauthConnected
+        profile.oauthEmail = updated.oauthEmail
+        profile.oauthPlanUsageEnabled = updated.oauthPlanUsageEnabled
+        profile.oauthExpiresAtUnixMs = updated.oauthExpiresAtUnixMs
+        profile.oauthReauthRequired = updated.oauthReauthRequired
+        original?.id = updated.id
+        original?.oauthConnected = updated.oauthConnected
+        original?.oauthEmail = updated.oauthEmail
+        original?.oauthPlanUsageEnabled = updated.oauthPlanUsageEnabled
+        original?.oauthExpiresAtUnixMs = updated.oauthExpiresAtUnixMs
+        original?.oauthReauthRequired = updated.oauthReauthRequired
+    }
+
+    private func fetchModels(autoSelectFirst: Bool = false) {
         fetchError = nil
-        let useSaved = usesSavedConnection
+        let useSaved = profile.kind == .chatGPT || usesSavedConnection
         let source: ModelCatalog.Source =
             useSaved
             ? .saved(id: profile.id)
@@ -247,7 +302,15 @@ struct ModelSettingsView: View {
                 options = result
                 fetched = true
                 if useSaved { ModelCatalog.cache(result, endpointID: endpointID, profile: profile) }
-                showingModels = true
+                if autoSelectFirst && profile.model.trimmed.isEmpty, let first = result.first {
+                    profile.model = first.id
+                    if let saved = try? await store.saveModelProfile(profile, apiKey: "", endpointID: endpointID) {
+                        profile = saved
+                        original = saved
+                    }
+                } else {
+                    showingModels = true
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 if case ConnectClientError.serverError(let code, let message, let status) = error {

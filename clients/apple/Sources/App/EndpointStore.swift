@@ -790,7 +790,7 @@ final class EndpointStore: ObservableObject {
     // Finish the profile update before allowing a turn to use the new selection.
     func selectReasoningLevel(_ level: ReasoningLevel, for id: String) {
         guard !updatingReasoning, let client = activeClient,
-              var item = modelProfiles.first(where: { $0.id == id && $0.kind == .openAIResponses }) else { return }
+              var item = modelProfiles.first(where: { $0.id == id && $0.kind.usesResponsesAPI }) else { return }
         if item.reasoningLevel == level {
             selectedModelProfileID = id
             return
@@ -824,6 +824,56 @@ final class EndpointStore: ObservableObject {
         }
         if selectedModelProfileID.isEmpty { selectedModelProfileID = saved.id }
         return saved
+    }
+
+    func startChatGptOAuth(
+        profileID: String,
+        redirectURI: String,
+        forceConsent: Bool,
+        endpointID: String
+    ) async throws -> (authorizeURL: URL, state: String) {
+        let client = try settingsClient(for: endpointID)
+        let res = try await client.startChatGptOAuth(profileID: profileID, redirectURI: redirectURI, forceConsent: forceConsent)
+        guard activeClient === client else { throw CancellationError() }
+        return res
+    }
+
+    func completeChatGptOAuth(
+        profileID: String,
+        state: String,
+        code: String,
+        clientID: String?,
+        scope: String?,
+        endpointID: String
+    ) async throws -> ModelProfileDTO {
+        let client = try settingsClient(for: endpointID)
+        let updated = try await client.completeChatGptOAuth(
+            profileID: profileID,
+            state: state,
+            code: code,
+            clientID: clientID,
+            scope: scope
+        )
+        guard activeClient === client else { throw CancellationError() }
+        if let index = modelProfiles.firstIndex(where: { $0.id == updated.id }) {
+            modelProfiles[index] = updated
+        } else {
+            modelProfiles.append(updated)
+        }
+        return updated
+    }
+
+    func signOutChatGptOAuth(
+        profileID: String,
+        endpointID: String
+    ) async throws -> (profile: ModelProfileDTO, remoteRevoked: Bool) {
+        let client = try settingsClient(for: endpointID)
+        let res = try await client.signOutChatGptOAuth(profileID: profileID)
+        guard activeClient === client else { throw CancellationError() }
+        if let index = modelProfiles.firstIndex(where: { $0.id == res.profile.id }) {
+            modelProfiles[index] = res.profile
+        }
+        return res
     }
 
     func deleteModelProfile(_ id: String, endpointID: String) async throws {

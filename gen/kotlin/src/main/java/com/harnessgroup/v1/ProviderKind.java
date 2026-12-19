@@ -27,6 +27,10 @@ public enum ProviderKind
    * <code>PROVIDER_KIND_ANTHROPIC = 3;</code>
    */
   PROVIDER_KIND_ANTHROPIC(3),
+  /**
+   * <code>PROVIDER_KIND_CHATGPT = 4;</code>
+   */
+  PROVIDER_KIND_CHATGPT(4),
   UNRECOGNIZED(-1),
   ;
 
@@ -55,6 +59,10 @@ public enum ProviderKind
    * <code>PROVIDER_KIND_ANTHROPIC = 3;</code>
    */
   public static final int PROVIDER_KIND_ANTHROPIC_VALUE = 3;
+  /**
+   * <code>PROVIDER_KIND_CHATGPT = 4;</code>
+   */
+  public static final int PROVIDER_KIND_CHATGPT_VALUE = 4;
 
 
   public final int getNumber() {
@@ -85,6 +93,7 @@ public enum ProviderKind
       case 1: return PROVIDER_KIND_OPENAI_COMPATIBLE;
       case 2: return PROVIDER_KIND_OPENAI_RESPONSES;
       case 3: return PROVIDER_KIND_ANTHROPIC;
+      case 4: return PROVIDER_KIND_CHATGPT;
       default: return null;
     }
   }

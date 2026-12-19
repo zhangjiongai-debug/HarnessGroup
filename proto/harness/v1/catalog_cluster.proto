@@ -153,6 +153,12 @@ message ModelProfile {
   map<string, string> extra_headers = 12;
   ReasoningEffort reasoning_effort = 13;
   bool is_default = 14;
+  // Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+  bool oauth_connected = 15;
+  string oauth_email = 16;
+  bool oauth_plan_usage_enabled = 17;
+  int64 oauth_expires_at_unix_ms = 18;
+  bool oauth_reauth_required = 19;
 }
 
 message UpsertModelProfileRequest {
@@ -200,6 +206,38 @@ message DeleteModelProfileRequest {
 
 message DeleteModelProfileResponse {
   bool ok = 1;
+}
+
+message StartChatGptOAuthRequest {
+  string profile_id = 1;
+  string redirect_uri = 2;
+  bool force_consent = 3;
+}
+
+message StartChatGptOAuthResponse {
+  string authorize_url = 1;
+  string state = 2;
+}
+
+message CompleteChatGptOAuthRequest {
+  string profile_id = 1;
+  string state = 2;
+  string code = 3;
+  string client_id = 4;
+  string scope = 5;
+}
+
+message CompleteChatGptOAuthResponse {
+  ModelProfile profile = 1;
+}
+
+message SignOutChatGptOAuthRequest {
+  string profile_id = 1;
+}
+
+message SignOutChatGptOAuthResponse {
+  ModelProfile profile = 1;
+  bool remote_revoked = 2;
 }
 
 message ListMemoriesRequest {
@@ -293,6 +331,9 @@ service CatalogService {
   rpc ListModelProfiles(ListModelProfilesRequest) returns (ListModelProfilesResponse);
   rpc ListProviderModels(ListProviderModelsRequest) returns (ListProviderModelsResponse);
   rpc DeleteModelProfile(DeleteModelProfileRequest) returns (DeleteModelProfileResponse);
+  rpc StartChatGptOAuth(StartChatGptOAuthRequest) returns (StartChatGptOAuthResponse);
+  rpc CompleteChatGptOAuth(CompleteChatGptOAuthRequest) returns (CompleteChatGptOAuthResponse);
+  rpc SignOutChatGptOAuth(SignOutChatGptOAuthRequest) returns (SignOutChatGptOAuthResponse);
 
   rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
   rpc UpsertMemory(UpsertMemoryRequest) returns (UpsertMemoryResponse);

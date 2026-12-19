@@ -35,6 +35,7 @@ type ControlServer struct {
 	Hub        *scheduler.Hub
 	Artifacts  *artifacts.Handler
 	Updater    *updater.Manager
+	OAuth      *ChatGPTOAuthManager
 	Handler    http.Handler
 }
 
@@ -58,7 +59,9 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 
 	mux := http.NewServeMux()
 
-	catPath, catH := harnessv1connect.NewCatalogServiceHandler(NewCatalogService(st, vault, hub))
+	oauthMgr := NewChatGPTOAuthManager(st, vault)
+
+	catPath, catH := harnessv1connect.NewCatalogServiceHandler(NewCatalogService(st, vault, hub, oauthMgr))
 	mux.Handle(catPath, catH)
 
 	updMgr := updater.NewManager(updater.Config{
@@ -68,7 +71,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	clusPath, clusH := harnessv1connect.NewClusterAdminServiceHandler(NewClusterAdminService(st, vault, hub, cfg.WorkerBinDir, cfg.PublicURL, updMgr))
 	mux.Handle(clusPath, clusH)
 
-	execPath, execH := harnessv1connect.NewExecutionServiceHandler(NewExecutionService(st, vault, eb, hub, cfg.PublicURL))
+	execPath, execH := harnessv1connect.NewExecutionServiceHandler(NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr))
 	mux.Handle(execPath, execH)
 
 	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(NewWorkerTunnelService(st, eb, hub))
@@ -113,6 +116,7 @@ code{background:#f5f5f7;padding:2px 6px;border-radius:4px}</style></head>
 		Hub:        hub,
 		Artifacts:  artHandler,
 		Updater:    updMgr,
+		OAuth:      oauthMgr,
 		Handler:    h2c.NewHandler(wrapped, h2s),
 	}, nil
 }

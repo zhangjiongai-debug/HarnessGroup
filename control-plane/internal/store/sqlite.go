@@ -81,6 +81,18 @@ CREATE TABLE IF NOT EXISTS model_profiles (
 	is_default INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS app_meta (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chatgpt_oauth (
+	profile_id TEXT PRIMARY KEY,
+	encrypted_credential TEXT NOT NULL DEFAULT '',
+	encrypted_registration TEXT NOT NULL DEFAULT '',
+	updated_at_ms INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS memories (
 	project_id TEXT NOT NULL,
 	slug TEXT NOT NULL,
@@ -549,6 +561,12 @@ func (s *SQLiteStore) UpsertModelProfile(ctx context.Context, p *v1.ModelProfile
 		if encryptedApiKey == nil {
 			clone.MaskedApiKey = existing.Profile.MaskedApiKey
 		}
+		// Preserve server-managed OAuth status metadata across normal profile edits.
+		clone.OauthConnected = existing.Profile.OauthConnected
+		clone.OauthEmail = existing.Profile.OauthEmail
+		clone.OauthPlanUsageEnabled = existing.Profile.OauthPlanUsageEnabled
+		clone.OauthExpiresAtUnixMs = existing.Profile.OauthExpiresAtUnixMs
+		clone.OauthReauthRequired = existing.Profile.OauthReauthRequired
 	}
 	if encryptedApiKey != nil {
 		encKey = *encryptedApiKey
@@ -663,8 +681,89 @@ func (s *SQLiteStore) ListModelProfiles(ctx context.Context) ([]*v1.ModelProfile
 	return out, rows.Err()
 }
 
+func (s *SQLiteStore) UpdateModelProfileOAuthStatus(
+	ctx context.Context,
+	profileID string,
+	connected bool,
+	email string,
+	planUsageEnabled bool,
+	expiresAtUnixMs int64,
+	reauthRequired bool,
+) (*v1.ModelProfile, error) {
+	stored, err := s.GetModelProfile(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	clone := proto.Clone(stored.Profile).(*v1.ModelProfile)
+	clone.OauthConnected = connected
+	clone.OauthEmail = email
+	clone.OauthPlanUsageEnabled = planUsageEnabled
+	clone.OauthExpiresAtUnixMs = expiresAtUnixMs
+	clone.OauthReauthRequired = reauthRequired
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE model_profiles SET proto_json = ? WHERE id = ?`, raw, profileID); err != nil {
+		return nil, err
+	}
+	return clone, nil
+}
+
 func (s *SQLiteStore) DeleteModelProfile(ctx context.Context, profileID string) error {
+	_, _ = s.db.ExecContext(ctx, `DELETE FROM chatgpt_oauth WHERE profile_id = ?`, profileID)
 	_, err := s.db.ExecContext(ctx, `DELETE FROM model_profiles WHERE id = ?`, profileID)
+	return err
+}
+
+// --- App Metadata & ChatGPT OAuth ---
+
+func (s *SQLiteStore) GetMeta(ctx context.Context, key string) (string, error) {
+	var val string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM app_meta WHERE key = ?`, key).Scan(&val)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return val, err
+}
+
+func (s *SQLiteStore) SetMeta(ctx context.Context, key, value string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO app_meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
+	return err
+}
+
+func (s *SQLiteStore) GetChatGPTOAuth(ctx context.Context, profileID string) (*StoredChatGPTOAuth, error) {
+	var encCred, encReg string
+	err := s.db.QueryRowContext(ctx, `SELECT encrypted_credential, encrypted_registration FROM chatgpt_oauth WHERE profile_id = ?`, profileID).Scan(&encCred, &encReg)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &StoredChatGPTOAuth{ProfileID: profileID, EncryptedCredential: encCred, EncryptedRegistration: encReg}, nil
+}
+
+func (s *SQLiteStore) SaveChatGPTOAuthCredential(ctx context.Context, profileID, encryptedCredential string) error {
+	now := time.Now().UnixMilli()
+	_, err := s.db.ExecContext(ctx, `INSERT INTO chatgpt_oauth(profile_id, encrypted_credential, encrypted_registration, updated_at_ms) VALUES(?, ?, '', ?) ON CONFLICT(profile_id) DO UPDATE SET encrypted_credential=excluded.encrypted_credential, updated_at_ms=excluded.updated_at_ms`, profileID, encryptedCredential, now)
+	return err
+}
+
+func (s *SQLiteStore) DeleteChatGPTOAuthCredential(ctx context.Context, profileID string) error {
+	now := time.Now().UnixMilli()
+	_, err := s.db.ExecContext(ctx, `UPDATE chatgpt_oauth SET encrypted_credential = '', updated_at_ms = ? WHERE profile_id = ?`, now, profileID)
+	return err
+}
+
+func (s *SQLiteStore) SaveChatGPTOAuthRegistration(ctx context.Context, profileID, encryptedRegistration string) error {
+	now := time.Now().UnixMilli()
+	_, err := s.db.ExecContext(ctx, `INSERT INTO chatgpt_oauth(profile_id, encrypted_credential, encrypted_registration, updated_at_ms) VALUES(?, '', ?, ?) ON CONFLICT(profile_id) DO UPDATE SET encrypted_registration=excluded.encrypted_registration, updated_at_ms=excluded.updated_at_ms`, profileID, encryptedRegistration, now)
+	return err
+}
+
+func (s *SQLiteStore) DeleteChatGPTOAuthAll(ctx context.Context, profileID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM chatgpt_oauth WHERE profile_id = ?`, profileID)
 	return err
 }
 

@@ -13,6 +13,9 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
+/// Function tools are grouped in one namespace (ChatGPT plan usage preview requirement).
+pub const CHATGPT_TOOL_NAMESPACE: &str = "harness";
+
 #[derive(Clone, Zeroize, ZeroizeOnDrop)]
 pub struct SecretApiKey(String);
 
@@ -98,11 +101,14 @@ pub fn detect_leaked_tool_markup(text: &str) -> bool {
 
 /// Resolves the target HTTP endpoint URL matching HarnessStudio's `ProviderProfile.endpointURL`.
 pub fn resolve_endpoint_url(endpoint: &ModelEndpoint) -> Result<String, LlmError> {
+    let kind = ProviderKind::try_from(endpoint.kind).unwrap_or(ProviderKind::OpenaiCompatible);
     let mut base = endpoint.base_url.trim().trim_end_matches('/').to_string();
+    if base.is_empty() && kind == ProviderKind::Chatgpt {
+        base = "https://api.openai.com/v1".to_string();
+    }
     if base.is_empty() {
         return Err(LlmError::Config("model base_url is empty".to_string()));
     }
-    let kind = ProviderKind::try_from(endpoint.kind).unwrap_or(ProviderKind::OpenaiCompatible);
     let url = match kind {
         ProviderKind::OpenaiCompatible | ProviderKind::Unspecified => {
             if base.ends_with("/chat/completions") {
@@ -111,7 +117,7 @@ pub fn resolve_endpoint_url(endpoint: &ModelEndpoint) -> Result<String, LlmError
                 format!("{base}/chat/completions")
             }
         }
-        ProviderKind::OpenaiResponses => {
+        ProviderKind::OpenaiResponses | ProviderKind::Chatgpt => {
             if base.ends_with("/responses") {
                 base
             } else {
@@ -175,7 +181,7 @@ impl LlmClient {
                 self.call_openai_chat(endpoint, &secret, req, cancel, &mut on_delta)
                     .await
             }
-            ProviderKind::OpenaiResponses => {
+            ProviderKind::OpenaiResponses | ProviderKind::Chatgpt => {
                 self.call_openai_responses(endpoint, &secret, req, cancel, &mut on_delta)
                     .await
             }
@@ -416,48 +422,9 @@ impl LlmClient {
         F: FnMut(LlmStreamDelta) + Send,
     {
         let url = resolve_endpoint_url(endpoint)?;
-        let input_items = encode_responses_input(&req.messages);
-        let mut body = json!({
-            "model": endpoint.model.trim(),
-            "instructions": req.system,
-            "input": input_items,
-            "store": false,
-            "include": ["reasoning.encrypted_content"],
-            "stream": endpoint.stream,
-        });
-        if endpoint.max_tokens > 0 {
-            body["max_output_tokens"] = json!(endpoint.max_tokens);
-        }
-        if let Some(temp) = endpoint.temperature {
-            body["temperature"] = json!(temp);
-        }
-        let effort = ReasoningEffort::try_from(endpoint.reasoning_effort)
-            .unwrap_or(ReasoningEffort::Unspecified);
-        let effort_str = match effort {
-            ReasoningEffort::Minimal => Some("minimal"),
-            ReasoningEffort::Low => Some("low"),
-            ReasoningEffort::Medium => Some("medium"),
-            ReasoningEffort::High => Some("high"),
-            ReasoningEffort::Unspecified => None,
-        };
-        if let Some(ef) = effort_str {
-            body["reasoning"] = json!({ "effort": ef, "summary": "auto" });
-        }
-        if !req.tools.is_empty() {
-            let tools: Vec<Value> = req
-                .tools
-                .iter()
-                .map(|t| {
-                    json!({
-                        "type": "function",
-                        "name": t.name,
-                        "description": t.description,
-                        "parameters": t.input_schema,
-                    })
-                })
-                .collect();
-            body["tools"] = Value::Array(tools);
-        }
+        let is_chatgpt = ProviderKind::try_from(endpoint.kind) == Ok(ProviderKind::Chatgpt);
+        let stream_enabled = is_chatgpt || endpoint.stream;
+        let body = build_openai_responses_body(endpoint, req);
 
         let mut builder = self.http.post(&url).header("Content-Type", "application/json");
         if !secret.is_empty() {
@@ -474,6 +441,11 @@ impl LlmClient {
         let status = resp.status();
         if !status.is_success() {
             let text = resp.text().await.unwrap_or_default();
+            if is_chatgpt {
+                if let Some(hint) = chatgpt_plan_error_hint(&text) {
+                    return Err(make_status_err(status.as_u16(), hint));
+                }
+            }
             return Err(make_status_err(status.as_u16(), text));
         }
 
@@ -484,7 +456,7 @@ impl LlmClient {
             .unwrap_or("")
             .to_lowercase();
 
-        if !endpoint.stream || !content_type.contains("event-stream") {
+        if !stream_enabled || !content_type.contains("event-stream") {
             let raw = resp.text().await?;
             let v: Value = serde_json::from_str(&raw)?;
             return Ok(parse_responses_completed_object(&v, true, on_delta));
@@ -1049,7 +1021,103 @@ fn encode_openai_chat_messages(system: &str, messages: &[ChatMessage]) -> Vec<Va
     out
 }
 
-fn encode_responses_input(messages: &[ChatMessage]) -> Vec<Value> {
+/// Builds the OpenAI Responses API JSON body (POST /v1/responses),
+/// applying ChatGPT plan usage preview constraints when ProviderKind::Chatgpt is used.
+pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
+    let is_chatgpt = ProviderKind::try_from(endpoint.kind) == Ok(ProviderKind::Chatgpt);
+    let namespace = if is_chatgpt {
+        Some(CHATGPT_TOOL_NAMESPACE)
+    } else {
+        None
+    };
+    let input_items = encode_responses_input(&req.messages, namespace);
+    let mut body = json!({
+        "model": endpoint.model.trim(),
+        "input": input_items,
+        "store": false,
+        "include": ["reasoning.encrypted_content"],
+        "stream": is_chatgpt || endpoint.stream,
+    });
+    if !req.system.is_empty() {
+        body["instructions"] = json!(req.system);
+    }
+    if !is_chatgpt && endpoint.max_tokens > 0 {
+        body["max_output_tokens"] = json!(endpoint.max_tokens);
+    }
+    if !is_chatgpt {
+        if let Some(temp) = endpoint.temperature {
+            body["temperature"] = json!(temp);
+        }
+    }
+    let effort = ReasoningEffort::try_from(endpoint.reasoning_effort)
+        .unwrap_or(ReasoningEffort::Unspecified);
+    let effort_str = match effort {
+        ReasoningEffort::Minimal => Some("minimal"),
+        ReasoningEffort::Low => Some("low"),
+        ReasoningEffort::Medium => Some("medium"),
+        ReasoningEffort::High => Some("high"),
+        ReasoningEffort::Unspecified => None,
+    };
+    if let Some(ef) = effort_str {
+        if is_chatgpt {
+            body["reasoning"] = json!({ "effort": ef });
+        } else {
+            body["reasoning"] = json!({ "effort": ef, "summary": "auto" });
+        }
+    }
+    if !req.tools.is_empty() {
+        let functions: Vec<Value> = req
+            .tools
+            .iter()
+            .map(|t| {
+                json!({
+                    "type": "function",
+                    "name": t.name,
+                    "description": t.description,
+                    "parameters": t.input_schema,
+                })
+            })
+            .collect();
+        if let Some(ns) = namespace {
+            body["tools"] = json!([{
+                "type": "namespace",
+                "name": ns,
+                "description": "Local HarnessGroup agent tools (files, shell, tasks, MCP).",
+                "tools": functions,
+            }]);
+        } else {
+            body["tools"] = Value::Array(functions);
+        }
+    }
+    body
+}
+
+/// Chinese explanation for ChatGPT-plan specific failures (aligned with HarnessStudio).
+pub fn chatgpt_plan_error_hint(text: &str) -> Option<String> {
+    let lower = text.to_lowercase();
+    if lower.contains("subscription_sharing_usage_limit_exceeded") {
+        return Some("ChatGPT 套餐额度已用完（或达到该应用的用量上限）。可在 ChatGPT 设置 → 用量 中查看和调整。".to_string());
+    }
+    if lower.contains("subscription_sharing_user_not_eligible") {
+        return Some("当前 ChatGPT 账号或工作区不能把套餐额度用于此应用（需要 Plus 或 Pro）。".to_string());
+    }
+    if lower.contains("subscription_sharing_unsupported_capability") {
+        let prefix: String = text.chars().take(300).collect();
+        return Some(format!("ChatGPT 套餐模式不支持本次请求中的某项参数或工具：{prefix}"));
+    }
+    if lower.contains("subscription_sharing_route_not_supported") {
+        return Some("ChatGPT 套餐模式不支持该接口。".to_string());
+    }
+    if lower.contains("subscription_sharing_invalid_user") || lower.contains("chatpass_v2_") {
+        return Some("ChatGPT 登录凭证未被接受，请在 设置 → 模型 中重新登录 ChatGPT。".to_string());
+    }
+    if lower.contains("subscription_sharing_usage_unavailable") || lower.contains("subscription_sharing_user_unavailable") {
+        return Some("ChatGPT 暂时无法确认用量，请稍后重试。".to_string());
+    }
+    None
+}
+
+fn encode_responses_input(messages: &[ChatMessage], tool_namespace: Option<&str>) -> Vec<Value> {
     let mut items = Vec::new();
     for msg in messages {
         if msg.role == "assistant" {
@@ -1083,12 +1151,16 @@ fn encode_responses_input(messages: &[ChatMessage]) -> Vec<Value> {
                                 "content": std::mem::take(&mut content),
                             }));
                         }
-                        items.push(json!({
+                        let mut call = json!({
                             "type": "function_call",
                             "call_id": tu.id,
                             "name": tu.name,
                             "arguments": normalize_tool_json(&tu.input_json),
-                        }));
+                        });
+                        if let Some(ns) = tool_namespace {
+                            call["namespace"] = json!(ns);
+                        }
+                        items.push(call);
                     }
                     _ => {}
                 }
@@ -1584,5 +1656,72 @@ mod tests {
     fn secret_key_redacts_debug() {
         let s = SecretApiKey::new("sk-top-secret");
         assert_eq!(format!("{s:?}"), "SecretApiKey(***)");
+    }
+
+    #[test]
+    fn chatgpt_resolves_default_responses_url() {
+        let ep = ModelEndpoint {
+            kind: ProviderKind::Chatgpt as i32,
+            base_url: String::new(),
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve_endpoint_url(&ep).unwrap(),
+            "https://api.openai.com/v1/responses"
+        );
+    }
+
+    #[test]
+    fn chatgpt_responses_body_omits_restricted_fields_and_namespaces_tools() {
+        let ep = ModelEndpoint {
+            kind: ProviderKind::Chatgpt as i32,
+            base_url: "https://api.openai.com/v1".to_string(),
+            model: "gpt-5".to_string(),
+            max_tokens: 4096,
+            temperature: Some(0.5),
+            stream: false,
+            reasoning_effort: ReasoningEffort::Medium as i32,
+            ..Default::default()
+        };
+        let req = LlmRequest {
+            system: "Be concise".to_string(),
+            messages: vec![ChatMessage {
+                role: "assistant".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolUse(ToolUse {
+                        id: "call_1".to_string(),
+                        name: "read_file".to_string(),
+                        input_json: r#"{"path":"README.md"}"#.to_string(),
+                    })),
+                }],
+                ..Default::default()
+            }],
+            tools: vec![ToolDefinition {
+                name: "read_file".to_string(),
+                description: "Read a file".to_string(),
+                input_schema: json!({"type": "object"}),
+            }],
+        };
+        let body = build_openai_responses_body(&ep, &req);
+        assert_eq!(body["stream"], json!(true));
+        assert!(body.get("max_output_tokens").is_none());
+        assert!(body.get("temperature").is_none());
+        assert_eq!(body["reasoning"], json!({"effort": "medium"}));
+        assert_eq!(body["tools"][0]["type"], json!("namespace"));
+        assert_eq!(body["tools"][0]["name"], json!("harness"));
+        assert_eq!(body["tools"][0]["tools"][0]["name"], json!("read_file"));
+        assert_eq!(body["input"][0]["type"], json!("function_call"));
+        assert_eq!(body["input"][0]["namespace"], json!("harness"));
+    }
+
+    #[test]
+    fn chatgpt_plan_error_hints_match_studio() {
+        assert!(chatgpt_plan_error_hint("subscription_sharing_usage_limit_exceeded")
+            .unwrap()
+            .contains("套餐额度已用完"));
+        assert!(chatgpt_plan_error_hint("chatpass_v2_invalid")
+            .unwrap()
+            .contains("重新登录 ChatGPT"));
+        assert!(chatgpt_plan_error_hint("ordinary error").is_none());
     }
 }

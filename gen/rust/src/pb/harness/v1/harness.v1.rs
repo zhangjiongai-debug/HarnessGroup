@@ -509,6 +509,7 @@ pub enum ProviderKind {
     OpenaiCompatible = 1,
     OpenaiResponses = 2,
     Anthropic = 3,
+    Chatgpt = 4,
 }
 impl ProviderKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -521,6 +522,7 @@ impl ProviderKind {
             Self::OpenaiCompatible => "PROVIDER_KIND_OPENAI_COMPATIBLE",
             Self::OpenaiResponses => "PROVIDER_KIND_OPENAI_RESPONSES",
             Self::Anthropic => "PROVIDER_KIND_ANTHROPIC",
+            Self::Chatgpt => "PROVIDER_KIND_CHATGPT",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -530,6 +532,7 @@ impl ProviderKind {
             "PROVIDER_KIND_OPENAI_COMPATIBLE" => Some(Self::OpenaiCompatible),
             "PROVIDER_KIND_OPENAI_RESPONSES" => Some(Self::OpenaiResponses),
             "PROVIDER_KIND_ANTHROPIC" => Some(Self::Anthropic),
+            "PROVIDER_KIND_CHATGPT" => Some(Self::Chatgpt),
             _ => None,
         }
     }
@@ -1395,6 +1398,17 @@ pub struct ModelProfile {
     pub reasoning_effort: i32,
     #[prost(bool, tag="14")]
     pub is_default: bool,
+    /// Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+    #[prost(bool, tag="15")]
+    pub oauth_connected: bool,
+    #[prost(string, tag="16")]
+    pub oauth_email: ::prost::alloc::string::String,
+    #[prost(bool, tag="17")]
+    pub oauth_plan_usage_enabled: bool,
+    #[prost(int64, tag="18")]
+    pub oauth_expires_at_unix_ms: i64,
+    #[prost(bool, tag="19")]
+    pub oauth_reauth_required: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpsertModelProfileRequest {
@@ -1463,6 +1477,52 @@ pub struct DeleteModelProfileRequest {
 pub struct DeleteModelProfileResponse {
     #[prost(bool, tag="1")]
     pub ok: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartChatGptOAuthRequest {
+    #[prost(string, tag="1")]
+    pub profile_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub redirect_uri: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub force_consent: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartChatGptOAuthResponse {
+    #[prost(string, tag="1")]
+    pub authorize_url: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub state: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompleteChatGptOAuthRequest {
+    #[prost(string, tag="1")]
+    pub profile_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub state: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub code: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub client_id: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub scope: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompleteChatGptOAuthResponse {
+    #[prost(message, optional, tag="1")]
+    pub profile: ::core::option::Option<ModelProfile>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SignOutChatGptOAuthRequest {
+    #[prost(string, tag="1")]
+    pub profile_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SignOutChatGptOAuthResponse {
+    #[prost(message, optional, tag="1")]
+    pub profile: ::core::option::Option<ModelProfile>,
+    #[prost(bool, tag="2")]
+    pub remote_revoked: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListMemoriesRequest {

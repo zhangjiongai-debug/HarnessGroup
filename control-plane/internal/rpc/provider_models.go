@@ -24,6 +24,9 @@ func (s *CatalogService) ListProviderModels(ctx context.Context, req *connect.Re
 	var profile *v1.ModelProfile
 	var key string
 	if preview := req.Msg.GetPreview(); preview != nil {
+		if preview.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("还没有登录 ChatGPT。请先保存配置并点「使用 ChatGPT 登录」，再获取模型列表。"))
+		}
 		profile = &v1.ModelProfile{BaseUrl: preview.BaseUrl, Kind: preview.Kind}
 		key = strings.TrimSpace(preview.ApiKey)
 	} else {
@@ -39,9 +42,19 @@ func (s *CatalogService) ListProviderModels(ctx context.Context, req *connect.Re
 			return nil, connect.NewError(connect.CodeInternal, errors.New("读取模型配置失败"))
 		}
 		profile = stored.Profile
-		key, err = s.vault.Decrypt(stored.EncryptedApiKey)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, errors.New("控制层无法读取已保存的密钥"))
+		if profile.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+			if strings.TrimSpace(profile.BaseUrl) == "" {
+				profile.BaseUrl = chatGPTAPIBase
+			}
+			key, err = s.oauth.AccessToken(ctx, id, false)
+			if err != nil {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+			}
+		} else {
+			key, err = s.vault.Decrypt(stored.EncryptedApiKey)
+			if err != nil {
+				return nil, connect.NewError(connect.CodeInternal, errors.New("控制层无法读取已保存的密钥"))
+			}
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -215,7 +228,11 @@ func fetchModelsPage(client *http.Client, req *http.Request) ([]*v1.ProviderMode
 		id, _ := entry.(string)
 		label := ""
 		if obj, ok := entry.(map[string]any); ok {
-			id = field(obj, "id", "model", "name")
+			// ChatGPT-plan GET /v1/models returns { models: [{ slug, display_name, visibility }] }.
+			if vis, ok := obj["visibility"].(string); ok && vis != "" && vis != "list" {
+				continue
+			}
+			id = field(obj, "slug", "id", "model", "name")
 			label = field(obj, "display_name", "displayName", "name")
 		}
 		if id = strings.TrimSpace(id); id != "" {

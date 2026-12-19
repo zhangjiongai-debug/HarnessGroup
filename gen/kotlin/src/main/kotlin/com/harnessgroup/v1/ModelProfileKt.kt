@@ -335,6 +335,99 @@ public object ModelProfileKt {
     public fun clearIsDefault() {
       _builder.clearIsDefault()
     }
+
+    /**
+     * ```
+     * Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+     * ```
+     *
+     * `bool oauth_connected = 15 [json_name = "oauthConnected"];`
+     */
+    public var oauthConnected: kotlin.Boolean
+      @kotlin.jvm.JvmName("getOauthConnected")
+        get() = _builder.oauthConnected
+      @kotlin.jvm.JvmName("setOauthConnected")
+        set(value) {
+        _builder.oauthConnected = value
+      }
+    /**
+     * ```
+     * Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+     * ```
+     *
+     * `bool oauth_connected = 15 [json_name = "oauthConnected"];`
+     */
+    public fun clearOauthConnected() {
+      _builder.clearOauthConnected()
+    }
+
+    /**
+     * `string oauth_email = 16 [json_name = "oauthEmail"];`
+     */
+    public var oauthEmail: kotlin.String
+      @kotlin.jvm.JvmName("getOauthEmail")
+        get() = _builder.oauthEmail
+      @kotlin.jvm.JvmName("setOauthEmail")
+        set(value) {
+        _builder.oauthEmail = value
+      }
+    /**
+     * `string oauth_email = 16 [json_name = "oauthEmail"];`
+     */
+    public fun clearOauthEmail() {
+      _builder.clearOauthEmail()
+    }
+
+    /**
+     * `bool oauth_plan_usage_enabled = 17 [json_name = "oauthPlanUsageEnabled"];`
+     */
+    public var oauthPlanUsageEnabled: kotlin.Boolean
+      @kotlin.jvm.JvmName("getOauthPlanUsageEnabled")
+        get() = _builder.oauthPlanUsageEnabled
+      @kotlin.jvm.JvmName("setOauthPlanUsageEnabled")
+        set(value) {
+        _builder.oauthPlanUsageEnabled = value
+      }
+    /**
+     * `bool oauth_plan_usage_enabled = 17 [json_name = "oauthPlanUsageEnabled"];`
+     */
+    public fun clearOauthPlanUsageEnabled() {
+      _builder.clearOauthPlanUsageEnabled()
+    }
+
+    /**
+     * `int64 oauth_expires_at_unix_ms = 18 [json_name = "oauthExpiresAtUnixMs"];`
+     */
+    public var oauthExpiresAtUnixMs: kotlin.Long
+      @kotlin.jvm.JvmName("getOauthExpiresAtUnixMs")
+        get() = _builder.oauthExpiresAtUnixMs
+      @kotlin.jvm.JvmName("setOauthExpiresAtUnixMs")
+        set(value) {
+        _builder.oauthExpiresAtUnixMs = value
+      }
+    /**
+     * `int64 oauth_expires_at_unix_ms = 18 [json_name = "oauthExpiresAtUnixMs"];`
+     */
+    public fun clearOauthExpiresAtUnixMs() {
+      _builder.clearOauthExpiresAtUnixMs()
+    }
+
+    /**
+     * `bool oauth_reauth_required = 19 [json_name = "oauthReauthRequired"];`
+     */
+    public var oauthReauthRequired: kotlin.Boolean
+      @kotlin.jvm.JvmName("getOauthReauthRequired")
+        get() = _builder.oauthReauthRequired
+      @kotlin.jvm.JvmName("setOauthReauthRequired")
+        set(value) {
+        _builder.oauthReauthRequired = value
+      }
+    /**
+     * `bool oauth_reauth_required = 19 [json_name = "oauthReauthRequired"];`
+     */
+    public fun clearOauthReauthRequired() {
+      _builder.clearOauthReauthRequired()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -1002,6 +1002,258 @@ impl<'de> serde::Deserialize<'de> for CheckWorkerUpdatesResponse {
         deserializer.deserialize_struct("harness.v1.CheckWorkerUpdatesResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for CompleteChatGptOAuthRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.profile_id.is_empty() {
+            len += 1;
+        }
+        if !self.state.is_empty() {
+            len += 1;
+        }
+        if !self.code.is_empty() {
+            len += 1;
+        }
+        if !self.client_id.is_empty() {
+            len += 1;
+        }
+        if !self.scope.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CompleteChatGptOAuthRequest", len)?;
+        if !self.profile_id.is_empty() {
+            struct_ser.serialize_field("profileId", &self.profile_id)?;
+        }
+        if !self.state.is_empty() {
+            struct_ser.serialize_field("state", &self.state)?;
+        }
+        if !self.code.is_empty() {
+            struct_ser.serialize_field("code", &self.code)?;
+        }
+        if !self.client_id.is_empty() {
+            struct_ser.serialize_field("clientId", &self.client_id)?;
+        }
+        if !self.scope.is_empty() {
+            struct_ser.serialize_field("scope", &self.scope)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CompleteChatGptOAuthRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "profile_id",
+            "profileId",
+            "state",
+            "code",
+            "client_id",
+            "clientId",
+            "scope",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            ProfileId,
+            State,
+            Code,
+            ClientId,
+            Scope,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "profileId" | "profile_id" => Ok(GeneratedField::ProfileId),
+                            "state" => Ok(GeneratedField::State),
+                            "code" => Ok(GeneratedField::Code),
+                            "clientId" | "client_id" => Ok(GeneratedField::ClientId),
+                            "scope" => Ok(GeneratedField::Scope),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CompleteChatGptOAuthRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CompleteChatGptOAuthRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CompleteChatGptOAuthRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut profile_id__ = None;
+                let mut state__ = None;
+                let mut code__ = None;
+                let mut client_id__ = None;
+                let mut scope__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::ProfileId => {
+                            if profile_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("profileId"));
+                            }
+                            profile_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Code => {
+                            if code__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("code"));
+                            }
+                            code__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ClientId => {
+                            if client_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("clientId"));
+                            }
+                            client_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Scope => {
+                            if scope__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("scope"));
+                            }
+                            scope__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(CompleteChatGptOAuthRequest {
+                    profile_id: profile_id__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                    code: code__.unwrap_or_default(),
+                    client_id: client_id__.unwrap_or_default(),
+                    scope: scope__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CompleteChatGptOAuthRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for CompleteChatGptOAuthResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.profile.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CompleteChatGptOAuthResponse", len)?;
+        if let Some(v) = self.profile.as_ref() {
+            struct_ser.serialize_field("profile", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CompleteChatGptOAuthResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "profile",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Profile,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "profile" => Ok(GeneratedField::Profile),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CompleteChatGptOAuthResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CompleteChatGptOAuthResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CompleteChatGptOAuthResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut profile__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Profile => {
+                            if profile__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("profile"));
+                            }
+                            profile__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(CompleteChatGptOAuthResponse {
+                    profile: profile__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CompleteChatGptOAuthResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for ComputeTarget {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -9834,6 +10086,21 @@ impl serde::Serialize for ModelProfile {
         if self.is_default {
             len += 1;
         }
+        if self.oauth_connected {
+            len += 1;
+        }
+        if !self.oauth_email.is_empty() {
+            len += 1;
+        }
+        if self.oauth_plan_usage_enabled {
+            len += 1;
+        }
+        if self.oauth_expires_at_unix_ms != 0 {
+            len += 1;
+        }
+        if self.oauth_reauth_required {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ModelProfile", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -9881,6 +10148,23 @@ impl serde::Serialize for ModelProfile {
         if self.is_default {
             struct_ser.serialize_field("isDefault", &self.is_default)?;
         }
+        if self.oauth_connected {
+            struct_ser.serialize_field("oauthConnected", &self.oauth_connected)?;
+        }
+        if !self.oauth_email.is_empty() {
+            struct_ser.serialize_field("oauthEmail", &self.oauth_email)?;
+        }
+        if self.oauth_plan_usage_enabled {
+            struct_ser.serialize_field("oauthPlanUsageEnabled", &self.oauth_plan_usage_enabled)?;
+        }
+        if self.oauth_expires_at_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("oauthExpiresAtUnixMs", ToString::to_string(&self.oauth_expires_at_unix_ms).as_str())?;
+        }
+        if self.oauth_reauth_required {
+            struct_ser.serialize_field("oauthReauthRequired", &self.oauth_reauth_required)?;
+        }
         struct_ser.end()
     }
 }
@@ -9913,6 +10197,16 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
             "reasoningEffort",
             "is_default",
             "isDefault",
+            "oauth_connected",
+            "oauthConnected",
+            "oauth_email",
+            "oauthEmail",
+            "oauth_plan_usage_enabled",
+            "oauthPlanUsageEnabled",
+            "oauth_expires_at_unix_ms",
+            "oauthExpiresAtUnixMs",
+            "oauth_reauth_required",
+            "oauthReauthRequired",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -9931,6 +10225,11 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
             ExtraHeaders,
             ReasoningEffort,
             IsDefault,
+            OauthConnected,
+            OauthEmail,
+            OauthPlanUsageEnabled,
+            OauthExpiresAtUnixMs,
+            OauthReauthRequired,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -9966,6 +10265,11 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                             "extraHeaders" | "extra_headers" => Ok(GeneratedField::ExtraHeaders),
                             "reasoningEffort" | "reasoning_effort" => Ok(GeneratedField::ReasoningEffort),
                             "isDefault" | "is_default" => Ok(GeneratedField::IsDefault),
+                            "oauthConnected" | "oauth_connected" => Ok(GeneratedField::OauthConnected),
+                            "oauthEmail" | "oauth_email" => Ok(GeneratedField::OauthEmail),
+                            "oauthPlanUsageEnabled" | "oauth_plan_usage_enabled" => Ok(GeneratedField::OauthPlanUsageEnabled),
+                            "oauthExpiresAtUnixMs" | "oauth_expires_at_unix_ms" => Ok(GeneratedField::OauthExpiresAtUnixMs),
+                            "oauthReauthRequired" | "oauth_reauth_required" => Ok(GeneratedField::OauthReauthRequired),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -9999,6 +10303,11 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                 let mut extra_headers__ = None;
                 let mut reasoning_effort__ = None;
                 let mut is_default__ = None;
+                let mut oauth_connected__ = None;
+                let mut oauth_email__ = None;
+                let mut oauth_plan_usage_enabled__ = None;
+                let mut oauth_expires_at_unix_ms__ = None;
+                let mut oauth_reauth_required__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -10091,6 +10400,38 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                             }
                             is_default__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::OauthConnected => {
+                            if oauth_connected__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("oauthConnected"));
+                            }
+                            oauth_connected__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::OauthEmail => {
+                            if oauth_email__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("oauthEmail"));
+                            }
+                            oauth_email__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::OauthPlanUsageEnabled => {
+                            if oauth_plan_usage_enabled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("oauthPlanUsageEnabled"));
+                            }
+                            oauth_plan_usage_enabled__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::OauthExpiresAtUnixMs => {
+                            if oauth_expires_at_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("oauthExpiresAtUnixMs"));
+                            }
+                            oauth_expires_at_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::OauthReauthRequired => {
+                            if oauth_reauth_required__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("oauthReauthRequired"));
+                            }
+                            oauth_reauth_required__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(ModelProfile {
@@ -10108,6 +10449,11 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                     extra_headers: extra_headers__.unwrap_or_default(),
                     reasoning_effort: reasoning_effort__.unwrap_or_default(),
                     is_default: is_default__.unwrap_or_default(),
+                    oauth_connected: oauth_connected__.unwrap_or_default(),
+                    oauth_email: oauth_email__.unwrap_or_default(),
+                    oauth_plan_usage_enabled: oauth_plan_usage_enabled__.unwrap_or_default(),
+                    oauth_expires_at_unix_ms: oauth_expires_at_unix_ms__.unwrap_or_default(),
+                    oauth_reauth_required: oauth_reauth_required__.unwrap_or_default(),
                 })
             }
         }
@@ -10641,6 +10987,7 @@ impl serde::Serialize for ProviderKind {
             Self::OpenaiCompatible => "PROVIDER_KIND_OPENAI_COMPATIBLE",
             Self::OpenaiResponses => "PROVIDER_KIND_OPENAI_RESPONSES",
             Self::Anthropic => "PROVIDER_KIND_ANTHROPIC",
+            Self::Chatgpt => "PROVIDER_KIND_CHATGPT",
         };
         serializer.serialize_str(variant)
     }
@@ -10656,6 +11003,7 @@ impl<'de> serde::Deserialize<'de> for ProviderKind {
             "PROVIDER_KIND_OPENAI_COMPATIBLE",
             "PROVIDER_KIND_OPENAI_RESPONSES",
             "PROVIDER_KIND_ANTHROPIC",
+            "PROVIDER_KIND_CHATGPT",
         ];
 
         struct GeneratedVisitor;
@@ -10700,6 +11048,7 @@ impl<'de> serde::Deserialize<'de> for ProviderKind {
                     "PROVIDER_KIND_OPENAI_COMPATIBLE" => Ok(ProviderKind::OpenaiCompatible),
                     "PROVIDER_KIND_OPENAI_RESPONSES" => Ok(ProviderKind::OpenaiResponses),
                     "PROVIDER_KIND_ANTHROPIC" => Ok(ProviderKind::Anthropic),
+                    "PROVIDER_KIND_CHATGPT" => Ok(ProviderKind::Chatgpt),
                     _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
                 }
             }
@@ -13040,6 +13389,207 @@ impl<'de> serde::Deserialize<'de> for ShellHookSpec {
         deserializer.deserialize_struct("harness.v1.ShellHookSpec", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for SignOutChatGptOAuthRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.profile_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SignOutChatGptOAuthRequest", len)?;
+        if !self.profile_id.is_empty() {
+            struct_ser.serialize_field("profileId", &self.profile_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SignOutChatGptOAuthRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "profile_id",
+            "profileId",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            ProfileId,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "profileId" | "profile_id" => Ok(GeneratedField::ProfileId),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SignOutChatGptOAuthRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SignOutChatGptOAuthRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SignOutChatGptOAuthRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut profile_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::ProfileId => {
+                            if profile_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("profileId"));
+                            }
+                            profile_id__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(SignOutChatGptOAuthRequest {
+                    profile_id: profile_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SignOutChatGptOAuthRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SignOutChatGptOAuthResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.profile.is_some() {
+            len += 1;
+        }
+        if self.remote_revoked {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SignOutChatGptOAuthResponse", len)?;
+        if let Some(v) = self.profile.as_ref() {
+            struct_ser.serialize_field("profile", v)?;
+        }
+        if self.remote_revoked {
+            struct_ser.serialize_field("remoteRevoked", &self.remote_revoked)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SignOutChatGptOAuthResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "profile",
+            "remote_revoked",
+            "remoteRevoked",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Profile,
+            RemoteRevoked,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "profile" => Ok(GeneratedField::Profile),
+                            "remoteRevoked" | "remote_revoked" => Ok(GeneratedField::RemoteRevoked),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SignOutChatGptOAuthResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SignOutChatGptOAuthResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SignOutChatGptOAuthResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut profile__ = None;
+                let mut remote_revoked__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Profile => {
+                            if profile__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("profile"));
+                            }
+                            profile__ = map_.next_value()?;
+                        }
+                        GeneratedField::RemoteRevoked => {
+                            if remote_revoked__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("remoteRevoked"));
+                            }
+                            remote_revoked__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(SignOutChatGptOAuthResponse {
+                    profile: profile__,
+                    remote_revoked: remote_revoked__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SignOutChatGptOAuthResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for SkillBundle {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -13640,6 +14190,243 @@ impl<'de> serde::Deserialize<'de> for SshHostConfig {
             }
         }
         deserializer.deserialize_struct("harness.v1.SshHostConfig", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for StartChatGptOAuthRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.profile_id.is_empty() {
+            len += 1;
+        }
+        if !self.redirect_uri.is_empty() {
+            len += 1;
+        }
+        if self.force_consent {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.StartChatGptOAuthRequest", len)?;
+        if !self.profile_id.is_empty() {
+            struct_ser.serialize_field("profileId", &self.profile_id)?;
+        }
+        if !self.redirect_uri.is_empty() {
+            struct_ser.serialize_field("redirectUri", &self.redirect_uri)?;
+        }
+        if self.force_consent {
+            struct_ser.serialize_field("forceConsent", &self.force_consent)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for StartChatGptOAuthRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "profile_id",
+            "profileId",
+            "redirect_uri",
+            "redirectUri",
+            "force_consent",
+            "forceConsent",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            ProfileId,
+            RedirectUri,
+            ForceConsent,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "profileId" | "profile_id" => Ok(GeneratedField::ProfileId),
+                            "redirectUri" | "redirect_uri" => Ok(GeneratedField::RedirectUri),
+                            "forceConsent" | "force_consent" => Ok(GeneratedField::ForceConsent),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = StartChatGptOAuthRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.StartChatGptOAuthRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<StartChatGptOAuthRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut profile_id__ = None;
+                let mut redirect_uri__ = None;
+                let mut force_consent__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::ProfileId => {
+                            if profile_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("profileId"));
+                            }
+                            profile_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RedirectUri => {
+                            if redirect_uri__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("redirectUri"));
+                            }
+                            redirect_uri__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ForceConsent => {
+                            if force_consent__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("forceConsent"));
+                            }
+                            force_consent__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(StartChatGptOAuthRequest {
+                    profile_id: profile_id__.unwrap_or_default(),
+                    redirect_uri: redirect_uri__.unwrap_or_default(),
+                    force_consent: force_consent__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.StartChatGptOAuthRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for StartChatGptOAuthResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.authorize_url.is_empty() {
+            len += 1;
+        }
+        if !self.state.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.StartChatGptOAuthResponse", len)?;
+        if !self.authorize_url.is_empty() {
+            struct_ser.serialize_field("authorizeUrl", &self.authorize_url)?;
+        }
+        if !self.state.is_empty() {
+            struct_ser.serialize_field("state", &self.state)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for StartChatGptOAuthResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "authorize_url",
+            "authorizeUrl",
+            "state",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            AuthorizeUrl,
+            State,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "authorizeUrl" | "authorize_url" => Ok(GeneratedField::AuthorizeUrl),
+                            "state" => Ok(GeneratedField::State),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = StartChatGptOAuthResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.StartChatGptOAuthResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<StartChatGptOAuthResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut authorize_url__ = None;
+                let mut state__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::AuthorizeUrl => {
+                            if authorize_url__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("authorizeUrl"));
+                            }
+                            authorize_url__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(StartChatGptOAuthResponse {
+                    authorize_url: authorize_url__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.StartChatGptOAuthResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for StdioMcp {

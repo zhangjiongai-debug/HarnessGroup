@@ -196,6 +196,7 @@ const (
 	ProviderKind_PROVIDER_KIND_OPENAI_COMPATIBLE ProviderKind = 1
 	ProviderKind_PROVIDER_KIND_OPENAI_RESPONSES  ProviderKind = 2
 	ProviderKind_PROVIDER_KIND_ANTHROPIC         ProviderKind = 3
+	ProviderKind_PROVIDER_KIND_CHATGPT           ProviderKind = 4
 )
 
 // Enum value maps for ProviderKind.
@@ -205,12 +206,14 @@ var (
 		1: "PROVIDER_KIND_OPENAI_COMPATIBLE",
 		2: "PROVIDER_KIND_OPENAI_RESPONSES",
 		3: "PROVIDER_KIND_ANTHROPIC",
+		4: "PROVIDER_KIND_CHATGPT",
 	}
 	ProviderKind_value = map[string]int32{
 		"PROVIDER_KIND_UNSPECIFIED":       0,
 		"PROVIDER_KIND_OPENAI_COMPATIBLE": 1,
 		"PROVIDER_KIND_OPENAI_RESPONSES":  2,
 		"PROVIDER_KIND_ANTHROPIC":         3,
+		"PROVIDER_KIND_CHATGPT":           4,
 	}
 )
 
@@ -2872,12 +2875,13 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x10MemoryMutationOp\x12\"\n" +
 	"\x1eMEMORY_MUTATION_OP_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19MEMORY_MUTATION_OP_UPSERT\x10\x01\x12\x1d\n" +
-	"\x19MEMORY_MUTATION_OP_DELETE\x10\x02*\x93\x01\n" +
+	"\x19MEMORY_MUTATION_OP_DELETE\x10\x02*\xae\x01\n" +
 	"\fProviderKind\x12\x1d\n" +
 	"\x19PROVIDER_KIND_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fPROVIDER_KIND_OPENAI_COMPATIBLE\x10\x01\x12\"\n" +
 	"\x1ePROVIDER_KIND_OPENAI_RESPONSES\x10\x02\x12\x1b\n" +
-	"\x17PROVIDER_KIND_ANTHROPIC\x10\x03*\xa3\x01\n" +
+	"\x17PROVIDER_KIND_ANTHROPIC\x10\x03\x12\x19\n" +
+	"\x15PROVIDER_KIND_CHATGPT\x10\x04*\xa3\x01\n" +
 	"\x0fReasoningEffort\x12 \n" +
 	"\x1cREASONING_EFFORT_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18REASONING_EFFORT_MINIMAL\x10\x01\x12\x18\n" +

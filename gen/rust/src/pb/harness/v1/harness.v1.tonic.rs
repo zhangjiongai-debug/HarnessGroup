@@ -1116,6 +1116,84 @@ pub mod catalog_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn start_chat_gpt_o_auth(
+            &mut self,
+            request: impl tonic::IntoRequest<super::StartChatGptOAuthRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::StartChatGptOAuthResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/StartChatGptOAuth",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "StartChatGptOAuth"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn complete_chat_gpt_o_auth(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CompleteChatGptOAuthRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CompleteChatGptOAuthResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/CompleteChatGptOAuth",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "CompleteChatGptOAuth"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn sign_out_chat_gpt_o_auth(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SignOutChatGptOAuthRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SignOutChatGptOAuthResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/SignOutChatGptOAuth",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "SignOutChatGptOAuth"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn list_memories(
             &mut self,
             request: impl tonic::IntoRequest<super::ListMemoriesRequest>,
@@ -1436,6 +1514,27 @@ pub mod catalog_service_server {
             request: tonic::Request<super::DeleteModelProfileRequest>,
         ) -> std::result::Result<
             tonic::Response<super::DeleteModelProfileResponse>,
+            tonic::Status,
+        >;
+        async fn start_chat_gpt_o_auth(
+            &self,
+            request: tonic::Request<super::StartChatGptOAuthRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::StartChatGptOAuthResponse>,
+            tonic::Status,
+        >;
+        async fn complete_chat_gpt_o_auth(
+            &self,
+            request: tonic::Request<super::CompleteChatGptOAuthRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CompleteChatGptOAuthResponse>,
+            tonic::Status,
+        >;
+        async fn sign_out_chat_gpt_o_auth(
+            &self,
+            request: tonic::Request<super::SignOutChatGptOAuthRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SignOutChatGptOAuthResponse>,
             tonic::Status,
         >;
         async fn list_memories(
@@ -2153,6 +2252,153 @@ pub mod catalog_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = DeleteModelProfileSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/StartChatGptOAuth" => {
+                    #[allow(non_camel_case_types)]
+                    struct StartChatGptOAuthSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::StartChatGptOAuthRequest>
+                    for StartChatGptOAuthSvc<T> {
+                        type Response = super::StartChatGptOAuthResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::StartChatGptOAuthRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::start_chat_gpt_o_auth(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = StartChatGptOAuthSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/CompleteChatGptOAuth" => {
+                    #[allow(non_camel_case_types)]
+                    struct CompleteChatGptOAuthSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::CompleteChatGptOAuthRequest>
+                    for CompleteChatGptOAuthSvc<T> {
+                        type Response = super::CompleteChatGptOAuthResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CompleteChatGptOAuthRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::complete_chat_gpt_o_auth(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CompleteChatGptOAuthSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/SignOutChatGptOAuth" => {
+                    #[allow(non_camel_case_types)]
+                    struct SignOutChatGptOAuthSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::SignOutChatGptOAuthRequest>
+                    for SignOutChatGptOAuthSvc<T> {
+                        type Response = super::SignOutChatGptOAuthResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::SignOutChatGptOAuthRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::sign_out_chat_gpt_o_auth(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SignOutChatGptOAuthSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

@@ -173,6 +173,7 @@ public nonisolated enum HV1ProviderKind: SwiftProtobuf.Enum, Swift.CaseIterable 
   case openaiCompatible // = 1
   case openaiResponses // = 2
   case anthropic // = 3
+  case chatgpt // = 4
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -185,6 +186,7 @@ public nonisolated enum HV1ProviderKind: SwiftProtobuf.Enum, Swift.CaseIterable 
     case 1: self = .openaiCompatible
     case 2: self = .openaiResponses
     case 3: self = .anthropic
+    case 4: self = .chatgpt
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -195,6 +197,7 @@ public nonisolated enum HV1ProviderKind: SwiftProtobuf.Enum, Swift.CaseIterable 
     case .openaiCompatible: return 1
     case .openaiResponses: return 2
     case .anthropic: return 3
+    case .chatgpt: return 4
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -205,6 +208,7 @@ public nonisolated enum HV1ProviderKind: SwiftProtobuf.Enum, Swift.CaseIterable 
     .openaiCompatible,
     .openaiResponses,
     .anthropic,
+    .chatgpt,
   ]
 
 }
@@ -1105,7 +1109,7 @@ nonisolated extension HV1MemoryMutationOp: SwiftProtobuf._ProtoNameProviding {
 }
 
 nonisolated extension HV1ProviderKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PROVIDER_KIND_UNSPECIFIED\0\u{1}PROVIDER_KIND_OPENAI_COMPATIBLE\0\u{1}PROVIDER_KIND_OPENAI_RESPONSES\0\u{1}PROVIDER_KIND_ANTHROPIC\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PROVIDER_KIND_UNSPECIFIED\0\u{1}PROVIDER_KIND_OPENAI_COMPATIBLE\0\u{1}PROVIDER_KIND_OPENAI_RESPONSES\0\u{1}PROVIDER_KIND_ANTHROPIC\0\u{1}PROVIDER_KIND_CHATGPT\0")
 }
 
 nonisolated extension HV1ReasoningEffort: SwiftProtobuf._ProtoNameProviding {

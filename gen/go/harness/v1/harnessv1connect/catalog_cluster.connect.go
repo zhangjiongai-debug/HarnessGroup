@@ -74,6 +74,15 @@ const (
 	// CatalogServiceDeleteModelProfileProcedure is the fully-qualified name of the CatalogService's
 	// DeleteModelProfile RPC.
 	CatalogServiceDeleteModelProfileProcedure = "/harness.v1.CatalogService/DeleteModelProfile"
+	// CatalogServiceStartChatGptOAuthProcedure is the fully-qualified name of the CatalogService's
+	// StartChatGptOAuth RPC.
+	CatalogServiceStartChatGptOAuthProcedure = "/harness.v1.CatalogService/StartChatGptOAuth"
+	// CatalogServiceCompleteChatGptOAuthProcedure is the fully-qualified name of the CatalogService's
+	// CompleteChatGptOAuth RPC.
+	CatalogServiceCompleteChatGptOAuthProcedure = "/harness.v1.CatalogService/CompleteChatGptOAuth"
+	// CatalogServiceSignOutChatGptOAuthProcedure is the fully-qualified name of the CatalogService's
+	// SignOutChatGptOAuth RPC.
+	CatalogServiceSignOutChatGptOAuthProcedure = "/harness.v1.CatalogService/SignOutChatGptOAuth"
 	// CatalogServiceListMemoriesProcedure is the fully-qualified name of the CatalogService's
 	// ListMemories RPC.
 	CatalogServiceListMemoriesProcedure = "/harness.v1.CatalogService/ListMemories"
@@ -163,6 +172,9 @@ type CatalogServiceClient interface {
 	ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error)
 	ListProviderModels(context.Context, *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error)
 	DeleteModelProfile(context.Context, *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error)
+	StartChatGptOAuth(context.Context, *connect.Request[v1.StartChatGptOAuthRequest]) (*connect.Response[v1.StartChatGptOAuthResponse], error)
+	CompleteChatGptOAuth(context.Context, *connect.Request[v1.CompleteChatGptOAuthRequest]) (*connect.Response[v1.CompleteChatGptOAuthResponse], error)
+	SignOutChatGptOAuth(context.Context, *connect.Request[v1.SignOutChatGptOAuthRequest]) (*connect.Response[v1.SignOutChatGptOAuthResponse], error)
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	UpsertMemory(context.Context, *connect.Request[v1.UpsertMemoryRequest]) (*connect.Response[v1.UpsertMemoryResponse], error)
 	DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error)
@@ -263,6 +275,24 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("DeleteModelProfile")),
 			connect.WithClientOptions(opts...),
 		),
+		startChatGptOAuth: connect.NewClient[v1.StartChatGptOAuthRequest, v1.StartChatGptOAuthResponse](
+			httpClient,
+			baseURL+CatalogServiceStartChatGptOAuthProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("StartChatGptOAuth")),
+			connect.WithClientOptions(opts...),
+		),
+		completeChatGptOAuth: connect.NewClient[v1.CompleteChatGptOAuthRequest, v1.CompleteChatGptOAuthResponse](
+			httpClient,
+			baseURL+CatalogServiceCompleteChatGptOAuthProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("CompleteChatGptOAuth")),
+			connect.WithClientOptions(opts...),
+		),
+		signOutChatGptOAuth: connect.NewClient[v1.SignOutChatGptOAuthRequest, v1.SignOutChatGptOAuthResponse](
+			httpClient,
+			baseURL+CatalogServiceSignOutChatGptOAuthProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("SignOutChatGptOAuth")),
+			connect.WithClientOptions(opts...),
+		),
 		listMemories: connect.NewClient[v1.ListMemoriesRequest, v1.ListMemoriesResponse](
 			httpClient,
 			baseURL+CatalogServiceListMemoriesProcedure,
@@ -322,28 +352,31 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	getSystemInfo      *connect.Client[v1.GetSystemInfoRequest, v1.GetSystemInfoResponse]
-	upsertProject      *connect.Client[v1.UpsertProjectRequest, v1.UpsertProjectResponse]
-	listProjects       *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
-	deleteProject      *connect.Client[v1.DeleteProjectRequest, v1.DeleteProjectResponse]
-	createSession      *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
-	getSession         *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
-	listSessions       *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	updateSession      *connect.Client[v1.UpdateSessionRequest, v1.UpdateSessionResponse]
-	deleteSession      *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
-	upsertModelProfile *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
-	listModelProfiles  *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
-	listProviderModels *connect.Client[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse]
-	deleteModelProfile *connect.Client[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse]
-	listMemories       *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
-	upsertMemory       *connect.Client[v1.UpsertMemoryRequest, v1.UpsertMemoryResponse]
-	deleteMemory       *connect.Client[v1.DeleteMemoryRequest, v1.DeleteMemoryResponse]
-	listSkills         *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
-	upsertSkill        *connect.Client[v1.UpsertSkillRequest, v1.UpsertSkillResponse]
-	deleteSkill        *connect.Client[v1.DeleteSkillRequest, v1.DeleteSkillResponse]
-	listMcpServers     *connect.Client[v1.ListMcpServersRequest, v1.ListMcpServersResponse]
-	upsertMcpServer    *connect.Client[v1.UpsertMcpServerRequest, v1.UpsertMcpServerResponse]
-	deleteMcpServer    *connect.Client[v1.DeleteMcpServerRequest, v1.DeleteMcpServerResponse]
+	getSystemInfo        *connect.Client[v1.GetSystemInfoRequest, v1.GetSystemInfoResponse]
+	upsertProject        *connect.Client[v1.UpsertProjectRequest, v1.UpsertProjectResponse]
+	listProjects         *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
+	deleteProject        *connect.Client[v1.DeleteProjectRequest, v1.DeleteProjectResponse]
+	createSession        *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
+	getSession           *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
+	listSessions         *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	updateSession        *connect.Client[v1.UpdateSessionRequest, v1.UpdateSessionResponse]
+	deleteSession        *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
+	upsertModelProfile   *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
+	listModelProfiles    *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
+	listProviderModels   *connect.Client[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse]
+	deleteModelProfile   *connect.Client[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse]
+	startChatGptOAuth    *connect.Client[v1.StartChatGptOAuthRequest, v1.StartChatGptOAuthResponse]
+	completeChatGptOAuth *connect.Client[v1.CompleteChatGptOAuthRequest, v1.CompleteChatGptOAuthResponse]
+	signOutChatGptOAuth  *connect.Client[v1.SignOutChatGptOAuthRequest, v1.SignOutChatGptOAuthResponse]
+	listMemories         *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
+	upsertMemory         *connect.Client[v1.UpsertMemoryRequest, v1.UpsertMemoryResponse]
+	deleteMemory         *connect.Client[v1.DeleteMemoryRequest, v1.DeleteMemoryResponse]
+	listSkills           *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
+	upsertSkill          *connect.Client[v1.UpsertSkillRequest, v1.UpsertSkillResponse]
+	deleteSkill          *connect.Client[v1.DeleteSkillRequest, v1.DeleteSkillResponse]
+	listMcpServers       *connect.Client[v1.ListMcpServersRequest, v1.ListMcpServersResponse]
+	upsertMcpServer      *connect.Client[v1.UpsertMcpServerRequest, v1.UpsertMcpServerResponse]
+	deleteMcpServer      *connect.Client[v1.DeleteMcpServerRequest, v1.DeleteMcpServerResponse]
 }
 
 // GetSystemInfo calls harness.v1.CatalogService.GetSystemInfo.
@@ -411,6 +444,21 @@ func (c *catalogServiceClient) DeleteModelProfile(ctx context.Context, req *conn
 	return c.deleteModelProfile.CallUnary(ctx, req)
 }
 
+// StartChatGptOAuth calls harness.v1.CatalogService.StartChatGptOAuth.
+func (c *catalogServiceClient) StartChatGptOAuth(ctx context.Context, req *connect.Request[v1.StartChatGptOAuthRequest]) (*connect.Response[v1.StartChatGptOAuthResponse], error) {
+	return c.startChatGptOAuth.CallUnary(ctx, req)
+}
+
+// CompleteChatGptOAuth calls harness.v1.CatalogService.CompleteChatGptOAuth.
+func (c *catalogServiceClient) CompleteChatGptOAuth(ctx context.Context, req *connect.Request[v1.CompleteChatGptOAuthRequest]) (*connect.Response[v1.CompleteChatGptOAuthResponse], error) {
+	return c.completeChatGptOAuth.CallUnary(ctx, req)
+}
+
+// SignOutChatGptOAuth calls harness.v1.CatalogService.SignOutChatGptOAuth.
+func (c *catalogServiceClient) SignOutChatGptOAuth(ctx context.Context, req *connect.Request[v1.SignOutChatGptOAuthRequest]) (*connect.Response[v1.SignOutChatGptOAuthResponse], error) {
+	return c.signOutChatGptOAuth.CallUnary(ctx, req)
+}
+
 // ListMemories calls harness.v1.CatalogService.ListMemories.
 func (c *catalogServiceClient) ListMemories(ctx context.Context, req *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error) {
 	return c.listMemories.CallUnary(ctx, req)
@@ -471,6 +519,9 @@ type CatalogServiceHandler interface {
 	ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error)
 	ListProviderModels(context.Context, *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error)
 	DeleteModelProfile(context.Context, *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error)
+	StartChatGptOAuth(context.Context, *connect.Request[v1.StartChatGptOAuthRequest]) (*connect.Response[v1.StartChatGptOAuthResponse], error)
+	CompleteChatGptOAuth(context.Context, *connect.Request[v1.CompleteChatGptOAuthRequest]) (*connect.Response[v1.CompleteChatGptOAuthResponse], error)
+	SignOutChatGptOAuth(context.Context, *connect.Request[v1.SignOutChatGptOAuthRequest]) (*connect.Response[v1.SignOutChatGptOAuthResponse], error)
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	UpsertMemory(context.Context, *connect.Request[v1.UpsertMemoryRequest]) (*connect.Response[v1.UpsertMemoryResponse], error)
 	DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error)
@@ -567,6 +618,24 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("DeleteModelProfile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceStartChatGptOAuthHandler := connect.NewUnaryHandler(
+		CatalogServiceStartChatGptOAuthProcedure,
+		svc.StartChatGptOAuth,
+		connect.WithSchema(catalogServiceMethods.ByName("StartChatGptOAuth")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceCompleteChatGptOAuthHandler := connect.NewUnaryHandler(
+		CatalogServiceCompleteChatGptOAuthProcedure,
+		svc.CompleteChatGptOAuth,
+		connect.WithSchema(catalogServiceMethods.ByName("CompleteChatGptOAuth")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceSignOutChatGptOAuthHandler := connect.NewUnaryHandler(
+		CatalogServiceSignOutChatGptOAuthProcedure,
+		svc.SignOutChatGptOAuth,
+		connect.WithSchema(catalogServiceMethods.ByName("SignOutChatGptOAuth")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceListMemoriesHandler := connect.NewUnaryHandler(
 		CatalogServiceListMemoriesProcedure,
 		svc.ListMemories,
@@ -649,6 +718,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceListProviderModelsHandler.ServeHTTP(w, r)
 		case CatalogServiceDeleteModelProfileProcedure:
 			catalogServiceDeleteModelProfileHandler.ServeHTTP(w, r)
+		case CatalogServiceStartChatGptOAuthProcedure:
+			catalogServiceStartChatGptOAuthHandler.ServeHTTP(w, r)
+		case CatalogServiceCompleteChatGptOAuthProcedure:
+			catalogServiceCompleteChatGptOAuthHandler.ServeHTTP(w, r)
+		case CatalogServiceSignOutChatGptOAuthProcedure:
+			catalogServiceSignOutChatGptOAuthHandler.ServeHTTP(w, r)
 		case CatalogServiceListMemoriesProcedure:
 			catalogServiceListMemoriesHandler.ServeHTTP(w, r)
 		case CatalogServiceUpsertMemoryProcedure:
@@ -726,6 +801,18 @@ func (UnimplementedCatalogServiceHandler) ListProviderModels(context.Context, *c
 
 func (UnimplementedCatalogServiceHandler) DeleteModelProfile(context.Context, *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.DeleteModelProfile is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) StartChatGptOAuth(context.Context, *connect.Request[v1.StartChatGptOAuthRequest]) (*connect.Response[v1.StartChatGptOAuthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.StartChatGptOAuth is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) CompleteChatGptOAuth(context.Context, *connect.Request[v1.CompleteChatGptOAuthRequest]) (*connect.Response[v1.CompleteChatGptOAuthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.CompleteChatGptOAuth is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) SignOutChatGptOAuth(context.Context, *connect.Request[v1.SignOutChatGptOAuthRequest]) (*connect.Response[v1.SignOutChatGptOAuthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.SignOutChatGptOAuth is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error) {

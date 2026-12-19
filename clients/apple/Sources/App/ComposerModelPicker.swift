@@ -9,7 +9,7 @@ struct ModelButtonBounds: PreferenceKey {
 
 private extension ModelProfileDTO {
     var pickerTitle: String { model.isEmpty ? name : model }
-    var showsReasoning: Bool { kind == .openAIResponses }
+    var showsReasoning: Bool { kind.usesResponsesAPI }
 }
 
 struct ComposerModelButton: View {
@@ -193,8 +193,8 @@ struct ComposerModelPicker: View {
                         if profile.showsReasoning {
                             Text(profile.reasoningLevel.title).foregroundStyle(secondary).fixedSize()
                         }
-                        if !profile.hasApiKey {
-                            Text("未设密钥").foregroundStyle(secondary).fixedSize()
+                        if let hint = profile.credentialStatusHint {
+                            Text(hint).foregroundStyle(secondary).fixedSize()
                         }
                         Spacer(minLength: 8)
                         if profile.showsReasoning {

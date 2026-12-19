@@ -16,6 +16,12 @@ type StoredModelProfile struct {
 	EncryptedApiKey string
 }
 
+type StoredChatGPTOAuth struct {
+	ProfileID             string
+	EncryptedCredential   string
+	EncryptedRegistration string
+}
+
 type StoredSshHost struct {
 	Host                *v1.SshHostConfig
 	EncryptedPrivateKey string
@@ -56,10 +62,20 @@ type Store interface {
 
 	// Model Profiles
 	UpsertModelProfile(ctx context.Context, p *v1.ModelProfile, encryptedApiKey *string) (*v1.ModelProfile, error)
+	UpdateModelProfileOAuthStatus(ctx context.Context, profileID string, connected bool, email string, planUsageEnabled bool, expiresAtUnixMs int64, reauthRequired bool) (*v1.ModelProfile, error)
 	GetModelProfile(ctx context.Context, profileID string) (*StoredModelProfile, error)
 	GetDefaultModelProfile(ctx context.Context) (*StoredModelProfile, error)
 	ListModelProfiles(ctx context.Context) ([]*v1.ModelProfile, error)
 	DeleteModelProfile(ctx context.Context, profileID string) error
+
+	// App metadata & ChatGPT OAuth (encrypted secrets stored ONLY on Control Plane)
+	GetMeta(ctx context.Context, key string) (string, error)
+	SetMeta(ctx context.Context, key, value string) error
+	GetChatGPTOAuth(ctx context.Context, profileID string) (*StoredChatGPTOAuth, error)
+	SaveChatGPTOAuthCredential(ctx context.Context, profileID, encryptedCredential string) error
+	DeleteChatGPTOAuthCredential(ctx context.Context, profileID string) error
+	SaveChatGPTOAuthRegistration(ctx context.Context, profileID, encryptedRegistration string) error
+	DeleteChatGPTOAuthAll(ctx context.Context, profileID string) error
 
 	// Memories
 	ListMemories(ctx context.Context, projectID string) ([]*v1.MemoryItem, error)

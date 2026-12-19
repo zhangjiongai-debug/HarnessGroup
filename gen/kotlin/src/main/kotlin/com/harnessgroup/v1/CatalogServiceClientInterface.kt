@@ -37,6 +37,12 @@ public interface CatalogServiceClientInterface {
 
   public suspend fun deleteModelProfile(request: DeleteModelProfileRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteModelProfileResponse>
 
+  public suspend fun startChatGptOAuth(request: StartChatGptOAuthRequest, headers: Headers = emptyMap()): ResponseMessage<StartChatGptOAuthResponse>
+
+  public suspend fun completeChatGptOAuth(request: CompleteChatGptOAuthRequest, headers: Headers = emptyMap()): ResponseMessage<CompleteChatGptOAuthResponse>
+
+  public suspend fun signOutChatGptOAuth(request: SignOutChatGptOAuthRequest, headers: Headers = emptyMap()): ResponseMessage<SignOutChatGptOAuthResponse>
+
   public suspend fun listMemories(request: ListMemoriesRequest, headers: Headers = emptyMap()): ResponseMessage<ListMemoriesResponse>
 
   public suspend fun upsertMemory(request: UpsertMemoryRequest, headers: Headers = emptyMap()): ResponseMessage<UpsertMemoryResponse>

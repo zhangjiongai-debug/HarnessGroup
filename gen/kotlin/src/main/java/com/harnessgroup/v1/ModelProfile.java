@@ -39,6 +39,7 @@ private static final long serialVersionUID = 0L;
     model_ = "";
     maskedApiKey_ = "";
     reasoningEffort_ = 0;
+    oauthEmail_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -457,6 +458,93 @@ java.lang.String defaultValue) {
     return isDefault_;
   }
 
+  public static final int OAUTH_CONNECTED_FIELD_NUMBER = 15;
+  private boolean oauthConnected_ = false;
+  /**
+   * <pre>
+   * Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+   * </pre>
+   *
+   * <code>bool oauth_connected = 15 [json_name = "oauthConnected"];</code>
+   * @return The oauthConnected.
+   */
+  @java.lang.Override
+  public boolean getOauthConnected() {
+    return oauthConnected_;
+  }
+
+  public static final int OAUTH_EMAIL_FIELD_NUMBER = 16;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object oauthEmail_ = "";
+  /**
+   * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+   * @return The oauthEmail.
+   */
+  @java.lang.Override
+  public java.lang.String getOauthEmail() {
+    java.lang.Object ref = oauthEmail_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      oauthEmail_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+   * @return The bytes for oauthEmail.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOauthEmailBytes() {
+    java.lang.Object ref = oauthEmail_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      oauthEmail_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int OAUTH_PLAN_USAGE_ENABLED_FIELD_NUMBER = 17;
+  private boolean oauthPlanUsageEnabled_ = false;
+  /**
+   * <code>bool oauth_plan_usage_enabled = 17 [json_name = "oauthPlanUsageEnabled"];</code>
+   * @return The oauthPlanUsageEnabled.
+   */
+  @java.lang.Override
+  public boolean getOauthPlanUsageEnabled() {
+    return oauthPlanUsageEnabled_;
+  }
+
+  public static final int OAUTH_EXPIRES_AT_UNIX_MS_FIELD_NUMBER = 18;
+  private long oauthExpiresAtUnixMs_ = 0L;
+  /**
+   * <code>int64 oauth_expires_at_unix_ms = 18 [json_name = "oauthExpiresAtUnixMs"];</code>
+   * @return The oauthExpiresAtUnixMs.
+   */
+  @java.lang.Override
+  public long getOauthExpiresAtUnixMs() {
+    return oauthExpiresAtUnixMs_;
+  }
+
+  public static final int OAUTH_REAUTH_REQUIRED_FIELD_NUMBER = 19;
+  private boolean oauthReauthRequired_ = false;
+  /**
+   * <code>bool oauth_reauth_required = 19 [json_name = "oauthReauthRequired"];</code>
+   * @return The oauthReauthRequired.
+   */
+  @java.lang.Override
+  public boolean getOauthReauthRequired() {
+    return oauthReauthRequired_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -517,6 +605,21 @@ java.lang.String defaultValue) {
     }
     if (isDefault_ != false) {
       output.writeBool(14, isDefault_);
+    }
+    if (oauthConnected_ != false) {
+      output.writeBool(15, oauthConnected_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(oauthEmail_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 16, oauthEmail_);
+    }
+    if (oauthPlanUsageEnabled_ != false) {
+      output.writeBool(17, oauthPlanUsageEnabled_);
+    }
+    if (oauthExpiresAtUnixMs_ != 0L) {
+      output.writeInt64(18, oauthExpiresAtUnixMs_);
+    }
+    if (oauthReauthRequired_ != false) {
+      output.writeBool(19, oauthReauthRequired_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -581,6 +684,25 @@ java.lang.String defaultValue) {
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(14, isDefault_);
     }
+    if (oauthConnected_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(15, oauthConnected_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(oauthEmail_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(16, oauthEmail_);
+    }
+    if (oauthPlanUsageEnabled_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(17, oauthPlanUsageEnabled_);
+    }
+    if (oauthExpiresAtUnixMs_ != 0L) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt64Size(18, oauthExpiresAtUnixMs_);
+    }
+    if (oauthReauthRequired_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(19, oauthReauthRequired_);
+    }
     return size;
   }
   @java.lang.Override
@@ -635,6 +757,16 @@ java.lang.String defaultValue) {
     if (reasoningEffort_ != other.reasoningEffort_) return false;
     if (getIsDefault()
         != other.getIsDefault()) return false;
+    if (getOauthConnected()
+        != other.getOauthConnected()) return false;
+    if (!getOauthEmail()
+        .equals(other.getOauthEmail())) return false;
+    if (getOauthPlanUsageEnabled()
+        != other.getOauthPlanUsageEnabled()) return false;
+    if (getOauthExpiresAtUnixMs()
+        != other.getOauthExpiresAtUnixMs()) return false;
+    if (getOauthReauthRequired()
+        != other.getOauthReauthRequired()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -683,6 +815,20 @@ java.lang.String defaultValue) {
     hash = (37 * hash) + IS_DEFAULT_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getIsDefault());
+    hash = (37 * hash) + OAUTH_CONNECTED_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getOauthConnected());
+    hash = (37 * hash) + OAUTH_EMAIL_FIELD_NUMBER;
+    hash = (53 * hash) + getOauthEmail().hashCode();
+    hash = (37 * hash) + OAUTH_PLAN_USAGE_ENABLED_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getOauthPlanUsageEnabled());
+    hash = (37 * hash) + OAUTH_EXPIRES_AT_UNIX_MS_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
+        getOauthExpiresAtUnixMs());
+    hash = (37 * hash) + OAUTH_REAUTH_REQUIRED_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getOauthReauthRequired());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -854,6 +1000,11 @@ java.lang.String defaultValue) {
       internalGetMutableExtraHeaders().clear();
       reasoningEffort_ = 0;
       isDefault_ = false;
+      oauthConnected_ = false;
+      oauthEmail_ = "";
+      oauthPlanUsageEnabled_ = false;
+      oauthExpiresAtUnixMs_ = 0L;
+      oauthReauthRequired_ = false;
       return this;
     }
 
@@ -944,6 +1095,26 @@ java.lang.String defaultValue) {
         result.isDefault_ = isDefault_;
         
       }
+      if (((from_bitField0_ & 0x00004000) != 0)) {
+        result.oauthConnected_ = oauthConnected_;
+        
+      }
+      if (((from_bitField0_ & 0x00008000) != 0)) {
+        result.oauthEmail_ = oauthEmail_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00010000) != 0)) {
+        result.oauthPlanUsageEnabled_ = oauthPlanUsageEnabled_;
+        
+      }
+      if (((from_bitField0_ & 0x00020000) != 0)) {
+        result.oauthExpiresAtUnixMs_ = oauthExpiresAtUnixMs_;
+        
+      }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
+        result.oauthReauthRequired_ = oauthReauthRequired_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1012,6 +1183,23 @@ java.lang.String defaultValue) {
       }
       if (other.getIsDefault() != false) {
         setIsDefault(other.getIsDefault());
+      }
+      if (other.getOauthConnected() != false) {
+        setOauthConnected(other.getOauthConnected());
+      }
+      if (!other.getOauthEmail().isEmpty()) {
+        oauthEmail_ = other.oauthEmail_;
+        bitField0_ |= 0x00008000;
+        onChanged();
+      }
+      if (other.getOauthPlanUsageEnabled() != false) {
+        setOauthPlanUsageEnabled(other.getOauthPlanUsageEnabled());
+      }
+      if (other.getOauthExpiresAtUnixMs() != 0L) {
+        setOauthExpiresAtUnixMs(other.getOauthExpiresAtUnixMs());
+      }
+      if (other.getOauthReauthRequired() != false) {
+        setOauthReauthRequired(other.getOauthReauthRequired());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1111,6 +1299,31 @@ java.lang.String defaultValue) {
               bitField0_ |= 0x00002000;
               break;
             } // case 112
+            case 120: {
+              oauthConnected_ = input.readBool();
+              bitField0_ |= 0x00004000;
+              break;
+            } // case 120
+            case 130: {
+              oauthEmail_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00008000;
+              break;
+            } // case 130
+            case 136: {
+              oauthPlanUsageEnabled_ = input.readBool();
+              bitField0_ |= 0x00010000;
+              break;
+            } // case 136
+            case 144: {
+              oauthExpiresAtUnixMs_ = input.readInt64();
+              bitField0_ |= 0x00020000;
+              break;
+            } // case 144
+            case 152: {
+              oauthReauthRequired_ = input.readBool();
+              bitField0_ |= 0x00040000;
+              break;
+            } // case 152
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1916,6 +2129,218 @@ java.lang.String defaultValue) {
     public Builder clearIsDefault() {
       bitField0_ = (bitField0_ & ~0x00002000);
       isDefault_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean oauthConnected_ ;
+    /**
+     * <pre>
+     * Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+     * </pre>
+     *
+     * <code>bool oauth_connected = 15 [json_name = "oauthConnected"];</code>
+     * @return The oauthConnected.
+     */
+    @java.lang.Override
+    public boolean getOauthConnected() {
+      return oauthConnected_;
+    }
+    /**
+     * <pre>
+     * Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+     * </pre>
+     *
+     * <code>bool oauth_connected = 15 [json_name = "oauthConnected"];</code>
+     * @param value The oauthConnected to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOauthConnected(boolean value) {
+
+      oauthConnected_ = value;
+      bitField0_ |= 0x00004000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+     * </pre>
+     *
+     * <code>bool oauth_connected = 15 [json_name = "oauthConnected"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOauthConnected() {
+      bitField0_ = (bitField0_ & ~0x00004000);
+      oauthConnected_ = false;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object oauthEmail_ = "";
+    /**
+     * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+     * @return The oauthEmail.
+     */
+    public java.lang.String getOauthEmail() {
+      java.lang.Object ref = oauthEmail_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        oauthEmail_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+     * @return The bytes for oauthEmail.
+     */
+    public com.google.protobuf.ByteString
+        getOauthEmailBytes() {
+      java.lang.Object ref = oauthEmail_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        oauthEmail_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+     * @param value The oauthEmail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOauthEmail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      oauthEmail_ = value;
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOauthEmail() {
+      oauthEmail_ = getDefaultInstance().getOauthEmail();
+      bitField0_ = (bitField0_ & ~0x00008000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+     * @param value The bytes for oauthEmail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOauthEmailBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      oauthEmail_ = value;
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return this;
+    }
+
+    private boolean oauthPlanUsageEnabled_ ;
+    /**
+     * <code>bool oauth_plan_usage_enabled = 17 [json_name = "oauthPlanUsageEnabled"];</code>
+     * @return The oauthPlanUsageEnabled.
+     */
+    @java.lang.Override
+    public boolean getOauthPlanUsageEnabled() {
+      return oauthPlanUsageEnabled_;
+    }
+    /**
+     * <code>bool oauth_plan_usage_enabled = 17 [json_name = "oauthPlanUsageEnabled"];</code>
+     * @param value The oauthPlanUsageEnabled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOauthPlanUsageEnabled(boolean value) {
+
+      oauthPlanUsageEnabled_ = value;
+      bitField0_ |= 0x00010000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool oauth_plan_usage_enabled = 17 [json_name = "oauthPlanUsageEnabled"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOauthPlanUsageEnabled() {
+      bitField0_ = (bitField0_ & ~0x00010000);
+      oauthPlanUsageEnabled_ = false;
+      onChanged();
+      return this;
+    }
+
+    private long oauthExpiresAtUnixMs_ ;
+    /**
+     * <code>int64 oauth_expires_at_unix_ms = 18 [json_name = "oauthExpiresAtUnixMs"];</code>
+     * @return The oauthExpiresAtUnixMs.
+     */
+    @java.lang.Override
+    public long getOauthExpiresAtUnixMs() {
+      return oauthExpiresAtUnixMs_;
+    }
+    /**
+     * <code>int64 oauth_expires_at_unix_ms = 18 [json_name = "oauthExpiresAtUnixMs"];</code>
+     * @param value The oauthExpiresAtUnixMs to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOauthExpiresAtUnixMs(long value) {
+
+      oauthExpiresAtUnixMs_ = value;
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int64 oauth_expires_at_unix_ms = 18 [json_name = "oauthExpiresAtUnixMs"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOauthExpiresAtUnixMs() {
+      bitField0_ = (bitField0_ & ~0x00020000);
+      oauthExpiresAtUnixMs_ = 0L;
+      onChanged();
+      return this;
+    }
+
+    private boolean oauthReauthRequired_ ;
+    /**
+     * <code>bool oauth_reauth_required = 19 [json_name = "oauthReauthRequired"];</code>
+     * @return The oauthReauthRequired.
+     */
+    @java.lang.Override
+    public boolean getOauthReauthRequired() {
+      return oauthReauthRequired_;
+    }
+    /**
+     * <code>bool oauth_reauth_required = 19 [json_name = "oauthReauthRequired"];</code>
+     * @param value The oauthReauthRequired to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOauthReauthRequired(boolean value) {
+
+      oauthReauthRequired_ = value;
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool oauth_reauth_required = 19 [json_name = "oauthReauthRequired"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOauthReauthRequired() {
+      bitField0_ = (bitField0_ & ~0x00040000);
+      oauthReauthRequired_ = false;
       onChanged();
       return this;
     }

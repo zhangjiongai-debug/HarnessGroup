@@ -172,6 +172,42 @@ public class CatalogServiceClient(
   )
 
 
+  override suspend fun startChatGptOAuth(request: StartChatGptOAuthRequest, headers: Headers): ResponseMessage<StartChatGptOAuthResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/StartChatGptOAuth",
+      com.harnessgroup.v1.StartChatGptOAuthRequest::class,
+      com.harnessgroup.v1.StartChatGptOAuthResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun completeChatGptOAuth(request: CompleteChatGptOAuthRequest, headers: Headers): ResponseMessage<CompleteChatGptOAuthResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/CompleteChatGptOAuth",
+      com.harnessgroup.v1.CompleteChatGptOAuthRequest::class,
+      com.harnessgroup.v1.CompleteChatGptOAuthResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun signOutChatGptOAuth(request: SignOutChatGptOAuthRequest, headers: Headers): ResponseMessage<SignOutChatGptOAuthResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/SignOutChatGptOAuth",
+      com.harnessgroup.v1.SignOutChatGptOAuthRequest::class,
+      com.harnessgroup.v1.SignOutChatGptOAuthResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun listMemories(request: ListMemoriesRequest, headers: Headers): ResponseMessage<ListMemoriesResponse> = client.unary(
     request,
     headers,

@@ -166,4 +166,44 @@ java.lang.String defaultValue);
    * @return The isDefault.
    */
   boolean getIsDefault();
+
+  /**
+   * <pre>
+   * Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+   * </pre>
+   *
+   * <code>bool oauth_connected = 15 [json_name = "oauthConnected"];</code>
+   * @return The oauthConnected.
+   */
+  boolean getOauthConnected();
+
+  /**
+   * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+   * @return The oauthEmail.
+   */
+  java.lang.String getOauthEmail();
+  /**
+   * <code>string oauth_email = 16 [json_name = "oauthEmail"];</code>
+   * @return The bytes for oauthEmail.
+   */
+  com.google.protobuf.ByteString
+      getOauthEmailBytes();
+
+  /**
+   * <code>bool oauth_plan_usage_enabled = 17 [json_name = "oauthPlanUsageEnabled"];</code>
+   * @return The oauthPlanUsageEnabled.
+   */
+  boolean getOauthPlanUsageEnabled();
+
+  /**
+   * <code>int64 oauth_expires_at_unix_ms = 18 [json_name = "oauthExpiresAtUnixMs"];</code>
+   * @return The oauthExpiresAtUnixMs.
+   */
+  long getOauthExpiresAtUnixMs();
+
+  /**
+   * <code>bool oauth_reauth_required = 19 [json_name = "oauthReauthRequired"];</code>
+   * @return The oauthReauthRequired.
+   */
+  boolean getOauthReauthRequired();
 }

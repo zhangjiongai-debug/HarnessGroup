@@ -158,6 +158,7 @@ struct ClientKitTestRunner {
         assert(pickedStable?.tagName == "macos-v0.1.10", "Draft and prerelease releases should be ignored")
 
         try testBackgroundUpdatePolicy()
+        try testChatGPTOAuthClient()
 
         print("All macOS ClientKit tests passed!")
         try testSidebarCatalog()
@@ -252,5 +253,53 @@ extension ClientKitTestRunner {
         assert(!UpdateEngine.shouldDownloadBackgroundCandidate(
             candidate: v("macos-v0.1.13"), current: current, staged: v("macos-v0.1.14")))
         print("Background update policy tests passed!")
+    }
+}
+
+extension ClientKitTestRunner {
+    static func testChatGPTOAuthClient() throws {
+        // 1. Callback URL parsing (success + error)
+        let okURL = URL(string: "http://127.0.0.1:1455/auth/callback?code=abc123&state=st-9&client_id=app_xyz&scope=openid%20chatgpt.tokens.use.direct")!
+        let ok = ChatGPTOAuthClient.parseCallback(okURL)
+        assert(ok.code == "abc123")
+        assert(ok.state == "st-9")
+        assert(ok.clientID == "app_xyz")
+        assert(ok.scope == "openid chatgpt.tokens.use.direct")
+        assert(ok.error == nil)
+
+        let errURL = URL(string: "http://127.0.0.1:1455/auth/callback?error=access_denied&error_description=User%20cancelled&state=st-9")!
+        let err = ChatGPTOAuthClient.parseCallback(errURL)
+        assert(err.error == "access_denied")
+        assert(err.errorDescription == "User cancelled")
+        assert(err.code == nil)
+
+        // 2. ProviderKindDTO.chatGPT decoding (string & int) and ModelProfileDTO safe OAuth readiness
+        let jsonStr = """
+        {"id":"cg-1","name":"ChatGPT","kind":"PROVIDER_KIND_CHATGPT","baseUrl":"https://api.openai.com/v1","model":"gpt-5","stream":true,"oauthConnected":true,"oauthEmail":"alice@example.com","oauthPlanUsageEnabled":true,"oauthExpiresAtUnixMs":"1760000000000"}
+        """
+        var prof = try JSONDecoder().decode(ModelProfileDTO.self, from: Data(jsonStr.utf8))
+        assert(prof.kind == .chatGPT)
+        assert(prof.kind.usesResponsesAPI)
+        assert(prof.oauthConnected)
+        assert(prof.oauthEmail == "alice@example.com")
+        assert(prof.oauthPlanUsageEnabled)
+        assert(prof.oauthExpiresAtUnixMs == 1760000000000)
+        assert(prof.isCredentialReady)
+        assert(prof.credentialStatusHint == nil)
+
+        prof.oauthPlanUsageEnabled = false
+        assert(!prof.isCredentialReady)
+        assert(prof.credentialStatusHint == "未授权套餐")
+
+        prof.oauthConnected = false
+        assert(prof.credentialStatusHint == "未登录")
+
+        prof.oauthReauthRequired = true
+        assert(prof.credentialStatusHint == "需重新登录")
+
+        let intKind = try JSONDecoder().decode(ProviderKindDTO.self, from: Data("4".utf8))
+        assert(intKind == .chatGPT)
+
+        print("ChatGPT OAuth client tests passed!")
     }
 }

@@ -88,7 +88,7 @@ where
 }
 
 pub async fn execute_stateless_run<F>(
-    bundle: TaskDispatchBundle,
+    mut bundle: TaskDispatchBundle,
     worker_id: String,
     llm: LlmClient,
     interrupts: InterruptBridge,
@@ -151,7 +151,35 @@ where
         }
     };
 
-    let Some(main_model) = bundle.models.as_ref().and_then(|m| m.main.clone()) else {
+    struct EphemeralModelGuard(ModelEndpoint);
+    impl std::ops::Deref for EphemeralModelGuard {
+        type Target = ModelEndpoint;
+        fn deref(&self) -> &Self::Target {
+            &self.0
+        }
+    }
+    impl Drop for EphemeralModelGuard {
+        fn drop(&mut self) {
+            // Wipe ephemeral API key / OAuth access token from memory as soon as the turn finishes.
+            unsafe {
+                let bytes = self.0.api_key.as_bytes_mut();
+                for b in bytes.iter_mut() {
+                    std::ptr::write_volatile(b, 0);
+                }
+            }
+            self.0.api_key.clear();
+        }
+    }
+    let extracted_main = bundle.models.as_mut().and_then(|m| {
+        if let Some(ev) = m.evaluator.as_mut() {
+            ev.api_key.clear();
+        }
+        if let Some(lw) = m.lightweight.as_mut() {
+            lw.api_key.clear();
+        }
+        m.main.take()
+    });
+    let Some(main_model) = extracted_main.map(EphemeralModelGuard) else {
         let msg = "未配置主模型 (ModelRouting.main 为空)".to_string();
         seq.emit(run_event::Payload::RunFailed(RunFailed {
             code: "MISSING_MODEL".to_string(),

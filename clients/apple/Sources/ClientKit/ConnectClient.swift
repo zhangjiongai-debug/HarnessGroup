@@ -215,6 +215,57 @@ final class HarnessConnectClient: Sendable {
         )
     }
 
+    func startChatGptOAuth(profileID: String, redirectURI: String, forceConsent: Bool) async throws -> (authorizeURL: URL, state: String) {
+        struct Req: Encodable { var profileId: String; var redirectUri: String; var forceConsent: Bool }
+        struct Res: Decodable { var authorizeUrl: String; var state: String }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/StartChatGptOAuth",
+            request: Req(profileId: profileID, redirectUri: redirectURI, forceConsent: forceConsent)
+        )
+        guard let url = URL(string: res.authorizeUrl) else {
+            throw ChatGPTOAuthClientError.oauth("控制层返回了无效的授权链接")
+        }
+        return (url, res.state)
+    }
+
+    func completeChatGptOAuth(
+        profileID: String,
+        state: String,
+        code: String,
+        clientID: String?,
+        scope: String?
+    ) async throws -> ModelProfileDTO {
+        struct Req: Encodable {
+            var profileId: String
+            var state: String
+            var code: String
+            var clientId: String
+            var scope: String
+        }
+        struct Res: Decodable { var profile: ModelProfileDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/CompleteChatGptOAuth",
+            request: Req(
+                profileId: profileID,
+                state: state,
+                code: code,
+                clientId: clientID ?? "",
+                scope: scope ?? ""
+            )
+        )
+        return res.profile
+    }
+
+    func signOutChatGptOAuth(profileID: String) async throws -> (profile: ModelProfileDTO, remoteRevoked: Bool) {
+        struct Req: Encodable { var profileId: String }
+        struct Res: Decodable { var profile: ModelProfileDTO; var remoteRevoked: Bool? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/SignOutChatGptOAuth",
+            request: Req(profileId: profileID)
+        )
+        return (res.profile, res.remoteRevoked ?? false)
+    }
+
     func listMemories(projectID: String) async throws -> [MemoryItemDTO] {
         struct Req: Encodable { var projectId: String }
         struct Res: Decodable { var memories: [MemoryItemDTO]? }

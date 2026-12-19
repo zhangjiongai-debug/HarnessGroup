@@ -101,6 +101,18 @@ namespace Harness.V1 {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.DeleteModelProfileResponse> __Marshaller_harness_v1_DeleteModelProfileResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.DeleteModelProfileResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.StartChatGptOAuthRequest> __Marshaller_harness_v1_StartChatGptOAuthRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.StartChatGptOAuthRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.StartChatGptOAuthResponse> __Marshaller_harness_v1_StartChatGptOAuthResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.StartChatGptOAuthResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CompleteChatGptOAuthRequest> __Marshaller_harness_v1_CompleteChatGptOAuthRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CompleteChatGptOAuthRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CompleteChatGptOAuthResponse> __Marshaller_harness_v1_CompleteChatGptOAuthResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CompleteChatGptOAuthResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.SignOutChatGptOAuthRequest> __Marshaller_harness_v1_SignOutChatGptOAuthRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SignOutChatGptOAuthRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.SignOutChatGptOAuthResponse> __Marshaller_harness_v1_SignOutChatGptOAuthResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SignOutChatGptOAuthResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListMemoriesRequest> __Marshaller_harness_v1_ListMemoriesRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListMemoriesRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListMemoriesResponse> __Marshaller_harness_v1_ListMemoriesResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListMemoriesResponse.Parser));
@@ -240,6 +252,30 @@ namespace Harness.V1 {
         "DeleteModelProfile",
         __Marshaller_harness_v1_DeleteModelProfileRequest,
         __Marshaller_harness_v1_DeleteModelProfileResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.StartChatGptOAuthRequest, global::Harness.V1.StartChatGptOAuthResponse> __Method_StartChatGptOAuth = new grpc::Method<global::Harness.V1.StartChatGptOAuthRequest, global::Harness.V1.StartChatGptOAuthResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "StartChatGptOAuth",
+        __Marshaller_harness_v1_StartChatGptOAuthRequest,
+        __Marshaller_harness_v1_StartChatGptOAuthResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.CompleteChatGptOAuthRequest, global::Harness.V1.CompleteChatGptOAuthResponse> __Method_CompleteChatGptOAuth = new grpc::Method<global::Harness.V1.CompleteChatGptOAuthRequest, global::Harness.V1.CompleteChatGptOAuthResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "CompleteChatGptOAuth",
+        __Marshaller_harness_v1_CompleteChatGptOAuthRequest,
+        __Marshaller_harness_v1_CompleteChatGptOAuthResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.SignOutChatGptOAuthRequest, global::Harness.V1.SignOutChatGptOAuthResponse> __Method_SignOutChatGptOAuth = new grpc::Method<global::Harness.V1.SignOutChatGptOAuthRequest, global::Harness.V1.SignOutChatGptOAuthResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "SignOutChatGptOAuth",
+        __Marshaller_harness_v1_SignOutChatGptOAuthRequest,
+        __Marshaller_harness_v1_SignOutChatGptOAuthResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.ListMemoriesRequest, global::Harness.V1.ListMemoriesResponse> __Method_ListMemories = new grpc::Method<global::Harness.V1.ListMemoriesRequest, global::Harness.V1.ListMemoriesResponse>(
@@ -397,6 +433,24 @@ namespace Harness.V1 {
 
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.DeleteModelProfileResponse> DeleteModelProfile(global::Harness.V1.DeleteModelProfileRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.StartChatGptOAuthResponse> StartChatGptOAuth(global::Harness.V1.StartChatGptOAuthRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.CompleteChatGptOAuthResponse> CompleteChatGptOAuth(global::Harness.V1.CompleteChatGptOAuthRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.SignOutChatGptOAuthResponse> SignOutChatGptOAuth(global::Harness.V1.SignOutChatGptOAuthRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -745,6 +799,66 @@ namespace Harness.V1 {
         return CallInvoker.AsyncUnaryCall(__Method_DeleteModelProfile, null, options, request);
       }
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.StartChatGptOAuthResponse StartChatGptOAuth(global::Harness.V1.StartChatGptOAuthRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return StartChatGptOAuth(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.StartChatGptOAuthResponse StartChatGptOAuth(global::Harness.V1.StartChatGptOAuthRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_StartChatGptOAuth, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.StartChatGptOAuthResponse> StartChatGptOAuthAsync(global::Harness.V1.StartChatGptOAuthRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return StartChatGptOAuthAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.StartChatGptOAuthResponse> StartChatGptOAuthAsync(global::Harness.V1.StartChatGptOAuthRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_StartChatGptOAuth, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CompleteChatGptOAuthResponse CompleteChatGptOAuth(global::Harness.V1.CompleteChatGptOAuthRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CompleteChatGptOAuth(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CompleteChatGptOAuthResponse CompleteChatGptOAuth(global::Harness.V1.CompleteChatGptOAuthRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_CompleteChatGptOAuth, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CompleteChatGptOAuthResponse> CompleteChatGptOAuthAsync(global::Harness.V1.CompleteChatGptOAuthRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CompleteChatGptOAuthAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CompleteChatGptOAuthResponse> CompleteChatGptOAuthAsync(global::Harness.V1.CompleteChatGptOAuthRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_CompleteChatGptOAuth, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.SignOutChatGptOAuthResponse SignOutChatGptOAuth(global::Harness.V1.SignOutChatGptOAuthRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return SignOutChatGptOAuth(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.SignOutChatGptOAuthResponse SignOutChatGptOAuth(global::Harness.V1.SignOutChatGptOAuthRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_SignOutChatGptOAuth, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.SignOutChatGptOAuthResponse> SignOutChatGptOAuthAsync(global::Harness.V1.SignOutChatGptOAuthRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return SignOutChatGptOAuthAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.SignOutChatGptOAuthResponse> SignOutChatGptOAuthAsync(global::Harness.V1.SignOutChatGptOAuthRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_SignOutChatGptOAuth, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::Harness.V1.ListMemoriesResponse ListMemories(global::Harness.V1.ListMemoriesRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
       {
         return ListMemories(request, new grpc::CallOptions(headers, deadline, cancellationToken));
@@ -951,6 +1065,9 @@ namespace Harness.V1 {
           .AddMethod(__Method_ListModelProfiles, serviceImpl.ListModelProfiles)
           .AddMethod(__Method_ListProviderModels, serviceImpl.ListProviderModels)
           .AddMethod(__Method_DeleteModelProfile, serviceImpl.DeleteModelProfile)
+          .AddMethod(__Method_StartChatGptOAuth, serviceImpl.StartChatGptOAuth)
+          .AddMethod(__Method_CompleteChatGptOAuth, serviceImpl.CompleteChatGptOAuth)
+          .AddMethod(__Method_SignOutChatGptOAuth, serviceImpl.SignOutChatGptOAuth)
           .AddMethod(__Method_ListMemories, serviceImpl.ListMemories)
           .AddMethod(__Method_UpsertMemory, serviceImpl.UpsertMemory)
           .AddMethod(__Method_DeleteMemory, serviceImpl.DeleteMemory)
@@ -982,6 +1099,9 @@ namespace Harness.V1 {
       serviceBinder.AddMethod(__Method_ListModelProfiles, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListModelProfilesRequest, global::Harness.V1.ListModelProfilesResponse>(serviceImpl.ListModelProfiles));
       serviceBinder.AddMethod(__Method_ListProviderModels, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListProviderModelsRequest, global::Harness.V1.ListProviderModelsResponse>(serviceImpl.ListProviderModels));
       serviceBinder.AddMethod(__Method_DeleteModelProfile, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeleteModelProfileRequest, global::Harness.V1.DeleteModelProfileResponse>(serviceImpl.DeleteModelProfile));
+      serviceBinder.AddMethod(__Method_StartChatGptOAuth, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.StartChatGptOAuthRequest, global::Harness.V1.StartChatGptOAuthResponse>(serviceImpl.StartChatGptOAuth));
+      serviceBinder.AddMethod(__Method_CompleteChatGptOAuth, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.CompleteChatGptOAuthRequest, global::Harness.V1.CompleteChatGptOAuthResponse>(serviceImpl.CompleteChatGptOAuth));
+      serviceBinder.AddMethod(__Method_SignOutChatGptOAuth, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.SignOutChatGptOAuthRequest, global::Harness.V1.SignOutChatGptOAuthResponse>(serviceImpl.SignOutChatGptOAuth));
       serviceBinder.AddMethod(__Method_ListMemories, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListMemoriesRequest, global::Harness.V1.ListMemoriesResponse>(serviceImpl.ListMemories));
       serviceBinder.AddMethod(__Method_UpsertMemory, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.UpsertMemoryRequest, global::Harness.V1.UpsertMemoryResponse>(serviceImpl.UpsertMemory));
       serviceBinder.AddMethod(__Method_DeleteMemory, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeleteMemoryRequest, global::Harness.V1.DeleteMemoryResponse>(serviceImpl.DeleteMemory));

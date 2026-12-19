@@ -24,10 +24,14 @@ type CatalogService struct {
 	store store.Store
 	vault *crypto.Vault
 	hub   *scheduler.Hub
+	oauth *ChatGPTOAuthManager
 }
 
-func NewCatalogService(st store.Store, vault *crypto.Vault, hub *scheduler.Hub) *CatalogService {
-	return &CatalogService{store: st, vault: vault, hub: hub}
+func NewCatalogService(st store.Store, vault *crypto.Vault, hub *scheduler.Hub, oauth *ChatGPTOAuthManager) *CatalogService {
+	if oauth == nil {
+		oauth = NewChatGPTOAuthManager(st, vault)
+	}
+	return &CatalogService{store: st, vault: vault, hub: hub, oauth: oauth}
 }
 
 func (s *CatalogService) GetSystemInfo(
@@ -158,6 +162,12 @@ func (s *CatalogService) UpsertModelProfile(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("profile is required"))
 	}
 	prof := req.Msg.Profile
+	if prof.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+		if strings.TrimSpace(prof.BaseUrl) == "" {
+			prof.BaseUrl = chatGPTAPIBase
+		}
+		prof.Stream = true
+	}
 	// Never reuse a stored secret on a different origin.
 	if prof.Id != "" && req.Msg.ApiKey == nil {
 		existing, err := s.store.GetModelProfile(ctx, prof.Id)
@@ -208,6 +218,45 @@ func (s *CatalogService) DeleteModelProfile(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&v1.DeleteModelProfileResponse{Ok: true}), nil
+}
+
+func (s *CatalogService) StartChatGptOAuth(
+	ctx context.Context,
+	req *connect.Request[v1.StartChatGptOAuthRequest],
+) (*connect.Response[v1.StartChatGptOAuthResponse], error) {
+	authURL, state, err := s.oauth.StartAuth(ctx, req.Msg.ProfileId, req.Msg.RedirectUri, req.Msg.ForceConsent)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	return connect.NewResponse(&v1.StartChatGptOAuthResponse{
+		AuthorizeUrl: authURL,
+		State:        state,
+	}), nil
+}
+
+func (s *CatalogService) CompleteChatGptOAuth(
+	ctx context.Context,
+	req *connect.Request[v1.CompleteChatGptOAuthRequest],
+) (*connect.Response[v1.CompleteChatGptOAuthResponse], error) {
+	prof, err := s.oauth.CompleteAuth(ctx, req.Msg.ProfileId, req.Msg.State, req.Msg.Code, req.Msg.ClientId, req.Msg.Scope)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewResponse(&v1.CompleteChatGptOAuthResponse{Profile: prof}), nil
+}
+
+func (s *CatalogService) SignOutChatGptOAuth(
+	ctx context.Context,
+	req *connect.Request[v1.SignOutChatGptOAuthRequest],
+) (*connect.Response[v1.SignOutChatGptOAuthResponse], error) {
+	prof, revoked, err := s.oauth.SignOut(ctx, req.Msg.ProfileId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.SignOutChatGptOAuthResponse{
+		Profile:       prof,
+		RemoteRevoked: revoked,
+	}), nil
 }
 
 func (s *CatalogService) ListMemories(

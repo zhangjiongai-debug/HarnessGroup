@@ -22,6 +22,7 @@ type ExecutionService struct {
 	bus       *bus.EventBus
 	hub       *scheduler.Hub
 	publicURL string
+	oauth     *ChatGPTOAuthManager
 }
 
 func NewExecutionService(
@@ -30,13 +31,18 @@ func NewExecutionService(
 	eb *bus.EventBus,
 	hub *scheduler.Hub,
 	publicURL string,
+	oauth *ChatGPTOAuthManager,
 ) *ExecutionService {
+	if oauth == nil {
+		oauth = NewChatGPTOAuthManager(st, vault)
+	}
 	return &ExecutionService{
 		store:     st,
 		vault:     vault,
 		bus:       eb,
 		hub:       hub,
 		publicURL: publicURL,
+		oauth:     oauth,
 	}
 }
 
@@ -438,21 +444,37 @@ func (s *ExecutionService) loadDecryptedModelEndpoint(ctx context.Context, profi
 	if err != nil {
 		return nil, errors.New("no model profile configured")
 	}
-	apiKey, err := s.vault.Decrypt(stored.EncryptedApiKey)
-	if err != nil {
-		return nil, err
-	}
 	p := stored.Profile
+	baseURL := p.BaseUrl
+	stream := p.Stream
+	var apiKey string
+	if p.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+		// Obtain a fresh in-memory OAuth access token (auto-refreshing near expiry).
+		// The token is injected into TaskDispatchBundle strictly in memory for the worker.
+		apiKey, err = s.oauth.AccessToken(ctx, p.Id, false)
+		if err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(baseURL) == "" {
+			baseURL = chatGPTAPIBase
+		}
+		stream = true
+	} else {
+		apiKey, err = s.vault.Decrypt(stored.EncryptedApiKey)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return &v1.ModelEndpoint{
 		ProfileId:              p.Id,
 		Name:                   p.Name,
 		Kind:                   p.Kind,
-		BaseUrl:                p.BaseUrl,
+		BaseUrl:                baseURL,
 		ApiKey:                 apiKey,
 		Model:                  p.Model,
 		MaxTokens:              p.MaxTokens,
 		Temperature:            p.Temperature,
-		Stream:                 p.Stream,
+		Stream:                 stream,
 		UseMaxCompletionTokens: p.UseMaxCompletionTokens,
 		ExtraHeaders:           p.ExtraHeaders,
 		ReasoningEffort:        p.ReasoningEffort,

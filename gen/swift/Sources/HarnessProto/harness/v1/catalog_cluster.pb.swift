@@ -486,51 +486,116 @@ public nonisolated struct HV1DeleteSessionResponse: Sendable {
 }
 
 /// Model profile stored in vault; plaintext api_key is never returned to UI.
-public nonisolated struct HV1ModelProfile: Sendable {
+public nonisolated struct HV1ModelProfile: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var id: String = String()
+  public var id: String {
+    get {_storage._id}
+    set {_uniqueStorage()._id = newValue}
+  }
 
-  public var name: String = String()
+  public var name: String {
+    get {_storage._name}
+    set {_uniqueStorage()._name = newValue}
+  }
 
-  public var kind: HV1ProviderKind = .unspecified
+  public var kind: HV1ProviderKind {
+    get {_storage._kind}
+    set {_uniqueStorage()._kind = newValue}
+  }
 
-  public var baseURL: String = String()
+  public var baseURL: String {
+    get {_storage._baseURL}
+    set {_uniqueStorage()._baseURL = newValue}
+  }
 
-  public var model: String = String()
+  public var model: String {
+    get {_storage._model}
+    set {_uniqueStorage()._model = newValue}
+  }
 
-  public var hasApiKey_p: Bool = false
+  public var hasApiKey_p: Bool {
+    get {_storage._hasApiKey_p}
+    set {_uniqueStorage()._hasApiKey_p = newValue}
+  }
 
-  public var maskedApiKey: String = String()
+  public var maskedApiKey: String {
+    get {_storage._maskedApiKey}
+    set {_uniqueStorage()._maskedApiKey = newValue}
+  }
 
-  public var maxTokens: Int32 = 0
+  public var maxTokens: Int32 {
+    get {_storage._maxTokens}
+    set {_uniqueStorage()._maxTokens = newValue}
+  }
 
   public var temperature: Double {
-    get {_temperature ?? 0}
-    set {_temperature = newValue}
+    get {_storage._temperature ?? 0}
+    set {_uniqueStorage()._temperature = newValue}
   }
   /// Returns true if `temperature` has been explicitly set.
-  public var hasTemperature: Bool {self._temperature != nil}
+  public var hasTemperature: Bool {_storage._temperature != nil}
   /// Clears the value of `temperature`. Subsequent reads from it will return its default value.
-  public mutating func clearTemperature() {self._temperature = nil}
+  public mutating func clearTemperature() {_uniqueStorage()._temperature = nil}
 
-  public var stream: Bool = false
+  public var stream: Bool {
+    get {_storage._stream}
+    set {_uniqueStorage()._stream = newValue}
+  }
 
-  public var useMaxCompletionTokens: Bool = false
+  public var useMaxCompletionTokens: Bool {
+    get {_storage._useMaxCompletionTokens}
+    set {_uniqueStorage()._useMaxCompletionTokens = newValue}
+  }
 
-  public var extraHeaders: Dictionary<String,String> = [:]
+  public var extraHeaders: Dictionary<String,String> {
+    get {_storage._extraHeaders}
+    set {_uniqueStorage()._extraHeaders = newValue}
+  }
 
-  public var reasoningEffort: HV1ReasoningEffort = .unspecified
+  public var reasoningEffort: HV1ReasoningEffort {
+    get {_storage._reasoningEffort}
+    set {_uniqueStorage()._reasoningEffort = newValue}
+  }
 
-  public var isDefault: Bool = false
+  public var isDefault: Bool {
+    get {_storage._isDefault}
+    set {_uniqueStorage()._isDefault = newValue}
+  }
+
+  /// Safe OAuth status metadata for PROVIDER_KIND_CHATGPT; raw tokens are NEVER returned.
+  public var oauthConnected: Bool {
+    get {_storage._oauthConnected}
+    set {_uniqueStorage()._oauthConnected = newValue}
+  }
+
+  public var oauthEmail: String {
+    get {_storage._oauthEmail}
+    set {_uniqueStorage()._oauthEmail = newValue}
+  }
+
+  public var oauthPlanUsageEnabled: Bool {
+    get {_storage._oauthPlanUsageEnabled}
+    set {_uniqueStorage()._oauthPlanUsageEnabled = newValue}
+  }
+
+  public var oauthExpiresAtUnixMs: Int64 {
+    get {_storage._oauthExpiresAtUnixMs}
+    set {_uniqueStorage()._oauthExpiresAtUnixMs = newValue}
+  }
+
+  public var oauthReauthRequired: Bool {
+    get {_storage._oauthReauthRequired}
+    set {_uniqueStorage()._oauthReauthRequired = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _temperature: Double? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct HV1UpsertModelProfileRequest: Sendable {
@@ -708,6 +773,112 @@ public nonisolated struct HV1DeleteModelProfileResponse: Sendable {
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+}
+
+public nonisolated struct HV1StartChatGptOAuthRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var profileID: String = String()
+
+  public var redirectUri: String = String()
+
+  public var forceConsent: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1StartChatGptOAuthResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var authorizeURL: String = String()
+
+  public var state: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1CompleteChatGptOAuthRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var profileID: String = String()
+
+  public var state: String = String()
+
+  public var code: String = String()
+
+  public var clientID: String = String()
+
+  public var scope: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1CompleteChatGptOAuthResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var profile: HV1ModelProfile {
+    get {_profile ?? HV1ModelProfile()}
+    set {_profile = newValue}
+  }
+  /// Returns true if `profile` has been explicitly set.
+  public var hasProfile: Bool {self._profile != nil}
+  /// Clears the value of `profile`. Subsequent reads from it will return its default value.
+  public mutating func clearProfile() {self._profile = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _profile: HV1ModelProfile? = nil
+}
+
+public nonisolated struct HV1SignOutChatGptOAuthRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var profileID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1SignOutChatGptOAuthResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var profile: HV1ModelProfile {
+    get {_profile ?? HV1ModelProfile()}
+    set {_profile = newValue}
+  }
+  /// Returns true if `profile` has been explicitly set.
+  public var hasProfile: Bool {self._profile != nil}
+  /// Clears the value of `profile`. Subsequent reads from it will return its default value.
+  public mutating func clearProfile() {self._profile = nil}
+
+  public var remoteRevoked: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _profile: HV1ModelProfile? = nil
 }
 
 public nonisolated struct HV1ListMemoriesRequest: Sendable {
@@ -2587,98 +2758,195 @@ nonisolated extension HV1DeleteSessionResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ModelProfile"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{1}model\0\u{3}has_api_key\0\u{3}masked_api_key\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}is_default\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{1}model\0\u{3}has_api_key\0\u{3}masked_api_key\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}is_default\0\u{3}oauth_connected\0\u{3}oauth_email\0\u{3}oauth_plan_usage_enabled\0\u{3}oauth_expires_at_unix_ms\0\u{3}oauth_reauth_required\0")
+
+  fileprivate class _StorageClass {
+    var _id: String = String()
+    var _name: String = String()
+    var _kind: HV1ProviderKind = .unspecified
+    var _baseURL: String = String()
+    var _model: String = String()
+    var _hasApiKey_p: Bool = false
+    var _maskedApiKey: String = String()
+    var _maxTokens: Int32 = 0
+    var _temperature: Double? = nil
+    var _stream: Bool = false
+    var _useMaxCompletionTokens: Bool = false
+    var _extraHeaders: Dictionary<String,String> = [:]
+    var _reasoningEffort: HV1ReasoningEffort = .unspecified
+    var _isDefault: Bool = false
+    var _oauthConnected: Bool = false
+    var _oauthEmail: String = String()
+    var _oauthPlanUsageEnabled: Bool = false
+    var _oauthExpiresAtUnixMs: Int64 = 0
+    var _oauthReauthRequired: Bool = false
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _id = source._id
+      _name = source._name
+      _kind = source._kind
+      _baseURL = source._baseURL
+      _model = source._model
+      _hasApiKey_p = source._hasApiKey_p
+      _maskedApiKey = source._maskedApiKey
+      _maxTokens = source._maxTokens
+      _temperature = source._temperature
+      _stream = source._stream
+      _useMaxCompletionTokens = source._useMaxCompletionTokens
+      _extraHeaders = source._extraHeaders
+      _reasoningEffort = source._reasoningEffort
+      _isDefault = source._isDefault
+      _oauthConnected = source._oauthConnected
+      _oauthEmail = source._oauthEmail
+      _oauthPlanUsageEnabled = source._oauthPlanUsageEnabled
+      _oauthExpiresAtUnixMs = source._oauthExpiresAtUnixMs
+      _oauthReauthRequired = source._oauthReauthRequired
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.name) }()
-      case 3: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
-      case 4: try { try decoder.decodeSingularStringField(value: &self.baseURL) }()
-      case 5: try { try decoder.decodeSingularStringField(value: &self.model) }()
-      case 6: try { try decoder.decodeSingularBoolField(value: &self.hasApiKey_p) }()
-      case 7: try { try decoder.decodeSingularStringField(value: &self.maskedApiKey) }()
-      case 8: try { try decoder.decodeSingularInt32Field(value: &self.maxTokens) }()
-      case 9: try { try decoder.decodeSingularDoubleField(value: &self._temperature) }()
-      case 10: try { try decoder.decodeSingularBoolField(value: &self.stream) }()
-      case 11: try { try decoder.decodeSingularBoolField(value: &self.useMaxCompletionTokens) }()
-      case 12: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: &self.extraHeaders) }()
-      case 13: try { try decoder.decodeSingularEnumField(value: &self.reasoningEffort) }()
-      case 14: try { try decoder.decodeSingularBoolField(value: &self.isDefault) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._id) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._name) }()
+        case 3: try { try decoder.decodeSingularEnumField(value: &_storage._kind) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._baseURL) }()
+        case 5: try { try decoder.decodeSingularStringField(value: &_storage._model) }()
+        case 6: try { try decoder.decodeSingularBoolField(value: &_storage._hasApiKey_p) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._maskedApiKey) }()
+        case 8: try { try decoder.decodeSingularInt32Field(value: &_storage._maxTokens) }()
+        case 9: try { try decoder.decodeSingularDoubleField(value: &_storage._temperature) }()
+        case 10: try { try decoder.decodeSingularBoolField(value: &_storage._stream) }()
+        case 11: try { try decoder.decodeSingularBoolField(value: &_storage._useMaxCompletionTokens) }()
+        case 12: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: &_storage._extraHeaders) }()
+        case 13: try { try decoder.decodeSingularEnumField(value: &_storage._reasoningEffort) }()
+        case 14: try { try decoder.decodeSingularBoolField(value: &_storage._isDefault) }()
+        case 15: try { try decoder.decodeSingularBoolField(value: &_storage._oauthConnected) }()
+        case 16: try { try decoder.decodeSingularStringField(value: &_storage._oauthEmail) }()
+        case 17: try { try decoder.decodeSingularBoolField(value: &_storage._oauthPlanUsageEnabled) }()
+        case 18: try { try decoder.decodeSingularInt64Field(value: &_storage._oauthExpiresAtUnixMs) }()
+        case 19: try { try decoder.decodeSingularBoolField(value: &_storage._oauthReauthRequired) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.id.isEmpty {
-      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
-    }
-    if !self.name.isEmpty {
-      try visitor.visitSingularStringField(value: self.name, fieldNumber: 2)
-    }
-    if self.kind != .unspecified {
-      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 3)
-    }
-    if !self.baseURL.isEmpty {
-      try visitor.visitSingularStringField(value: self.baseURL, fieldNumber: 4)
-    }
-    if !self.model.isEmpty {
-      try visitor.visitSingularStringField(value: self.model, fieldNumber: 5)
-    }
-    if self.hasApiKey_p != false {
-      try visitor.visitSingularBoolField(value: self.hasApiKey_p, fieldNumber: 6)
-    }
-    if !self.maskedApiKey.isEmpty {
-      try visitor.visitSingularStringField(value: self.maskedApiKey, fieldNumber: 7)
-    }
-    if self.maxTokens != 0 {
-      try visitor.visitSingularInt32Field(value: self.maxTokens, fieldNumber: 8)
-    }
-    try { if let v = self._temperature {
-      try visitor.visitSingularDoubleField(value: v, fieldNumber: 9)
-    } }()
-    if self.stream != false {
-      try visitor.visitSingularBoolField(value: self.stream, fieldNumber: 10)
-    }
-    if self.useMaxCompletionTokens != false {
-      try visitor.visitSingularBoolField(value: self.useMaxCompletionTokens, fieldNumber: 11)
-    }
-    if !self.extraHeaders.isEmpty {
-      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: self.extraHeaders, fieldNumber: 12)
-    }
-    if self.reasoningEffort != .unspecified {
-      try visitor.visitSingularEnumField(value: self.reasoningEffort, fieldNumber: 13)
-    }
-    if self.isDefault != false {
-      try visitor.visitSingularBoolField(value: self.isDefault, fieldNumber: 14)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._id.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._id, fieldNumber: 1)
+      }
+      if !_storage._name.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._name, fieldNumber: 2)
+      }
+      if _storage._kind != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._kind, fieldNumber: 3)
+      }
+      if !_storage._baseURL.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._baseURL, fieldNumber: 4)
+      }
+      if !_storage._model.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._model, fieldNumber: 5)
+      }
+      if _storage._hasApiKey_p != false {
+        try visitor.visitSingularBoolField(value: _storage._hasApiKey_p, fieldNumber: 6)
+      }
+      if !_storage._maskedApiKey.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._maskedApiKey, fieldNumber: 7)
+      }
+      if _storage._maxTokens != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._maxTokens, fieldNumber: 8)
+      }
+      try { if let v = _storage._temperature {
+        try visitor.visitSingularDoubleField(value: v, fieldNumber: 9)
+      } }()
+      if _storage._stream != false {
+        try visitor.visitSingularBoolField(value: _storage._stream, fieldNumber: 10)
+      }
+      if _storage._useMaxCompletionTokens != false {
+        try visitor.visitSingularBoolField(value: _storage._useMaxCompletionTokens, fieldNumber: 11)
+      }
+      if !_storage._extraHeaders.isEmpty {
+        try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: _storage._extraHeaders, fieldNumber: 12)
+      }
+      if _storage._reasoningEffort != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._reasoningEffort, fieldNumber: 13)
+      }
+      if _storage._isDefault != false {
+        try visitor.visitSingularBoolField(value: _storage._isDefault, fieldNumber: 14)
+      }
+      if _storage._oauthConnected != false {
+        try visitor.visitSingularBoolField(value: _storage._oauthConnected, fieldNumber: 15)
+      }
+      if !_storage._oauthEmail.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._oauthEmail, fieldNumber: 16)
+      }
+      if _storage._oauthPlanUsageEnabled != false {
+        try visitor.visitSingularBoolField(value: _storage._oauthPlanUsageEnabled, fieldNumber: 17)
+      }
+      if _storage._oauthExpiresAtUnixMs != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._oauthExpiresAtUnixMs, fieldNumber: 18)
+      }
+      if _storage._oauthReauthRequired != false {
+        try visitor.visitSingularBoolField(value: _storage._oauthReauthRequired, fieldNumber: 19)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1ModelProfile, rhs: HV1ModelProfile) -> Bool {
-    if lhs.id != rhs.id {return false}
-    if lhs.name != rhs.name {return false}
-    if lhs.kind != rhs.kind {return false}
-    if lhs.baseURL != rhs.baseURL {return false}
-    if lhs.model != rhs.model {return false}
-    if lhs.hasApiKey_p != rhs.hasApiKey_p {return false}
-    if lhs.maskedApiKey != rhs.maskedApiKey {return false}
-    if lhs.maxTokens != rhs.maxTokens {return false}
-    if lhs._temperature != rhs._temperature {return false}
-    if lhs.stream != rhs.stream {return false}
-    if lhs.useMaxCompletionTokens != rhs.useMaxCompletionTokens {return false}
-    if lhs.extraHeaders != rhs.extraHeaders {return false}
-    if lhs.reasoningEffort != rhs.reasoningEffort {return false}
-    if lhs.isDefault != rhs.isDefault {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._id != rhs_storage._id {return false}
+        if _storage._name != rhs_storage._name {return false}
+        if _storage._kind != rhs_storage._kind {return false}
+        if _storage._baseURL != rhs_storage._baseURL {return false}
+        if _storage._model != rhs_storage._model {return false}
+        if _storage._hasApiKey_p != rhs_storage._hasApiKey_p {return false}
+        if _storage._maskedApiKey != rhs_storage._maskedApiKey {return false}
+        if _storage._maxTokens != rhs_storage._maxTokens {return false}
+        if _storage._temperature != rhs_storage._temperature {return false}
+        if _storage._stream != rhs_storage._stream {return false}
+        if _storage._useMaxCompletionTokens != rhs_storage._useMaxCompletionTokens {return false}
+        if _storage._extraHeaders != rhs_storage._extraHeaders {return false}
+        if _storage._reasoningEffort != rhs_storage._reasoningEffort {return false}
+        if _storage._isDefault != rhs_storage._isDefault {return false}
+        if _storage._oauthConnected != rhs_storage._oauthConnected {return false}
+        if _storage._oauthEmail != rhs_storage._oauthEmail {return false}
+        if _storage._oauthPlanUsageEnabled != rhs_storage._oauthPlanUsageEnabled {return false}
+        if _storage._oauthExpiresAtUnixMs != rhs_storage._oauthExpiresAtUnixMs {return false}
+        if _storage._oauthReauthRequired != rhs_storage._oauthReauthRequired {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3028,6 +3296,234 @@ nonisolated extension HV1DeleteModelProfileResponse: SwiftProtobuf.Message, Swif
 
   public static func ==(lhs: HV1DeleteModelProfileResponse, rhs: HV1DeleteModelProfileResponse) -> Bool {
     if lhs.ok != rhs.ok {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1StartChatGptOAuthRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".StartChatGptOAuthRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}profile_id\0\u{3}redirect_uri\0\u{3}force_consent\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.profileID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.redirectUri) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.forceConsent) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.profileID.isEmpty {
+      try visitor.visitSingularStringField(value: self.profileID, fieldNumber: 1)
+    }
+    if !self.redirectUri.isEmpty {
+      try visitor.visitSingularStringField(value: self.redirectUri, fieldNumber: 2)
+    }
+    if self.forceConsent != false {
+      try visitor.visitSingularBoolField(value: self.forceConsent, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1StartChatGptOAuthRequest, rhs: HV1StartChatGptOAuthRequest) -> Bool {
+    if lhs.profileID != rhs.profileID {return false}
+    if lhs.redirectUri != rhs.redirectUri {return false}
+    if lhs.forceConsent != rhs.forceConsent {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1StartChatGptOAuthResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".StartChatGptOAuthResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}authorize_url\0\u{1}state\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.authorizeURL) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.state) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.authorizeURL.isEmpty {
+      try visitor.visitSingularStringField(value: self.authorizeURL, fieldNumber: 1)
+    }
+    if !self.state.isEmpty {
+      try visitor.visitSingularStringField(value: self.state, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1StartChatGptOAuthResponse, rhs: HV1StartChatGptOAuthResponse) -> Bool {
+    if lhs.authorizeURL != rhs.authorizeURL {return false}
+    if lhs.state != rhs.state {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CompleteChatGptOAuthRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CompleteChatGptOAuthRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}profile_id\0\u{1}state\0\u{1}code\0\u{3}client_id\0\u{1}scope\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.profileID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.state) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.code) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.clientID) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.scope) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.profileID.isEmpty {
+      try visitor.visitSingularStringField(value: self.profileID, fieldNumber: 1)
+    }
+    if !self.state.isEmpty {
+      try visitor.visitSingularStringField(value: self.state, fieldNumber: 2)
+    }
+    if !self.code.isEmpty {
+      try visitor.visitSingularStringField(value: self.code, fieldNumber: 3)
+    }
+    if !self.clientID.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientID, fieldNumber: 4)
+    }
+    if !self.scope.isEmpty {
+      try visitor.visitSingularStringField(value: self.scope, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CompleteChatGptOAuthRequest, rhs: HV1CompleteChatGptOAuthRequest) -> Bool {
+    if lhs.profileID != rhs.profileID {return false}
+    if lhs.state != rhs.state {return false}
+    if lhs.code != rhs.code {return false}
+    if lhs.clientID != rhs.clientID {return false}
+    if lhs.scope != rhs.scope {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CompleteChatGptOAuthResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CompleteChatGptOAuthResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}profile\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._profile) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._profile {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CompleteChatGptOAuthResponse, rhs: HV1CompleteChatGptOAuthResponse) -> Bool {
+    if lhs._profile != rhs._profile {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1SignOutChatGptOAuthRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SignOutChatGptOAuthRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}profile_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.profileID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.profileID.isEmpty {
+      try visitor.visitSingularStringField(value: self.profileID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1SignOutChatGptOAuthRequest, rhs: HV1SignOutChatGptOAuthRequest) -> Bool {
+    if lhs.profileID != rhs.profileID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1SignOutChatGptOAuthResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SignOutChatGptOAuthResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}profile\0\u{3}remote_revoked\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._profile) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.remoteRevoked) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._profile {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if self.remoteRevoked != false {
+      try visitor.visitSingularBoolField(value: self.remoteRevoked, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1SignOutChatGptOAuthResponse, rhs: HV1SignOutChatGptOAuthResponse) -> Bool {
+    if lhs._profile != rhs._profile {return false}
+    if lhs.remoteRevoked != rhs.remoteRevoked {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -38,13 +38,16 @@ enum ProviderKindDTO: String, Codable, CaseIterable, Identifiable, Sendable {
     case openAICompatible = "PROVIDER_KIND_OPENAI_COMPATIBLE"
     case openAIResponses = "PROVIDER_KIND_OPENAI_RESPONSES"
     case anthropic = "PROVIDER_KIND_ANTHROPIC"
+    case chatGPT = "PROVIDER_KIND_CHATGPT"
 
     var id: String { rawValue }
+    var usesResponsesAPI: Bool { self == .openAIResponses || self == .chatGPT }
     var displayName: String {
         switch self {
         case .openAICompatible: return "OpenAI 兼容 (Chat Completions)"
         case .openAIResponses: return "OpenAI Responses (/responses)"
         case .anthropic: return "Anthropic Messages (/v1/messages)"
+        case .chatGPT: return "ChatGPT 登录（使用 ChatGPT 套餐）"
         }
     }
 
@@ -55,6 +58,7 @@ enum ProviderKindDTO: String, Codable, CaseIterable, Identifiable, Sendable {
             switch n {
             case 2: self = .openAIResponses
             case 3: self = .anthropic
+            case 4: self = .chatGPT
             default: self = .openAICompatible
             }
             return
@@ -557,10 +561,30 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
     var reasoningEffort: String?
     var stream: Bool = true
     var isDefault: Bool = false
+    var oauthConnected: Bool = false
+    var oauthEmail: String = ""
+    var oauthPlanUsageEnabled: Bool = false
+    var oauthExpiresAtUnixMs: Int64 = 0
+    var oauthReauthRequired: Bool = false
+
+    var isCredentialReady: Bool {
+        kind == .chatGPT ? (oauthConnected && oauthPlanUsageEnabled) : hasApiKey
+    }
+
+    var credentialStatusHint: String? {
+        if kind == .chatGPT {
+            if oauthReauthRequired { return "需重新登录" }
+            if !oauthConnected { return "未登录" }
+            if !oauthPlanUsageEnabled { return "未授权套餐" }
+            return nil
+        }
+        return hasApiKey ? nil : "未设密钥"
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, name, kind, baseUrl, model, hasApiKey, maskedApiKey, maxTokens, stream, isDefault
         case temperature, useMaxCompletionTokens, extraHeaders, reasoningEffort
+        case oauthConnected, oauthEmail, oauthPlanUsageEnabled, oauthExpiresAtUnixMs, oauthReauthRequired
     }
     init(
         id: String = "",
@@ -596,6 +620,15 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
         // Non-optional proto3 booleans are omitted when false.
         stream = try c.decodeIfPresent(Bool.self, forKey: .stream) ?? false
         isDefault = (try? c.decodeIfPresent(Bool.self, forKey: .isDefault)) ?? false
+        oauthConnected = (try? c.decodeIfPresent(Bool.self, forKey: .oauthConnected)) ?? false
+        oauthEmail = (try? c.decodeIfPresent(String.self, forKey: .oauthEmail)) ?? ""
+        oauthPlanUsageEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .oauthPlanUsageEnabled)) ?? false
+        if let s = try? c.decodeIfPresent(String.self, forKey: .oauthExpiresAtUnixMs), let v = Int64(s) {
+            oauthExpiresAtUnixMs = v
+        } else {
+            oauthExpiresAtUnixMs = (try? c.decodeIfPresent(Int64.self, forKey: .oauthExpiresAtUnixMs)) ?? 0
+        }
+        oauthReauthRequired = (try? c.decodeIfPresent(Bool.self, forKey: .oauthReauthRequired)) ?? false
     }
 }
 

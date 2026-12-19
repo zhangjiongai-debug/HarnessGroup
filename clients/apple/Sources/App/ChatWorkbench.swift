@@ -141,8 +141,22 @@ private struct WelcomeView: View {
                     Button("重新连接") { Task { await store.connectToSelectedEndpoint() } }
                         .buttonStyle(.borderedProminent)
                 }
-            } else if store.modelProfiles.first(where: { $0.id == store.selectedModelProfileID })?.hasApiKey != true {
-                Label(store.modelProfiles.isEmpty ? "配置模型后即可开始任务" : "当前模型尚未配置 API 密钥", systemImage: "key")
+            } else if let active = store.modelProfiles.first(where: { $0.id == store.selectedModelProfileID }), !active.isCredentialReady {
+                if active.kind == .chatGPT {
+                    let msg: String = {
+                        if active.oauthReauthRequired { return "ChatGPT 登录已失效，请重新登录" }
+                        if !active.oauthConnected { return "当前 ChatGPT 模型尚未登录" }
+                        return "已登录 ChatGPT，但尚未授权使用套餐额度"
+                    }()
+                    Label(msg, systemImage: "person.crop.circle.badge.exclamationmark")
+                        .foregroundStyle(.orange)
+                } else {
+                    Label("当前模型尚未配置 API 密钥", systemImage: "key")
+                        .foregroundStyle(.orange)
+                }
+                ModelSettingsButton { Text("配置模型…") }
+            } else if store.modelProfiles.isEmpty {
+                Label("配置模型后即可开始任务", systemImage: "key")
                     .foregroundStyle(.orange)
                 ModelSettingsButton { Text("配置模型…") }
             }
