@@ -37,12 +37,7 @@ jobs:
           BASE_VER="$(tr -d '[:space:]' < clients/apple/VERSION)"
           BUILD_NUM="$(git rev-list --count HEAD)"
           SHORT_SHA="$(git rev-parse --short HEAD)"
-          DOT_COUNT="$(printf '%s' "$BASE_VER" | tr -cd '.' | wc -c | tr -d ' ')"
-          if [ "$DOT_COUNT" -eq 1 ]; then
-            APP_VERSION="${BASE_VER}.${BUILD_NUM}"
-          else
-            APP_VERSION="$BASE_VER"
-          fi
+          APP_VERSION="$(bash scripts/component-version.sh macos "$BASE_VER")"
           TAG_NAME="macos-v${APP_VERSION}"
 
           APP_VERSION="$APP_VERSION" \
