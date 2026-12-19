@@ -76,6 +76,8 @@ struct WorkspaceSidebar: View {
             .padding(.horizontal, 9).padding(.vertical, 5)
         }
         .padding(10)
+        // Needed on the sidebar column AND on the split view: each owns a system toggle.
+        .modifier(UseCustomSidebarToggle())
         .onChange(of: store.selectedEndpointID) {
             search = ""
             collapsed = []

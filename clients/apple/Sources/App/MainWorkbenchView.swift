@@ -168,7 +168,7 @@ struct MainWorkbenchView: View {
     }
 }
 
-private struct UseCustomSidebarToggle: ViewModifier {
+struct UseCustomSidebarToggle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 15.0, *) {
             content.toolbar(removing: .sidebarToggle)
