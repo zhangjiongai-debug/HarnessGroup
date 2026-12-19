@@ -154,7 +154,11 @@ struct ComposerBar: View {
     }
 
     private var usageSummary: some View {
-        let records = store.activeSessionDetail?.usageRecords ?? []
+        let all = store.activeSessionDetail?.usageRecords ?? []
+        let records = all.filter(\.isMain)
+        let auxiliary = all.filter { !$0.isMain }
+        let total = auxiliary.reduce(Int64(0)) { $0 + $1.usage.inputTokens + $1.usage.outputTokens }
+        let auxPart = total > 0 ? " · 辅助 \(SidebarCatalog.tokenText(total))" : ""
         let input = records.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
         let output = records.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
         let cacheRead = records.reduce(Int64(0)) { $0 + $1.usage.cacheReadTokens }
@@ -163,12 +167,18 @@ struct ComposerBar: View {
             store.activeSessionDetail?.messages.count
             ?? Int(store.sessions.first { $0.id == store.selectedSessionID }?.messageCount ?? 0)
         let cachePart = cacheRead > 0 ? "（缓存 \(SidebarCatalog.tokenText(cacheRead))）" : ""
-        var help = "输入 \(input) / 输出 \(output)（缓存读 \(cacheRead)，缓存写 \(cacheWrite)）"
+        var help = "主对话：输入 \(input) / 输出 \(output)（缓存读 \(cacheRead)，缓存写 \(cacheWrite)）"
+        if total > 0 {
+            let compact = auxiliary.filter(\.isCompaction)
+            let cin = compact.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
+            let cout = compact.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
+            help += "\n辅助调用：共 \(total) tokens · 压缩输入 \(cin) / 输出 \(cout)"
+        }
         if let last = records.last, !last.model.isEmpty {
             help += "\n最近模型：" + (last.providerName.isEmpty ? "" : "\(last.providerName) · ") + last.model
         }
         return Text(
-            "输入 \(SidebarCatalog.tokenText(input))\(cachePart) · 输出 \(SidebarCatalog.tokenText(output)) tokens · \(count) 条消息"
+            "输入 \(SidebarCatalog.tokenText(input))\(cachePart) · 输出 \(SidebarCatalog.tokenText(output))\(auxPart) tokens · \(count) 条消息"
         )
         .font(.caption)
         .foregroundStyle(.secondary)

@@ -18,12 +18,7 @@ GIT_SHORT_SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo 
 APP_BUILD="${APP_BUILD:-$GIT_BUILD_COUNT}"
 APP_COMMIT="${APP_COMMIT:-$GIT_SHORT_SHA}"
 if [ -z "${APP_VERSION:-}" ]; then
-    DOT_COUNT="$(printf '%s' "$BASE_VER" | tr -cd '.' | wc -c | tr -d ' ')"
-    if [ "$DOT_COUNT" -eq 1 ]; then
-        APP_VERSION="${BASE_VER}.${APP_BUILD}"
-    else
-        APP_VERSION="$BASE_VER"
-    fi
+    APP_VERSION="$(bash "$REPO_ROOT/scripts/component-version.sh" macos "$BASE_VER")"
 fi
 GITHUB_REPO="${GITHUB_REPOSITORY:-zhangjiongai-debug/HarnessGroup}"
 

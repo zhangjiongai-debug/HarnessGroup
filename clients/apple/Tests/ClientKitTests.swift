@@ -59,6 +59,18 @@ struct ClientKitTestRunner {
 
         try testModelCatalog()
         try testCompactDisplayAndGitHubAppDTO()
+        let usage = try JSONDecoder().decode([UsageRecordDTO].self, from: Data(#"[{"usage":{"inputTokens":"42"}},{"category":"USAGE_CATEGORY_MAIN"},{"category":"USAGE_CATEGORY_COMPACTION","usage":{"outputTokens":"15"}},{"category":3},{"category":2}]"#.utf8))
+        precondition(usage.filter(\.isMain).count == 2 && usage.filter(\.isCompaction).count == 2)
+        precondition(usage.filter(\.isCompaction).first?.usage.outputTokens == 15)
+        precondition(ProviderBalanceAmount(currency: "CNY", value: "-3.40").display == "-¥3.40")
+        precondition(ProviderBalanceAmount(currency: "USD", value: "0").display == "$0")
+        var balanceProfile = ModelProfileDTO()
+        precondition(balanceProfile.supportsModelBalance)
+        balanceProfile.kind = .chatGPT
+        precondition(!balanceProfile.supportsModelBalance)
+        balanceProfile.kind = .openAICompatible
+        balanceProfile.baseUrl = "https://api.deepseek.com.example.org"
+        precondition(!balanceProfile.supportsModelBalance)
         try testCodexQuota()
 
         // 3. Verify macOS UI Software Update version comparator & GitHub Release manifest parsing.

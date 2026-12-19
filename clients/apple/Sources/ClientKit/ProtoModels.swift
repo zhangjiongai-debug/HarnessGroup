@@ -340,10 +340,20 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
     var model: String = ""
     var usage: TokenUsageDTO = TokenUsageDTO()
 
-    enum CodingKeys: String, CodingKey { case id, providerName, model, usage }
+    var category: String
+    static let categories = ["UNSPECIFIED", "MAIN", "MEMORY", "COMPACTION", "TITLE", "WORKFLOW", "SUBAGENT", "TEAMMATE", "EVALUATOR"].map { "USAGE_CATEGORY_" + $0 }
+    var isMain: Bool { category == Self.categories[0] || category == Self.categories[1] }
+    var isCompaction: Bool { category == "USAGE_CATEGORY_COMPACTION" }
+
+    enum CodingKeys: String, CodingKey { case id, providerName, model, usage, category }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        if let index = try? c.decode(Int.self, forKey: .category), Self.categories.indices.contains(index) {
+            category = Self.categories[index]
+        } else {
+            category = (try? c.decode(String.self, forKey: .category)) ?? Self.categories[0]
+        }
         providerName = (try? c.decodeIfPresent(String.self, forKey: .providerName)) ?? ""
         model = (try? c.decodeIfPresent(String.self, forKey: .model)) ?? ""
         usage = (try? c.decodeIfPresent(TokenUsageDTO.self, forKey: .usage)) ?? TokenUsageDTO()

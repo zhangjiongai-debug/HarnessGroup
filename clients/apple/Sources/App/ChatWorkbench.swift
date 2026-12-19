@@ -28,35 +28,13 @@ struct ChatWorkbenchColumn: View {
                 .padding(.horizontal)
             }
             if (store.activeSessionDetail?.messages.isEmpty ?? true) && store.liveDraft == nil
-                && store.pendingInterrupts.isEmpty
+                && store.pendingInterrupts.isEmpty && !store.isRunningTurn && !store.submitting && store.compactStartedAt == nil
             {
                 WelcomeView()
             } else if details {
                 transcript.id(store.selectedSessionID)
             } else {
                 compactProgressView.id(store.selectedSessionID)
-            }
-            if let start = store.compactStartedAt {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("正在压缩上下文…")
-                    TimelineView(.periodic(from: start, by: 1)) { tick in
-                        Text(EndpointStore.durationText(since: start, to: tick.date))
-                    }
-                    Spacer()
-                }
-                .monospacedDigit().font(.callout).foregroundStyle(.secondary)
-                .padding(.horizontal, 22).padding(.bottom, 6)
-            } else if store.isRunningTurn || store.submitting {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text(
-                        store.submitting
-                            ? "正在提交…" : store.runStatusDetail.isEmpty ? store.runStatus.badgeText : store.runStatusDetail
-                    )
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                    Spacer()
-                }.padding(.horizontal, 22).padding(.bottom, 6)
             }
             if let notice = store.composerNotice {
                 HStack {
@@ -72,6 +50,30 @@ struct ChatWorkbenchColumn: View {
         .onChange(of: store.selectedSessionID) { follow = true }
     }
 
+    @ViewBuilder private var runProgress: some View {
+        if let start = store.compactStartedAt {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("正在压缩上下文…")
+                TimelineView(.periodic(from: start, by: 1)) { tick in
+                    Text(EndpointStore.durationText(since: start, to: tick.date))
+                }
+                Spacer()
+            }
+            .monospacedDigit().font(.callout).foregroundStyle(.secondary)
+
+        } else if store.isRunningTurn || store.submitting {
+            HStack {
+                ProgressView().controlSize(.small)
+                Text(
+                    store.submitting
+                        ? "正在提交…" : store.runStatusDetail.isEmpty ? store.runStatus.badgeText : store.runStatusDetail
+                )
+                .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                Spacer()
+            }
+        }
+    }
 
     /// Compact conversation view (精简显示), aligned 1:1 with HarnessStudio's progressView:
     /// shows only user prompt bubbles, completed final replies, round/elapsed timer, todo checklist,
@@ -140,10 +142,6 @@ struct ChatWorkbenchColumn: View {
                                 }
                             }
                         }
-                    } else if running {
-                        Label("运行中，尚未列出步骤", systemImage: "clock")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
                     }
 
                     if !running, let reply = messages.last, reply.role == "assistant",
@@ -152,6 +150,7 @@ struct ChatWorkbenchColumn: View {
                         compactAssistantReply(reply.plainText)
                     }
 
+                    runProgress
                     ForEach(store.pendingInterrupts) { ApprovalCardView(request: $0) }
                     Color.clear.frame(height: 1).id("compact-end")
                 }
@@ -213,6 +212,7 @@ struct ChatWorkbenchColumn: View {
                             MessageBubbleView(message: message, details: details)
                         }
                         if let draft = store.liveDraft { LiveDraftBubbleView(draft: draft) }
+                        runProgress
                         ForEach(store.pendingInterrupts) { ApprovalCardView(request: $0) }
                         Color.clear.frame(height: 1).id("end")
                     }

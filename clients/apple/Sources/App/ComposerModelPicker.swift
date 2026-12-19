@@ -88,6 +88,30 @@ struct ComposerModelPicker: View {
     @State private var overModelID: String?
     @State private var keyboardLevel: ReasoningLevel?
     @FocusState private var focused: Bool
+    @State private var balances: [String: String] = [:]
+
+    private func refreshBalances() async {
+        balances = [:]
+        guard let client = store.activeClient else { return }
+        await withTaskGroup(of: (String, String).self) { group in
+            for profile in store.modelProfiles where profile.supportsModelBalance && profile.hasApiKey {
+                let id = profile.id
+                group.addTask {
+                    let value = try? await client.providerBalance(profileID: id)
+                    return (id, value ?? "—")
+                }
+            }
+            for await (id, value) in group {
+                guard !Task.isCancelled, client === store.activeClient else { return }
+                balances[id] = value
+            }
+        }
+    }
+
+    private func balanceText(_ profile: ModelProfileDTO) -> String? {
+        guard profile.supportsModelBalance else { return nil }
+        return profile.hasApiKey ? balances[profile.id] ?? "…" : "—"
+    }
 
     private let secondary = Color(white: 0.56)
     private let rowHeight: CGFloat = 38
@@ -131,6 +155,7 @@ struct ComposerModelPicker: View {
             .frame(minWidth: 200, maxWidth: listWidthLimit, alignment: .leading)
             .fixedSize()
             .modifier(PickerCard())
+            .task(id: store.selectedEndpointID) { await refreshBalances() }
             .overlayPreferenceValue(ModelButtonBounds.self) { bounds in
                 if let bounds, let profile = activeProfile, profile.showsReasoning {
                     GeometryReader { proxy in
@@ -191,6 +216,10 @@ struct ComposerModelPicker: View {
                     HStack(spacing: 10) {
                         HStack(spacing: 6) {
                             Text(title).lineLimit(1).truncationMode(.middle)
+                            if let amount = balanceText(profile) {
+                                Text(amount).font(.caption).monospacedDigit().foregroundStyle(secondary)
+                                    .lineLimit(1).layoutPriority(1)
+                            }
                             if profile.showsReasoning {
                                 Text(profile.reasoningLevel.title).foregroundStyle(secondary).fixedSize()
                             }
@@ -206,7 +235,7 @@ struct ComposerModelPicker: View {
                 .buttonStyle(PickerRow(highlighted: active, height: rowHeight))
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("model-row-\(title)")
-                .help(([profile.name, profile.model, profile.kind.displayName] + [profile.credentialStatusHint].compactMap { $0 })
+                .help(([profile.name, profile.model, profile.kind.displayName] + [profile.credentialStatusHint, balanceText(profile).map { $0 == "—" ? "余额不可用" : "余额 " + $0 }].compactMap { $0 })
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                 .anchorPreference(key: ModelButtonBounds.self, value: .bounds) { active ? $0 : nil }
                 .onHover { inside in
