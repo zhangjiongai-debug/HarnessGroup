@@ -47,6 +47,7 @@ final class AppUpdater: ObservableObject {
     }
 
     func openSheetAndCheckForUpdates() {
+        if case .installing = state { return }
         isSheetPresented = true
         checkForUpdates()
     }
@@ -185,19 +186,29 @@ final class AppUpdater: ObservableObject {
                 try Self.validateExtractedAppBundle(stagedAppURL)
 
                 self.state = .installing(candidate: candidate, step: "正在应用更新并重启 HarnessGroup…")
+                // SwiftUI's onDismiss can run before AppKit detaches the sheet.
+                isSheetPresented = false
+                let deadline = ContinuousClock.now + .seconds(3)
+                while NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0.attachedSheet != nil }) {
+                    guard ContinuousClock.now < deadline else {
+                        throw NSError(domain: "HarnessUpdater", code: 409, userInfo: [
+                            NSLocalizedDescriptionKey: "仍有对话框阻止应用退出。请关闭其他对话框后重试更新。"
+                        ])
+                    }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
                 try Self.spawnAtomicSwapAndRelaunchHelper(
                     currentPID: ProcessInfo.processInfo.processIdentifier,
                     targetAppURL: bundleURL,
                     stagedAppURL: stagedAppURL,
                     tempRootURL: tempRoot
                 )
-
-                try? await Task.sleep(nanoseconds: 250_000_000)
-                NSApplication.shared.terminate(nil)
+                NSApp.terminate(nil)
             } catch {
                 try? FileManager.default.removeItem(at: tempRoot)
                 if !Task.isCancelled {
                     self.state = .failed(error.localizedDescription)
+                    self.isSheetPresented = true
                 }
             }
         }
@@ -350,6 +361,11 @@ final class AppUpdater: ObservableObject {
           fi
           sleep 0.2
         done
+
+        if kill -0 "$OLD_PID" 2>/dev/null; then
+          rm -rf "$TEMP_ROOT"
+          exit 1
+        fi
 
         rm -rf "$BACKUP_APP"
         if [ -d "$TARGET_APP" ]; then
