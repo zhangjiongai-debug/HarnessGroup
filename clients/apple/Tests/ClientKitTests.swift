@@ -158,6 +158,41 @@ struct ClientKitTestRunner {
         assert(pickedStable?.tagName == "macos-v0.1.10", "Draft and prerelease releases should be ignored")
 
         print("All macOS ClientKit tests passed!")
+        try testSidebarCatalog()
+    }
+
+    static func testSidebarCatalog() throws {
+        // Default project detection (hidden from the sidebar「项目」list and composer picker).
+        assert(SidebarCatalog.isDefaultProject(id: "default"))
+        assert(SidebarCatalog.isDefaultProject(id: " Default "))
+        assert(!SidebarCatalog.isDefaultProject(id: "proj-a", name: "default"))
+        assert(!SidebarCatalog.isDefaultProject(id: "proj-a", name: "Alpha"))
+
+        let projects = [
+            ProjectDTO(id: "default", name: "default"),
+            ProjectDTO(id: "p1", name: "Alpha"),
+            ProjectDTO(id: "p2", name: "Beta"),
+        ]
+        assert(SidebarCatalog.visibleProjects(projects).map { $0.id } == ["p1", "p2"])
+
+        func sess(_ id: String, project: String, messages: Int32, updated: Int64, title: String = "") -> SessionSummaryDTO {
+            let json = #"{"id":"\#(id)","projectId":"\#(project)","title":"\#(title.isEmpty ? id : title)","messageCount":\#(messages),"updatedAtUnixMs":"\#(updated)"}"#
+            return try! JSONDecoder().decode(SessionSummaryDTO.self, from: Data(json.utf8))
+        }
+        let sessions = [
+            sess("empty-new", project: "default", messages: 0, updated: 9000),
+            sess("d1", project: "default", messages: 3, updated: 1000),
+            sess("a1", project: "p1", messages: 2, updated: 3000),
+            sess("b1", project: "p2", messages: 5, updated: 2000),
+        ]
+        // Recent sessions include default-project sessions, skip empty ones, newest first.
+        assert(SidebarCatalog.recentSessions(sessions).map { $0.id } == ["a1", "b1", "d1"])
+        assert(SidebarCatalog.recentSessions(sessions, query: "B1").map { $0.id } == ["b1"])
+
+        assert(SidebarCatalog.tokenText(0) == "0.0k")
+        assert(SidebarCatalog.tokenText(1234) == "1.2k")
+        assert(SidebarCatalog.tokenText(12500) == "12.5k")
+        print("Sidebar catalog tests passed!")
     }
 
     static func testModelCatalog() throws {

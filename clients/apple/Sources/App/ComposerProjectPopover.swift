@@ -1,0 +1,147 @@
+import SwiftUI
+
+/// 项目选择器：从输入框上方按钮向上弹出的深色卡片（搜索 + 新建项目 + 项目列表），与 HarnessStudio 的工作区选择器一致。
+struct ComposerProjectPopover: View {
+    @EnvironmentObject private var store: EndpointStore
+    var selectedProjectID: String?
+    var onSelect: (String) -> Void
+    var onCreateProject: () -> Void
+    var onClose: () -> Void
+
+    @State private var searchText = ""
+    @FocusState private var searchFocused: Bool
+
+    private static let rowHeight: CGFloat = 36
+    private static let maxVisibleRows = 8
+    private static let pickerText = Color.white
+    private static let pickerSecondary = Color(white: 0.56)
+
+    private var filteredProjects: [ProjectDTO] {
+        let visible = SidebarCatalog.visibleProjects(store.projects)
+        let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return visible }
+        return visible.filter { $0.name.localizedCaseInsensitiveContains(keyword) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            searchField
+            hairline.padding(.vertical, 6)
+            newProjectRow
+            hairline.padding(.vertical, 6)
+            projectList
+        }
+        .padding(14)
+        .frame(width: 320)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255))
+                .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .environment(\.colorScheme, .dark)
+        .onExitCommand { onClose() }
+    }
+
+    private var hairline: some View {
+        Rectangle().fill(Color.white.opacity(0.09)).frame(height: 1)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13))
+                .foregroundStyle(Self.pickerSecondary)
+            TextField("搜索项目", text: $searchText)
+                .textFieldStyle(.plain)
+                .font(.callout)
+                .foregroundStyle(Self.pickerText)
+                .focused($searchFocused)
+                .onExitCommand { onClose() }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.06)))
+        .padding(.bottom, 4)
+        .onAppear { searchFocused = true }
+    }
+
+    private var newProjectRow: some View {
+        Button(action: onCreateProject) {
+            HStack(spacing: 10) {
+                Image(systemName: "folder.badge.plus")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Self.pickerSecondary)
+                    .frame(width: 20)
+                Text("新建项目")
+                    .font(.callout)
+                    .foregroundStyle(Self.pickerText)
+                Spacer(minLength: 8)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: Self.rowHeight)
+            .contentShape(Rectangle())
+            .hoverFill(RoundedRectangle(cornerRadius: 7, style: .continuous), opacity: 0.08)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var projectList: some View {
+        let projects = filteredProjects
+        if projects.isEmpty {
+            Text(searchText.trimmingCharacters(in: .whitespaces).isEmpty ? "还没有项目" : "没有匹配的项目")
+                .font(.callout)
+                .foregroundStyle(Self.pickerSecondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
+        } else if projects.count > Self.maxVisibleRows {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(projects) { projectRow($0) }
+                }
+            }
+            .frame(height: Self.rowHeight * CGFloat(Self.maxVisibleRows))
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(projects) { projectRow($0) }
+            }
+        }
+    }
+
+    private func projectRow(_ project: ProjectDTO) -> some View {
+        let selected = selectedProjectID == project.id
+        return Button {
+            onSelect(project.id)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: selected ? "folder.fill" : "folder")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(selected ? Color.white : Self.pickerSecondary)
+                    .frame(width: 20)
+                Text(project.name)
+                    .font(.callout)
+                    .foregroundStyle(Self.pickerText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 8)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: Self.rowHeight)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(selected ? Color.white.opacity(0.11) : .clear)
+            )
+            .hoverFill(RoundedRectangle(cornerRadius: 7, style: .continuous), opacity: 0.08)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}

@@ -41,6 +41,7 @@ struct HarnessGroupApp: App {
                     if !store.isConnected && !store.isConnecting {
                         store.bootstrap()
                     }
+                    updater.startBackgroundUpdateChecks()
                 }
         }
         .defaultSize(width: 1380, height: 860)

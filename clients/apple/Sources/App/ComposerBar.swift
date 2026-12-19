@@ -8,22 +8,12 @@ struct ComposerBar: View {
     @AppStorage("composer.editorHeight") private var height = 74.0
     @GestureState private var drag: CGFloat = 0
     @FocusState private var focused: Bool
+    @State private var showProjectPicker = false
 
     var body: some View {
-        VStack(spacing: 7) {
-            HStack {
-                Menu {
-                    Picker("工作区", selection: Binding(get: { store.selectedProjectID }, set: { store.selectProject($0) })) {
-                        ForEach(store.projects) { Text($0.name).tag($0.id) }
-                    }.pickerStyle(.inline)
-                    Divider()
-                    Button("编辑工作区…") { store.editProject(new: false) }
-                    Button("新建工作区…") { store.editProject(new: true) }
-                } label: {
-                    chip("folder", store.currentProject?.name ?? "选择工作区")
-                }
-            }
-            .foregroundStyle(.secondary).padding(.horizontal, 6).disabled(!store.isConnected)
+        VStack(alignment: .leading, spacing: 0) {
+            // 项目选择条在输入框卡片外面，紧贴卡片上沿（与 HarnessStudio 一致）。
+            projectBar
             VStack(spacing: 4) {
                 Capsule().fill(.secondary.opacity(0.32)).frame(width: 34, height: 3)
                     .frame(maxWidth: .infinity, minHeight: 14).contentShape(Rectangle())
@@ -72,10 +62,10 @@ struct ComposerBar: View {
                 }
                 .padding(.leading, 14).padding(.trailing, 9).padding(.vertical, 8)
             }
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 22))
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 22).strokeBorder(
-                    focused ? Color.accentColor.opacity(0.48) : Color.primary.opacity(0.14))
+                    store.planMode ? Color.primary.opacity(0.3) : Color.primary.opacity(0.12))
             )
             .shadow(color: .black.opacity(0.035), radius: 5, y: 2)
         }
@@ -86,9 +76,103 @@ struct ComposerBar: View {
             ComposerImageInput.handleDrop(providers, store: store)
         }
         .background(ComposerPasteMonitor(store: store))
+        .onChange(of: store.selectedSessionID) { showProjectPicker = false }
+        .onChange(of: showModelPicker) { if showModelPicker { showProjectPicker = false } }
+        .onChange(of: showComposerMenu) { if showComposerMenu { showProjectPicker = false } }
     }
 
-    private func chip(_ icon: String, _ name: String) -> some View {
+    /// 当前会话是否绑定了非默认项目（默认项目按 HarnessStudio 的做法显示为「选择项目」）。
+    private var assignedProject: ProjectDTO? {
+        guard let p = store.currentProject, !SidebarCatalog.isDefaultProject(id: p.id, name: p.name) else { return nil }
+        return p
+    }
+
+    /// 输入框上方的项目选择条：左侧项目按钮，右侧输入/输出 token 统计。
+    private var projectBar: some View {
+        let assigned = assignedProject
+        return HStack(spacing: 8) {
+            Button {
+                showModelPicker = false
+                showComposerMenu = false
+                showProjectPicker.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "folder")
+                        .font(.system(size: 12, weight: .medium))
+                    Text(assigned?.name ?? "选择项目")
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Color.secondary)
+                }
+                .foregroundStyle(assigned != nil ? Color.primary : Color.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.primary.opacity(0.06)))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .layoutPriority(1)
+            .disabled(!store.isConnected)
+            .help(assigned.map { "项目：\($0.name)\n点击切换" } ?? "选择项目（可选）")
+            .accessibilityIdentifier("composer-project-button")
+            .overlay(alignment: .bottomLeading) {
+                if showProjectPicker {
+                    ComposerProjectPopover(
+                        selectedProjectID: assigned?.id,
+                        onSelect: { id in
+                            showProjectPicker = false
+                            if id != store.selectedProjectID { store.selectProject(id) }
+                        },
+                        onCreateProject: {
+                            showProjectPicker = false
+                            store.editProject(new: true)
+                        },
+                        onClose: { showProjectPicker = false }
+                    )
+                    .offset(y: -34)
+                    .transition(.opacity)
+                }
+            }
+            .zIndex(2)
+
+            Spacer(minLength: 8)
+            usageSummary
+        }
+        .padding(.horizontal, 4)
+        .padding(.bottom, 5)
+        .zIndex(2)
+    }
+
+    private var usageSummary: some View {
+        let records = store.activeSessionDetail?.usageRecords ?? []
+        let input = records.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
+        let output = records.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
+        let cacheRead = records.reduce(Int64(0)) { $0 + $1.usage.cacheReadTokens }
+        let cacheWrite = records.reduce(Int64(0)) { $0 + $1.usage.cacheWriteTokens }
+        let count =
+            store.activeSessionDetail?.messages.count
+            ?? Int(store.sessions.first { $0.id == store.selectedSessionID }?.messageCount ?? 0)
+        let cachePart = cacheRead > 0 ? "（缓存 \(SidebarCatalog.tokenText(cacheRead))）" : ""
+        var help = "输入 \(input) / 输出 \(output)（缓存读 \(cacheRead)，缓存写 \(cacheWrite)）"
+        if let last = records.last, !last.model.isEmpty {
+            help += "\n最近模型：" + (last.providerName.isEmpty ? "" : "\(last.providerName) · ") + last.model
+        }
+        return Text(
+            "输入 \(SidebarCatalog.tokenText(input))\(cachePart) · 输出 \(SidebarCatalog.tokenText(output)) tokens · \(count) 条消息"
+        )
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        .lineLimit(1)
+        .truncationMode(.head)
+        .help(help)
+        .accessibilityIdentifier("composer-usage-summary")
+    }
+
+        private func chip(_ icon: String, _ name: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
             Text(name).lineLimit(1).truncationMode(.middle)
@@ -102,19 +186,19 @@ struct ComposerBar: View {
             Button {
                 store.stopActiveRun()
             } label: {
-                Image(systemName: "stop.fill").foregroundStyle(.white).frame(width: 31, height: 31).background(
-                    .red, in: Circle())
-            }.buttonStyle(.plain).help("停止任务（⌘.）")
+                Image(systemName: "stop.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 32, height: 32).background(Circle().fill(Color.red))
+            }.buttonStyle(.plain).help("停止（⌘.）")
         } else {
             Button {
                 store.sendTurn()
             } label: {
-                Image(systemName: "arrow.up").font(.body.bold()).foregroundStyle(.white)
-                    .frame(width: 31, height: 31).background(
-                        store.canSend ? Color.accentColor : Color.secondary.opacity(0.45), in: Circle())
+                Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 32, height: 32).background(
+                        Circle().fill(store.canSend ? Color.accentColor : Color.secondary.opacity(0.35)))
             }
             .buttonStyle(.plain).keyboardShortcut(.return, modifiers: .command)
-            .disabled(!store.canSend).help("发送（⌘↩）")
+            .disabled(!store.canSend).help("发送（⌘Enter）")
         }
     }
 }

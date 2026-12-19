@@ -22,6 +22,20 @@ final class AppUpdater: ObservableObject {
 
     private var activeTask: Task<Void, Never>?
 
+    // Background (silent) client update state, driven by AppBackgroundUpdate.swift.
+    enum BackgroundUpdate: Equatable {
+        case none
+        case downloading(version: String, progress: Double)
+        case ready(version: String)
+        case installing(version: String)
+    }
+    @Published var backgroundUpdate: BackgroundUpdate = .none
+    var backgroundCandidate: MacOSReleaseCandidate?
+    var backgroundStagedZip: URL?
+    var backgroundLoop: Task<Void, Never>?
+    var backgroundBusy = false
+    var installWhenStaged = false
+
     init() {
         let info = Bundle.main.infoDictionary ?? [:]
         let shortVer = (info["CFBundleShortVersionString"] as? String) ?? "0.1.0"
@@ -233,7 +247,7 @@ final class AppUpdater: ObservableObject {
         return req
     }
 
-    private static func fetchGitHubData(from url: URL, acceptJSONAPI: Bool) async throws -> Data {
+    static func fetchGitHubData(from url: URL, acceptJSONAPI: Bool) async throws -> Data {
         let req = makeGitHubRequest(url: url, acceptJSONAPI: acceptJSONAPI)
         let (data, resp) = try await URLSession.shared.data(for: req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 500
@@ -246,7 +260,7 @@ final class AppUpdater: ObservableObject {
         return data
     }
 
-    private func downloadFileWithProgress(
+    func downloadFileWithProgress(
         from url: URL,
         to destination: URL,
         expectedSize: Int64,
@@ -291,7 +305,7 @@ final class AppUpdater: ObservableObject {
         onProgress(received, max(total, received))
     }
 
-    nonisolated private static func runProcess(_ executable: String, arguments: [String]) throws {
+    nonisolated static func runProcess(_ executable: String, arguments: [String]) throws {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: executable)
         proc.arguments = arguments
@@ -309,7 +323,7 @@ final class AppUpdater: ObservableObject {
         }
     }
 
-    nonisolated private static func findExtractedAppBundle(in dir: URL) throws -> URL {
+    nonisolated static func findExtractedAppBundle(in dir: URL) throws -> URL {
         let direct = dir.appendingPathComponent("HarnessGroup.app", isDirectory: true)
         if FileManager.default.fileExists(atPath: direct.path) {
             return direct
@@ -323,7 +337,7 @@ final class AppUpdater: ObservableObject {
         ])
     }
 
-    nonisolated private static func validateExtractedAppBundle(_ appURL: URL) throws {
+    nonisolated static func validateExtractedAppBundle(_ appURL: URL) throws {
         let execURL = appURL.appendingPathComponent("Contents/MacOS/HarnessGroup")
         let plistURL = appURL.appendingPathComponent("Contents/Info.plist")
         guard FileManager.default.isExecutableFile(atPath: execURL.path),
@@ -342,7 +356,7 @@ final class AppUpdater: ObservableObject {
         try? runProcess("/usr/bin/xattr", arguments: ["-dr", "com.apple.quarantine", appURL.path])
     }
 
-    nonisolated private static func spawnAtomicSwapAndRelaunchHelper(
+    nonisolated static func spawnAtomicSwapAndRelaunchHelper(
         currentPID: Int32,
         targetAppURL: URL,
         stagedAppURL: URL,
