@@ -61,10 +61,47 @@ pub enum LlmError {
         #[source]
         source: serde_json::Error,
     },
+    #[error(
+        "{message} (HTTP {status}, Content-Type: {content_type}, events: {events}, body preview: {preview})"
+    )]
+    StreamFailure {
+        message: String,
+        status: u16,
+        content_type: String,
+        events: String,
+        preview: String,
+        retryable: bool,
+    },
     #[error("model configuration error: {0}")]
     Config(String),
     #[error("LLM call cancelled")]
     Cancelled,
+}
+
+impl LlmError {
+    /// Whether retrying the same request may succeed (transient stream / provider failures).
+    pub fn is_retryable(&self) -> bool {
+        match self {
+            LlmError::StreamFailure { retryable, .. } => *retryable,
+            LlmError::Http(e) => e.is_timeout() || e.is_connect() || e.is_body() || e.is_request(),
+            LlmError::ApiStatus { status, context_exceeded, .. } => {
+                !*context_exceeded
+                    && (*status == 408 || *status == 409 || *status == 425 || *status == 429 || (500..600).contains(status))
+            }
+            _ => false,
+        }
+    }
+}
+
+/// True when a model response carries no text, thinking, reasoning or tool call at all.
+pub fn response_is_empty(resp: &LlmResponse) -> bool {
+    !resp.blocks.iter().any(|b| match &b.kind {
+        Some(content_block::Kind::Text(t)) | Some(content_block::Kind::Thinking(t)) => {
+            !t.trim().is_empty()
+        }
+        Some(content_block::Kind::ToolUse(_)) | Some(content_block::Kind::Reasoning(_)) => true,
+        _ => false,
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -290,14 +327,29 @@ impl LlmClient {
         let mut tool_map: Vec<ToolAcc> = Vec::new();
         let mut usage = TokenUsage::default();
         let mut stop_reason = "end_turn".to_string();
+        let mut diag = StreamDiag::default();
 
-        let body_kind = read_provider_body(resp, cancel, endpoint.stream, |_event_name, data| {
+        let body_kind = read_provider_body(resp, cancel, endpoint.stream, |event_name, data| {
             if data == "[DONE]" {
+                diag.note("[DONE]", data);
+                diag.terminal = true;
                 return;
             }
             let Ok(v) = serde_json::from_str::<Value>(data) else {
+                diag.note(event_name, data);
                 return;
             };
+            let ev_type = v.get("type").and_then(Value::as_str).unwrap_or(event_name);
+            diag.note(if ev_type.is_empty() { "chunk" } else { ev_type }, data);
+            if diag.failed() {
+                return;
+            }
+            // In-stream error object, e.g. {"error":{"message":...}} (aligned with HarnessStudio).
+            if ev_type == "error" || v.get("error").is_some_and(|e| !e.is_null()) {
+                let msg = provider_error_message(&v, "provider stream error");
+                diag.fail(format!("provider stream error: {msg}"), provider_error_is_transient(&msg));
+                return;
+            }
             if let Some(u) = v.get("usage") {
                 usage = parse_openai_usage(u);
             }
@@ -305,6 +357,7 @@ impl LlmClient {
                 return;
             };
             if let Some(fr) = choice.get("finish_reason").and_then(Value::as_str) {
+                diag.terminal = true;
                 stop_reason = if fr == "tool_calls" {
                     "tool_use".to_string()
                 } else {
@@ -380,8 +433,22 @@ impl LlmClient {
         })
         .await?;
         if let ProviderBody::Json(raw) = body_kind {
+            if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+                if v.get("error").is_some_and(|e| !e.is_null()) {
+                    let msg = provider_error_message(&v, "provider error");
+                    return Err(meta.stream_failure(
+                        format!("provider returned an error: {msg}"),
+                        provider_error_is_transient(&msg),
+                        &StreamDiag::default(),
+                        &raw,
+                    ));
+                }
+            }
             return parse_openai_chat_non_stream(&raw, on_delta)
                 .map_err(|e| meta.attach_json_context(e, &raw));
+        }
+        if let Some(err) = diag.take_error(&meta) {
+            return Err(err);
         }
 
         let mut blocks = Vec::new();
@@ -414,11 +481,20 @@ impl LlmClient {
             }
         }
 
-        Ok(LlmResponse {
+        let out = LlmResponse {
             blocks,
             stop_reason,
             usage,
-        })
+        };
+        if response_is_empty(&out) {
+            let why = if diag.terminal {
+                "provider stream completed without any text or tool call"
+            } else {
+                "provider stream ended before completion (truncated) with no text or tool call"
+            };
+            return Err(meta.stream_failure(why.to_string(), true, &diag, ""));
+        }
+        Ok(out)
     }
 
     async fn call_openai_responses<F>(
@@ -474,15 +550,23 @@ impl LlmClient {
         let mut fc_calls: HashMap<String, (String, String, String)> = HashMap::new();
         let mut fc_order: Vec<String> = Vec::new();
         let mut usage = TokenUsage::default();
+        let mut diag = StreamDiag::default();
+        let mut incomplete_reason: Option<String> = None;
 
         let body_kind = read_provider_body(resp, cancel, stream_enabled, |event_name, data| {
             if data == "[DONE]" {
+                diag.note("[DONE]", data);
                 return;
             }
             let Ok(v) = serde_json::from_str::<Value>(data) else {
+                diag.note(event_name, data);
                 return;
             };
             let ev_type = v.get("type").and_then(Value::as_str).unwrap_or(event_name);
+            diag.note(ev_type, data);
+            if diag.failed() {
+                return;
+            }
             match ev_type {
                 "response.output_text.delta" => {
                     if let Some(d) = v.get("delta").and_then(Value::as_str) {
@@ -533,13 +617,54 @@ impl LlmClient {
                         }
                     }
                 }
-                "response.completed" => {
+                "response.completed" | "response.incomplete" => {
+                    diag.terminal = true;
                     if let Some(r_obj) = v.get("response") {
-                        final_resp = Some(parse_responses_completed_object(r_obj, false, on_delta));
+                        let mut parsed = parse_responses_completed_object(r_obj, false, on_delta);
+                        if ev_type == "response.incomplete" {
+                            let reason = r_obj
+                                .get("incomplete_details")
+                                .and_then(|d| d.get("reason"))
+                                .and_then(Value::as_str)
+                                .unwrap_or("")
+                                .to_string();
+                            if parsed.stop_reason != "tool_use"
+                                && (reason.is_empty()
+                                    || reason == "max_output_tokens"
+                                    || reason == "max_tokens")
+                            {
+                                parsed.stop_reason = "max_tokens".to_string();
+                            }
+                            incomplete_reason = Some(reason);
+                        }
+                        final_resp = Some(parsed);
+                    } else if ev_type == "response.incomplete" {
+                        incomplete_reason = Some(String::new());
                     }
                 }
+                "response.failed" => {
+                    let msg = provider_error_message(&v, "Response failed");
+                    diag.fail(
+                        format!("provider response failed: {msg}"),
+                        provider_error_is_transient(&msg),
+                    );
+                }
+                "error" => {
+                    let msg = provider_error_message(&v, "provider stream error");
+                    diag.fail(
+                        format!("provider stream error: {msg}"),
+                        provider_error_is_transient(&msg),
+                    );
+                }
                 _ => {
-                    if let Some(u) = v.get("usage") {
+                    if let Some(err) = v.get("error").filter(|e| !e.is_null()) {
+                        let _ = err;
+                        let msg = provider_error_message(&v, "provider stream error");
+                        diag.fail(
+                            format!("provider stream error: {msg}"),
+                            provider_error_is_transient(&msg),
+                        );
+                    } else if let Some(u) = v.get("usage") {
                         usage = parse_responses_usage(u);
                     }
                 }
@@ -548,11 +673,30 @@ impl LlmClient {
         .await?;
         if let ProviderBody::Json(raw) = body_kind {
             let v: Value = serde_json::from_str(&raw).map_err(|e| meta.invalid_json(e, &raw))?;
-            return Ok(parse_responses_completed_object(&v, true, on_delta));
+            if let Some((msg, retryable)) = responses_json_error(&v) {
+                return Err(meta.stream_failure(msg, retryable, &diag, &raw));
+            }
+            let parsed = parse_responses_completed_object(&v, true, on_delta);
+            if response_is_empty(&parsed) {
+                return Err(meta.stream_failure(
+                    "provider returned an empty response (no text or tool call)".to_string(),
+                    true,
+                    &diag,
+                    &raw,
+                ));
+            }
+            return Ok(parsed);
+        }
+        if let Some(err) = diag.take_error(&meta) {
+            return Err(err);
         }
 
+        // Use the terminal response object when it carries output; otherwise fall back to the
+        // deltas accumulated during the stream (some gateways send an empty `output` array).
         if let Some(done) = final_resp {
-            return Ok(done);
+            if !response_is_empty(&done) {
+                return Ok(done);
+            }
         }
 
         let mut blocks = Vec::new();
@@ -580,11 +724,33 @@ impl LlmClient {
             }
         }
 
-        Ok(LlmResponse {
+        // No response.completed / response.incomplete was observed.
+        let out = LlmResponse {
             blocks,
             stop_reason,
             usage,
-        })
+        };
+        if response_is_empty(&out) {
+            let why = if let Some(reason) = &incomplete_reason {
+                let reason = if reason.is_empty() { "unknown" } else { reason.as_str() };
+                format!("provider response incomplete ({reason}) with no usable output")
+            } else if diag.terminal {
+                "provider completed the response without any text or tool call".to_string()
+            } else {
+                "provider stream ended without response.completed and produced no text or tool call (truncated or empty reply)".to_string()
+            };
+            return Err(meta.stream_failure(why, incomplete_reason.is_none(), &diag, ""));
+        }
+        if let Some(reason) = &incomplete_reason {
+            if reason == "max_output_tokens" || reason == "max_tokens" {
+                let mut out = out;
+                if out.stop_reason != "tool_use" {
+                    out.stop_reason = "max_tokens".to_string();
+                }
+                return Ok(out);
+            }
+        }
+        Ok(out)
     }
 
     async fn call_anthropic<F>(
@@ -642,12 +808,29 @@ impl LlmClient {
         let mut active_blocks: Vec<AnthBlock> = Vec::new();
         let mut usage = TokenUsage::default();
         let mut stop_reason = "end_turn".to_string();
+        let mut diag = StreamDiag::default();
 
-        let body_kind = read_provider_body(resp, cancel, endpoint.stream, |_event_name, data| {
+        let body_kind = read_provider_body(resp, cancel, endpoint.stream, |event_name, data| {
             let Ok(v) = serde_json::from_str::<Value>(data) else {
+                diag.note(event_name, data);
                 return;
             };
-            match v.get("type").and_then(Value::as_str).unwrap_or("") {
+            let ev_type = v.get("type").and_then(Value::as_str).unwrap_or(event_name);
+            diag.note(ev_type, data);
+            if diag.failed() {
+                return;
+            }
+            match ev_type {
+                "message_stop" => {
+                    diag.terminal = true;
+                }
+                "error" => {
+                    let msg = provider_error_message(&v, "provider stream error");
+                    diag.fail(
+                        format!("provider stream error: {msg}"),
+                        provider_error_is_transient(&msg),
+                    );
+                }
                 "message_start" => {
                     if let Some(u) = v.get("message").and_then(|m| m.get("usage")) {
                         let parsed = parse_anthropic_usage(u);
@@ -778,8 +961,24 @@ impl LlmClient {
         })
         .await?;
         if let ProviderBody::Json(raw) = body_kind {
+            if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+                if v.get("type").and_then(Value::as_str) == Some("error")
+                    || v.get("error").is_some_and(|e| !e.is_null())
+                {
+                    let msg = provider_error_message(&v, "provider error");
+                    return Err(meta.stream_failure(
+                        format!("provider returned an error: {msg}"),
+                        provider_error_is_transient(&msg),
+                        &diag,
+                        &raw,
+                    ));
+                }
+            }
             return parse_anthropic_non_stream(&raw, on_delta)
                 .map_err(|e| meta.attach_json_context(e, &raw));
+        }
+        if let Some(err) = diag.take_error(&meta) {
+            return Err(err);
         }
 
         let mut blocks = Vec::new();
@@ -805,11 +1004,20 @@ impl LlmClient {
             }
         }
 
-        Ok(LlmResponse {
+        let out = LlmResponse {
             blocks,
             stop_reason,
             usage,
-        })
+        };
+        if response_is_empty(&out) {
+            let why = if diag.terminal {
+                "provider stream completed without any text or tool call"
+            } else {
+                "provider stream ended before message_stop (truncated) with no text or tool call"
+            };
+            return Err(meta.stream_failure(why.to_string(), true, &diag, ""));
+        }
+        Ok(out)
     }
 }
 
@@ -860,12 +1068,189 @@ impl ResponseMeta {
         }
     }
 
+    fn stream_failure(
+        &self,
+        message: String,
+        retryable: bool,
+        diag: &StreamDiag,
+        raw: &str,
+    ) -> LlmError {
+        let preview_src = if raw.is_empty() { diag.preview.as_str() } else { raw };
+        let preview = sanitize_body_preview(preview_src);
+        let events = diag.events_text();
+        tracing::warn!(
+            status = self.status,
+            content_type = %self.content_type,
+            events = %events,
+            preview = %preview,
+            retryable,
+            message = %message,
+            "provider stream failed or returned no usable output"
+        );
+        LlmError::StreamFailure {
+            message,
+            status: self.status,
+            content_type: self.content_type.clone(),
+            events,
+            preview,
+            retryable,
+        }
+    }
+
     fn attach_json_context(&self, err: LlmError, raw: &str) -> LlmError {
         match err {
             LlmError::Json(source) => self.invalid_json(source, raw),
             other => other,
         }
     }
+}
+
+/// Diagnostics collected while consuming a provider SSE stream.
+#[derive(Default)]
+struct StreamDiag {
+    events: Vec<String>,
+    preview: String,
+    terminal: bool,
+    error: Option<(String, bool)>,
+}
+
+impl StreamDiag {
+    fn note(&mut self, ev_type: &str, data: &str) {
+        if self.events.len() < 12 && self.events.last().map(String::as_str) != Some(ev_type) {
+            self.events.push(ev_type.to_string());
+        }
+        if self.preview.len() < 600 {
+            self.preview.push_str(data);
+            self.preview.push(' ');
+        }
+    }
+
+    fn failed(&self) -> bool {
+        self.error.is_some()
+    }
+
+    fn fail(&mut self, message: String, retryable: bool) {
+        if self.error.is_none() {
+            self.error = Some((message, retryable));
+        }
+    }
+
+    fn events_text(&self) -> String {
+        if self.events.is_empty() {
+            "<none>".to_string()
+        } else {
+            self.events.join(", ")
+        }
+    }
+
+    fn take_error(&mut self, meta: &ResponseMeta) -> Option<LlmError> {
+        let (message, retryable) = self.error.take()?;
+        Some(meta.stream_failure(message, retryable, self, ""))
+    }
+}
+
+/// Extracts a readable message (with code) from a provider error payload.
+fn provider_error_message(v: &Value, fallback: &str) -> String {
+    let objs = [
+        v.get("response").and_then(|r| r.get("error")),
+        v.get("error"),
+    ];
+    let mut msg: Option<String> = None;
+    let mut code: Option<String> = None;
+    for o in objs.into_iter().flatten() {
+        if o.is_null() {
+            continue;
+        }
+        if let Some(t) = o.as_str() {
+            if msg.is_none() && !t.is_empty() {
+                msg = Some(t.to_string());
+            }
+            continue;
+        }
+        if msg.is_none() {
+            msg = o
+                .get("message")
+                .and_then(Value::as_str)
+                .filter(|t| !t.is_empty())
+                .map(ToOwned::to_owned);
+        }
+        if code.is_none() {
+            code = o
+                .get("code")
+                .or_else(|| o.get("type"))
+                .and_then(Value::as_str)
+                .filter(|t| !t.is_empty())
+                .map(ToOwned::to_owned);
+        }
+    }
+    if msg.is_none() {
+        msg = v
+            .get("message")
+            .and_then(Value::as_str)
+            .filter(|t| !t.is_empty())
+            .map(ToOwned::to_owned);
+    }
+    if code.is_none() {
+        code = v
+            .get("code")
+            .and_then(Value::as_str)
+            .filter(|t| !t.is_empty())
+            .map(ToOwned::to_owned);
+    }
+    let mut msg = msg.unwrap_or_else(|| fallback.to_string());
+    if let Some(code) = code {
+        if !msg.contains(&code) {
+            msg = format!("{msg} ({code})");
+        }
+    }
+    sanitize_body_preview(&msg)
+}
+
+/// Transient provider-side failures worth retrying (aligned with HarnessStudio retry classification).
+fn provider_error_is_transient(msg: &str) -> bool {
+    let lower = msg.to_lowercase();
+    [
+        "overloaded",
+        "rate limit",
+        "rate_limit",
+        "temporarily unavailable",
+        "server_error",
+        "server error",
+        "too many requests",
+        "timeout",
+        "timed out",
+        "internal error",
+        "try again",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
+}
+
+/// Detects an error / failed status in a non-streaming Responses JSON body.
+fn responses_json_error(v: &Value) -> Option<(String, bool)> {
+    let top_error = v.get("error").is_some_and(|e| !e.is_null());
+    if v.get("type").and_then(Value::as_str) == Some("error") || (top_error && v.get("output").is_none()) {
+        let msg = provider_error_message(v, "provider error");
+        return Some((
+            format!("provider returned an error: {msg}"),
+            provider_error_is_transient(&msg),
+        ));
+    }
+    let resp = if v.get("output").is_some() || v.get("object").and_then(Value::as_str) == Some("response") {
+        v
+    } else {
+        v.get("response").unwrap_or(v)
+    };
+    if resp.get("status").and_then(Value::as_str) == Some("failed")
+        || resp.get("error").is_some_and(|e| !e.is_null())
+    {
+        let msg = provider_error_message(resp, "Response failed");
+        return Some((
+            format!("provider response failed: {msg}"),
+            provider_error_is_transient(&msg),
+        ));
+    }
+    None
 }
 
 /// Short, single-line preview of a response body with bearer tokens and sk- keys redacted.
@@ -2299,5 +2684,165 @@ mod tests {
         assert_eq!(body["system"][0]["cache_control"]["type"], "ephemeral");
         assert_eq!(body["tools"][0]["cache_control"]["type"], "ephemeral");
         assert_eq!(body["messages"][0]["content"][0]["cache_control"]["type"], "ephemeral");
+    }
+
+    // ---- Streaming error / empty / truncated stream handling ----
+
+    async fn responses_call(body: &str) -> Result<LlmResponse, LlmError> {
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: body.to_string(),
+        })
+        .await;
+        let ep = endpoint(ProviderKind::Chatgpt, url, true);
+        call(&ep).await.0
+    }
+
+    fn err_text(res: Result<LlmResponse, LlmError>) -> String {
+        match res {
+            Ok(r) => panic!("expected error, got Ok with {} blocks", r.blocks.len()),
+            Err(e) => e.to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn responses_failed_event_returns_error_with_message() {
+        let body = "event: response.created\ndata: {\"type\":\"response.created\"}\n\nevent: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"status\":\"failed\",\"error\":{\"code\":\"invalid_prompt\",\"message\":\"Bad prompt\"}}}\n\n";
+        let err = responses_call(body).await;
+        let retryable = matches!(&err, Err(LlmError::StreamFailure { retryable: false, .. }));
+        let msg = err_text(err);
+        assert!(msg.contains("Bad prompt"), "{msg}");
+        assert!(msg.contains("invalid_prompt"), "{msg}");
+        assert!(msg.contains("response.failed"), "{msg}");
+        assert!(retryable, "non-transient failure should not be retryable: {msg}");
+    }
+
+    #[tokio::test]
+    async fn responses_failed_server_error_is_retryable() {
+        let body = "event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"server_error\",\"message\":\"The server had an error\"}}}\n\n";
+        let err = responses_call(body).await;
+        assert!(matches!(&err, Err(LlmError::StreamFailure { retryable: true, .. })));
+        assert!(err_text(err).contains("server had an error"));
+    }
+
+    #[tokio::test]
+    async fn responses_error_event_returns_error_with_message() {
+        let body = "event: error\ndata: {\"type\":\"error\",\"code\":\"rate_limit_exceeded\",\"message\":\"Rate limit reached\"}\n\n";
+        let err = responses_call(body).await;
+        assert!(matches!(&err, Err(LlmError::StreamFailure { retryable: true, .. })));
+        let msg = err_text(err);
+        assert!(msg.contains("Rate limit reached"), "{msg}");
+        assert!(msg.contains("rate_limit_exceeded"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn responses_incomplete_with_output_is_surfaced_as_max_tokens() {
+        let body = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n\nevent: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"},\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"partial\"}]}],\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}}\n\n";
+        let resp = responses_call(body).await.expect("incomplete with output should succeed");
+        assert_eq!(text_of(&resp), "partial");
+        assert_eq!(resp.stop_reason, "max_tokens");
+    }
+
+    #[tokio::test]
+    async fn responses_incomplete_without_output_returns_error_with_reason() {
+        let body = "event: response.created\ndata: {\"type\":\"response.created\"}\n\nevent: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"content_filter\"},\"output\":[],\"usage\":{}}}\n\n";
+        let msg = err_text(responses_call(body).await);
+        assert!(msg.contains("incomplete"), "{msg}");
+        assert!(msg.contains("content_filter"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn responses_stream_ending_without_completed_and_empty_returns_error() {
+        // The observed failure: blank stream, no deltas, usage {}, no response.completed.
+        let body = "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"usage\":{}}}\n\nevent: response.in_progress\ndata: {\"type\":\"response.in_progress\"}\n\n";
+        let msg = err_text(responses_call(body).await);
+        assert!(msg.contains("without response.completed"), "{msg}");
+        assert!(msg.contains("HTTP 200"), "{msg}");
+        assert!(msg.contains("text/event-stream"), "{msg}");
+        assert!(msg.contains("response.created"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn responses_completely_empty_stream_returns_error() {
+        let msg = err_text(responses_call("").await);
+        assert!(msg.contains("empty") || msg.contains("without"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn responses_completed_with_empty_output_returns_error() {
+        let body = "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"usage\":{}}}\n\n";
+        let msg = err_text(responses_call(body).await);
+        assert!(msg.contains("without any text or tool call"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn responses_stream_without_completed_but_with_text_still_succeeds() {
+        let resp = responses_call(RESPONSES_SSE).await.expect("delta-only stream with text");
+        assert_eq!(text_of(&resp), "Hello");
+    }
+
+    #[tokio::test]
+    async fn responses_json_failed_status_returns_error() {
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("application/json"),
+            body: r#"{"status":"failed","error":{"code":"server_error","message":"boom"},"output":[]}"#.to_string(),
+        })
+        .await;
+        let ep = endpoint(ProviderKind::OpenaiResponses, url, false);
+        let msg = err_text(call(&ep).await.0);
+        assert!(msg.contains("boom"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn chat_stream_error_object_and_empty_stream_return_errors() {
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: "data: {\"error\":{\"message\":\"upstream exploded\",\"code\":\"server_error\"}}\n\n".to_string(),
+        })
+        .await;
+        let msg = err_text(call(&endpoint(ProviderKind::OpenaiCompatible, url, true)).await.0);
+        assert!(msg.contains("upstream exploded"), "{msg}");
+
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: "data: {\"choices\":[{\"delta\":{}}]}\n\n".to_string(),
+        })
+        .await;
+        let msg = err_text(call(&endpoint(ProviderKind::OpenaiCompatible, url, true)).await.0);
+        assert!(msg.contains("no text or tool call"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn anthropic_stream_error_event_and_empty_stream_return_errors() {
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n".to_string(),
+        })
+        .await;
+        let err = call(&endpoint(ProviderKind::Anthropic, url, true)).await.0;
+        assert!(matches!(&err, Err(LlmError::StreamFailure { retryable: true, .. })));
+        assert!(err_text(err).contains("Overloaded"));
+
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{}}}\n\n".to_string(),
+        })
+        .await;
+        let msg = err_text(call(&endpoint(ProviderKind::Anthropic, url, true)).await.0);
+        assert!(msg.contains("no text or tool call"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn stream_failure_preview_redacts_secrets() {
+        let body = "event: error\ndata: {\"type\":\"error\",\"message\":\"bad key sk-abcdef123456 and Bearer tok-xyz\"}\n\n";
+        let msg = err_text(responses_call(body).await);
+        assert!(!msg.contains("sk-abcdef123456"), "{msg}");
+        assert!(!msg.contains("tok-xyz"), "{msg}");
     }
 }

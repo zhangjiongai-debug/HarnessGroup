@@ -6,7 +6,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dashmap::DashMap;
 use harness_llm::{
-    detect_leaked_tool_markup, LlmClient, LlmError, LlmRequest, LlmStreamDelta,
+    detect_leaked_tool_markup, response_is_empty, LlmClient, LlmError, LlmRequest, LlmResponse,
+    LlmStreamDelta,
 };
 use harness_proto::harness::v1::{
     content_block, run_event, stream_delta, ChatMessage, ContentBlock, ExecutionPolicy,
@@ -312,37 +313,7 @@ where
             prompt_cache_key: prompt_cache_key.clone(),
         };
 
-        let seq_for_delta = Arc::clone(&seq);
-        let msg_id_for_delta = assistant_msg_id.clone();
-        let llm_res = llm
-            .complete_streaming(&main_model, &req, &cancel, move |delta| {
-                let proto_delta = match delta {
-                    LlmStreamDelta::Text(t) => StreamDelta {
-                        message_id: msg_id_for_delta.clone(),
-                        delta: Some(stream_delta::Delta::Text(t)),
-                    },
-                    LlmStreamDelta::Thinking(t) => StreamDelta {
-                        message_id: msg_id_for_delta.clone(),
-                        delta: Some(stream_delta::Delta::Thinking(t)),
-                    },
-                    LlmStreamDelta::ToolStart { id, name } => StreamDelta {
-                        message_id: msg_id_for_delta.clone(),
-                        delta: Some(stream_delta::Delta::ToolStart(ToolStartDelta {
-                            tool_use_id: id,
-                            tool_name: name,
-                        })),
-                    },
-                    LlmStreamDelta::ToolInput { id, partial_json } => StreamDelta {
-                        message_id: msg_id_for_delta.clone(),
-                        delta: Some(stream_delta::Delta::ToolInput(ToolInputDelta {
-                            tool_use_id: id,
-                            partial_json,
-                        })),
-                    },
-                };
-                seq_for_delta.emit(run_event::Payload::StreamDelta(proto_delta));
-            })
-            .await;
+        let llm_res = complete_model_with_retry(&llm, &main_model, &req, &cancel, &seq, &assistant_msg_id).await;
 
         let resp = match llm_res {
             Ok(r) => r,
@@ -352,6 +323,11 @@ where
                 break;
             }
         };
+        if response_is_empty(&resp) {
+            // Never accept a blank model reply as a normal end of turn.
+            error_message = "模型返回了空回复（无文本或工具调用），任务未正常完成".to_string();
+            break;
+        }
 
         accumulate_usage(&mut total_usage, &resp.usage);
         if resp.usage.input_tokens > 0 {
@@ -647,6 +623,93 @@ where
         artifacts: Vec::new(),
         usage_records,
         file_changes,
+    }
+}
+
+
+/// Bounded retries for transient model failures (aligned with HarnessStudio: up to 3 retries).
+const LLM_MAX_RETRIES: u32 = 3;
+
+fn llm_retry_delay(attempt: u32) -> Duration {
+    let ms = 1000u64.saturating_mul(1 << attempt.saturating_sub(1).min(5));
+    Duration::from_millis(ms.min(30_000))
+}
+
+/// Calls the model, retrying transient failures (HTTP 429/5xx, network errors, truncated or
+/// empty streams, transient response.failed / error events) with exponential backoff.
+/// An empty successful reply is retried the same way; if it stays empty the empty response is
+/// returned so the caller can fail the run instead of marking it completed.
+async fn complete_model_with_retry<S>(
+    llm: &LlmClient,
+    model: &ModelEndpoint,
+    req: &LlmRequest,
+    cancel: &CancellationToken,
+    seq: &Arc<EventSequencer<S>>,
+    assistant_msg_id: &str,
+) -> Result<LlmResponse, LlmError>
+where
+    S: Fn(RunEvent) + Send + Sync + 'static,
+{
+    let mut attempt = 0u32;
+    loop {
+        let seq_for_delta = Arc::clone(seq);
+        let msg_id_for_delta = assistant_msg_id.to_string();
+        let res = llm
+            .complete_streaming(model, req, cancel, move |delta| {
+                let proto_delta = match delta {
+                    LlmStreamDelta::Text(t) => StreamDelta {
+                        message_id: msg_id_for_delta.clone(),
+                        delta: Some(stream_delta::Delta::Text(t)),
+                    },
+                    LlmStreamDelta::Thinking(t) => StreamDelta {
+                        message_id: msg_id_for_delta.clone(),
+                        delta: Some(stream_delta::Delta::Thinking(t)),
+                    },
+                    LlmStreamDelta::ToolStart { id, name } => StreamDelta {
+                        message_id: msg_id_for_delta.clone(),
+                        delta: Some(stream_delta::Delta::ToolStart(ToolStartDelta {
+                            tool_use_id: id,
+                            tool_name: name,
+                        })),
+                    },
+                    LlmStreamDelta::ToolInput { id, partial_json } => StreamDelta {
+                        message_id: msg_id_for_delta.clone(),
+                        delta: Some(stream_delta::Delta::ToolInput(ToolInputDelta {
+                            tool_use_id: id,
+                            partial_json,
+                        })),
+                    },
+                };
+                seq_for_delta.emit(run_event::Payload::StreamDelta(proto_delta));
+            })
+            .await;
+        let retry_reason = match &res {
+            Ok(r) if response_is_empty(r) => Some("模型返回空回复".to_string()),
+            Ok(_) => None,
+            Err(LlmError::Cancelled) => return res,
+            Err(e) if e.is_retryable() => Some(e.to_string()),
+            Err(_) => None,
+        };
+        let Some(reason) = retry_reason else {
+            return res;
+        };
+        if attempt >= LLM_MAX_RETRIES || cancel.is_cancelled() {
+            return res;
+        }
+        attempt += 1;
+        let delay = llm_retry_delay(attempt);
+        tracing::warn!(attempt, delay_ms = delay.as_millis() as u64, reason = %reason, "retrying model call after transient failure");
+        seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
+            status: RunStatus::Running as i32,
+            detail: format!("模型调用失败，正在重试 ({attempt}/{LLM_MAX_RETRIES})…"),
+            worker_id: String::new(),
+            round: 0,
+            max_rounds: 0,
+        }));
+        tokio::select! {
+            _ = cancel.cancelled() => return Err(LlmError::Cancelled),
+            _ = tokio::time::sleep(delay) => {}
+        }
     }
 }
 
@@ -1622,5 +1685,152 @@ mod composer_feature_tests {
         };
         assert!(ctx.contains("Plan Mode Active"));
         assert!(ctx.contains("Turn budget warning: round 38 of 40"));
+    }
+}
+
+
+#[cfg(test)]
+mod stream_failure_tests {
+    use super::*;
+    use harness_proto::harness::v1::{ModelRouting, ProviderKind};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc as StdArc;
+
+    async fn serve_sequence(responses: Vec<String>) -> (String, StdArc<AtomicUsize>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let count = StdArc::new(AtomicUsize::new(0));
+        let count_clone = count.clone();
+        tokio::spawn(async move {
+            let mut idx = 0usize;
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let mut buf = Vec::new();
+                let mut tmp = [0u8; 4096];
+                loop {
+                    let n = socket.read(&mut tmp).await.unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&tmp[..n]);
+                    let text = String::from_utf8_lossy(&buf).to_string();
+                    if let Some(pos) = text.find("\r\n\r\n") {
+                        let len = text[..pos]
+                            .lines()
+                            .find_map(|l| {
+                                let (k, v) = l.split_once(':')?;
+                                k.eq_ignore_ascii_case("content-length")
+                                    .then(|| v.trim().parse::<usize>().unwrap_or(0))
+                            })
+                            .unwrap_or(0);
+                        if buf.len() >= pos + 4 + len {
+                            break;
+                        }
+                    }
+                }
+                let body = responses[idx.min(responses.len() - 1)].clone();
+                idx += 1;
+                count_clone.fetch_add(1, Ordering::SeqCst);
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(resp.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            }
+        });
+        (format!("http://{addr}"), count)
+    }
+
+    fn bundle(base_url: String) -> TaskDispatchBundle {
+        TaskDispatchBundle {
+            run_id: Uuid::new_v4().to_string(),
+            session_id: Uuid::new_v4().to_string(),
+            user_input: Some(ChatMessage {
+                role: "user".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("hello".to_string())),
+                }],
+                ..Default::default()
+            }),
+            models: Some(ModelRouting {
+                main: Some(ModelEndpoint {
+                    kind: ProviderKind::Chatgpt as i32,
+                    base_url,
+                    api_key: "test".to_string(),
+                    model: "test-model".to_string(),
+                    stream: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    async fn run(base_url: String) -> (TaskCommitBundle, Vec<RunEvent>) {
+        let events = StdArc::new(std::sync::Mutex::new(Vec::new()));
+        let sink_events = events.clone();
+        let commit = execute_stateless_run(
+            bundle(base_url),
+            "worker-test".to_string(),
+            LlmClient::new(),
+            InterruptBridge::new(),
+            CancellationToken::new(),
+            move |ev| sink_events.lock().unwrap().push(ev),
+        )
+        .await;
+        let evs = events.lock().unwrap().clone();
+        (commit, evs)
+    }
+
+    fn has_completed(events: &[RunEvent]) -> bool {
+        events
+            .iter()
+            .any(|e| matches!(e.payload, Some(run_event::Payload::RunCompleted(_))))
+    }
+
+    fn has_failed(events: &[RunEvent]) -> bool {
+        events
+            .iter()
+            .any(|e| matches!(e.payload, Some(run_event::Payload::RunFailed(_))))
+    }
+
+    const BLANK: &str = "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"usage\":{}}}\n\n";
+    const OK_TEXT: &str = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"done\"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"done\"}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":1}}}\n\n";
+
+    #[tokio::test]
+    async fn blank_stream_is_retried_then_fails_instead_of_completing() {
+        let (url, count) = serve_sequence(vec![BLANK.to_string()]).await;
+        let (commit, events) = run(url).await;
+        assert_eq!(count.load(Ordering::SeqCst), 4, "1 attempt + 3 retries");
+        assert!(!commit.error_message.is_empty());
+        assert!(commit.error_message.contains("response.completed"), "{}", commit.error_message);
+        assert!(has_failed(&events));
+        assert!(!has_completed(&events));
+    }
+
+    #[tokio::test]
+    async fn transient_blank_stream_recovers_on_retry() {
+        let (url, count) = serve_sequence(vec![BLANK.to_string(), OK_TEXT.to_string()]).await;
+        let (commit, events) = run(url).await;
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+        assert!(commit.error_message.is_empty(), "{}", commit.error_message);
+        assert!(has_completed(&events));
+        assert!(!has_failed(&events));
+    }
+
+    #[tokio::test]
+    async fn non_transient_response_failed_fails_run_without_retry() {
+        let failed = "event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"invalid_prompt\",\"message\":\"Bad prompt\"}}}\n\n";
+        let (url, count) = serve_sequence(vec![failed.to_string()]).await;
+        let (commit, events) = run(url).await;
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        assert!(commit.error_message.contains("Bad prompt"), "{}", commit.error_message);
+        assert!(has_failed(&events));
+        assert!(!has_completed(&events));
     }
 }
