@@ -123,6 +123,40 @@ struct ClientKitTestRunner {
         let picked = try UpdateEngine.selectLatestMacOSRelease(from: mixedReleasesJSON)
         assert(picked?.tagName == "macos-v0.1.8")
 
+        // Version ordering across the two-digit patch boundary.
+        let v019 = AppBuildVersion(shortVersion: "0.1.9", buildNumber: 9)
+        let v0110 = AppBuildVersion(shortVersion: "0.1.10", buildNumber: 10)
+        let v0111 = AppBuildVersion(shortVersion: "macos-v0.1.11", buildNumber: 11)
+        assert(v0110.isNewer(than: v019), "0.1.10 should be newer than 0.1.9")
+        assert(!v019.isNewer(than: v0110), "0.1.9 should not be newer than 0.1.10")
+        assert(v0111.isNewer(than: v0110), "0.1.11 should be newer than 0.1.10")
+        assert(AppBuildVersion.inferFromTag("macos-v0.1.10").isNewer(than: AppBuildVersion.inferFromTag("macos-v0.1.9")))
+
+        // Real-world ordering observed from GitHub /releases: macos-v0.1.10 appears AFTER macos-v0.1.9.
+        func rel(_ tag: String, asset: String = "HarnessGroup-macos.zip", draft: Bool = false, pre: Bool = false) -> String {
+            #"{"tag_name":"\#(tag)","draft":\#(draft),"prerelease":\#(pre),"assets":[{"name":"\#(asset)","size":1024,"browser_download_url":"https://example.com/\#(tag)/\#(asset)"}]}"#
+        }
+        let unordered = "[" + [
+            rel("worker-v0.1.9", asset: "HarnessGroup-worker-darwin-arm64.tar.gz"),
+            rel("macos-v0.1.9"),
+            rel("macos-v0.1.8"),
+            rel("macos-v0.1.4"),
+            rel("macos-v0.1.10"),
+            rel("control-v0.1.9", asset: "HarnessGroup-control-darwin-arm64.tar.gz"),
+            rel("macos-v0.1.3"),
+        ].joined(separator: ",") + "]"
+        let newest = try UpdateEngine.selectLatestMacOSRelease(from: Data(unordered.utf8))
+        assert(newest?.tagName == "macos-v0.1.10", "Should pick macos-v0.1.10 regardless of list order, got \(String(describing: newest?.tagName))")
+        assert(newest?.version.isNewer(than: v019) == true)
+
+        let withNext = "[" + [rel("macos-v0.1.10"), rel("macos-v0.1.9"), rel("macos-v0.1.11"), rel("worker-v0.2.0", asset: "HarnessGroup-macos.zip")].joined(separator: ",") + "]"
+        let pickedNext = try UpdateEngine.selectLatestMacOSRelease(from: Data(withNext.utf8))
+        assert(pickedNext?.tagName == "macos-v0.1.11", "Should pick newest macos-v* and skip worker-v* even if it carries a macOS zip")
+
+        let withDraft = "[" + [rel("macos-v0.1.10"), rel("macos-v0.1.12", draft: true), rel("macos-v0.1.13", pre: true)].joined(separator: ",") + "]"
+        let pickedStable = try UpdateEngine.selectLatestMacOSRelease(from: Data(withDraft.utf8))
+        assert(pickedStable?.tagName == "macos-v0.1.10", "Draft and prerelease releases should be ignored")
+
         print("All macOS ClientKit tests passed!")
     }
 

@@ -144,8 +144,12 @@ public enum UpdateEngine {
             )
         }
 
+        // GitHub does not guarantee that /releases is ordered newest-first (e.g. macos-v0.1.10
+        // was listed after macos-v0.1.9), so evaluate every release and keep the highest version.
+        var best: MacOSReleaseCandidate?
         for rel in releases {
             if rel.draft == true { continue }
+            if rel.prerelease == true { continue }
             if rel.tagName.hasPrefix("control-v") || rel.tagName.hasPrefix("worker-v") { continue }
             let assets = rel.assets ?? []
             guard let zipAsset = assets.first(where: { $0.name == expectedZipAssetName })
@@ -156,7 +160,7 @@ public enum UpdateEngine {
             let shaAsset = assets.first(where: { $0.name == expectedSHA256AssetName })
             let inferredVer = AppBuildVersion.inferFromTag(rel.tagName)
 
-            return MacOSReleaseCandidate(
+            let candidate = MacOSReleaseCandidate(
                 tagName: rel.tagName,
                 title: (rel.name?.isEmpty == false ? rel.name! : rel.tagName),
                 releaseNotes: rel.body ?? "",
@@ -169,8 +173,15 @@ public enum UpdateEngine {
                 sha256DownloadURL: shaAsset?.browserDownloadUrl,
                 expectedSHA256: nil
             )
+            if let current = best {
+                if candidate.version.isNewer(than: current.version) {
+                    best = candidate
+                }
+            } else {
+                best = candidate
+            }
         }
-        return nil
+        return best
     }
 
     public static func enrichCandidate(_ candidate: MacOSReleaseCandidate, with manifestData: Data) -> MacOSReleaseCandidate {

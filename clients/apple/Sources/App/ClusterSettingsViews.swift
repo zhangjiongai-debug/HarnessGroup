@@ -251,7 +251,7 @@ struct ClientUpdateSettingsSection: View {
         } header: {
             Text("客户端版本更新")
         } footer: {
-            Text("菜单栏“检查更新…”仍可打开三端统一更新面板。")
+            Text("仅更新 macOS 客户端；控制端与工作端的版本更新请在“控制层”和“工作节点”中管理。")
         }
     }
 }
