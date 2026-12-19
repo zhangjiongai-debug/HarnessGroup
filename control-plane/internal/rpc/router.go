@@ -63,7 +63,9 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	oauthMgr := NewChatGPTOAuthManager(st, vault)
 	ghAppMgr := NewGitHubAppManager(st, vault)
 
-	catPath, catH := harnessv1connect.NewCatalogServiceHandler(NewCatalogService(st, vault, hub, oauthMgr, ghAppMgr))
+	catalog := NewCatalogService(st, vault, hub, oauthMgr, ghAppMgr)
+	mux.HandleFunc(balancePath, catalog.providerBalance)
+	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog)
 	mux.Handle(catPath, catH)
 
 	updMgr := updater.NewManager(updater.Config{
@@ -128,7 +130,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		if origin != "" {
-			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure {
+			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath {
 				u, err := url.Parse(origin)
 				if err != nil || !strings.EqualFold(u.Host, r.Host) {
 					http.Error(w, "cross-origin provider lookup denied", http.StatusForbidden)
