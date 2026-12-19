@@ -67,3 +67,4 @@ public object ProviderModelKt {
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.ProviderModel.copy(block: `com.harnessgroup.v1`.ProviderModelKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.ProviderModel =
   `com.harnessgroup.v1`.ProviderModelKt.Dsl._create(this.toBuilder()).apply { block() }._build()
+

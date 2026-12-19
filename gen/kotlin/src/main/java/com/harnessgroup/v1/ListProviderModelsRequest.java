@@ -119,7 +119,7 @@ private static final long serialVersionUID = 0L;
     if (ref instanceof java.lang.String) {
       return (java.lang.String) ref;
     } else {
-      com.google.protobuf.ByteString bs =
+      com.google.protobuf.ByteString bs = 
           (com.google.protobuf.ByteString) ref;
       java.lang.String s = bs.toStringUtf8();
       source_ = s;
@@ -141,7 +141,7 @@ private static final long serialVersionUID = 0L;
     }
     java.lang.Object ref = source_;
     if (ref instanceof java.lang.String) {
-      com.google.protobuf.ByteString b =
+      com.google.protobuf.ByteString b = 
           com.google.protobuf.ByteString.copyFromUtf8(
               (java.lang.String) ref);
       source_ = b;
@@ -624,7 +624,7 @@ private static final long serialVersionUID = 0L;
       }
       java.lang.Object ref = source_;
       if (ref instanceof String) {
-        com.google.protobuf.ByteString b =
+        com.google.protobuf.ByteString b = 
             com.google.protobuf.ByteString.copyFromUtf8(
                 (java.lang.String) ref);
         source_ = b;
@@ -850,7 +850,7 @@ private static final long serialVersionUID = 0L;
      * <code>.harness.v1.ProviderPreview preview = 2 [json_name = "preview"];</code>
      */
     private com.google.protobuf.SingleFieldBuilder<
-        com.harnessgroup.v1.ProviderPreview, com.harnessgroup.v1.ProviderPreview.Builder, com.harnessgroup.v1.ProviderPreviewOrBuilder>
+        com.harnessgroup.v1.ProviderPreview, com.harnessgroup.v1.ProviderPreview.Builder, com.harnessgroup.v1.ProviderPreviewOrBuilder> 
         internalGetPreviewFieldBuilder() {
       if (previewBuilder_ == null) {
         if (!(sourceCase_ == 2)) {
@@ -938,3 +938,4 @@ private static final long serialVersionUID = 0L;
   }
 
 }
+

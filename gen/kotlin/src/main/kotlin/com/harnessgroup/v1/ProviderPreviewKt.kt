@@ -95,3 +95,4 @@ public object ProviderPreviewKt {
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.ProviderPreview.copy(block: `com.harnessgroup.v1`.ProviderPreviewKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.ProviderPreview =
   `com.harnessgroup.v1`.ProviderPreviewKt.Dsl._create(this.toBuilder()).apply { block() }._build()
+

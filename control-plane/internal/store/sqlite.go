@@ -493,6 +493,28 @@ func (s *SQLiteStore) AppendSessionUserMessage(ctx context.Context, sessionID, a
 	return detail, nil
 }
 
+// MarkSessionActiveRun records activeRunID on the session without appending a user message.
+func (s *SQLiteStore) MarkSessionActiveRun(ctx context.Context, sessionID, activeRunID string) (*v1.SessionDetail, error) {
+	detail, err := s.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UnixMilli()
+	if detail.Summary != nil {
+		detail.Summary.ActiveRunId = activeRunID
+		detail.Summary.LastRunStatus = v1.RunStatus_RUN_STATUS_QUEUED
+		detail.Summary.UpdatedAtUnixMs = now
+	}
+	raw, err := marshalJSON(detail)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = s.db.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`, raw, now, sessionID); err != nil {
+		return nil, err
+	}
+	return detail, nil
+}
+
 func (s *SQLiteStore) GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error) {
 	var warm string
 	var exp int64

@@ -55,6 +55,26 @@ final class EndpointStore: ObservableObject {
 
     // Composer & execution state
     @Published var composerText: String = ""
+    /// Images attached to the next turn (添加图片…, paste, drag & drop).
+    @Published var composerAttachments: [ComposerAttachment] = []
+    /// Plan mode (read-only planning) of the selected session.
+    @Published private(set) var planMode = false
+    /// Goal condition of the selected session, sent as policy.goal_condition on every turn.
+    @Published private(set) var goalCondition: String?
+    /// Short status line shown above the composer (plan/goal/compaction notices).
+    @Published var composerNotice: String?
+    /// When the running compaction started, nil when no compaction is running.
+    @Published private(set) var compactStartedAt: Date?
+    private var compactRunID = ""
+    private var planModes: [String: Bool] =
+        (UserDefaults.standard.dictionary(forKey: "composer.planModes") as? [String: Bool]) ?? [:]
+    private var goals: [String: String] =
+        (UserDefaults.standard.dictionary(forKey: "composer.goals") as? [String: String]) ?? [:]
+
+    private func persistComposerModes() {
+        UserDefaults.standard.set(planModes, forKey: "composer.planModes")
+        UserDefaults.standard.set(goals, forKey: "composer.goals")
+    }
     @Published var permissionMode: PermissionModeDTO = .ask
     @Published var sandboxEnabled: Bool = true
     @Published var sandboxAllowNetwork: Bool = false
@@ -84,7 +104,126 @@ final class EndpointStore: ObservableObject {
 
     var canSend: Bool {
         isConnected && !isConnecting && !loadingSession && !updatingReasoning && !submitting && !isRunningTurn
-            && activeSessionDetail != nil && !composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && activeSessionDetail != nil
+            && (!composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !composerAttachments.isEmpty)
+    }
+
+    private var sessionStateKey: String { "\(selectedEndpointID)/\(selectedSessionID)" }
+
+    /// HarnessStudio: enabled while idle and the session has messages.
+    var canCompactContext: Bool {
+        isConnected && !submitting && !isRunningTurn && compactStartedAt == nil
+            && !(activeSessionDetail?.messages.isEmpty ?? true)
+    }
+
+    /// HarnessStudio: plan mode is on, idle, and the last message is a finished assistant reply.
+    var canApprovePlan: Bool {
+        guard planMode, !isRunningTurn, !submitting, let last = activeSessionDetail?.messages.last else { return false }
+        return last.role == "assistant" && !last.blocks.contains { $0.toolUse != nil }
+            && !last.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    // MARK: - Composer attachments
+
+    func addAttachments(_ items: [(data: Data, filename: String)]) {
+        for item in items {
+            do {
+                let ref = try ComposerImageStore.ingest(item.data, filename: item.filename)
+                if !composerAttachments.contains(ref) { composerAttachments.append(ref) }
+            } catch {
+                composerNotice = "无法添加图片：\(error.localizedDescription)"
+            }
+        }
+    }
+
+    func removeAttachment(_ ref: ComposerAttachment) {
+        composerAttachments.removeAll { $0 == ref }
+    }
+
+    // MARK: - Plan mode / goal / compaction
+
+    func setPlanMode(_ enabled: Bool, announce: Bool = true) {
+        planMode = enabled
+        planModes[sessionStateKey] = enabled ? true : nil
+        persistComposerModes()
+        if announce {
+            composerNotice = enabled
+                ? "🗺 已进入计划模式（只读）：模型将先输出方案，待你批准后再修改文件或执行命令"
+                : "已退出计划模式，恢复正常执行"
+        }
+    }
+
+    func approvePlan() {
+        setPlanMode(false, announce: false)
+        composerNotice = "已批准计划，退出只读模式并开始执行"
+        submitTurn(text: "已批准上述计划，请直接按计划开始执行。", attachments: [])
+    }
+
+    /// Sets a goal and starts working toward it (HarnessStudio "设定并开始").
+    func startGoal(_ text: String) {
+        let arg = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !arg.isEmpty else { return }
+        goalCondition = arg
+        goals[sessionStateKey] = arg
+        persistComposerModes()
+        composerNotice = "🎯 已设定目标：\(arg)"
+        if !isRunningTurn {
+            submitTurn(text: "Work toward this goal: \(arg)", attachments: [])
+        }
+    }
+
+    func clearGoal() {
+        goalCondition = nil
+        goals[sessionStateKey] = nil
+        persistComposerModes()
+    }
+
+    /// Manually compresses the conversation context on the worker.
+    func compactContext() {
+        guard canCompactContext, let client = activeClient else { return }
+        submitting = true
+        let revision = selectionRevision
+        compactStartedAt = Date()
+        composerNotice = nil
+        var req = SubmitTurnRequestDTO(
+            projectId: selectedProjectID,
+            sessionId: selectedSessionID,
+            userInput: ChatMessageDTO(role: "user", blocks: []),
+            target: targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID),
+            workspaceOverride: nil,
+            mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
+            policyOverride: currentPolicy()
+        )
+        req.compactContext = true
+        Task {
+            do {
+                let res = try await client.submitTurn(req)
+                guard selectionRevision == revision else { return }
+                submitting = false
+                compactRunID = res.runId
+                activeRunID = res.runId
+                runStatus = res.status ?? .queued
+                runStatusDetail = "正在压缩上下文…"
+                lastSeenSeqByRun[res.runId] = 0
+                startStreamingRun(runID: res.runId)
+            } catch {
+                guard selectionRevision == revision else { return }
+                submitting = false
+                compactStartedAt = nil
+                connectionError = error.localizedDescription
+            }
+        }
+    }
+
+    private func currentPolicy() -> ExecutionPolicyDTO {
+        ExecutionPolicyDTO(
+            permissionMode: permissionMode,
+            sandbox: SandboxPolicyDTO(enabled: sandboxEnabled, allowNetwork: sandboxAllowNetwork),
+            maxRounds: Int32(maxRounds),
+            goalCondition: goalCondition,
+            checkpointsEnabled: true,
+            planMode: planMode ? true : nil
+        )
     }
 
     func editProject(new: Bool) {
@@ -198,6 +337,12 @@ final class EndpointStore: ObservableObject {
         activeSessionDetail = nil
         submitting = false
         loadingSession = false
+        composerAttachments = []
+        compactStartedAt = nil
+        compactRunID = ""
+        composerNotice = nil
+        planMode = planModes[sessionStateKey] ?? false
+        goalCondition = goals[sessionStateKey]
     }
 
     func selectEndpoint(_ id: String) {
@@ -366,6 +511,8 @@ final class EndpointStore: ObservableObject {
             guard revision == selectionRevision else { return }
             activeSessionDetail = detail
             pendingInterrupts = detail.pendingInterrupts
+            planMode = planModes[sessionStateKey] ?? false
+            goalCondition = goals[sessionStateKey]
             runStatus = detail.summary?.lastRunStatus ?? .unspecified
             if let activeRun = detail.summary?.activeRunId, !activeRun.isEmpty {
                 activeRunID = activeRun
@@ -379,14 +526,29 @@ final class EndpointStore: ObservableObject {
     // MARK: - Turn Execution & after_seq Real-Time Event Streaming
 
     func sendTurn() {
+        guard canSend else { return }
         let prompt = composerText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSend, let client = activeClient else { return }
+        let images = composerAttachments
+        composerAttachments = []
+        submitTurn(text: prompt, attachments: images)
+    }
+
+    private func submitTurn(text prompt: String, attachments images: [ComposerAttachment]) {
+        guard let client = activeClient, isConnected, activeSessionDetail != nil else { return }
         submitting = true
         let revision = selectionRevision
         composerText = ""
         connectionError = nil
 
-        let userMsg = ChatMessageDTO(role: "user", blocks: [.textBlock(prompt)])
+        var blocks: [ContentBlockDTO] = []
+        if !prompt.isEmpty || images.isEmpty { blocks.append(.textBlock(prompt)) }
+        for image in images {
+            blocks.append(.imageBlock(ImageRefDTO(
+                mimeType: image.mimeType, inlineBytes: image.data,
+                width: Int32(image.width), height: Int32(image.height), filename: image.filename
+            )))
+        }
+        let userMsg = ChatMessageDTO(role: "user", blocks: blocks)
         if activeSessionDetail != nil {
             activeSessionDetail?.messages.append(userMsg)
         }
@@ -396,15 +558,7 @@ final class EndpointStore: ObservableObject {
             target = ComputeTargetDTO(workerId: targetWorkerID)
         }
 
-        let policy = ExecutionPolicyDTO(
-            permissionMode: permissionMode,
-            sandbox: SandboxPolicyDTO(
-                enabled: sandboxEnabled,
-                allowNetwork: sandboxAllowNetwork
-            ),
-            maxRounds: Int32(maxRounds),
-            checkpointsEnabled: true
-        )
+        let policy = currentPolicy()
 
         let req = SubmitTurnRequestDTO(
             projectId: selectedProjectID,
@@ -443,6 +597,7 @@ final class EndpointStore: ObservableObject {
                 submitting = false
                 activeSessionDetail?.messages.removeAll { $0.id == userMsg.id }
                 composerText = composerText.isEmpty ? prompt : prompt + "\n" + composerText
+                composerAttachments = images + composerAttachments
                 self.connectionError = error.localizedDescription
             }
         }
@@ -474,10 +629,23 @@ final class EndpointStore: ObservableObject {
                 if !runStatus.isTerminal {
                     self.runStatus = .completed
                 }
+                if compactRunID == runID, let started = compactStartedAt {
+                    compactRunID = ""
+                    compactStartedAt = nil
+                    if runStatus == .failed || runStatus == .cancelled {
+                        composerNotice = runStatus == .cancelled ? "压缩上下文已中止" : "压缩上下文失败"
+                    } else {
+                        composerNotice = "上下文压缩完成（\(Self.durationText(since: started))）"
+                    }
+                }
                 self.activeRunID = ""
             } catch {
                 if !Task.isCancelled {
                     self.connectionError = error.localizedDescription
+                    if self.compactRunID == runID {
+                        self.compactRunID = ""
+                        self.compactStartedAt = nil
+                    }
                     self.activeRunID = ""
                     self.liveDraft = nil
                 }
@@ -730,5 +898,14 @@ final class EndpointStore: ObservableObject {
         guard client === activeClient, selectedProjectID == projectID else { return }
         skills.removeAll { $0.id == saved.id }
         skills.insert(saved, at: 0)
+    }
+}
+
+extension EndpointStore {
+    /// 压缩耗时的人类可读文本（同 HarnessStudio）。
+    static func durationText(since start: Date, to end: Date = Date()) -> String {
+        let seconds = max(0, Int(end.timeIntervalSince(start)))
+        if seconds < 60 { return "用时 \(seconds) 秒" }
+        return String(format: "用时 %d 分 %02d 秒", seconds / 60, seconds % 60)
     }
 }

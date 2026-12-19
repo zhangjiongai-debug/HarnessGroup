@@ -13,7 +13,7 @@ public interface ListProviderModelsResponseOrBuilder extends
   /**
    * <code>repeated .harness.v1.ProviderModel models = 1 [json_name = "models"];</code>
    */
-  java.util.List<com.harnessgroup.v1.ProviderModel>
+  java.util.List<com.harnessgroup.v1.ProviderModel> 
       getModelsList();
   /**
    * <code>repeated .harness.v1.ProviderModel models = 1 [json_name = "models"];</code>
@@ -26,7 +26,7 @@ public interface ListProviderModelsResponseOrBuilder extends
   /**
    * <code>repeated .harness.v1.ProviderModel models = 1 [json_name = "models"];</code>
    */
-  java.util.List<? extends com.harnessgroup.v1.ProviderModelOrBuilder>
+  java.util.List<? extends com.harnessgroup.v1.ProviderModelOrBuilder> 
       getModelsOrBuilderList();
   /**
    * <code>repeated .harness.v1.ProviderModel models = 1 [json_name = "models"];</code>

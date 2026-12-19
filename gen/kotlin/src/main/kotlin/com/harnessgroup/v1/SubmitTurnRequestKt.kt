@@ -451,6 +451,31 @@ public object SubmitTurnRequestKt {
 
     public val SubmitTurnRequestKt.Dsl.inlineDispatchOrNull: com.harnessgroup.v1.TaskDispatchBundle?
       get() = _builder.inlineDispatchOrNull
+
+    /**
+     * ```
+     * Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+     * ```
+     *
+     * `bool compact_context = 16 [json_name = "compactContext"];`
+     */
+    public var compactContext: kotlin.Boolean
+      @kotlin.jvm.JvmName("getCompactContext")
+        get() = _builder.compactContext
+      @kotlin.jvm.JvmName("setCompactContext")
+        set(value) {
+        _builder.compactContext = value
+      }
+    /**
+     * ```
+     * Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+     * ```
+     *
+     * `bool compact_context = 16 [json_name = "compactContext"];`
+     */
+    public fun clearCompactContext() {
+      _builder.clearCompactContext()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

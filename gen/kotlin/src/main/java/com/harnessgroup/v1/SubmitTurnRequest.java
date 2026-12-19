@@ -571,6 +571,21 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int COMPACT_CONTEXT_FIELD_NUMBER = 16;
+  private boolean compactContext_ = false;
+  /**
+   * <pre>
+   * Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+   * </pre>
+   *
+   * <code>bool compact_context = 16 [json_name = "compactContext"];</code>
+   * @return The compactContext.
+   */
+  @java.lang.Override
+  public boolean getCompactContext() {
+    return compactContext_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -629,6 +644,9 @@ private static final long serialVersionUID = 0L;
     }
     if (((bitField0_ & 0x00000010) != 0)) {
       writeInlineDispatchField(output);
+    }
+    if (compactContext_ != false) {
+      output.writeBool(16, compactContext_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -695,6 +713,10 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000010) != 0)) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(15, getInlineDispatch());
+    }
+    if (compactContext_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(16, compactContext_);
     }
     return size;
   }
@@ -765,6 +787,8 @@ private static final long serialVersionUID = 0L;
       if (!getInlineDispatch()
           .equals(other.getInlineDispatch())) return false;
     }
+    if (getCompactContext()
+        != other.getCompactContext()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -822,6 +846,9 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + INLINE_DISPATCH_FIELD_NUMBER;
       hash = (53 * hash) + getInlineDispatch().hashCode();
     }
+    hash = (37 * hash) + COMPACT_CONTEXT_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getCompactContext());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1000,6 +1027,7 @@ private static final long serialVersionUID = 0L;
         inlineDispatchBuilder_.dispose();
         inlineDispatchBuilder_ = null;
       }
+      compactContext_ = false;
       return this;
     }
 
@@ -1104,6 +1132,10 @@ private static final long serialVersionUID = 0L;
         result.webhookUrl_ = webhookUrl_;
         ;
       }
+      if (((from_bitField0_ & 0x00008000) != 0)) {
+        result.compactContext_ = compactContext_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1189,6 +1221,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.hasInlineDispatch()) {
         mergeInlineDispatch(other.getInlineDispatch());
+      }
+      if (other.getCompactContext() != false) {
+        setCompactContext(other.getCompactContext());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1284,6 +1319,11 @@ private static final long serialVersionUID = 0L;
               parseInlineDispatchField(input, extensionRegistry);
               break;
             } // case 122
+            case 128: {
+              compactContext_ = input.readBool();
+              bitField0_ |= 0x00008000;
+              break;
+            } // case 128
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -2693,6 +2733,50 @@ private static final long serialVersionUID = 0L;
       }
       input.popLimitAfterMessage(oldLimit);
       bitField0_ |= 0x00000010;
+    }
+
+    private boolean compactContext_ ;
+    /**
+     * <pre>
+     * Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+     * </pre>
+     *
+     * <code>bool compact_context = 16 [json_name = "compactContext"];</code>
+     * @return The compactContext.
+     */
+    @java.lang.Override
+    public boolean getCompactContext() {
+      return compactContext_;
+    }
+    /**
+     * <pre>
+     * Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+     * </pre>
+     *
+     * <code>bool compact_context = 16 [json_name = "compactContext"];</code>
+     * @param value The compactContext to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCompactContext(boolean value) {
+
+      compactContext_ = value;
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+     * </pre>
+     *
+     * <code>bool compact_context = 16 [json_name = "compactContext"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCompactContext() {
+      bitField0_ = (bitField0_ & ~0x00008000);
+      compactContext_ = false;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.SubmitTurnRequest)

@@ -87,7 +87,7 @@ private static final long serialVersionUID = 0L;
     if (ref instanceof java.lang.String) {
       return (java.lang.String) ref;
     } else {
-      com.google.protobuf.ByteString bs =
+      com.google.protobuf.ByteString bs = 
           (com.google.protobuf.ByteString) ref;
       java.lang.String s = bs.toStringUtf8();
       baseUrl_ = s;
@@ -103,7 +103,7 @@ private static final long serialVersionUID = 0L;
       getBaseUrlBytes() {
     java.lang.Object ref = baseUrl_;
     if (ref instanceof java.lang.String) {
-      com.google.protobuf.ByteString b =
+      com.google.protobuf.ByteString b = 
           com.google.protobuf.ByteString.copyFromUtf8(
               (java.lang.String) ref);
       baseUrl_ = b;
@@ -126,7 +126,7 @@ private static final long serialVersionUID = 0L;
     if (ref instanceof java.lang.String) {
       return (java.lang.String) ref;
     } else {
-      com.google.protobuf.ByteString bs =
+      com.google.protobuf.ByteString bs = 
           (com.google.protobuf.ByteString) ref;
       java.lang.String s = bs.toStringUtf8();
       apiKey_ = s;
@@ -142,7 +142,7 @@ private static final long serialVersionUID = 0L;
       getApiKeyBytes() {
     java.lang.Object ref = apiKey_;
     if (ref instanceof java.lang.String) {
-      com.google.protobuf.ByteString b =
+      com.google.protobuf.ByteString b = 
           com.google.protobuf.ByteString.copyFromUtf8(
               (java.lang.String) ref);
       apiKey_ = b;
@@ -580,7 +580,7 @@ private static final long serialVersionUID = 0L;
         getBaseUrlBytes() {
       java.lang.Object ref = baseUrl_;
       if (ref instanceof String) {
-        com.google.protobuf.ByteString b =
+        com.google.protobuf.ByteString b = 
             com.google.protobuf.ByteString.copyFromUtf8(
                 (java.lang.String) ref);
         baseUrl_ = b;
@@ -652,7 +652,7 @@ private static final long serialVersionUID = 0L;
         getApiKeyBytes() {
       java.lang.Object ref = apiKey_;
       if (ref instanceof String) {
-        com.google.protobuf.ByteString b =
+        com.google.protobuf.ByteString b = 
             com.google.protobuf.ByteString.copyFromUtf8(
                 (java.lang.String) ref);
         apiKey_ = b;
@@ -744,3 +744,4 @@ private static final long serialVersionUID = 0L;
   }
 
 }
+

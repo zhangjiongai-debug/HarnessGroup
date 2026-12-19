@@ -919,6 +919,9 @@ public nonisolated struct HV1ExecutionPolicy: Sendable {
 
   public var customSystemPrompt: String = String()
 
+  /// Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+  public var planMode: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2210,7 +2213,7 @@ nonisolated extension HV1ShellHookSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ExecutionPolicy"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}permission_mode\0\u{1}sandbox\0\u{3}allowed_command_prefixes\0\u{3}denied_command_prefixes\0\u{3}max_rounds\0\u{3}interrupt_timeout_sec\0\u{3}max_artifact_bytes\0\u{3}goal_condition\0\u{3}checkpoints_enabled\0\u{1}hooks\0\u{3}custom_system_prompt\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}permission_mode\0\u{1}sandbox\0\u{3}allowed_command_prefixes\0\u{3}denied_command_prefixes\0\u{3}max_rounds\0\u{3}interrupt_timeout_sec\0\u{3}max_artifact_bytes\0\u{3}goal_condition\0\u{3}checkpoints_enabled\0\u{1}hooks\0\u{3}custom_system_prompt\0\u{3}plan_mode\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2229,6 +2232,7 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
       case 9: try { try decoder.decodeSingularBoolField(value: &self.checkpointsEnabled) }()
       case 10: try { try decoder.decodeRepeatedMessageField(value: &self.hooks) }()
       case 11: try { try decoder.decodeSingularStringField(value: &self.customSystemPrompt) }()
+      case 12: try { try decoder.decodeSingularBoolField(value: &self.planMode) }()
       default: break
       }
     }
@@ -2272,6 +2276,9 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
     if !self.customSystemPrompt.isEmpty {
       try visitor.visitSingularStringField(value: self.customSystemPrompt, fieldNumber: 11)
     }
+    if self.planMode != false {
+      try visitor.visitSingularBoolField(value: self.planMode, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2287,6 +2294,7 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.checkpointsEnabled != rhs.checkpointsEnabled {return false}
     if lhs.hooks != rhs.hooks {return false}
     if lhs.customSystemPrompt != rhs.customSystemPrompt {return false}
+    if lhs.planMode != rhs.planMode {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -1,0 +1,317 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ComposerMenuAnchor: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+/// The composer "+" button, styled like HarnessStudio.
+struct ComposerPlusButton: View {
+    @Binding var showComposerMenu: Bool
+    @Binding var showModelPicker: Bool
+
+    var body: some View {
+        Button {
+            showModelPicker = false
+            showComposerMenu.toggle()
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 17, weight: .medium))
+                .frame(width: 30, height: 30)
+                .contentShape(Circle())
+                .hoverFill(Circle(), opacity: 0.08)
+        }
+        .buttonStyle(.plain)
+        .anchorPreference(key: ComposerMenuAnchor.self, value: .bounds) { $0 }
+        .accessibilityLabel("更多操作")
+        .help("添加图片、计划或目标")
+    }
+}
+
+/// The card opened by the "+" button: 添加图片…, 计划, 目标…, 压缩上下文.
+struct ComposerActionsCard: View {
+    @EnvironmentObject private var store: EndpointStore
+    @Binding var showComposerMenu: Bool
+    @Binding var showGoalEditor: Bool
+
+    var body: some View {
+        VStack(spacing: 2) {
+            composerAction("添加图片…", symbol: "photo") { pickImages() }
+            Divider().padding(.vertical, 3)
+            composerAction("计划", symbol: "map", selected: store.planMode) {
+                store.setPlanMode(!store.planMode)
+            }
+            .accessibilityIdentifier("composer-plan-mode-button")
+            composerAction("目标…", symbol: "target") { showGoalEditor = true }
+            composerAction("压缩上下文", symbol: "rectangle.compress.vertical") { store.compactContext() }
+                .disabled(!store.canCompactContext)
+                .opacity(store.canCompactContext ? 1 : 0.45)
+        }
+        .padding(6)
+        .frame(width: 180)
+        .fixedSize()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12)) }
+        .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+    }
+
+    private func composerAction(
+        _ title: String, symbol: String, selected: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            showComposerMenu = false
+            action()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).frame(width: 22, height: 22)
+                Text(title).font(.body.weight(.medium))
+                Spacer()
+                if selected { Image(systemName: "checkmark") }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+            .hoverFill(RoundedRectangle(cornerRadius: 7), opacity: 0.08)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @MainActor private func pickImages() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK else { return }
+        store.addAttachments(panel.urls.compactMap { url in
+            (try? Data(contentsOf: url)).map { (data: $0, filename: url.lastPathComponent) }
+        })
+    }
+}
+
+/// Overlay that positions the "+" card directly above the button; a click elsewhere or Esc closes it.
+struct ComposerMenuOverlay: ViewModifier {
+    @Binding var showComposerMenu: Bool
+    @Binding var showGoalEditor: Bool
+
+    func body(content: Content) -> some View {
+        content.overlayPreferenceValue(ComposerMenuAnchor.self) { anchor in
+            if showComposerMenu, let anchor {
+                GeometryReader { proxy in
+                    let button = proxy[anchor]
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { showComposerMenu = false }
+                        .overlay(alignment: .topLeading) {
+                            ComposerActionsCard(showComposerMenu: $showComposerMenu, showGoalEditor: $showGoalEditor)
+                                .alignmentGuide(.top) { $0[.bottom] }
+                                .offset(x: button.minX, y: button.minY - 6)
+                        }
+                }
+                .onExitCommand { showComposerMenu = false }
+            }
+        }
+    }
+}
+
+/// HarnessStudio "设定目标" sheet.
+struct GoalEditorSheet: View {
+    @EnvironmentObject private var store: EndpointStore
+    @Binding var isPresented: Bool
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("设定目标").font(.headline)
+            Text("智能体每次想停下时，独立评估器会检查这个完成条件；没达成就让它继续。")
+                .font(.callout).foregroundStyle(.secondary)
+            TextEditor(text: $draft).font(.body).frame(width: 460, height: 120)
+                .overlay(Rectangle().stroke(Color.secondary.opacity(0.3)))
+            HStack {
+                Spacer()
+                Button("取消") { isPresented = false }
+                Button("设定并开始") {
+                    isPresented = false
+                    store.startGoal(draft)
+                    draft = ""
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(20)
+    }
+}
+
+/// Orange goal bar shown at the top of the chat column.
+struct GoalBar: View {
+    @EnvironmentObject private var store: EndpointStore
+    let goal: String
+
+    var body: some View {
+        HStack {
+            Image(systemName: "target").foregroundStyle(.orange)
+            Text("目标：").bold()
+            Text(goal).lineLimit(2)
+            Spacer()
+            Button("清除") { store.clearGoal() }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(Color.orange.opacity(0.12))
+    }
+}
+
+/// Plan approval bar shown above the composer once the plan is ready.
+struct PlanApprovalBar: View {
+    @EnvironmentObject private var store: EndpointStore
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "map.fill").foregroundStyle(Color.accentColor)
+            Text("计划模式 · 方案待确认（直接回复可继续修改方案）")
+                .font(.callout).foregroundStyle(.primary).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 8)
+            Button("退出计划模式") { store.setPlanMode(false) }
+                .buttonStyle(.bordered).controlSize(.small)
+            Button("批准并执行") { store.approvePlan() }
+                .buttonStyle(.borderedProminent).controlSize(.small)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 9)
+        .background(Color.accentColor.opacity(0.08))
+        .overlay(alignment: .top) { Divider() }
+        .accessibilityIdentifier("plan-approval-bar")
+    }
+}
+
+/// Thumbnail for an attached or sent image.
+struct AttachmentThumb: View {
+    let data: Data?
+    let side: CGFloat
+
+    var body: some View {
+        Group {
+            if let data, let image = NSImage(data: data) {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                Image(systemName: "photo").foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12)))
+    }
+}
+
+/// Horizontal strip of pending attachments with remove buttons.
+struct ComposerAttachmentStrip: View {
+    @EnvironmentObject private var store: EndpointStore
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(store.composerAttachments) { ref in
+                    AttachmentThumb(data: ref.data, side: 64)
+                        .overlay(alignment: .topTrailing) {
+                            Button { store.removeAttachment(ref) } label: {
+                                Image(systemName: "xmark.circle.fill")
+                            }
+                            .buttonStyle(.plain)
+                            .help("移除")
+                        }
+                }
+            }
+        }
+    }
+}
+
+enum ComposerImageInput {
+    /// Handles files / images dropped onto the composer.
+    @MainActor static func handleDrop(_ providers: [NSItemProvider], store: EndpointStore) -> Bool {
+        var accepted = false
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                accepted = true
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url, ComposerImageStore.isImageFile(url), let data = try? Data(contentsOf: url) else { return }
+                    let name = url.lastPathComponent
+                    Task { @MainActor in store.addAttachments([(data: data, filename: name)]) }
+                }
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+                accepted = true
+                _ = provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+                    guard let data else { return }
+                    Task { @MainActor in store.addAttachments([(data: data, filename: "")]) }
+                }
+            }
+        }
+        return accepted
+    }
+
+    /// Images on the pasteboard: image files copied in Finder, or raw image data (screenshots, "Copy Image").
+    /// Empty when the pasteboard holds text, so ordinary pasting is untouched.
+    @MainActor static func pasteboardImages() -> [(data: Data, filename: String)] {
+        let pb = NSPasteboard.general
+        if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+           !urls.isEmpty {
+            return urls.filter { ComposerImageStore.isImageFile($0) }
+                .compactMap { url in (try? Data(contentsOf: url)).map { (data: $0, filename: url.lastPathComponent) } }
+        }
+        if pb.availableType(from: [.string]) != nil { return [] }
+        for type in [NSPasteboard.PasteboardType.png, .tiff] {
+            if let data = pb.data(forType: type) { return [(data: data, filename: "")] }
+        }
+        return []
+    }
+}
+
+/// Installs a local ⌘V monitor: the text editor ignores pasted images, so they are checked first.
+struct ComposerPasteMonitor: NSViewRepresentable {
+    let store: EndpointStore
+
+    func makeNSView(context: Context) -> MonitorView {
+        let view = MonitorView()
+        view.store = store
+        return view
+    }
+
+    func updateNSView(_ view: MonitorView, context: Context) { view.store = store }
+
+    final class MonitorView: NSView {
+        weak var store: EndpointStore?
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil { remove() } else { install() }
+        }
+
+        private func install() {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let window = self.window, event.window === window, window.attachedSheet == nil
+                else { return event }
+                let editor = window.firstResponder as? NSTextView
+                if let editor, editor.hasMarkedText() { return event }
+                guard event.charactersIgnoringModifiers?.lowercased() == "v",
+                      event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+                else { return event }
+                let images = ComposerImageInput.pasteboardImages()
+                guard !images.isEmpty, let store = self.store else { return event }
+                MainActor.assumeIsolated { store.addAttachments(images) }
+                return nil
+            }
+        }
+
+        private func remove() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+
+        deinit {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+        }
+    }
+}

@@ -230,4 +230,14 @@ public interface SubmitTurnRequestOrBuilder extends
    * <code>.harness.v1.TaskDispatchBundle inline_dispatch = 15 [json_name = "inlineDispatch"];</code>
    */
   com.harnessgroup.v1.TaskDispatchBundleOrBuilder getInlineDispatchOrBuilder();
+
+  /**
+   * <pre>
+   * Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+   * </pre>
+   *
+   * <code>bool compact_context = 16 [json_name = "compactContext"];</code>
+   * @return The compactContext.
+   */
+  boolean getCompactContext();
 }

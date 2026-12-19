@@ -58,6 +58,8 @@ message TaskDispatchBundle {
 
   string artifact_upload_base_url = 16;
   string artifact_upload_token = 17;
+  // When true the worker only compacts history_messages and commits the compacted result.
+  bool compact_context = 18;
 }
 
 // Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
@@ -221,6 +223,8 @@ message SubmitTurnRequest {
   string webhook_url = 14;
   // Optional full inline bundle for stateless enterprise API integrations.
   TaskDispatchBundle inline_dispatch = 15;
+  // Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+  bool compact_context = 16;
 }
 
 message SubmitTurnResponse {

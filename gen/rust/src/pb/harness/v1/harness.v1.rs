@@ -317,6 +317,9 @@ pub struct ExecutionPolicy {
     pub hooks: ::prost::alloc::vec::Vec<ShellHookSpec>,
     #[prost(string, tag="11")]
     pub custom_system_prompt: ::prost::alloc::string::String,
+    /// Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+    #[prost(bool, tag="12")]
+    pub plan_mode: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ArtifactMeta {
@@ -690,6 +693,9 @@ pub struct TaskDispatchBundle {
     pub artifact_upload_base_url: ::prost::alloc::string::String,
     #[prost(string, tag="17")]
     pub artifact_upload_token: ::prost::alloc::string::String,
+    /// When true the worker only compacts history_messages and commits the compacted result.
+    #[prost(bool, tag="18")]
+    pub compact_context: bool,
 }
 /// Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -921,6 +927,9 @@ pub struct SubmitTurnRequest {
     /// Optional full inline bundle for stateless enterprise API integrations.
     #[prost(message, optional, tag="15")]
     pub inline_dispatch: ::core::option::Option<TaskDispatchBundle>,
+    /// Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+    #[prost(bool, tag="16")]
+    pub compact_context: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {

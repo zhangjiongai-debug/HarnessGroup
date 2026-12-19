@@ -392,6 +392,12 @@ public nonisolated struct HV1TaskDispatchBundle: @unchecked Sendable {
     set {_uniqueStorage()._artifactUploadToken = newValue}
   }
 
+  /// When true the worker only compacts history_messages and commits the compacted result.
+  public var compactContext: Bool {
+    get {_storage._compactContext}
+    set {_uniqueStorage()._compactContext = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -915,6 +921,12 @@ public nonisolated struct HV1SubmitTurnRequest: @unchecked Sendable {
   /// Clears the value of `inlineDispatch`. Subsequent reads from it will return its default value.
   public mutating func clearInlineDispatch() {_uniqueStorage()._inlineDispatch = nil}
 
+  /// Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+  public var compactContext: Bool {
+    get {_storage._compactContext}
+    set {_uniqueStorage()._compactContext = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1276,7 +1288,7 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskDispatchBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0")
 
   fileprivate class _StorageClass {
     var _tenantID: String = String()
@@ -1296,6 +1308,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
     var _policy: HV1ExecutionPolicy? = nil
     var _artifactUploadBaseURL: String = String()
     var _artifactUploadToken: String = String()
+    var _compactContext: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1323,6 +1336,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       _policy = source._policy
       _artifactUploadBaseURL = source._artifactUploadBaseURL
       _artifactUploadToken = source._artifactUploadToken
+      _compactContext = source._compactContext
     }
   }
 
@@ -1358,6 +1372,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         case 15: try { try decoder.decodeSingularMessageField(value: &_storage._policy) }()
         case 16: try { try decoder.decodeSingularStringField(value: &_storage._artifactUploadBaseURL) }()
         case 17: try { try decoder.decodeSingularStringField(value: &_storage._artifactUploadToken) }()
+        case 18: try { try decoder.decodeSingularBoolField(value: &_storage._compactContext) }()
         default: break
         }
       }
@@ -1421,6 +1436,9 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       if !_storage._artifactUploadToken.isEmpty {
         try visitor.visitSingularStringField(value: _storage._artifactUploadToken, fieldNumber: 17)
       }
+      if _storage._compactContext != false {
+        try visitor.visitSingularBoolField(value: _storage._compactContext, fieldNumber: 18)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1447,6 +1465,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         if _storage._policy != rhs_storage._policy {return false}
         if _storage._artifactUploadBaseURL != rhs_storage._artifactUploadBaseURL {return false}
         if _storage._artifactUploadToken != rhs_storage._artifactUploadToken {return false}
+        if _storage._compactContext != rhs_storage._compactContext {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -2319,7 +2338,7 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitTurnRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0")
 
   fileprivate class _StorageClass {
     var _projectID: String = String()
@@ -2337,6 +2356,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
     var _policyOverride: HV1ExecutionPolicy? = nil
     var _webhookURL: String = String()
     var _inlineDispatch: HV1TaskDispatchBundle? = nil
+    var _compactContext: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2362,6 +2382,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       _policyOverride = source._policyOverride
       _webhookURL = source._webhookURL
       _inlineDispatch = source._inlineDispatch
+      _compactContext = source._compactContext
     }
   }
 
@@ -2395,6 +2416,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         case 13: try { try decoder.decodeSingularMessageField(value: &_storage._policyOverride) }()
         case 14: try { try decoder.decodeSingularStringField(value: &_storage._webhookURL) }()
         case 15: try { try decoder.decodeSingularMessageField(value: &_storage._inlineDispatch) }()
+        case 16: try { try decoder.decodeSingularBoolField(value: &_storage._compactContext) }()
         default: break
         }
       }
@@ -2452,6 +2474,9 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       try { if let v = _storage._inlineDispatch {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
       } }()
+      if _storage._compactContext != false {
+        try visitor.visitSingularBoolField(value: _storage._compactContext, fieldNumber: 16)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2476,6 +2501,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._policyOverride != rhs_storage._policyOverride {return false}
         if _storage._webhookURL != rhs_storage._webhookURL {return false}
         if _storage._inlineDispatch != rhs_storage._inlineDispatch {return false}
+        if _storage._compactContext != rhs_storage._compactContext {return false}
         return true
       }
       if !storagesAreEqual {return false}

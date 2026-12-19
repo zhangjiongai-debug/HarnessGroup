@@ -4,11 +4,13 @@ import SwiftUI
 struct ChatWorkbenchColumn: View {
     @EnvironmentObject private var store: EndpointStore
     @Binding var showModelPicker: Bool
+    @Binding var showComposerMenu: Bool
     let details: Bool
     @State private var follow = true
 
     var body: some View {
         VStack(spacing: 0) {
+            if let goal = store.goalCondition { GoalBar(goal: goal) }
             if let error = store.connectionError, store.isConnected || store.activeSessionDetail?.messages.isEmpty == false
             {
                 HStack {
@@ -32,7 +34,18 @@ struct ChatWorkbenchColumn: View {
             } else {
                 transcript.id(store.selectedSessionID)
             }
-            if store.isRunningTurn || store.submitting {
+            if let start = store.compactStartedAt {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("正在压缩上下文…")
+                    TimelineView(.periodic(from: start, by: 1)) { tick in
+                        Text(EndpointStore.durationText(since: start, to: tick.date))
+                    }
+                    Spacer()
+                }
+                .monospacedDigit().font(.callout).foregroundStyle(.secondary)
+                .padding(.horizontal, 22).padding(.bottom, 6)
+            } else if store.isRunningTurn || store.submitting {
                 HStack {
                     ProgressView().controlSize(.small)
                     Text(
@@ -43,7 +56,16 @@ struct ChatWorkbenchColumn: View {
                     Spacer()
                 }.padding(.horizontal, 22).padding(.bottom, 6)
             }
-            ComposerBar(showModelPicker: $showModelPicker)
+            if let notice = store.composerNotice {
+                HStack {
+                    Text(notice).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    Spacer()
+                    Button { store.composerNotice = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+                }
+                .padding(.horizontal, 22).padding(.bottom, 6)
+            }
+            if store.canApprovePlan { PlanApprovalBar() }
+            ComposerBar(showModelPicker: $showModelPicker, showComposerMenu: $showComposerMenu)
         }
         .onChange(of: store.selectedSessionID) { follow = true }
     }
@@ -188,6 +210,10 @@ private struct MessageBubbleView: View {
                         .font(.system(size: fontSize))
                         .lineSpacing(4)
                         .textSelection(.enabled)
+                }
+
+                if let image = block.image {
+                    AttachmentThumb(data: image.inlineBytes, side: isUser ? 160 : 120)
                 }
 
                 if let tu = block.toolUse {

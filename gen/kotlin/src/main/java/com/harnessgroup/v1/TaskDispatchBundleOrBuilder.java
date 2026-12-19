@@ -300,4 +300,14 @@ public interface TaskDispatchBundleOrBuilder extends
    */
   com.google.protobuf.ByteString
       getArtifactUploadTokenBytes();
+
+  /**
+   * <pre>
+   * When true the worker only compacts history_messages and commits the compacted result.
+   * </pre>
+   *
+   * <code>bool compact_context = 18 [json_name = "compactContext"];</code>
+   * @return The compactContext.
+   */
+  boolean getCompactContext();
 }

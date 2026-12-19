@@ -2075,8 +2075,10 @@ type ExecutionPolicy struct {
 	CheckpointsEnabled     bool                   `protobuf:"varint,9,opt,name=checkpoints_enabled,json=checkpointsEnabled,proto3" json:"checkpoints_enabled,omitempty"`
 	Hooks                  []*ShellHookSpec       `protobuf:"bytes,10,rep,name=hooks,proto3" json:"hooks,omitempty"`
 	CustomSystemPrompt     string                 `protobuf:"bytes,11,opt,name=custom_system_prompt,json=customSystemPrompt,proto3" json:"custom_system_prompt,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+	PlanMode      bool `protobuf:"varint,12,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExecutionPolicy) Reset() {
@@ -2184,6 +2186,13 @@ func (x *ExecutionPolicy) GetCustomSystemPrompt() string {
 		return x.CustomSystemPrompt
 	}
 	return ""
+}
+
+func (x *ExecutionPolicy) GetPlanMode() bool {
+	if x != nil {
+		return x.PlanMode
+	}
+	return false
 }
 
 type ArtifactMeta struct {
@@ -2593,7 +2602,7 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\amatcher\x18\x02 \x01(\tR\amatcher\x12\x18\n" +
 	"\acommand\x18\x03 \x01(\tR\acommand\x12\x1f\n" +
 	"\vtimeout_sec\x18\x04 \x01(\x05R\n" +
-	"timeoutSec\"\xb9\x04\n" +
+	"timeoutSec\"\xd6\x04\n" +
 	"\x0fExecutionPolicy\x12C\n" +
 	"\x0fpermission_mode\x18\x01 \x01(\x0e2\x1a.harness.v1.PermissionModeR\x0epermissionMode\x123\n" +
 	"\asandbox\x18\x02 \x01(\v2\x19.harness.v1.SandboxPolicyR\asandbox\x128\n" +
@@ -2607,7 +2616,8 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x13checkpoints_enabled\x18\t \x01(\bR\x12checkpointsEnabled\x12/\n" +
 	"\x05hooks\x18\n" +
 	" \x03(\v2\x19.harness.v1.ShellHookSpecR\x05hooks\x120\n" +
-	"\x14custom_system_prompt\x18\v \x01(\tR\x12customSystemPrompt\"\xf5\x01\n" +
+	"\x14custom_system_prompt\x18\v \x01(\tR\x12customSystemPrompt\x12\x1b\n" +
+	"\tplan_mode\x18\f \x01(\bR\bplanMode\"\xf5\x01\n" +
 	"\fArtifactMeta\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1a\n" +

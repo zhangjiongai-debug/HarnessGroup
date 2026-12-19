@@ -6,6 +6,8 @@ struct MainWorkbenchView: View {
     @EnvironmentObject private var updater: AppUpdater
     @State private var tab: InspectorTab = .overview
     @State private var showModelPicker = false
+    @State private var showComposerMenu = false
+    @State private var showGoalEditor = false
     @State private var details = false
     @State private var columns: NavigationSplitViewVisibility = .all
     @AppStorage("inspector.width") private var width = 326.0
@@ -20,7 +22,7 @@ struct MainWorkbenchView: View {
                 let maxWidth = max(274, min(540, geo.size.width - 400))
                 let current = min(max(width, 274), maxWidth)
                 HStack(spacing: 0) {
-                    ChatWorkbenchColumn(showModelPicker: $showModelPicker, details: details)
+                    ChatWorkbenchColumn(showModelPicker: $showModelPicker, showComposerMenu: $showComposerMenu, details: details)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if store.showInspector {
                         Divider()
@@ -79,6 +81,10 @@ struct MainWorkbenchView: View {
                 .transition(.opacity)
             }
         }
+        .modifier(ComposerMenuOverlay(showComposerMenu: $showComposerMenu, showGoalEditor: $showGoalEditor))
+        .sheet(isPresented: $showGoalEditor) { GoalEditorSheet(isPresented: $showGoalEditor) }
+        .onChange(of: showModelPicker) { if showModelPicker { showComposerMenu = false } }
+        .onChange(of: store.selectedSessionID) { showComposerMenu = false }
         .onChange(of: store.selectedEndpointID) { showModelPicker = false }
         .onChange(of: store.isConnected) { showModelPicker = false }
         .onChange(of: store.selectedSessionID) { details = false }

@@ -212,10 +212,26 @@ struct ContentBlockDTO: Codable, Equatable, Sendable {
     var reasoning: EncryptedReasoningDTO?
     var toolUse: ToolUseDTO?
     var toolResult: ToolResultDTO?
+    var image: ImageRefDTO?
 
     static func textBlock(_ s: String) -> ContentBlockDTO {
         ContentBlockDTO(text: s)
     }
+
+    static func imageBlock(_ image: ImageRefDTO) -> ContentBlockDTO {
+        ContentBlockDTO(image: image)
+    }
+}
+
+/// Image attachment reference; `inlineBytes` is base64 in the Connect JSON encoding.
+struct ImageRefDTO: Codable, Equatable, Sendable {
+    var artifactId: String?
+    var mimeType: String?
+    var downloadUrl: String?
+    var inlineBytes: Data?
+    var width: Int32?
+    var height: Int32?
+    var filename: String?
 }
 
 struct ChatMessageDTO: Codable, Equatable, Identifiable, Sendable {
@@ -408,6 +424,7 @@ struct ExecutionPolicyDTO: Codable, Equatable, Sendable {
     var maxRounds: Int32 = 40
     var goalCondition: String?
     var checkpointsEnabled: Bool = true
+    var planMode: Bool?
 }
 
 // MARK: - Catalog & Cluster DTOs
@@ -643,6 +660,7 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var workspaceOverride: WorkspaceSourceDTO?
     var mainModelProfileId: String?
     var policyOverride: ExecutionPolicyDTO?
+    var compactContext: Bool?
 }
 
 struct SubmitTurnResponseDTO: Codable, Sendable {

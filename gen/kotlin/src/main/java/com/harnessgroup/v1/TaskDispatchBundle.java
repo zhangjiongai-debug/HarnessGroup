@@ -775,6 +775,21 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int COMPACT_CONTEXT_FIELD_NUMBER = 18;
+  private boolean compactContext_ = false;
+  /**
+   * <pre>
+   * When true the worker only compacts history_messages and commits the compacted result.
+   * </pre>
+   *
+   * <code>bool compact_context = 18 [json_name = "compactContext"];</code>
+   * @return The compactContext.
+   */
+  @java.lang.Override
+  public boolean getCompactContext() {
+    return compactContext_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -827,6 +842,9 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(artifactUploadToken_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 17, artifactUploadToken_);
+    }
+    if (compactContext_ != false) {
+      output.writeBool(18, compactContext_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -924,6 +942,10 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(artifactUploadToken_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(17, artifactUploadToken_);
     }
+    if (compactContext_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(18, compactContext_);
+    }
     return size;
   }
   @java.lang.Override
@@ -997,6 +1019,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getArtifactUploadBaseUrl())) return false;
     if (!getArtifactUploadToken()
         .equals(other.getArtifactUploadToken())) return false;
+    if (getCompactContext()
+        != other.getCompactContext()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1064,6 +1088,9 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getArtifactUploadBaseUrl().hashCode();
     hash = (37 * hash) + ARTIFACT_UPLOAD_TOKEN_FIELD_NUMBER;
     hash = (53 * hash) + getArtifactUploadToken().hashCode();
+    hash = (37 * hash) + COMPACT_CONTEXT_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getCompactContext());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1288,6 +1315,7 @@ private static final long serialVersionUID = 0L;
       }
       artifactUploadBaseUrl_ = "";
       artifactUploadToken_ = "";
+      compactContext_ = false;
       return this;
     }
 
@@ -1423,6 +1451,10 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x00010000) != 0)) {
         result.artifactUploadToken_ = artifactUploadToken_;
         ;
+      }
+      if (((from_bitField0_ & 0x00020000) != 0)) {
+        result.compactContext_ = compactContext_;
+        
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1652,6 +1684,9 @@ private static final long serialVersionUID = 0L;
         bitField0_ |= 0x00010000;
         onChanged();
       }
+      if (other.getCompactContext() != false) {
+        setCompactContext(other.getCompactContext());
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1810,6 +1845,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00010000;
               break;
             } // case 138
+            case 144: {
+              compactContext_ = input.readBool();
+              bitField0_ |= 0x00020000;
+              break;
+            } // case 144
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -4299,6 +4339,50 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       artifactUploadToken_ = value;
       bitField0_ |= 0x00010000;
+      onChanged();
+      return this;
+    }
+
+    private boolean compactContext_ ;
+    /**
+     * <pre>
+     * When true the worker only compacts history_messages and commits the compacted result.
+     * </pre>
+     *
+     * <code>bool compact_context = 18 [json_name = "compactContext"];</code>
+     * @return The compactContext.
+     */
+    @java.lang.Override
+    public boolean getCompactContext() {
+      return compactContext_;
+    }
+    /**
+     * <pre>
+     * When true the worker only compacts history_messages and commits the compacted result.
+     * </pre>
+     *
+     * <code>bool compact_context = 18 [json_name = "compactContext"];</code>
+     * @param value The compactContext to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCompactContext(boolean value) {
+
+      compactContext_ = value;
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When true the worker only compacts history_messages and commits the compacted result.
+     * </pre>
+     *
+     * <code>bool compact_context = 18 [json_name = "compactContext"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCompactContext() {
+      bitField0_ = (bitField0_ & ~0x00020000);
+      compactContext_ = false;
       onChanged();
       return this;
     }

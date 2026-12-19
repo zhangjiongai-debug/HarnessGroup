@@ -70,7 +70,8 @@ func (s *ExecutionService) SubmitTurn(
 		projectID = bundle.ProjectId
 		sessionID = bundle.SessionId
 	} else {
-		if req.Msg.UserInput == nil {
+		compact := req.Msg.CompactContext
+		if req.Msg.UserInput == nil && !compact {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_input is required"))
 		}
 		projectID = req.Msg.ProjectId
@@ -95,12 +96,21 @@ func (s *ExecutionService) SubmitTurn(
 				return nil, connect.NewError(connect.CodeInternal, err)
 			}
 			sessDetail = loaded
+			if compact && sessDetail.Summary != nil && sessDetail.Summary.ActiveRunId != "" {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("会话正在运行，请等待当前任务结束后再压缩上下文"))
+			}
 			if sessDetail.Summary != nil && sessDetail.Summary.ProjectId != "" {
 				projectID = sessDetail.Summary.ProjectId
 			}
 		}
 
+		if compact && (sessDetail == nil || len(sessDetail.Messages) == 0) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("当前会话还没有可压缩的上下文"))
+		}
 		userMsg := req.Msg.UserInput
+		if userMsg == nil {
+			userMsg = &v1.ChatMessage{}
+		}
 		if userMsg.Id == "" {
 			userMsg.Id = uuid.NewString()
 		}
@@ -150,9 +160,14 @@ func (s *ExecutionService) SubmitTurn(
 			Models:                routing,
 			Policy:                policy,
 			ArtifactUploadBaseUrl: strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts",
+			CompactContext:        compact,
 		}
 
-		_, _ = s.store.AppendSessionUserMessage(ctx, sessionID, runID, userMsg)
+		if compact {
+			_, _ = s.store.MarkSessionActiveRun(ctx, sessionID, runID)
+		} else {
+			_, _ = s.store.AppendSessionUserMessage(ctx, sessionID, runID, userMsg)
+		}
 	}
 
 	runRec := &v1.RunRecord{

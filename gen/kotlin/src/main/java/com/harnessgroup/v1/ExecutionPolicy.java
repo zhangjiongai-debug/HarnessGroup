@@ -356,6 +356,21 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int PLAN_MODE_FIELD_NUMBER = 12;
+  private boolean planMode_ = false;
+  /**
+   * <pre>
+   * Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+   * </pre>
+   *
+   * <code>bool plan_mode = 12 [json_name = "planMode"];</code>
+   * @return The planMode.
+   */
+  @java.lang.Override
+  public boolean getPlanMode() {
+    return planMode_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -400,6 +415,9 @@ private static final long serialVersionUID = 0L;
     writeHooksField(output);
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(customSystemPrompt_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 11, customSystemPrompt_);
+    }
+    if (planMode_ != false) {
+      output.writeBool(12, planMode_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -460,6 +478,10 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(customSystemPrompt_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(11, customSystemPrompt_);
     }
+    if (planMode_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(12, planMode_);
+    }
     return size;
   }
   @java.lang.Override
@@ -508,6 +530,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getHooksList())) return false;
     if (!getCustomSystemPrompt()
         .equals(other.getCustomSystemPrompt())) return false;
+    if (getPlanMode()
+        != other.getPlanMode()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -551,6 +575,9 @@ private static final long serialVersionUID = 0L;
     }
     hash = (37 * hash) + CUSTOM_SYSTEM_PROMPT_FIELD_NUMBER;
     hash = (53 * hash) + getCustomSystemPrompt().hashCode();
+    hash = (37 * hash) + PLAN_MODE_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getPlanMode());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -712,6 +739,7 @@ private static final long serialVersionUID = 0L;
       }
       bitField0_ = (bitField0_ & ~0x00000200);;
       customSystemPrompt_ = "";
+      planMode_ = false;
       return this;
     }
 
@@ -795,6 +823,10 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x00000400) != 0)) {
         result.customSystemPrompt_ = customSystemPrompt_;
         ;
+      }
+      if (((from_bitField0_ & 0x00000800) != 0)) {
+        result.planMode_ = planMode_;
+        
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -887,6 +919,9 @@ private static final long serialVersionUID = 0L;
         bitField0_ |= 0x00000400;
         onChanged();
       }
+      if (other.getPlanMode() != false) {
+        setPlanMode(other.getPlanMode());
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -974,6 +1009,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000400;
               break;
             } // case 90
+            case 96: {
+              planMode_ = input.readBool();
+              bitField0_ |= 0x00000800;
+              break;
+            } // case 96
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1895,6 +1935,50 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       customSystemPrompt_ = value;
       bitField0_ |= 0x00000400;
+      onChanged();
+      return this;
+    }
+
+    private boolean planMode_ ;
+    /**
+     * <pre>
+     * Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+     * </pre>
+     *
+     * <code>bool plan_mode = 12 [json_name = "planMode"];</code>
+     * @return The planMode.
+     */
+    @java.lang.Override
+    public boolean getPlanMode() {
+      return planMode_;
+    }
+    /**
+     * <pre>
+     * Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+     * </pre>
+     *
+     * <code>bool plan_mode = 12 [json_name = "planMode"];</code>
+     * @param value The planMode to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPlanMode(boolean value) {
+
+      planMode_ = value;
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+     * </pre>
+     *
+     * <code>bool plan_mode = 12 [json_name = "planMode"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPlanMode() {
+      bitField0_ = (bitField0_ & ~0x00000800);
+      planMode_ = false;
       onChanged();
       return this;
     }

@@ -49,6 +49,8 @@ type Store interface {
 	ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error)
 	UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error)
 	AppendSessionUserMessage(ctx context.Context, sessionID, activeRunID string, msg *v1.ChatMessage) (*v1.SessionDetail, error)
+	// MarkSessionActiveRun marks a run (e.g. manual context compaction) active without appending a message.
+	MarkSessionActiveRun(ctx context.Context, sessionID, activeRunID string) (*v1.SessionDetail, error)
 	GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error)
 	DeleteSession(ctx context.Context, sessionID string) error
 

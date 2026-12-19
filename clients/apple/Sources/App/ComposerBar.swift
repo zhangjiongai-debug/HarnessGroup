@@ -4,6 +4,7 @@ import SwiftUI
 struct ComposerBar: View {
     @EnvironmentObject private var store: EndpointStore
     @Binding var showModelPicker: Bool
+    @Binding var showComposerMenu: Bool
     @AppStorage("composer.editorHeight") private var height = 74.0
     @GestureState private var drag: CGFloat = 0
     @FocusState private var focused: Bool
@@ -46,19 +47,27 @@ struct ComposerBar: View {
                             .onEnded { height = min(max(height - $0.translation.height, 44), 210) }
                     )
                     .help("上下拖动调整输入框高度")
+                if !store.composerAttachments.isEmpty {
+                    ComposerAttachmentStrip()
+                        .padding(.horizontal, 12)
+                        .padding(.top, 6)
+                }
                 TextEditor(text: $store.composerText)
                     .font(.system(size: 14))
                     .scrollContentBackground(.hidden).focusEffectDisabled().focused($focused)
                     .frame(height: min(max(height - drag, 44), 210))
                     .overlay(alignment: .topLeading) {
                         if store.composerText.isEmpty {
-                            Text(store.isRunningTurn ? "任务运行中，可以先写下一个问题…" : "输入任务，⌘↩ 发送")
+                            Text(store.isRunningTurn
+                                    ? "任务运行中，可以先写下一个问题…"
+                                    : (store.planMode ? "计划模式（只读）：描述需求，模型将先输出方案供你确认…" : "输入任务，⌘↩ 发送"))
                                 .font(.system(size: 14)).foregroundStyle(.tertiary).padding(.leading, 5).allowsHitTesting(
                                     false)
                         }
                     }
                     .padding(.horizontal, 10)
                 HStack(spacing: 10) {
+                    ComposerPlusButton(showComposerMenu: $showComposerMenu, showModelPicker: $showModelPicker)
                     Menu {
                         Picker("权限", selection: $store.permissionMode) {
                             ForEach(PermissionModeDTO.allCases) { mode in Text(mode.displayName).tag(mode) }
@@ -84,6 +93,10 @@ struct ComposerBar: View {
         .menuStyle(.borderlessButton).menuIndicator(.visible)
         .padding(.horizontal, 16).padding(.bottom, 15).padding(.top, 5)
         .onChange(of: store.activeSessionDetail?.summary?.id) { focused = true }
+        .onDrop(of: [.fileURL, .image], isTargeted: nil) { providers in
+            ComposerImageInput.handleDrop(providers, store: store)
+        }
+        .background(ComposerPasteMonitor(store: store))
     }
 
     private func chip(_ icon: String, _ name: String) -> some View {

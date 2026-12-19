@@ -157,4 +157,14 @@ public interface ExecutionPolicyOrBuilder extends
    */
   com.google.protobuf.ByteString
       getCustomSystemPromptBytes();
+
+  /**
+   * <pre>
+   * Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+   * </pre>
+   *
+   * <code>bool plan_mode = 12 [json_name = "planMode"];</code>
+   * @return The planMode.
+   */
+  boolean getPlanMode();
 }

@@ -286,7 +286,7 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "s\"\221\001\n\rShellHookSpec\022+\n\005stage\030\001 \001(\0162\025.har" +
         "ness.v1.HookStageR\005stage\022\030\n\007matcher\030\002 \001(" +
         "\tR\007matcher\022\030\n\007command\030\003 \001(\tR\007command\022\037\n\013" +
-        "timeout_sec\030\004 \001(\005R\ntimeoutSec\"\271\004\n\017Execut" +
+        "timeout_sec\030\004 \001(\005R\ntimeoutSec\"\326\004\n\017Execut" +
         "ionPolicy\022C\n\017permission_mode\030\001 \001(\0162\032.har" +
         "ness.v1.PermissionModeR\016permissionMode\0223" +
         "\n\007sandbox\030\002 \001(\0132\031.harness.v1.SandboxPoli" +
@@ -301,53 +301,54 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "(\010R\022checkpointsEnabled\022/\n\005hooks\030\n \003(\0132\031." +
         "harness.v1.ShellHookSpecR\005hooks\0220\n\024custo" +
         "m_system_prompt\030\013 \001(\tR\022customSystemPromp" +
-        "t\"\365\001\n\014ArtifactMeta\022\016\n\002id\030\001 \001(\tR\002id\022\025\n\006ru" +
-        "n_id\030\002 \001(\tR\005runId\022\032\n\010filename\030\003 \001(\tR\010fil" +
-        "ename\022\033\n\tmime_type\030\004 \001(\tR\010mimeType\022\035\n\nsi" +
-        "ze_bytes\030\005 \001(\003R\tsizeBytes\022\026\n\006sha256\030\006 \001(" +
-        "\tR\006sha256\022!\n\014download_url\030\007 \001(\tR\013downloa" +
-        "dUrl\022+\n\022expires_at_unix_ms\030\010 \001(\003R\017expire" +
-        "sAtUnixMs\"\261\001\n\016FileChangeDiff\022\022\n\004path\030\001 \001" +
-        "(\tR\004path\022!\n\014unified_diff\030\002 \001(\tR\013unifiedD" +
-        "iff\022\037\n\013change_kind\030\003 \001(\tR\nchangeKind\022\033\n\t" +
-        "tool_name\030\004 \001(\tR\010toolName\022*\n\021timestamp_u" +
-        "nix_ms\030\005 \001(\003R\017timestampUnixMs\"\262\001\n\nGitOut" +
-        "come\022\031\n\010head_sha\030\001 \001(\tR\007headSha\022\026\n\006branc" +
-        "h\030\002 \001(\tR\006branch\022\026\n\006pushed\030\003 \001(\010R\006pushed\022" +
-        "4\n\026uncommitted_diff_patch\030\004 \001(\tR\024uncommi" +
-        "ttedDiffPatch\022#\n\rchanged_files\030\005 \003(\tR\014ch" +
-        "angedFiles*z\n\nTodoStatus\022\033\n\027TODO_STATUS_" +
-        "UNSPECIFIED\020\000\022\027\n\023TODO_STATUS_PENDING\020\001\022\033" +
-        "\n\027TODO_STATUS_IN_PROGRESS\020\002\022\031\n\025TODO_STAT" +
-        "US_COMPLETED\020\003*\221\002\n\rUsageCategory\022\036\n\032USAG" +
-        "E_CATEGORY_UNSPECIFIED\020\000\022\027\n\023USAGE_CATEGO" +
-        "RY_MAIN\020\001\022\031\n\025USAGE_CATEGORY_MEMORY\020\002\022\035\n\031" +
-        "USAGE_CATEGORY_COMPACTION\020\003\022\030\n\024USAGE_CAT" +
-        "EGORY_TITLE\020\004\022\033\n\027USAGE_CATEGORY_WORKFLOW" +
-        "\020\005\022\033\n\027USAGE_CATEGORY_SUBAGENT\020\006\022\033\n\027USAGE" +
-        "_CATEGORY_TEAMMATE\020\007\022\034\n\030USAGE_CATEGORY_E" +
-        "VALUATOR\020\010*t\n\020MemoryMutationOp\022\"\n\036MEMORY" +
-        "_MUTATION_OP_UNSPECIFIED\020\000\022\035\n\031MEMORY_MUT" +
-        "ATION_OP_UPSERT\020\001\022\035\n\031MEMORY_MUTATION_OP_" +
-        "DELETE\020\002*\223\001\n\014ProviderKind\022\035\n\031PROVIDER_KI" +
-        "ND_UNSPECIFIED\020\000\022#\n\037PROVIDER_KIND_OPENAI" +
-        "_COMPATIBLE\020\001\022\"\n\036PROVIDER_KIND_OPENAI_RE" +
-        "SPONSES\020\002\022\033\n\027PROVIDER_KIND_ANTHROPIC\020\003*\243" +
-        "\001\n\017ReasoningEffort\022 \n\034REASONING_EFFORT_U" +
-        "NSPECIFIED\020\000\022\034\n\030REASONING_EFFORT_MINIMAL" +
-        "\020\001\022\030\n\024REASONING_EFFORT_LOW\020\002\022\033\n\027REASONIN" +
-        "G_EFFORT_MEDIUM\020\003\022\031\n\025REASONING_EFFORT_HI" +
-        "GH\020\004*\213\001\n\016PermissionMode\022\037\n\033PERMISSION_MO" +
-        "DE_UNSPECIFIED\020\000\022\027\n\023PERMISSION_MODE_ASK\020" +
-        "\001\022 \n\034PERMISSION_MODE_AUTO_APPROVE\020\002\022\035\n\031P" +
-        "ERMISSION_MODE_READ_ONLY\020\003*\232\001\n\tHookStage" +
-        "\022\032\n\026HOOK_STAGE_UNSPECIFIED\020\000\022!\n\035HOOK_STA" +
-        "GE_USER_PROMPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PR" +
-        "E_TOOL_USE\020\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE" +
-        "\020\003\022\023\n\017HOOK_STAGE_STOP\020\004Br\n\023com.harnessgr" +
-        "oup.v1P\001ZFgithub.com/zhangjiongai-debug/" +
-        "HarnessGroup/gen/go/harness/v1;harnessv1" +
-        "\252\002\nHarness.V1\272\002\003HV1b\006proto3"
+        "t\022\033\n\tplan_mode\030\014 \001(\010R\010planMode\"\365\001\n\014Artif" +
+        "actMeta\022\016\n\002id\030\001 \001(\tR\002id\022\025\n\006run_id\030\002 \001(\tR" +
+        "\005runId\022\032\n\010filename\030\003 \001(\tR\010filename\022\033\n\tmi" +
+        "me_type\030\004 \001(\tR\010mimeType\022\035\n\nsize_bytes\030\005 " +
+        "\001(\003R\tsizeBytes\022\026\n\006sha256\030\006 \001(\tR\006sha256\022!" +
+        "\n\014download_url\030\007 \001(\tR\013downloadUrl\022+\n\022exp" +
+        "ires_at_unix_ms\030\010 \001(\003R\017expiresAtUnixMs\"\261" +
+        "\001\n\016FileChangeDiff\022\022\n\004path\030\001 \001(\tR\004path\022!\n" +
+        "\014unified_diff\030\002 \001(\tR\013unifiedDiff\022\037\n\013chan" +
+        "ge_kind\030\003 \001(\tR\nchangeKind\022\033\n\ttool_name\030\004" +
+        " \001(\tR\010toolName\022*\n\021timestamp_unix_ms\030\005 \001(" +
+        "\003R\017timestampUnixMs\"\262\001\n\nGitOutcome\022\031\n\010hea" +
+        "d_sha\030\001 \001(\tR\007headSha\022\026\n\006branch\030\002 \001(\tR\006br" +
+        "anch\022\026\n\006pushed\030\003 \001(\010R\006pushed\0224\n\026uncommit" +
+        "ted_diff_patch\030\004 \001(\tR\024uncommittedDiffPat" +
+        "ch\022#\n\rchanged_files\030\005 \003(\tR\014changedFiles*" +
+        "z\n\nTodoStatus\022\033\n\027TODO_STATUS_UNSPECIFIED" +
+        "\020\000\022\027\n\023TODO_STATUS_PENDING\020\001\022\033\n\027TODO_STAT" +
+        "US_IN_PROGRESS\020\002\022\031\n\025TODO_STATUS_COMPLETE" +
+        "D\020\003*\221\002\n\rUsageCategory\022\036\n\032USAGE_CATEGORY_" +
+        "UNSPECIFIED\020\000\022\027\n\023USAGE_CATEGORY_MAIN\020\001\022\031" +
+        "\n\025USAGE_CATEGORY_MEMORY\020\002\022\035\n\031USAGE_CATEG" +
+        "ORY_COMPACTION\020\003\022\030\n\024USAGE_CATEGORY_TITLE" +
+        "\020\004\022\033\n\027USAGE_CATEGORY_WORKFLOW\020\005\022\033\n\027USAGE" +
+        "_CATEGORY_SUBAGENT\020\006\022\033\n\027USAGE_CATEGORY_T" +
+        "EAMMATE\020\007\022\034\n\030USAGE_CATEGORY_EVALUATOR\020\010*" +
+        "t\n\020MemoryMutationOp\022\"\n\036MEMORY_MUTATION_O" +
+        "P_UNSPECIFIED\020\000\022\035\n\031MEMORY_MUTATION_OP_UP" +
+        "SERT\020\001\022\035\n\031MEMORY_MUTATION_OP_DELETE\020\002*\223\001" +
+        "\n\014ProviderKind\022\035\n\031PROVIDER_KIND_UNSPECIF" +
+        "IED\020\000\022#\n\037PROVIDER_KIND_OPENAI_COMPATIBLE" +
+        "\020\001\022\"\n\036PROVIDER_KIND_OPENAI_RESPONSES\020\002\022\033" +
+        "\n\027PROVIDER_KIND_ANTHROPIC\020\003*\243\001\n\017Reasonin" +
+        "gEffort\022 \n\034REASONING_EFFORT_UNSPECIFIED\020" +
+        "\000\022\034\n\030REASONING_EFFORT_MINIMAL\020\001\022\030\n\024REASO" +
+        "NING_EFFORT_LOW\020\002\022\033\n\027REASONING_EFFORT_ME" +
+        "DIUM\020\003\022\031\n\025REASONING_EFFORT_HIGH\020\004*\213\001\n\016Pe" +
+        "rmissionMode\022\037\n\033PERMISSION_MODE_UNSPECIF" +
+        "IED\020\000\022\027\n\023PERMISSION_MODE_ASK\020\001\022 \n\034PERMIS" +
+        "SION_MODE_AUTO_APPROVE\020\002\022\035\n\031PERMISSION_M" +
+        "ODE_READ_ONLY\020\003*\232\001\n\tHookStage\022\032\n\026HOOK_ST" +
+        "AGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE_USER_PRO" +
+        "MPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_TOOL_USE\020" +
+        "\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003\022\023\n\017HOOK_" +
+        "STAGE_STOP\020\004Br\n\023com.harnessgroup.v1P\001ZFg" +
+        "ithub.com/zhangjiongai-debug/HarnessGrou" +
+        "p/gen/go/harness/v1;harnessv1\252\002\nHarness." +
+        "V1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -513,7 +514,7 @@ public final class Types extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_ExecutionPolicy_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ExecutionPolicy_descriptor,
-        new java.lang.String[] { "PermissionMode", "Sandbox", "AllowedCommandPrefixes", "DeniedCommandPrefixes", "MaxRounds", "InterruptTimeoutSec", "MaxArtifactBytes", "GoalCondition", "CheckpointsEnabled", "Hooks", "CustomSystemPrompt", });
+        new java.lang.String[] { "PermissionMode", "Sandbox", "AllowedCommandPrefixes", "DeniedCommandPrefixes", "MaxRounds", "InterruptTimeoutSec", "MaxArtifactBytes", "GoalCondition", "CheckpointsEnabled", "Hooks", "CustomSystemPrompt", "PlanMode", });
     internal_static_harness_v1_ArtifactMeta_descriptor =
       getDescriptor().getMessageType(22);
     internal_static_harness_v1_ArtifactMeta_fieldAccessorTable = new

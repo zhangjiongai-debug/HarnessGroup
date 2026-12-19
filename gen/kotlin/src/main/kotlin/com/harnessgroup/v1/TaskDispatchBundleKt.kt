@@ -695,6 +695,31 @@ public object TaskDispatchBundleKt {
     public fun clearArtifactUploadToken() {
       _builder.clearArtifactUploadToken()
     }
+
+    /**
+     * ```
+     * When true the worker only compacts history_messages and commits the compacted result.
+     * ```
+     *
+     * `bool compact_context = 18 [json_name = "compactContext"];`
+     */
+    public var compactContext: kotlin.Boolean
+      @kotlin.jvm.JvmName("getCompactContext")
+        get() = _builder.compactContext
+      @kotlin.jvm.JvmName("setCompactContext")
+        set(value) {
+        _builder.compactContext = value
+      }
+    /**
+     * ```
+     * When true the worker only compacts history_messages and commits the compacted result.
+     * ```
+     *
+     * `bool compact_context = 18 [json_name = "compactContext"];`
+     */
+    public fun clearCompactContext() {
+      _builder.clearCompactContext()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

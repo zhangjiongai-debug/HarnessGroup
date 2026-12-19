@@ -3780,6 +3780,9 @@ impl serde::Serialize for ExecutionPolicy {
         if !self.custom_system_prompt.is_empty() {
             len += 1;
         }
+        if self.plan_mode {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ExecutionPolicy", len)?;
         if self.permission_mode != 0 {
             let v = PermissionMode::try_from(self.permission_mode)
@@ -3818,6 +3821,9 @@ impl serde::Serialize for ExecutionPolicy {
         if !self.custom_system_prompt.is_empty() {
             struct_ser.serialize_field("customSystemPrompt", &self.custom_system_prompt)?;
         }
+        if self.plan_mode {
+            struct_ser.serialize_field("planMode", &self.plan_mode)?;
+        }
         struct_ser.end()
     }
 }
@@ -3848,6 +3854,8 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
             "hooks",
             "custom_system_prompt",
             "customSystemPrompt",
+            "plan_mode",
+            "planMode",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -3863,6 +3871,7 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
             CheckpointsEnabled,
             Hooks,
             CustomSystemPrompt,
+            PlanMode,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -3895,6 +3904,7 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                             "checkpointsEnabled" | "checkpoints_enabled" => Ok(GeneratedField::CheckpointsEnabled),
                             "hooks" => Ok(GeneratedField::Hooks),
                             "customSystemPrompt" | "custom_system_prompt" => Ok(GeneratedField::CustomSystemPrompt),
+                            "planMode" | "plan_mode" => Ok(GeneratedField::PlanMode),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -3925,6 +3935,7 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                 let mut checkpoints_enabled__ = None;
                 let mut hooks__ = None;
                 let mut custom_system_prompt__ = None;
+                let mut plan_mode__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::PermissionMode => {
@@ -3999,6 +4010,12 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                             }
                             custom_system_prompt__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::PlanMode => {
+                            if plan_mode__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("planMode"));
+                            }
+                            plan_mode__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(ExecutionPolicy {
@@ -4013,6 +4030,7 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                     checkpoints_enabled: checkpoints_enabled__.unwrap_or_default(),
                     hooks: hooks__.unwrap_or_default(),
                     custom_system_prompt: custom_system_prompt__.unwrap_or_default(),
+                    plan_mode: plan_mode__.unwrap_or_default(),
                 })
             }
         }
@@ -13505,6 +13523,9 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.inline_dispatch.is_some() {
             len += 1;
         }
+        if self.compact_context {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.SubmitTurnRequest", len)?;
         if !self.project_id.is_empty() {
             struct_ser.serialize_field("projectId", &self.project_id)?;
@@ -13551,6 +13572,9 @@ impl serde::Serialize for SubmitTurnRequest {
         if let Some(v) = self.inline_dispatch.as_ref() {
             struct_ser.serialize_field("inlineDispatch", v)?;
         }
+        if self.compact_context {
+            struct_ser.serialize_field("compactContext", &self.compact_context)?;
+        }
         struct_ser.end()
     }
 }
@@ -13590,6 +13614,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             "webhookUrl",
             "inline_dispatch",
             "inlineDispatch",
+            "compact_context",
+            "compactContext",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -13609,6 +13635,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             PolicyOverride,
             WebhookUrl,
             InlineDispatch,
+            CompactContext,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -13645,6 +13672,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             "policyOverride" | "policy_override" => Ok(GeneratedField::PolicyOverride),
                             "webhookUrl" | "webhook_url" => Ok(GeneratedField::WebhookUrl),
                             "inlineDispatch" | "inline_dispatch" => Ok(GeneratedField::InlineDispatch),
+                            "compactContext" | "compact_context" => Ok(GeneratedField::CompactContext),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -13679,6 +13707,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                 let mut policy_override__ = None;
                 let mut webhook_url__ = None;
                 let mut inline_dispatch__ = None;
+                let mut compact_context__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::ProjectId => {
@@ -13771,6 +13800,12 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             }
                             inline_dispatch__ = map_.next_value()?;
                         }
+                        GeneratedField::CompactContext => {
+                            if compact_context__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("compactContext"));
+                            }
+                            compact_context__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(SubmitTurnRequest {
@@ -13789,6 +13824,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                     policy_override: policy_override__,
                     webhook_url: webhook_url__.unwrap_or_default(),
                     inline_dispatch: inline_dispatch__,
+                    compact_context: compact_context__.unwrap_or_default(),
                 })
             }
         }
@@ -14385,6 +14421,9 @@ impl serde::Serialize for TaskDispatchBundle {
         if !self.artifact_upload_token.is_empty() {
             len += 1;
         }
+        if self.compact_context {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.TaskDispatchBundle", len)?;
         if !self.tenant_id.is_empty() {
             struct_ser.serialize_field("tenantId", &self.tenant_id)?;
@@ -14437,6 +14476,9 @@ impl serde::Serialize for TaskDispatchBundle {
         if !self.artifact_upload_token.is_empty() {
             struct_ser.serialize_field("artifactUploadToken", &self.artifact_upload_token)?;
         }
+        if self.compact_context {
+            struct_ser.serialize_field("compactContext", &self.compact_context)?;
+        }
         struct_ser.end()
     }
 }
@@ -14474,6 +14516,8 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
             "artifactUploadBaseUrl",
             "artifact_upload_token",
             "artifactUploadToken",
+            "compact_context",
+            "compactContext",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -14495,6 +14539,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
             Policy,
             ArtifactUploadBaseUrl,
             ArtifactUploadToken,
+            CompactContext,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -14533,6 +14578,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                             "policy" => Ok(GeneratedField::Policy),
                             "artifactUploadBaseUrl" | "artifact_upload_base_url" => Ok(GeneratedField::ArtifactUploadBaseUrl),
                             "artifactUploadToken" | "artifact_upload_token" => Ok(GeneratedField::ArtifactUploadToken),
+                            "compactContext" | "compact_context" => Ok(GeneratedField::CompactContext),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -14569,6 +14615,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                 let mut policy__ = None;
                 let mut artifact_upload_base_url__ = None;
                 let mut artifact_upload_token__ = None;
+                let mut compact_context__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::TenantId => {
@@ -14673,6 +14720,12 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                             }
                             artifact_upload_token__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::CompactContext => {
+                            if compact_context__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("compactContext"));
+                            }
+                            compact_context__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(TaskDispatchBundle {
@@ -14693,6 +14746,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                     policy: policy__,
                     artifact_upload_base_url: artifact_upload_base_url__.unwrap_or_default(),
                     artifact_upload_token: artifact_upload_token__.unwrap_or_default(),
+                    compact_context: compact_context__.unwrap_or_default(),
                 })
             }
         }

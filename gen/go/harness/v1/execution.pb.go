@@ -488,8 +488,10 @@ type TaskDispatchBundle struct {
 	Policy                *ExecutionPolicy       `protobuf:"bytes,15,opt,name=policy,proto3" json:"policy,omitempty"`
 	ArtifactUploadBaseUrl string                 `protobuf:"bytes,16,opt,name=artifact_upload_base_url,json=artifactUploadBaseUrl,proto3" json:"artifact_upload_base_url,omitempty"`
 	ArtifactUploadToken   string                 `protobuf:"bytes,17,opt,name=artifact_upload_token,json=artifactUploadToken,proto3" json:"artifact_upload_token,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// When true the worker only compacts history_messages and commits the compacted result.
+	CompactContext bool `protobuf:"varint,18,opt,name=compact_context,json=compactContext,proto3" json:"compact_context,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *TaskDispatchBundle) Reset() {
@@ -639,6 +641,13 @@ func (x *TaskDispatchBundle) GetArtifactUploadToken() string {
 		return x.ArtifactUploadToken
 	}
 	return ""
+}
+
+func (x *TaskDispatchBundle) GetCompactContext() bool {
+	if x != nil {
+		return x.CompactContext
+	}
+	return false
 }
 
 // Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
@@ -1824,6 +1833,8 @@ type SubmitTurnRequest struct {
 	WebhookUrl                string                 `protobuf:"bytes,14,opt,name=webhook_url,json=webhookUrl,proto3" json:"webhook_url,omitempty"`
 	// Optional full inline bundle for stateless enterprise API integrations.
 	InlineDispatch *TaskDispatchBundle `protobuf:"bytes,15,opt,name=inline_dispatch,json=inlineDispatch,proto3" json:"inline_dispatch,omitempty"`
+	// Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
+	CompactContext bool `protobuf:"varint,16,opt,name=compact_context,json=compactContext,proto3" json:"compact_context,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1961,6 +1972,13 @@ func (x *SubmitTurnRequest) GetInlineDispatch() *TaskDispatchBundle {
 		return x.InlineDispatch
 	}
 	return nil
+}
+
+func (x *SubmitTurnRequest) GetCompactContext() bool {
+	if x != nil {
+		return x.CompactContext
+	}
+	return false
 }
 
 type SubmitTurnResponse struct {
@@ -2473,7 +2491,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x0fWorkspaceSource\x12,\n" +
 	"\x03git\x18\x01 \x01(\v2\x18.harness.v1.GitWorkspaceH\x00R\x03git\x12%\n" +
 	"\rempty_scratch\x18\x03 \x01(\bH\x00R\femptyScratchB\x06\n" +
-	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xca\x06\n" +
+	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xf3\x06\n" +
 	"\x12TaskDispatchBundle\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x1d\n" +
 	"\n" +
@@ -2497,7 +2515,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x06models\x18\x0e \x01(\v2\x18.harness.v1.ModelRoutingR\x06models\x123\n" +
 	"\x06policy\x18\x0f \x01(\v2\x1b.harness.v1.ExecutionPolicyR\x06policy\x127\n" +
 	"\x18artifact_upload_base_url\x18\x10 \x01(\tR\x15artifactUploadBaseUrl\x122\n" +
-	"\x15artifact_upload_token\x18\x11 \x01(\tR\x13artifactUploadToken\"\xb7\x04\n" +
+	"\x15artifact_upload_token\x18\x11 \x01(\tR\x13artifactUploadToken\x12'\n" +
+	"\x0fcompact_context\x18\x12 \x01(\bR\x0ecompactContext\"\xb7\x04\n" +
 	"\x10TaskCommitBundle\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -2603,7 +2622,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x12started_at_unix_ms\x18\a \x01(\x03R\x0fstartedAtUnixMs\x12-\n" +
 	"\x13finished_at_unix_ms\x18\b \x01(\x03R\x10finishedAtUnixMs\x12\x1d\n" +
 	"\n" +
-	"latest_seq\x18\t \x01(\x04R\tlatestSeq\"\xa7\x06\n" +
+	"latest_seq\x18\t \x01(\x04R\tlatestSeq\"\xd0\x06\n" +
 	"\x11SubmitTurnRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
@@ -2624,7 +2643,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x0fpolicy_override\x18\r \x01(\v2\x1b.harness.v1.ExecutionPolicyR\x0epolicyOverride\x12\x1f\n" +
 	"\vwebhook_url\x18\x0e \x01(\tR\n" +
 	"webhookUrl\x12G\n" +
-	"\x0finline_dispatch\x18\x0f \x01(\v2\x1e.harness.v1.TaskDispatchBundleR\x0einlineDispatch\"\x9a\x01\n" +
+	"\x0finline_dispatch\x18\x0f \x01(\v2\x1e.harness.v1.TaskDispatchBundleR\x0einlineDispatch\x12'\n" +
+	"\x0fcompact_context\x18\x10 \x01(\bR\x0ecompactContext\"\x9a\x01\n" +
 	"\x12SubmitTurnResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +

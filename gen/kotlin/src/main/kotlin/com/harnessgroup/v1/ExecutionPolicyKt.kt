@@ -392,6 +392,31 @@ public object ExecutionPolicyKt {
     public fun clearCustomSystemPrompt() {
       _builder.clearCustomSystemPrompt()
     }
+
+    /**
+     * ```
+     * Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+     * ```
+     *
+     * `bool plan_mode = 12 [json_name = "planMode"];`
+     */
+    public var planMode: kotlin.Boolean
+      @kotlin.jvm.JvmName("getPlanMode")
+        get() = _builder.planMode
+      @kotlin.jvm.JvmName("setPlanMode")
+        set(value) {
+        _builder.planMode = value
+      }
+    /**
+     * ```
+     * Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+     * ```
+     *
+     * `bool plan_mode = 12 [json_name = "planMode"];`
+     */
+    public fun clearPlanMode() {
+      _builder.clearPlanMode()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

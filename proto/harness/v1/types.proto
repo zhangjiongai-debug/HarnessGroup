@@ -252,6 +252,8 @@ message ExecutionPolicy {
   bool checkpoints_enabled = 9;
   repeated ShellHookSpec hooks = 10;
   string custom_system_prompt = 11;
+  // Plan mode (read-only): the agent investigates and proposes a plan; mutating tools are blocked until approved.
+  bool plan_mode = 12;
 }
 
 message ArtifactMeta {

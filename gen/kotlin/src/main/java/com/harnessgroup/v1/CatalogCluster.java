@@ -163,22 +163,22 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
       internal_static_harness_v1_ListModelProfilesResponse_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_ProviderPreview_descriptor;
-  static final
+  static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_ProviderPreview_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_ListProviderModelsRequest_descriptor;
-  static final
+  static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_ListProviderModelsRequest_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_ProviderModel_descriptor;
-  static final
+  static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_ProviderModel_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_ListProviderModelsResponse_descriptor;
-  static final
+  static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_ListProviderModelsResponse_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor

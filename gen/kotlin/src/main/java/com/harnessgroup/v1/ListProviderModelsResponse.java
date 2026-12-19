@@ -64,7 +64,7 @@ private static final long serialVersionUID = 0L;
    * <code>repeated .harness.v1.ProviderModel models = 1 [json_name = "models"];</code>
    */
   @java.lang.Override
-  public java.util.List<? extends com.harnessgroup.v1.ProviderModelOrBuilder>
+  public java.util.List<? extends com.harnessgroup.v1.ProviderModelOrBuilder> 
       getModelsOrBuilderList() {
     return models_;
   }
@@ -383,7 +383,7 @@ private static final long serialVersionUID = 0L;
             modelsBuilder_ = null;
             models_ = other.models_;
             bitField0_ |= 0x00000001;
-            modelsBuilder_ =
+            modelsBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetModelsFieldBuilder() : null;
           } else {
@@ -630,7 +630,7 @@ private static final long serialVersionUID = 0L;
     /**
      * <code>repeated .harness.v1.ProviderModel models = 1 [json_name = "models"];</code>
      */
-    public java.util.List<? extends com.harnessgroup.v1.ProviderModelOrBuilder>
+    public java.util.List<? extends com.harnessgroup.v1.ProviderModelOrBuilder> 
          getModelsOrBuilderList() {
       if (modelsBuilder_ != null) {
         return modelsBuilder_.getMessageOrBuilderList();
@@ -661,12 +661,12 @@ private static final long serialVersionUID = 0L;
     /**
      * <code>repeated .harness.v1.ProviderModel models = 1 [json_name = "models"];</code>
      */
-    public java.util.List<com.harnessgroup.v1.ProviderModel.Builder>
+    public java.util.List<com.harnessgroup.v1.ProviderModel.Builder> 
          getModelsBuilderList() {
       return internalGetModelsFieldBuilder().getBuilderList();
     }
     private com.google.protobuf.RepeatedFieldBuilder<
-        com.harnessgroup.v1.ProviderModel, com.harnessgroup.v1.ProviderModel.Builder, com.harnessgroup.v1.ProviderModelOrBuilder>
+        com.harnessgroup.v1.ProviderModel, com.harnessgroup.v1.ProviderModel.Builder, com.harnessgroup.v1.ProviderModelOrBuilder> 
         internalGetModelsFieldBuilder() {
       if (modelsBuilder_ == null) {
         modelsBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
@@ -727,3 +727,4 @@ private static final long serialVersionUID = 0L;
   }
 
 }
+
