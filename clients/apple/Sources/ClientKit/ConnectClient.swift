@@ -256,6 +256,95 @@ final class HarnessConnectClient: Sendable {
         return res.profile
     }
 
+
+    // MARK: - GitHub App Authorization
+
+    func getGitHubAppStatus() async throws -> GitHubAppStatusDTO {
+        struct EmptyReq: Encodable {}
+        struct Res: Decodable { var status: GitHubAppStatusDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/GetGitHubAppStatus",
+            request: EmptyReq()
+        )
+        return res.status ?? GitHubAppStatusDTO()
+    }
+
+    func configureGitHubApp(
+        appID: String,
+        privateKeyPEM: String?,
+        appSlug: String = "",
+        installationID: String = ""
+    ) async throws -> GitHubAppStatusDTO {
+        struct Req: Encodable {
+            var appId: String
+            var privateKeyPem: String?
+            var appSlug: String
+            var installationId: String
+        }
+        struct Res: Decodable { var status: GitHubAppStatusDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/ConfigureGitHubApp",
+            request: Req(
+                appId: appID,
+                privateKeyPem: privateKeyPEM?.isEmpty == false ? privateKeyPEM : nil,
+                appSlug: appSlug,
+                installationId: installationID
+            )
+        )
+        return res.status ?? GitHubAppStatusDTO()
+    }
+
+    func startGitHubAppInstall(redirectURI: String = "") async throws -> (installURL: URL, state: String) {
+        struct Req: Encodable { var redirectUri: String }
+        struct Res: Decodable { var installUrl: String; var state: String }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/StartGitHubAppInstall",
+            request: Req(redirectUri: redirectURI)
+        )
+        guard let url = URL(string: res.installUrl) else {
+            throw ConnectClientError.invalidURL(res.installUrl)
+        }
+        return (url, res.state)
+    }
+
+    func completeGitHubAppInstall(
+        state: String = "",
+        installationID: String = "",
+        setupAction: String = "install"
+    ) async throws -> GitHubAppStatusDTO {
+        struct Req: Encodable {
+            var state: String
+            var installationId: String
+            var setupAction: String
+        }
+        struct Res: Decodable { var status: GitHubAppStatusDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/CompleteGitHubAppInstall",
+            request: Req(state: state, installationId: installationID, setupAction: setupAction)
+        )
+        return res.status ?? GitHubAppStatusDTO()
+    }
+
+    func testGitHubAppConnection() async throws -> GitHubAppStatusDTO {
+        struct EmptyReq: Encodable {}
+        struct Res: Decodable { var status: GitHubAppStatusDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/TestGitHubAppConnection",
+            request: EmptyReq()
+        )
+        return res.status ?? GitHubAppStatusDTO()
+    }
+
+    func disconnectGitHubApp() async throws -> Bool {
+        struct EmptyReq: Encodable {}
+        struct Res: Decodable { var ok: Bool? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/DisconnectGitHubApp",
+            request: EmptyReq()
+        )
+        return res.ok ?? true
+    }
+
     func signOutChatGptOAuth(profileID: String) async throws -> (profile: ModelProfileDTO, remoteRevoked: Bool) {
         struct Req: Encodable { var profileId: String }
         struct Res: Decodable { var profile: ModelProfileDTO; var remoteRevoked: Bool? }

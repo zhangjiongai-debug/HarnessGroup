@@ -1194,6 +1194,168 @@ pub mod catalog_service_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn get_git_hub_app_status(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetGitHubAppStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetGitHubAppStatusResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/GetGitHubAppStatus",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "GetGitHubAppStatus"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn configure_git_hub_app(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ConfigureGitHubAppRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ConfigureGitHubAppResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/ConfigureGitHubApp",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "ConfigureGitHubApp"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn start_git_hub_app_install(
+            &mut self,
+            request: impl tonic::IntoRequest<super::StartGitHubAppInstallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::StartGitHubAppInstallResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/StartGitHubAppInstall",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "StartGitHubAppInstall"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn complete_git_hub_app_install(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CompleteGitHubAppInstallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CompleteGitHubAppInstallResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/CompleteGitHubAppInstall",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.CatalogService",
+                        "CompleteGitHubAppInstall",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn test_git_hub_app_connection(
+            &mut self,
+            request: impl tonic::IntoRequest<super::TestGitHubAppConnectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TestGitHubAppConnectionResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/TestGitHubAppConnection",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.CatalogService",
+                        "TestGitHubAppConnection",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn disconnect_git_hub_app(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DisconnectGitHubAppRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DisconnectGitHubAppResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/DisconnectGitHubApp",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "DisconnectGitHubApp"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn list_memories(
             &mut self,
             request: impl tonic::IntoRequest<super::ListMemoriesRequest>,
@@ -1535,6 +1697,48 @@ pub mod catalog_service_server {
             request: tonic::Request<super::SignOutChatGptOAuthRequest>,
         ) -> std::result::Result<
             tonic::Response<super::SignOutChatGptOAuthResponse>,
+            tonic::Status,
+        >;
+        async fn get_git_hub_app_status(
+            &self,
+            request: tonic::Request<super::GetGitHubAppStatusRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetGitHubAppStatusResponse>,
+            tonic::Status,
+        >;
+        async fn configure_git_hub_app(
+            &self,
+            request: tonic::Request<super::ConfigureGitHubAppRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ConfigureGitHubAppResponse>,
+            tonic::Status,
+        >;
+        async fn start_git_hub_app_install(
+            &self,
+            request: tonic::Request<super::StartGitHubAppInstallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::StartGitHubAppInstallResponse>,
+            tonic::Status,
+        >;
+        async fn complete_git_hub_app_install(
+            &self,
+            request: tonic::Request<super::CompleteGitHubAppInstallRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CompleteGitHubAppInstallResponse>,
+            tonic::Status,
+        >;
+        async fn test_git_hub_app_connection(
+            &self,
+            request: tonic::Request<super::TestGitHubAppConnectionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TestGitHubAppConnectionResponse>,
+            tonic::Status,
+        >;
+        async fn disconnect_git_hub_app(
+            &self,
+            request: tonic::Request<super::DisconnectGitHubAppRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DisconnectGitHubAppResponse>,
             tonic::Status,
         >;
         async fn list_memories(
@@ -2399,6 +2603,304 @@ pub mod catalog_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = SignOutChatGptOAuthSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/GetGitHubAppStatus" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetGitHubAppStatusSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::GetGitHubAppStatusRequest>
+                    for GetGitHubAppStatusSvc<T> {
+                        type Response = super::GetGitHubAppStatusResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetGitHubAppStatusRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::get_git_hub_app_status(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetGitHubAppStatusSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/ConfigureGitHubApp" => {
+                    #[allow(non_camel_case_types)]
+                    struct ConfigureGitHubAppSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::ConfigureGitHubAppRequest>
+                    for ConfigureGitHubAppSvc<T> {
+                        type Response = super::ConfigureGitHubAppResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ConfigureGitHubAppRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::configure_git_hub_app(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ConfigureGitHubAppSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/StartGitHubAppInstall" => {
+                    #[allow(non_camel_case_types)]
+                    struct StartGitHubAppInstallSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::StartGitHubAppInstallRequest>
+                    for StartGitHubAppInstallSvc<T> {
+                        type Response = super::StartGitHubAppInstallResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::StartGitHubAppInstallRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::start_git_hub_app_install(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = StartGitHubAppInstallSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/CompleteGitHubAppInstall" => {
+                    #[allow(non_camel_case_types)]
+                    struct CompleteGitHubAppInstallSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::CompleteGitHubAppInstallRequest>
+                    for CompleteGitHubAppInstallSvc<T> {
+                        type Response = super::CompleteGitHubAppInstallResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::CompleteGitHubAppInstallRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::complete_git_hub_app_install(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CompleteGitHubAppInstallSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/TestGitHubAppConnection" => {
+                    #[allow(non_camel_case_types)]
+                    struct TestGitHubAppConnectionSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::TestGitHubAppConnectionRequest>
+                    for TestGitHubAppConnectionSvc<T> {
+                        type Response = super::TestGitHubAppConnectionResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::TestGitHubAppConnectionRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::test_git_hub_app_connection(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = TestGitHubAppConnectionSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/DisconnectGitHubApp" => {
+                    #[allow(non_camel_case_types)]
+                    struct DisconnectGitHubAppSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::DisconnectGitHubAppRequest>
+                    for DisconnectGitHubAppSvc<T> {
+                        type Response = super::DisconnectGitHubAppResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DisconnectGitHubAppRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::disconnect_git_hub_app(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DisconnectGitHubAppSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

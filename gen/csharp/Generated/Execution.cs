@@ -36,7 +36,7 @@ namespace Harness.V1 {
             "KAlSEHB1c2hUYXJnZXRCcmFuY2gihAEKD1dvcmtzcGFjZVNvdXJjZRIsCgNn",
             "aXQYASABKAsyGC5oYXJuZXNzLnYxLkdpdFdvcmtzcGFjZUgAUgNnaXQSJQoN",
             "ZW1wdHlfc2NyYXRjaBgDIAEoCEgAUgxlbXB0eVNjcmF0Y2hCBgoEa2luZEoE",
-            "CAIQA1IObG9jYWxfZGlyX3BhdGgi8wYKElRhc2tEaXNwYXRjaEJ1bmRsZRIb",
+            "CAIQA1IObG9jYWxfZGlyX3BhdGgiuggKElRhc2tEaXNwYXRjaEJ1bmRsZRIb",
             "Cgl0ZW5hbnRfaWQYASABKAlSCHRlbmFudElkEh0KCnByb2plY3RfaWQYAiAB",
             "KAlSCXByb2plY3RJZBIdCgpzZXNzaW9uX2lkGAMgASgJUglzZXNzaW9uSWQS",
             "FQoGcnVuX2lkGAQgASgJUgVydW5JZBIxCgZ0YXJnZXQYBSABKAsyGS5oYXJu",
@@ -56,150 +56,155 @@ namespace Harness.V1 {
             "YWN0X3VwbG9hZF9iYXNlX3VybBgQIAEoCVIVYXJ0aWZhY3RVcGxvYWRCYXNl",
             "VXJsEjIKFWFydGlmYWN0X3VwbG9hZF90b2tlbhgRIAEoCVITYXJ0aWZhY3RV",
             "cGxvYWRUb2tlbhInCg9jb21wYWN0X2NvbnRleHQYEiABKAhSDmNvbXBhY3RD",
-            "b250ZXh0IrcEChBUYXNrQ29tbWl0QnVuZGxlEhUKBnJ1bl9pZBgBIAEoCVIF",
-            "cnVuSWQSHQoKc2Vzc2lvbl9pZBgCIAEoCVIJc2Vzc2lvbklkEhwKCWNhbmNl",
-            "bGxlZBgDIAEoCFIJY2FuY2VsbGVkEiMKDWVycm9yX21lc3NhZ2UYBCABKAlS",
-            "DGVycm9yTWVzc2FnZRI+Cg5maW5hbF9tZXNzYWdlcxgFIAMoCzIXLmhhcm5l",
-            "c3MudjEuQ2hhdE1lc3NhZ2VSDWZpbmFsTWVzc2FnZXMSNQoLZmluYWxfdG9k",
-            "b3MYBiADKAsyFC5oYXJuZXNzLnYxLlRvZG9JdGVtUgpmaW5hbFRvZG9zEkUK",
-            "EG1lbW9yeV9tdXRhdGlvbnMYByADKAsyGi5oYXJuZXNzLnYxLk1lbW9yeU11",
-            "dGF0aW9uUg9tZW1vcnlNdXRhdGlvbnMSNwoLZ2l0X291dGNvbWUYCCABKAsy",
-            "Fi5oYXJuZXNzLnYxLkdpdE91dGNvbWVSCmdpdE91dGNvbWUSNgoJYXJ0aWZh",
-            "Y3RzGAkgAygLMhguaGFybmVzcy52MS5BcnRpZmFjdE1ldGFSCWFydGlmYWN0",
-            "cxI8Cg11c2FnZV9yZWNvcmRzGAogAygLMhcuaGFybmVzcy52MS5Vc2FnZVJl",
-            "Y29yZFIMdXNhZ2VSZWNvcmRzEj0KDGZpbGVfY2hhbmdlcxgLIAMoCzIaLmhh",
-            "cm5lc3MudjEuRmlsZUNoYW5nZURpZmZSC2ZpbGVDaGFuZ2VzIk0KDlRvb2xT",
-            "dGFydERlbHRhEh4KC3Rvb2xfdXNlX2lkGAEgASgJUgl0b29sVXNlSWQSGwoJ",
-            "dG9vbF9uYW1lGAIgASgJUgh0b29sTmFtZSJTCg5Ub29sSW5wdXREZWx0YRIe",
-            "Cgt0b29sX3VzZV9pZBgBIAEoCVIJdG9vbFVzZUlkEiEKDHBhcnRpYWxfanNv",
-            "bhgCIAEoCVILcGFydGlhbEpzb24i4wEKC1N0cmVhbURlbHRhEh0KCm1lc3Nh",
-            "Z2VfaWQYASABKAlSCW1lc3NhZ2VJZBIUCgR0ZXh0GAIgASgJSABSBHRleHQS",
-            "HAoIdGhpbmtpbmcYAyABKAlIAFIIdGhpbmtpbmcSOwoKdG9vbF9zdGFydBgE",
-            "IAEoCzIaLmhhcm5lc3MudjEuVG9vbFN0YXJ0RGVsdGFIAFIJdG9vbFN0YXJ0",
-            "EjsKCnRvb2xfaW5wdXQYBSABKAsyGi5oYXJuZXNzLnYxLlRvb2xJbnB1dERl",
-            "bHRhSABSCXRvb2xJbnB1dEIHCgVkZWx0YSLlAgoQSW50ZXJydXB0UmVxdWVz",
-            "dBIhCgxpbnRlcnJ1cHRfaWQYASABKAlSC2ludGVycnVwdElkEhUKBnJ1bl9p",
-            "ZBgCIAEoCVIFcnVuSWQSHQoKc2Vzc2lvbl9pZBgDIAEoCVIJc2Vzc2lvbklk",
-            "Ei0KBGtpbmQYBCABKA4yGS5oYXJuZXNzLnYxLkludGVycnVwdEtpbmRSBGtp",
-            "bmQSHQoKYWdlbnRfbmFtZRgFIAEoCVIJYWdlbnROYW1lEhsKCXRvb2xfbmFt",
-            "ZRgGIAEoCVIIdG9vbE5hbWUSHQoKaW5wdXRfanNvbhgHIAEoCVIJaW5wdXRK",
-            "c29uEhYKBnJlYXNvbhgIIAEoCVIGcmVhc29uEikKEHN1Z2dlc3RlZF9wcmVm",
-            "aXgYCSABKAlSD3N1Z2dlc3RlZFByZWZpeBIrChJjcmVhdGVkX2F0X3VuaXhf",
-            "bXMYCiABKANSD2NyZWF0ZWRBdFVuaXhNcyLNAQoTSW50ZXJydXB0UmVzb2x1",
-            "dGlvbhIhCgxpbnRlcnJ1cHRfaWQYASABKAlSC2ludGVycnVwdElkEhUKBnJ1",
-            "bl9pZBgCIAEoCVIFcnVuSWQSOQoIZGVjaXNpb24YAyABKA4yHS5oYXJuZXNz",
-            "LnYxLkludGVycnVwdERlY2lzaW9uUghkZWNpc2lvbhIlCg5hbGxvd2VkX3By",
-            "ZWZpeBgEIAEoCVINYWxsb3dlZFByZWZpeBIaCghmZWVkYmFjaxgFIAEoCVII",
-            "ZmVlZGJhY2siqwEKEFJ1blN0YXR1c0NoYW5nZWQSLQoGc3RhdHVzGAEgASgO",
-            "MhUuaGFybmVzcy52MS5SdW5TdGF0dXNSBnN0YXR1cxIWCgZkZXRhaWwYAiAB",
-            "KAlSBmRldGFpbBIbCgl3b3JrZXJfaWQYAyABKAlSCHdvcmtlcklkEhQKBXJv",
-            "dW5kGAQgASgFUgVyb3VuZBIdCgptYXhfcm91bmRzGAUgASgFUgltYXhSb3Vu",
-            "ZHMiOgoMVG9kb3NVcGRhdGVkEioKBXRvZG9zGAEgAygLMhQuaGFybmVzcy52",
-            "MS5Ub2RvSXRlbVIFdG9kb3MimgEKDFJ1bkNvbXBsZXRlZBI3CgtnaXRfb3V0",
-            "Y29tZRgBIAEoCzIWLmhhcm5lc3MudjEuR2l0T3V0Y29tZVIKZ2l0T3V0Y29t",
-            "ZRI3Cgt0b3RhbF91c2FnZRgCIAEoCzIWLmhhcm5lc3MudjEuVG9rZW5Vc2Fn",
-            "ZVIKdG90YWxVc2FnZRIYCgdzdW1tYXJ5GAMgASgJUgdzdW1tYXJ5IlcKCVJ1",
-            "bkZhaWxlZBISCgRjb2RlGAEgASgJUgRjb2RlEhgKB21lc3NhZ2UYAiABKAlS",
-            "B21lc3NhZ2USHAoJcmV0cnlhYmxlGAMgASgIUglyZXRyeWFibGUioQcKCFJ1",
-            "bkV2ZW50EhUKBnJ1bl9pZBgBIAEoCVIFcnVuSWQSHQoKc2Vzc2lvbl9pZBgC",
-            "IAEoCVIJc2Vzc2lvbklkEhAKA3NlcRgDIAEoBFIDc2VxEioKEXRpbWVzdGFt",
-            "cF91bml4X21zGAQgASgDUg90aW1lc3RhbXBVbml4TXMSRQoOc3RhdHVzX2No",
-            "YW5nZWQYBSABKAsyHC5oYXJuZXNzLnYxLlJ1blN0YXR1c0NoYW5nZWRIAFIN",
-            "c3RhdHVzQ2hhbmdlZBI8CgxzdHJlYW1fZGVsdGEYBiABKAsyFy5oYXJuZXNz",
-            "LnYxLlN0cmVhbURlbHRhSABSC3N0cmVhbURlbHRhEkQKEG1lc3NhZ2VfYXBw",
-            "ZW5kZWQYByABKAsyFy5oYXJuZXNzLnYxLkNoYXRNZXNzYWdlSABSD21lc3Nh",
-            "Z2VBcHBlbmRlZBI/Cg10b2Rvc191cGRhdGVkGAggASgLMhguaGFybmVzcy52",
-            "MS5Ub2Rvc1VwZGF0ZWRIAFIMdG9kb3NVcGRhdGVkEkkKEGludGVycnVwdF9y",
-            "YWlzZWQYCSABKAsyHC5oYXJuZXNzLnYxLkludGVycnVwdFJlcXVlc3RIAFIP",
-            "aW50ZXJydXB0UmFpc2VkElAKEmludGVycnVwdF9yZXNvbHZlZBgKIAEoCzIf",
-            "Lmhhcm5lc3MudjEuSW50ZXJydXB0UmVzb2x1dGlvbkgAUhFpbnRlcnJ1cHRS",
-            "ZXNvbHZlZBI/CgxmaWxlX2NoYW5nZWQYCyABKAsyGi5oYXJuZXNzLnYxLkZp",
-            "bGVDaGFuZ2VEaWZmSABSC2ZpbGVDaGFuZ2VkEkcKEWFydGlmYWN0X3VwbG9h",
-            "ZGVkGAwgASgLMhguaGFybmVzcy52MS5BcnRpZmFjdE1ldGFIAFIQYXJ0aWZh",
-            "Y3RVcGxvYWRlZBJACg51c2FnZV9yZWNvcmRlZBgNIAEoCzIXLmhhcm5lc3Mu",
-            "djEuVXNhZ2VSZWNvcmRIAFINdXNhZ2VSZWNvcmRlZBIoCg9pbWFnZV9idWls",
-            "ZF9sb2cYDiABKAlIAFINaW1hZ2VCdWlsZExvZxI/Cg1ydW5fY29tcGxldGVk",
-            "GA8gASgLMhguaGFybmVzcy52MS5SdW5Db21wbGV0ZWRIAFIMcnVuQ29tcGxl",
-            "dGVkEjYKCnJ1bl9mYWlsZWQYECABKAsyFS5oYXJuZXNzLnYxLlJ1bkZhaWxl",
-            "ZEgAUglydW5GYWlsZWRCCQoHcGF5bG9hZCLMAgoJUnVuUmVjb3JkEhUKBnJ1",
-            "bl9pZBgBIAEoCVIFcnVuSWQSHQoKc2Vzc2lvbl9pZBgCIAEoCVIJc2Vzc2lv",
-            "bklkEh0KCnByb2plY3RfaWQYAyABKAlSCXByb2plY3RJZBIbCgl3b3JrZXJf",
-            "aWQYBCABKAlSCHdvcmtlcklkEi0KBnN0YXR1cxgFIAEoDjIVLmhhcm5lc3Mu",
-            "djEuUnVuU3RhdHVzUgZzdGF0dXMSIwoNZXJyb3JfbWVzc2FnZRgGIAEoCVIM",
-            "ZXJyb3JNZXNzYWdlEisKEnN0YXJ0ZWRfYXRfdW5peF9tcxgHIAEoA1IPc3Rh",
-            "cnRlZEF0VW5peE1zEi0KE2ZpbmlzaGVkX2F0X3VuaXhfbXMYCCABKANSEGZp",
-            "bmlzaGVkQXRVbml4TXMSHQoKbGF0ZXN0X3NlcRgJIAEoBFIJbGF0ZXN0U2Vx",
-            "ItAGChFTdWJtaXRUdXJuUmVxdWVzdBIdCgpwcm9qZWN0X2lkGAEgASgJUglw",
-            "cm9qZWN0SWQSHQoKc2Vzc2lvbl9pZBgCIAEoCVIJc2Vzc2lvbklkEjYKCnVz",
-            "ZXJfaW5wdXQYAyABKAsyFy5oYXJuZXNzLnYxLkNoYXRNZXNzYWdlUgl1c2Vy",
-            "SW5wdXQSMQoGdGFyZ2V0GAQgASgLMhkuaGFybmVzcy52MS5Db21wdXRlVGFy",
-            "Z2V0UgZ0YXJnZXQSSgoSd29ya3NwYWNlX292ZXJyaWRlGAUgASgLMhsuaGFy",
-            "bmVzcy52MS5Xb3Jrc3BhY2VTb3VyY2VSEXdvcmtzcGFjZU92ZXJyaWRlEjEK",
-            "FW1haW5fbW9kZWxfcHJvZmlsZV9pZBgGIAEoCVISbWFpbk1vZGVsUHJvZmls",
-            "ZUlkEjsKGmV2YWx1YXRvcl9tb2RlbF9wcm9maWxlX2lkGAcgASgJUhdldmFs",
-            "dWF0b3JNb2RlbFByb2ZpbGVJZBI/ChxsaWdodHdlaWdodF9tb2RlbF9wcm9m",
-            "aWxlX2lkGAggASgJUhlsaWdodHdlaWdodE1vZGVsUHJvZmlsZUlkEiwKEnNr",
-            "aWxsX2lkc19vdmVycmlkZRgJIAMoCVIQc2tpbGxJZHNPdmVycmlkZRIzChZ1",
-            "c2Vfc2tpbGxfaWRzX292ZXJyaWRlGAogASgIUhN1c2VTa2lsbElkc092ZXJy",
-            "aWRlEigKEG1jcF9pZHNfb3ZlcnJpZGUYCyADKAlSDm1jcElkc092ZXJyaWRl",
-            "Ei8KFHVzZV9tY3BfaWRzX292ZXJyaWRlGAwgASgIUhF1c2VNY3BJZHNPdmVy",
-            "cmlkZRJECg9wb2xpY3lfb3ZlcnJpZGUYDSABKAsyGy5oYXJuZXNzLnYxLkV4",
-            "ZWN1dGlvblBvbGljeVIOcG9saWN5T3ZlcnJpZGUSHwoLd2ViaG9va191cmwY",
-            "DiABKAlSCndlYmhvb2tVcmwSRwoPaW5saW5lX2Rpc3BhdGNoGA8gASgLMh4u",
-            "aGFybmVzcy52MS5UYXNrRGlzcGF0Y2hCdW5kbGVSDmlubGluZURpc3BhdGNo",
-            "EicKD2NvbXBhY3RfY29udGV4dBgQIAEoCFIOY29tcGFjdENvbnRleHQimgEK",
-            "ElN1Ym1pdFR1cm5SZXNwb25zZRIVCgZydW5faWQYASABKAlSBXJ1bklkEh0K",
-            "CnNlc3Npb25faWQYAiABKAlSCXNlc3Npb25JZBItCgZzdGF0dXMYAyABKA4y",
-            "FS5oYXJuZXNzLnYxLlJ1blN0YXR1c1IGc3RhdHVzEh8KC2FwaV92ZXJzaW9u",
-            "GAQgASgJUgphcGlWZXJzaW9uIk8KGVN1YnNjcmliZVJ1bkV2ZW50c1JlcXVl",
-            "c3QSFQoGcnVuX2lkGAEgASgJUgVydW5JZBIbCglhZnRlcl9zZXEYAiABKARS",
-            "CGFmdGVyU2VxIloKF1Jlc29sdmVJbnRlcnJ1cHRSZXF1ZXN0Ej8KCnJlc29s",
-            "dXRpb24YASABKAsyHy5oYXJuZXNzLnYxLkludGVycnVwdFJlc29sdXRpb25S",
-            "CnJlc29sdXRpb24iKgoYUmVzb2x2ZUludGVycnVwdFJlc3BvbnNlEg4KAm9r",
-            "GAEgASgIUgJvayJBChBDYW5jZWxSdW5SZXF1ZXN0EhUKBnJ1bl9pZBgBIAEo",
-            "CVIFcnVuSWQSFgoGcmVhc29uGAIgASgJUgZyZWFzb24iIwoRQ2FuY2VsUnVu",
-            "UmVzcG9uc2USDgoCb2sYASABKAhSAm9rIiYKDUdldFJ1blJlcXVlc3QSFQoG",
-            "cnVuX2lkGAEgASgJUgVydW5JZCI5Cg5HZXRSdW5SZXNwb25zZRInCgNydW4Y",
-            "ASABKAsyFS5oYXJuZXNzLnYxLlJ1blJlY29yZFIDcnVuIkYKD0xpc3RSdW5z",
-            "UmVxdWVzdBIdCgpzZXNzaW9uX2lkGAEgASgJUglzZXNzaW9uSWQSFAoFbGlt",
-            "aXQYAiABKAVSBWxpbWl0Ij0KEExpc3RSdW5zUmVzcG9uc2USKQoEcnVucxgB",
-            "IAMoCzIVLmhhcm5lc3MudjEuUnVuUmVjb3JkUgRydW5zKtoCCglSdW5TdGF0",
-            "dXMSGgoWUlVOX1NUQVRVU19VTlNQRUNJRklFRBAAEhUKEVJVTl9TVEFUVVNf",
-            "UVVFVUVEEAESHQoZUlVOX1NUQVRVU19CVUlMRElOR19JTUFHRRACEhsKF1JV",
-            "Tl9TVEFUVVNfU1RBUlRJTkdfUE9EEAMSHAoYUlVOX1NUQVRVU19NQVRFUklB",
-            "TElaSU5HEAQSFgoSUlVOX1NUQVRVU19SVU5OSU5HEAUSHwobUlVOX1NUQVRV",
-            "U19XQUlUSU5HX0FQUFJPVkFMEAYSGQoVUlVOX1NUQVRVU19GSU5BTElaSU5H",
-            "EAcSGAoUUlVOX1NUQVRVU19DT01QTEVURUQQCBIVChFSVU5fU1RBVFVTX0ZB",
-            "SUxFRBAJEhgKFFJVTl9TVEFUVVNfQ0FOQ0VMTEVEEAoSIQodUlVOX1NUQVRV",
-            "U19GQUlMRURfV09SS0VSX0xPU1QQCyqWAQoNSW50ZXJydXB0S2luZBIeChpJ",
-            "TlRFUlJVUFRfS0lORF9VTlNQRUNJRklFRBAAEiAKHElOVEVSUlVQVF9LSU5E",
-            "X1RPT0xfQVBQUk9WQUwQARIeChpJTlRFUlJVUFRfS0lORF9QTEFOX1JFVklF",
-            "VxACEiMKH0lOVEVSUlVQVF9LSU5EX0JST1dTRVJfVEFLRU9WRVIQAyrBAQoR",
-            "SW50ZXJydXB0RGVjaXNpb24SIgoeSU5URVJSVVBUX0RFQ0lTSU9OX1VOU1BF",
-            "Q0lGSUVEEAASIQodSU5URVJSVVBUX0RFQ0lTSU9OX0FMTE9XX09OQ0UQARIj",
-            "Ch9JTlRFUlJVUFRfREVDSVNJT05fQUxMT1dfQUxXQVlTEAISIwofSU5URVJS",
-            "VVBUX0RFQ0lTSU9OX0FMTE9XX1BSRUZJWBADEhsKF0lOVEVSUlVQVF9ERUNJ",
-            "U0lPTl9ERU5ZEAQy5QMKEEV4ZWN1dGlvblNlcnZpY2USSwoKU3VibWl0VHVy",
-            "bhIdLmhhcm5lc3MudjEuU3VibWl0VHVyblJlcXVlc3QaHi5oYXJuZXNzLnYx",
-            "LlN1Ym1pdFR1cm5SZXNwb25zZRJTChJTdWJzY3JpYmVSdW5FdmVudHMSJS5o",
-            "YXJuZXNzLnYxLlN1YnNjcmliZVJ1bkV2ZW50c1JlcXVlc3QaFC5oYXJuZXNz",
-            "LnYxLlJ1bkV2ZW50MAESXQoQUmVzb2x2ZUludGVycnVwdBIjLmhhcm5lc3Mu",
-            "djEuUmVzb2x2ZUludGVycnVwdFJlcXVlc3QaJC5oYXJuZXNzLnYxLlJlc29s",
-            "dmVJbnRlcnJ1cHRSZXNwb25zZRJICglDYW5jZWxSdW4SHC5oYXJuZXNzLnYx",
-            "LkNhbmNlbFJ1blJlcXVlc3QaHS5oYXJuZXNzLnYxLkNhbmNlbFJ1blJlc3Bv",
-            "bnNlEj8KBkdldFJ1bhIZLmhhcm5lc3MudjEuR2V0UnVuUmVxdWVzdBoaLmhh",
-            "cm5lc3MudjEuR2V0UnVuUmVzcG9uc2USRQoITGlzdFJ1bnMSGy5oYXJuZXNz",
-            "LnYxLkxpc3RSdW5zUmVxdWVzdBocLmhhcm5lc3MudjEuTGlzdFJ1bnNSZXNw",
-            "b25zZUJyChNjb20uaGFybmVzc2dyb3VwLnYxUAFaRmdpdGh1Yi5jb20vemhh",
-            "bmdqaW9uZ2FpLWRlYnVnL0hhcm5lc3NHcm91cC9nZW4vZ28vaGFybmVzcy92",
-            "MTtoYXJuZXNzdjGqAgpIYXJuZXNzLlYxugIDSFYxYgZwcm90bzM="));
+            "b250ZXh0Ei4KE2dpdGh1Yl9hY2Nlc3NfdG9rZW4YEyABKAlSEWdpdGh1YkFj",
+            "Y2Vzc1Rva2VuEkMKH2dpdGh1Yl90b2tlbl9leHBpcmVzX2F0X3VuaXhfbXMY",
+            "FCABKANSGmdpdGh1YlRva2VuRXhwaXJlc0F0VW5peE1zEiYKD2dpdGh1Yl9i",
+            "b3RfbmFtZRgVIAEoCVINZ2l0aHViQm90TmFtZRIoChBnaXRodWJfYm90X2Vt",
+            "YWlsGBYgASgJUg5naXRodWJCb3RFbWFpbCK3BAoQVGFza0NvbW1pdEJ1bmRs",
+            "ZRIVCgZydW5faWQYASABKAlSBXJ1bklkEh0KCnNlc3Npb25faWQYAiABKAlS",
+            "CXNlc3Npb25JZBIcCgljYW5jZWxsZWQYAyABKAhSCWNhbmNlbGxlZBIjCg1l",
+            "cnJvcl9tZXNzYWdlGAQgASgJUgxlcnJvck1lc3NhZ2USPgoOZmluYWxfbWVz",
+            "c2FnZXMYBSADKAsyFy5oYXJuZXNzLnYxLkNoYXRNZXNzYWdlUg1maW5hbE1l",
+            "c3NhZ2VzEjUKC2ZpbmFsX3RvZG9zGAYgAygLMhQuaGFybmVzcy52MS5Ub2Rv",
+            "SXRlbVIKZmluYWxUb2RvcxJFChBtZW1vcnlfbXV0YXRpb25zGAcgAygLMhou",
+            "aGFybmVzcy52MS5NZW1vcnlNdXRhdGlvblIPbWVtb3J5TXV0YXRpb25zEjcK",
+            "C2dpdF9vdXRjb21lGAggASgLMhYuaGFybmVzcy52MS5HaXRPdXRjb21lUgpn",
+            "aXRPdXRjb21lEjYKCWFydGlmYWN0cxgJIAMoCzIYLmhhcm5lc3MudjEuQXJ0",
+            "aWZhY3RNZXRhUglhcnRpZmFjdHMSPAoNdXNhZ2VfcmVjb3JkcxgKIAMoCzIX",
+            "Lmhhcm5lc3MudjEuVXNhZ2VSZWNvcmRSDHVzYWdlUmVjb3JkcxI9CgxmaWxl",
+            "X2NoYW5nZXMYCyADKAsyGi5oYXJuZXNzLnYxLkZpbGVDaGFuZ2VEaWZmUgtm",
+            "aWxlQ2hhbmdlcyJNCg5Ub29sU3RhcnREZWx0YRIeCgt0b29sX3VzZV9pZBgB",
+            "IAEoCVIJdG9vbFVzZUlkEhsKCXRvb2xfbmFtZRgCIAEoCVIIdG9vbE5hbWUi",
+            "UwoOVG9vbElucHV0RGVsdGESHgoLdG9vbF91c2VfaWQYASABKAlSCXRvb2xV",
+            "c2VJZBIhCgxwYXJ0aWFsX2pzb24YAiABKAlSC3BhcnRpYWxKc29uIuMBCgtT",
+            "dHJlYW1EZWx0YRIdCgptZXNzYWdlX2lkGAEgASgJUgltZXNzYWdlSWQSFAoE",
+            "dGV4dBgCIAEoCUgAUgR0ZXh0EhwKCHRoaW5raW5nGAMgASgJSABSCHRoaW5r",
+            "aW5nEjsKCnRvb2xfc3RhcnQYBCABKAsyGi5oYXJuZXNzLnYxLlRvb2xTdGFy",
+            "dERlbHRhSABSCXRvb2xTdGFydBI7Cgp0b29sX2lucHV0GAUgASgLMhouaGFy",
+            "bmVzcy52MS5Ub29sSW5wdXREZWx0YUgAUgl0b29sSW5wdXRCBwoFZGVsdGEi",
+            "5QIKEEludGVycnVwdFJlcXVlc3QSIQoMaW50ZXJydXB0X2lkGAEgASgJUgtp",
+            "bnRlcnJ1cHRJZBIVCgZydW5faWQYAiABKAlSBXJ1bklkEh0KCnNlc3Npb25f",
+            "aWQYAyABKAlSCXNlc3Npb25JZBItCgRraW5kGAQgASgOMhkuaGFybmVzcy52",
+            "MS5JbnRlcnJ1cHRLaW5kUgRraW5kEh0KCmFnZW50X25hbWUYBSABKAlSCWFn",
+            "ZW50TmFtZRIbCgl0b29sX25hbWUYBiABKAlSCHRvb2xOYW1lEh0KCmlucHV0",
+            "X2pzb24YByABKAlSCWlucHV0SnNvbhIWCgZyZWFzb24YCCABKAlSBnJlYXNv",
+            "bhIpChBzdWdnZXN0ZWRfcHJlZml4GAkgASgJUg9zdWdnZXN0ZWRQcmVmaXgS",
+            "KwoSY3JlYXRlZF9hdF91bml4X21zGAogASgDUg9jcmVhdGVkQXRVbml4TXMi",
+            "zQEKE0ludGVycnVwdFJlc29sdXRpb24SIQoMaW50ZXJydXB0X2lkGAEgASgJ",
+            "UgtpbnRlcnJ1cHRJZBIVCgZydW5faWQYAiABKAlSBXJ1bklkEjkKCGRlY2lz",
+            "aW9uGAMgASgOMh0uaGFybmVzcy52MS5JbnRlcnJ1cHREZWNpc2lvblIIZGVj",
+            "aXNpb24SJQoOYWxsb3dlZF9wcmVmaXgYBCABKAlSDWFsbG93ZWRQcmVmaXgS",
+            "GgoIZmVlZGJhY2sYBSABKAlSCGZlZWRiYWNrIqsBChBSdW5TdGF0dXNDaGFu",
+            "Z2VkEi0KBnN0YXR1cxgBIAEoDjIVLmhhcm5lc3MudjEuUnVuU3RhdHVzUgZz",
+            "dGF0dXMSFgoGZGV0YWlsGAIgASgJUgZkZXRhaWwSGwoJd29ya2VyX2lkGAMg",
+            "ASgJUgh3b3JrZXJJZBIUCgVyb3VuZBgEIAEoBVIFcm91bmQSHQoKbWF4X3Jv",
+            "dW5kcxgFIAEoBVIJbWF4Um91bmRzIjoKDFRvZG9zVXBkYXRlZBIqCgV0b2Rv",
+            "cxgBIAMoCzIULmhhcm5lc3MudjEuVG9kb0l0ZW1SBXRvZG9zIpoBCgxSdW5D",
+            "b21wbGV0ZWQSNwoLZ2l0X291dGNvbWUYASABKAsyFi5oYXJuZXNzLnYxLkdp",
+            "dE91dGNvbWVSCmdpdE91dGNvbWUSNwoLdG90YWxfdXNhZ2UYAiABKAsyFi5o",
+            "YXJuZXNzLnYxLlRva2VuVXNhZ2VSCnRvdGFsVXNhZ2USGAoHc3VtbWFyeRgD",
+            "IAEoCVIHc3VtbWFyeSJXCglSdW5GYWlsZWQSEgoEY29kZRgBIAEoCVIEY29k",
+            "ZRIYCgdtZXNzYWdlGAIgASgJUgdtZXNzYWdlEhwKCXJldHJ5YWJsZRgDIAEo",
+            "CFIJcmV0cnlhYmxlIqEHCghSdW5FdmVudBIVCgZydW5faWQYASABKAlSBXJ1",
+            "bklkEh0KCnNlc3Npb25faWQYAiABKAlSCXNlc3Npb25JZBIQCgNzZXEYAyAB",
+            "KARSA3NlcRIqChF0aW1lc3RhbXBfdW5peF9tcxgEIAEoA1IPdGltZXN0YW1w",
+            "VW5peE1zEkUKDnN0YXR1c19jaGFuZ2VkGAUgASgLMhwuaGFybmVzcy52MS5S",
+            "dW5TdGF0dXNDaGFuZ2VkSABSDXN0YXR1c0NoYW5nZWQSPAoMc3RyZWFtX2Rl",
+            "bHRhGAYgASgLMhcuaGFybmVzcy52MS5TdHJlYW1EZWx0YUgAUgtzdHJlYW1E",
+            "ZWx0YRJEChBtZXNzYWdlX2FwcGVuZGVkGAcgASgLMhcuaGFybmVzcy52MS5D",
+            "aGF0TWVzc2FnZUgAUg9tZXNzYWdlQXBwZW5kZWQSPwoNdG9kb3NfdXBkYXRl",
+            "ZBgIIAEoCzIYLmhhcm5lc3MudjEuVG9kb3NVcGRhdGVkSABSDHRvZG9zVXBk",
+            "YXRlZBJJChBpbnRlcnJ1cHRfcmFpc2VkGAkgASgLMhwuaGFybmVzcy52MS5J",
+            "bnRlcnJ1cHRSZXF1ZXN0SABSD2ludGVycnVwdFJhaXNlZBJQChJpbnRlcnJ1",
+            "cHRfcmVzb2x2ZWQYCiABKAsyHy5oYXJuZXNzLnYxLkludGVycnVwdFJlc29s",
+            "dXRpb25IAFIRaW50ZXJydXB0UmVzb2x2ZWQSPwoMZmlsZV9jaGFuZ2VkGAsg",
+            "ASgLMhouaGFybmVzcy52MS5GaWxlQ2hhbmdlRGlmZkgAUgtmaWxlQ2hhbmdl",
+            "ZBJHChFhcnRpZmFjdF91cGxvYWRlZBgMIAEoCzIYLmhhcm5lc3MudjEuQXJ0",
+            "aWZhY3RNZXRhSABSEGFydGlmYWN0VXBsb2FkZWQSQAoOdXNhZ2VfcmVjb3Jk",
+            "ZWQYDSABKAsyFy5oYXJuZXNzLnYxLlVzYWdlUmVjb3JkSABSDXVzYWdlUmVj",
+            "b3JkZWQSKAoPaW1hZ2VfYnVpbGRfbG9nGA4gASgJSABSDWltYWdlQnVpbGRM",
+            "b2cSPwoNcnVuX2NvbXBsZXRlZBgPIAEoCzIYLmhhcm5lc3MudjEuUnVuQ29t",
+            "cGxldGVkSABSDHJ1bkNvbXBsZXRlZBI2CgpydW5fZmFpbGVkGBAgASgLMhUu",
+            "aGFybmVzcy52MS5SdW5GYWlsZWRIAFIJcnVuRmFpbGVkQgkKB3BheWxvYWQi",
+            "zAIKCVJ1blJlY29yZBIVCgZydW5faWQYASABKAlSBXJ1bklkEh0KCnNlc3Np",
+            "b25faWQYAiABKAlSCXNlc3Npb25JZBIdCgpwcm9qZWN0X2lkGAMgASgJUglw",
+            "cm9qZWN0SWQSGwoJd29ya2VyX2lkGAQgASgJUgh3b3JrZXJJZBItCgZzdGF0",
+            "dXMYBSABKA4yFS5oYXJuZXNzLnYxLlJ1blN0YXR1c1IGc3RhdHVzEiMKDWVy",
+            "cm9yX21lc3NhZ2UYBiABKAlSDGVycm9yTWVzc2FnZRIrChJzdGFydGVkX2F0",
+            "X3VuaXhfbXMYByABKANSD3N0YXJ0ZWRBdFVuaXhNcxItChNmaW5pc2hlZF9h",
+            "dF91bml4X21zGAggASgDUhBmaW5pc2hlZEF0VW5peE1zEh0KCmxhdGVzdF9z",
+            "ZXEYCSABKARSCWxhdGVzdFNlcSLQBgoRU3VibWl0VHVyblJlcXVlc3QSHQoK",
+            "cHJvamVjdF9pZBgBIAEoCVIJcHJvamVjdElkEh0KCnNlc3Npb25faWQYAiAB",
+            "KAlSCXNlc3Npb25JZBI2Cgp1c2VyX2lucHV0GAMgASgLMhcuaGFybmVzcy52",
+            "MS5DaGF0TWVzc2FnZVIJdXNlcklucHV0EjEKBnRhcmdldBgEIAEoCzIZLmhh",
+            "cm5lc3MudjEuQ29tcHV0ZVRhcmdldFIGdGFyZ2V0EkoKEndvcmtzcGFjZV9v",
+            "dmVycmlkZRgFIAEoCzIbLmhhcm5lc3MudjEuV29ya3NwYWNlU291cmNlUhF3",
+            "b3Jrc3BhY2VPdmVycmlkZRIxChVtYWluX21vZGVsX3Byb2ZpbGVfaWQYBiAB",
+            "KAlSEm1haW5Nb2RlbFByb2ZpbGVJZBI7ChpldmFsdWF0b3JfbW9kZWxfcHJv",
+            "ZmlsZV9pZBgHIAEoCVIXZXZhbHVhdG9yTW9kZWxQcm9maWxlSWQSPwocbGln",
+            "aHR3ZWlnaHRfbW9kZWxfcHJvZmlsZV9pZBgIIAEoCVIZbGlnaHR3ZWlnaHRN",
+            "b2RlbFByb2ZpbGVJZBIsChJza2lsbF9pZHNfb3ZlcnJpZGUYCSADKAlSEHNr",
+            "aWxsSWRzT3ZlcnJpZGUSMwoWdXNlX3NraWxsX2lkc19vdmVycmlkZRgKIAEo",
+            "CFITdXNlU2tpbGxJZHNPdmVycmlkZRIoChBtY3BfaWRzX292ZXJyaWRlGAsg",
+            "AygJUg5tY3BJZHNPdmVycmlkZRIvChR1c2VfbWNwX2lkc19vdmVycmlkZRgM",
+            "IAEoCFIRdXNlTWNwSWRzT3ZlcnJpZGUSRAoPcG9saWN5X292ZXJyaWRlGA0g",
+            "ASgLMhsuaGFybmVzcy52MS5FeGVjdXRpb25Qb2xpY3lSDnBvbGljeU92ZXJy",
+            "aWRlEh8KC3dlYmhvb2tfdXJsGA4gASgJUgp3ZWJob29rVXJsEkcKD2lubGlu",
+            "ZV9kaXNwYXRjaBgPIAEoCzIeLmhhcm5lc3MudjEuVGFza0Rpc3BhdGNoQnVu",
+            "ZGxlUg5pbmxpbmVEaXNwYXRjaBInCg9jb21wYWN0X2NvbnRleHQYECABKAhS",
+            "DmNvbXBhY3RDb250ZXh0IpoBChJTdWJtaXRUdXJuUmVzcG9uc2USFQoGcnVu",
+            "X2lkGAEgASgJUgVydW5JZBIdCgpzZXNzaW9uX2lkGAIgASgJUglzZXNzaW9u",
+            "SWQSLQoGc3RhdHVzGAMgASgOMhUuaGFybmVzcy52MS5SdW5TdGF0dXNSBnN0",
+            "YXR1cxIfCgthcGlfdmVyc2lvbhgEIAEoCVIKYXBpVmVyc2lvbiJPChlTdWJz",
+            "Y3JpYmVSdW5FdmVudHNSZXF1ZXN0EhUKBnJ1bl9pZBgBIAEoCVIFcnVuSWQS",
+            "GwoJYWZ0ZXJfc2VxGAIgASgEUghhZnRlclNlcSJaChdSZXNvbHZlSW50ZXJy",
+            "dXB0UmVxdWVzdBI/CgpyZXNvbHV0aW9uGAEgASgLMh8uaGFybmVzcy52MS5J",
+            "bnRlcnJ1cHRSZXNvbHV0aW9uUgpyZXNvbHV0aW9uIioKGFJlc29sdmVJbnRl",
+            "cnJ1cHRSZXNwb25zZRIOCgJvaxgBIAEoCFICb2siQQoQQ2FuY2VsUnVuUmVx",
+            "dWVzdBIVCgZydW5faWQYASABKAlSBXJ1bklkEhYKBnJlYXNvbhgCIAEoCVIG",
+            "cmVhc29uIiMKEUNhbmNlbFJ1blJlc3BvbnNlEg4KAm9rGAEgASgIUgJvayIm",
+            "Cg1HZXRSdW5SZXF1ZXN0EhUKBnJ1bl9pZBgBIAEoCVIFcnVuSWQiOQoOR2V0",
+            "UnVuUmVzcG9uc2USJwoDcnVuGAEgASgLMhUuaGFybmVzcy52MS5SdW5SZWNv",
+            "cmRSA3J1biJGCg9MaXN0UnVuc1JlcXVlc3QSHQoKc2Vzc2lvbl9pZBgBIAEo",
+            "CVIJc2Vzc2lvbklkEhQKBWxpbWl0GAIgASgFUgVsaW1pdCI9ChBMaXN0UnVu",
+            "c1Jlc3BvbnNlEikKBHJ1bnMYASADKAsyFS5oYXJuZXNzLnYxLlJ1blJlY29y",
+            "ZFIEcnVucyraAgoJUnVuU3RhdHVzEhoKFlJVTl9TVEFUVVNfVU5TUEVDSUZJ",
+            "RUQQABIVChFSVU5fU1RBVFVTX1FVRVVFRBABEh0KGVJVTl9TVEFUVVNfQlVJ",
+            "TERJTkdfSU1BR0UQAhIbChdSVU5fU1RBVFVTX1NUQVJUSU5HX1BPRBADEhwK",
+            "GFJVTl9TVEFUVVNfTUFURVJJQUxJWklORxAEEhYKElJVTl9TVEFUVVNfUlVO",
+            "TklORxAFEh8KG1JVTl9TVEFUVVNfV0FJVElOR19BUFBST1ZBTBAGEhkKFVJV",
+            "Tl9TVEFUVVNfRklOQUxJWklORxAHEhgKFFJVTl9TVEFUVVNfQ09NUExFVEVE",
+            "EAgSFQoRUlVOX1NUQVRVU19GQUlMRUQQCRIYChRSVU5fU1RBVFVTX0NBTkNF",
+            "TExFRBAKEiEKHVJVTl9TVEFUVVNfRkFJTEVEX1dPUktFUl9MT1NUEAsqlgEK",
+            "DUludGVycnVwdEtpbmQSHgoaSU5URVJSVVBUX0tJTkRfVU5TUEVDSUZJRUQQ",
+            "ABIgChxJTlRFUlJVUFRfS0lORF9UT09MX0FQUFJPVkFMEAESHgoaSU5URVJS",
+            "VVBUX0tJTkRfUExBTl9SRVZJRVcQAhIjCh9JTlRFUlJVUFRfS0lORF9CUk9X",
+            "U0VSX1RBS0VPVkVSEAMqwQEKEUludGVycnVwdERlY2lzaW9uEiIKHklOVEVS",
+            "UlVQVF9ERUNJU0lPTl9VTlNQRUNJRklFRBAAEiEKHUlOVEVSUlVQVF9ERUNJ",
+            "U0lPTl9BTExPV19PTkNFEAESIwofSU5URVJSVVBUX0RFQ0lTSU9OX0FMTE9X",
+            "X0FMV0FZUxACEiMKH0lOVEVSUlVQVF9ERUNJU0lPTl9BTExPV19QUkVGSVgQ",
+            "AxIbChdJTlRFUlJVUFRfREVDSVNJT05fREVOWRAEMuUDChBFeGVjdXRpb25T",
+            "ZXJ2aWNlEksKClN1Ym1pdFR1cm4SHS5oYXJuZXNzLnYxLlN1Ym1pdFR1cm5S",
+            "ZXF1ZXN0Gh4uaGFybmVzcy52MS5TdWJtaXRUdXJuUmVzcG9uc2USUwoSU3Vi",
+            "c2NyaWJlUnVuRXZlbnRzEiUuaGFybmVzcy52MS5TdWJzY3JpYmVSdW5FdmVu",
+            "dHNSZXF1ZXN0GhQuaGFybmVzcy52MS5SdW5FdmVudDABEl0KEFJlc29sdmVJ",
+            "bnRlcnJ1cHQSIy5oYXJuZXNzLnYxLlJlc29sdmVJbnRlcnJ1cHRSZXF1ZXN0",
+            "GiQuaGFybmVzcy52MS5SZXNvbHZlSW50ZXJydXB0UmVzcG9uc2USSAoJQ2Fu",
+            "Y2VsUnVuEhwuaGFybmVzcy52MS5DYW5jZWxSdW5SZXF1ZXN0Gh0uaGFybmVz",
+            "cy52MS5DYW5jZWxSdW5SZXNwb25zZRI/CgZHZXRSdW4SGS5oYXJuZXNzLnYx",
+            "LkdldFJ1blJlcXVlc3QaGi5oYXJuZXNzLnYxLkdldFJ1blJlc3BvbnNlEkUK",
+            "CExpc3RSdW5zEhsuaGFybmVzcy52MS5MaXN0UnVuc1JlcXVlc3QaHC5oYXJu",
+            "ZXNzLnYxLkxpc3RSdW5zUmVzcG9uc2VCcgoTY29tLmhhcm5lc3Nncm91cC52",
+            "MVABWkZnaXRodWIuY29tL3poYW5namlvbmdhaS1kZWJ1Zy9IYXJuZXNzR3Jv",
+            "dXAvZ2VuL2dvL2hhcm5lc3MvdjE7aGFybmVzc3YxqgIKSGFybmVzcy5WMboC",
+            "A0hWMWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Harness.V1.TypesReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.RunStatus), typeof(global::Harness.V1.InterruptKind), typeof(global::Harness.V1.InterruptDecision), }, null, new pbr::GeneratedClrTypeInfo[] {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ComputeTarget), global::Harness.V1.ComputeTarget.Parser, new[]{ "WorkerId", "LabelSelector", "K8SEnvTemplateId" }, new[]{ "Kind" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.GitWorkspace), global::Harness.V1.GitWorkspace.Parser, new[]{ "RepoUrl", "Ref", "GitUsername", "GitSecret", "BaseDiffPatch", "PushTargetBranch" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkspaceSource), global::Harness.V1.WorkspaceSource.Parser, new[]{ "Git", "EmptyScratch" }, new[]{ "Kind" }, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.TaskDispatchBundle), global::Harness.V1.TaskDispatchBundle.Parser, new[]{ "TenantId", "ProjectId", "SessionId", "RunId", "Target", "Workspace", "HistoryMessages", "Todos", "UserInput", "Memories", "Skills", "McpServers", "AcpAgents", "Models", "Policy", "ArtifactUploadBaseUrl", "ArtifactUploadToken", "CompactContext" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.TaskDispatchBundle), global::Harness.V1.TaskDispatchBundle.Parser, new[]{ "TenantId", "ProjectId", "SessionId", "RunId", "Target", "Workspace", "HistoryMessages", "Todos", "UserInput", "Memories", "Skills", "McpServers", "AcpAgents", "Models", "Policy", "ArtifactUploadBaseUrl", "ArtifactUploadToken", "CompactContext", "GithubAccessToken", "GithubTokenExpiresAtUnixMs", "GithubBotName", "GithubBotEmail" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.TaskCommitBundle), global::Harness.V1.TaskCommitBundle.Parser, new[]{ "RunId", "SessionId", "Cancelled", "ErrorMessage", "FinalMessages", "FinalTodos", "MemoryMutations", "GitOutcome", "Artifacts", "UsageRecords", "FileChanges" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ToolStartDelta), global::Harness.V1.ToolStartDelta.Parser, new[]{ "ToolUseId", "ToolName" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ToolInputDelta), global::Harness.V1.ToolInputDelta.Parser, new[]{ "ToolUseId", "PartialJson" }, null, null, null, null),
@@ -1348,6 +1353,10 @@ namespace Harness.V1 {
       artifactUploadBaseUrl_ = other.artifactUploadBaseUrl_;
       artifactUploadToken_ = other.artifactUploadToken_;
       compactContext_ = other.compactContext_;
+      githubAccessToken_ = other.githubAccessToken_;
+      githubTokenExpiresAtUnixMs_ = other.githubTokenExpiresAtUnixMs_;
+      githubBotName_ = other.githubBotName_;
+      githubBotEmail_ = other.githubBotEmail_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -1572,6 +1581,59 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "github_access_token" field.</summary>
+    public const int GithubAccessTokenFieldNumber = 19;
+    private string githubAccessToken_ = "";
+    /**
+     * <summary>
+     *  Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string GithubAccessToken {
+      get { return githubAccessToken_; }
+      set {
+        githubAccessToken_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "github_token_expires_at_unix_ms" field.</summary>
+    public const int GithubTokenExpiresAtUnixMsFieldNumber = 20;
+    private long githubTokenExpiresAtUnixMs_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public long GithubTokenExpiresAtUnixMs {
+      get { return githubTokenExpiresAtUnixMs_; }
+      set {
+        githubTokenExpiresAtUnixMs_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "github_bot_name" field.</summary>
+    public const int GithubBotNameFieldNumber = 21;
+    private string githubBotName_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string GithubBotName {
+      get { return githubBotName_; }
+      set {
+        githubBotName_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "github_bot_email" field.</summary>
+    public const int GithubBotEmailFieldNumber = 22;
+    private string githubBotEmail_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string GithubBotEmail {
+      get { return githubBotEmail_; }
+      set {
+        githubBotEmail_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -1605,6 +1667,10 @@ namespace Harness.V1 {
       if (ArtifactUploadBaseUrl != other.ArtifactUploadBaseUrl) return false;
       if (ArtifactUploadToken != other.ArtifactUploadToken) return false;
       if (CompactContext != other.CompactContext) return false;
+      if (GithubAccessToken != other.GithubAccessToken) return false;
+      if (GithubTokenExpiresAtUnixMs != other.GithubTokenExpiresAtUnixMs) return false;
+      if (GithubBotName != other.GithubBotName) return false;
+      if (GithubBotEmail != other.GithubBotEmail) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -1630,6 +1696,10 @@ namespace Harness.V1 {
       if (ArtifactUploadBaseUrl.Length != 0) hash ^= ArtifactUploadBaseUrl.GetHashCode();
       if (ArtifactUploadToken.Length != 0) hash ^= ArtifactUploadToken.GetHashCode();
       if (CompactContext != false) hash ^= CompactContext.GetHashCode();
+      if (GithubAccessToken.Length != 0) hash ^= GithubAccessToken.GetHashCode();
+      if (GithubTokenExpiresAtUnixMs != 0L) hash ^= GithubTokenExpiresAtUnixMs.GetHashCode();
+      if (GithubBotName.Length != 0) hash ^= GithubBotName.GetHashCode();
+      if (GithubBotEmail.Length != 0) hash ^= GithubBotEmail.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -1702,6 +1772,22 @@ namespace Harness.V1 {
         output.WriteRawTag(144, 1);
         output.WriteBool(CompactContext);
       }
+      if (GithubAccessToken.Length != 0) {
+        output.WriteRawTag(154, 1);
+        output.WriteString(GithubAccessToken);
+      }
+      if (GithubTokenExpiresAtUnixMs != 0L) {
+        output.WriteRawTag(160, 1);
+        output.WriteInt64(GithubTokenExpiresAtUnixMs);
+      }
+      if (GithubBotName.Length != 0) {
+        output.WriteRawTag(170, 1);
+        output.WriteString(GithubBotName);
+      }
+      if (GithubBotEmail.Length != 0) {
+        output.WriteRawTag(178, 1);
+        output.WriteString(GithubBotEmail);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -1766,6 +1852,22 @@ namespace Harness.V1 {
         output.WriteRawTag(144, 1);
         output.WriteBool(CompactContext);
       }
+      if (GithubAccessToken.Length != 0) {
+        output.WriteRawTag(154, 1);
+        output.WriteString(GithubAccessToken);
+      }
+      if (GithubTokenExpiresAtUnixMs != 0L) {
+        output.WriteRawTag(160, 1);
+        output.WriteInt64(GithubTokenExpiresAtUnixMs);
+      }
+      if (GithubBotName.Length != 0) {
+        output.WriteRawTag(170, 1);
+        output.WriteString(GithubBotName);
+      }
+      if (GithubBotEmail.Length != 0) {
+        output.WriteRawTag(178, 1);
+        output.WriteString(GithubBotEmail);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -1817,6 +1919,18 @@ namespace Harness.V1 {
       }
       if (CompactContext != false) {
         size += 2 + 1;
+      }
+      if (GithubAccessToken.Length != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeStringSize(GithubAccessToken);
+      }
+      if (GithubTokenExpiresAtUnixMs != 0L) {
+        size += 2 + pb::CodedOutputStream.ComputeInt64Size(GithubTokenExpiresAtUnixMs);
+      }
+      if (GithubBotName.Length != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeStringSize(GithubBotName);
+      }
+      if (GithubBotEmail.Length != 0) {
+        size += 2 + pb::CodedOutputStream.ComputeStringSize(GithubBotEmail);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -1886,6 +2000,18 @@ namespace Harness.V1 {
       }
       if (other.CompactContext != false) {
         CompactContext = other.CompactContext;
+      }
+      if (other.GithubAccessToken.Length != 0) {
+        GithubAccessToken = other.GithubAccessToken;
+      }
+      if (other.GithubTokenExpiresAtUnixMs != 0L) {
+        GithubTokenExpiresAtUnixMs = other.GithubTokenExpiresAtUnixMs;
+      }
+      if (other.GithubBotName.Length != 0) {
+        GithubBotName = other.GithubBotName;
+      }
+      if (other.GithubBotEmail.Length != 0) {
+        GithubBotEmail = other.GithubBotEmail;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -1993,6 +2119,22 @@ namespace Harness.V1 {
             CompactContext = input.ReadBool();
             break;
           }
+          case 154: {
+            GithubAccessToken = input.ReadString();
+            break;
+          }
+          case 160: {
+            GithubTokenExpiresAtUnixMs = input.ReadInt64();
+            break;
+          }
+          case 170: {
+            GithubBotName = input.ReadString();
+            break;
+          }
+          case 178: {
+            GithubBotEmail = input.ReadString();
+            break;
+          }
         }
       }
     #endif
@@ -2097,6 +2239,22 @@ namespace Harness.V1 {
           }
           case 144: {
             CompactContext = input.ReadBool();
+            break;
+          }
+          case 154: {
+            GithubAccessToken = input.ReadString();
+            break;
+          }
+          case 160: {
+            GithubTokenExpiresAtUnixMs = input.ReadInt64();
+            break;
+          }
+          case 170: {
+            GithubBotName = input.ReadString();
+            break;
+          }
+          case 178: {
+            GithubBotEmail = input.ReadString();
             break;
           }
         }

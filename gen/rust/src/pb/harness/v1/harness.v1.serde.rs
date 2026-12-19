@@ -1254,6 +1254,224 @@ impl<'de> serde::Deserialize<'de> for CompleteChatGptOAuthResponse {
         deserializer.deserialize_struct("harness.v1.CompleteChatGptOAuthResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for CompleteGitHubAppInstallRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.state.is_empty() {
+            len += 1;
+        }
+        if !self.installation_id.is_empty() {
+            len += 1;
+        }
+        if !self.setup_action.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CompleteGitHubAppInstallRequest", len)?;
+        if !self.state.is_empty() {
+            struct_ser.serialize_field("state", &self.state)?;
+        }
+        if !self.installation_id.is_empty() {
+            struct_ser.serialize_field("installationId", &self.installation_id)?;
+        }
+        if !self.setup_action.is_empty() {
+            struct_ser.serialize_field("setupAction", &self.setup_action)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CompleteGitHubAppInstallRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "state",
+            "installation_id",
+            "installationId",
+            "setup_action",
+            "setupAction",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            State,
+            InstallationId,
+            SetupAction,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "state" => Ok(GeneratedField::State),
+                            "installationId" | "installation_id" => Ok(GeneratedField::InstallationId),
+                            "setupAction" | "setup_action" => Ok(GeneratedField::SetupAction),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CompleteGitHubAppInstallRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CompleteGitHubAppInstallRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CompleteGitHubAppInstallRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut state__ = None;
+                let mut installation_id__ = None;
+                let mut setup_action__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::InstallationId => {
+                            if installation_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("installationId"));
+                            }
+                            installation_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::SetupAction => {
+                            if setup_action__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("setupAction"));
+                            }
+                            setup_action__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(CompleteGitHubAppInstallRequest {
+                    state: state__.unwrap_or_default(),
+                    installation_id: installation_id__.unwrap_or_default(),
+                    setup_action: setup_action__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CompleteGitHubAppInstallRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for CompleteGitHubAppInstallResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.status.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CompleteGitHubAppInstallResponse", len)?;
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CompleteGitHubAppInstallResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "status",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Status,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CompleteGitHubAppInstallResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CompleteGitHubAppInstallResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CompleteGitHubAppInstallResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(CompleteGitHubAppInstallResponse {
+                    status: status__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CompleteGitHubAppInstallResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for ComputeTarget {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -1374,6 +1592,243 @@ impl<'de> serde::Deserialize<'de> for ComputeTarget {
             }
         }
         deserializer.deserialize_struct("harness.v1.ComputeTarget", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for ConfigureGitHubAppRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.app_id.is_empty() {
+            len += 1;
+        }
+        if self.private_key_pem.is_some() {
+            len += 1;
+        }
+        if !self.app_slug.is_empty() {
+            len += 1;
+        }
+        if !self.installation_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.ConfigureGitHubAppRequest", len)?;
+        if !self.app_id.is_empty() {
+            struct_ser.serialize_field("appId", &self.app_id)?;
+        }
+        if let Some(v) = self.private_key_pem.as_ref() {
+            struct_ser.serialize_field("privateKeyPem", v)?;
+        }
+        if !self.app_slug.is_empty() {
+            struct_ser.serialize_field("appSlug", &self.app_slug)?;
+        }
+        if !self.installation_id.is_empty() {
+            struct_ser.serialize_field("installationId", &self.installation_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ConfigureGitHubAppRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "app_id",
+            "appId",
+            "private_key_pem",
+            "privateKeyPem",
+            "app_slug",
+            "appSlug",
+            "installation_id",
+            "installationId",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            AppId,
+            PrivateKeyPem,
+            AppSlug,
+            InstallationId,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "appId" | "app_id" => Ok(GeneratedField::AppId),
+                            "privateKeyPem" | "private_key_pem" => Ok(GeneratedField::PrivateKeyPem),
+                            "appSlug" | "app_slug" => Ok(GeneratedField::AppSlug),
+                            "installationId" | "installation_id" => Ok(GeneratedField::InstallationId),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ConfigureGitHubAppRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.ConfigureGitHubAppRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<ConfigureGitHubAppRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut app_id__ = None;
+                let mut private_key_pem__ = None;
+                let mut app_slug__ = None;
+                let mut installation_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::AppId => {
+                            if app_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("appId"));
+                            }
+                            app_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PrivateKeyPem => {
+                            if private_key_pem__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("privateKeyPem"));
+                            }
+                            private_key_pem__ = map_.next_value()?;
+                        }
+                        GeneratedField::AppSlug => {
+                            if app_slug__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("appSlug"));
+                            }
+                            app_slug__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::InstallationId => {
+                            if installation_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("installationId"));
+                            }
+                            installation_id__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(ConfigureGitHubAppRequest {
+                    app_id: app_id__.unwrap_or_default(),
+                    private_key_pem: private_key_pem__,
+                    app_slug: app_slug__.unwrap_or_default(),
+                    installation_id: installation_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.ConfigureGitHubAppRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for ConfigureGitHubAppResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.status.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.ConfigureGitHubAppResponse", len)?;
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ConfigureGitHubAppResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "status",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Status,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ConfigureGitHubAppResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.ConfigureGitHubAppResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<ConfigureGitHubAppResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(ConfigureGitHubAppResponse {
+                    status: status__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.ConfigureGitHubAppResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for ContentBlock {
@@ -3808,6 +4263,168 @@ impl<'de> serde::Deserialize<'de> for DeploySshWorkerResponse {
         deserializer.deserialize_struct("harness.v1.DeploySshWorkerResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for DisconnectGitHubAppRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let len = 0;
+        let struct_ser = serializer.serialize_struct("harness.v1.DisconnectGitHubAppRequest", len)?;
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for DisconnectGitHubAppRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                            Err(serde::de::Error::unknown_field(value, FIELDS))
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = DisconnectGitHubAppRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.DisconnectGitHubAppRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<DisconnectGitHubAppRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                while map_.next_key::<GeneratedField>()?.is_some() {
+                    let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                }
+                Ok(DisconnectGitHubAppRequest {
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.DisconnectGitHubAppRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for DisconnectGitHubAppResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.ok {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.DisconnectGitHubAppResponse", len)?;
+        if self.ok {
+            struct_ser.serialize_field("ok", &self.ok)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for DisconnectGitHubAppResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "ok",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Ok,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "ok" => Ok(GeneratedField::Ok),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = DisconnectGitHubAppResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.DisconnectGitHubAppResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<DisconnectGitHubAppResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut ok__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Ok => {
+                            if ok__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ok"));
+                            }
+                            ok__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(DisconnectGitHubAppResponse {
+                    ok: ok__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.DisconnectGitHubAppResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for EncryptedReasoning {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -4872,6 +5489,168 @@ impl<'de> serde::Deserialize<'de> for GetControlUpdateStatusResponse {
         deserializer.deserialize_struct("harness.v1.GetControlUpdateStatusResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for GetGitHubAppStatusRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let len = 0;
+        let struct_ser = serializer.serialize_struct("harness.v1.GetGitHubAppStatusRequest", len)?;
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetGitHubAppStatusRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                            Err(serde::de::Error::unknown_field(value, FIELDS))
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetGitHubAppStatusRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GetGitHubAppStatusRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GetGitHubAppStatusRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                while map_.next_key::<GeneratedField>()?.is_some() {
+                    let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                }
+                Ok(GetGitHubAppStatusRequest {
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GetGitHubAppStatusRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GetGitHubAppStatusResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.status.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GetGitHubAppStatusResponse", len)?;
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetGitHubAppStatusResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "status",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Status,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetGitHubAppStatusResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GetGitHubAppStatusResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GetGitHubAppStatusResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(GetGitHubAppStatusResponse {
+                    status: status__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GetGitHubAppStatusResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for GetRunRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -5562,6 +6341,284 @@ impl<'de> serde::Deserialize<'de> for GetSystemInfoResponse {
             }
         }
         deserializer.deserialize_struct("harness.v1.GetSystemInfoResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GitHubAppStatus {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.configured {
+            len += 1;
+        }
+        if !self.app_id.is_empty() {
+            len += 1;
+        }
+        if !self.app_slug.is_empty() {
+            len += 1;
+        }
+        if !self.installation_id.is_empty() {
+            len += 1;
+        }
+        if !self.account_login.is_empty() {
+            len += 1;
+        }
+        if !self.repository_selection.is_empty() {
+            len += 1;
+        }
+        if !self.repositories.is_empty() {
+            len += 1;
+        }
+        if self.token_valid {
+            len += 1;
+        }
+        if self.token_expires_at_unix_ms != 0 {
+            len += 1;
+        }
+        if self.updated_at_unix_ms != 0 {
+            len += 1;
+        }
+        if !self.last_error.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GitHubAppStatus", len)?;
+        if self.configured {
+            struct_ser.serialize_field("configured", &self.configured)?;
+        }
+        if !self.app_id.is_empty() {
+            struct_ser.serialize_field("appId", &self.app_id)?;
+        }
+        if !self.app_slug.is_empty() {
+            struct_ser.serialize_field("appSlug", &self.app_slug)?;
+        }
+        if !self.installation_id.is_empty() {
+            struct_ser.serialize_field("installationId", &self.installation_id)?;
+        }
+        if !self.account_login.is_empty() {
+            struct_ser.serialize_field("accountLogin", &self.account_login)?;
+        }
+        if !self.repository_selection.is_empty() {
+            struct_ser.serialize_field("repositorySelection", &self.repository_selection)?;
+        }
+        if !self.repositories.is_empty() {
+            struct_ser.serialize_field("repositories", &self.repositories)?;
+        }
+        if self.token_valid {
+            struct_ser.serialize_field("tokenValid", &self.token_valid)?;
+        }
+        if self.token_expires_at_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("tokenExpiresAtUnixMs", ToString::to_string(&self.token_expires_at_unix_ms).as_str())?;
+        }
+        if self.updated_at_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("updatedAtUnixMs", ToString::to_string(&self.updated_at_unix_ms).as_str())?;
+        }
+        if !self.last_error.is_empty() {
+            struct_ser.serialize_field("lastError", &self.last_error)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GitHubAppStatus {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "configured",
+            "app_id",
+            "appId",
+            "app_slug",
+            "appSlug",
+            "installation_id",
+            "installationId",
+            "account_login",
+            "accountLogin",
+            "repository_selection",
+            "repositorySelection",
+            "repositories",
+            "token_valid",
+            "tokenValid",
+            "token_expires_at_unix_ms",
+            "tokenExpiresAtUnixMs",
+            "updated_at_unix_ms",
+            "updatedAtUnixMs",
+            "last_error",
+            "lastError",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Configured,
+            AppId,
+            AppSlug,
+            InstallationId,
+            AccountLogin,
+            RepositorySelection,
+            Repositories,
+            TokenValid,
+            TokenExpiresAtUnixMs,
+            UpdatedAtUnixMs,
+            LastError,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "configured" => Ok(GeneratedField::Configured),
+                            "appId" | "app_id" => Ok(GeneratedField::AppId),
+                            "appSlug" | "app_slug" => Ok(GeneratedField::AppSlug),
+                            "installationId" | "installation_id" => Ok(GeneratedField::InstallationId),
+                            "accountLogin" | "account_login" => Ok(GeneratedField::AccountLogin),
+                            "repositorySelection" | "repository_selection" => Ok(GeneratedField::RepositorySelection),
+                            "repositories" => Ok(GeneratedField::Repositories),
+                            "tokenValid" | "token_valid" => Ok(GeneratedField::TokenValid),
+                            "tokenExpiresAtUnixMs" | "token_expires_at_unix_ms" => Ok(GeneratedField::TokenExpiresAtUnixMs),
+                            "updatedAtUnixMs" | "updated_at_unix_ms" => Ok(GeneratedField::UpdatedAtUnixMs),
+                            "lastError" | "last_error" => Ok(GeneratedField::LastError),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GitHubAppStatus;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GitHubAppStatus")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GitHubAppStatus, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut configured__ = None;
+                let mut app_id__ = None;
+                let mut app_slug__ = None;
+                let mut installation_id__ = None;
+                let mut account_login__ = None;
+                let mut repository_selection__ = None;
+                let mut repositories__ = None;
+                let mut token_valid__ = None;
+                let mut token_expires_at_unix_ms__ = None;
+                let mut updated_at_unix_ms__ = None;
+                let mut last_error__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Configured => {
+                            if configured__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("configured"));
+                            }
+                            configured__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AppId => {
+                            if app_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("appId"));
+                            }
+                            app_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AppSlug => {
+                            if app_slug__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("appSlug"));
+                            }
+                            app_slug__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::InstallationId => {
+                            if installation_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("installationId"));
+                            }
+                            installation_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AccountLogin => {
+                            if account_login__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("accountLogin"));
+                            }
+                            account_login__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RepositorySelection => {
+                            if repository_selection__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("repositorySelection"));
+                            }
+                            repository_selection__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Repositories => {
+                            if repositories__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("repositories"));
+                            }
+                            repositories__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::TokenValid => {
+                            if token_valid__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("tokenValid"));
+                            }
+                            token_valid__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::TokenExpiresAtUnixMs => {
+                            if token_expires_at_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("tokenExpiresAtUnixMs"));
+                            }
+                            token_expires_at_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::UpdatedAtUnixMs => {
+                            if updated_at_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updatedAtUnixMs"));
+                            }
+                            updated_at_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::LastError => {
+                            if last_error__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("lastError"));
+                            }
+                            last_error__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(GitHubAppStatus {
+                    configured: configured__.unwrap_or_default(),
+                    app_id: app_id__.unwrap_or_default(),
+                    app_slug: app_slug__.unwrap_or_default(),
+                    installation_id: installation_id__.unwrap_or_default(),
+                    account_login: account_login__.unwrap_or_default(),
+                    repository_selection: repository_selection__.unwrap_or_default(),
+                    repositories: repositories__.unwrap_or_default(),
+                    token_valid: token_valid__.unwrap_or_default(),
+                    token_expires_at_unix_ms: token_expires_at_unix_ms__.unwrap_or_default(),
+                    updated_at_unix_ms: updated_at_unix_ms__.unwrap_or_default(),
+                    last_error: last_error__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GitHubAppStatus", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for GitOutcome {
@@ -14429,6 +15486,207 @@ impl<'de> serde::Deserialize<'de> for StartChatGptOAuthResponse {
         deserializer.deserialize_struct("harness.v1.StartChatGptOAuthResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for StartGitHubAppInstallRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.redirect_uri.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.StartGitHubAppInstallRequest", len)?;
+        if !self.redirect_uri.is_empty() {
+            struct_ser.serialize_field("redirectUri", &self.redirect_uri)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for StartGitHubAppInstallRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "redirect_uri",
+            "redirectUri",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            RedirectUri,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "redirectUri" | "redirect_uri" => Ok(GeneratedField::RedirectUri),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = StartGitHubAppInstallRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.StartGitHubAppInstallRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<StartGitHubAppInstallRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut redirect_uri__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::RedirectUri => {
+                            if redirect_uri__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("redirectUri"));
+                            }
+                            redirect_uri__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(StartGitHubAppInstallRequest {
+                    redirect_uri: redirect_uri__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.StartGitHubAppInstallRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for StartGitHubAppInstallResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.install_url.is_empty() {
+            len += 1;
+        }
+        if !self.state.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.StartGitHubAppInstallResponse", len)?;
+        if !self.install_url.is_empty() {
+            struct_ser.serialize_field("installUrl", &self.install_url)?;
+        }
+        if !self.state.is_empty() {
+            struct_ser.serialize_field("state", &self.state)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for StartGitHubAppInstallResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "install_url",
+            "installUrl",
+            "state",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            InstallUrl,
+            State,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "installUrl" | "install_url" => Ok(GeneratedField::InstallUrl),
+                            "state" => Ok(GeneratedField::State),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = StartGitHubAppInstallResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.StartGitHubAppInstallResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<StartGitHubAppInstallResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut install_url__ = None;
+                let mut state__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::InstallUrl => {
+                            if install_url__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("installUrl"));
+                            }
+                            install_url__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(StartGitHubAppInstallResponse {
+                    install_url: install_url__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.StartGitHubAppInstallResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for StdioMcp {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -15663,6 +16921,18 @@ impl serde::Serialize for TaskDispatchBundle {
         if self.compact_context {
             len += 1;
         }
+        if !self.github_access_token.is_empty() {
+            len += 1;
+        }
+        if self.github_token_expires_at_unix_ms != 0 {
+            len += 1;
+        }
+        if !self.github_bot_name.is_empty() {
+            len += 1;
+        }
+        if !self.github_bot_email.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.TaskDispatchBundle", len)?;
         if !self.tenant_id.is_empty() {
             struct_ser.serialize_field("tenantId", &self.tenant_id)?;
@@ -15718,6 +16988,20 @@ impl serde::Serialize for TaskDispatchBundle {
         if self.compact_context {
             struct_ser.serialize_field("compactContext", &self.compact_context)?;
         }
+        if !self.github_access_token.is_empty() {
+            struct_ser.serialize_field("githubAccessToken", &self.github_access_token)?;
+        }
+        if self.github_token_expires_at_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("githubTokenExpiresAtUnixMs", ToString::to_string(&self.github_token_expires_at_unix_ms).as_str())?;
+        }
+        if !self.github_bot_name.is_empty() {
+            struct_ser.serialize_field("githubBotName", &self.github_bot_name)?;
+        }
+        if !self.github_bot_email.is_empty() {
+            struct_ser.serialize_field("githubBotEmail", &self.github_bot_email)?;
+        }
         struct_ser.end()
     }
 }
@@ -15757,6 +17041,14 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
             "artifactUploadToken",
             "compact_context",
             "compactContext",
+            "github_access_token",
+            "githubAccessToken",
+            "github_token_expires_at_unix_ms",
+            "githubTokenExpiresAtUnixMs",
+            "github_bot_name",
+            "githubBotName",
+            "github_bot_email",
+            "githubBotEmail",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -15779,6 +17071,10 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
             ArtifactUploadBaseUrl,
             ArtifactUploadToken,
             CompactContext,
+            GithubAccessToken,
+            GithubTokenExpiresAtUnixMs,
+            GithubBotName,
+            GithubBotEmail,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -15818,6 +17114,10 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                             "artifactUploadBaseUrl" | "artifact_upload_base_url" => Ok(GeneratedField::ArtifactUploadBaseUrl),
                             "artifactUploadToken" | "artifact_upload_token" => Ok(GeneratedField::ArtifactUploadToken),
                             "compactContext" | "compact_context" => Ok(GeneratedField::CompactContext),
+                            "githubAccessToken" | "github_access_token" => Ok(GeneratedField::GithubAccessToken),
+                            "githubTokenExpiresAtUnixMs" | "github_token_expires_at_unix_ms" => Ok(GeneratedField::GithubTokenExpiresAtUnixMs),
+                            "githubBotName" | "github_bot_name" => Ok(GeneratedField::GithubBotName),
+                            "githubBotEmail" | "github_bot_email" => Ok(GeneratedField::GithubBotEmail),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -15855,6 +17155,10 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                 let mut artifact_upload_base_url__ = None;
                 let mut artifact_upload_token__ = None;
                 let mut compact_context__ = None;
+                let mut github_access_token__ = None;
+                let mut github_token_expires_at_unix_ms__ = None;
+                let mut github_bot_name__ = None;
+                let mut github_bot_email__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::TenantId => {
@@ -15965,6 +17269,32 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                             }
                             compact_context__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::GithubAccessToken => {
+                            if github_access_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("githubAccessToken"));
+                            }
+                            github_access_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GithubTokenExpiresAtUnixMs => {
+                            if github_token_expires_at_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("githubTokenExpiresAtUnixMs"));
+                            }
+                            github_token_expires_at_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::GithubBotName => {
+                            if github_bot_name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("githubBotName"));
+                            }
+                            github_bot_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GithubBotEmail => {
+                            if github_bot_email__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("githubBotEmail"));
+                            }
+                            github_bot_email__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(TaskDispatchBundle {
@@ -15986,10 +17316,176 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                     artifact_upload_base_url: artifact_upload_base_url__.unwrap_or_default(),
                     artifact_upload_token: artifact_upload_token__.unwrap_or_default(),
                     compact_context: compact_context__.unwrap_or_default(),
+                    github_access_token: github_access_token__.unwrap_or_default(),
+                    github_token_expires_at_unix_ms: github_token_expires_at_unix_ms__.unwrap_or_default(),
+                    github_bot_name: github_bot_name__.unwrap_or_default(),
+                    github_bot_email: github_bot_email__.unwrap_or_default(),
                 })
             }
         }
         deserializer.deserialize_struct("harness.v1.TaskDispatchBundle", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TestGitHubAppConnectionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let len = 0;
+        let struct_ser = serializer.serialize_struct("harness.v1.TestGitHubAppConnectionRequest", len)?;
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TestGitHubAppConnectionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                            Err(serde::de::Error::unknown_field(value, FIELDS))
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TestGitHubAppConnectionRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TestGitHubAppConnectionRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TestGitHubAppConnectionRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                while map_.next_key::<GeneratedField>()?.is_some() {
+                    let _ = map_.next_value::<serde::de::IgnoredAny>()?;
+                }
+                Ok(TestGitHubAppConnectionRequest {
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TestGitHubAppConnectionRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TestGitHubAppConnectionResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.status.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TestGitHubAppConnectionResponse", len)?;
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TestGitHubAppConnectionResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "status",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Status,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "status" => Ok(GeneratedField::Status),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TestGitHubAppConnectionResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TestGitHubAppConnectionResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TestGitHubAppConnectionResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut status__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(TestGitHubAppConnectionResponse {
+                    status: status__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TestGitHubAppConnectionResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for TodoItem {

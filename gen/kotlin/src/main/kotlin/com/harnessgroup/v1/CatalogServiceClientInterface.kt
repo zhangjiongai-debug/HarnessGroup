@@ -43,6 +43,18 @@ public interface CatalogServiceClientInterface {
 
   public suspend fun signOutChatGptOAuth(request: SignOutChatGptOAuthRequest, headers: Headers = emptyMap()): ResponseMessage<SignOutChatGptOAuthResponse>
 
+  public suspend fun getGitHubAppStatus(request: GetGitHubAppStatusRequest, headers: Headers = emptyMap()): ResponseMessage<GetGitHubAppStatusResponse>
+
+  public suspend fun configureGitHubApp(request: ConfigureGitHubAppRequest, headers: Headers = emptyMap()): ResponseMessage<ConfigureGitHubAppResponse>
+
+  public suspend fun startGitHubAppInstall(request: StartGitHubAppInstallRequest, headers: Headers = emptyMap()): ResponseMessage<StartGitHubAppInstallResponse>
+
+  public suspend fun completeGitHubAppInstall(request: CompleteGitHubAppInstallRequest, headers: Headers = emptyMap()): ResponseMessage<CompleteGitHubAppInstallResponse>
+
+  public suspend fun testGitHubAppConnection(request: TestGitHubAppConnectionRequest, headers: Headers = emptyMap()): ResponseMessage<TestGitHubAppConnectionResponse>
+
+  public suspend fun disconnectGitHubApp(request: DisconnectGitHubAppRequest, headers: Headers = emptyMap()): ResponseMessage<DisconnectGitHubAppResponse>
+
   public suspend fun listMemories(request: ListMemoriesRequest, headers: Headers = emptyMap()): ResponseMessage<ListMemoriesResponse>
 
   public suspend fun upsertMemory(request: UpsertMemoryRequest, headers: Headers = emptyMap()): ResponseMessage<UpsertMemoryResponse>

@@ -208,6 +208,78 @@ public class CatalogServiceClient(
   )
 
 
+  override suspend fun getGitHubAppStatus(request: GetGitHubAppStatusRequest, headers: Headers): ResponseMessage<GetGitHubAppStatusResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/GetGitHubAppStatus",
+      com.harnessgroup.v1.GetGitHubAppStatusRequest::class,
+      com.harnessgroup.v1.GetGitHubAppStatusResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun configureGitHubApp(request: ConfigureGitHubAppRequest, headers: Headers): ResponseMessage<ConfigureGitHubAppResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/ConfigureGitHubApp",
+      com.harnessgroup.v1.ConfigureGitHubAppRequest::class,
+      com.harnessgroup.v1.ConfigureGitHubAppResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun startGitHubAppInstall(request: StartGitHubAppInstallRequest, headers: Headers): ResponseMessage<StartGitHubAppInstallResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/StartGitHubAppInstall",
+      com.harnessgroup.v1.StartGitHubAppInstallRequest::class,
+      com.harnessgroup.v1.StartGitHubAppInstallResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun completeGitHubAppInstall(request: CompleteGitHubAppInstallRequest, headers: Headers): ResponseMessage<CompleteGitHubAppInstallResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/CompleteGitHubAppInstall",
+      com.harnessgroup.v1.CompleteGitHubAppInstallRequest::class,
+      com.harnessgroup.v1.CompleteGitHubAppInstallResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun testGitHubAppConnection(request: TestGitHubAppConnectionRequest, headers: Headers): ResponseMessage<TestGitHubAppConnectionResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/TestGitHubAppConnection",
+      com.harnessgroup.v1.TestGitHubAppConnectionRequest::class,
+      com.harnessgroup.v1.TestGitHubAppConnectionResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun disconnectGitHubApp(request: DisconnectGitHubAppRequest, headers: Headers): ResponseMessage<DisconnectGitHubAppResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/DisconnectGitHubApp",
+      com.harnessgroup.v1.DisconnectGitHubAppRequest::class,
+      com.harnessgroup.v1.DisconnectGitHubAppResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun listMemories(request: ListMemoriesRequest, headers: Headers): ResponseMessage<ListMemoriesResponse> = client.unary(
     request,
     headers,

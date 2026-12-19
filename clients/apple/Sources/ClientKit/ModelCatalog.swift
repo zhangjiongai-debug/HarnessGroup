@@ -20,6 +20,16 @@ enum ReasoningLevel: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
     var value: String? { self == .automatic ? nil : rawValue }
+    var menuDetail: String {
+        switch self {
+        case .automatic: "跟随模型自身默认级别（不发送参数）"
+        case .minimal: "几乎不思考，响应最快"
+        case .low: "少量思考，速度与质量兼顾"
+        case .medium: "适中思考，日常推荐"
+        case .high: "深入思考，慢但适合复杂任务"
+        }
+    }
+
     var title: String {
         switch self {
         case .automatic: "默认"
@@ -32,6 +42,16 @@ enum ReasoningLevel: String, CaseIterable, Identifiable {
 }
 
 extension ModelProfileDTO {
+    func pickerTitle(endpointID: String) -> String {
+        let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        let display = ModelCatalog.cached(endpointID: endpointID, profile: self).first { $0.id == id }?.displayName
+        for value in [display ?? "", id, name] {
+            let title = value.prefix { $0 != "(" && $0 != "（" }.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !title.isEmpty { return title }
+        }
+        return "未命名模型"
+    }
+
     var reasoningLevel: ReasoningLevel {
         get { reasoningEffort.flatMap(ReasoningLevel.init(rawValue:)) ?? .automatic }
         set { reasoningEffort = newValue.value }

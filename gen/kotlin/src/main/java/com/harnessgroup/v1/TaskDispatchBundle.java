@@ -44,6 +44,9 @@ private static final long serialVersionUID = 0L;
     acpAgents_ = emptyList(com.harnessgroup.v1.AcpAgentSpec.class);
     artifactUploadBaseUrl_ = "";
     artifactUploadToken_ = "";
+    githubAccessToken_ = "";
+    githubBotName_ = "";
+    githubBotEmail_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -790,6 +793,142 @@ private static final long serialVersionUID = 0L;
     return compactContext_;
   }
 
+  public static final int GITHUB_ACCESS_TOKEN_FIELD_NUMBER = 19;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object githubAccessToken_ = "";
+  /**
+   * <pre>
+   * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+   * </pre>
+   *
+   * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+   * @return The githubAccessToken.
+   */
+  @java.lang.Override
+  public java.lang.String getGithubAccessToken() {
+    java.lang.Object ref = githubAccessToken_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      githubAccessToken_ = s;
+      return s;
+    }
+  }
+  /**
+   * <pre>
+   * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+   * </pre>
+   *
+   * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+   * @return The bytes for githubAccessToken.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGithubAccessTokenBytes() {
+    java.lang.Object ref = githubAccessToken_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      githubAccessToken_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int GITHUB_TOKEN_EXPIRES_AT_UNIX_MS_FIELD_NUMBER = 20;
+  private long githubTokenExpiresAtUnixMs_ = 0L;
+  /**
+   * <code>int64 github_token_expires_at_unix_ms = 20 [json_name = "githubTokenExpiresAtUnixMs"];</code>
+   * @return The githubTokenExpiresAtUnixMs.
+   */
+  @java.lang.Override
+  public long getGithubTokenExpiresAtUnixMs() {
+    return githubTokenExpiresAtUnixMs_;
+  }
+
+  public static final int GITHUB_BOT_NAME_FIELD_NUMBER = 21;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object githubBotName_ = "";
+  /**
+   * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+   * @return The githubBotName.
+   */
+  @java.lang.Override
+  public java.lang.String getGithubBotName() {
+    java.lang.Object ref = githubBotName_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      githubBotName_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+   * @return The bytes for githubBotName.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGithubBotNameBytes() {
+    java.lang.Object ref = githubBotName_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      githubBotName_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int GITHUB_BOT_EMAIL_FIELD_NUMBER = 22;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object githubBotEmail_ = "";
+  /**
+   * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+   * @return The githubBotEmail.
+   */
+  @java.lang.Override
+  public java.lang.String getGithubBotEmail() {
+    java.lang.Object ref = githubBotEmail_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      githubBotEmail_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+   * @return The bytes for githubBotEmail.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGithubBotEmailBytes() {
+    java.lang.Object ref = githubBotEmail_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      githubBotEmail_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -845,6 +984,18 @@ private static final long serialVersionUID = 0L;
     }
     if (compactContext_ != false) {
       output.writeBool(18, compactContext_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(githubAccessToken_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 19, githubAccessToken_);
+    }
+    if (githubTokenExpiresAtUnixMs_ != 0L) {
+      output.writeInt64(20, githubTokenExpiresAtUnixMs_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(githubBotName_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 21, githubBotName_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(githubBotEmail_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 22, githubBotEmail_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -946,6 +1097,19 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(18, compactContext_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(githubAccessToken_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(19, githubAccessToken_);
+    }
+    if (githubTokenExpiresAtUnixMs_ != 0L) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt64Size(20, githubTokenExpiresAtUnixMs_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(githubBotName_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(21, githubBotName_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(githubBotEmail_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(22, githubBotEmail_);
+    }
     return size;
   }
   @java.lang.Override
@@ -1021,6 +1185,14 @@ private static final long serialVersionUID = 0L;
         .equals(other.getArtifactUploadToken())) return false;
     if (getCompactContext()
         != other.getCompactContext()) return false;
+    if (!getGithubAccessToken()
+        .equals(other.getGithubAccessToken())) return false;
+    if (getGithubTokenExpiresAtUnixMs()
+        != other.getGithubTokenExpiresAtUnixMs()) return false;
+    if (!getGithubBotName()
+        .equals(other.getGithubBotName())) return false;
+    if (!getGithubBotEmail()
+        .equals(other.getGithubBotEmail())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1091,6 +1263,15 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + COMPACT_CONTEXT_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getCompactContext());
+    hash = (37 * hash) + GITHUB_ACCESS_TOKEN_FIELD_NUMBER;
+    hash = (53 * hash) + getGithubAccessToken().hashCode();
+    hash = (37 * hash) + GITHUB_TOKEN_EXPIRES_AT_UNIX_MS_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
+        getGithubTokenExpiresAtUnixMs());
+    hash = (37 * hash) + GITHUB_BOT_NAME_FIELD_NUMBER;
+    hash = (53 * hash) + getGithubBotName().hashCode();
+    hash = (37 * hash) + GITHUB_BOT_EMAIL_FIELD_NUMBER;
+    hash = (53 * hash) + getGithubBotEmail().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1316,6 +1497,10 @@ private static final long serialVersionUID = 0L;
       artifactUploadBaseUrl_ = "";
       artifactUploadToken_ = "";
       compactContext_ = false;
+      githubAccessToken_ = "";
+      githubTokenExpiresAtUnixMs_ = 0L;
+      githubBotName_ = "";
+      githubBotEmail_ = "";
       return this;
     }
 
@@ -1455,6 +1640,22 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x00020000) != 0)) {
         result.compactContext_ = compactContext_;
         
+      }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
+        result.githubAccessToken_ = githubAccessToken_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00080000) != 0)) {
+        result.githubTokenExpiresAtUnixMs_ = githubTokenExpiresAtUnixMs_;
+        
+      }
+      if (((from_bitField0_ & 0x00100000) != 0)) {
+        result.githubBotName_ = githubBotName_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00200000) != 0)) {
+        result.githubBotEmail_ = githubBotEmail_;
+        ;
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1687,6 +1888,24 @@ private static final long serialVersionUID = 0L;
       if (other.getCompactContext() != false) {
         setCompactContext(other.getCompactContext());
       }
+      if (!other.getGithubAccessToken().isEmpty()) {
+        githubAccessToken_ = other.githubAccessToken_;
+        bitField0_ |= 0x00040000;
+        onChanged();
+      }
+      if (other.getGithubTokenExpiresAtUnixMs() != 0L) {
+        setGithubTokenExpiresAtUnixMs(other.getGithubTokenExpiresAtUnixMs());
+      }
+      if (!other.getGithubBotName().isEmpty()) {
+        githubBotName_ = other.githubBotName_;
+        bitField0_ |= 0x00100000;
+        onChanged();
+      }
+      if (!other.getGithubBotEmail().isEmpty()) {
+        githubBotEmail_ = other.githubBotEmail_;
+        bitField0_ |= 0x00200000;
+        onChanged();
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1850,6 +2069,26 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00020000;
               break;
             } // case 144
+            case 154: {
+              githubAccessToken_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00040000;
+              break;
+            } // case 154
+            case 160: {
+              githubTokenExpiresAtUnixMs_ = input.readInt64();
+              bitField0_ |= 0x00080000;
+              break;
+            } // case 160
+            case 170: {
+              githubBotName_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00100000;
+              break;
+            } // case 170
+            case 178: {
+              githubBotEmail_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00200000;
+              break;
+            } // case 178
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -4383,6 +4622,274 @@ private static final long serialVersionUID = 0L;
     public Builder clearCompactContext() {
       bitField0_ = (bitField0_ & ~0x00020000);
       compactContext_ = false;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object githubAccessToken_ = "";
+    /**
+     * <pre>
+     * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+     * </pre>
+     *
+     * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+     * @return The githubAccessToken.
+     */
+    public java.lang.String getGithubAccessToken() {
+      java.lang.Object ref = githubAccessToken_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        githubAccessToken_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+     * </pre>
+     *
+     * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+     * @return The bytes for githubAccessToken.
+     */
+    public com.google.protobuf.ByteString
+        getGithubAccessTokenBytes() {
+      java.lang.Object ref = githubAccessToken_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        githubAccessToken_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+     * </pre>
+     *
+     * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+     * @param value The githubAccessToken to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubAccessToken(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      githubAccessToken_ = value;
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+     * </pre>
+     *
+     * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGithubAccessToken() {
+      githubAccessToken_ = getDefaultInstance().getGithubAccessToken();
+      bitField0_ = (bitField0_ & ~0x00040000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+     * </pre>
+     *
+     * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+     * @param value The bytes for githubAccessToken to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubAccessTokenBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      githubAccessToken_ = value;
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+
+    private long githubTokenExpiresAtUnixMs_ ;
+    /**
+     * <code>int64 github_token_expires_at_unix_ms = 20 [json_name = "githubTokenExpiresAtUnixMs"];</code>
+     * @return The githubTokenExpiresAtUnixMs.
+     */
+    @java.lang.Override
+    public long getGithubTokenExpiresAtUnixMs() {
+      return githubTokenExpiresAtUnixMs_;
+    }
+    /**
+     * <code>int64 github_token_expires_at_unix_ms = 20 [json_name = "githubTokenExpiresAtUnixMs"];</code>
+     * @param value The githubTokenExpiresAtUnixMs to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubTokenExpiresAtUnixMs(long value) {
+
+      githubTokenExpiresAtUnixMs_ = value;
+      bitField0_ |= 0x00080000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int64 github_token_expires_at_unix_ms = 20 [json_name = "githubTokenExpiresAtUnixMs"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGithubTokenExpiresAtUnixMs() {
+      bitField0_ = (bitField0_ & ~0x00080000);
+      githubTokenExpiresAtUnixMs_ = 0L;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object githubBotName_ = "";
+    /**
+     * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+     * @return The githubBotName.
+     */
+    public java.lang.String getGithubBotName() {
+      java.lang.Object ref = githubBotName_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        githubBotName_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+     * @return The bytes for githubBotName.
+     */
+    public com.google.protobuf.ByteString
+        getGithubBotNameBytes() {
+      java.lang.Object ref = githubBotName_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        githubBotName_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+     * @param value The githubBotName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubBotName(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      githubBotName_ = value;
+      bitField0_ |= 0x00100000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGithubBotName() {
+      githubBotName_ = getDefaultInstance().getGithubBotName();
+      bitField0_ = (bitField0_ & ~0x00100000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+     * @param value The bytes for githubBotName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubBotNameBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      githubBotName_ = value;
+      bitField0_ |= 0x00100000;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object githubBotEmail_ = "";
+    /**
+     * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+     * @return The githubBotEmail.
+     */
+    public java.lang.String getGithubBotEmail() {
+      java.lang.Object ref = githubBotEmail_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        githubBotEmail_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+     * @return The bytes for githubBotEmail.
+     */
+    public com.google.protobuf.ByteString
+        getGithubBotEmailBytes() {
+      java.lang.Object ref = githubBotEmail_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        githubBotEmail_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+     * @param value The githubBotEmail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubBotEmail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      githubBotEmail_ = value;
+      bitField0_ |= 0x00200000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGithubBotEmail() {
+      githubBotEmail_ = getDefaultInstance().getGithubBotEmail();
+      bitField0_ = (bitField0_ & ~0x00200000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+     * @param value The bytes for githubBotEmail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGithubBotEmailBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      githubBotEmail_ = value;
+      bitField0_ |= 0x00200000;
       onChanged();
       return this;
     }

@@ -83,6 +83,24 @@ const (
 	// CatalogServiceSignOutChatGptOAuthProcedure is the fully-qualified name of the CatalogService's
 	// SignOutChatGptOAuth RPC.
 	CatalogServiceSignOutChatGptOAuthProcedure = "/harness.v1.CatalogService/SignOutChatGptOAuth"
+	// CatalogServiceGetGitHubAppStatusProcedure is the fully-qualified name of the CatalogService's
+	// GetGitHubAppStatus RPC.
+	CatalogServiceGetGitHubAppStatusProcedure = "/harness.v1.CatalogService/GetGitHubAppStatus"
+	// CatalogServiceConfigureGitHubAppProcedure is the fully-qualified name of the CatalogService's
+	// ConfigureGitHubApp RPC.
+	CatalogServiceConfigureGitHubAppProcedure = "/harness.v1.CatalogService/ConfigureGitHubApp"
+	// CatalogServiceStartGitHubAppInstallProcedure is the fully-qualified name of the CatalogService's
+	// StartGitHubAppInstall RPC.
+	CatalogServiceStartGitHubAppInstallProcedure = "/harness.v1.CatalogService/StartGitHubAppInstall"
+	// CatalogServiceCompleteGitHubAppInstallProcedure is the fully-qualified name of the
+	// CatalogService's CompleteGitHubAppInstall RPC.
+	CatalogServiceCompleteGitHubAppInstallProcedure = "/harness.v1.CatalogService/CompleteGitHubAppInstall"
+	// CatalogServiceTestGitHubAppConnectionProcedure is the fully-qualified name of the
+	// CatalogService's TestGitHubAppConnection RPC.
+	CatalogServiceTestGitHubAppConnectionProcedure = "/harness.v1.CatalogService/TestGitHubAppConnection"
+	// CatalogServiceDisconnectGitHubAppProcedure is the fully-qualified name of the CatalogService's
+	// DisconnectGitHubApp RPC.
+	CatalogServiceDisconnectGitHubAppProcedure = "/harness.v1.CatalogService/DisconnectGitHubApp"
 	// CatalogServiceListMemoriesProcedure is the fully-qualified name of the CatalogService's
 	// ListMemories RPC.
 	CatalogServiceListMemoriesProcedure = "/harness.v1.CatalogService/ListMemories"
@@ -175,6 +193,12 @@ type CatalogServiceClient interface {
 	StartChatGptOAuth(context.Context, *connect.Request[v1.StartChatGptOAuthRequest]) (*connect.Response[v1.StartChatGptOAuthResponse], error)
 	CompleteChatGptOAuth(context.Context, *connect.Request[v1.CompleteChatGptOAuthRequest]) (*connect.Response[v1.CompleteChatGptOAuthResponse], error)
 	SignOutChatGptOAuth(context.Context, *connect.Request[v1.SignOutChatGptOAuthRequest]) (*connect.Response[v1.SignOutChatGptOAuthResponse], error)
+	GetGitHubAppStatus(context.Context, *connect.Request[v1.GetGitHubAppStatusRequest]) (*connect.Response[v1.GetGitHubAppStatusResponse], error)
+	ConfigureGitHubApp(context.Context, *connect.Request[v1.ConfigureGitHubAppRequest]) (*connect.Response[v1.ConfigureGitHubAppResponse], error)
+	StartGitHubAppInstall(context.Context, *connect.Request[v1.StartGitHubAppInstallRequest]) (*connect.Response[v1.StartGitHubAppInstallResponse], error)
+	CompleteGitHubAppInstall(context.Context, *connect.Request[v1.CompleteGitHubAppInstallRequest]) (*connect.Response[v1.CompleteGitHubAppInstallResponse], error)
+	TestGitHubAppConnection(context.Context, *connect.Request[v1.TestGitHubAppConnectionRequest]) (*connect.Response[v1.TestGitHubAppConnectionResponse], error)
+	DisconnectGitHubApp(context.Context, *connect.Request[v1.DisconnectGitHubAppRequest]) (*connect.Response[v1.DisconnectGitHubAppResponse], error)
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	UpsertMemory(context.Context, *connect.Request[v1.UpsertMemoryRequest]) (*connect.Response[v1.UpsertMemoryResponse], error)
 	DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error)
@@ -293,6 +317,42 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("SignOutChatGptOAuth")),
 			connect.WithClientOptions(opts...),
 		),
+		getGitHubAppStatus: connect.NewClient[v1.GetGitHubAppStatusRequest, v1.GetGitHubAppStatusResponse](
+			httpClient,
+			baseURL+CatalogServiceGetGitHubAppStatusProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("GetGitHubAppStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		configureGitHubApp: connect.NewClient[v1.ConfigureGitHubAppRequest, v1.ConfigureGitHubAppResponse](
+			httpClient,
+			baseURL+CatalogServiceConfigureGitHubAppProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ConfigureGitHubApp")),
+			connect.WithClientOptions(opts...),
+		),
+		startGitHubAppInstall: connect.NewClient[v1.StartGitHubAppInstallRequest, v1.StartGitHubAppInstallResponse](
+			httpClient,
+			baseURL+CatalogServiceStartGitHubAppInstallProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("StartGitHubAppInstall")),
+			connect.WithClientOptions(opts...),
+		),
+		completeGitHubAppInstall: connect.NewClient[v1.CompleteGitHubAppInstallRequest, v1.CompleteGitHubAppInstallResponse](
+			httpClient,
+			baseURL+CatalogServiceCompleteGitHubAppInstallProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("CompleteGitHubAppInstall")),
+			connect.WithClientOptions(opts...),
+		),
+		testGitHubAppConnection: connect.NewClient[v1.TestGitHubAppConnectionRequest, v1.TestGitHubAppConnectionResponse](
+			httpClient,
+			baseURL+CatalogServiceTestGitHubAppConnectionProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("TestGitHubAppConnection")),
+			connect.WithClientOptions(opts...),
+		),
+		disconnectGitHubApp: connect.NewClient[v1.DisconnectGitHubAppRequest, v1.DisconnectGitHubAppResponse](
+			httpClient,
+			baseURL+CatalogServiceDisconnectGitHubAppProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("DisconnectGitHubApp")),
+			connect.WithClientOptions(opts...),
+		),
 		listMemories: connect.NewClient[v1.ListMemoriesRequest, v1.ListMemoriesResponse](
 			httpClient,
 			baseURL+CatalogServiceListMemoriesProcedure,
@@ -352,31 +412,37 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	getSystemInfo        *connect.Client[v1.GetSystemInfoRequest, v1.GetSystemInfoResponse]
-	upsertProject        *connect.Client[v1.UpsertProjectRequest, v1.UpsertProjectResponse]
-	listProjects         *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
-	deleteProject        *connect.Client[v1.DeleteProjectRequest, v1.DeleteProjectResponse]
-	createSession        *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
-	getSession           *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
-	listSessions         *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	updateSession        *connect.Client[v1.UpdateSessionRequest, v1.UpdateSessionResponse]
-	deleteSession        *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
-	upsertModelProfile   *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
-	listModelProfiles    *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
-	listProviderModels   *connect.Client[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse]
-	deleteModelProfile   *connect.Client[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse]
-	startChatGptOAuth    *connect.Client[v1.StartChatGptOAuthRequest, v1.StartChatGptOAuthResponse]
-	completeChatGptOAuth *connect.Client[v1.CompleteChatGptOAuthRequest, v1.CompleteChatGptOAuthResponse]
-	signOutChatGptOAuth  *connect.Client[v1.SignOutChatGptOAuthRequest, v1.SignOutChatGptOAuthResponse]
-	listMemories         *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
-	upsertMemory         *connect.Client[v1.UpsertMemoryRequest, v1.UpsertMemoryResponse]
-	deleteMemory         *connect.Client[v1.DeleteMemoryRequest, v1.DeleteMemoryResponse]
-	listSkills           *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
-	upsertSkill          *connect.Client[v1.UpsertSkillRequest, v1.UpsertSkillResponse]
-	deleteSkill          *connect.Client[v1.DeleteSkillRequest, v1.DeleteSkillResponse]
-	listMcpServers       *connect.Client[v1.ListMcpServersRequest, v1.ListMcpServersResponse]
-	upsertMcpServer      *connect.Client[v1.UpsertMcpServerRequest, v1.UpsertMcpServerResponse]
-	deleteMcpServer      *connect.Client[v1.DeleteMcpServerRequest, v1.DeleteMcpServerResponse]
+	getSystemInfo            *connect.Client[v1.GetSystemInfoRequest, v1.GetSystemInfoResponse]
+	upsertProject            *connect.Client[v1.UpsertProjectRequest, v1.UpsertProjectResponse]
+	listProjects             *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
+	deleteProject            *connect.Client[v1.DeleteProjectRequest, v1.DeleteProjectResponse]
+	createSession            *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
+	getSession               *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
+	listSessions             *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	updateSession            *connect.Client[v1.UpdateSessionRequest, v1.UpdateSessionResponse]
+	deleteSession            *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
+	upsertModelProfile       *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
+	listModelProfiles        *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
+	listProviderModels       *connect.Client[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse]
+	deleteModelProfile       *connect.Client[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse]
+	startChatGptOAuth        *connect.Client[v1.StartChatGptOAuthRequest, v1.StartChatGptOAuthResponse]
+	completeChatGptOAuth     *connect.Client[v1.CompleteChatGptOAuthRequest, v1.CompleteChatGptOAuthResponse]
+	signOutChatGptOAuth      *connect.Client[v1.SignOutChatGptOAuthRequest, v1.SignOutChatGptOAuthResponse]
+	getGitHubAppStatus       *connect.Client[v1.GetGitHubAppStatusRequest, v1.GetGitHubAppStatusResponse]
+	configureGitHubApp       *connect.Client[v1.ConfigureGitHubAppRequest, v1.ConfigureGitHubAppResponse]
+	startGitHubAppInstall    *connect.Client[v1.StartGitHubAppInstallRequest, v1.StartGitHubAppInstallResponse]
+	completeGitHubAppInstall *connect.Client[v1.CompleteGitHubAppInstallRequest, v1.CompleteGitHubAppInstallResponse]
+	testGitHubAppConnection  *connect.Client[v1.TestGitHubAppConnectionRequest, v1.TestGitHubAppConnectionResponse]
+	disconnectGitHubApp      *connect.Client[v1.DisconnectGitHubAppRequest, v1.DisconnectGitHubAppResponse]
+	listMemories             *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
+	upsertMemory             *connect.Client[v1.UpsertMemoryRequest, v1.UpsertMemoryResponse]
+	deleteMemory             *connect.Client[v1.DeleteMemoryRequest, v1.DeleteMemoryResponse]
+	listSkills               *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
+	upsertSkill              *connect.Client[v1.UpsertSkillRequest, v1.UpsertSkillResponse]
+	deleteSkill              *connect.Client[v1.DeleteSkillRequest, v1.DeleteSkillResponse]
+	listMcpServers           *connect.Client[v1.ListMcpServersRequest, v1.ListMcpServersResponse]
+	upsertMcpServer          *connect.Client[v1.UpsertMcpServerRequest, v1.UpsertMcpServerResponse]
+	deleteMcpServer          *connect.Client[v1.DeleteMcpServerRequest, v1.DeleteMcpServerResponse]
 }
 
 // GetSystemInfo calls harness.v1.CatalogService.GetSystemInfo.
@@ -459,6 +525,36 @@ func (c *catalogServiceClient) SignOutChatGptOAuth(ctx context.Context, req *con
 	return c.signOutChatGptOAuth.CallUnary(ctx, req)
 }
 
+// GetGitHubAppStatus calls harness.v1.CatalogService.GetGitHubAppStatus.
+func (c *catalogServiceClient) GetGitHubAppStatus(ctx context.Context, req *connect.Request[v1.GetGitHubAppStatusRequest]) (*connect.Response[v1.GetGitHubAppStatusResponse], error) {
+	return c.getGitHubAppStatus.CallUnary(ctx, req)
+}
+
+// ConfigureGitHubApp calls harness.v1.CatalogService.ConfigureGitHubApp.
+func (c *catalogServiceClient) ConfigureGitHubApp(ctx context.Context, req *connect.Request[v1.ConfigureGitHubAppRequest]) (*connect.Response[v1.ConfigureGitHubAppResponse], error) {
+	return c.configureGitHubApp.CallUnary(ctx, req)
+}
+
+// StartGitHubAppInstall calls harness.v1.CatalogService.StartGitHubAppInstall.
+func (c *catalogServiceClient) StartGitHubAppInstall(ctx context.Context, req *connect.Request[v1.StartGitHubAppInstallRequest]) (*connect.Response[v1.StartGitHubAppInstallResponse], error) {
+	return c.startGitHubAppInstall.CallUnary(ctx, req)
+}
+
+// CompleteGitHubAppInstall calls harness.v1.CatalogService.CompleteGitHubAppInstall.
+func (c *catalogServiceClient) CompleteGitHubAppInstall(ctx context.Context, req *connect.Request[v1.CompleteGitHubAppInstallRequest]) (*connect.Response[v1.CompleteGitHubAppInstallResponse], error) {
+	return c.completeGitHubAppInstall.CallUnary(ctx, req)
+}
+
+// TestGitHubAppConnection calls harness.v1.CatalogService.TestGitHubAppConnection.
+func (c *catalogServiceClient) TestGitHubAppConnection(ctx context.Context, req *connect.Request[v1.TestGitHubAppConnectionRequest]) (*connect.Response[v1.TestGitHubAppConnectionResponse], error) {
+	return c.testGitHubAppConnection.CallUnary(ctx, req)
+}
+
+// DisconnectGitHubApp calls harness.v1.CatalogService.DisconnectGitHubApp.
+func (c *catalogServiceClient) DisconnectGitHubApp(ctx context.Context, req *connect.Request[v1.DisconnectGitHubAppRequest]) (*connect.Response[v1.DisconnectGitHubAppResponse], error) {
+	return c.disconnectGitHubApp.CallUnary(ctx, req)
+}
+
 // ListMemories calls harness.v1.CatalogService.ListMemories.
 func (c *catalogServiceClient) ListMemories(ctx context.Context, req *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error) {
 	return c.listMemories.CallUnary(ctx, req)
@@ -522,6 +618,12 @@ type CatalogServiceHandler interface {
 	StartChatGptOAuth(context.Context, *connect.Request[v1.StartChatGptOAuthRequest]) (*connect.Response[v1.StartChatGptOAuthResponse], error)
 	CompleteChatGptOAuth(context.Context, *connect.Request[v1.CompleteChatGptOAuthRequest]) (*connect.Response[v1.CompleteChatGptOAuthResponse], error)
 	SignOutChatGptOAuth(context.Context, *connect.Request[v1.SignOutChatGptOAuthRequest]) (*connect.Response[v1.SignOutChatGptOAuthResponse], error)
+	GetGitHubAppStatus(context.Context, *connect.Request[v1.GetGitHubAppStatusRequest]) (*connect.Response[v1.GetGitHubAppStatusResponse], error)
+	ConfigureGitHubApp(context.Context, *connect.Request[v1.ConfigureGitHubAppRequest]) (*connect.Response[v1.ConfigureGitHubAppResponse], error)
+	StartGitHubAppInstall(context.Context, *connect.Request[v1.StartGitHubAppInstallRequest]) (*connect.Response[v1.StartGitHubAppInstallResponse], error)
+	CompleteGitHubAppInstall(context.Context, *connect.Request[v1.CompleteGitHubAppInstallRequest]) (*connect.Response[v1.CompleteGitHubAppInstallResponse], error)
+	TestGitHubAppConnection(context.Context, *connect.Request[v1.TestGitHubAppConnectionRequest]) (*connect.Response[v1.TestGitHubAppConnectionResponse], error)
+	DisconnectGitHubApp(context.Context, *connect.Request[v1.DisconnectGitHubAppRequest]) (*connect.Response[v1.DisconnectGitHubAppResponse], error)
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	UpsertMemory(context.Context, *connect.Request[v1.UpsertMemoryRequest]) (*connect.Response[v1.UpsertMemoryResponse], error)
 	DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error)
@@ -636,6 +738,42 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("SignOutChatGptOAuth")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceGetGitHubAppStatusHandler := connect.NewUnaryHandler(
+		CatalogServiceGetGitHubAppStatusProcedure,
+		svc.GetGitHubAppStatus,
+		connect.WithSchema(catalogServiceMethods.ByName("GetGitHubAppStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceConfigureGitHubAppHandler := connect.NewUnaryHandler(
+		CatalogServiceConfigureGitHubAppProcedure,
+		svc.ConfigureGitHubApp,
+		connect.WithSchema(catalogServiceMethods.ByName("ConfigureGitHubApp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceStartGitHubAppInstallHandler := connect.NewUnaryHandler(
+		CatalogServiceStartGitHubAppInstallProcedure,
+		svc.StartGitHubAppInstall,
+		connect.WithSchema(catalogServiceMethods.ByName("StartGitHubAppInstall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceCompleteGitHubAppInstallHandler := connect.NewUnaryHandler(
+		CatalogServiceCompleteGitHubAppInstallProcedure,
+		svc.CompleteGitHubAppInstall,
+		connect.WithSchema(catalogServiceMethods.ByName("CompleteGitHubAppInstall")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceTestGitHubAppConnectionHandler := connect.NewUnaryHandler(
+		CatalogServiceTestGitHubAppConnectionProcedure,
+		svc.TestGitHubAppConnection,
+		connect.WithSchema(catalogServiceMethods.ByName("TestGitHubAppConnection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceDisconnectGitHubAppHandler := connect.NewUnaryHandler(
+		CatalogServiceDisconnectGitHubAppProcedure,
+		svc.DisconnectGitHubApp,
+		connect.WithSchema(catalogServiceMethods.ByName("DisconnectGitHubApp")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceListMemoriesHandler := connect.NewUnaryHandler(
 		CatalogServiceListMemoriesProcedure,
 		svc.ListMemories,
@@ -724,6 +862,18 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceCompleteChatGptOAuthHandler.ServeHTTP(w, r)
 		case CatalogServiceSignOutChatGptOAuthProcedure:
 			catalogServiceSignOutChatGptOAuthHandler.ServeHTTP(w, r)
+		case CatalogServiceGetGitHubAppStatusProcedure:
+			catalogServiceGetGitHubAppStatusHandler.ServeHTTP(w, r)
+		case CatalogServiceConfigureGitHubAppProcedure:
+			catalogServiceConfigureGitHubAppHandler.ServeHTTP(w, r)
+		case CatalogServiceStartGitHubAppInstallProcedure:
+			catalogServiceStartGitHubAppInstallHandler.ServeHTTP(w, r)
+		case CatalogServiceCompleteGitHubAppInstallProcedure:
+			catalogServiceCompleteGitHubAppInstallHandler.ServeHTTP(w, r)
+		case CatalogServiceTestGitHubAppConnectionProcedure:
+			catalogServiceTestGitHubAppConnectionHandler.ServeHTTP(w, r)
+		case CatalogServiceDisconnectGitHubAppProcedure:
+			catalogServiceDisconnectGitHubAppHandler.ServeHTTP(w, r)
 		case CatalogServiceListMemoriesProcedure:
 			catalogServiceListMemoriesHandler.ServeHTTP(w, r)
 		case CatalogServiceUpsertMemoryProcedure:
@@ -813,6 +963,30 @@ func (UnimplementedCatalogServiceHandler) CompleteChatGptOAuth(context.Context, 
 
 func (UnimplementedCatalogServiceHandler) SignOutChatGptOAuth(context.Context, *connect.Request[v1.SignOutChatGptOAuthRequest]) (*connect.Response[v1.SignOutChatGptOAuthResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.SignOutChatGptOAuth is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) GetGitHubAppStatus(context.Context, *connect.Request[v1.GetGitHubAppStatusRequest]) (*connect.Response[v1.GetGitHubAppStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.GetGitHubAppStatus is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ConfigureGitHubApp(context.Context, *connect.Request[v1.ConfigureGitHubAppRequest]) (*connect.Response[v1.ConfigureGitHubAppResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.ConfigureGitHubApp is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) StartGitHubAppInstall(context.Context, *connect.Request[v1.StartGitHubAppInstallRequest]) (*connect.Response[v1.StartGitHubAppInstallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.StartGitHubAppInstall is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) CompleteGitHubAppInstall(context.Context, *connect.Request[v1.CompleteGitHubAppInstallRequest]) (*connect.Response[v1.CompleteGitHubAppInstallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.CompleteGitHubAppInstall is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) TestGitHubAppConnection(context.Context, *connect.Request[v1.TestGitHubAppConnectionRequest]) (*connect.Response[v1.TestGitHubAppConnectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.TestGitHubAppConnection is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) DisconnectGitHubApp(context.Context, *connect.Request[v1.DisconnectGitHubAppRequest]) (*connect.Response[v1.DisconnectGitHubAppResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.DisconnectGitHubApp is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error) {

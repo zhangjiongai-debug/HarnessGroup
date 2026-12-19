@@ -310,4 +310,54 @@ public interface TaskDispatchBundleOrBuilder extends
    * @return The compactContext.
    */
   boolean getCompactContext();
+
+  /**
+   * <pre>
+   * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+   * </pre>
+   *
+   * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+   * @return The githubAccessToken.
+   */
+  java.lang.String getGithubAccessToken();
+  /**
+   * <pre>
+   * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+   * </pre>
+   *
+   * <code>string github_access_token = 19 [json_name = "githubAccessToken"];</code>
+   * @return The bytes for githubAccessToken.
+   */
+  com.google.protobuf.ByteString
+      getGithubAccessTokenBytes();
+
+  /**
+   * <code>int64 github_token_expires_at_unix_ms = 20 [json_name = "githubTokenExpiresAtUnixMs"];</code>
+   * @return The githubTokenExpiresAtUnixMs.
+   */
+  long getGithubTokenExpiresAtUnixMs();
+
+  /**
+   * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+   * @return The githubBotName.
+   */
+  java.lang.String getGithubBotName();
+  /**
+   * <code>string github_bot_name = 21 [json_name = "githubBotName"];</code>
+   * @return The bytes for githubBotName.
+   */
+  com.google.protobuf.ByteString
+      getGithubBotNameBytes();
+
+  /**
+   * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+   * @return The githubBotEmail.
+   */
+  java.lang.String getGithubBotEmail();
+  /**
+   * <code>string github_bot_email = 22 [json_name = "githubBotEmail"];</code>
+   * @return The bytes for githubBotEmail.
+   */
+  com.google.protobuf.ByteString
+      getGithubBotEmailBytes();
 }

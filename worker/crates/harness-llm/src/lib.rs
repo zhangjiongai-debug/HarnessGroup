@@ -79,6 +79,7 @@ pub struct LlmRequest {
     pub system: String,
     pub messages: Vec<ChatMessage>,
     pub tools: Vec<ToolDefinition>,
+    pub prompt_cache_key: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -598,39 +599,7 @@ impl LlmClient {
         F: FnMut(LlmStreamDelta) + Send,
     {
         let url = resolve_endpoint_url(endpoint)?;
-        let messages = encode_anthropic_messages(&req.messages);
-        let max_toks = if endpoint.max_tokens > 0 {
-            endpoint.max_tokens
-        } else {
-            default_anthropic_max_tokens(&endpoint.model)
-        };
-
-        let mut body = json!({
-            "model": endpoint.model.trim(),
-            "max_tokens": max_toks,
-            "messages": messages,
-            "stream": endpoint.stream,
-        });
-        if !req.system.trim().is_empty() {
-            body["system"] = json!(req.system);
-        }
-        if let Some(temp) = endpoint.temperature {
-            body["temperature"] = json!(temp);
-        }
-        if !req.tools.is_empty() {
-            let tools: Vec<Value> = req
-                .tools
-                .iter()
-                .map(|t| {
-                    json!({
-                        "name": t.name,
-                        "description": t.description,
-                        "input_schema": t.input_schema,
-                    })
-                })
-                .collect();
-            body["tools"] = Value::Array(tools);
-        }
+        let body = build_anthropic_body(endpoint, req);
 
         let mut builder = self
             .http
@@ -1263,6 +1232,65 @@ fn encode_openai_chat_messages(system: &str, messages: &[ChatMessage]) -> Vec<Va
 
 /// Builds the OpenAI Responses API JSON body (POST /v1/responses),
 /// applying ChatGPT plan usage preview constraints when ProviderKind::Chatgpt is used.
+
+/// Builds the Anthropic Messages API request body with ephemeral prompt caching
+/// on system prompt, last tool, and trailing message block (aligned with HarnessStudio).
+pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
+    let mut messages = encode_anthropic_messages(&req.messages);
+    if let Some(last_msg) = messages.last_mut() {
+        if let Some(blocks) = last_msg.get_mut("content").and_then(Value::as_array_mut) {
+            if let Some(last_block) = blocks.last_mut().and_then(Value::as_object_mut) {
+                last_block.insert(
+                    "cache_control".to_string(),
+                    json!({ "type": "ephemeral" }),
+                );
+            }
+        }
+    }
+    let max_toks = if endpoint.max_tokens > 0 {
+        endpoint.max_tokens
+    } else {
+        default_anthropic_max_tokens(&endpoint.model)
+    };
+    let mut body = json!({
+        "model": endpoint.model.trim(),
+        "max_tokens": max_toks,
+        "messages": messages,
+        "stream": endpoint.stream,
+    });
+    if !req.system.trim().is_empty() {
+        body["system"] = json!([{
+            "type": "text",
+            "text": req.system,
+            "cache_control": { "type": "ephemeral" },
+        }]);
+    }
+    if let Some(temp) = endpoint.temperature {
+        body["temperature"] = json!(temp);
+    }
+    if !req.tools.is_empty() {
+        let mut tools: Vec<Value> = req
+            .tools
+            .iter()
+            .map(|t| {
+                json!({
+                    "name": t.name,
+                    "description": t.description,
+                    "input_schema": t.input_schema,
+                })
+            })
+            .collect();
+        if let Some(last_tool) = tools.last_mut().and_then(Value::as_object_mut) {
+            last_tool.insert(
+                "cache_control".to_string(),
+                json!({ "type": "ephemeral" }),
+            );
+        }
+        body["tools"] = Value::Array(tools);
+    }
+    body
+}
+
 pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
     let is_chatgpt = ProviderKind::try_from(endpoint.kind) == Ok(ProviderKind::Chatgpt);
     let namespace = if is_chatgpt {
@@ -1280,6 +1308,11 @@ pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -
     });
     if !req.system.is_empty() {
         body["instructions"] = json!(req.system);
+    }
+    if let Some(ref key) = req.prompt_cache_key {
+        if !key.trim().is_empty() {
+            body["prompt_cache_key"] = json!(key.trim());
+        }
     }
     if !is_chatgpt && endpoint.max_tokens > 0 {
         body["max_output_tokens"] = json!(endpoint.max_tokens);
@@ -1953,6 +1986,7 @@ mod tests {
                 description: "Read a file".to_string(),
                 input_schema: json!({"type": "object"}),
             }],
+            prompt_cache_key: None,
         };
         let body = build_openai_responses_body(&ep, &req);
         assert_eq!(body["stream"], json!(true));
@@ -2059,6 +2093,7 @@ mod tests {
                 ..Default::default()
             }],
             tools: vec![],
+            prompt_cache_key: None,
         }
     }
 
@@ -2216,5 +2251,53 @@ mod tests {
         let p = sanitize_body_preview(&long);
         assert_eq!(p.chars().count(), 201);
         assert!(p.ends_with('…'));
+    }
+
+    #[test]
+    fn responses_body_includes_prompt_cache_key() {
+        let ep = ModelEndpoint {
+            kind: ProviderKind::OpenaiResponses as i32,
+            model: "gpt-5".to_string(),
+            stream: true,
+            ..Default::default()
+        };
+        let req = LlmRequest {
+            system: "sys".to_string(),
+            messages: vec![],
+            tools: vec![],
+            prompt_cache_key: Some("hg-sess-123".to_string()),
+        };
+        let body = build_openai_responses_body(&ep, &req);
+        assert_eq!(body["prompt_cache_key"], "hg-sess-123");
+    }
+
+    #[test]
+    fn anthropic_body_sets_ephemeral_cache_control() {
+        let ep = ModelEndpoint {
+            kind: ProviderKind::Anthropic as i32,
+            model: "claude-sonnet-4-5".to_string(),
+            stream: true,
+            ..Default::default()
+        };
+        let req = LlmRequest {
+            system: "You are helpful.".to_string(),
+            messages: vec![ChatMessage {
+                role: "user".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("hello".to_string())),
+                }],
+                ..Default::default()
+            }],
+            tools: vec![ToolDefinition {
+                name: "read_file".to_string(),
+                description: "Read a file".to_string(),
+                input_schema: json!({"type": "object"}),
+            }],
+            prompt_cache_key: None,
+        };
+        let body = build_anthropic_body(&ep, &req);
+        assert_eq!(body["system"][0]["cache_control"]["type"], "ephemeral");
+        assert_eq!(body["tools"][0]["cache_control"]["type"], "ephemeral");
+        assert_eq!(body["messages"][0]["content"][0]["cache_control"]["type"], "ephemeral");
     }
 }

@@ -48,6 +48,132 @@ impl ToolExecutionOutput {
     }
 }
 
+
+/// Ephemeral in-memory GitHub App Installation Token passed to subprocesses ONLY via env vars.
+/// Zeroized on Drop; NEVER written to disk or ~/.gitconfig.
+#[derive(Default)]
+pub struct EphemeralGitHubAuth {
+    token: String,
+    bot_name: String,
+    bot_email: String,
+}
+
+impl EphemeralGitHubAuth {
+    pub fn new(token: String, bot_name: String, bot_email: String) -> Option<Self> {
+        let t = token.trim().to_string();
+        if t.is_empty() {
+            return None;
+        }
+        Some(Self {
+            token: t,
+            bot_name: bot_name.trim().to_string(),
+            bot_email: bot_email.trim().to_string(),
+        })
+    }
+
+    pub fn basic_auth_b64(&self) -> String {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(format!("x-access-token:{}", self.token))
+    }
+
+    /// Builds ephemeral subprocess env vars so gh and git HTTPS push/fetch authenticate
+    /// without touching disk or ~/.gitconfig.
+    pub fn subprocess_env(&self) -> Vec<(String, String)> {
+        let mut envs = vec![
+            ("GH_TOKEN".to_string(), self.token.clone()),
+            ("GITHUB_TOKEN".to_string(), self.token.clone()),
+            ("GIT_TERMINAL_PROMPT".to_string(), "0".to_string()),
+        ];
+        let mut cfg_pairs: Vec<(&str, String)> = vec![(
+            "http.https://github.com/.extraheader",
+            format!("AUTHORIZATION: basic {}", self.basic_auth_b64()),
+        )];
+        if !self.bot_name.is_empty() {
+            cfg_pairs.push(("user.name", self.bot_name.clone()));
+        }
+        if !self.bot_email.is_empty() {
+            cfg_pairs.push(("user.email", self.bot_email.clone()));
+        }
+        envs.push(("GIT_CONFIG_COUNT".to_string(), cfg_pairs.len().to_string()));
+        for (idx, (k, v)) in cfg_pairs.into_iter().enumerate() {
+            envs.push((format!("GIT_CONFIG_KEY_{idx}"), k.to_string()));
+            envs.push((format!("GIT_CONFIG_VALUE_{idx}"), v));
+        }
+        envs
+    }
+
+    /// Redacts the raw token and base64 basic auth header from any tool output before returning or logging.
+    pub fn redact(&self, text: &str) -> String {
+        if self.token.is_empty() || text.is_empty() {
+            return text.to_string();
+        }
+        let b64 = self.basic_auth_b64();
+        let mut out = text.replace(&self.token, "[REDACTED_GITHUB_TOKEN]");
+        if !b64.is_empty() {
+            out = out.replace(&b64, "[REDACTED_GITHUB_AUTH]");
+        }
+        out
+    }
+}
+
+impl Drop for EphemeralGitHubAuth {
+    fn drop(&mut self) {
+        // SAFETY: zeroize the in-memory token bytes before releasing memory.
+        unsafe {
+            let bytes = self.token.as_bytes_mut();
+            for b in bytes.iter_mut() {
+                std::ptr::write_volatile(b, 0);
+            }
+        }
+        self.token.clear();
+    }
+}
+
+/// Aligns with HarnessStudio ContextCompactor.largeResultCharLimit (8,000 chars).
+pub const LARGE_RESULT_CHAR_LIMIT: usize = 8_000;
+const LARGE_RESULT_PREVIEW_CHARS: usize = 2_000;
+
+/// Persists oversized tool output to runtime_dir/tool-results and returns a compact
+/// head+tail preview matching HarnessStudio's <persisted-output> format.
+pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> String {
+    if raw.chars().count() <= LARGE_RESULT_CHAR_LIMIT {
+        return raw.to_string();
+    }
+    let out_dir = runtime_dir.join("tool-results");
+    let _ = std::fs::create_dir_all(&out_dir);
+    let safe_label: String = label
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
+        .take(32)
+        .collect();
+    let file_name = format!(
+        "{}_{}.txt",
+        if safe_label.is_empty() { "output" } else { &safe_label },
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
+    let spill_path = out_dir.join(file_name);
+    let _ = std::fs::write(&spill_path, raw);
+    let preview = head_tail_preview(raw, LARGE_RESULT_PREVIEW_CHARS);
+    format!(
+        "<persisted-output>\nFull output: {}\nPreview:\n{}\n</persisted-output>",
+        spill_path.display(),
+        preview
+    )
+}
+
+pub fn head_tail_preview(raw: &str, max_chars: usize) -> String {
+    let total = raw.chars().count();
+    if total <= max_chars {
+        return raw.to_string();
+    }
+    let head_len = (max_chars * 3) / 5;
+    let tail_len = max_chars.saturating_sub(head_len);
+    let head: String = raw.chars().take(head_len).collect();
+    let tail: String = raw.chars().skip(total.saturating_sub(tail_len)).collect();
+    let omitted = total.saturating_sub(head_len + tail_len);
+    format!("{head}\n... [{omitted} chars omitted] ...\n{tail}")
+}
+
 pub struct ToolSuite {
     pub workspace: PathBuf,
     pub runtime_dir: PathBuf,
@@ -58,6 +184,7 @@ pub struct ToolSuite {
     observed_mtimes: DashMap<PathBuf, SystemTime>,
     todos: Mutex<Vec<TodoItem>>,
     bg_results: Arc<Mutex<Vec<String>>>,
+    github_auth: Option<Arc<EphemeralGitHubAuth>>,
 }
 
 impl ToolSuite {
@@ -80,7 +207,13 @@ impl ToolSuite {
             observed_mtimes: DashMap::new(),
             todos: Mutex::new(initial_todos),
             bg_results: Arc::new(Mutex::new(Vec::new())),
+            github_auth: None,
         }
+    }
+
+    pub fn with_github_auth(mut self, auth: Option<Arc<EphemeralGitHubAuth>>) -> Self {
+        self.github_auth = auth;
+        self
     }
 
     pub fn current_todos(&self) -> Vec<TodoItem> {
@@ -232,7 +365,7 @@ impl ToolSuite {
         input: &Value,
         cancel: &CancellationToken,
     ) -> ToolExecutionOutput {
-        match tool_name {
+        let mut out = match tool_name {
             "bash" => self.exec_bash(input, cancel).await,
             "read_file" => self.exec_read_file(input),
             "write_file" => self.exec_write_file(input),
@@ -246,7 +379,12 @@ impl ToolSuite {
                 Err(e) => ToolExecutionOutput::err(e),
             },
             other => ToolExecutionOutput::err(format!("unknown tool '{other}'")),
+        };
+        if let Some(ref gh) = self.github_auth {
+            out.content = gh.redact(&out.content);
         }
+        out.content = persist_large_output(&self.runtime_dir, tool_name, &out.content);
+        out
     }
 
     fn resolve_path(&self, raw: &str) -> PathBuf {
@@ -307,6 +445,11 @@ impl ToolSuite {
             cwd: self.workspace.clone(),
             extra_writable_paths: self.sandbox_policy.extra_writable_paths.clone(),
             protected_write_paths: self.sandbox_policy.protected_write_paths.clone(),
+            extra_env: self
+                .github_auth
+                .as_ref()
+                .map(|g| g.subprocess_env())
+                .unwrap_or_default(),
         };
 
         if input
@@ -318,6 +461,7 @@ impl ToolSuite {
             let cmd_owned = cmd.to_string();
             let reg = Arc::clone(&self.proc_registry);
             let sink = Arc::clone(&self.bg_results);
+            let gh_bg = self.github_auth.clone();
             let cancel_clone = cancel.clone();
             let jid = job_id.clone();
             tokio::spawn(async move {
@@ -334,8 +478,9 @@ impl ToolSuite {
                         "<background-results job=\"{jid}\" exit_code=\"{}\">\n{}\n{}</background-results>",
                         res.exit_code, res.stdout, res.stderr
                     );
+                    let safe_summary = gh_bg.as_ref().map(|g| g.redact(&summary)).unwrap_or(summary);
                     if let Ok(mut g) = sink.lock() {
-                        g.push(summary);
+                        g.push(safe_summary);
                     }
                 }
             });
@@ -818,4 +963,60 @@ fn now_ms() -> i64 {
         .ok()
         .and_then(|d| i64::try_from(d.as_millis()).ok())
         .unwrap_or(0)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ephemeral_github_auth_env_and_redaction() {
+        let auth = EphemeralGitHubAuth::new(
+            "ghs_secret_123456".to_string(),
+            "my-app[bot]".to_string(),
+            "99+my-app[bot]@users.noreply.github.com".to_string(),
+        )
+        .expect("auth");
+        let env = auth.subprocess_env();
+        let map: std::collections::HashMap<_, _> = env.into_iter().collect();
+        assert_eq!(map.get("GH_TOKEN").map(String::as_str), Some("ghs_secret_123456"));
+        assert_eq!(map.get("GITHUB_TOKEN").map(String::as_str), Some("ghs_secret_123456"));
+        assert_eq!(map.get("GIT_TERMINAL_PROMPT").map(String::as_str), Some("0"));
+        assert_eq!(map.get("GIT_CONFIG_COUNT").map(String::as_str), Some("3"));
+        assert_eq!(
+            map.get("GIT_CONFIG_KEY_0").map(String::as_str),
+            Some("http.https://github.com/.extraheader")
+        );
+        assert!(map
+            .get("GIT_CONFIG_VALUE_0")
+            .unwrap()
+            .starts_with("AUTHORIZATION: basic "));
+
+        let leaked = format!(
+            "token=ghs_secret_123456 header=basic {}",
+            auth.basic_auth_b64()
+        );
+        let redacted = auth.redact(&leaked);
+        assert!(!redacted.contains("ghs_secret_123456"));
+        assert!(!redacted.contains(&auth.basic_auth_b64()));
+        assert!(redacted.contains("[REDACTED_GITHUB_TOKEN]"));
+        assert!(redacted.contains("[REDACTED_GITHUB_AUTH]"));
+    }
+
+    #[test]
+    fn persist_large_output_truncates_above_8k() {
+        let tmp = std::env::temp_dir().join(format!("hg_tools_test_{}", Uuid::new_v4().simple()));
+        let _ = std::fs::create_dir_all(&tmp);
+        let small = "a".repeat(500);
+        assert_eq!(persist_large_output(&tmp, "read_file", &small), small);
+
+        let big = format!("HEAD_MARKER_{}_TAIL_MARKER", "x".repeat(12_000));
+        let persisted = persist_large_output(&tmp, "bash", &big);
+        assert!(persisted.starts_with("<persisted-output>\nFull output: "));
+        assert!(persisted.contains("HEAD_MARKER_"));
+        assert!(persisted.contains("_TAIL_MARKER"));
+        assert!(persisted.len() < 3_000);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

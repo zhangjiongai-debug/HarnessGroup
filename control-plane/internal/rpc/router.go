@@ -36,6 +36,7 @@ type ControlServer struct {
 	Artifacts  *artifacts.Handler
 	Updater    *updater.Manager
 	OAuth      *ChatGPTOAuthManager
+	GitHubApp  *GitHubAppManager
 	Handler    http.Handler
 }
 
@@ -60,8 +61,9 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux := http.NewServeMux()
 
 	oauthMgr := NewChatGPTOAuthManager(st, vault)
+	ghAppMgr := NewGitHubAppManager(st, vault)
 
-	catPath, catH := harnessv1connect.NewCatalogServiceHandler(NewCatalogService(st, vault, hub, oauthMgr))
+	catPath, catH := harnessv1connect.NewCatalogServiceHandler(NewCatalogService(st, vault, hub, oauthMgr, ghAppMgr))
 	mux.Handle(catPath, catH)
 
 	updMgr := updater.NewManager(updater.Config{
@@ -71,7 +73,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	clusPath, clusH := harnessv1connect.NewClusterAdminServiceHandler(NewClusterAdminService(st, vault, hub, cfg.WorkerBinDir, cfg.PublicURL, updMgr))
 	mux.Handle(clusPath, clusH)
 
-	execPath, execH := harnessv1connect.NewExecutionServiceHandler(NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr))
+	execPath, execH := harnessv1connect.NewExecutionServiceHandler(NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr))
 	mux.Handle(execPath, execH)
 
 	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(NewWorkerTunnelService(st, eb, hub))
@@ -117,6 +119,7 @@ code{background:#f5f5f7;padding:2px 6px;border-radius:4px}</style></head>
 		Artifacts:  artHandler,
 		Updater:    updMgr,
 		OAuth:      oauthMgr,
+		GitHubApp:  ghAppMgr,
 		Handler:    h2c.NewHandler(wrapped, h2s),
 	}, nil
 }

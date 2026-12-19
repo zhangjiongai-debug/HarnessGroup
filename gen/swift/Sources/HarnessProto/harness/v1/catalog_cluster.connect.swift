@@ -61,6 +61,24 @@ public protocol HV1CatalogServiceClientInterface: Sendable {
     func `signOutChatGptOauth`(request: HV1SignOutChatGptOAuthRequest, headers: Connect.Headers) async -> ResponseMessage<HV1SignOutChatGptOAuthResponse>
 
     @available(iOS 13, *)
+    func `getGitHubAppStatus`(request: HV1GetGitHubAppStatusRequest, headers: Connect.Headers) async -> ResponseMessage<HV1GetGitHubAppStatusResponse>
+
+    @available(iOS 13, *)
+    func `configureGitHubApp`(request: HV1ConfigureGitHubAppRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ConfigureGitHubAppResponse>
+
+    @available(iOS 13, *)
+    func `startGitHubAppInstall`(request: HV1StartGitHubAppInstallRequest, headers: Connect.Headers) async -> ResponseMessage<HV1StartGitHubAppInstallResponse>
+
+    @available(iOS 13, *)
+    func `completeGitHubAppInstall`(request: HV1CompleteGitHubAppInstallRequest, headers: Connect.Headers) async -> ResponseMessage<HV1CompleteGitHubAppInstallResponse>
+
+    @available(iOS 13, *)
+    func `testGitHubAppConnection`(request: HV1TestGitHubAppConnectionRequest, headers: Connect.Headers) async -> ResponseMessage<HV1TestGitHubAppConnectionResponse>
+
+    @available(iOS 13, *)
+    func `disconnectGitHubApp`(request: HV1DisconnectGitHubAppRequest, headers: Connect.Headers) async -> ResponseMessage<HV1DisconnectGitHubAppResponse>
+
+    @available(iOS 13, *)
     func `listMemories`(request: HV1ListMemoriesRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListMemoriesResponse>
 
     @available(iOS 13, *)
@@ -177,6 +195,36 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
     }
 
     @available(iOS 13, *)
+    public func `getGitHubAppStatus`(request: HV1GetGitHubAppStatusRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1GetGitHubAppStatusResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/GetGitHubAppStatus", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `configureGitHubApp`(request: HV1ConfigureGitHubAppRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ConfigureGitHubAppResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/ConfigureGitHubApp", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `startGitHubAppInstall`(request: HV1StartGitHubAppInstallRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1StartGitHubAppInstallResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/StartGitHubAppInstall", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `completeGitHubAppInstall`(request: HV1CompleteGitHubAppInstallRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1CompleteGitHubAppInstallResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/CompleteGitHubAppInstall", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `testGitHubAppConnection`(request: HV1TestGitHubAppConnectionRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1TestGitHubAppConnectionResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/TestGitHubAppConnection", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `disconnectGitHubApp`(request: HV1DisconnectGitHubAppRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1DisconnectGitHubAppResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/DisconnectGitHubApp", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `listMemories`(request: HV1ListMemoriesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ListMemoriesResponse> {
         return await self.client.unary(path: "/harness.v1.CatalogService/ListMemories", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -239,6 +287,12 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
             public static let startChatGptOauth = Connect.MethodSpec(name: "StartChatGptOAuth", service: "harness.v1.CatalogService", type: .unary)
             public static let completeChatGptOauth = Connect.MethodSpec(name: "CompleteChatGptOAuth", service: "harness.v1.CatalogService", type: .unary)
             public static let signOutChatGptOauth = Connect.MethodSpec(name: "SignOutChatGptOAuth", service: "harness.v1.CatalogService", type: .unary)
+            public static let getGitHubAppStatus = Connect.MethodSpec(name: "GetGitHubAppStatus", service: "harness.v1.CatalogService", type: .unary)
+            public static let configureGitHubApp = Connect.MethodSpec(name: "ConfigureGitHubApp", service: "harness.v1.CatalogService", type: .unary)
+            public static let startGitHubAppInstall = Connect.MethodSpec(name: "StartGitHubAppInstall", service: "harness.v1.CatalogService", type: .unary)
+            public static let completeGitHubAppInstall = Connect.MethodSpec(name: "CompleteGitHubAppInstall", service: "harness.v1.CatalogService", type: .unary)
+            public static let testGitHubAppConnection = Connect.MethodSpec(name: "TestGitHubAppConnection", service: "harness.v1.CatalogService", type: .unary)
+            public static let disconnectGitHubApp = Connect.MethodSpec(name: "DisconnectGitHubApp", service: "harness.v1.CatalogService", type: .unary)
             public static let listMemories = Connect.MethodSpec(name: "ListMemories", service: "harness.v1.CatalogService", type: .unary)
             public static let upsertMemory = Connect.MethodSpec(name: "UpsertMemory", service: "harness.v1.CatalogService", type: .unary)
             public static let deleteMemory = Connect.MethodSpec(name: "DeleteMemory", service: "harness.v1.CatalogService", type: .unary)

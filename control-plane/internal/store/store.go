@@ -22,6 +22,17 @@ type StoredChatGPTOAuth struct {
 	EncryptedRegistration string
 }
 
+type StoredGitHubAppConfig struct {
+	AppID               string
+	AppSlug             string
+	EncryptedPrivateKey string
+	InstallationID      string
+	AccountLogin        string
+	RepositorySelection string
+	RepositoriesJSON    string
+	UpdatedAtMs         int64
+}
+
 type StoredSshHost struct {
 	Host                *v1.SshHostConfig
 	EncryptedPrivateKey string
@@ -76,6 +87,11 @@ type Store interface {
 	DeleteChatGPTOAuthCredential(ctx context.Context, profileID string) error
 	SaveChatGPTOAuthRegistration(ctx context.Context, profileID, encryptedRegistration string) error
 	DeleteChatGPTOAuthAll(ctx context.Context, profileID string) error
+
+	// GitHub App (encrypted PEM private key stored ONLY on Control Plane)
+	GetGitHubAppConfig(ctx context.Context) (*StoredGitHubAppConfig, error)
+	SaveGitHubAppConfig(ctx context.Context, cfg *StoredGitHubAppConfig) error
+	DeleteGitHubAppConfig(ctx context.Context) error
 
 	// Memories
 	ListMemories(ctx context.Context, projectID string) ([]*v1.MemoryItem, error)

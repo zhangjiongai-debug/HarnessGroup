@@ -24,14 +24,21 @@ type CatalogService struct {
 	store store.Store
 	vault *crypto.Vault
 	hub   *scheduler.Hub
-	oauth *ChatGPTOAuthManager
+	oauth     *ChatGPTOAuthManager
+	githubApp *GitHubAppManager
 }
 
-func NewCatalogService(st store.Store, vault *crypto.Vault, hub *scheduler.Hub, oauth *ChatGPTOAuthManager) *CatalogService {
+func NewCatalogService(st store.Store, vault *crypto.Vault, hub *scheduler.Hub, oauth *ChatGPTOAuthManager, ghApp ...*GitHubAppManager) *CatalogService {
 	if oauth == nil {
 		oauth = NewChatGPTOAuthManager(st, vault)
 	}
-	return &CatalogService{store: st, vault: vault, hub: hub, oauth: oauth}
+	var gh *GitHubAppManager
+	if len(ghApp) > 0 && ghApp[0] != nil {
+		gh = ghApp[0]
+	} else {
+		gh = NewGitHubAppManager(st, vault)
+	}
+	return &CatalogService{store: st, vault: vault, hub: hub, oauth: oauth, githubApp: gh}
 }
 
 func (s *CatalogService) GetSystemInfo(

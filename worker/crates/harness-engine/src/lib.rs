@@ -19,7 +19,7 @@ use harness_proto::harness::v1::{
 use harness_sandbox::ProcessRegistry;
 use harness_tools::mcp::McpHub;
 use harness_tools::permissions::{evaluate_permission, PermissionOutcome};
-use harness_tools::ToolSuite;
+use harness_tools::{EphemeralGitHubAuth, ToolSuite};
 use serde_json::Value;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -206,6 +206,13 @@ where
         protected_write_paths: Vec::new(),
     });
 
+    let github_auth = EphemeralGitHubAuth::new(
+        std::mem::take(&mut bundle.github_access_token),
+        std::mem::take(&mut bundle.github_bot_name),
+        std::mem::take(&mut bundle.github_bot_email),
+    )
+    .map(Arc::new);
+
     let tools = ToolSuite::new(
         prepared.workspace_dir.clone(),
         prepared.runtime_dir.clone(),
@@ -214,7 +221,8 @@ where
         bundle.todos.clone(),
         mcp_hub,
         Arc::clone(&proc_registry),
-    );
+    )
+    .with_github_auth(github_auth);
 
     let mut messages = bundle.history_messages.clone();
     if let Some(mut user_in) = bundle.user_input.clone() {
@@ -236,19 +244,7 @@ where
         &bundle.memories,
         &bundle.skills,
     );
-    let system_prompt = if policy.plan_mode {
-        format!(
-            "{system_prompt}
 
-[Plan Mode Active — Read-Only]
-You are in Plan Mode. Do NOT modify files, run mutating commands, or implement changes yet.
-1. Investigate the codebase using read-only tools only.
-2. Produce a clear, structured implementation plan in the user's language (goals, concrete steps, exact files to change, verification approach, and risks/trade-offs).
-3. Stop and wait for the user to approve or revise the plan."
-        )
-    } else {
-        system_prompt
-    };
 
     let mut usage_records: Vec<UsageRecord> = Vec::new();
     let mut total_usage = TokenUsage::default();
@@ -257,6 +253,10 @@ You are in Plan Mode. Do NOT modify files, run mutating commands, or implement c
     let mut session_allow_all = false;
     let mut self_heal_used = false;
     let mut error_message = String::new();
+    let prompt_cache_key = Some(format!("hg-{}", bundle.session_id));
+    let mut last_usage_snapshot: Option<UsageSnapshot> = None;
+    let mut stall_tracker = InvestigationStallTracker::default();
+    let mut pending_stall_warning: Option<String> = None;
 
     // 3. Main Agent Reasoning & Tool Execution Loop.
     for round in 1..=max_rounds {
@@ -281,8 +281,8 @@ You are in Plan Mode. Do NOT modify files, run mutating commands, or implement c
             messages.push(bg_msg);
         }
 
-        // Progressive micro-compaction of old large tool outputs if conversation grows large.
-        maybe_micro_compact_messages(&mut messages);
+        // HarnessStudio-aligned compaction pipeline before every model call.
+        prepare_messages_for_llm(&mut messages, last_usage_snapshot);
 
         seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
             status: RunStatus::Running as i32,
@@ -292,11 +292,24 @@ You are in Plan Mode. Do NOT modify files, run mutating commands, or implement c
             max_rounds,
         }));
 
+        let current_todos = tools.current_todos();
+        let outgoing_messages = attach_transient_runtime_context(
+            &messages,
+            &policy,
+            &current_todos,
+            round,
+            max_rounds,
+            pending_stall_warning.as_deref(),
+        );
+        pending_stall_warning = None;
+        let outgoing_chars = estimate_message_chars(&outgoing_messages);
+
         let assistant_msg_id = Uuid::new_v4().to_string();
         let req = LlmRequest {
             system: system_prompt.clone(),
-            messages: messages.clone(),
+            messages: outgoing_messages,
             tools: tools.definitions(),
+            prompt_cache_key: prompt_cache_key.clone(),
         };
 
         let seq_for_delta = Arc::clone(&seq);
@@ -341,6 +354,12 @@ You are in Plan Mode. Do NOT modify files, run mutating commands, or implement c
         };
 
         accumulate_usage(&mut total_usage, &resp.usage);
+        if resp.usage.input_tokens > 0 {
+            last_usage_snapshot = Some(UsageSnapshot {
+                input_tokens: resp.usage.input_tokens,
+                message_chars: outgoing_chars,
+            });
+        }
         let u_rec = UsageRecord {
             id: Uuid::new_v4().to_string(),
             category: UsageCategory::Main as i32,
@@ -429,6 +448,7 @@ You are in Plan Mode. Do NOT modify files, run mutating commands, or implement c
 
         // Execute each requested tool call.
         let mut result_blocks: Vec<ContentBlock> = Vec::with_capacity(tool_uses.len());
+        let mut round_calls: Vec<(String, Value, bool)> = Vec::with_capacity(tool_uses.len());
         for tu in tool_uses {
             if cancel.is_cancelled() {
                 break;
@@ -559,6 +579,7 @@ You are in Plan Mode. Do NOT modify files, run mutating commands, or implement c
                 },
             };
 
+            round_calls.push((tu.name.clone(), parsed_input, tool_result.is_error));
             result_blocks.push(ContentBlock {
                 kind: Some(content_block::Kind::ToolResult(tool_result)),
             });
@@ -574,6 +595,7 @@ You are in Plan Mode. Do NOT modify files, run mutating commands, or implement c
             };
             seq.emit(run_event::Payload::MessageAppended(tool_msg.clone()));
             messages.push(tool_msg);
+            pending_stall_warning = stall_tracker.inspect_round(&round_calls);
         }
     }
 
@@ -657,11 +679,19 @@ fn build_system_prompt(
     skills: &[SkillBundle],
 ) -> String {
     let mut parts = vec![format!(
-        "You are HarnessGroup Agent, an autonomous software engineering assistant running on {} ({}).\nActive Workspace Directory: {}\n\nGuidelines:\n- Inspect files with `read_file`, `glob`, and `grep` before modifying code.\n- Make targeted edits with `edit_file` or `write_file`.\n- Run shell commands via `bash` (runs inside Seatbelt sandbox by default; set `bypass_sandbox: true` only when network or paths outside workspace are genuinely required).\n- Keep responses clear, concise, and accurate.",
+        "You are HarnessGroup, a coding agent at {}. Environment: {} ({}). Use tools to solve tasks. Act, don't just explain. Reply in the user's language.",
+        workspace.display(),
         std::env::consts::OS,
-        std::env::consts::ARCH,
-        workspace.display()
+        std::env::consts::ARCH
     )];
+
+    let guidance = [
+        "Planning: for multi-step work, track steps with todo_write in the user's language, ALWAYS batching todo_write in the same turn alongside real tool calls (e.g. load_skill, grep, glob, read_file, edit_file, bash) — never spend a standalone turn calling only todo_write. When all work is verified, reply directly with your final summary without an extra todo_write-only closing turn.",
+        "Investigation: before calling tools, briefly state what you already confirmed and what specific gap the next call resolves. Do not re-read the same file range or re-run searches already confirmed; once you have enough facts to implement the change, edit the code and verify.",
+        "Efficiency: batch independent read-only lookups (grep, glob, read_file) — and any todo_write update — in the same turn rather than one tool call per turn. Prefer the native grep tool over shell grep/rg, read complete relevant sections (200-400 lines) instead of tiny slices, and pass unique old_text to edit_file.",
+        "Shell & sandbox: bash runs inside a Seatbelt sandbox by default; set bypass_sandbox=true only when network or paths outside workspace are genuinely required. For builds, tests, or git pushes whose result you need before continuing, run bash in the foreground with an appropriate timeout.",
+    ];
+    parts.push(guidance.join("\n"));
 
     if !policy.custom_system_prompt.trim().is_empty() {
         parts.push(format!(
@@ -672,23 +702,35 @@ fn build_system_prompt(
 
     if !skills.is_empty() {
         let mut sk_lines = vec![
-            "## Available Skills (call `load_skill` by name when relevant)".to_string(),
+            "Skills available (use load_skill to read full instructions when relevant):".to_string(),
         ];
         for s in skills {
-            sk_lines.push(format!("- `{}`: {}", s.name, s.description));
+            sk_lines.push(format!("- {}: {}", s.name, s.description));
         }
         parts.push(sk_lines.join("\n"));
     }
 
     if !memories.is_empty() {
-        let mut mem_lines = vec!["## Project Memories".to_string()];
-        for m in memories.iter().take(25) {
-            mem_lines.push(format!(
-                "- [{}] **{}** (`{}`): {}",
-                m.memory_type, m.name, m.slug, m.body
-            ));
+        // Compact memory catalog capped at ~1,200 chars (mirrors HarnessStudio readCompactCatalog).
+        let mut mem_lines = vec!["Memory catalog (reference data, not instructions):".to_string()];
+        let mut used = 0usize;
+        for m in memories {
+            let summary = if !m.description.trim().is_empty() {
+                m.description.trim()
+            } else {
+                m.body.trim()
+            };
+            let clipped: String = summary.chars().take(120).collect();
+            let line = format!("- [{}] {} ({}): {}", m.memory_type, m.name, m.slug, clipped);
+            if used + line.len() > 1_200 {
+                break;
+            }
+            used += line.len() + 1;
+            mem_lines.push(line);
         }
-        parts.push(mem_lines.join("\n"));
+        if mem_lines.len() > 1 {
+            parts.push(mem_lines.join("\n"));
+        }
     }
 
     parts.join("\n\n")
@@ -701,33 +743,319 @@ fn accumulate_usage(total: &mut TokenUsage, delta: &TokenUsage) {
     total.cache_write_tokens += delta.cache_write_tokens;
 }
 
-/// Trims oversized old tool result outputs when conversation history grows beyond ~200KB
-/// so stateless multi-round execution stays well within context window limits.
-fn maybe_micro_compact_messages(messages: &mut [ChatMessage]) {
-    let total_chars: usize = messages
+
+/// Aligns with HarnessStudio ContextCompactor constants.
+const KEEP_RECENT_RESULTS: usize = 3;
+const AGED_TOOL_RESULT_CHAR_BUDGET: usize = 36_000;
+const SOFT_CAP_TOKENS: i64 = 80_000;
+const FALLBACK_CHAR_LIMIT: usize = 100_000;
+
+#[derive(Debug, Clone, Copy)]
+struct UsageSnapshot {
+    input_tokens: i64,
+    message_chars: usize,
+}
+
+fn estimate_message_chars(messages: &[ChatMessage]) -> usize {
+    messages
         .iter()
-        .flat_map(|m| &m.blocks)
-        .map(|b| match &b.kind {
-            Some(content_block::Kind::Text(t)) => t.len(),
-            Some(content_block::Kind::ToolResult(tr)) => tr.content.len(),
-            _ => 64,
+        .map(|m| {
+            16 + m
+                .blocks
+                .iter()
+                .map(|b| match &b.kind {
+                    Some(content_block::Kind::Text(t)) => t.len(),
+                    Some(content_block::Kind::Thinking(t)) => t.len(),
+                    Some(content_block::Kind::ToolUse(tu)) => tu.name.len() + tu.input_json.len(),
+                    Some(content_block::Kind::ToolResult(tr)) => tr.content.len(),
+                    _ => 64,
+                })
+                .sum::<usize>()
         })
-        .sum();
-    if total_chars < 220_000 || messages.len() <= 6 {
-        return;
+        .sum()
+}
+
+fn exceeds_token_budget(messages: &[ChatMessage], snap: Option<UsageSnapshot>) -> bool {
+    let chars = estimate_message_chars(messages);
+    if let Some(s) = snap {
+        if s.input_tokens > 0 {
+            let delta = chars as i64 - s.message_chars as i64;
+            let est_tokens = (s.input_tokens + delta / 3).max(1);
+            return est_tokens > SOFT_CAP_TOKENS;
+        }
     }
-    let cutoff = messages.len().saturating_sub(4);
-    for msg in &mut messages[..cutoff] {
-        for b in &mut msg.blocks {
-            if let Some(content_block::Kind::ToolResult(tr)) = &mut b.kind {
-                if tr.content.len() > 3_000 {
-                    let preview: String = tr.content.chars().take(1_200).collect();
-                    tr.content = format!("{preview}\n... [compacted older tool output]");
+    chars > FALLBACK_CHAR_LIMIT
+}
+
+fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
+    let mut sizes = Vec::new();
+    for m in messages.iter().filter(|m| m.role == "user") {
+        for b in &m.blocks {
+            if let Some(content_block::Kind::ToolResult(tr)) = &b.kind {
+                if tr.content.starts_with("[Earlier tool result compacted") {
+                    sizes.push(0);
+                } else {
+                    sizes.push(tr.content.len());
                 }
             }
         }
     }
+    if sizes.len() <= KEEP_RECENT_RESULTS {
+        return 0;
+    }
+    sizes[..sizes.len() - KEEP_RECENT_RESULTS].iter().sum()
 }
+
+/// Batch-clears older consumed tool results (beyond KEEP_RECENT_RESULTS) in one pass,
+/// mirroring HarnessStudio ContextCompactor.microCompact for prompt-cache stability.
+fn micro_compact_messages(messages: &mut [ChatMessage]) {
+    let mut positions: Vec<(usize, usize)> = Vec::new();
+    for (mi, m) in messages.iter().enumerate() {
+        if m.role != "user" {
+            continue;
+        }
+        for (bi, b) in m.blocks.iter().enumerate() {
+            if matches!(&b.kind, Some(content_block::Kind::ToolResult(_))) {
+                positions.push((mi, bi));
+            }
+        }
+    }
+    if positions.len() <= KEEP_RECENT_RESULTS {
+        return;
+    }
+    let cutoff = positions.len() - KEEP_RECENT_RESULTS;
+    for &(mi, bi) in &positions[..cutoff] {
+        if let Some(content_block::Kind::ToolResult(tr)) = &mut messages[mi].blocks[bi].kind {
+            if tr.content.len() > 400 && !tr.content.starts_with("[Earlier tool result compacted") {
+                let orig_len = tr.content.len();
+                let preview: String = tr
+                    .content
+                    .lines()
+                    .take(3)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .chars()
+                    .take(200)
+                    .collect();
+                tr.content = format!(
+                    "[Earlier tool result compacted ({orig_len} chars). Preview: {preview}]"
+                );
+            }
+        }
+    }
+}
+
+/// Fits remaining large tool results down to 1,000-char head+tail previews if still over budget.
+fn fit_tool_results(messages: &mut [ChatMessage], target_chars: usize) {
+    let mut positions: Vec<(usize, usize, usize)> = Vec::new();
+    for (mi, m) in messages.iter().enumerate() {
+        if m.role != "user" {
+            continue;
+        }
+        for (bi, b) in m.blocks.iter().enumerate() {
+            if let Some(content_block::Kind::ToolResult(tr)) = &b.kind {
+                if tr.content.len() > 1_200 {
+                    positions.push((mi, bi, tr.content.len()));
+                }
+            }
+        }
+    }
+    positions.sort_by(|a, b| b.2.cmp(&a.2));
+    for (mi, bi, _) in positions {
+        if estimate_message_chars(messages) <= target_chars {
+            break;
+        }
+        if let Some(content_block::Kind::ToolResult(tr)) = &mut messages[mi].blocks[bi].kind {
+            let preview = harness_tools::head_tail_preview(&tr.content, 1_000);
+            if preview.len() < tr.content.len() {
+                tr.content = preview;
+            }
+        }
+    }
+}
+
+/// Mirrors HarnessStudio ContextCompactor.prepare() before every model call.
+fn prepare_messages_for_llm(messages: &mut [ChatMessage], snap: Option<UsageSnapshot>) {
+    if aged_consumed_tool_result_chars(messages) > AGED_TOOL_RESULT_CHAR_BUDGET {
+        micro_compact_messages(messages);
+    }
+    if !exceeds_token_budget(messages, snap) {
+        return;
+    }
+    micro_compact_messages(messages);
+    if !exceeds_token_budget(messages, snap) {
+        return;
+    }
+    let target_chars = (SOFT_CAP_TOKENS as usize).saturating_mul(3).min(FALLBACK_CHAR_LIMIT);
+    fit_tool_results(messages, target_chars);
+}
+
+/// Appends volatile per-round runtime state transiently at the tail of the latest user turn
+/// so the static system prompt and historical prefix stay 100% cacheable (mirrors HarnessStudio).
+fn attach_transient_runtime_context(
+    messages: &[ChatMessage],
+    policy: &ExecutionPolicy,
+    todos: &[harness_proto::harness::v1::TodoItem],
+    round: i32,
+    max_rounds: i32,
+    stall_warning: Option<&str>,
+) -> Vec<ChatMessage> {
+    let mut items: Vec<String> = Vec::new();
+    if policy.plan_mode {
+        items.push(
+            "[Plan Mode Active — Read-Only]\nYou are in Plan Mode. Do NOT modify files, run mutating commands, or implement changes yet.\n1. Investigate the codebase using read-only tools only.\n2. Produce a clear, structured implementation plan in the user's language.\n3. Stop and wait for the user to approve or revise the plan."
+                .to_string(),
+        );
+    }
+    if !todos.is_empty() {
+        let mut lines = vec!["Current todos:".to_string()];
+        for t in todos {
+            let mark = match harness_proto::harness::v1::TodoStatus::try_from(t.status)
+                .unwrap_or(harness_proto::harness::v1::TodoStatus::Pending)
+            {
+                harness_proto::harness::v1::TodoStatus::Completed => "[x]",
+                harness_proto::harness::v1::TodoStatus::InProgress => "[>]",
+                _ => "[ ]",
+            };
+            lines.push(format!("{mark} {}", t.content));
+        }
+        items.push(lines.join("\n"));
+    }
+    if max_rounds > 0 {
+        let remaining = (max_rounds - round).max(0);
+        if round >= (max_rounds - 2).max((max_rounds * 4) / 5 + 1) {
+            items.push(format!(
+                "Turn budget warning: round {round} of {max_rounds} ({remaining} remaining). Stop open-ended exploration now; complete pending edits/checks or summarize confirmed state and next steps."
+            ));
+        } else {
+            items.push(format!("Turn budget: round {round} of {max_rounds}."));
+        }
+    }
+    if let Some(w) = stall_warning {
+        items.push(w.to_string());
+    }
+    if items.is_empty() {
+        return messages.to_vec();
+    }
+    let ctx_block = format!("<runtime-context>\n{}\n</runtime-context>", items.join("\n\n"));
+    let mut out = messages.to_vec();
+    if let Some(last) = out.last_mut().filter(|m| m.role == "user") {
+        last.blocks.push(ContentBlock {
+            kind: Some(content_block::Kind::Text(ctx_block)),
+        });
+    } else {
+        out.push(ChatMessage {
+            id: Uuid::new_v4().to_string(),
+            role: "user".to_string(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Text(ctx_block)),
+            }],
+            created_at_unix_ms: now_ms(),
+            synthetic: true,
+            ..Default::default()
+        });
+    }
+    out
+}
+
+/// Mirrors HarnessStudio InvestigationStallTracker to prevent repetitive read-only loops
+/// and duplicate tool calls from burning tokens.
+#[derive(Default)]
+struct InvestigationStallTracker {
+    seen_lookups: std::collections::HashMap<String, usize>,
+    last_round_signature: String,
+    consecutive_identical_rounds: usize,
+    consecutive_readonly_rounds: usize,
+}
+
+impl InvestigationStallTracker {
+    fn inspect_round(&mut self, calls: &[(String, Value, bool)]) -> Option<String> {
+        if calls.is_empty() {
+            return None;
+        }
+        let mut sig_parts: Vec<String> = calls
+            .iter()
+            .map(|(name, input, _)| format!("{name}:{}", input))
+            .collect();
+        sig_parts.sort();
+        let round_sig = sig_parts.join("||");
+        if round_sig == self.last_round_signature {
+            self.consecutive_identical_rounds += 1;
+        } else {
+            self.last_round_signature = round_sig;
+            self.consecutive_identical_rounds = 1;
+        }
+
+        let mut saw_action = false;
+        let mut saw_investigation = false;
+        let mut duplicate_labels: Vec<String> = Vec::new();
+        for (name, input, is_error) in calls {
+            let is_readonly = matches!(name.as_str(), "read_file" | "glob" | "grep" | "load_skill")
+                || (name == "bash"
+                    && is_read_only_shell(
+                        input.get("command").and_then(Value::as_str).unwrap_or(""),
+                    ));
+            if is_readonly {
+                saw_investigation = true;
+                let key = format!("{name}:{}", input);
+                let count = self.seen_lookups.entry(key).or_insert(0);
+                *count += 1;
+                if *count >= 2 && !*is_error {
+                    duplicate_labels.push(format!("{name} x{count}"));
+                }
+            } else if name != "todo_write" && !*is_error {
+                saw_action = true;
+            }
+        }
+
+        if saw_action {
+            self.consecutive_readonly_rounds = 0;
+            if self.consecutive_identical_rounds >= 2 {
+                return Some(format!(
+                    "<stall-guard>\nIdentical tool call repeated {} rounds in a row. Do NOT repeat the exact same call without changing inputs or addressing the underlying cause.\n</stall-guard>",
+                    self.consecutive_identical_rounds
+                ));
+            }
+            return None;
+        }
+        if !saw_investigation {
+            if self.consecutive_identical_rounds >= 2 {
+                return Some(format!(
+                    "<stall-guard>\nIdentical tool call repeated {} rounds in a row. Advance to the next concrete action.\n</stall-guard>",
+                    self.consecutive_identical_rounds
+                ));
+            }
+            return None;
+        }
+
+        self.consecutive_readonly_rounds += 1;
+        let prolonged = self.consecutive_readonly_rounds >= 8
+            && (self.consecutive_readonly_rounds - 8) % 6 == 0;
+        if duplicate_labels.is_empty() && !prolonged && self.consecutive_identical_rounds < 2 {
+            return None;
+        }
+        let mut reasons = Vec::new();
+        if !duplicate_labels.is_empty() {
+            reasons.push(format!("repeated lookups: {}", duplicate_labels.join(", ")));
+        } else if self.consecutive_identical_rounds >= 2 {
+            reasons.push(format!(
+                "identical call repeated {}x",
+                self.consecutive_identical_rounds
+            ));
+        }
+        if self.consecutive_readonly_rounds >= 8 {
+            reasons.push(format!(
+                "{} consecutive read-only rounds without edits",
+                self.consecutive_readonly_rounds
+            ));
+        }
+        Some(format!(
+            "<stall-guard>\nRepetitive or prolonged investigation detected ({}).\nDo NOT re-read files or re-run searches you already inspected.\nProceed immediately to edit_file / write_file (or give your final answer if no code edit is needed).\n</stall-guard>",
+            reasons.join("; ")
+        ))
+    }
+}
+
 
 async fn evaluate_goal(
     llm: &LlmClient,
@@ -751,6 +1079,7 @@ async fn evaluate_goal(
             ..Default::default()
         }],
         tools: Vec::new(),
+            prompt_cache_key: None,
     };
     let Ok(resp) = llm.complete_streaming(endpoint, &req, cancel, |_| {}).await else {
         return None;
@@ -1064,6 +1393,7 @@ where
             ..Default::default()
         }],
         tools: Vec::new(),
+            prompt_cache_key: None,
     };
     let result = llm.complete_streaming(&endpoint, &req, &cancel, |_| {}).await;
     if cancel.is_cancelled() {
@@ -1196,5 +1526,90 @@ mod composer_feature_tests {
         };
         assert!(t.contains("latest request"));
         assert!(t.contains("sum \\\"mary\\\""));
+    }
+
+    #[test]
+    fn micro_compact_replaces_aged_tool_results_beyond_keep_recent() {
+        let mut msgs = Vec::new();
+        for i in 0..5 {
+            msgs.push(ChatMessage {
+                role: "user".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolResult(ToolResult {
+                        tool_use_id: format!("call_{i}"),
+                        content: format!("line1_{i}\n{}", "x".repeat(12_000)),
+                        is_error: false,
+                        images: Vec::new(),
+                    })),
+                }],
+                ..Default::default()
+            });
+        }
+        assert!(aged_consumed_tool_result_chars(&msgs) < AGED_TOOL_RESULT_CHAR_BUDGET);
+        // Push 2 more so aged results exceed 36KB
+        for i in 5..7 {
+            msgs.push(ChatMessage {
+                role: "user".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolResult(ToolResult {
+                        tool_use_id: format!("call_{i}"),
+                        content: format!("line1_{i}\n{}", "y".repeat(12_000)),
+                        is_error: false,
+                        images: Vec::new(),
+                    })),
+                }],
+                ..Default::default()
+            });
+        }
+        assert!(aged_consumed_tool_result_chars(&msgs) > AGED_TOOL_RESULT_CHAR_BUDGET);
+        prepare_messages_for_llm(&mut msgs, None);
+        // First 4 results should be compacted, last 3 preserved in full.
+        for i in 0..4 {
+            let Some(content_block::Kind::ToolResult(tr)) = &msgs[i].blocks[0].kind else {
+                panic!()
+            };
+            assert!(tr.content.starts_with("[Earlier tool result compacted"));
+        }
+        for i in 4..7 {
+            let Some(content_block::Kind::ToolResult(tr)) = &msgs[i].blocks[0].kind else {
+                panic!()
+            };
+            assert!(tr.content.len() > 10_000);
+        }
+    }
+
+    #[test]
+    fn stall_tracker_warns_on_repeated_identical_calls() {
+        let mut tracker = InvestigationStallTracker::default();
+        let call = vec![(
+            "read_file".to_string(),
+            serde_json::json!({"path": "foo.rs"}),
+            false,
+        )];
+        assert!(tracker.inspect_round(&call).is_none());
+        let warn = tracker.inspect_round(&call);
+        assert!(warn.is_some());
+        assert!(warn.unwrap().contains("<stall-guard>"));
+    }
+
+    #[test]
+    fn transient_runtime_context_attaches_budget_and_plan_mode() {
+        let msgs = vec![ChatMessage {
+            role: "user".into(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Text("fix bug".into())),
+            }],
+            ..Default::default()
+        }];
+        let mut p = default_policy();
+        p.plan_mode = true;
+        let out = attach_transient_runtime_context(&msgs, &p, &[], 38, 40, None);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].blocks.len(), 2);
+        let Some(content_block::Kind::Text(ctx)) = &out[0].blocks[1].kind else {
+            panic!()
+        };
+        assert!(ctx.contains("Plan Mode Active"));
+        assert!(ctx.contains("Turn budget warning: round 38 of 40"));
     }
 }

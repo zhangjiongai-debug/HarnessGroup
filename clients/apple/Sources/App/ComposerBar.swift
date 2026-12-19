@@ -45,7 +45,7 @@ struct ComposerBar: View {
                         }
                     }
                     .padding(.horizontal, 10)
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     ComposerPlusButton(showComposerMenu: $showComposerMenu, showModelPicker: $showModelPicker)
                     Menu {
                         Picker("权限", selection: $store.permissionMode) {
@@ -56,7 +56,14 @@ struct ComposerBar: View {
                             .foregroundStyle(store.permissionMode == .autoApprove ? Color.orange : .secondary)
                     }
                     .fixedSize()
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
+                    if let profile = store.modelProfiles.first(where: { $0.id == store.selectedModelProfileID }),
+                       profile.kind == .chatGPT {
+                        let account = ChatGPTQuotaBadge.Account(
+                            endpointID: store.selectedEndpointID, profileID: profile.id, email: profile.oauthEmail,
+                            status: profile.credentialStatusHint.map { "请在模型设置中检查 ChatGPT 登录和套餐授权（\($0)）。" })
+                        ChatGPTQuotaBadge(account: account).id(account)
+                    }
                     ComposerModelButton(isPresented: $showModelPicker)
                     sendButton
                 }

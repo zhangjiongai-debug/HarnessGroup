@@ -240,6 +240,69 @@ message SignOutChatGptOAuthResponse {
   bool remote_revoked = 2;
 }
 
+// Safe GitHub App installation status; raw private key and installation tokens are NEVER returned.
+message GitHubAppStatus {
+  bool configured = 1;
+  string app_id = 2;
+  string app_slug = 3;
+  string installation_id = 4;
+  string account_login = 5;
+  string repository_selection = 6;
+  repeated string repositories = 7;
+  bool token_valid = 8;
+  int64 token_expires_at_unix_ms = 9;
+  int64 updated_at_unix_ms = 10;
+  string last_error = 11;
+}
+
+message GetGitHubAppStatusRequest {}
+
+message GetGitHubAppStatusResponse {
+  GitHubAppStatus status = 1;
+}
+
+message ConfigureGitHubAppRequest {
+  string app_id = 1;
+  optional string private_key_pem = 2;
+  string app_slug = 3;
+  string installation_id = 4;
+}
+
+message ConfigureGitHubAppResponse {
+  GitHubAppStatus status = 1;
+}
+
+message StartGitHubAppInstallRequest {
+  string redirect_uri = 1;
+}
+
+message StartGitHubAppInstallResponse {
+  string install_url = 1;
+  string state = 2;
+}
+
+message CompleteGitHubAppInstallRequest {
+  string state = 1;
+  string installation_id = 2;
+  string setup_action = 3;
+}
+
+message CompleteGitHubAppInstallResponse {
+  GitHubAppStatus status = 1;
+}
+
+message TestGitHubAppConnectionRequest {}
+
+message TestGitHubAppConnectionResponse {
+  GitHubAppStatus status = 1;
+}
+
+message DisconnectGitHubAppRequest {}
+
+message DisconnectGitHubAppResponse {
+  bool ok = 1;
+}
+
 message ListMemoriesRequest {
   string project_id = 1;
 }
@@ -334,6 +397,13 @@ service CatalogService {
   rpc StartChatGptOAuth(StartChatGptOAuthRequest) returns (StartChatGptOAuthResponse);
   rpc CompleteChatGptOAuth(CompleteChatGptOAuthRequest) returns (CompleteChatGptOAuthResponse);
   rpc SignOutChatGptOAuth(SignOutChatGptOAuthRequest) returns (SignOutChatGptOAuthResponse);
+
+  rpc GetGitHubAppStatus(GetGitHubAppStatusRequest) returns (GetGitHubAppStatusResponse);
+  rpc ConfigureGitHubApp(ConfigureGitHubAppRequest) returns (ConfigureGitHubAppResponse);
+  rpc StartGitHubAppInstall(StartGitHubAppInstallRequest) returns (StartGitHubAppInstallResponse);
+  rpc CompleteGitHubAppInstall(CompleteGitHubAppInstallRequest) returns (CompleteGitHubAppInstallResponse);
+  rpc TestGitHubAppConnection(TestGitHubAppConnectionRequest) returns (TestGitHubAppConnectionResponse);
+  rpc DisconnectGitHubApp(DisconnectGitHubAppRequest) returns (DisconnectGitHubAppResponse);
 
   rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
   rpc UpsertMemory(UpsertMemoryRequest) returns (UpsertMemoryResponse);

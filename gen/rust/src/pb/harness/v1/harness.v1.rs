@@ -770,6 +770,15 @@ pub struct TaskDispatchBundle {
     /// When true the worker only compacts history_messages and commits the compacted result.
     #[prost(bool, tag="18")]
     pub compact_context: bool,
+    /// Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+    #[prost(string, tag="19")]
+    pub github_access_token: ::prost::alloc::string::String,
+    #[prost(int64, tag="20")]
+    pub github_token_expires_at_unix_ms: i64,
+    #[prost(string, tag="21")]
+    pub github_bot_name: ::prost::alloc::string::String,
+    #[prost(string, tag="22")]
+    pub github_bot_email: ::prost::alloc::string::String,
 }
 /// Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1523,6 +1532,98 @@ pub struct SignOutChatGptOAuthResponse {
     pub profile: ::core::option::Option<ModelProfile>,
     #[prost(bool, tag="2")]
     pub remote_revoked: bool,
+}
+/// Safe GitHub App installation status; raw private key and installation tokens are NEVER returned.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GitHubAppStatus {
+    #[prost(bool, tag="1")]
+    pub configured: bool,
+    #[prost(string, tag="2")]
+    pub app_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub app_slug: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub installation_id: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub account_login: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub repository_selection: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="7")]
+    pub repositories: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag="8")]
+    pub token_valid: bool,
+    #[prost(int64, tag="9")]
+    pub token_expires_at_unix_ms: i64,
+    #[prost(int64, tag="10")]
+    pub updated_at_unix_ms: i64,
+    #[prost(string, tag="11")]
+    pub last_error: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetGitHubAppStatusRequest {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetGitHubAppStatusResponse {
+    #[prost(message, optional, tag="1")]
+    pub status: ::core::option::Option<GitHubAppStatus>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConfigureGitHubAppRequest {
+    #[prost(string, tag="1")]
+    pub app_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="2")]
+    pub private_key_pem: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub app_slug: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub installation_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConfigureGitHubAppResponse {
+    #[prost(message, optional, tag="1")]
+    pub status: ::core::option::Option<GitHubAppStatus>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartGitHubAppInstallRequest {
+    #[prost(string, tag="1")]
+    pub redirect_uri: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartGitHubAppInstallResponse {
+    #[prost(string, tag="1")]
+    pub install_url: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub state: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompleteGitHubAppInstallRequest {
+    #[prost(string, tag="1")]
+    pub state: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub installation_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub setup_action: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CompleteGitHubAppInstallResponse {
+    #[prost(message, optional, tag="1")]
+    pub status: ::core::option::Option<GitHubAppStatus>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TestGitHubAppConnectionRequest {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TestGitHubAppConnectionResponse {
+    #[prost(message, optional, tag="1")]
+    pub status: ::core::option::Option<GitHubAppStatus>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DisconnectGitHubAppRequest {
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DisconnectGitHubAppResponse {
+    #[prost(bool, tag="1")]
+    pub ok: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListMemoriesRequest {

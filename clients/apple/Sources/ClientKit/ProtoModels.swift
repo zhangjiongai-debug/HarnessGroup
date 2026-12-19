@@ -244,8 +244,9 @@ struct ChatMessageDTO: Codable, Equatable, Identifiable, Sendable {
     var blocks: [ContentBlockDTO] = []
     var createdAtUnixMs: Int64 = 0
     var synthetic: Bool = false
+    var compactedRequest: String = ""
 
-    enum CodingKeys: String, CodingKey { case id, role, blocks, createdAtUnixMs, synthetic }
+    enum CodingKeys: String, CodingKey { case id, role, blocks, createdAtUnixMs, synthetic, compactedRequest }
 
     init(id: String = UUID().uuidString, role: String = "user", blocks: [ContentBlockDTO] = [], synthetic: Bool = false) {
         self.id = id
@@ -262,6 +263,7 @@ struct ChatMessageDTO: Codable, Equatable, Identifiable, Sendable {
         blocks = (try? c.decodeIfPresent([ContentBlockDTO].self, forKey: .blocks)) ?? []
         createdAtUnixMs = ProtoNum.decodeInt64(c, forKey: .createdAtUnixMs)
         synthetic = (try? c.decodeIfPresent(Bool.self, forKey: .synthetic)) ?? false
+        compactedRequest = (try? c.decodeIfPresent(String.self, forKey: .compactedRequest)) ?? ""
     }
 
     var plainText: String {
@@ -270,6 +272,23 @@ struct ChatMessageDTO: Codable, Equatable, Identifiable, Sendable {
 
     var thinkingText: String {
         blocks.compactMap(\.thinking).joined(separator: "\n")
+    }
+
+    var hasToolUse: Bool {
+        blocks.contains { $0.toolUse != nil }
+    }
+
+    var hasOnlyToolResults: Bool {
+        role == "user" && !blocks.isEmpty && blocks.allSatisfy { $0.toolResult != nil }
+    }
+
+    /// Aligns with HarnessStudio ChatMessage.isTaskAnchor for compact progressView.
+    var isTaskAnchor: Bool {
+        role == "user" && !hasOnlyToolResults && (!synthetic || !compactedRequest.isEmpty)
+    }
+
+    var taskRequestText: String {
+        !compactedRequest.isEmpty ? compactedRequest : plainText
     }
 }
 
@@ -989,5 +1008,43 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         imageBuildLog = try? c.decodeIfPresent(String.self, forKey: .imageBuildLog)
         runCompleted = try? c.decodeIfPresent(RunCompletedDTO.self, forKey: .runCompleted)
         runFailed = try? c.decodeIfPresent(RunFailedDTO.self, forKey: .runFailed)
+    }
+}
+
+
+struct GitHubAppStatusDTO: Codable, Equatable, Sendable {
+    var configured: Bool = false
+    var appId: String = ""
+    var appSlug: String = ""
+    var installationId: String = ""
+    var accountLogin: String = ""
+    var repositorySelection: String = ""
+    var repositories: [String] = []
+    var tokenValid: Bool = false
+    var tokenExpiresAtUnixMs: Int64 = 0
+    var updatedAtUnixMs: Int64 = 0
+    var lastError: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case configured, appId, appSlug, installationId, accountLogin
+        case repositorySelection, repositories, tokenValid, tokenExpiresAtUnixMs
+        case updatedAtUnixMs, lastError
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        configured = (try? c.decodeIfPresent(Bool.self, forKey: .configured)) ?? false
+        appId = (try? c.decodeIfPresent(String.self, forKey: .appId)) ?? ""
+        appSlug = (try? c.decodeIfPresent(String.self, forKey: .appSlug)) ?? ""
+        installationId = (try? c.decodeIfPresent(String.self, forKey: .installationId)) ?? ""
+        accountLogin = (try? c.decodeIfPresent(String.self, forKey: .accountLogin)) ?? ""
+        repositorySelection = (try? c.decodeIfPresent(String.self, forKey: .repositorySelection)) ?? ""
+        repositories = (try? c.decodeIfPresent([String].self, forKey: .repositories)) ?? []
+        tokenValid = (try? c.decodeIfPresent(Bool.self, forKey: .tokenValid)) ?? false
+        tokenExpiresAtUnixMs = ProtoNum.decodeInt64(c, forKey: .tokenExpiresAtUnixMs)
+        updatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .updatedAtUnixMs)
+        lastError = (try? c.decodeIfPresent(String.self, forKey: .lastError)) ?? ""
     }
 }

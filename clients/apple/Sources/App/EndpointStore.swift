@@ -83,6 +83,10 @@ final class EndpointStore: ObservableObject {
     @Published var activeRunID: String = ""
     @Published var runStatus: RunStatusDTO = .unspecified
     @Published var runStatusDetail: String = ""
+    @Published var runRound: Int32 = 0
+    @Published var runMaxRounds: Int32 = 0
+    @Published var runStartedAt: Date?
+    @Published var runEndedAt: Date?
     @Published var liveDraft: LiveStreamingDraft?
     @Published var pendingInterrupts: [InterruptRequestDTO] = []
 
@@ -332,6 +336,10 @@ final class EndpointStore: ObservableObject {
         activeRunID = ""
         runStatus = .unspecified
         runStatusDetail = ""
+        runRound = 0
+        runMaxRounds = 0
+        runStartedAt = nil
+        runEndedAt = nil
         liveDraft = nil
         pendingInterrupts = []
         activeSessionDetail = nil
@@ -584,6 +592,10 @@ final class EndpointStore: ObservableObject {
                 self.activeRunID = res.runId
                 self.runStatus = res.status ?? .queued
                 self.runStatusDetail = "任务已提交…"
+                self.runRound = 0
+                self.runMaxRounds = Int32(self.maxRounds)
+                self.runStartedAt = Date()
+                self.runEndedAt = nil
                 self.lastSeenSeqByRun[res.runId] = 0
                 startStreamingRun(runID: res.runId)
             } catch {
@@ -661,8 +673,12 @@ final class EndpointStore: ObservableObject {
         if let sc = ev.statusChanged {
             runStatus = sc.status
             runStatusDetail = sc.detail ?? sc.status.badgeText
+            if let r = sc.round, r > 0 { runRound = r }
+            if let mr = sc.maxRounds, mr > 0 { runMaxRounds = mr }
+            if runStartedAt == nil && !sc.status.isTerminal { runStartedAt = Date() }
             if sc.status.isTerminal {
                 liveDraft = nil
+                if runEndedAt == nil { runEndedAt = Date() }
             }
         }
 
@@ -729,12 +745,14 @@ final class EndpointStore: ObservableObject {
             runStatusDetail = failed.message ?? "执行失败"
             connectionError = failed.message
             liveDraft = nil
+            runEndedAt = Date()
         }
 
         if ev.runCompleted != nil {
             runStatus = .completed
             runStatusDetail = "已完成"
             liveDraft = nil
+            runEndedAt = Date()
         }
     }
 

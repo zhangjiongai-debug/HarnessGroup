@@ -45,6 +45,7 @@ struct MainWorkbenchView: View {
                 }
             }
             .navigationTitle(store.activeSessionDetail?.summary?.title ?? "HarnessGroup")
+            .navigationSubtitle(details ? tokenUsageSubtitle : "")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     topRightExtras
@@ -93,6 +94,17 @@ struct MainWorkbenchView: View {
         .sheet(isPresented: $updater.isSheetPresented) { SoftwareUpdateSheetView(updater: updater) }
     }
 
+    private var tokenUsageSubtitle: String {
+        let records = store.activeSessionDetail?.usageRecords ?? []
+        let input = records.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
+        let output = records.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
+        let cache = records.reduce(Int64(0)) { $0 + $1.usage.cacheReadTokens }
+        let profile = store.modelProfiles.first { $0.id == store.selectedModelProfileID }
+        let modelText = profile.map { "\($0.name) · \($0.model)" } ?? "未配置模型"
+        let cacheText = cache > 0 ? "（缓存命中 \(cache)）" : ""
+        return "\(modelText)　输入 \(input)\(cacheText) / 输出 \(output) tokens"
+    }
+
     /// HarnessGroup-only toolbar item (变更), shown only when the session has changes.
     @ViewBuilder
     private var topRightExtras: some View {
@@ -111,7 +123,7 @@ struct MainWorkbenchView: View {
     /// Same look as HarnessStudio's top-right pair: 轨迹 + 右栏.
     private var topRightToggles: some View {
         HStack(spacing: 4) {
-            let title = details ? "返回对话" : "查看轨迹"
+            let title = details ? "精简显示（返回对话）" : "详细显示（查看轨迹）"
             Button {
                 details.toggle()
             } label: {

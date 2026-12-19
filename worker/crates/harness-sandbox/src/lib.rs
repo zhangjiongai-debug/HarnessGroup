@@ -28,6 +28,7 @@ pub struct SandboxConfig {
     pub cwd: PathBuf,
     pub extra_writable_paths: Vec<String>,
     pub protected_write_paths: Vec<String>,
+    pub extra_env: Vec<(String, String)>,
 }
 
 impl SandboxConfig {
@@ -40,6 +41,7 @@ impl SandboxConfig {
             cwd: cwd_path,
             extra_writable_paths: Vec::new(),
             protected_write_paths: Vec::new(),
+            extra_env: Vec::new(),
         }
     }
 }
@@ -509,6 +511,9 @@ pub async fn run_shell_command(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    for (k, v) in &config.extra_env {
+        cmd.env(k, v);
+    }
 
     #[cfg(unix)]
     {

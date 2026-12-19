@@ -113,6 +113,30 @@ namespace Harness.V1 {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.SignOutChatGptOAuthResponse> __Marshaller_harness_v1_SignOutChatGptOAuthResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SignOutChatGptOAuthResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GetGitHubAppStatusRequest> __Marshaller_harness_v1_GetGitHubAppStatusRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetGitHubAppStatusRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GetGitHubAppStatusResponse> __Marshaller_harness_v1_GetGitHubAppStatusResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetGitHubAppStatusResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ConfigureGitHubAppRequest> __Marshaller_harness_v1_ConfigureGitHubAppRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ConfigureGitHubAppRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ConfigureGitHubAppResponse> __Marshaller_harness_v1_ConfigureGitHubAppResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ConfigureGitHubAppResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.StartGitHubAppInstallRequest> __Marshaller_harness_v1_StartGitHubAppInstallRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.StartGitHubAppInstallRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.StartGitHubAppInstallResponse> __Marshaller_harness_v1_StartGitHubAppInstallResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.StartGitHubAppInstallResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CompleteGitHubAppInstallRequest> __Marshaller_harness_v1_CompleteGitHubAppInstallRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CompleteGitHubAppInstallRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CompleteGitHubAppInstallResponse> __Marshaller_harness_v1_CompleteGitHubAppInstallResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CompleteGitHubAppInstallResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.TestGitHubAppConnectionRequest> __Marshaller_harness_v1_TestGitHubAppConnectionRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.TestGitHubAppConnectionRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.TestGitHubAppConnectionResponse> __Marshaller_harness_v1_TestGitHubAppConnectionResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.TestGitHubAppConnectionResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.DisconnectGitHubAppRequest> __Marshaller_harness_v1_DisconnectGitHubAppRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.DisconnectGitHubAppRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.DisconnectGitHubAppResponse> __Marshaller_harness_v1_DisconnectGitHubAppResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.DisconnectGitHubAppResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListMemoriesRequest> __Marshaller_harness_v1_ListMemoriesRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListMemoriesRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListMemoriesResponse> __Marshaller_harness_v1_ListMemoriesResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListMemoriesResponse.Parser));
@@ -276,6 +300,54 @@ namespace Harness.V1 {
         "SignOutChatGptOAuth",
         __Marshaller_harness_v1_SignOutChatGptOAuthRequest,
         __Marshaller_harness_v1_SignOutChatGptOAuthResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.GetGitHubAppStatusRequest, global::Harness.V1.GetGitHubAppStatusResponse> __Method_GetGitHubAppStatus = new grpc::Method<global::Harness.V1.GetGitHubAppStatusRequest, global::Harness.V1.GetGitHubAppStatusResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "GetGitHubAppStatus",
+        __Marshaller_harness_v1_GetGitHubAppStatusRequest,
+        __Marshaller_harness_v1_GetGitHubAppStatusResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.ConfigureGitHubAppRequest, global::Harness.V1.ConfigureGitHubAppResponse> __Method_ConfigureGitHubApp = new grpc::Method<global::Harness.V1.ConfigureGitHubAppRequest, global::Harness.V1.ConfigureGitHubAppResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "ConfigureGitHubApp",
+        __Marshaller_harness_v1_ConfigureGitHubAppRequest,
+        __Marshaller_harness_v1_ConfigureGitHubAppResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.StartGitHubAppInstallRequest, global::Harness.V1.StartGitHubAppInstallResponse> __Method_StartGitHubAppInstall = new grpc::Method<global::Harness.V1.StartGitHubAppInstallRequest, global::Harness.V1.StartGitHubAppInstallResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "StartGitHubAppInstall",
+        __Marshaller_harness_v1_StartGitHubAppInstallRequest,
+        __Marshaller_harness_v1_StartGitHubAppInstallResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.CompleteGitHubAppInstallRequest, global::Harness.V1.CompleteGitHubAppInstallResponse> __Method_CompleteGitHubAppInstall = new grpc::Method<global::Harness.V1.CompleteGitHubAppInstallRequest, global::Harness.V1.CompleteGitHubAppInstallResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "CompleteGitHubAppInstall",
+        __Marshaller_harness_v1_CompleteGitHubAppInstallRequest,
+        __Marshaller_harness_v1_CompleteGitHubAppInstallResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.TestGitHubAppConnectionRequest, global::Harness.V1.TestGitHubAppConnectionResponse> __Method_TestGitHubAppConnection = new grpc::Method<global::Harness.V1.TestGitHubAppConnectionRequest, global::Harness.V1.TestGitHubAppConnectionResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "TestGitHubAppConnection",
+        __Marshaller_harness_v1_TestGitHubAppConnectionRequest,
+        __Marshaller_harness_v1_TestGitHubAppConnectionResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.DisconnectGitHubAppRequest, global::Harness.V1.DisconnectGitHubAppResponse> __Method_DisconnectGitHubApp = new grpc::Method<global::Harness.V1.DisconnectGitHubAppRequest, global::Harness.V1.DisconnectGitHubAppResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "DisconnectGitHubApp",
+        __Marshaller_harness_v1_DisconnectGitHubAppRequest,
+        __Marshaller_harness_v1_DisconnectGitHubAppResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.ListMemoriesRequest, global::Harness.V1.ListMemoriesResponse> __Method_ListMemories = new grpc::Method<global::Harness.V1.ListMemoriesRequest, global::Harness.V1.ListMemoriesResponse>(
@@ -451,6 +523,42 @@ namespace Harness.V1 {
 
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.SignOutChatGptOAuthResponse> SignOutChatGptOAuth(global::Harness.V1.SignOutChatGptOAuthRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.GetGitHubAppStatusResponse> GetGitHubAppStatus(global::Harness.V1.GetGitHubAppStatusRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ConfigureGitHubAppResponse> ConfigureGitHubApp(global::Harness.V1.ConfigureGitHubAppRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.StartGitHubAppInstallResponse> StartGitHubAppInstall(global::Harness.V1.StartGitHubAppInstallRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.CompleteGitHubAppInstallResponse> CompleteGitHubAppInstall(global::Harness.V1.CompleteGitHubAppInstallRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.TestGitHubAppConnectionResponse> TestGitHubAppConnection(global::Harness.V1.TestGitHubAppConnectionRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.DisconnectGitHubAppResponse> DisconnectGitHubApp(global::Harness.V1.DisconnectGitHubAppRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -859,6 +967,126 @@ namespace Harness.V1 {
         return CallInvoker.AsyncUnaryCall(__Method_SignOutChatGptOAuth, null, options, request);
       }
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GetGitHubAppStatusResponse GetGitHubAppStatus(global::Harness.V1.GetGitHubAppStatusRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetGitHubAppStatus(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GetGitHubAppStatusResponse GetGitHubAppStatus(global::Harness.V1.GetGitHubAppStatusRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_GetGitHubAppStatus, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GetGitHubAppStatusResponse> GetGitHubAppStatusAsync(global::Harness.V1.GetGitHubAppStatusRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetGitHubAppStatusAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GetGitHubAppStatusResponse> GetGitHubAppStatusAsync(global::Harness.V1.GetGitHubAppStatusRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_GetGitHubAppStatus, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ConfigureGitHubAppResponse ConfigureGitHubApp(global::Harness.V1.ConfigureGitHubAppRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ConfigureGitHubApp(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ConfigureGitHubAppResponse ConfigureGitHubApp(global::Harness.V1.ConfigureGitHubAppRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_ConfigureGitHubApp, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ConfigureGitHubAppResponse> ConfigureGitHubAppAsync(global::Harness.V1.ConfigureGitHubAppRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ConfigureGitHubAppAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ConfigureGitHubAppResponse> ConfigureGitHubAppAsync(global::Harness.V1.ConfigureGitHubAppRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_ConfigureGitHubApp, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.StartGitHubAppInstallResponse StartGitHubAppInstall(global::Harness.V1.StartGitHubAppInstallRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return StartGitHubAppInstall(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.StartGitHubAppInstallResponse StartGitHubAppInstall(global::Harness.V1.StartGitHubAppInstallRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_StartGitHubAppInstall, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.StartGitHubAppInstallResponse> StartGitHubAppInstallAsync(global::Harness.V1.StartGitHubAppInstallRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return StartGitHubAppInstallAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.StartGitHubAppInstallResponse> StartGitHubAppInstallAsync(global::Harness.V1.StartGitHubAppInstallRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_StartGitHubAppInstall, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CompleteGitHubAppInstallResponse CompleteGitHubAppInstall(global::Harness.V1.CompleteGitHubAppInstallRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CompleteGitHubAppInstall(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CompleteGitHubAppInstallResponse CompleteGitHubAppInstall(global::Harness.V1.CompleteGitHubAppInstallRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_CompleteGitHubAppInstall, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CompleteGitHubAppInstallResponse> CompleteGitHubAppInstallAsync(global::Harness.V1.CompleteGitHubAppInstallRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CompleteGitHubAppInstallAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CompleteGitHubAppInstallResponse> CompleteGitHubAppInstallAsync(global::Harness.V1.CompleteGitHubAppInstallRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_CompleteGitHubAppInstall, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.TestGitHubAppConnectionResponse TestGitHubAppConnection(global::Harness.V1.TestGitHubAppConnectionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return TestGitHubAppConnection(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.TestGitHubAppConnectionResponse TestGitHubAppConnection(global::Harness.V1.TestGitHubAppConnectionRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_TestGitHubAppConnection, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.TestGitHubAppConnectionResponse> TestGitHubAppConnectionAsync(global::Harness.V1.TestGitHubAppConnectionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return TestGitHubAppConnectionAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.TestGitHubAppConnectionResponse> TestGitHubAppConnectionAsync(global::Harness.V1.TestGitHubAppConnectionRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_TestGitHubAppConnection, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.DisconnectGitHubAppResponse DisconnectGitHubApp(global::Harness.V1.DisconnectGitHubAppRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return DisconnectGitHubApp(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.DisconnectGitHubAppResponse DisconnectGitHubApp(global::Harness.V1.DisconnectGitHubAppRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_DisconnectGitHubApp, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.DisconnectGitHubAppResponse> DisconnectGitHubAppAsync(global::Harness.V1.DisconnectGitHubAppRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return DisconnectGitHubAppAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.DisconnectGitHubAppResponse> DisconnectGitHubAppAsync(global::Harness.V1.DisconnectGitHubAppRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_DisconnectGitHubApp, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::Harness.V1.ListMemoriesResponse ListMemories(global::Harness.V1.ListMemoriesRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
       {
         return ListMemories(request, new grpc::CallOptions(headers, deadline, cancellationToken));
@@ -1068,6 +1296,12 @@ namespace Harness.V1 {
           .AddMethod(__Method_StartChatGptOAuth, serviceImpl.StartChatGptOAuth)
           .AddMethod(__Method_CompleteChatGptOAuth, serviceImpl.CompleteChatGptOAuth)
           .AddMethod(__Method_SignOutChatGptOAuth, serviceImpl.SignOutChatGptOAuth)
+          .AddMethod(__Method_GetGitHubAppStatus, serviceImpl.GetGitHubAppStatus)
+          .AddMethod(__Method_ConfigureGitHubApp, serviceImpl.ConfigureGitHubApp)
+          .AddMethod(__Method_StartGitHubAppInstall, serviceImpl.StartGitHubAppInstall)
+          .AddMethod(__Method_CompleteGitHubAppInstall, serviceImpl.CompleteGitHubAppInstall)
+          .AddMethod(__Method_TestGitHubAppConnection, serviceImpl.TestGitHubAppConnection)
+          .AddMethod(__Method_DisconnectGitHubApp, serviceImpl.DisconnectGitHubApp)
           .AddMethod(__Method_ListMemories, serviceImpl.ListMemories)
           .AddMethod(__Method_UpsertMemory, serviceImpl.UpsertMemory)
           .AddMethod(__Method_DeleteMemory, serviceImpl.DeleteMemory)
@@ -1102,6 +1336,12 @@ namespace Harness.V1 {
       serviceBinder.AddMethod(__Method_StartChatGptOAuth, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.StartChatGptOAuthRequest, global::Harness.V1.StartChatGptOAuthResponse>(serviceImpl.StartChatGptOAuth));
       serviceBinder.AddMethod(__Method_CompleteChatGptOAuth, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.CompleteChatGptOAuthRequest, global::Harness.V1.CompleteChatGptOAuthResponse>(serviceImpl.CompleteChatGptOAuth));
       serviceBinder.AddMethod(__Method_SignOutChatGptOAuth, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.SignOutChatGptOAuthRequest, global::Harness.V1.SignOutChatGptOAuthResponse>(serviceImpl.SignOutChatGptOAuth));
+      serviceBinder.AddMethod(__Method_GetGitHubAppStatus, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.GetGitHubAppStatusRequest, global::Harness.V1.GetGitHubAppStatusResponse>(serviceImpl.GetGitHubAppStatus));
+      serviceBinder.AddMethod(__Method_ConfigureGitHubApp, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ConfigureGitHubAppRequest, global::Harness.V1.ConfigureGitHubAppResponse>(serviceImpl.ConfigureGitHubApp));
+      serviceBinder.AddMethod(__Method_StartGitHubAppInstall, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.StartGitHubAppInstallRequest, global::Harness.V1.StartGitHubAppInstallResponse>(serviceImpl.StartGitHubAppInstall));
+      serviceBinder.AddMethod(__Method_CompleteGitHubAppInstall, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.CompleteGitHubAppInstallRequest, global::Harness.V1.CompleteGitHubAppInstallResponse>(serviceImpl.CompleteGitHubAppInstall));
+      serviceBinder.AddMethod(__Method_TestGitHubAppConnection, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.TestGitHubAppConnectionRequest, global::Harness.V1.TestGitHubAppConnectionResponse>(serviceImpl.TestGitHubAppConnection));
+      serviceBinder.AddMethod(__Method_DisconnectGitHubApp, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DisconnectGitHubAppRequest, global::Harness.V1.DisconnectGitHubAppResponse>(serviceImpl.DisconnectGitHubApp));
       serviceBinder.AddMethod(__Method_ListMemories, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListMemoriesRequest, global::Harness.V1.ListMemoriesResponse>(serviceImpl.ListMemories));
       serviceBinder.AddMethod(__Method_UpsertMemory, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.UpsertMemoryRequest, global::Harness.V1.UpsertMemoryResponse>(serviceImpl.UpsertMemory));
       serviceBinder.AddMethod(__Method_DeleteMemory, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeleteMemoryRequest, global::Harness.V1.DeleteMemoryResponse>(serviceImpl.DeleteMemory));

@@ -720,6 +720,82 @@ public object TaskDispatchBundleKt {
     public fun clearCompactContext() {
       _builder.clearCompactContext()
     }
+
+    /**
+     * ```
+     * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+     * ```
+     *
+     * `string github_access_token = 19 [json_name = "githubAccessToken"];`
+     */
+    public var githubAccessToken: kotlin.String
+      @kotlin.jvm.JvmName("getGithubAccessToken")
+        get() = _builder.githubAccessToken
+      @kotlin.jvm.JvmName("setGithubAccessToken")
+        set(value) {
+        _builder.githubAccessToken = value
+      }
+    /**
+     * ```
+     * Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+     * ```
+     *
+     * `string github_access_token = 19 [json_name = "githubAccessToken"];`
+     */
+    public fun clearGithubAccessToken() {
+      _builder.clearGithubAccessToken()
+    }
+
+    /**
+     * `int64 github_token_expires_at_unix_ms = 20 [json_name = "githubTokenExpiresAtUnixMs"];`
+     */
+    public var githubTokenExpiresAtUnixMs: kotlin.Long
+      @kotlin.jvm.JvmName("getGithubTokenExpiresAtUnixMs")
+        get() = _builder.githubTokenExpiresAtUnixMs
+      @kotlin.jvm.JvmName("setGithubTokenExpiresAtUnixMs")
+        set(value) {
+        _builder.githubTokenExpiresAtUnixMs = value
+      }
+    /**
+     * `int64 github_token_expires_at_unix_ms = 20 [json_name = "githubTokenExpiresAtUnixMs"];`
+     */
+    public fun clearGithubTokenExpiresAtUnixMs() {
+      _builder.clearGithubTokenExpiresAtUnixMs()
+    }
+
+    /**
+     * `string github_bot_name = 21 [json_name = "githubBotName"];`
+     */
+    public var githubBotName: kotlin.String
+      @kotlin.jvm.JvmName("getGithubBotName")
+        get() = _builder.githubBotName
+      @kotlin.jvm.JvmName("setGithubBotName")
+        set(value) {
+        _builder.githubBotName = value
+      }
+    /**
+     * `string github_bot_name = 21 [json_name = "githubBotName"];`
+     */
+    public fun clearGithubBotName() {
+      _builder.clearGithubBotName()
+    }
+
+    /**
+     * `string github_bot_email = 22 [json_name = "githubBotEmail"];`
+     */
+    public var githubBotEmail: kotlin.String
+      @kotlin.jvm.JvmName("getGithubBotEmail")
+        get() = _builder.githubBotEmail
+      @kotlin.jvm.JvmName("setGithubBotEmail")
+        set(value) {
+        _builder.githubBotEmail = value
+      }
+    /**
+     * `string github_bot_email = 22 [json_name = "githubBotEmail"];`
+     */
+    public fun clearGithubBotEmail() {
+      _builder.clearGithubBotEmail()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -31,8 +31,10 @@ struct ChatWorkbenchColumn: View {
                 && store.pendingInterrupts.isEmpty
             {
                 WelcomeView()
-            } else {
+            } else if details {
                 transcript.id(store.selectedSessionID)
+            } else {
+                compactProgressView.id(store.selectedSessionID)
             }
             if let start = store.compactStartedAt {
                 HStack(spacing: 8) {
@@ -68,6 +70,138 @@ struct ChatWorkbenchColumn: View {
             ComposerBar(showModelPicker: $showModelPicker, showComposerMenu: $showComposerMenu)
         }
         .onChange(of: store.selectedSessionID) { follow = true }
+    }
+
+
+    /// Compact conversation view (精简显示), aligned 1:1 with HarnessStudio's progressView:
+    /// shows only user prompt bubbles, completed final replies, round/elapsed timer, todo checklist,
+    /// and pending approvals — hiding intermediate tool calls, tool results, and thinking blocks.
+    private var compactProgressView: some View {
+        let messages = store.activeSessionDetail?.messages ?? []
+        let requests = messages.indices.filter { messages[$0].isTaskAnchor }
+        let latestID = requests.last.map { messages[$0].id }
+        let todos = store.activeSessionDetail?.todos ?? []
+        let running = store.isRunningTurn || store.submitting
+
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(requests.indices, id: \.self) { turn in
+                        let request = messages[requests[turn]]
+                        compactRequestBubble(request).id(request.id)
+                        if turn + 1 < requests.count {
+                            let endIdx = requests[turn + 1] - 1
+                            if endIdx > requests[turn] {
+                                let reply = messages[endIdx]
+                                if reply.role == "assistant", !reply.hasToolUse, !reply.plainText.isEmpty {
+                                    compactAssistantReply(reply.plainText)
+                                }
+                            }
+                        }
+                    }
+
+                    if let start = store.runStartedAt, running || store.runRound > 0 {
+                        HStack(spacing: 10) {
+                            if store.runRound > 0 {
+                                Text(store.runMaxRounds > 0 ? "第 \(store.runRound) / \(store.runMaxRounds) 轮" : "第 \(store.runRound) 轮")
+                            }
+                            if running {
+                                TimelineView(.periodic(from: start, by: 1)) { tick in
+                                    compactElapsedText(from: start, to: tick.date)
+                                }
+                            } else if let end = store.runEndedAt {
+                                compactElapsedText(from: start, to: end)
+                            }
+                        }
+                        .font(.callout)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    }
+
+                    if !todos.isEmpty {
+                        let doneCount = todos.filter { $0.status == .completed }.count
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("已完成 \(doneCount) / \(todos.count) 步")
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            ForEach(Array(todos.enumerated()), id: \.element.id) { index, item in
+                                let done = item.status == .completed
+                                let current = item.status == .inProgress
+                                HStack(alignment: .top, spacing: 8) {
+                                    Image(systemName: done ? "checkmark.circle.fill" : current ? "arrow.right.circle.fill" : "circle")
+                                        .foregroundStyle(done ? Color.green : current ? Color.accentColor : Color.secondary)
+                                    Text("第 \(index + 1) 步　\(item.content)")
+                                        .textSelection(.enabled)
+                                    if current {
+                                        Text(running ? "进行中" : "停在此步")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    } else if running {
+                        Label("运行中，尚未列出步骤", systemImage: "clock")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if !running, let reply = messages.last, reply.role == "assistant",
+                       !reply.hasToolUse, !reply.plainText.isEmpty
+                    {
+                        compactAssistantReply(reply.plainText)
+                    }
+
+                    ForEach(store.pendingInterrupts) { ApprovalCardView(request: $0) }
+                    Color.clear.frame(height: 1).id("compact-end")
+                }
+                .padding(20)
+                .frame(maxWidth: 880, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: latestID, initial: true) { _, id in
+                if let id { proxy.scrollTo(id, anchor: .top) }
+            }
+            .onChange(of: store.pendingInterrupts.count) {
+                if !store.pendingInterrupts.isEmpty { proxy.scrollTo("compact-end", anchor: .bottom) }
+            }
+        }
+    }
+
+    private func compactRequestBubble(_ message: ChatMessageDTO) -> some View {
+        let text = message.taskRequestText
+        let images = message.blocks.compactMap(\.image)
+        return VStack(alignment: .trailing, spacing: 6) {
+            if !text.isEmpty {
+                Text(text)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+            }
+            ForEach(Array(images.enumerated()), id: \.offset) { _, img in
+                if let data = img.inlineBytes, let nsImg = NSImage(data: data) {
+                    Image(nsImage: nsImg)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: 180, maxHeight: 140)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+        }
+        .padding(.leading, 40)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private func compactAssistantReply(_ text: String) -> some View {
+        Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func compactElapsedText(from start: Date, to end: Date) -> some View {
+        let seconds = max(0, Int(end.timeIntervalSince(start)))
+        return Text("耗时 " + String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60))
     }
 
     private var transcript: some View {

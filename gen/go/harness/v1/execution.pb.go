@@ -490,8 +490,13 @@ type TaskDispatchBundle struct {
 	ArtifactUploadToken   string                 `protobuf:"bytes,17,opt,name=artifact_upload_token,json=artifactUploadToken,proto3" json:"artifact_upload_token,omitempty"`
 	// When true the worker only compacts history_messages and commits the compacted result.
 	CompactContext bool `protobuf:"varint,18,opt,name=compact_context,json=compactContext,proto3" json:"compact_context,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+	GithubAccessToken          string `protobuf:"bytes,19,opt,name=github_access_token,json=githubAccessToken,proto3" json:"github_access_token,omitempty"`
+	GithubTokenExpiresAtUnixMs int64  `protobuf:"varint,20,opt,name=github_token_expires_at_unix_ms,json=githubTokenExpiresAtUnixMs,proto3" json:"github_token_expires_at_unix_ms,omitempty"`
+	GithubBotName              string `protobuf:"bytes,21,opt,name=github_bot_name,json=githubBotName,proto3" json:"github_bot_name,omitempty"`
+	GithubBotEmail             string `protobuf:"bytes,22,opt,name=github_bot_email,json=githubBotEmail,proto3" json:"github_bot_email,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *TaskDispatchBundle) Reset() {
@@ -648,6 +653,34 @@ func (x *TaskDispatchBundle) GetCompactContext() bool {
 		return x.CompactContext
 	}
 	return false
+}
+
+func (x *TaskDispatchBundle) GetGithubAccessToken() string {
+	if x != nil {
+		return x.GithubAccessToken
+	}
+	return ""
+}
+
+func (x *TaskDispatchBundle) GetGithubTokenExpiresAtUnixMs() int64 {
+	if x != nil {
+		return x.GithubTokenExpiresAtUnixMs
+	}
+	return 0
+}
+
+func (x *TaskDispatchBundle) GetGithubBotName() string {
+	if x != nil {
+		return x.GithubBotName
+	}
+	return ""
+}
+
+func (x *TaskDispatchBundle) GetGithubBotEmail() string {
+	if x != nil {
+		return x.GithubBotEmail
+	}
+	return ""
 }
 
 // Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
@@ -2491,7 +2524,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x0fWorkspaceSource\x12,\n" +
 	"\x03git\x18\x01 \x01(\v2\x18.harness.v1.GitWorkspaceH\x00R\x03git\x12%\n" +
 	"\rempty_scratch\x18\x03 \x01(\bH\x00R\femptyScratchB\x06\n" +
-	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xf3\x06\n" +
+	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xba\b\n" +
 	"\x12TaskDispatchBundle\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x1d\n" +
 	"\n" +
@@ -2516,7 +2549,11 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x06policy\x18\x0f \x01(\v2\x1b.harness.v1.ExecutionPolicyR\x06policy\x127\n" +
 	"\x18artifact_upload_base_url\x18\x10 \x01(\tR\x15artifactUploadBaseUrl\x122\n" +
 	"\x15artifact_upload_token\x18\x11 \x01(\tR\x13artifactUploadToken\x12'\n" +
-	"\x0fcompact_context\x18\x12 \x01(\bR\x0ecompactContext\"\xb7\x04\n" +
+	"\x0fcompact_context\x18\x12 \x01(\bR\x0ecompactContext\x12.\n" +
+	"\x13github_access_token\x18\x13 \x01(\tR\x11githubAccessToken\x12C\n" +
+	"\x1fgithub_token_expires_at_unix_ms\x18\x14 \x01(\x03R\x1agithubTokenExpiresAtUnixMs\x12&\n" +
+	"\x0fgithub_bot_name\x18\x15 \x01(\tR\rgithubBotName\x12(\n" +
+	"\x10github_bot_email\x18\x16 \x01(\tR\x0egithubBotEmail\"\xb7\x04\n" +
 	"\x10TaskCommitBundle\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +

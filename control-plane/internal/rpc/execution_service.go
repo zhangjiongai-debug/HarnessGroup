@@ -23,6 +23,7 @@ type ExecutionService struct {
 	hub       *scheduler.Hub
 	publicURL string
 	oauth     *ChatGPTOAuthManager
+	githubApp *GitHubAppManager
 }
 
 func NewExecutionService(
@@ -32,6 +33,7 @@ func NewExecutionService(
 	hub *scheduler.Hub,
 	publicURL string,
 	oauth *ChatGPTOAuthManager,
+	ghApp ...*GitHubAppManager,
 ) *ExecutionService {
 	if oauth == nil {
 		oauth = NewChatGPTOAuthManager(st, vault)
@@ -43,6 +45,7 @@ func NewExecutionService(
 		hub:       hub,
 		publicURL: publicURL,
 		oauth:     oauth,
+		githubApp: func() *GitHubAppManager { if len(ghApp) > 0 && ghApp[0] != nil { return ghApp[0] }; return NewGitHubAppManager(st, vault) }(),
 	}
 }
 
@@ -187,6 +190,7 @@ func (s *ExecutionService) SubmitTurn(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
+	s.githubApp.InjectIntoBundle(ctx, bundle)
 	workerID, queued := s.hub.Dispatch(bundle, warmWorkerID)
 	initialStatus := v1.RunStatus_RUN_STATUS_QUEUED
 	if !queued {

@@ -1,11 +1,12 @@
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable {
-    case models, general, endpoints, workers, permissions, mcp
+    case models, github, general, endpoints, workers, permissions, mcp
 
     var label: (title: String, symbol: String) {
         switch self {
         case .models: ("模型", "cpu")
+        case .github: ("GitHub", "arrow.triangle.branch")
         case .general: ("通用", "gearshape")
         case .endpoints: ("控制层", "server.rack")
         case .workers: ("工作节点", "square.stack.3d.up")
@@ -66,6 +67,7 @@ struct SettingsView: View {
                     .accessibilityHidden(tab != .models)
                 switch tab {
                 case .models: EmptyView()
+                case .github: catalog { GitHubAppSettingsView(endpointID: store.selectedEndpointID) }
                 case .general: GeneralSettingsView()
                 case .endpoints: EndpointSettingsView()
                 case .workers: WorkerSettingsView()

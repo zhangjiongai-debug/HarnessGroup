@@ -8,7 +8,6 @@ struct ModelButtonBounds: PreferenceKey {
 }
 
 private extension ModelProfileDTO {
-    var pickerTitle: String { model.isEmpty ? name : model }
     var showsReasoning: Bool { kind.usesResponsesAPI }
 }
 
@@ -19,13 +18,16 @@ struct ComposerModelButton: View {
 
     var body: some View {
         let profile = store.modelProfiles.first { $0.id == store.selectedModelProfileID }
+        let title = profile?.pickerTitle(endpointID: store.selectedEndpointID) ?? "选择模型"
         Button {
             withAnimation(.easeOut(duration: 0.12)) { isPresented.toggle() }
         } label: {
             HStack(spacing: 6) {
-                Text(profile?.pickerTitle ?? "选择模型").truncationMode(.middle)
-                if let profile, profile.showsReasoning {
-                    Text(profile.reasoningLevel.title).foregroundStyle(.secondary).fixedSize()
+                HStack(spacing: 5) {
+                    Text(title).truncationMode(.middle)
+                    if let profile, profile.showsReasoning {
+                        Text(profile.reasoningLevel.title).foregroundStyle(.secondary).fixedSize()
+                    }
                 }
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
             }
@@ -39,7 +41,9 @@ struct ComposerModelButton: View {
         .onHover { hovering = $0 }
         .disabled(!store.isConnected || store.updatingReasoning)
         .accessibilityIdentifier("composer-model-button")
-        .help(store.updatingReasoning ? "正在保存推理强度…" : "选择模型与推理强度")
+        .help(store.updatingReasoning ? "正在保存思考级别…" : profile.map {
+            "当前模型：\($0.name) · \(title)" + ($0.showsReasoning ? " · 思考级别 \($0.reasoningLevel.title)" : "")
+        } ?? "选择模型")
     }
 }
 
@@ -94,7 +98,7 @@ struct ComposerModelPicker: View {
     private let gap: CGFloat = 6
 
     private var listWidthLimit: CGFloat {
-        max(200, min(320, availableWidth - flyoutWidth - gap - 12))
+        max(200, availableWidth - flyoutWidth - gap - 12)
     }
 
     private var activeProfile: ModelProfileDTO? {
@@ -175,38 +179,35 @@ struct ComposerModelPicker: View {
             .frame(width: 14).opacity(selected ? 1 : 0)
     }
 
-    private func title(for profile: ModelProfileDTO) -> String {
-        let ambiguous = store.modelProfiles.contains { $0.id != profile.id && $0.pickerTitle == profile.pickerTitle }
-        return ambiguous ? "\(profile.pickerTitle) · \(profile.name)" : profile.pickerTitle
-    }
-
     private var modelRows: some View {
         VStack(spacing: 0) {
             ForEach(store.modelProfiles) { profile in
+                let title = profile.pickerTitle(endpointID: store.selectedEndpointID)
                 let selected = store.selectedModelProfileID == profile.id
                 let active = activeID == profile.id
                 Button {
                     choose(profile)
                 } label: {
-                    HStack(spacing: 6) {
-                        Text(title(for: profile)).lineLimit(1).truncationMode(.middle)
-                        if profile.showsReasoning {
-                            Text(profile.reasoningLevel.title).foregroundStyle(secondary).fixedSize()
-                        }
-                        if let hint = profile.credentialStatusHint {
-                            Text(hint).foregroundStyle(secondary).fixedSize()
+                    HStack(spacing: 10) {
+                        HStack(spacing: 6) {
+                            Text(title).lineLimit(1).truncationMode(.middle)
+                            if profile.showsReasoning {
+                                Text(profile.reasoningLevel.title).foregroundStyle(secondary).fixedSize()
+                            }
                         }
                         Spacer(minLength: 8)
                         if profile.showsReasoning {
                             Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(secondary).padding(.trailing, 4)
+                                .foregroundStyle(secondary)
                         }
                         checkmark(selected)
                     }
                 }
                 .buttonStyle(PickerRow(highlighted: active, height: rowHeight))
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .help("\(profile.name) · \(profile.model) · \(profile.kind.displayName)")
+                .accessibilityIdentifier("model-row-\(title)")
+                .help(([profile.name, profile.model, profile.kind.displayName] + [profile.credentialStatusHint].compactMap { $0 })
+                    .filter { !$0.isEmpty }.joined(separator: " · "))
                 .anchorPreference(key: ModelButtonBounds.self, value: .bounds) { active ? $0 : nil }
                 .onHover { inside in
                     if inside {
@@ -225,7 +226,7 @@ struct ComposerModelPicker: View {
 
     private func reasoningCard(for profile: ModelProfileDTO) -> some View {
         VStack(spacing: 0) {
-            header("推理强度", hint: "选择默认时，使用模型自身的推理强度。")
+            header("思考级别", hint: "对应 Responses 接口的 reasoning.effort；选“默认”则不发送该参数")
             ForEach(ReasoningLevel.allCases) { level in
                 let selected = level == profile.reasoningLevel
                 Button {
@@ -238,6 +239,7 @@ struct ComposerModelPicker: View {
                     }
                 }
                 .buttonStyle(PickerRow(selected: selected, highlighted: keyboardLevel == level, height: levelHeight))
+                .help(level.menuDetail)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }

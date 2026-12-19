@@ -93,6 +93,18 @@ CREATE TABLE IF NOT EXISTS chatgpt_oauth (
 	updated_at_ms INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS github_app_config (
+	id TEXT PRIMARY KEY,
+	app_id TEXT NOT NULL DEFAULT '',
+	app_slug TEXT NOT NULL DEFAULT '',
+	encrypted_private_key TEXT NOT NULL DEFAULT '',
+	installation_id TEXT NOT NULL DEFAULT '',
+	account_login TEXT NOT NULL DEFAULT '',
+	repository_selection TEXT NOT NULL DEFAULT '',
+	repositories_json TEXT NOT NULL DEFAULT '[]',
+	updated_at_ms INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS memories (
 	project_id TEXT NOT NULL,
 	slug TEXT NOT NULL,
@@ -764,6 +776,60 @@ func (s *SQLiteStore) SaveChatGPTOAuthRegistration(ctx context.Context, profileI
 
 func (s *SQLiteStore) DeleteChatGPTOAuthAll(ctx context.Context, profileID string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM chatgpt_oauth WHERE profile_id = ?`, profileID)
+	return err
+}
+
+// --- GitHub App Config ---
+
+func (s *SQLiteStore) GetGitHubAppConfig(ctx context.Context) (*StoredGitHubAppConfig, error) {
+	var cfg StoredGitHubAppConfig
+	err := s.db.QueryRowContext(ctx, `
+		SELECT app_id, app_slug, encrypted_private_key, installation_id,
+		       account_login, repository_selection, repositories_json, updated_at_ms
+		FROM github_app_config WHERE id = 'default'
+	`).Scan(
+		&cfg.AppID, &cfg.AppSlug, &cfg.EncryptedPrivateKey, &cfg.InstallationID,
+		&cfg.AccountLogin, &cfg.RepositorySelection, &cfg.RepositoriesJSON, &cfg.UpdatedAtMs,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+func (s *SQLiteStore) SaveGitHubAppConfig(ctx context.Context, cfg *StoredGitHubAppConfig) error {
+	now := time.Now().UnixMilli()
+	if cfg.UpdatedAtMs == 0 {
+		cfg.UpdatedAtMs = now
+	}
+	reposJSON := cfg.RepositoriesJSON
+	if reposJSON == "" {
+		reposJSON = "[]"
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO github_app_config (
+			id, app_id, app_slug, encrypted_private_key, installation_id,
+			account_login, repository_selection, repositories_json, updated_at_ms
+		) VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET
+			app_id = excluded.app_id,
+			app_slug = excluded.app_slug,
+			encrypted_private_key = excluded.encrypted_private_key,
+			installation_id = excluded.installation_id,
+			account_login = excluded.account_login,
+			repository_selection = excluded.repository_selection,
+			repositories_json = excluded.repositories_json,
+			updated_at_ms = excluded.updated_at_ms
+	`, cfg.AppID, cfg.AppSlug, cfg.EncryptedPrivateKey, cfg.InstallationID,
+		cfg.AccountLogin, cfg.RepositorySelection, reposJSON, cfg.UpdatedAtMs)
+	return err
+}
+
+func (s *SQLiteStore) DeleteGitHubAppConfig(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM github_app_config WHERE id = 'default'`)
 	return err
 }
 

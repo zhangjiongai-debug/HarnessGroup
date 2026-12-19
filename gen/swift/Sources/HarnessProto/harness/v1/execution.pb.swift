@@ -398,6 +398,27 @@ public nonisolated struct HV1TaskDispatchBundle: @unchecked Sendable {
     set {_uniqueStorage()._compactContext = newValue}
   }
 
+  /// Ephemeral GitHub App Installation Token minted by the Control Plane (transit/memory-only).
+  public var githubAccessToken: String {
+    get {_storage._githubAccessToken}
+    set {_uniqueStorage()._githubAccessToken = newValue}
+  }
+
+  public var githubTokenExpiresAtUnixMs: Int64 {
+    get {_storage._githubTokenExpiresAtUnixMs}
+    set {_uniqueStorage()._githubTokenExpiresAtUnixMs = newValue}
+  }
+
+  public var githubBotName: String {
+    get {_storage._githubBotName}
+    set {_uniqueStorage()._githubBotName = newValue}
+  }
+
+  public var githubBotEmail: String {
+    get {_storage._githubBotEmail}
+    set {_uniqueStorage()._githubBotEmail = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1288,7 +1309,7 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskDispatchBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0")
 
   fileprivate class _StorageClass {
     var _tenantID: String = String()
@@ -1309,6 +1330,10 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
     var _artifactUploadBaseURL: String = String()
     var _artifactUploadToken: String = String()
     var _compactContext: Bool = false
+    var _githubAccessToken: String = String()
+    var _githubTokenExpiresAtUnixMs: Int64 = 0
+    var _githubBotName: String = String()
+    var _githubBotEmail: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1337,6 +1362,10 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       _artifactUploadBaseURL = source._artifactUploadBaseURL
       _artifactUploadToken = source._artifactUploadToken
       _compactContext = source._compactContext
+      _githubAccessToken = source._githubAccessToken
+      _githubTokenExpiresAtUnixMs = source._githubTokenExpiresAtUnixMs
+      _githubBotName = source._githubBotName
+      _githubBotEmail = source._githubBotEmail
     }
   }
 
@@ -1373,6 +1402,10 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         case 16: try { try decoder.decodeSingularStringField(value: &_storage._artifactUploadBaseURL) }()
         case 17: try { try decoder.decodeSingularStringField(value: &_storage._artifactUploadToken) }()
         case 18: try { try decoder.decodeSingularBoolField(value: &_storage._compactContext) }()
+        case 19: try { try decoder.decodeSingularStringField(value: &_storage._githubAccessToken) }()
+        case 20: try { try decoder.decodeSingularInt64Field(value: &_storage._githubTokenExpiresAtUnixMs) }()
+        case 21: try { try decoder.decodeSingularStringField(value: &_storage._githubBotName) }()
+        case 22: try { try decoder.decodeSingularStringField(value: &_storage._githubBotEmail) }()
         default: break
         }
       }
@@ -1439,6 +1472,18 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       if _storage._compactContext != false {
         try visitor.visitSingularBoolField(value: _storage._compactContext, fieldNumber: 18)
       }
+      if !_storage._githubAccessToken.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._githubAccessToken, fieldNumber: 19)
+      }
+      if _storage._githubTokenExpiresAtUnixMs != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._githubTokenExpiresAtUnixMs, fieldNumber: 20)
+      }
+      if !_storage._githubBotName.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._githubBotName, fieldNumber: 21)
+      }
+      if !_storage._githubBotEmail.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._githubBotEmail, fieldNumber: 22)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1466,6 +1511,10 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         if _storage._artifactUploadBaseURL != rhs_storage._artifactUploadBaseURL {return false}
         if _storage._artifactUploadToken != rhs_storage._artifactUploadToken {return false}
         if _storage._compactContext != rhs_storage._compactContext {return false}
+        if _storage._githubAccessToken != rhs_storage._githubAccessToken {return false}
+        if _storage._githubTokenExpiresAtUnixMs != rhs_storage._githubTokenExpiresAtUnixMs {return false}
+        if _storage._githubBotName != rhs_storage._githubBotName {return false}
+        if _storage._githubBotEmail != rhs_storage._githubBotEmail {return false}
         return true
       }
       if !storagesAreEqual {return false}
