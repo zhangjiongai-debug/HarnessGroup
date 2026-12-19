@@ -28,7 +28,7 @@ struct ChatWorkbenchColumn: View {
                 .padding(.horizontal)
             }
             if (store.activeSessionDetail?.messages.isEmpty ?? true) && store.liveDraft == nil
-                && store.pendingInterrupts.isEmpty && !store.isRunningTurn && !store.submitting && store.compactStartedAt == nil
+                && store.pendingInterrupts.isEmpty && !store.isRunningTurn && !store.submitting && store.compactStartedAt == nil && store.compactResult == nil
             {
                 WelcomeView()
             } else if details {
@@ -50,8 +50,20 @@ struct ChatWorkbenchColumn: View {
         .onChange(of: store.selectedSessionID) { follow = true }
     }
 
+    private var compactReceipt: some View {
+        let duration = store.compactDuration.map { "（\($0)）" } ?? ""
+        return Label("上下文压缩完成" + duration, systemImage: "checkmark.circle")
+            .font(.callout).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder private var runProgress: some View {
-        if let start = store.compactStartedAt {
+        if let result = store.compactResult {
+            Text(result)
+                .font(.callout).foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let start = store.compactStartedAt {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text("正在压缩上下文…")
@@ -91,6 +103,7 @@ struct ChatWorkbenchColumn: View {
                     ForEach(requests.indices, id: \.self) { turn in
                         let request = messages[requests[turn]]
                         compactRequestBubble(request).id(request.id)
+                        if request.isCompactSummary { compactReceipt }
                         if turn + 1 < requests.count {
                             let endIdx = requests[turn + 1] - 1
                             if endIdx > requests[turn] {
@@ -158,6 +171,10 @@ struct ChatWorkbenchColumn: View {
                 .frame(maxWidth: 880, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
+            .onChange(of: store.compactStartedAt) { proxy.scrollTo("compact-end", anchor: .bottom) }
+            .onChange(of: store.compactResult) {
+                if store.compactResult != nil { proxy.scrollTo("compact-end", anchor: .bottom) }
+            }
             .onChange(of: latestID, initial: true) { _, id in
                 if let id { proxy.scrollTo(id, anchor: .top) }
             }
@@ -210,6 +227,7 @@ struct ChatWorkbenchColumn: View {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ForEach(store.activeSessionDetail?.messages ?? []) { message in
                             MessageBubbleView(message: message, details: details)
+                            if message.isCompactSummary { compactReceipt }
                         }
                         if let draft = store.liveDraft { LiveDraftBubbleView(draft: draft) }
                         runProgress
@@ -237,6 +255,12 @@ struct ChatWorkbenchColumn: View {
                 .onAppear { proxy.scrollTo("end", anchor: .bottom) }
                 .onChange(of: store.activeSessionDetail?.messages.last?.id) {
                     if follow || store.submitting { proxy.scrollTo("end", anchor: .bottom) }
+                }
+                .onChange(of: store.compactStartedAt) {
+                    if follow { proxy.scrollTo("end", anchor: .bottom) }
+                }
+                .onChange(of: store.compactResult) {
+                    if follow { proxy.scrollTo("end", anchor: .bottom) }
                 }
                 .onChange(of: store.liveDraft?.text) {
                     if follow { proxy.scrollTo("end", anchor: .bottom) }

@@ -162,7 +162,7 @@ struct InspectorColumnView: View {
             Divider().padding(.vertical, 6)
             let totalIn = usages.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
             let totalOut = usages.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
-            Text("Token 累计: 输入 \(totalIn) · 输出 \(totalOut)")
+            Text("历史 Token 累计（含辅助）: 输入 \(totalIn) · 输出 \(totalOut)")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

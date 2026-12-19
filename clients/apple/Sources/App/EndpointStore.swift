@@ -65,6 +65,8 @@ final class EndpointStore: ObservableObject {
     @Published var composerNotice: String?
     /// When the running compaction started, nil when no compaction is running.
     @Published private(set) var compactStartedAt: Date?
+    @Published private(set) var compactResult: String?
+    @Published private(set) var compactDuration: String?
     private var compactRunID = ""
     private var planModes: [String: Bool] =
         (UserDefaults.standard.dictionary(forKey: "composer.planModes") as? [String: Bool]) ?? [:]
@@ -187,6 +189,7 @@ final class EndpointStore: ObservableObject {
         guard canCompactContext, let client = activeClient else { return }
         submitting = true
         let revision = selectionRevision
+        compactResult = nil
         compactStartedAt = Date()
         composerNotice = nil
         var req = SubmitTurnRequestDTO(
@@ -214,7 +217,7 @@ final class EndpointStore: ObservableObject {
                 guard selectionRevision == revision else { return }
                 submitting = false
                 compactStartedAt = nil
-                connectionError = error.localizedDescription
+                compactResult = "压缩上下文失败：\(error.localizedDescription)"
             }
         }
     }
@@ -347,6 +350,8 @@ final class EndpointStore: ObservableObject {
         loadingSession = false
         composerAttachments = []
         compactStartedAt = nil
+        compactResult = nil
+        compactDuration = nil
         compactRunID = ""
         composerNotice = nil
         planMode = planModes[sessionStateKey] ?? false
@@ -543,6 +548,7 @@ final class EndpointStore: ObservableObject {
 
     private func submitTurn(text prompt: String, attachments images: [ComposerAttachment]) {
         guard let client = activeClient, isConnected, activeSessionDetail != nil else { return }
+        compactResult = nil
         submitting = true
         let revision = selectionRevision
         composerText = ""
@@ -709,9 +715,11 @@ final class EndpointStore: ObservableObject {
             compactRunID = ""
             compactStartedAt = nil
             if runStatus == .failed || runStatus == .cancelled || runStatus == .failedWorkerLost {
-                composerNotice = runStatus == .cancelled ? "压缩上下文已中止" : "压缩上下文失败"
+                compactResult = runStatus == .cancelled ? "压缩上下文已中止" : "压缩上下文失败"
+            } else if activeSessionDetail?.messages.first?.isCompactSummary == true {
+                compactDuration = Self.durationText(since: started)
             } else {
-                composerNotice = "上下文压缩完成（\(Self.durationText(since: started))）"
+                compactResult = "上下文压缩完成（\(Self.durationText(since: started))）"
             }
         }
         self.activeRunID = ""
@@ -796,7 +804,7 @@ final class EndpointStore: ObservableObject {
         if let failed = ev.runFailed {
             runStatus = .failed
             runStatusDetail = failed.message ?? "执行失败"
-            connectionError = failed.message
+            if compactStartedAt == nil { connectionError = failed.message }
             liveDraft = nil
             runEndedAt = Date()
         }

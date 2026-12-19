@@ -92,15 +92,13 @@ struct MainWorkbenchView: View {
     }
 
     private var tokenUsageSubtitle: String {
-        let all = store.activeSessionDetail?.usageRecords ?? []
-        let records = all.filter(\.isMain)
-        let auxiliary = all.filter { !$0.isMain }
+        let current = ConversationUsage(store.activeSessionDetail)
+        let auxiliary = current.auxiliary
         let auxInput = auxiliary.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
         let auxOutput = auxiliary.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
         let auxPart = auxInput + auxOutput > 0 ? "　辅助 \(auxInput)/\(auxOutput)" : ""
-        let input = records.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
-        let output = records.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
-        let cache = records.reduce(Int64(0)) { $0 + $1.usage.cacheReadTokens }
+        let input = (current.estimated ? "≈" : "") + String(current.input)
+        let output = current.output, cache = current.cache
         let profile = store.modelProfiles.first { $0.id == store.selectedModelProfileID }
         let modelText = profile.map { "\($0.name) · \($0.model)" } ?? "未配置模型"
         let cacheText = cache > 0 ? "（缓存命中 \(cache)）" : ""

@@ -154,31 +154,30 @@ struct ComposerBar: View {
     }
 
     private var usageSummary: some View {
-        let all = store.activeSessionDetail?.usageRecords ?? []
-        let records = all.filter(\.isMain)
-        let auxiliary = all.filter { !$0.isMain }
+        let current = ConversationUsage(store.activeSessionDetail)
+        let auxiliary = current.auxiliary
+        let prefix = current.estimated ? "≈" : ""
         let total = auxiliary.reduce(Int64(0)) { $0 + $1.usage.inputTokens + $1.usage.outputTokens }
         let auxPart = total > 0 ? " · 辅助 \(SidebarCatalog.tokenText(total))" : ""
-        let input = records.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
-        let output = records.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
-        let cacheRead = records.reduce(Int64(0)) { $0 + $1.usage.cacheReadTokens }
-        let cacheWrite = records.reduce(Int64(0)) { $0 + $1.usage.cacheWriteTokens }
+        let input = current.input, output = current.output
+        let cacheRead = current.cache, cacheWrite = current.cacheWrite
         let count =
             store.activeSessionDetail?.messages.count
             ?? Int(store.sessions.first { $0.id == store.selectedSessionID }?.messageCount ?? 0)
         let cachePart = cacheRead > 0 ? "（缓存 \(SidebarCatalog.tokenText(cacheRead))）" : ""
-        var help = "主对话：输入 \(input) / 输出 \(output)（缓存读 \(cacheRead)，缓存写 \(cacheWrite)）"
+        var help = "当前阶段主对话：输入 \(input) / 输出 \(output)（缓存读 \(cacheRead)，缓存写 \(cacheWrite)）"
+        if current.estimated { help += "\n压缩后文本估算，不含图片及系统提示；下一轮使用实际用量。" }
         if total > 0 {
             let compact = auxiliary.filter(\.isCompaction)
             let cin = compact.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
             let cout = compact.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
-            help += "\n辅助调用：共 \(total) tokens · 压缩输入 \(cin) / 输出 \(cout)"
+            help += "\n辅助调用历史累计：共 \(total) tokens · 压缩输入 \(cin) / 输出 \(cout)"
         }
-        if let last = records.last, !last.model.isEmpty {
+        if let last = current.lastModel, !last.model.isEmpty {
             help += "\n最近模型：" + (last.providerName.isEmpty ? "" : "\(last.providerName) · ") + last.model
         }
         return Text(
-            "输入 \(SidebarCatalog.tokenText(input))\(cachePart) · 输出 \(SidebarCatalog.tokenText(output))\(auxPart) tokens · \(count) 条消息"
+            "输入 \(prefix)\(SidebarCatalog.tokenText(input))\(cachePart) · 输出 \(SidebarCatalog.tokenText(output))\(auxPart) tokens · \(count) 条消息"
         )
         .font(.caption)
         .foregroundStyle(.secondary)
