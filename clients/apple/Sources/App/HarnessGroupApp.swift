@@ -79,6 +79,12 @@ struct HarnessGroupApp: App {
                 }
                 .keyboardShortcut("i", modifiers: [.command, .option])
 
+                Button("显示/隐藏侧边栏") {
+                    openWindow(id: "main")
+                    NotificationCenter.default.post(name: .harnessToggleSidebar, object: nil)
+                }
+                .keyboardShortcut("s", modifiers: [.command, .control])
+
                 Divider()
 
                 Button("检查版本更新…") {
