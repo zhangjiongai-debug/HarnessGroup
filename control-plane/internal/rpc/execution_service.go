@@ -14,6 +14,7 @@ import (
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
+	"google.golang.org/protobuf/proto"
 )
 
 type ExecutionService struct {
@@ -502,6 +503,14 @@ func (s *ExecutionService) resolveModelRouting(
 	if req.LightweightModelProfileId != "" {
 		if ep, e := s.loadDecryptedModelEndpoint(ctx, req.LightweightModelProfileId, false); e == nil {
 			routing.Lightweight = ep
+		}
+	}
+	if req.LightweightReasoningEffort != nil {
+		if routing.Lightweight == nil && routing.Main != nil {
+			routing.Lightweight = proto.Clone(routing.Main).(*v1.ModelEndpoint)
+		}
+		if routing.Lightweight != nil {
+			routing.Lightweight.ReasoningEffort = *req.LightweightReasoningEffort
 		}
 	}
 	return routing, nil

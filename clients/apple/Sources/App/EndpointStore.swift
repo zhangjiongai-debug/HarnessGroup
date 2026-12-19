@@ -47,6 +47,7 @@ final class EndpointStore: ObservableObject {
 
     @Published var modelProfiles: [ModelProfileDTO] = []
     @Published var selectedModelProfileID: String = ""
+    @Published private(set) var compactionSettings = CompactionModelSettings()
 
     @Published var memories: [MemoryItemDTO] = []
     @Published var skills: [SkillBundleDTO] = []
@@ -192,6 +193,10 @@ final class EndpointStore: ObservableObject {
         compactResult = nil
         compactStartedAt = Date()
         composerNotice = nil
+        let compaction = compactionSettings.requestRouting(
+            profiles: modelProfiles,
+            fallbackMainID: selectedModelProfileID
+        )
         var req = SubmitTurnRequestDTO(
             projectId: selectedProjectID,
             sessionId: selectedSessionID,
@@ -199,6 +204,8 @@ final class EndpointStore: ObservableObject {
             target: targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID),
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
+            lightweightModelProfileId: compaction.profileId,
+            lightweightReasoningEffort: compaction.reasoningEffort,
             policyOverride: currentPolicy()
         )
         req.compactContext = true
@@ -264,6 +271,23 @@ final class EndpointStore: ObservableObject {
 
     init() {
         loadSavedEndpoints()
+        compactionSettings = CompactionModelSettings.load(endpointID: selectedEndpointID)
+    }
+
+    func setCompactionModelProfileID(_ id: String) {
+        guard compactionSettings.modelProfileId != id else { return }
+        compactionSettings.modelProfileId = id
+        compactionSettings.save(endpointID: selectedEndpointID)
+    }
+
+    func setCompactionReasoningLevel(_ level: ReasoningLevel?) {
+        guard compactionSettings.reasoningLevel != level else { return }
+        compactionSettings.reasoningLevel = level
+        compactionSettings.save(endpointID: selectedEndpointID)
+    }
+
+    var effectiveCompactionProfile: ModelProfileDTO? {
+        compactionSettings.effectiveProfile(in: modelProfiles, fallbackMainID: selectedModelProfileID)
     }
 
     func bootstrap() {
@@ -366,6 +390,7 @@ final class EndpointStore: ObservableObject {
         selectedEndpointID = id
         selectedProjectID = "default"
         selectedModelProfileID = ""
+        compactionSettings = CompactionModelSettings.load(endpointID: id)
         targetWorkerID = ""
         activeClient = nil
         systemInfo = nil
@@ -421,6 +446,11 @@ final class EndpointStore: ObservableObject {
             self.modelProfiles = profs
             if !profs.contains(where: { $0.id == selectedModelProfileID }) {
                 selectedModelProfileID = profs.first(where: \.isDefault)?.id ?? profs.first?.id ?? ""
+            }
+            if !compactionSettings.modelProfileId.isEmpty,
+               !profs.contains(where: { $0.id == compactionSettings.modelProfileId }) {
+                compactionSettings.modelProfileId = ""
+                compactionSettings.save(endpointID: selectedEndpointID)
             }
             self.mcpServers = mcps
             await refreshWorkers()
@@ -965,6 +995,10 @@ final class EndpointStore: ObservableObject {
         modelProfiles.removeAll { $0.id == id }
         if selectedModelProfileID == id {
             selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
+        }
+        if compactionSettings.modelProfileId == id {
+            compactionSettings.modelProfileId = ""
+            compactionSettings.save(endpointID: selectedEndpointID)
         }
     }
 

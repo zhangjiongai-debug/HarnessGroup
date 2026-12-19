@@ -1013,6 +1013,11 @@ pub struct SubmitTurnRequest {
     /// Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
     #[prost(bool, tag="16")]
     pub compact_context: bool,
+    /// Optional reasoning effort override for the lightweight (context compaction) model.
+    /// When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+    /// When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+    #[prost(enumeration="ReasoningEffort", optional, tag="17")]
+    pub lightweight_reasoning_effort: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {

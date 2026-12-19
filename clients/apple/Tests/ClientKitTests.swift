@@ -58,6 +58,7 @@ struct ClientKitTestRunner {
         assert(roundTrip == model)
 
         try testModelCatalog()
+        try testCompactionModelSettings()
         try testCompactDisplayAndGitHubAppDTO()
         let usage = try JSONDecoder().decode([UsageRecordDTO].self, from: Data(#"[{"usage":{"inputTokens":"42"}},{"category":"USAGE_CATEGORY_MAIN"},{"category":"USAGE_CATEGORY_COMPACTION","usage":{"outputTokens":"15"}},{"category":3},{"category":2}]"#.utf8))
         precondition(usage.filter(\.isMain).count == 2 && usage.filter(\.isCompaction).count == 2)
@@ -249,6 +250,71 @@ struct ClientKitTestRunner {
         assert(CodexQuotaClient.windows(invalid, now: now).isEmpty)
     }
 
+
+    static func testCompactionModelSettings() throws {
+        var task = ModelProfileDTO(id: "task", name: "Task", kind: .openAIResponses, baseUrl: "https://api.openai.com/v1", model: "gpt-5.4")
+        task.reasoningLevel = .high
+        var compactResp = ModelProfileDTO(id: "compact-r", name: "Compact R", kind: .chatGPT, baseUrl: "https://chatgpt.com/backend-api/codex", model: "gpt-5.4-mini")
+        compactResp.reasoningLevel = .high
+        let compactChat = ModelProfileDTO(id: "compact-c", name: "DeepSeek", kind: .openAICompatible, baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat")
+        let profiles = [task, compactResp, compactChat]
+
+        var settings = CompactionModelSettings()
+        var route = settings.requestRouting(profiles: profiles, fallbackMainID: task.id)
+        assert(route.profileId == nil && route.reasoningEffort == nil)
+
+        // Follow task model, override thinking level to low or automatic (UNSPECIFIED).
+        settings.reasoningLevel = .low
+        route = settings.requestRouting(profiles: profiles, fallbackMainID: task.id)
+        assert(route.profileId == nil && route.reasoningEffort == "REASONING_EFFORT_LOW")
+        settings.reasoningLevel = .automatic
+        route = settings.requestRouting(profiles: profiles, fallbackMainID: task.id)
+        assert(route.profileId == nil && route.reasoningEffort == "REASONING_EFFORT_UNSPECIFIED")
+
+        // Separate Responses/ChatGPT model + minimal override.
+        settings.modelProfileId = compactResp.id
+        settings.reasoningLevel = .minimal
+        route = settings.requestRouting(profiles: profiles, fallbackMainID: task.id)
+        assert(route.profileId == compactResp.id && route.reasoningEffort == "REASONING_EFFORT_MINIMAL")
+
+        // Separate non-Responses model omits reasoning effort even if a level was saved.
+        settings.modelProfileId = compactChat.id
+        route = settings.requestRouting(profiles: profiles, fallbackMainID: task.id)
+        assert(route.profileId == compactChat.id && route.reasoningEffort == nil)
+
+        // Deleted/missing compaction profile falls back to task model.
+        settings.modelProfileId = "deleted-id"
+        settings.reasoningLevel = .medium
+        route = settings.requestRouting(profiles: profiles, fallbackMainID: task.id)
+        assert(route.profileId == nil && route.reasoningEffort == "REASONING_EFFORT_MEDIUM")
+
+        // Persistence round-trip scoped by endpointID.
+        let suiteName = "hg-compaction-test-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        settings.modelProfileId = compactResp.id
+        settings.reasoningLevel = .automatic
+        settings.save(endpointID: "ep-1", defaults: defaults)
+        let loaded = CompactionModelSettings.load(endpointID: "ep-1", defaults: defaults)
+        assert(loaded == settings)
+        assert(CompactionModelSettings.load(endpointID: "ep-2", defaults: defaults) == CompactionModelSettings())
+
+        // SubmitTurnRequestDTO JSON includes compaction fields when provided.
+        let req = SubmitTurnRequestDTO(
+            projectId: "default",
+            sessionId: "s1",
+            userInput: ChatMessageDTO(role: "user", blocks: []),
+            mainModelProfileId: task.id,
+            lightweightModelProfileId: compactResp.id,
+            lightweightReasoningEffort: "REASONING_EFFORT_LOW",
+            compactContext: true
+        )
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(req)) as? [String: Any]
+        assert(json?["lightweightModelProfileId"] as? String == compactResp.id)
+        assert(json?["lightweightReasoningEffort"] as? String == "REASONING_EFFORT_LOW")
+        assert(json?["compactContext"] as? Bool == true)
+        print("Compaction model settings tests passed!")
+    }
 
     static func testCompactDisplayAndGitHubAppDTO() throws {
         let userMsg = ChatMessageDTO(role: "user", blocks: [ContentBlockDTO(text: "fix bug")])

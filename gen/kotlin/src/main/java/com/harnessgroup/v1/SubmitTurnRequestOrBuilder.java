@@ -240,4 +240,38 @@ public interface SubmitTurnRequestOrBuilder extends
    * @return The compactContext.
    */
   boolean getCompactContext();
+
+  /**
+   * <pre>
+   * Optional reasoning effort override for the lightweight (context compaction) model.
+   * When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+   * When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort lightweight_reasoning_effort = 17 [json_name = "lightweightReasoningEffort"];</code>
+   * @return Whether the lightweightReasoningEffort field is set.
+   */
+  boolean hasLightweightReasoningEffort();
+  /**
+   * <pre>
+   * Optional reasoning effort override for the lightweight (context compaction) model.
+   * When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+   * When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort lightweight_reasoning_effort = 17 [json_name = "lightweightReasoningEffort"];</code>
+   * @return The enum numeric value on the wire for lightweightReasoningEffort.
+   */
+  int getLightweightReasoningEffortValue();
+  /**
+   * <pre>
+   * Optional reasoning effort override for the lightweight (context compaction) model.
+   * When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+   * When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort lightweight_reasoning_effort = 17 [json_name = "lightweightReasoningEffort"];</code>
+   * @return The lightweightReasoningEffort.
+   */
+  com.harnessgroup.v1.ReasoningEffort getLightweightReasoningEffort();
 }

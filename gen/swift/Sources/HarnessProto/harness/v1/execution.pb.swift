@@ -948,6 +948,18 @@ public nonisolated struct HV1SubmitTurnRequest: @unchecked Sendable {
     set {_uniqueStorage()._compactContext = newValue}
   }
 
+  /// Optional reasoning effort override for the lightweight (context compaction) model.
+  /// When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+  /// When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+  public var lightweightReasoningEffort: HV1ReasoningEffort {
+    get {_storage._lightweightReasoningEffort ?? .unspecified}
+    set {_uniqueStorage()._lightweightReasoningEffort = newValue}
+  }
+  /// Returns true if `lightweightReasoningEffort` has been explicitly set.
+  public var hasLightweightReasoningEffort: Bool {_storage._lightweightReasoningEffort != nil}
+  /// Clears the value of `lightweightReasoningEffort`. Subsequent reads from it will return its default value.
+  public mutating func clearLightweightReasoningEffort() {_uniqueStorage()._lightweightReasoningEffort = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2387,7 +2399,7 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitTurnRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0")
 
   fileprivate class _StorageClass {
     var _projectID: String = String()
@@ -2406,6 +2418,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
     var _webhookURL: String = String()
     var _inlineDispatch: HV1TaskDispatchBundle? = nil
     var _compactContext: Bool = false
+    var _lightweightReasoningEffort: HV1ReasoningEffort? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2432,6 +2445,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       _webhookURL = source._webhookURL
       _inlineDispatch = source._inlineDispatch
       _compactContext = source._compactContext
+      _lightweightReasoningEffort = source._lightweightReasoningEffort
     }
   }
 
@@ -2466,6 +2480,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         case 14: try { try decoder.decodeSingularStringField(value: &_storage._webhookURL) }()
         case 15: try { try decoder.decodeSingularMessageField(value: &_storage._inlineDispatch) }()
         case 16: try { try decoder.decodeSingularBoolField(value: &_storage._compactContext) }()
+        case 17: try { try decoder.decodeSingularEnumField(value: &_storage._lightweightReasoningEffort) }()
         default: break
         }
       }
@@ -2526,6 +2541,9 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       if _storage._compactContext != false {
         try visitor.visitSingularBoolField(value: _storage._compactContext, fieldNumber: 16)
       }
+      try { if let v = _storage._lightweightReasoningEffort {
+        try visitor.visitSingularEnumField(value: v, fieldNumber: 17)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2551,6 +2569,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._webhookURL != rhs_storage._webhookURL {return false}
         if _storage._inlineDispatch != rhs_storage._inlineDispatch {return false}
         if _storage._compactContext != rhs_storage._compactContext {return false}
+        if _storage._lightweightReasoningEffort != rhs_storage._lightweightReasoningEffort {return false}
         return true
       }
       if !storagesAreEqual {return false}

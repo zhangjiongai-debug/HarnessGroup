@@ -476,6 +476,55 @@ public object SubmitTurnRequestKt {
     public fun clearCompactContext() {
       _builder.clearCompactContext()
     }
+
+    /**
+     * ```
+     * Optional reasoning effort override for the lightweight (context compaction) model.
+     * When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+     * When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort lightweight_reasoning_effort = 17 [json_name = "lightweightReasoningEffort"];`
+     */
+    public var lightweightReasoningEffort: com.harnessgroup.v1.ReasoningEffort
+      @kotlin.jvm.JvmName("getLightweightReasoningEffort")
+        get() = _builder.lightweightReasoningEffort
+      @kotlin.jvm.JvmName("setLightweightReasoningEffort")
+        set(value) {
+        _builder.lightweightReasoningEffort = value
+      }
+    public var lightweightReasoningEffortValue: kotlin.Int
+      @kotlin.jvm.JvmName("getLightweightReasoningEffortValue")
+        get() = _builder.lightweightReasoningEffortValue
+      @kotlin.jvm.JvmName("setLightweightReasoningEffortValue")
+        set(value) {
+        _builder.lightweightReasoningEffortValue = value
+      }
+    /**
+     * ```
+     * Optional reasoning effort override for the lightweight (context compaction) model.
+     * When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+     * When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort lightweight_reasoning_effort = 17 [json_name = "lightweightReasoningEffort"];`
+     */
+    public fun clearLightweightReasoningEffort() {
+      _builder.clearLightweightReasoningEffort()
+    }
+    /**
+     * ```
+     * Optional reasoning effort override for the lightweight (context compaction) model.
+     * When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+     * When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort lightweight_reasoning_effort = 17 [json_name = "lightweightReasoningEffort"];`
+     * @return Whether the lightweightReasoningEffort field is set.
+     */
+    public fun hasLightweightReasoningEffort(): kotlin.Boolean {
+      return _builder.hasLightweightReasoningEffort()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

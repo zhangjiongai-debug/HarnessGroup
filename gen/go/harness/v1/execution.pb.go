@@ -1868,8 +1868,12 @@ type SubmitTurnRequest struct {
 	InlineDispatch *TaskDispatchBundle `protobuf:"bytes,15,opt,name=inline_dispatch,json=inlineDispatch,proto3" json:"inline_dispatch,omitempty"`
 	// Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
 	CompactContext bool `protobuf:"varint,16,opt,name=compact_context,json=compactContext,proto3" json:"compact_context,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Optional reasoning effort override for the lightweight (context compaction) model.
+	// When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+	// When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+	LightweightReasoningEffort *ReasoningEffort `protobuf:"varint,17,opt,name=lightweight_reasoning_effort,json=lightweightReasoningEffort,proto3,enum=harness.v1.ReasoningEffort,oneof" json:"lightweight_reasoning_effort,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *SubmitTurnRequest) Reset() {
@@ -2012,6 +2016,13 @@ func (x *SubmitTurnRequest) GetCompactContext() bool {
 		return x.CompactContext
 	}
 	return false
+}
+
+func (x *SubmitTurnRequest) GetLightweightReasoningEffort() ReasoningEffort {
+	if x != nil && x.LightweightReasoningEffort != nil {
+		return *x.LightweightReasoningEffort
+	}
+	return ReasoningEffort_REASONING_EFFORT_UNSPECIFIED
 }
 
 type SubmitTurnResponse struct {
@@ -2659,7 +2670,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x12started_at_unix_ms\x18\a \x01(\x03R\x0fstartedAtUnixMs\x12-\n" +
 	"\x13finished_at_unix_ms\x18\b \x01(\x03R\x10finishedAtUnixMs\x12\x1d\n" +
 	"\n" +
-	"latest_seq\x18\t \x01(\x04R\tlatestSeq\"\xd0\x06\n" +
+	"latest_seq\x18\t \x01(\x04R\tlatestSeq\"\xd5\a\n" +
 	"\x11SubmitTurnRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
@@ -2681,7 +2692,9 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\vwebhook_url\x18\x0e \x01(\tR\n" +
 	"webhookUrl\x12G\n" +
 	"\x0finline_dispatch\x18\x0f \x01(\v2\x1e.harness.v1.TaskDispatchBundleR\x0einlineDispatch\x12'\n" +
-	"\x0fcompact_context\x18\x10 \x01(\bR\x0ecompactContext\"\x9a\x01\n" +
+	"\x0fcompact_context\x18\x10 \x01(\bR\x0ecompactContext\x12b\n" +
+	"\x1clightweight_reasoning_effort\x18\x11 \x01(\x0e2\x1b.harness.v1.ReasoningEffortH\x00R\x1alightweightReasoningEffort\x88\x01\x01B\x1f\n" +
+	"\x1d_lightweight_reasoning_effort\"\x9a\x01\n" +
 	"\x12SubmitTurnResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -2808,6 +2821,7 @@ var file_harness_v1_execution_proto_goTypes = []any{
 	(*UsageRecord)(nil),               // 41: harness.v1.UsageRecord
 	(*FileChangeDiff)(nil),            // 42: harness.v1.FileChangeDiff
 	(*TokenUsage)(nil),                // 43: harness.v1.TokenUsage
+	(ReasoningEffort)(0),              // 44: harness.v1.ReasoningEffort
 }
 var file_harness_v1_execution_proto_depIdxs = []int32{
 	4,  // 0: harness.v1.WorkspaceSource.git:type_name -> harness.v1.GitWorkspace
@@ -2854,27 +2868,28 @@ var file_harness_v1_execution_proto_depIdxs = []int32{
 	5,  // 41: harness.v1.SubmitTurnRequest.workspace_override:type_name -> harness.v1.WorkspaceSource
 	37, // 42: harness.v1.SubmitTurnRequest.policy_override:type_name -> harness.v1.ExecutionPolicy
 	6,  // 43: harness.v1.SubmitTurnRequest.inline_dispatch:type_name -> harness.v1.TaskDispatchBundle
-	0,  // 44: harness.v1.SubmitTurnResponse.status:type_name -> harness.v1.RunStatus
-	12, // 45: harness.v1.ResolveInterruptRequest.resolution:type_name -> harness.v1.InterruptResolution
-	18, // 46: harness.v1.GetRunResponse.run:type_name -> harness.v1.RunRecord
-	18, // 47: harness.v1.ListRunsResponse.runs:type_name -> harness.v1.RunRecord
-	19, // 48: harness.v1.ExecutionService.SubmitTurn:input_type -> harness.v1.SubmitTurnRequest
-	21, // 49: harness.v1.ExecutionService.SubscribeRunEvents:input_type -> harness.v1.SubscribeRunEventsRequest
-	22, // 50: harness.v1.ExecutionService.ResolveInterrupt:input_type -> harness.v1.ResolveInterruptRequest
-	24, // 51: harness.v1.ExecutionService.CancelRun:input_type -> harness.v1.CancelRunRequest
-	26, // 52: harness.v1.ExecutionService.GetRun:input_type -> harness.v1.GetRunRequest
-	28, // 53: harness.v1.ExecutionService.ListRuns:input_type -> harness.v1.ListRunsRequest
-	20, // 54: harness.v1.ExecutionService.SubmitTurn:output_type -> harness.v1.SubmitTurnResponse
-	17, // 55: harness.v1.ExecutionService.SubscribeRunEvents:output_type -> harness.v1.RunEvent
-	23, // 56: harness.v1.ExecutionService.ResolveInterrupt:output_type -> harness.v1.ResolveInterruptResponse
-	25, // 57: harness.v1.ExecutionService.CancelRun:output_type -> harness.v1.CancelRunResponse
-	27, // 58: harness.v1.ExecutionService.GetRun:output_type -> harness.v1.GetRunResponse
-	29, // 59: harness.v1.ExecutionService.ListRuns:output_type -> harness.v1.ListRunsResponse
-	54, // [54:60] is the sub-list for method output_type
-	48, // [48:54] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	44, // 44: harness.v1.SubmitTurnRequest.lightweight_reasoning_effort:type_name -> harness.v1.ReasoningEffort
+	0,  // 45: harness.v1.SubmitTurnResponse.status:type_name -> harness.v1.RunStatus
+	12, // 46: harness.v1.ResolveInterruptRequest.resolution:type_name -> harness.v1.InterruptResolution
+	18, // 47: harness.v1.GetRunResponse.run:type_name -> harness.v1.RunRecord
+	18, // 48: harness.v1.ListRunsResponse.runs:type_name -> harness.v1.RunRecord
+	19, // 49: harness.v1.ExecutionService.SubmitTurn:input_type -> harness.v1.SubmitTurnRequest
+	21, // 50: harness.v1.ExecutionService.SubscribeRunEvents:input_type -> harness.v1.SubscribeRunEventsRequest
+	22, // 51: harness.v1.ExecutionService.ResolveInterrupt:input_type -> harness.v1.ResolveInterruptRequest
+	24, // 52: harness.v1.ExecutionService.CancelRun:input_type -> harness.v1.CancelRunRequest
+	26, // 53: harness.v1.ExecutionService.GetRun:input_type -> harness.v1.GetRunRequest
+	28, // 54: harness.v1.ExecutionService.ListRuns:input_type -> harness.v1.ListRunsRequest
+	20, // 55: harness.v1.ExecutionService.SubmitTurn:output_type -> harness.v1.SubmitTurnResponse
+	17, // 56: harness.v1.ExecutionService.SubscribeRunEvents:output_type -> harness.v1.RunEvent
+	23, // 57: harness.v1.ExecutionService.ResolveInterrupt:output_type -> harness.v1.ResolveInterruptResponse
+	25, // 58: harness.v1.ExecutionService.CancelRun:output_type -> harness.v1.CancelRunResponse
+	27, // 59: harness.v1.ExecutionService.GetRun:output_type -> harness.v1.GetRunResponse
+	29, // 60: harness.v1.ExecutionService.ListRuns:output_type -> harness.v1.ListRunsResponse
+	55, // [55:61] is the sub-list for method output_type
+	49, // [49:55] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_execution_proto_init() }
@@ -2912,6 +2927,7 @@ func file_harness_v1_execution_proto_init() {
 		(*RunEvent_RunCompleted)(nil),
 		(*RunEvent_RunFailed)(nil),
 	}
+	file_harness_v1_execution_proto_msgTypes[16].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

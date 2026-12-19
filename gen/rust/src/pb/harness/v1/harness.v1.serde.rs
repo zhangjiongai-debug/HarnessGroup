@@ -16023,6 +16023,9 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.compact_context {
             len += 1;
         }
+        if self.lightweight_reasoning_effort.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.SubmitTurnRequest", len)?;
         if !self.project_id.is_empty() {
             struct_ser.serialize_field("projectId", &self.project_id)?;
@@ -16072,6 +16075,11 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.compact_context {
             struct_ser.serialize_field("compactContext", &self.compact_context)?;
         }
+        if let Some(v) = self.lightweight_reasoning_effort.as_ref() {
+            let v = ReasoningEffort::try_from(*v)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", *v)))?;
+            struct_ser.serialize_field("lightweightReasoningEffort", &v)?;
+        }
         struct_ser.end()
     }
 }
@@ -16113,6 +16121,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             "inlineDispatch",
             "compact_context",
             "compactContext",
+            "lightweight_reasoning_effort",
+            "lightweightReasoningEffort",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -16133,6 +16143,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             WebhookUrl,
             InlineDispatch,
             CompactContext,
+            LightweightReasoningEffort,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -16170,6 +16181,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             "webhookUrl" | "webhook_url" => Ok(GeneratedField::WebhookUrl),
                             "inlineDispatch" | "inline_dispatch" => Ok(GeneratedField::InlineDispatch),
                             "compactContext" | "compact_context" => Ok(GeneratedField::CompactContext),
+                            "lightweightReasoningEffort" | "lightweight_reasoning_effort" => Ok(GeneratedField::LightweightReasoningEffort),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -16205,6 +16217,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                 let mut webhook_url__ = None;
                 let mut inline_dispatch__ = None;
                 let mut compact_context__ = None;
+                let mut lightweight_reasoning_effort__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::ProjectId => {
@@ -16303,6 +16316,12 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             }
                             compact_context__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::LightweightReasoningEffort => {
+                            if lightweight_reasoning_effort__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("lightweightReasoningEffort"));
+                            }
+                            lightweight_reasoning_effort__ = map_.next_value::<::std::option::Option<ReasoningEffort>>()?.map(|x| x as i32);
+                        }
                     }
                 }
                 Ok(SubmitTurnRequest {
@@ -16322,6 +16341,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                     webhook_url: webhook_url__.unwrap_or_default(),
                     inline_dispatch: inline_dispatch__,
                     compact_context: compact_context__.unwrap_or_default(),
+                    lightweight_reasoning_effort: lightweight_reasoning_effort__,
                 })
             }
         }

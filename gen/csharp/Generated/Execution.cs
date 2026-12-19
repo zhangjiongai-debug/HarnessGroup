@@ -133,7 +133,7 @@ namespace Harness.V1 {
             "cm9yX21lc3NhZ2UYBiABKAlSDGVycm9yTWVzc2FnZRIrChJzdGFydGVkX2F0",
             "X3VuaXhfbXMYByABKANSD3N0YXJ0ZWRBdFVuaXhNcxItChNmaW5pc2hlZF9h",
             "dF91bml4X21zGAggASgDUhBmaW5pc2hlZEF0VW5peE1zEh0KCmxhdGVzdF9z",
-            "ZXEYCSABKARSCWxhdGVzdFNlcSLQBgoRU3VibWl0VHVyblJlcXVlc3QSHQoK",
+            "ZXEYCSABKARSCWxhdGVzdFNlcSLVBwoRU3VibWl0VHVyblJlcXVlc3QSHQoK",
             "cHJvamVjdF9pZBgBIAEoCVIJcHJvamVjdElkEh0KCnNlc3Npb25faWQYAiAB",
             "KAlSCXNlc3Npb25JZBI2Cgp1c2VyX2lucHV0GAMgASgLMhcuaGFybmVzcy52",
             "MS5DaGF0TWVzc2FnZVIJdXNlcklucHV0EjEKBnRhcmdldBgEIAEoCzIZLmhh",
@@ -152,52 +152,55 @@ namespace Harness.V1 {
             "aWRlEh8KC3dlYmhvb2tfdXJsGA4gASgJUgp3ZWJob29rVXJsEkcKD2lubGlu",
             "ZV9kaXNwYXRjaBgPIAEoCzIeLmhhcm5lc3MudjEuVGFza0Rpc3BhdGNoQnVu",
             "ZGxlUg5pbmxpbmVEaXNwYXRjaBInCg9jb21wYWN0X2NvbnRleHQYECABKAhS",
-            "DmNvbXBhY3RDb250ZXh0IpoBChJTdWJtaXRUdXJuUmVzcG9uc2USFQoGcnVu",
-            "X2lkGAEgASgJUgVydW5JZBIdCgpzZXNzaW9uX2lkGAIgASgJUglzZXNzaW9u",
-            "SWQSLQoGc3RhdHVzGAMgASgOMhUuaGFybmVzcy52MS5SdW5TdGF0dXNSBnN0",
-            "YXR1cxIfCgthcGlfdmVyc2lvbhgEIAEoCVIKYXBpVmVyc2lvbiJPChlTdWJz",
-            "Y3JpYmVSdW5FdmVudHNSZXF1ZXN0EhUKBnJ1bl9pZBgBIAEoCVIFcnVuSWQS",
-            "GwoJYWZ0ZXJfc2VxGAIgASgEUghhZnRlclNlcSJaChdSZXNvbHZlSW50ZXJy",
-            "dXB0UmVxdWVzdBI/CgpyZXNvbHV0aW9uGAEgASgLMh8uaGFybmVzcy52MS5J",
-            "bnRlcnJ1cHRSZXNvbHV0aW9uUgpyZXNvbHV0aW9uIioKGFJlc29sdmVJbnRl",
-            "cnJ1cHRSZXNwb25zZRIOCgJvaxgBIAEoCFICb2siQQoQQ2FuY2VsUnVuUmVx",
-            "dWVzdBIVCgZydW5faWQYASABKAlSBXJ1bklkEhYKBnJlYXNvbhgCIAEoCVIG",
-            "cmVhc29uIiMKEUNhbmNlbFJ1blJlc3BvbnNlEg4KAm9rGAEgASgIUgJvayIm",
-            "Cg1HZXRSdW5SZXF1ZXN0EhUKBnJ1bl9pZBgBIAEoCVIFcnVuSWQiOQoOR2V0",
-            "UnVuUmVzcG9uc2USJwoDcnVuGAEgASgLMhUuaGFybmVzcy52MS5SdW5SZWNv",
-            "cmRSA3J1biJGCg9MaXN0UnVuc1JlcXVlc3QSHQoKc2Vzc2lvbl9pZBgBIAEo",
-            "CVIJc2Vzc2lvbklkEhQKBWxpbWl0GAIgASgFUgVsaW1pdCI9ChBMaXN0UnVu",
-            "c1Jlc3BvbnNlEikKBHJ1bnMYASADKAsyFS5oYXJuZXNzLnYxLlJ1blJlY29y",
-            "ZFIEcnVucyraAgoJUnVuU3RhdHVzEhoKFlJVTl9TVEFUVVNfVU5TUEVDSUZJ",
-            "RUQQABIVChFSVU5fU1RBVFVTX1FVRVVFRBABEh0KGVJVTl9TVEFUVVNfQlVJ",
-            "TERJTkdfSU1BR0UQAhIbChdSVU5fU1RBVFVTX1NUQVJUSU5HX1BPRBADEhwK",
-            "GFJVTl9TVEFUVVNfTUFURVJJQUxJWklORxAEEhYKElJVTl9TVEFUVVNfUlVO",
-            "TklORxAFEh8KG1JVTl9TVEFUVVNfV0FJVElOR19BUFBST1ZBTBAGEhkKFVJV",
-            "Tl9TVEFUVVNfRklOQUxJWklORxAHEhgKFFJVTl9TVEFUVVNfQ09NUExFVEVE",
-            "EAgSFQoRUlVOX1NUQVRVU19GQUlMRUQQCRIYChRSVU5fU1RBVFVTX0NBTkNF",
-            "TExFRBAKEiEKHVJVTl9TVEFUVVNfRkFJTEVEX1dPUktFUl9MT1NUEAsqlgEK",
-            "DUludGVycnVwdEtpbmQSHgoaSU5URVJSVVBUX0tJTkRfVU5TUEVDSUZJRUQQ",
-            "ABIgChxJTlRFUlJVUFRfS0lORF9UT09MX0FQUFJPVkFMEAESHgoaSU5URVJS",
-            "VVBUX0tJTkRfUExBTl9SRVZJRVcQAhIjCh9JTlRFUlJVUFRfS0lORF9CUk9X",
-            "U0VSX1RBS0VPVkVSEAMqwQEKEUludGVycnVwdERlY2lzaW9uEiIKHklOVEVS",
-            "UlVQVF9ERUNJU0lPTl9VTlNQRUNJRklFRBAAEiEKHUlOVEVSUlVQVF9ERUNJ",
-            "U0lPTl9BTExPV19PTkNFEAESIwofSU5URVJSVVBUX0RFQ0lTSU9OX0FMTE9X",
-            "X0FMV0FZUxACEiMKH0lOVEVSUlVQVF9ERUNJU0lPTl9BTExPV19QUkVGSVgQ",
-            "AxIbChdJTlRFUlJVUFRfREVDSVNJT05fREVOWRAEMuUDChBFeGVjdXRpb25T",
-            "ZXJ2aWNlEksKClN1Ym1pdFR1cm4SHS5oYXJuZXNzLnYxLlN1Ym1pdFR1cm5S",
-            "ZXF1ZXN0Gh4uaGFybmVzcy52MS5TdWJtaXRUdXJuUmVzcG9uc2USUwoSU3Vi",
-            "c2NyaWJlUnVuRXZlbnRzEiUuaGFybmVzcy52MS5TdWJzY3JpYmVSdW5FdmVu",
-            "dHNSZXF1ZXN0GhQuaGFybmVzcy52MS5SdW5FdmVudDABEl0KEFJlc29sdmVJ",
-            "bnRlcnJ1cHQSIy5oYXJuZXNzLnYxLlJlc29sdmVJbnRlcnJ1cHRSZXF1ZXN0",
-            "GiQuaGFybmVzcy52MS5SZXNvbHZlSW50ZXJydXB0UmVzcG9uc2USSAoJQ2Fu",
-            "Y2VsUnVuEhwuaGFybmVzcy52MS5DYW5jZWxSdW5SZXF1ZXN0Gh0uaGFybmVz",
-            "cy52MS5DYW5jZWxSdW5SZXNwb25zZRI/CgZHZXRSdW4SGS5oYXJuZXNzLnYx",
-            "LkdldFJ1blJlcXVlc3QaGi5oYXJuZXNzLnYxLkdldFJ1blJlc3BvbnNlEkUK",
-            "CExpc3RSdW5zEhsuaGFybmVzcy52MS5MaXN0UnVuc1JlcXVlc3QaHC5oYXJu",
-            "ZXNzLnYxLkxpc3RSdW5zUmVzcG9uc2VCcgoTY29tLmhhcm5lc3Nncm91cC52",
-            "MVABWkZnaXRodWIuY29tL3poYW5namlvbmdhaS1kZWJ1Zy9IYXJuZXNzR3Jv",
-            "dXAvZ2VuL2dvL2hhcm5lc3MvdjE7aGFybmVzc3YxqgIKSGFybmVzcy5WMboC",
-            "A0hWMWIGcHJvdG8z"));
+            "DmNvbXBhY3RDb250ZXh0EmIKHGxpZ2h0d2VpZ2h0X3JlYXNvbmluZ19lZmZv",
+            "cnQYESABKA4yGy5oYXJuZXNzLnYxLlJlYXNvbmluZ0VmZm9ydEgAUhpsaWdo",
+            "dHdlaWdodFJlYXNvbmluZ0VmZm9ydIgBAUIfCh1fbGlnaHR3ZWlnaHRfcmVh",
+            "c29uaW5nX2VmZm9ydCKaAQoSU3VibWl0VHVyblJlc3BvbnNlEhUKBnJ1bl9p",
+            "ZBgBIAEoCVIFcnVuSWQSHQoKc2Vzc2lvbl9pZBgCIAEoCVIJc2Vzc2lvbklk",
+            "Ei0KBnN0YXR1cxgDIAEoDjIVLmhhcm5lc3MudjEuUnVuU3RhdHVzUgZzdGF0",
+            "dXMSHwoLYXBpX3ZlcnNpb24YBCABKAlSCmFwaVZlcnNpb24iTwoZU3Vic2Ny",
+            "aWJlUnVuRXZlbnRzUmVxdWVzdBIVCgZydW5faWQYASABKAlSBXJ1bklkEhsK",
+            "CWFmdGVyX3NlcRgCIAEoBFIIYWZ0ZXJTZXEiWgoXUmVzb2x2ZUludGVycnVw",
+            "dFJlcXVlc3QSPwoKcmVzb2x1dGlvbhgBIAEoCzIfLmhhcm5lc3MudjEuSW50",
+            "ZXJydXB0UmVzb2x1dGlvblIKcmVzb2x1dGlvbiIqChhSZXNvbHZlSW50ZXJy",
+            "dXB0UmVzcG9uc2USDgoCb2sYASABKAhSAm9rIkEKEENhbmNlbFJ1blJlcXVl",
+            "c3QSFQoGcnVuX2lkGAEgASgJUgVydW5JZBIWCgZyZWFzb24YAiABKAlSBnJl",
+            "YXNvbiIjChFDYW5jZWxSdW5SZXNwb25zZRIOCgJvaxgBIAEoCFICb2siJgoN",
+            "R2V0UnVuUmVxdWVzdBIVCgZydW5faWQYASABKAlSBXJ1bklkIjkKDkdldFJ1",
+            "blJlc3BvbnNlEicKA3J1bhgBIAEoCzIVLmhhcm5lc3MudjEuUnVuUmVjb3Jk",
+            "UgNydW4iRgoPTGlzdFJ1bnNSZXF1ZXN0Eh0KCnNlc3Npb25faWQYASABKAlS",
+            "CXNlc3Npb25JZBIUCgVsaW1pdBgCIAEoBVIFbGltaXQiPQoQTGlzdFJ1bnNS",
+            "ZXNwb25zZRIpCgRydW5zGAEgAygLMhUuaGFybmVzcy52MS5SdW5SZWNvcmRS",
+            "BHJ1bnMq2gIKCVJ1blN0YXR1cxIaChZSVU5fU1RBVFVTX1VOU1BFQ0lGSUVE",
+            "EAASFQoRUlVOX1NUQVRVU19RVUVVRUQQARIdChlSVU5fU1RBVFVTX0JVSUxE",
+            "SU5HX0lNQUdFEAISGwoXUlVOX1NUQVRVU19TVEFSVElOR19QT0QQAxIcChhS",
+            "VU5fU1RBVFVTX01BVEVSSUFMSVpJTkcQBBIWChJSVU5fU1RBVFVTX1JVTk5J",
+            "TkcQBRIfChtSVU5fU1RBVFVTX1dBSVRJTkdfQVBQUk9WQUwQBhIZChVSVU5f",
+            "U1RBVFVTX0ZJTkFMSVpJTkcQBxIYChRSVU5fU1RBVFVTX0NPTVBMRVRFRBAI",
+            "EhUKEVJVTl9TVEFUVVNfRkFJTEVEEAkSGAoUUlVOX1NUQVRVU19DQU5DRUxM",
+            "RUQQChIhCh1SVU5fU1RBVFVTX0ZBSUxFRF9XT1JLRVJfTE9TVBALKpYBCg1J",
+            "bnRlcnJ1cHRLaW5kEh4KGklOVEVSUlVQVF9LSU5EX1VOU1BFQ0lGSUVEEAAS",
+            "IAocSU5URVJSVVBUX0tJTkRfVE9PTF9BUFBST1ZBTBABEh4KGklOVEVSUlVQ",
+            "VF9LSU5EX1BMQU5fUkVWSUVXEAISIwofSU5URVJSVVBUX0tJTkRfQlJPV1NF",
+            "Ul9UQUtFT1ZFUhADKsEBChFJbnRlcnJ1cHREZWNpc2lvbhIiCh5JTlRFUlJV",
+            "UFRfREVDSVNJT05fVU5TUEVDSUZJRUQQABIhCh1JTlRFUlJVUFRfREVDSVNJ",
+            "T05fQUxMT1dfT05DRRABEiMKH0lOVEVSUlVQVF9ERUNJU0lPTl9BTExPV19B",
+            "TFdBWVMQAhIjCh9JTlRFUlJVUFRfREVDSVNJT05fQUxMT1dfUFJFRklYEAMS",
+            "GwoXSU5URVJSVVBUX0RFQ0lTSU9OX0RFTlkQBDLlAwoQRXhlY3V0aW9uU2Vy",
+            "dmljZRJLCgpTdWJtaXRUdXJuEh0uaGFybmVzcy52MS5TdWJtaXRUdXJuUmVx",
+            "dWVzdBoeLmhhcm5lc3MudjEuU3VibWl0VHVyblJlc3BvbnNlElMKElN1YnNj",
+            "cmliZVJ1bkV2ZW50cxIlLmhhcm5lc3MudjEuU3Vic2NyaWJlUnVuRXZlbnRz",
+            "UmVxdWVzdBoULmhhcm5lc3MudjEuUnVuRXZlbnQwARJdChBSZXNvbHZlSW50",
+            "ZXJydXB0EiMuaGFybmVzcy52MS5SZXNvbHZlSW50ZXJydXB0UmVxdWVzdBok",
+            "Lmhhcm5lc3MudjEuUmVzb2x2ZUludGVycnVwdFJlc3BvbnNlEkgKCUNhbmNl",
+            "bFJ1bhIcLmhhcm5lc3MudjEuQ2FuY2VsUnVuUmVxdWVzdBodLmhhcm5lc3Mu",
+            "djEuQ2FuY2VsUnVuUmVzcG9uc2USPwoGR2V0UnVuEhkuaGFybmVzcy52MS5H",
+            "ZXRSdW5SZXF1ZXN0GhouaGFybmVzcy52MS5HZXRSdW5SZXNwb25zZRJFCghM",
+            "aXN0UnVucxIbLmhhcm5lc3MudjEuTGlzdFJ1bnNSZXF1ZXN0GhwuaGFybmVz",
+            "cy52MS5MaXN0UnVuc1Jlc3BvbnNlQnIKE2NvbS5oYXJuZXNzZ3JvdXAudjFQ",
+            "AVpGZ2l0aHViLmNvbS96aGFuZ2ppb25nYWktZGVidWcvSGFybmVzc0dyb3Vw",
+            "L2dlbi9nby9oYXJuZXNzL3YxO2hhcm5lc3N2MaoCCkhhcm5lc3MuVjG6AgNI",
+            "VjFiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Harness.V1.TypesReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.RunStatus), typeof(global::Harness.V1.InterruptKind), typeof(global::Harness.V1.InterruptDecision), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -217,7 +220,7 @@ namespace Harness.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.RunFailed), global::Harness.V1.RunFailed.Parser, new[]{ "Code", "Message", "Retryable" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.RunEvent), global::Harness.V1.RunEvent.Parser, new[]{ "RunId", "SessionId", "Seq", "TimestampUnixMs", "StatusChanged", "StreamDelta", "MessageAppended", "TodosUpdated", "InterruptRaised", "InterruptResolved", "FileChanged", "ArtifactUploaded", "UsageRecorded", "ImageBuildLog", "RunCompleted", "RunFailed" }, new[]{ "Payload" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.RunRecord), global::Harness.V1.RunRecord.Parser, new[]{ "RunId", "SessionId", "ProjectId", "WorkerId", "Status", "ErrorMessage", "StartedAtUnixMs", "FinishedAtUnixMs", "LatestSeq" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.SubmitTurnRequest), global::Harness.V1.SubmitTurnRequest.Parser, new[]{ "ProjectId", "SessionId", "UserInput", "Target", "WorkspaceOverride", "MainModelProfileId", "EvaluatorModelProfileId", "LightweightModelProfileId", "SkillIdsOverride", "UseSkillIdsOverride", "McpIdsOverride", "UseMcpIdsOverride", "PolicyOverride", "WebhookUrl", "InlineDispatch", "CompactContext" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.SubmitTurnRequest), global::Harness.V1.SubmitTurnRequest.Parser, new[]{ "ProjectId", "SessionId", "UserInput", "Target", "WorkspaceOverride", "MainModelProfileId", "EvaluatorModelProfileId", "LightweightModelProfileId", "SkillIdsOverride", "UseSkillIdsOverride", "McpIdsOverride", "UseMcpIdsOverride", "PolicyOverride", "WebhookUrl", "InlineDispatch", "CompactContext", "LightweightReasoningEffort" }, new[]{ "LightweightReasoningEffort" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.SubmitTurnResponse), global::Harness.V1.SubmitTurnResponse.Parser, new[]{ "RunId", "SessionId", "Status", "ApiVersion" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.SubscribeRunEventsRequest), global::Harness.V1.SubscribeRunEventsRequest.Parser, new[]{ "RunId", "AfterSeq" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ResolveInterruptRequest), global::Harness.V1.ResolveInterruptRequest.Parser, new[]{ "Resolution" }, null, null, null, null),
@@ -7136,6 +7139,7 @@ namespace Harness.V1 {
   {
     private static readonly pb::MessageParser<SubmitTurnRequest> _parser = new pb::MessageParser<SubmitTurnRequest>(() => new SubmitTurnRequest());
     private pb::UnknownFieldSet _unknownFields;
+    private int _hasBits0;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pb::MessageParser<SubmitTurnRequest> Parser { get { return _parser; } }
@@ -7163,6 +7167,7 @@ namespace Harness.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public SubmitTurnRequest(SubmitTurnRequest other) : this() {
+      _hasBits0 = other._hasBits0;
       projectId_ = other.projectId_;
       sessionId_ = other.sessionId_;
       userInput_ = other.userInput_ != null ? other.userInput_.Clone() : null;
@@ -7179,6 +7184,7 @@ namespace Harness.V1 {
       webhookUrl_ = other.webhookUrl_;
       inlineDispatch_ = other.inlineDispatch_ != null ? other.inlineDispatch_.Clone() : null;
       compactContext_ = other.compactContext_;
+      lightweightReasoningEffort_ = other.lightweightReasoningEffort_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -7388,6 +7394,40 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "lightweight_reasoning_effort" field.</summary>
+    public const int LightweightReasoningEffortFieldNumber = 17;
+    private readonly static global::Harness.V1.ReasoningEffort LightweightReasoningEffortDefaultValue = global::Harness.V1.ReasoningEffort.Unspecified;
+
+    private global::Harness.V1.ReasoningEffort lightweightReasoningEffort_;
+    /**
+     * <summary>
+     *  Optional reasoning effort override for the lightweight (context compaction) model.
+     *  When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+     *  When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.ReasoningEffort LightweightReasoningEffort {
+      get { if ((_hasBits0 & 1) != 0) { return lightweightReasoningEffort_; } else { return LightweightReasoningEffortDefaultValue; } }
+      set {
+        _hasBits0 |= 1;
+        lightweightReasoningEffort_ = value;
+      }
+    }
+    /// <summary>Gets whether the "lightweight_reasoning_effort" field is set</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool HasLightweightReasoningEffort {
+      get { return (_hasBits0 & 1) != 0; }
+    }
+    /// <summary>Clears the value of the "lightweight_reasoning_effort" field</summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void ClearLightweightReasoningEffort() {
+      _hasBits0 &= ~1;
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -7419,6 +7459,7 @@ namespace Harness.V1 {
       if (WebhookUrl != other.WebhookUrl) return false;
       if (!object.Equals(InlineDispatch, other.InlineDispatch)) return false;
       if (CompactContext != other.CompactContext) return false;
+      if (LightweightReasoningEffort != other.LightweightReasoningEffort) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -7442,6 +7483,7 @@ namespace Harness.V1 {
       if (WebhookUrl.Length != 0) hash ^= WebhookUrl.GetHashCode();
       if (inlineDispatch_ != null) hash ^= InlineDispatch.GetHashCode();
       if (CompactContext != false) hash ^= CompactContext.GetHashCode();
+      if (HasLightweightReasoningEffort) hash ^= LightweightReasoningEffort.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -7518,6 +7560,10 @@ namespace Harness.V1 {
         output.WriteRawTag(128, 1);
         output.WriteBool(CompactContext);
       }
+      if (HasLightweightReasoningEffort) {
+        output.WriteRawTag(136, 1);
+        output.WriteEnum((int) LightweightReasoningEffort);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -7586,6 +7632,10 @@ namespace Harness.V1 {
         output.WriteRawTag(128, 1);
         output.WriteBool(CompactContext);
       }
+      if (HasLightweightReasoningEffort) {
+        output.WriteRawTag(136, 1);
+        output.WriteEnum((int) LightweightReasoningEffort);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -7639,6 +7689,9 @@ namespace Harness.V1 {
       }
       if (CompactContext != false) {
         size += 2 + 1;
+      }
+      if (HasLightweightReasoningEffort) {
+        size += 2 + pb::CodedOutputStream.ComputeEnumSize((int) LightweightReasoningEffort);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -7710,6 +7763,9 @@ namespace Harness.V1 {
       }
       if (other.CompactContext != false) {
         CompactContext = other.CompactContext;
+      }
+      if (other.HasLightweightReasoningEffort) {
+        LightweightReasoningEffort = other.LightweightReasoningEffort;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -7809,6 +7865,10 @@ namespace Harness.V1 {
             CompactContext = input.ReadBool();
             break;
           }
+          case 136: {
+            LightweightReasoningEffort = (global::Harness.V1.ReasoningEffort) input.ReadEnum();
+            break;
+          }
         }
       }
     #endif
@@ -7905,6 +7965,10 @@ namespace Harness.V1 {
           }
           case 128: {
             CompactContext = input.ReadBool();
+            break;
+          }
+          case 136: {
+            LightweightReasoningEffort = (global::Harness.V1.ReasoningEffort) input.ReadEnum();
             break;
           }
         }

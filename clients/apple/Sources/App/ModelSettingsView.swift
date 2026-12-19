@@ -25,22 +25,27 @@ struct ModelSettingsView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar.frame(width: 220)
-            Divider()
-            VStack(spacing: 0) {
-                HStack {
-                    Text(profile.id.isEmpty ? "新建模型" : "模型配置").font(.headline)
-                    Spacer()
-                    Label(store.currentEndpoint.baseURL, systemImage: "server.rack")
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }.padding(.horizontal, 20).padding(.vertical, 12)
-                editor
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                sidebar.frame(width: 220)
                 Divider()
-                controls
+                VStack(spacing: 0) {
+                    HStack {
+                        Text(profile.id.isEmpty ? "新建模型" : "模型配置").font(.headline)
+                        Spacer()
+                        Label(store.currentEndpoint.baseURL, systemImage: "server.rack")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }.padding(.horizontal, 20).padding(.vertical, 12)
+                    editor
+                    Divider()
+                    controls
+                }
             }
+            .disabled(saving || store.isConnecting || store.updatingReasoning)
+            Divider()
+            compactionSettingsBar
+                .disabled(store.isConnecting)
         }
-        .disabled(saving || store.isConnecting || store.updatingReasoning)
         .onChange(of: current?.reasoningEffort) { _, _ in
             guard let current, original?.id == current.id else { return }
             if profile.reasoningEffort == original?.reasoningEffort {
@@ -109,8 +114,16 @@ struct ModelSettingsView: View {
                                     Text(item.model).font(.caption).foregroundStyle(.secondary)
                                 }.lineLimit(1)
                                 Spacer()
-                                if item.id == store.selectedModelProfileID {
-                                    Image(systemName: "checkmark").foregroundStyle(.tint).help("当前使用")
+                                HStack(spacing: 6) {
+                                    if item.id == store.compactionSettings.modelProfileId {
+                                        Image(systemName: "rectangle.compress.vertical")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .help("用于压缩上下文")
+                                    }
+                                    if item.id == store.selectedModelProfileID {
+                                        Image(systemName: "checkmark").foregroundStyle(.tint).help("当前用于处理任务")
+                                    }
                                 }
                             }.padding(.vertical, 9)
                         }
@@ -148,8 +161,8 @@ struct ModelSettingsView: View {
                 .buttonStyle(.borderless).disabled(current == nil).help("删除模型")
                 Spacer()
                 if current != nil && store.selectedModelProfileID != profile.id {
-                    Button("使用此模型") { store.selectedModelProfileID = profile.id }
-                        .disabled(changed).controlSize(.small)
+                    Button("设为任务模型") { store.selectedModelProfileID = profile.id }
+                        .disabled(changed).controlSize(.small).help("将此模型用于处理任务")
                 }
             }.padding(10)
         }
@@ -322,6 +335,70 @@ struct ModelSettingsView: View {
                 }
             }
         }
+    }
+
+    private var compactionSettingsBar: some View {
+        let taskProfile = store.modelProfiles.first { $0.id == store.selectedModelProfileID }
+        let effective = store.effectiveCompactionProfile
+        let supportsReasoning = effective?.kind.usesResponsesAPI == true
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 14) {
+                Label("上下文压缩", systemImage: "rectangle.compress.vertical")
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize()
+                Picker(
+                    "压缩模型",
+                    selection: Binding(
+                        get: { store.compactionSettings.modelProfileId },
+                        set: { store.setCompactionModelProfileID($0) }
+                    )
+                ) {
+                    Text(taskProfile.map { "跟随任务模型（\(compactionOptionTitle($0))）" } ?? "跟随任务模型").tag("")
+                    if !store.modelProfiles.isEmpty {
+                        Divider()
+                        ForEach(store.modelProfiles) { item in
+                            Text(compactionOptionTitle(item)).tag(item.id)
+                        }
+                    }
+                }
+                .disabled(store.modelProfiles.isEmpty)
+                .frame(maxWidth: 340)
+                if supportsReasoning {
+                    Picker(
+                        "思考级别",
+                        selection: Binding(
+                            get: { store.compactionSettings.reasoningLevel },
+                            set: { store.setCompactionReasoningLevel($0) }
+                        )
+                    ) {
+                        Text("跟随所选模型").tag(Optional<ReasoningLevel>.none)
+                        Divider()
+                        ForEach(ReasoningLevel.allCases) { level in
+                            Text(level.title).tag(Optional(level))
+                        }
+                    }
+                    .fixedSize()
+                    .help(store.compactionSettings.reasoningLevel?.menuDetail ?? "使用所选压缩模型自身配置的思考级别")
+                }
+                Spacer(minLength: 0)
+            }
+            Text(
+                supportsReasoning
+                    ? "与处理任务的模型和思考级别分开，仅用于「压缩上下文」，修改后立即生效。"
+                    : "与处理任务的模型分开，仅用于「压缩上下文」，修改后立即生效。当前所选压缩模型不支持思考级别。"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private func compactionOptionTitle(_ item: ModelProfileDTO) -> String {
+        let model = item.model.trimmed
+        if model.isEmpty || model == item.name { return item.name }
+        return "\(item.name)（\(model)）"
     }
 
     private var controls: some View {

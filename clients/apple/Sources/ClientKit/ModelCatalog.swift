@@ -11,7 +11,7 @@ struct CatalogModel: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
-enum ReasoningLevel: String, CaseIterable, Identifiable {
+enum ReasoningLevel: String, CaseIterable, Identifiable, Codable, Sendable {
     case automatic = "REASONING_EFFORT_UNSPECIFIED"
     case minimal = "REASONING_EFFORT_MINIMAL"
     case low = "REASONING_EFFORT_LOW"
@@ -55,6 +55,55 @@ extension ModelProfileDTO {
     var reasoningLevel: ReasoningLevel {
         get { reasoningEffort.flatMap(ReasoningLevel.init(rawValue:)) ?? .automatic }
         set { reasoningEffort = newValue.value }
+    }
+}
+
+/// Per-control-plane selection for context compaction, independent from the task model.
+struct CompactionModelSettings: Codable, Equatable, Sendable {
+    var modelProfileId: String = ""
+    /// nil = follow the selected compaction model's own reasoning level.
+    /// Non-nil (including .automatic) = explicit override sent as lightweightReasoningEffort.
+    var reasoningLevel: ReasoningLevel? = nil
+
+    static func cacheKey(endpointID: String) -> String {
+        "compaction." + Data(SHA256.hash(data: Data(endpointID.utf8))).base64EncodedString()
+    }
+
+    static func load(endpointID: String, defaults: UserDefaults = .standard) -> CompactionModelSettings {
+        guard !endpointID.isEmpty,
+            let data = defaults.data(forKey: cacheKey(endpointID: endpointID)),
+            let decoded = try? JSONDecoder().decode(CompactionModelSettings.self, from: data)
+        else { return CompactionModelSettings() }
+        return decoded
+    }
+
+    func save(endpointID: String, defaults: UserDefaults = .standard) {
+        guard !endpointID.isEmpty, let data = try? JSONEncoder().encode(self) else { return }
+        defaults.set(data, forKey: Self.cacheKey(endpointID: endpointID))
+    }
+
+    func effectiveProfile(in profiles: [ModelProfileDTO], fallbackMainID: String) -> ModelProfileDTO? {
+        if !modelProfileId.isEmpty, let match = profiles.first(where: { $0.id == modelProfileId }) {
+            return match
+        }
+        return profiles.first(where: { $0.id == fallbackMainID })
+            ?? profiles.first(where: \.isDefault)
+            ?? profiles.first
+    }
+
+    func requestRouting(
+        profiles: [ModelProfileDTO],
+        fallbackMainID: String
+    ) -> (profileId: String?, reasoningEffort: String?) {
+        let matched = !modelProfileId.isEmpty ? profiles.first(where: { $0.id == modelProfileId }) : nil
+        let effective = matched ?? effectiveProfile(in: profiles, fallbackMainID: fallbackMainID)
+        let effort: String?
+        if let reasoningLevel, effective?.kind.usesResponsesAPI == true {
+            effort = reasoningLevel.rawValue
+        } else {
+            effort = nil
+        }
+        return (matched?.id, effort)
     }
 }
 

@@ -230,6 +230,10 @@ message SubmitTurnRequest {
   TaskDispatchBundle inline_dispatch = 15;
   // Manual "压缩上下文": summarize the session history into a compact context instead of running a turn.
   bool compact_context = 16;
+  // Optional reasoning effort override for the lightweight (context compaction) model.
+  // When unset, the selected lightweight/main model profile's own reasoning_effort is used.
+  // When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
+  optional ReasoningEffort lightweight_reasoning_effort = 17;
 }
 
 message SubmitTurnResponse {
