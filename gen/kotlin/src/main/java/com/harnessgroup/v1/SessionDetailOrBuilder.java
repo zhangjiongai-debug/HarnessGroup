@@ -210,4 +210,22 @@ public interface SessionDetailOrBuilder extends
    * <code>.harness.v1.SandboxStatus sandbox_status = 10 [json_name = "sandboxStatus"];</code>
    */
   com.harnessgroup.v1.SandboxStatusOrBuilder getSandboxStatusOrBuilder();
+
+  /**
+   * <code>int32 checkpoint_count = 11 [json_name = "checkpointCount"];</code>
+   * @return The checkpointCount.
+   */
+  int getCheckpointCount();
+
+  /**
+   * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+   * @return The lastPushError.
+   */
+  java.lang.String getLastPushError();
+  /**
+   * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+   * @return The bytes for lastPushError.
+   */
+  com.google.protobuf.ByteString
+      getLastPushErrorBytes();
 }

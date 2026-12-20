@@ -265,4 +265,72 @@ public interface TaskCommitBundleOrBuilder extends
    * @return The commitVersion.
    */
   long getCommitVersion();
+
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.CheckpointRecord> 
+      getCheckpointsList();
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  com.harnessgroup.v1.CheckpointRecord getCheckpoints(int index);
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  int getCheckpointsCount();
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.CheckpointRecordOrBuilder> 
+      getCheckpointsOrBuilderList();
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  com.harnessgroup.v1.CheckpointRecordOrBuilder getCheckpointsOrBuilder(
+      int index);
+
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.CheckpointBlob> 
+      getCheckpointBlobsList();
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  com.harnessgroup.v1.CheckpointBlob getCheckpointBlobs(int index);
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  int getCheckpointBlobsCount();
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.CheckpointBlobOrBuilder> 
+      getCheckpointBlobsOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  com.harnessgroup.v1.CheckpointBlobOrBuilder getCheckpointBlobsOrBuilder(
+      int index);
 }

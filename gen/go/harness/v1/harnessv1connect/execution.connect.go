@@ -59,6 +59,24 @@ const (
 	// ExecutionServiceRetryMcpServerProcedure is the fully-qualified name of the ExecutionService's
 	// RetryMcpServer RPC.
 	ExecutionServiceRetryMcpServerProcedure = "/harness.v1.ExecutionService/RetryMcpServer"
+	// ExecutionServiceListCheckpointsProcedure is the fully-qualified name of the ExecutionService's
+	// ListCheckpoints RPC.
+	ExecutionServiceListCheckpointsProcedure = "/harness.v1.ExecutionService/ListCheckpoints"
+	// ExecutionServiceCreateManualCheckpointProcedure is the fully-qualified name of the
+	// ExecutionService's CreateManualCheckpoint RPC.
+	ExecutionServiceCreateManualCheckpointProcedure = "/harness.v1.ExecutionService/CreateManualCheckpoint"
+	// ExecutionServiceGetCheckpointDiffProcedure is the fully-qualified name of the ExecutionService's
+	// GetCheckpointDiff RPC.
+	ExecutionServiceGetCheckpointDiffProcedure = "/harness.v1.ExecutionService/GetCheckpointDiff"
+	// ExecutionServiceRestoreCheckpointProcedure is the fully-qualified name of the ExecutionService's
+	// RestoreCheckpoint RPC.
+	ExecutionServiceRestoreCheckpointProcedure = "/harness.v1.ExecutionService/RestoreCheckpoint"
+	// ExecutionServiceRevertSessionFilesProcedure is the fully-qualified name of the ExecutionService's
+	// RevertSessionFiles RPC.
+	ExecutionServiceRevertSessionFilesProcedure = "/harness.v1.ExecutionService/RevertSessionFiles"
+	// ExecutionServiceRunGitActionProcedure is the fully-qualified name of the ExecutionService's
+	// RunGitAction RPC.
+	ExecutionServiceRunGitActionProcedure = "/harness.v1.ExecutionService/RunGitAction"
 )
 
 // ExecutionServiceClient is a client for the harness.v1.ExecutionService service.
@@ -72,6 +90,12 @@ type ExecutionServiceClient interface {
 	ListPendingInterrupts(context.Context, *connect.Request[v1.ListPendingInterruptsRequest]) (*connect.Response[v1.ListPendingInterruptsResponse], error)
 	RevokeSessionGrant(context.Context, *connect.Request[v1.RevokeSessionGrantRequest]) (*connect.Response[v1.RevokeSessionGrantResponse], error)
 	RetryMcpServer(context.Context, *connect.Request[v1.RetryMcpServerRequest]) (*connect.Response[v1.RetryMcpServerResponse], error)
+	ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error)
+	CreateManualCheckpoint(context.Context, *connect.Request[v1.CreateManualCheckpointRequest]) (*connect.Response[v1.CreateManualCheckpointResponse], error)
+	GetCheckpointDiff(context.Context, *connect.Request[v1.GetCheckpointDiffRequest]) (*connect.Response[v1.GetCheckpointDiffResponse], error)
+	RestoreCheckpoint(context.Context, *connect.Request[v1.RestoreCheckpointRequest]) (*connect.Response[v1.RestoreCheckpointResponse], error)
+	RevertSessionFiles(context.Context, *connect.Request[v1.RevertSessionFilesRequest]) (*connect.Response[v1.RevertSessionFilesResponse], error)
+	RunGitAction(context.Context, *connect.Request[v1.RunGitActionRequest]) (*connect.Response[v1.RunGitActionResponse], error)
 }
 
 // NewExecutionServiceClient constructs a client for the harness.v1.ExecutionService service. By
@@ -139,20 +163,62 @@ func NewExecutionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(executionServiceMethods.ByName("RetryMcpServer")),
 			connect.WithClientOptions(opts...),
 		),
+		listCheckpoints: connect.NewClient[v1.ListCheckpointsRequest, v1.ListCheckpointsResponse](
+			httpClient,
+			baseURL+ExecutionServiceListCheckpointsProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("ListCheckpoints")),
+			connect.WithClientOptions(opts...),
+		),
+		createManualCheckpoint: connect.NewClient[v1.CreateManualCheckpointRequest, v1.CreateManualCheckpointResponse](
+			httpClient,
+			baseURL+ExecutionServiceCreateManualCheckpointProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("CreateManualCheckpoint")),
+			connect.WithClientOptions(opts...),
+		),
+		getCheckpointDiff: connect.NewClient[v1.GetCheckpointDiffRequest, v1.GetCheckpointDiffResponse](
+			httpClient,
+			baseURL+ExecutionServiceGetCheckpointDiffProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("GetCheckpointDiff")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreCheckpoint: connect.NewClient[v1.RestoreCheckpointRequest, v1.RestoreCheckpointResponse](
+			httpClient,
+			baseURL+ExecutionServiceRestoreCheckpointProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("RestoreCheckpoint")),
+			connect.WithClientOptions(opts...),
+		),
+		revertSessionFiles: connect.NewClient[v1.RevertSessionFilesRequest, v1.RevertSessionFilesResponse](
+			httpClient,
+			baseURL+ExecutionServiceRevertSessionFilesProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("RevertSessionFiles")),
+			connect.WithClientOptions(opts...),
+		),
+		runGitAction: connect.NewClient[v1.RunGitActionRequest, v1.RunGitActionResponse](
+			httpClient,
+			baseURL+ExecutionServiceRunGitActionProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("RunGitAction")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // executionServiceClient implements ExecutionServiceClient.
 type executionServiceClient struct {
-	submitTurn            *connect.Client[v1.SubmitTurnRequest, v1.SubmitTurnResponse]
-	subscribeRunEvents    *connect.Client[v1.SubscribeRunEventsRequest, v1.RunEvent]
-	resolveInterrupt      *connect.Client[v1.ResolveInterruptRequest, v1.ResolveInterruptResponse]
-	cancelRun             *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
-	getRun                *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
-	listRuns              *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
-	listPendingInterrupts *connect.Client[v1.ListPendingInterruptsRequest, v1.ListPendingInterruptsResponse]
-	revokeSessionGrant    *connect.Client[v1.RevokeSessionGrantRequest, v1.RevokeSessionGrantResponse]
-	retryMcpServer        *connect.Client[v1.RetryMcpServerRequest, v1.RetryMcpServerResponse]
+	submitTurn             *connect.Client[v1.SubmitTurnRequest, v1.SubmitTurnResponse]
+	subscribeRunEvents     *connect.Client[v1.SubscribeRunEventsRequest, v1.RunEvent]
+	resolveInterrupt       *connect.Client[v1.ResolveInterruptRequest, v1.ResolveInterruptResponse]
+	cancelRun              *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
+	getRun                 *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
+	listRuns               *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
+	listPendingInterrupts  *connect.Client[v1.ListPendingInterruptsRequest, v1.ListPendingInterruptsResponse]
+	revokeSessionGrant     *connect.Client[v1.RevokeSessionGrantRequest, v1.RevokeSessionGrantResponse]
+	retryMcpServer         *connect.Client[v1.RetryMcpServerRequest, v1.RetryMcpServerResponse]
+	listCheckpoints        *connect.Client[v1.ListCheckpointsRequest, v1.ListCheckpointsResponse]
+	createManualCheckpoint *connect.Client[v1.CreateManualCheckpointRequest, v1.CreateManualCheckpointResponse]
+	getCheckpointDiff      *connect.Client[v1.GetCheckpointDiffRequest, v1.GetCheckpointDiffResponse]
+	restoreCheckpoint      *connect.Client[v1.RestoreCheckpointRequest, v1.RestoreCheckpointResponse]
+	revertSessionFiles     *connect.Client[v1.RevertSessionFilesRequest, v1.RevertSessionFilesResponse]
+	runGitAction           *connect.Client[v1.RunGitActionRequest, v1.RunGitActionResponse]
 }
 
 // SubmitTurn calls harness.v1.ExecutionService.SubmitTurn.
@@ -200,6 +266,36 @@ func (c *executionServiceClient) RetryMcpServer(ctx context.Context, req *connec
 	return c.retryMcpServer.CallUnary(ctx, req)
 }
 
+// ListCheckpoints calls harness.v1.ExecutionService.ListCheckpoints.
+func (c *executionServiceClient) ListCheckpoints(ctx context.Context, req *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error) {
+	return c.listCheckpoints.CallUnary(ctx, req)
+}
+
+// CreateManualCheckpoint calls harness.v1.ExecutionService.CreateManualCheckpoint.
+func (c *executionServiceClient) CreateManualCheckpoint(ctx context.Context, req *connect.Request[v1.CreateManualCheckpointRequest]) (*connect.Response[v1.CreateManualCheckpointResponse], error) {
+	return c.createManualCheckpoint.CallUnary(ctx, req)
+}
+
+// GetCheckpointDiff calls harness.v1.ExecutionService.GetCheckpointDiff.
+func (c *executionServiceClient) GetCheckpointDiff(ctx context.Context, req *connect.Request[v1.GetCheckpointDiffRequest]) (*connect.Response[v1.GetCheckpointDiffResponse], error) {
+	return c.getCheckpointDiff.CallUnary(ctx, req)
+}
+
+// RestoreCheckpoint calls harness.v1.ExecutionService.RestoreCheckpoint.
+func (c *executionServiceClient) RestoreCheckpoint(ctx context.Context, req *connect.Request[v1.RestoreCheckpointRequest]) (*connect.Response[v1.RestoreCheckpointResponse], error) {
+	return c.restoreCheckpoint.CallUnary(ctx, req)
+}
+
+// RevertSessionFiles calls harness.v1.ExecutionService.RevertSessionFiles.
+func (c *executionServiceClient) RevertSessionFiles(ctx context.Context, req *connect.Request[v1.RevertSessionFilesRequest]) (*connect.Response[v1.RevertSessionFilesResponse], error) {
+	return c.revertSessionFiles.CallUnary(ctx, req)
+}
+
+// RunGitAction calls harness.v1.ExecutionService.RunGitAction.
+func (c *executionServiceClient) RunGitAction(ctx context.Context, req *connect.Request[v1.RunGitActionRequest]) (*connect.Response[v1.RunGitActionResponse], error) {
+	return c.runGitAction.CallUnary(ctx, req)
+}
+
 // ExecutionServiceHandler is an implementation of the harness.v1.ExecutionService service.
 type ExecutionServiceHandler interface {
 	SubmitTurn(context.Context, *connect.Request[v1.SubmitTurnRequest]) (*connect.Response[v1.SubmitTurnResponse], error)
@@ -211,6 +307,12 @@ type ExecutionServiceHandler interface {
 	ListPendingInterrupts(context.Context, *connect.Request[v1.ListPendingInterruptsRequest]) (*connect.Response[v1.ListPendingInterruptsResponse], error)
 	RevokeSessionGrant(context.Context, *connect.Request[v1.RevokeSessionGrantRequest]) (*connect.Response[v1.RevokeSessionGrantResponse], error)
 	RetryMcpServer(context.Context, *connect.Request[v1.RetryMcpServerRequest]) (*connect.Response[v1.RetryMcpServerResponse], error)
+	ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error)
+	CreateManualCheckpoint(context.Context, *connect.Request[v1.CreateManualCheckpointRequest]) (*connect.Response[v1.CreateManualCheckpointResponse], error)
+	GetCheckpointDiff(context.Context, *connect.Request[v1.GetCheckpointDiffRequest]) (*connect.Response[v1.GetCheckpointDiffResponse], error)
+	RestoreCheckpoint(context.Context, *connect.Request[v1.RestoreCheckpointRequest]) (*connect.Response[v1.RestoreCheckpointResponse], error)
+	RevertSessionFiles(context.Context, *connect.Request[v1.RevertSessionFilesRequest]) (*connect.Response[v1.RevertSessionFilesResponse], error)
+	RunGitAction(context.Context, *connect.Request[v1.RunGitActionRequest]) (*connect.Response[v1.RunGitActionResponse], error)
 }
 
 // NewExecutionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -274,6 +376,42 @@ func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.Han
 		connect.WithSchema(executionServiceMethods.ByName("RetryMcpServer")),
 		connect.WithHandlerOptions(opts...),
 	)
+	executionServiceListCheckpointsHandler := connect.NewUnaryHandler(
+		ExecutionServiceListCheckpointsProcedure,
+		svc.ListCheckpoints,
+		connect.WithSchema(executionServiceMethods.ByName("ListCheckpoints")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceCreateManualCheckpointHandler := connect.NewUnaryHandler(
+		ExecutionServiceCreateManualCheckpointProcedure,
+		svc.CreateManualCheckpoint,
+		connect.WithSchema(executionServiceMethods.ByName("CreateManualCheckpoint")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceGetCheckpointDiffHandler := connect.NewUnaryHandler(
+		ExecutionServiceGetCheckpointDiffProcedure,
+		svc.GetCheckpointDiff,
+		connect.WithSchema(executionServiceMethods.ByName("GetCheckpointDiff")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceRestoreCheckpointHandler := connect.NewUnaryHandler(
+		ExecutionServiceRestoreCheckpointProcedure,
+		svc.RestoreCheckpoint,
+		connect.WithSchema(executionServiceMethods.ByName("RestoreCheckpoint")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceRevertSessionFilesHandler := connect.NewUnaryHandler(
+		ExecutionServiceRevertSessionFilesProcedure,
+		svc.RevertSessionFiles,
+		connect.WithSchema(executionServiceMethods.ByName("RevertSessionFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceRunGitActionHandler := connect.NewUnaryHandler(
+		ExecutionServiceRunGitActionProcedure,
+		svc.RunGitAction,
+		connect.WithSchema(executionServiceMethods.ByName("RunGitAction")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.v1.ExecutionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ExecutionServiceSubmitTurnProcedure:
@@ -294,6 +432,18 @@ func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.Han
 			executionServiceRevokeSessionGrantHandler.ServeHTTP(w, r)
 		case ExecutionServiceRetryMcpServerProcedure:
 			executionServiceRetryMcpServerHandler.ServeHTTP(w, r)
+		case ExecutionServiceListCheckpointsProcedure:
+			executionServiceListCheckpointsHandler.ServeHTTP(w, r)
+		case ExecutionServiceCreateManualCheckpointProcedure:
+			executionServiceCreateManualCheckpointHandler.ServeHTTP(w, r)
+		case ExecutionServiceGetCheckpointDiffProcedure:
+			executionServiceGetCheckpointDiffHandler.ServeHTTP(w, r)
+		case ExecutionServiceRestoreCheckpointProcedure:
+			executionServiceRestoreCheckpointHandler.ServeHTTP(w, r)
+		case ExecutionServiceRevertSessionFilesProcedure:
+			executionServiceRevertSessionFilesHandler.ServeHTTP(w, r)
+		case ExecutionServiceRunGitActionProcedure:
+			executionServiceRunGitActionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -337,4 +487,28 @@ func (UnimplementedExecutionServiceHandler) RevokeSessionGrant(context.Context, 
 
 func (UnimplementedExecutionServiceHandler) RetryMcpServer(context.Context, *connect.Request[v1.RetryMcpServerRequest]) (*connect.Response[v1.RetryMcpServerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.RetryMcpServer is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.ListCheckpoints is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) CreateManualCheckpoint(context.Context, *connect.Request[v1.CreateManualCheckpointRequest]) (*connect.Response[v1.CreateManualCheckpointResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.CreateManualCheckpoint is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) GetCheckpointDiff(context.Context, *connect.Request[v1.GetCheckpointDiffRequest]) (*connect.Response[v1.GetCheckpointDiffResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.GetCheckpointDiff is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) RestoreCheckpoint(context.Context, *connect.Request[v1.RestoreCheckpointRequest]) (*connect.Response[v1.RestoreCheckpointResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.RestoreCheckpoint is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) RevertSessionFiles(context.Context, *connect.Request[v1.RevertSessionFilesRequest]) (*connect.Response[v1.RevertSessionFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.RevertSessionFiles is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) RunGitAction(context.Context, *connect.Request[v1.RunGitActionRequest]) (*connect.Response[v1.RunGitActionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.RunGitAction is not implemented"))
 }

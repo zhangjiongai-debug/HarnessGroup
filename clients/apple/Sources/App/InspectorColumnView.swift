@@ -126,7 +126,9 @@ struct InspectorColumnView: View {
             link(.approvals, pendingCount > 0 ? "\(pendingCount) 待审 · \(grantsCount) 授权" : "\(grantsCount) 项授权")
             link(.artifacts, "下载与续用")
             link(.tasks, "\(completed) / \(detail?.todos.count ?? 0)")
-            link(.changes, "\(Set(detail?.fileChanges.map(\.path) ?? []).count) 个文件")
+            let changeFilesCount = !store.sessionChanges.isEmpty ? store.sessionChanges.count : Set(detail?.fileChanges.map(\.path) ?? []).count
+            let cpCount = max(store.checkpoints.count, Int(detail?.checkpointCount ?? 0))
+            link(.changes, cpCount > 0 ? "\(changeFilesCount) 文件 · \(cpCount) 快照" : "\(changeFilesCount) 个文件")
         }
         if let sb = detail?.sandboxStatus {
             Divider()
@@ -364,33 +366,7 @@ struct InspectorColumnView: View {
 
     @ViewBuilder
     private var changesSection: some View {
-        let changes = store.activeSessionDetail?.fileChanges ?? []
-        let gitDiff = store.activeSessionDetail?.latestDiffPatch ?? ""
-        if changes.isEmpty && gitDiff.isEmpty {
-            Text("暂无文件修改记录")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        }
-        ForEach(changes) { ch in
-            DisclosureGroup("\(ch.path) (\(ch.changeKind))") {
-                ScrollView(.horizontal) {
-                    Text(ch.unifiedDiff)
-                        .font(.callout.monospaced())
-                        .textSelection(.enabled)
-                }
-            }
-            .font(.callout.weight(.medium))
-        }
-        if !gitDiff.isEmpty {
-            Divider()
-            Text("Git 工作区未推送补丁")
-                .font(.callout.weight(.semibold))
-            ScrollView(.horizontal) {
-                Text(gitDiff)
-                    .font(.callout.monospaced())
-                    .textSelection(.enabled)
-            }
-        }
+        ChangesPanelView()
     }
 
     @ViewBuilder

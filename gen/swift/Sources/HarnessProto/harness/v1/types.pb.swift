@@ -435,6 +435,98 @@ public nonisolated enum HV1PauseReason: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+public nonisolated enum HV1CheckpointKind: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case tool // = 1
+  case manual // = 2
+  case autoBackup // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .tool
+    case 2: self = .manual
+    case 3: self = .autoBackup
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .tool: return 1
+    case .manual: return 2
+    case .autoBackup: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1CheckpointKind] = [
+    .unspecified,
+    .tool,
+    .manual,
+    .autoBackup,
+  ]
+
+}
+
+public nonisolated enum HV1GitDeliveryState: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case notARepo // = 1
+  case clean // = 2
+  case uncommitted // = 3
+  case committedUnpushed // = 4
+  case pushed // = 5
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .notARepo
+    case 2: self = .clean
+    case 3: self = .uncommitted
+    case 4: self = .committedUnpushed
+    case 5: self = .pushed
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .notARepo: return 1
+    case .clean: return 2
+    case .uncommitted: return 3
+    case .committedUnpushed: return 4
+    case .pushed: return 5
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1GitDeliveryState] = [
+    .unspecified,
+    .notARepo,
+    .clean,
+    .uncommitted,
+    .committedUnpushed,
+    .pushed,
+  ]
+
+}
+
 public nonisolated enum HV1UpdatePhase: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -1312,9 +1404,32 @@ public nonisolated struct HV1FileChangeDiff: Sendable {
 
   public var timestampUnixMs: Int64 = 0
 
+  public var sessionID: String = String()
+
+  public var agentName: String = String()
+
+  public var anchorMessageCount: Int32 {
+    get {_anchorMessageCount ?? 0}
+    set {_anchorMessageCount = newValue}
+  }
+  /// Returns true if `anchorMessageCount` has been explicitly set.
+  public var hasAnchorMessageCount: Bool {self._anchorMessageCount != nil}
+  /// Clears the value of `anchorMessageCount`. Subsequent reads from it will return its default value.
+  public mutating func clearAnchorMessageCount() {self._anchorMessageCount = nil}
+
+  public var addedLines: Int32 = 0
+
+  public var removedLines: Int32 = 0
+
+  public var isBinary: Bool = false
+
+  public var checkpointID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _anchorMessageCount: Int32? = nil
 }
 
 public nonisolated struct HV1GitOutcome: Sendable {
@@ -1331,6 +1446,278 @@ public nonisolated struct HV1GitOutcome: Sendable {
   public var uncommittedDiffPatch: String = String()
 
   public var changedFiles: [String] = []
+
+  public var pushError: String = String()
+
+  public var aheadCount: Int32 = 0
+
+  public var hasUncommittedChanges_p: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1FileSnapshot: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sha256: String = String()
+
+  public var sizeBytes: Int64 = 0
+
+  public var isExecutable: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1CheckpointFileChange: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var relativePath: String = String()
+
+  public var before: HV1FileSnapshot {
+    get {_before ?? HV1FileSnapshot()}
+    set {_before = newValue}
+  }
+  /// Returns true if `before` has been explicitly set.
+  public var hasBefore: Bool {self._before != nil}
+  /// Clears the value of `before`. Subsequent reads from it will return its default value.
+  public mutating func clearBefore() {self._before = nil}
+
+  public var after: HV1FileSnapshot {
+    get {_after ?? HV1FileSnapshot()}
+    set {_after = newValue}
+  }
+  /// Returns true if `after` has been explicitly set.
+  public var hasAfter: Bool {self._after != nil}
+  /// Clears the value of `after`. Subsequent reads from it will return its default value.
+  public mutating func clearAfter() {self._after = nil}
+
+  public var addedLines: Int32 = 0
+
+  public var removedLines: Int32 = 0
+
+  public var isBinary: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _before: HV1FileSnapshot? = nil
+  fileprivate var _after: HV1FileSnapshot? = nil
+}
+
+public nonisolated struct HV1CheckpointRecord: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  public var sessionID: String = String()
+
+  public var runID: String = String()
+
+  public var createdAtUnixMs: Int64 = 0
+
+  public var anchorMessageCount: Int32 {
+    get {_anchorMessageCount ?? 0}
+    set {_anchorMessageCount = newValue}
+  }
+  /// Returns true if `anchorMessageCount` has been explicitly set.
+  public var hasAnchorMessageCount: Bool {self._anchorMessageCount != nil}
+  /// Clears the value of `anchorMessageCount`. Subsequent reads from it will return its default value.
+  public mutating func clearAnchorMessageCount() {self._anchorMessageCount = nil}
+
+  public var agentName: String = String()
+
+  public var toolName: String = String()
+
+  public var title: String = String()
+
+  public var kind: HV1CheckpointKind = .unspecified
+
+  public var changes: [HV1CheckpointFileChange] = []
+
+  public var workspaceSnapshot: Dictionary<String,HV1FileSnapshot> = [:]
+
+  public var skippedFilesCount: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _anchorMessageCount: Int32? = nil
+}
+
+public nonisolated struct HV1CheckpointBlob: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sha256: String = String()
+
+  public var content: Data = Data()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1SessionFileChangeSummary: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var relativePath: String = String()
+
+  /// "created" | "modified" | "deleted"
+  public var changeKind: String = String()
+
+  public var baseline: HV1FileSnapshot {
+    get {_baseline ?? HV1FileSnapshot()}
+    set {_baseline = newValue}
+  }
+  /// Returns true if `baseline` has been explicitly set.
+  public var hasBaseline: Bool {self._baseline != nil}
+  /// Clears the value of `baseline`. Subsequent reads from it will return its default value.
+  public mutating func clearBaseline() {self._baseline = nil}
+
+  public var current: HV1FileSnapshot {
+    get {_current ?? HV1FileSnapshot()}
+    set {_current = newValue}
+  }
+  /// Returns true if `current` has been explicitly set.
+  public var hasCurrent: Bool {self._current != nil}
+  /// Clears the value of `current`. Subsequent reads from it will return its default value.
+  public mutating func clearCurrent() {self._current = nil}
+
+  public var addedLines: Int32 = 0
+
+  public var removedLines: Int32 = 0
+
+  public var touchCount: Int32 = 0
+
+  public var lastUpdatedAtUnixMs: Int64 = 0
+
+  public var isBinary: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _baseline: HV1FileSnapshot? = nil
+  fileprivate var _current: HV1FileSnapshot? = nil
+}
+
+public nonisolated struct HV1FileUnifiedDiff: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var path: String = String()
+
+  public var oldPath: String = String()
+
+  /// "created" | "modified" | "deleted" | "renamed"
+  public var changeKind: String = String()
+
+  public var isBinary: Bool = false
+
+  public var addedLines: Int32 = 0
+
+  public var removedLines: Int32 = 0
+
+  public var unifiedDiff: String = String()
+
+  public var truncated: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1GitFileItem: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var path: String = String()
+
+  public var origPath: String = String()
+
+  /// "M" | "A" | "D" | "R" | "?"
+  public var statusCode: String = String()
+
+  public var staged: Bool = false
+
+  public var addedLines: Int32 = 0
+
+  public var removedLines: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1GitCommitItem: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var hash: String = String()
+
+  public var shortHash: String = String()
+
+  public var author: String = String()
+
+  public var relativeDate: String = String()
+
+  public var subject: String = String()
+
+  public var unpushed: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1GitWorkspaceStatus: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var isRepo: Bool = false
+
+  public var branch: String = String()
+
+  public var upstream: String = String()
+
+  public var headSha: String = String()
+
+  public var baseSha: String = String()
+
+  public var ahead: Int32 = 0
+
+  public var behind: Int32 = 0
+
+  public var deliveryState: HV1GitDeliveryState = .unspecified
+
+  public var hasUncommittedChanges_p: Bool = false
+
+  public var lastPushError: String = String()
+
+  public var staged: [HV1GitFileItem] = []
+
+  public var unstaged: [HV1GitFileItem] = []
+
+  public var recentCommits: [HV1GitCommitItem] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1409,6 +1796,14 @@ nonisolated extension HV1HookStage: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension HV1PauseReason: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PAUSE_REASON_UNSPECIFIED\0\u{1}PAUSE_REASON_TURN_LIMIT\0\u{1}PAUSE_REASON_LOOP_GUARD\0\u{1}PAUSE_REASON_MAX_TOKENS\0\u{1}PAUSE_REASON_MALFORMED_TOOL_CALL\0\u{1}PAUSE_REASON_USER_STOPPED\0")
+}
+
+nonisolated extension HV1CheckpointKind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CHECKPOINT_KIND_UNSPECIFIED\0\u{1}CHECKPOINT_KIND_TOOL\0\u{1}CHECKPOINT_KIND_MANUAL\0\u{1}CHECKPOINT_KIND_AUTO_BACKUP\0")
+}
+
+nonisolated extension HV1GitDeliveryState: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0GIT_DELIVERY_STATE_UNSPECIFIED\0\u{1}GIT_DELIVERY_STATE_NOT_A_REPO\0\u{1}GIT_DELIVERY_STATE_CLEAN\0\u{1}GIT_DELIVERY_STATE_UNCOMMITTED\0\u{1}GIT_DELIVERY_STATE_COMMITTED_UNPUSHED\0\u{1}GIT_DELIVERY_STATE_PUSHED\0")
 }
 
 nonisolated extension HV1UpdatePhase: SwiftProtobuf._ProtoNameProviding {
@@ -3067,7 +3462,7 @@ nonisolated extension HV1ArtifactMeta: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1FileChangeDiff: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".FileChangeDiff"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}path\0\u{3}unified_diff\0\u{3}change_kind\0\u{3}tool_name\0\u{3}timestamp_unix_ms\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}path\0\u{3}unified_diff\0\u{3}change_kind\0\u{3}tool_name\0\u{3}timestamp_unix_ms\0\u{3}session_id\0\u{3}agent_name\0\u{3}anchor_message_count\0\u{3}added_lines\0\u{3}removed_lines\0\u{3}is_binary\0\u{3}checkpoint_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3080,12 +3475,23 @@ nonisolated extension HV1FileChangeDiff: SwiftProtobuf.Message, SwiftProtobuf._M
       case 3: try { try decoder.decodeSingularStringField(value: &self.changeKind) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.toolName) }()
       case 5: try { try decoder.decodeSingularInt64Field(value: &self.timestampUnixMs) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.agentName) }()
+      case 8: try { try decoder.decodeSingularInt32Field(value: &self._anchorMessageCount) }()
+      case 9: try { try decoder.decodeSingularInt32Field(value: &self.addedLines) }()
+      case 10: try { try decoder.decodeSingularInt32Field(value: &self.removedLines) }()
+      case 11: try { try decoder.decodeSingularBoolField(value: &self.isBinary) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self.checkpointID) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.path.isEmpty {
       try visitor.visitSingularStringField(value: self.path, fieldNumber: 1)
     }
@@ -3101,6 +3507,27 @@ nonisolated extension HV1FileChangeDiff: SwiftProtobuf.Message, SwiftProtobuf._M
     if self.timestampUnixMs != 0 {
       try visitor.visitSingularInt64Field(value: self.timestampUnixMs, fieldNumber: 5)
     }
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 6)
+    }
+    if !self.agentName.isEmpty {
+      try visitor.visitSingularStringField(value: self.agentName, fieldNumber: 7)
+    }
+    try { if let v = self._anchorMessageCount {
+      try visitor.visitSingularInt32Field(value: v, fieldNumber: 8)
+    } }()
+    if self.addedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.addedLines, fieldNumber: 9)
+    }
+    if self.removedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.removedLines, fieldNumber: 10)
+    }
+    if self.isBinary != false {
+      try visitor.visitSingularBoolField(value: self.isBinary, fieldNumber: 11)
+    }
+    if !self.checkpointID.isEmpty {
+      try visitor.visitSingularStringField(value: self.checkpointID, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3110,6 +3537,13 @@ nonisolated extension HV1FileChangeDiff: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.changeKind != rhs.changeKind {return false}
     if lhs.toolName != rhs.toolName {return false}
     if lhs.timestampUnixMs != rhs.timestampUnixMs {return false}
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.agentName != rhs.agentName {return false}
+    if lhs._anchorMessageCount != rhs._anchorMessageCount {return false}
+    if lhs.addedLines != rhs.addedLines {return false}
+    if lhs.removedLines != rhs.removedLines {return false}
+    if lhs.isBinary != rhs.isBinary {return false}
+    if lhs.checkpointID != rhs.checkpointID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3117,7 +3551,7 @@ nonisolated extension HV1FileChangeDiff: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension HV1GitOutcome: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GitOutcome"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}head_sha\0\u{1}branch\0\u{1}pushed\0\u{3}uncommitted_diff_patch\0\u{3}changed_files\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}head_sha\0\u{1}branch\0\u{1}pushed\0\u{3}uncommitted_diff_patch\0\u{3}changed_files\0\u{3}push_error\0\u{3}ahead_count\0\u{3}has_uncommitted_changes\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3130,6 +3564,9 @@ nonisolated extension HV1GitOutcome: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 3: try { try decoder.decodeSingularBoolField(value: &self.pushed) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.uncommittedDiffPatch) }()
       case 5: try { try decoder.decodeRepeatedStringField(value: &self.changedFiles) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.pushError) }()
+      case 7: try { try decoder.decodeSingularInt32Field(value: &self.aheadCount) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.hasUncommittedChanges_p) }()
       default: break
       }
     }
@@ -3151,6 +3588,15 @@ nonisolated extension HV1GitOutcome: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if !self.changedFiles.isEmpty {
       try visitor.visitRepeatedStringField(value: self.changedFiles, fieldNumber: 5)
     }
+    if !self.pushError.isEmpty {
+      try visitor.visitSingularStringField(value: self.pushError, fieldNumber: 6)
+    }
+    if self.aheadCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.aheadCount, fieldNumber: 7)
+    }
+    if self.hasUncommittedChanges_p != false {
+      try visitor.visitSingularBoolField(value: self.hasUncommittedChanges_p, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3160,6 +3606,571 @@ nonisolated extension HV1GitOutcome: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.pushed != rhs.pushed {return false}
     if lhs.uncommittedDiffPatch != rhs.uncommittedDiffPatch {return false}
     if lhs.changedFiles != rhs.changedFiles {return false}
+    if lhs.pushError != rhs.pushError {return false}
+    if lhs.aheadCount != rhs.aheadCount {return false}
+    if lhs.hasUncommittedChanges_p != rhs.hasUncommittedChanges_p {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1FileSnapshot: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".FileSnapshot"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sha256\0\u{3}size_bytes\0\u{3}is_executable\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sha256) }()
+      case 2: try { try decoder.decodeSingularInt64Field(value: &self.sizeBytes) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.isExecutable) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sha256.isEmpty {
+      try visitor.visitSingularStringField(value: self.sha256, fieldNumber: 1)
+    }
+    if self.sizeBytes != 0 {
+      try visitor.visitSingularInt64Field(value: self.sizeBytes, fieldNumber: 2)
+    }
+    if self.isExecutable != false {
+      try visitor.visitSingularBoolField(value: self.isExecutable, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1FileSnapshot, rhs: HV1FileSnapshot) -> Bool {
+    if lhs.sha256 != rhs.sha256 {return false}
+    if lhs.sizeBytes != rhs.sizeBytes {return false}
+    if lhs.isExecutable != rhs.isExecutable {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CheckpointFileChange: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CheckpointFileChange"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}relative_path\0\u{1}before\0\u{1}after\0\u{3}added_lines\0\u{3}removed_lines\0\u{3}is_binary\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.relativePath) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._before) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._after) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.addedLines) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.removedLines) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.isBinary) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.relativePath.isEmpty {
+      try visitor.visitSingularStringField(value: self.relativePath, fieldNumber: 1)
+    }
+    try { if let v = self._before {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._after {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    if self.addedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.addedLines, fieldNumber: 4)
+    }
+    if self.removedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.removedLines, fieldNumber: 5)
+    }
+    if self.isBinary != false {
+      try visitor.visitSingularBoolField(value: self.isBinary, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CheckpointFileChange, rhs: HV1CheckpointFileChange) -> Bool {
+    if lhs.relativePath != rhs.relativePath {return false}
+    if lhs._before != rhs._before {return false}
+    if lhs._after != rhs._after {return false}
+    if lhs.addedLines != rhs.addedLines {return false}
+    if lhs.removedLines != rhs.removedLines {return false}
+    if lhs.isBinary != rhs.isBinary {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CheckpointRecord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CheckpointRecord"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}session_id\0\u{3}run_id\0\u{3}created_at_unix_ms\0\u{3}anchor_message_count\0\u{3}agent_name\0\u{3}tool_name\0\u{1}title\0\u{1}kind\0\u{1}changes\0\u{3}workspace_snapshot\0\u{3}skipped_files_count\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 4: try { try decoder.decodeSingularInt64Field(value: &self.createdAtUnixMs) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self._anchorMessageCount) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.agentName) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.toolName) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 9: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      case 10: try { try decoder.decodeRepeatedMessageField(value: &self.changes) }()
+      case 11: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMessageMap<SwiftProtobuf.ProtobufString,HV1FileSnapshot>.self, value: &self.workspaceSnapshot) }()
+      case 12: try { try decoder.decodeSingularInt32Field(value: &self.skippedFilesCount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 2)
+    }
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 3)
+    }
+    if self.createdAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.createdAtUnixMs, fieldNumber: 4)
+    }
+    try { if let v = self._anchorMessageCount {
+      try visitor.visitSingularInt32Field(value: v, fieldNumber: 5)
+    } }()
+    if !self.agentName.isEmpty {
+      try visitor.visitSingularStringField(value: self.agentName, fieldNumber: 6)
+    }
+    if !self.toolName.isEmpty {
+      try visitor.visitSingularStringField(value: self.toolName, fieldNumber: 7)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 8)
+    }
+    if self.kind != .unspecified {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 9)
+    }
+    if !self.changes.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.changes, fieldNumber: 10)
+    }
+    if !self.workspaceSnapshot.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMessageMap<SwiftProtobuf.ProtobufString,HV1FileSnapshot>.self, value: self.workspaceSnapshot, fieldNumber: 11)
+    }
+    if self.skippedFilesCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.skippedFilesCount, fieldNumber: 12)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CheckpointRecord, rhs: HV1CheckpointRecord) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.runID != rhs.runID {return false}
+    if lhs.createdAtUnixMs != rhs.createdAtUnixMs {return false}
+    if lhs._anchorMessageCount != rhs._anchorMessageCount {return false}
+    if lhs.agentName != rhs.agentName {return false}
+    if lhs.toolName != rhs.toolName {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.changes != rhs.changes {return false}
+    if lhs.workspaceSnapshot != rhs.workspaceSnapshot {return false}
+    if lhs.skippedFilesCount != rhs.skippedFilesCount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CheckpointBlob: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CheckpointBlob"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sha256\0\u{1}content\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sha256) }()
+      case 2: try { try decoder.decodeSingularBytesField(value: &self.content) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sha256.isEmpty {
+      try visitor.visitSingularStringField(value: self.sha256, fieldNumber: 1)
+    }
+    if !self.content.isEmpty {
+      try visitor.visitSingularBytesField(value: self.content, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CheckpointBlob, rhs: HV1CheckpointBlob) -> Bool {
+    if lhs.sha256 != rhs.sha256 {return false}
+    if lhs.content != rhs.content {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1SessionFileChangeSummary: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SessionFileChangeSummary"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}relative_path\0\u{3}change_kind\0\u{1}baseline\0\u{1}current\0\u{3}added_lines\0\u{3}removed_lines\0\u{3}touch_count\0\u{3}last_updated_at_unix_ms\0\u{3}is_binary\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.relativePath) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.changeKind) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._baseline) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._current) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.addedLines) }()
+      case 6: try { try decoder.decodeSingularInt32Field(value: &self.removedLines) }()
+      case 7: try { try decoder.decodeSingularInt32Field(value: &self.touchCount) }()
+      case 8: try { try decoder.decodeSingularInt64Field(value: &self.lastUpdatedAtUnixMs) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.isBinary) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.relativePath.isEmpty {
+      try visitor.visitSingularStringField(value: self.relativePath, fieldNumber: 1)
+    }
+    if !self.changeKind.isEmpty {
+      try visitor.visitSingularStringField(value: self.changeKind, fieldNumber: 2)
+    }
+    try { if let v = self._baseline {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._current {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    if self.addedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.addedLines, fieldNumber: 5)
+    }
+    if self.removedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.removedLines, fieldNumber: 6)
+    }
+    if self.touchCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.touchCount, fieldNumber: 7)
+    }
+    if self.lastUpdatedAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.lastUpdatedAtUnixMs, fieldNumber: 8)
+    }
+    if self.isBinary != false {
+      try visitor.visitSingularBoolField(value: self.isBinary, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1SessionFileChangeSummary, rhs: HV1SessionFileChangeSummary) -> Bool {
+    if lhs.relativePath != rhs.relativePath {return false}
+    if lhs.changeKind != rhs.changeKind {return false}
+    if lhs._baseline != rhs._baseline {return false}
+    if lhs._current != rhs._current {return false}
+    if lhs.addedLines != rhs.addedLines {return false}
+    if lhs.removedLines != rhs.removedLines {return false}
+    if lhs.touchCount != rhs.touchCount {return false}
+    if lhs.lastUpdatedAtUnixMs != rhs.lastUpdatedAtUnixMs {return false}
+    if lhs.isBinary != rhs.isBinary {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1FileUnifiedDiff: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".FileUnifiedDiff"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}path\0\u{3}old_path\0\u{3}change_kind\0\u{3}is_binary\0\u{3}added_lines\0\u{3}removed_lines\0\u{3}unified_diff\0\u{1}truncated\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.oldPath) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.changeKind) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.isBinary) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.addedLines) }()
+      case 6: try { try decoder.decodeSingularInt32Field(value: &self.removedLines) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.unifiedDiff) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.truncated) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 1)
+    }
+    if !self.oldPath.isEmpty {
+      try visitor.visitSingularStringField(value: self.oldPath, fieldNumber: 2)
+    }
+    if !self.changeKind.isEmpty {
+      try visitor.visitSingularStringField(value: self.changeKind, fieldNumber: 3)
+    }
+    if self.isBinary != false {
+      try visitor.visitSingularBoolField(value: self.isBinary, fieldNumber: 4)
+    }
+    if self.addedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.addedLines, fieldNumber: 5)
+    }
+    if self.removedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.removedLines, fieldNumber: 6)
+    }
+    if !self.unifiedDiff.isEmpty {
+      try visitor.visitSingularStringField(value: self.unifiedDiff, fieldNumber: 7)
+    }
+    if self.truncated != false {
+      try visitor.visitSingularBoolField(value: self.truncated, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1FileUnifiedDiff, rhs: HV1FileUnifiedDiff) -> Bool {
+    if lhs.path != rhs.path {return false}
+    if lhs.oldPath != rhs.oldPath {return false}
+    if lhs.changeKind != rhs.changeKind {return false}
+    if lhs.isBinary != rhs.isBinary {return false}
+    if lhs.addedLines != rhs.addedLines {return false}
+    if lhs.removedLines != rhs.removedLines {return false}
+    if lhs.unifiedDiff != rhs.unifiedDiff {return false}
+    if lhs.truncated != rhs.truncated {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1GitFileItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GitFileItem"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}path\0\u{3}orig_path\0\u{3}status_code\0\u{1}staged\0\u{3}added_lines\0\u{3}removed_lines\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.origPath) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.statusCode) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.staged) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.addedLines) }()
+      case 6: try { try decoder.decodeSingularInt32Field(value: &self.removedLines) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 1)
+    }
+    if !self.origPath.isEmpty {
+      try visitor.visitSingularStringField(value: self.origPath, fieldNumber: 2)
+    }
+    if !self.statusCode.isEmpty {
+      try visitor.visitSingularStringField(value: self.statusCode, fieldNumber: 3)
+    }
+    if self.staged != false {
+      try visitor.visitSingularBoolField(value: self.staged, fieldNumber: 4)
+    }
+    if self.addedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.addedLines, fieldNumber: 5)
+    }
+    if self.removedLines != 0 {
+      try visitor.visitSingularInt32Field(value: self.removedLines, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1GitFileItem, rhs: HV1GitFileItem) -> Bool {
+    if lhs.path != rhs.path {return false}
+    if lhs.origPath != rhs.origPath {return false}
+    if lhs.statusCode != rhs.statusCode {return false}
+    if lhs.staged != rhs.staged {return false}
+    if lhs.addedLines != rhs.addedLines {return false}
+    if lhs.removedLines != rhs.removedLines {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1GitCommitItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GitCommitItem"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hash\0\u{3}short_hash\0\u{1}author\0\u{3}relative_date\0\u{1}subject\0\u{1}unpushed\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.hash) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.shortHash) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.author) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.relativeDate) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.subject) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.unpushed) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.hash.isEmpty {
+      try visitor.visitSingularStringField(value: self.hash, fieldNumber: 1)
+    }
+    if !self.shortHash.isEmpty {
+      try visitor.visitSingularStringField(value: self.shortHash, fieldNumber: 2)
+    }
+    if !self.author.isEmpty {
+      try visitor.visitSingularStringField(value: self.author, fieldNumber: 3)
+    }
+    if !self.relativeDate.isEmpty {
+      try visitor.visitSingularStringField(value: self.relativeDate, fieldNumber: 4)
+    }
+    if !self.subject.isEmpty {
+      try visitor.visitSingularStringField(value: self.subject, fieldNumber: 5)
+    }
+    if self.unpushed != false {
+      try visitor.visitSingularBoolField(value: self.unpushed, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1GitCommitItem, rhs: HV1GitCommitItem) -> Bool {
+    if lhs.hash != rhs.hash {return false}
+    if lhs.shortHash != rhs.shortHash {return false}
+    if lhs.author != rhs.author {return false}
+    if lhs.relativeDate != rhs.relativeDate {return false}
+    if lhs.subject != rhs.subject {return false}
+    if lhs.unpushed != rhs.unpushed {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1GitWorkspaceStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GitWorkspaceStatus"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}is_repo\0\u{1}branch\0\u{1}upstream\0\u{3}head_sha\0\u{3}base_sha\0\u{1}ahead\0\u{1}behind\0\u{3}delivery_state\0\u{3}has_uncommitted_changes\0\u{3}last_push_error\0\u{1}staged\0\u{1}unstaged\0\u{3}recent_commits\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.isRepo) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.branch) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.upstream) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.headSha) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.baseSha) }()
+      case 6: try { try decoder.decodeSingularInt32Field(value: &self.ahead) }()
+      case 7: try { try decoder.decodeSingularInt32Field(value: &self.behind) }()
+      case 8: try { try decoder.decodeSingularEnumField(value: &self.deliveryState) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.hasUncommittedChanges_p) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.lastPushError) }()
+      case 11: try { try decoder.decodeRepeatedMessageField(value: &self.staged) }()
+      case 12: try { try decoder.decodeRepeatedMessageField(value: &self.unstaged) }()
+      case 13: try { try decoder.decodeRepeatedMessageField(value: &self.recentCommits) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.isRepo != false {
+      try visitor.visitSingularBoolField(value: self.isRepo, fieldNumber: 1)
+    }
+    if !self.branch.isEmpty {
+      try visitor.visitSingularStringField(value: self.branch, fieldNumber: 2)
+    }
+    if !self.upstream.isEmpty {
+      try visitor.visitSingularStringField(value: self.upstream, fieldNumber: 3)
+    }
+    if !self.headSha.isEmpty {
+      try visitor.visitSingularStringField(value: self.headSha, fieldNumber: 4)
+    }
+    if !self.baseSha.isEmpty {
+      try visitor.visitSingularStringField(value: self.baseSha, fieldNumber: 5)
+    }
+    if self.ahead != 0 {
+      try visitor.visitSingularInt32Field(value: self.ahead, fieldNumber: 6)
+    }
+    if self.behind != 0 {
+      try visitor.visitSingularInt32Field(value: self.behind, fieldNumber: 7)
+    }
+    if self.deliveryState != .unspecified {
+      try visitor.visitSingularEnumField(value: self.deliveryState, fieldNumber: 8)
+    }
+    if self.hasUncommittedChanges_p != false {
+      try visitor.visitSingularBoolField(value: self.hasUncommittedChanges_p, fieldNumber: 9)
+    }
+    if !self.lastPushError.isEmpty {
+      try visitor.visitSingularStringField(value: self.lastPushError, fieldNumber: 10)
+    }
+    if !self.staged.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.staged, fieldNumber: 11)
+    }
+    if !self.unstaged.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.unstaged, fieldNumber: 12)
+    }
+    if !self.recentCommits.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.recentCommits, fieldNumber: 13)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1GitWorkspaceStatus, rhs: HV1GitWorkspaceStatus) -> Bool {
+    if lhs.isRepo != rhs.isRepo {return false}
+    if lhs.branch != rhs.branch {return false}
+    if lhs.upstream != rhs.upstream {return false}
+    if lhs.headSha != rhs.headSha {return false}
+    if lhs.baseSha != rhs.baseSha {return false}
+    if lhs.ahead != rhs.ahead {return false}
+    if lhs.behind != rhs.behind {return false}
+    if lhs.deliveryState != rhs.deliveryState {return false}
+    if lhs.hasUncommittedChanges_p != rhs.hasUncommittedChanges_p {return false}
+    if lhs.lastPushError != rhs.lastPushError {return false}
+    if lhs.staged != rhs.staged {return false}
+    if lhs.unstaged != rhs.unstaged {return false}
+    if lhs.recentCommits != rhs.recentCommits {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

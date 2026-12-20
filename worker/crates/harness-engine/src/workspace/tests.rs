@@ -284,3 +284,229 @@ async fn unpushed_content_uses_cloned_base_even_when_local_head_changes() -> Tes
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn f02_f03_f04_workspace_actions_checkpoint_restore_and_git_lifecycle() -> TestResult {
+    use crate::workspace_actions::execute_workspace_action;
+    use harness_proto::harness::v1::{
+        workspace_source, GitActionKind, GitDeliveryState, RestoreFileTarget, RunGitActionRequest,
+        WorkspaceActionKind, WorkspaceActionRequest, WorkspaceSource,
+    };
+
+    let (repo, _) = seed().await?;
+    let repo_url = repo.path().to_string_lossy().into_owned();
+    let make_ws = |patch: String| {
+        Some(WorkspaceSource {
+            kind: Some(workspace_source::Kind::Git(GitWorkspace {
+                repo_url: repo_url.clone(),
+                r#ref: "main".into(),
+                base_diff_patch: patch,
+                ..Default::default()
+            })),
+        })
+    };
+
+    // 1. Capture manual checkpoint of initial repo state.
+    let cap_resp = execute_workspace_action(WorkspaceActionRequest {
+        action_id: "act-cap".into(),
+        session_id: "sess-1".into(),
+        kind: WorkspaceActionKind::CaptureCheckpoint as i32,
+        workspace: make_ws(String::new()),
+        checkpoint_title: "initial".into(),
+        ..Default::default()
+    })
+    .await;
+    assert!(cap_resp.ok, "capture failed: {}", cap_resp.error_message);
+    let cp = cap_resp.checkpoint.ok_or("missing manual checkpoint")?;
+    assert!(cp.workspace_snapshot.contains_key("tracked.txt"));
+    assert!(!cap_resp.blobs.is_empty());
+
+    // 2. RestoreFiles writes modified file + creates backup + returns updated R03 patch.
+    let edit_resp = execute_workspace_action(WorkspaceActionRequest {
+        action_id: "act-edit".into(),
+        session_id: "sess-1".into(),
+        kind: WorkspaceActionKind::RestoreFiles as i32,
+        workspace: make_ws(String::new()),
+        restore_targets: vec![RestoreFileTarget {
+            relative_path: "tracked.txt".into(),
+            delete_file: false,
+            content: b"modified via action\n".to_vec(),
+            is_executable: false,
+        }],
+        capture_backup: true,
+        checkpoint_title: "before edit".into(),
+        ..Default::default()
+    })
+    .await;
+    assert!(edit_resp.ok, "restore failed: {}", edit_resp.error_message);
+    assert!(edit_resp.checkpoint.is_some());
+    let patch_after_edit = edit_resp
+        .git_outcome
+        .ok_or("missing git outcome")?
+        .uncommitted_diff_patch;
+    assert!(!patch_after_edit.is_empty());
+
+    // 3. Git STATUS shows UNCOMMITTED, then STAGE, UNSTAGE, COMMIT -> COMMITTED_UNPUSHED.
+    let st_resp = execute_workspace_action(WorkspaceActionRequest {
+        action_id: "act-st".into(),
+        session_id: "sess-1".into(),
+        kind: WorkspaceActionKind::Git as i32,
+        workspace: make_ws(patch_after_edit.clone()),
+        git_action: Some(RunGitActionRequest {
+            session_id: "sess-1".into(),
+            action: GitActionKind::Status as i32,
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await;
+    assert!(st_resp.ok);
+    let st = st_resp.git_status.ok_or("missing status")?;
+    assert_eq!(st.delivery_state, GitDeliveryState::Uncommitted as i32);
+    assert_eq!(st.unstaged.len(), 1);
+
+    let commit_resp = execute_workspace_action(WorkspaceActionRequest {
+        action_id: "act-commit".into(),
+        session_id: "sess-1".into(),
+        kind: WorkspaceActionKind::Git as i32,
+        workspace: make_ws(patch_after_edit),
+        git_action: Some(RunGitActionRequest {
+            session_id: "sess-1".into(),
+            action: GitActionKind::Commit as i32,
+            commit_message: "feat: f04 commit".into(),
+            stage_all_if_empty: true,
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await;
+    assert!(commit_resp.ok, "commit failed: {}", commit_resp.error_message);
+    assert!(!commit_resp.commit_hash.is_empty());
+    let st_committed = commit_resp.git_status.ok_or("missing status")?;
+    assert_eq!(
+        st_committed.delivery_state,
+        GitDeliveryState::CommittedUnpushed as i32
+    );
+    assert_eq!(st_committed.ahead, 1);
+    let patch_with_commit = commit_resp
+        .git_outcome
+        .ok_or("missing outcome")?
+        .uncommitted_diff_patch;
+
+    // 4. Commit diff works in a fresh materialized workspace (simulating another worker!).
+    let cdiff_resp = execute_workspace_action(WorkspaceActionRequest {
+        action_id: "act-cdiff".into(),
+        session_id: "sess-1".into(),
+        kind: WorkspaceActionKind::Git as i32,
+        workspace: make_ws(patch_with_commit.clone()),
+        git_action: Some(RunGitActionRequest {
+            session_id: "sess-1".into(),
+            action: GitActionKind::CommitDiff as i32,
+            commit_hash: commit_resp.commit_hash.clone(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await;
+    assert!(cdiff_resp.ok, "commit diff failed: {}", cdiff_resp.error_message);
+    assert_eq!(cdiff_resp.diffs.len(), 1);
+    assert!(cdiff_resp.diffs[0].unified_diff.contains("+modified via action"));
+
+    // 5. Push to a bare remote succeeds and transitions state to PUSHED with ahead=0.
+    let bare = tempfile::tempdir()?;
+    run_git_with_envs(bare.path(), &["init", "--bare"], &[]).await?;
+    let bare_url = bare.path().to_string_lossy().into_owned();
+    run_git_with_envs(repo.path(), &["push", &bare_url, "HEAD:refs/heads/main"], &[]).await?;
+    let push_resp = execute_workspace_action(WorkspaceActionRequest {
+        action_id: "act-push".into(),
+        session_id: "sess-1".into(),
+        kind: WorkspaceActionKind::Git as i32,
+        workspace: Some(WorkspaceSource {
+            kind: Some(workspace_source::Kind::Git(GitWorkspace {
+                repo_url: bare_url.clone(),
+                r#ref: "main".into(),
+                base_diff_patch: {
+                    // Re-commit on top of bare_url so repo_id matches bare_url
+                    let seeded_edit = execute_workspace_action(WorkspaceActionRequest {
+                        action_id: "act-re-edit".into(),
+                        session_id: "sess-1".into(),
+                        kind: WorkspaceActionKind::RestoreFiles as i32,
+                        workspace: Some(WorkspaceSource {
+                            kind: Some(workspace_source::Kind::Git(GitWorkspace {
+                                repo_url: bare_url.clone(),
+                                r#ref: "main".into(),
+                                ..Default::default()
+                            })),
+                        }),
+                        restore_targets: vec![RestoreFileTarget {
+                            relative_path: "tracked.txt".into(),
+                            delete_file: false,
+                            content: b"pushed content\n".to_vec(),
+                            is_executable: false,
+                        }],
+                        ..Default::default()
+                    })
+                    .await;
+                    let p1 = seeded_edit.git_outcome.ok_or("outcome")?.uncommitted_diff_patch;
+                    let seeded_commit = execute_workspace_action(WorkspaceActionRequest {
+                        action_id: "act-re-commit".into(),
+                        session_id: "sess-1".into(),
+                        kind: WorkspaceActionKind::Git as i32,
+                        workspace: Some(WorkspaceSource {
+                            kind: Some(workspace_source::Kind::Git(GitWorkspace {
+                                repo_url: bare_url.clone(),
+                                r#ref: "main".into(),
+                                base_diff_patch: p1,
+                                ..Default::default()
+                            })),
+                        }),
+                        git_action: Some(RunGitActionRequest {
+                            session_id: "sess-1".into(),
+                            action: GitActionKind::Commit as i32,
+                            commit_message: "feat: ready to push".into(),
+                            stage_all_if_empty: true,
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    })
+                    .await;
+                    seeded_commit.git_outcome.ok_or("outcome")?.uncommitted_diff_patch
+                },
+                ..Default::default()
+            })),
+        }),
+        git_action: Some(RunGitActionRequest {
+            session_id: "sess-1".into(),
+            action: GitActionKind::Push as i32,
+            target_branch: "main".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await;
+    assert!(push_resp.ok, "push failed: {}", push_resp.error_message);
+    let st_pushed = push_resp.git_status.ok_or("missing pushed status")?;
+    assert_eq!(st_pushed.delivery_state, GitDeliveryState::Pushed as i32);
+    assert_eq!(st_pushed.ahead, 0);
+
+    // 6. Scratch git init works when workspace is empty_scratch.
+    let init_resp = execute_workspace_action(WorkspaceActionRequest {
+        action_id: "act-init".into(),
+        session_id: "sess-scratch".into(),
+        kind: WorkspaceActionKind::Git as i32,
+        workspace: Some(WorkspaceSource {
+            kind: Some(workspace_source::Kind::EmptyScratch(true)),
+        }),
+        git_action: Some(RunGitActionRequest {
+            session_id: "sess-scratch".into(),
+            action: GitActionKind::Init as i32,
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await;
+    assert!(init_resp.ok, "init failed: {}", init_resp.error_message);
+    assert!(init_resp.git_status.ok_or("status")?.is_repo);
+    assert!(init_resp.has_git_update);
+    Ok(())
+}

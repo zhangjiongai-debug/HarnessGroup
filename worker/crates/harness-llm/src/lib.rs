@@ -483,7 +483,11 @@ impl LlmClient {
         F: FnMut(LlmStreamDelta) + Send,
     {
         let url = resolve_endpoint_url(endpoint)?;
-        let messages = encode_openai_chat_messages(&req.system, &req.messages);
+        let messages = encode_openai_chat_messages(
+            &req.system,
+            &req.messages,
+            model_accepts_images(&endpoint.model),
+        );
         let mut body = json!({
             "model": endpoint.model.trim(),
             "messages": messages,
@@ -1765,6 +1769,18 @@ fn default_anthropic_max_tokens(model: &str) -> i32 {
     }
 }
 
+/// Models are assumed to take images unless the name matches a known text-only family
+/// (aligned with HarnessStudio ProviderProfile.guessVision).
+pub fn model_accepts_images(model: &str) -> bool {
+    let m = model.trim().to_lowercase();
+    if m.contains("vision") || m.contains("-vl") || m.contains("vl-") {
+        return true;
+    }
+    !["deepseek", "gpt-3.5", "o1-mini", "o1-preview", "o3-mini"]
+        .iter()
+        .any(|k| m.contains(k))
+}
+
 fn encode_image_data_url(img: &ImageRef) -> Option<String> {
     if !img.inline_bytes.is_empty() {
         let mime = if img.mime_type.is_empty() {
@@ -1781,7 +1797,22 @@ fn encode_image_data_url(img: &ImageRef) -> Option<String> {
     }
 }
 
-fn encode_openai_chat_messages(system: &str, messages: &[ChatMessage]) -> Vec<Value> {
+fn image_placeholder(img: &ImageRef) -> String {
+    let label = if !img.filename.is_empty() {
+        img.filename.as_str()
+    } else if !img.artifact_id.is_empty() {
+        img.artifact_id.as_str()
+    } else {
+        "image"
+    };
+    format!("[image omitted: {label}]")
+}
+
+fn encode_openai_chat_messages(
+    system: &str,
+    messages: &[ChatMessage],
+    accepts_images: bool,
+) -> Vec<Value> {
     let mut out = Vec::new();
     if !system.trim().is_empty() {
         out.push(json!({ "role": "system", "content": system }));
@@ -1834,7 +1865,9 @@ fn encode_openai_chat_messages(system: &str, messages: &[ChatMessage]) -> Vec<Va
                         user_parts.push(json!({ "type": "text", "text": t }));
                     }
                     Some(content_block::Kind::Image(img)) => {
-                        if let Some(data_url) = encode_image_data_url(img) {
+                        if !accepts_images {
+                            user_parts.push(json!({ "type": "text", "text": image_placeholder(img) }));
+                        } else if let Some(data_url) = encode_image_data_url(img) {
                             user_parts.push(json!({
                                 "type": "image_url",
                                 "image_url": { "url": data_url }
@@ -1861,7 +1894,8 @@ fn encode_openai_chat_messages(system: &str, messages: &[ChatMessage]) -> Vec<Va
 /// Builds the Anthropic Messages API request body with ephemeral prompt caching
 /// on system prompt, last tool, and trailing message block (aligned with HarnessStudio).
 pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
-    let mut messages = encode_anthropic_messages(&req.messages);
+    let mut messages =
+        encode_anthropic_messages(&req.messages, model_accepts_images(&endpoint.model));
     if let Some(last_msg) = messages.last_mut() {
         if let Some(blocks) = last_msg.get_mut("content").and_then(Value::as_array_mut) {
             if let Some(last_block) = blocks.last_mut().and_then(Value::as_object_mut) {
@@ -1917,7 +1951,11 @@ pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -
     } else {
         None
     };
-    let input_items = encode_responses_input(&req.messages, namespace);
+    let input_items = encode_responses_input(
+        &req.messages,
+        namespace,
+        model_accepts_images(&endpoint.model),
+    );
     let mut body = json!({
         "model": endpoint.model.trim(),
         "input": input_items,
@@ -2015,7 +2053,11 @@ pub fn chatgpt_plan_error_hint(text: &str) -> Option<String> {
     None
 }
 
-fn encode_responses_input(messages: &[ChatMessage], tool_namespace: Option<&str>) -> Vec<Value> {
+fn encode_responses_input(
+    messages: &[ChatMessage],
+    tool_namespace: Option<&str>,
+    accepts_images: bool,
+) -> Vec<Value> {
     let mut items = Vec::new();
     for msg in messages {
         if msg.role == "assistant" {
@@ -2092,7 +2134,9 @@ fn encode_responses_input(messages: &[ChatMessage], tool_namespace: Option<&str>
                         content.push(json!({ "type": "input_text", "text": t }));
                     }
                     Some(content_block::Kind::Image(img)) => {
-                        if let Some(url) = encode_image_data_url(img) {
+                        if !accepts_images {
+                            content.push(json!({ "type": "input_text", "text": image_placeholder(img) }));
+                        } else if let Some(url) = encode_image_data_url(img) {
                             content.push(json!({ "type": "input_image", "image_url": url }));
                         }
                     }
@@ -2111,7 +2155,7 @@ fn encode_responses_input(messages: &[ChatMessage], tool_namespace: Option<&str>
     items
 }
 
-fn encode_anthropic_messages(messages: &[ChatMessage]) -> Vec<Value> {
+fn encode_anthropic_messages(messages: &[ChatMessage], accepts_images: bool) -> Vec<Value> {
     let mut out: Vec<(String, Vec<Value>)> = Vec::new();
     for msg in messages {
         let role = if msg.role == "assistant" {
@@ -2144,20 +2188,24 @@ fn encode_anthropic_messages(messages: &[ChatMessage]) -> Vec<Value> {
                     }));
                 }
                 Some(content_block::Kind::Image(img)) if !img.inline_bytes.is_empty() => {
-                    let mime = if img.mime_type.is_empty() {
-                        "image/png"
+                    if !accepts_images {
+                        blocks.push(json!({ "type": "text", "text": image_placeholder(img) }));
                     } else {
-                        &img.mime_type
-                    };
-                    let b64 = base64::engine::general_purpose::STANDARD.encode(&img.inline_bytes);
-                    blocks.push(json!({
-                        "type": "image",
-                        "source": {
-                            "type": "base64",
-                            "media_type": mime,
-                            "data": b64,
-                        }
-                    }));
+                        let mime = if img.mime_type.is_empty() {
+                            "image/png"
+                        } else {
+                            &img.mime_type
+                        };
+                        let b64 = base64::engine::general_purpose::STANDARD.encode(&img.inline_bytes);
+                        blocks.push(json!({
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": mime,
+                                "data": b64,
+                            }
+                        }));
+                    }
                 }
                 _ => {}
             }

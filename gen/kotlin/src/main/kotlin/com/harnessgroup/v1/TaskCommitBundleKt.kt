@@ -661,6 +661,176 @@ public object TaskCommitBundleKt {
     public fun clearCommitVersion() {
       _builder.clearCommitVersion()
     }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class CheckpointsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * ```
+     *
+     * `repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];`
+     */
+     public val checkpoints: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointRecord, CheckpointsProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.checkpointsList
+      )
+    /**
+     * ```
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * ```
+     *
+     * `repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];`
+     * @param value The checkpoints to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addCheckpoints")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointRecord, CheckpointsProxy>.add(value: com.harnessgroup.v1.CheckpointRecord) {
+      _builder.addCheckpoints(value)
+    }
+    /**
+     * ```
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * ```
+     *
+     * `repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];`
+     * @param value The checkpoints to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignCheckpoints")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointRecord, CheckpointsProxy>.plusAssign(value: com.harnessgroup.v1.CheckpointRecord) {
+      add(value)
+    }
+    /**
+     * ```
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * ```
+     *
+     * `repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];`
+     * @param values The checkpoints to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllCheckpoints")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointRecord, CheckpointsProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.CheckpointRecord>) {
+      _builder.addAllCheckpoints(values)
+    }
+    /**
+     * ```
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * ```
+     *
+     * `repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];`
+     * @param values The checkpoints to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllCheckpoints")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointRecord, CheckpointsProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.CheckpointRecord>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * ```
+     *
+     * `repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];`
+     * @param index The index to set the value at.
+     * @param value The checkpoints to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setCheckpoints")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointRecord, CheckpointsProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.CheckpointRecord) {
+      _builder.setCheckpoints(index, value)
+    }
+    /**
+     * ```
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * ```
+     *
+     * `repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearCheckpoints")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointRecord, CheckpointsProxy>.clear() {
+      _builder.clearCheckpoints()
+    }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class CheckpointBlobsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];`
+     */
+     public val checkpointBlobs: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointBlob, CheckpointBlobsProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.checkpointBlobsList
+      )
+    /**
+     * `repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];`
+     * @param value The checkpointBlobs to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addCheckpointBlobs")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointBlob, CheckpointBlobsProxy>.add(value: com.harnessgroup.v1.CheckpointBlob) {
+      _builder.addCheckpointBlobs(value)
+    }
+    /**
+     * `repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];`
+     * @param value The checkpointBlobs to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignCheckpointBlobs")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointBlob, CheckpointBlobsProxy>.plusAssign(value: com.harnessgroup.v1.CheckpointBlob) {
+      add(value)
+    }
+    /**
+     * `repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];`
+     * @param values The checkpointBlobs to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllCheckpointBlobs")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointBlob, CheckpointBlobsProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.CheckpointBlob>) {
+      _builder.addAllCheckpointBlobs(values)
+    }
+    /**
+     * `repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];`
+     * @param values The checkpointBlobs to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllCheckpointBlobs")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointBlob, CheckpointBlobsProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.CheckpointBlob>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];`
+     * @param index The index to set the value at.
+     * @param value The checkpointBlobs to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setCheckpointBlobs")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointBlob, CheckpointBlobsProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.CheckpointBlob) {
+      _builder.setCheckpointBlobs(index, value)
+    }
+    /**
+     * `repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearCheckpointBlobs")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointBlob, CheckpointBlobsProxy>.clear() {
+      _builder.clearCheckpointBlobs()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

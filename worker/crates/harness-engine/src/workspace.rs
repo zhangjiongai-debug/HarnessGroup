@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-mod snapshot;
+pub(crate) mod snapshot;
 
 use harness_proto::harness::v1::{
     workspace_source, GitOutcome, GitWorkspace, SkillBundle, WorkspaceSource,
@@ -28,10 +28,10 @@ pub struct PreparedWorkspace {
     git: Option<PreparedGit>,
 }
 
-struct PreparedGit {
-    config: GitWorkspace,
-    base: String,
-    pushes_source: bool,
+pub(crate) struct PreparedGit {
+    pub(crate) config: GitWorkspace,
+    pub(crate) base: String,
+    pub(crate) pushes_source: bool,
 }
 
 impl Drop for PreparedWorkspace {
@@ -41,7 +41,7 @@ impl Drop for PreparedWorkspace {
     }
 }
 
-struct EphemeralFilesGuard(Vec<PathBuf>);
+pub(crate) struct EphemeralFilesGuard(Vec<PathBuf>);
 
 impl Drop for EphemeralFilesGuard {
     fn drop(&mut self) {
@@ -54,6 +54,26 @@ impl Drop for EphemeralFilesGuard {
 impl PreparedWorkspace {
     pub fn is_scratch(&self) -> bool {
         self.git.is_none()
+    }
+
+    pub(crate) fn git_info(&self) -> Option<&PreparedGit> {
+        self.git.as_ref()
+    }
+
+    pub(crate) fn set_git_base(&mut self, new_base: String) {
+        if let Some(ref mut g) = self.git {
+            g.base = new_base;
+        }
+    }
+
+    pub(crate) fn mark_scratch_git_initialized(&mut self) {
+        if self.git.is_none() {
+            self.git = Some(PreparedGit {
+                config: GitWorkspace::default(),
+                base: String::new(),
+                pushes_source: false,
+            });
+        }
     }
 
     pub async fn materialize(
@@ -104,6 +124,25 @@ impl PreparedWorkspace {
                 });
                 Ok(prepared)
             }
+            Some(workspace_source::Kind::Git(git))
+                if git.base_diff_patch.starts_with(snapshot::PREFIX) =>
+            {
+                let ws_dir = base_tmp.join(format!("ws-{run_id}"));
+                std::fs::create_dir_all(&ws_dir)?;
+                let mut prepared = Self {
+                    workspace_dir: ws_dir,
+                    runtime_dir,
+                    git: None,
+                };
+                run_git_with_envs(&prepared.workspace_dir, &["init"], &[]).await?;
+                snapshot::restore(&prepared.workspace_dir, &prepared.runtime_dir, git, "").await?;
+                prepared.git = Some(PreparedGit {
+                    config: GitWorkspace::default(),
+                    base: String::new(),
+                    pushes_source: false,
+                });
+                Ok(prepared)
+            }
             _ => {
                 let ws_dir = base_tmp.join(format!("scratch-{run_id}"));
                 std::fs::create_dir_all(&ws_dir)?;
@@ -129,27 +168,63 @@ impl PreparedWorkspace {
         if !dir.join(".git").is_dir() {
             return Err(WorkspaceError::Git("工作区缺少 .git 目录".into()));
         }
-        let head_sha = snapshot::rev_parse(dir, "HEAD").await?;
-        let branch = git_text(dir, &["rev-parse", "--abbrev-ref", "HEAD"], &[]).await?;
+        let head_sha = snapshot::rev_parse(dir, "HEAD").await.unwrap_or_default();
+        let branch = git_text(dir, &["rev-parse", "--abbrev-ref", "HEAD"], &[])
+            .await
+            .unwrap_or_else(|_| {
+                std::fs::read_to_string(dir.join(".git/HEAD"))
+                    .ok()
+                    .and_then(|s| s.trim().strip_prefix("ref: refs/heads/").map(str::to_string))
+                    .unwrap_or_default()
+            });
         let target = git.push_target_branch.trim();
         let mut outcome = snapshot::capture(dir, &self.runtime_dir, git, base).await?;
-        let pushed = !target.is_empty()
-            && push_git_branch(dir, &self.runtime_dir, git, target)
-                .await
-                .is_ok();
+        let mut pushed = false;
+        let mut push_error = String::new();
+        if !target.is_empty() {
+            match push_git_branch(dir, &self.runtime_dir, git, target).await {
+                Ok(()) => pushed = true,
+                Err(e) => push_error = e.to_string(),
+            }
+        }
         // If this run advanced the source branch itself, only the remaining
         // uncommitted changes need replaying on the next clone.
-        if pushed && *pushes_source && &head_sha != base {
+        let effective_base = if pushed && *pushes_source && !head_sha.is_empty() && &head_sha != base
+        {
             outcome = snapshot::capture(dir, &self.runtime_dir, git, &head_sha).await?;
-        }
+            head_sha.as_str()
+        } else {
+            base.as_str()
+        };
+        let ahead_count = count_ahead_commits(dir, effective_base, &head_sha).await;
+        let has_uncommitted_changes = !outcome.1.is_empty();
         Ok(Some(GitOutcome {
             head_sha,
             branch,
             pushed,
             uncommitted_diff_patch: outcome.0,
             changed_files: outcome.1,
+            push_error,
+            ahead_count,
+            has_uncommitted_changes,
         }))
     }
+}
+
+pub(crate) async fn count_ahead_commits(dir: &Path, base: &str, head_sha: &str) -> i32 {
+    if head_sha.is_empty() || head_sha == base {
+        return 0;
+    }
+    let range = if base.is_empty() {
+        "HEAD".to_string()
+    } else {
+        format!("{base}..HEAD")
+    };
+    git_text(dir, &["rev-list", "--count", &range], &[])
+        .await
+        .ok()
+        .and_then(|s| s.parse::<i32>().ok())
+        .unwrap_or(0)
 }
 
 fn materialize_skills(runtime_dir: &Path, skills: &[SkillBundle]) -> Result<(), std::io::Error> {
@@ -182,7 +257,7 @@ fn materialize_skills(runtime_dir: &Path, skills: &[SkillBundle]) -> Result<(), 
     Ok(())
 }
 
-fn prepare_git_cred_envs(
+pub(crate) fn prepare_git_cred_envs(
     runtime_dir: &Path,
     git: &GitWorkspace,
 ) -> Result<(Vec<(String, String)>, EphemeralFilesGuard), std::io::Error> {
@@ -280,7 +355,7 @@ async fn push_git_branch(
     Ok(())
 }
 
-async fn run_git_with_envs(
+pub(crate) async fn run_git_with_envs(
     cwd: &Path,
     args: &[&str],
     envs: &[(String, String)],
@@ -306,7 +381,7 @@ async fn run_git_with_envs(
     Ok(out.stdout)
 }
 
-async fn git_text(
+pub(crate) async fn git_text(
     cwd: &Path,
     args: &[&str],
     envs: &[(String, String)],

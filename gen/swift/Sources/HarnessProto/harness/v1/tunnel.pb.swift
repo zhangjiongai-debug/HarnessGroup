@@ -8,6 +8,11 @@
 // For information on using the generated types, please see the documentation:
 //   https://github.com/apple/swift-protobuf/
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 import SwiftProtobuf
 
 // If the compiler emits an error on this type, it is because this file
@@ -18,6 +23,48 @@ import SwiftProtobuf
 fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobuf.ProtobufAPIVersionCheck {
   struct _2: SwiftProtobuf.ProtobufAPIVersion_2 {}
   typealias Version = _2
+}
+
+public nonisolated enum HV1WorkspaceActionKind: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case captureCheckpoint // = 1
+  case restoreFiles // = 2
+  case git // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .captureCheckpoint
+    case 2: self = .restoreFiles
+    case 3: self = .git
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .captureCheckpoint: return 1
+    case .restoreFiles: return 2
+    case .git: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1WorkspaceActionKind] = [
+    .unspecified,
+    .captureCheckpoint,
+    .restoreFiles,
+    .git,
+  ]
+
 }
 
 public nonisolated struct HV1WorkerHello: @unchecked Sendable {
@@ -222,6 +269,188 @@ public nonisolated struct HV1RetryMcpServerCommand: Sendable {
   public init() {}
 }
 
+public nonisolated struct HV1RestoreFileTarget: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var relativePath: String = String()
+
+  public var deleteFile: Bool = false
+
+  public var content: Data = Data()
+
+  public var isExecutable: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1WorkspaceActionRequest: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var actionID: String {
+    get {_storage._actionID}
+    set {_uniqueStorage()._actionID = newValue}
+  }
+
+  public var sessionID: String {
+    get {_storage._sessionID}
+    set {_uniqueStorage()._sessionID = newValue}
+  }
+
+  public var kind: HV1WorkspaceActionKind {
+    get {_storage._kind}
+    set {_uniqueStorage()._kind = newValue}
+  }
+
+  public var workspace: HV1WorkspaceSource {
+    get {_storage._workspace ?? HV1WorkspaceSource()}
+    set {_uniqueStorage()._workspace = newValue}
+  }
+  /// Returns true if `workspace` has been explicitly set.
+  public var hasWorkspace: Bool {_storage._workspace != nil}
+  /// Clears the value of `workspace`. Subsequent reads from it will return its default value.
+  public mutating func clearWorkspace() {_uniqueStorage()._workspace = nil}
+
+  public var githubAccessToken: String {
+    get {_storage._githubAccessToken}
+    set {_uniqueStorage()._githubAccessToken = newValue}
+  }
+
+  public var githubBotName: String {
+    get {_storage._githubBotName}
+    set {_uniqueStorage()._githubBotName = newValue}
+  }
+
+  public var githubBotEmail: String {
+    get {_storage._githubBotEmail}
+    set {_uniqueStorage()._githubBotEmail = newValue}
+  }
+
+  public var restoreTargets: [HV1RestoreFileTarget] {
+    get {_storage._restoreTargets}
+    set {_uniqueStorage()._restoreTargets = newValue}
+  }
+
+  public var captureBackup: Bool {
+    get {_storage._captureBackup}
+    set {_uniqueStorage()._captureBackup = newValue}
+  }
+
+  public var gitAction: HV1RunGitActionRequest {
+    get {_storage._gitAction ?? HV1RunGitActionRequest()}
+    set {_uniqueStorage()._gitAction = newValue}
+  }
+  /// Returns true if `gitAction` has been explicitly set.
+  public var hasGitAction: Bool {_storage._gitAction != nil}
+  /// Clears the value of `gitAction`. Subsequent reads from it will return its default value.
+  public mutating func clearGitAction() {_uniqueStorage()._gitAction = nil}
+
+  public var checkpointTitle: String {
+    get {_storage._checkpointTitle}
+    set {_uniqueStorage()._checkpointTitle = newValue}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+public nonisolated struct HV1WorkspaceActionResponse: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var actionID: String {
+    get {_storage._actionID}
+    set {_uniqueStorage()._actionID = newValue}
+  }
+
+  public var ok: Bool {
+    get {_storage._ok}
+    set {_uniqueStorage()._ok = newValue}
+  }
+
+  public var errorMessage: String {
+    get {_storage._errorMessage}
+    set {_uniqueStorage()._errorMessage = newValue}
+  }
+
+  public var hasGitUpdate_p: Bool {
+    get {_storage._hasGitUpdate_p}
+    set {_uniqueStorage()._hasGitUpdate_p = newValue}
+  }
+
+  public var gitOutcome: HV1GitOutcome {
+    get {_storage._gitOutcome ?? HV1GitOutcome()}
+    set {_uniqueStorage()._gitOutcome = newValue}
+  }
+  /// Returns true if `gitOutcome` has been explicitly set.
+  public var hasGitOutcome: Bool {_storage._gitOutcome != nil}
+  /// Clears the value of `gitOutcome`. Subsequent reads from it will return its default value.
+  public mutating func clearGitOutcome() {_uniqueStorage()._gitOutcome = nil}
+
+  public var checkpoint: HV1CheckpointRecord {
+    get {_storage._checkpoint ?? HV1CheckpointRecord()}
+    set {_uniqueStorage()._checkpoint = newValue}
+  }
+  /// Returns true if `checkpoint` has been explicitly set.
+  public var hasCheckpoint: Bool {_storage._checkpoint != nil}
+  /// Clears the value of `checkpoint`. Subsequent reads from it will return its default value.
+  public mutating func clearCheckpoint() {_uniqueStorage()._checkpoint = nil}
+
+  public var blobs: [HV1CheckpointBlob] {
+    get {_storage._blobs}
+    set {_uniqueStorage()._blobs = newValue}
+  }
+
+  public var restoredFiles: [String] {
+    get {_storage._restoredFiles}
+    set {_uniqueStorage()._restoredFiles = newValue}
+  }
+
+  public var deletedFiles: [String] {
+    get {_storage._deletedFiles}
+    set {_uniqueStorage()._deletedFiles = newValue}
+  }
+
+  public var gitStatus: HV1GitWorkspaceStatus {
+    get {_storage._gitStatus ?? HV1GitWorkspaceStatus()}
+    set {_uniqueStorage()._gitStatus = newValue}
+  }
+  /// Returns true if `gitStatus` has been explicitly set.
+  public var hasGitStatus: Bool {_storage._gitStatus != nil}
+  /// Clears the value of `gitStatus`. Subsequent reads from it will return its default value.
+  public mutating func clearGitStatus() {_uniqueStorage()._gitStatus = nil}
+
+  public var gitMessage: String {
+    get {_storage._gitMessage}
+    set {_uniqueStorage()._gitMessage = newValue}
+  }
+
+  public var diffs: [HV1FileUnifiedDiff] {
+    get {_storage._diffs}
+    set {_uniqueStorage()._diffs = newValue}
+  }
+
+  public var commitHash: String {
+    get {_storage._commitHash}
+    set {_uniqueStorage()._commitHash = newValue}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
 public nonisolated struct HV1WorkerToControlFrame: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -277,6 +506,14 @@ public nonisolated struct HV1WorkerToControlFrame: Sendable {
     set {frame = .updateReport(newValue)}
   }
 
+  public var workspaceActionResult: HV1WorkspaceActionResponse {
+    get {
+      if case .workspaceActionResult(let v)? = frame {return v}
+      return HV1WorkspaceActionResponse()
+    }
+    set {frame = .workspaceActionResult(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Frame: Equatable, Sendable {
@@ -286,6 +523,7 @@ public nonisolated struct HV1WorkerToControlFrame: Sendable {
     case runCommit(HV1TaskCommitBundle)
     case ackControlSeq(UInt64)
     case updateReport(HV1WorkerUpdateReport)
+    case workspaceActionResult(HV1WorkspaceActionResponse)
 
   }
 
@@ -373,6 +611,14 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     set {frame = .retryMcp(newValue)}
   }
 
+  public var workspaceAction: HV1WorkspaceActionRequest {
+    get {
+      if case .workspaceAction(let v)? = frame {return v}
+      return HV1WorkspaceActionRequest()
+    }
+    set {frame = .workspaceAction(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Frame: Equatable, Sendable {
@@ -385,6 +631,7 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     case runAck(HV1RunAck)
     case revokeGrant(HV1RevokeSessionGrantCommand)
     case retryMcp(HV1RetryMcpServerCommand)
+    case workspaceAction(HV1WorkspaceActionRequest)
 
   }
 
@@ -394,6 +641,10 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "harness.v1"
+
+nonisolated extension HV1WorkspaceActionKind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0WORKSPACE_ACTION_KIND_UNSPECIFIED\0\u{1}WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT\0\u{1}WORKSPACE_ACTION_KIND_RESTORE_FILES\0\u{1}WORKSPACE_ACTION_KIND_GIT\0")
+}
 
 nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkerHello"
@@ -836,9 +1087,348 @@ nonisolated extension HV1RetryMcpServerCommand: SwiftProtobuf.Message, SwiftProt
   }
 }
 
+nonisolated extension HV1RestoreFileTarget: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RestoreFileTarget"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}relative_path\0\u{3}delete_file\0\u{1}content\0\u{3}is_executable\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.relativePath) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.deleteFile) }()
+      case 3: try { try decoder.decodeSingularBytesField(value: &self.content) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.isExecutable) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.relativePath.isEmpty {
+      try visitor.visitSingularStringField(value: self.relativePath, fieldNumber: 1)
+    }
+    if self.deleteFile != false {
+      try visitor.visitSingularBoolField(value: self.deleteFile, fieldNumber: 2)
+    }
+    if !self.content.isEmpty {
+      try visitor.visitSingularBytesField(value: self.content, fieldNumber: 3)
+    }
+    if self.isExecutable != false {
+      try visitor.visitSingularBoolField(value: self.isExecutable, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RestoreFileTarget, rhs: HV1RestoreFileTarget) -> Bool {
+    if lhs.relativePath != rhs.relativePath {return false}
+    if lhs.deleteFile != rhs.deleteFile {return false}
+    if lhs.content != rhs.content {return false}
+    if lhs.isExecutable != rhs.isExecutable {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1WorkspaceActionRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".WorkspaceActionRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}action_id\0\u{3}session_id\0\u{1}kind\0\u{1}workspace\0\u{3}github_access_token\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}restore_targets\0\u{3}capture_backup\0\u{3}git_action\0\u{3}checkpoint_title\0")
+
+  fileprivate class _StorageClass {
+    var _actionID: String = String()
+    var _sessionID: String = String()
+    var _kind: HV1WorkspaceActionKind = .unspecified
+    var _workspace: HV1WorkspaceSource? = nil
+    var _githubAccessToken: String = String()
+    var _githubBotName: String = String()
+    var _githubBotEmail: String = String()
+    var _restoreTargets: [HV1RestoreFileTarget] = []
+    var _captureBackup: Bool = false
+    var _gitAction: HV1RunGitActionRequest? = nil
+    var _checkpointTitle: String = String()
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _actionID = source._actionID
+      _sessionID = source._sessionID
+      _kind = source._kind
+      _workspace = source._workspace
+      _githubAccessToken = source._githubAccessToken
+      _githubBotName = source._githubBotName
+      _githubBotEmail = source._githubBotEmail
+      _restoreTargets = source._restoreTargets
+      _captureBackup = source._captureBackup
+      _gitAction = source._gitAction
+      _checkpointTitle = source._checkpointTitle
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._actionID) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._sessionID) }()
+        case 3: try { try decoder.decodeSingularEnumField(value: &_storage._kind) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._workspace) }()
+        case 5: try { try decoder.decodeSingularStringField(value: &_storage._githubAccessToken) }()
+        case 6: try { try decoder.decodeSingularStringField(value: &_storage._githubBotName) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._githubBotEmail) }()
+        case 8: try { try decoder.decodeRepeatedMessageField(value: &_storage._restoreTargets) }()
+        case 9: try { try decoder.decodeSingularBoolField(value: &_storage._captureBackup) }()
+        case 10: try { try decoder.decodeSingularMessageField(value: &_storage._gitAction) }()
+        case 11: try { try decoder.decodeSingularStringField(value: &_storage._checkpointTitle) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._actionID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._actionID, fieldNumber: 1)
+      }
+      if !_storage._sessionID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._sessionID, fieldNumber: 2)
+      }
+      if _storage._kind != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._kind, fieldNumber: 3)
+      }
+      try { if let v = _storage._workspace {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
+      if !_storage._githubAccessToken.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._githubAccessToken, fieldNumber: 5)
+      }
+      if !_storage._githubBotName.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._githubBotName, fieldNumber: 6)
+      }
+      if !_storage._githubBotEmail.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._githubBotEmail, fieldNumber: 7)
+      }
+      if !_storage._restoreTargets.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._restoreTargets, fieldNumber: 8)
+      }
+      if _storage._captureBackup != false {
+        try visitor.visitSingularBoolField(value: _storage._captureBackup, fieldNumber: 9)
+      }
+      try { if let v = _storage._gitAction {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+      } }()
+      if !_storage._checkpointTitle.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._checkpointTitle, fieldNumber: 11)
+      }
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1WorkspaceActionRequest, rhs: HV1WorkspaceActionRequest) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._actionID != rhs_storage._actionID {return false}
+        if _storage._sessionID != rhs_storage._sessionID {return false}
+        if _storage._kind != rhs_storage._kind {return false}
+        if _storage._workspace != rhs_storage._workspace {return false}
+        if _storage._githubAccessToken != rhs_storage._githubAccessToken {return false}
+        if _storage._githubBotName != rhs_storage._githubBotName {return false}
+        if _storage._githubBotEmail != rhs_storage._githubBotEmail {return false}
+        if _storage._restoreTargets != rhs_storage._restoreTargets {return false}
+        if _storage._captureBackup != rhs_storage._captureBackup {return false}
+        if _storage._gitAction != rhs_storage._gitAction {return false}
+        if _storage._checkpointTitle != rhs_storage._checkpointTitle {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1WorkspaceActionResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".WorkspaceActionResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}action_id\0\u{1}ok\0\u{3}error_message\0\u{3}has_git_update\0\u{3}git_outcome\0\u{1}checkpoint\0\u{1}blobs\0\u{3}restored_files\0\u{3}deleted_files\0\u{3}git_status\0\u{3}git_message\0\u{1}diffs\0\u{3}commit_hash\0")
+
+  fileprivate class _StorageClass {
+    var _actionID: String = String()
+    var _ok: Bool = false
+    var _errorMessage: String = String()
+    var _hasGitUpdate_p: Bool = false
+    var _gitOutcome: HV1GitOutcome? = nil
+    var _checkpoint: HV1CheckpointRecord? = nil
+    var _blobs: [HV1CheckpointBlob] = []
+    var _restoredFiles: [String] = []
+    var _deletedFiles: [String] = []
+    var _gitStatus: HV1GitWorkspaceStatus? = nil
+    var _gitMessage: String = String()
+    var _diffs: [HV1FileUnifiedDiff] = []
+    var _commitHash: String = String()
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _actionID = source._actionID
+      _ok = source._ok
+      _errorMessage = source._errorMessage
+      _hasGitUpdate_p = source._hasGitUpdate_p
+      _gitOutcome = source._gitOutcome
+      _checkpoint = source._checkpoint
+      _blobs = source._blobs
+      _restoredFiles = source._restoredFiles
+      _deletedFiles = source._deletedFiles
+      _gitStatus = source._gitStatus
+      _gitMessage = source._gitMessage
+      _diffs = source._diffs
+      _commitHash = source._commitHash
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._actionID) }()
+        case 2: try { try decoder.decodeSingularBoolField(value: &_storage._ok) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._errorMessage) }()
+        case 4: try { try decoder.decodeSingularBoolField(value: &_storage._hasGitUpdate_p) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._gitOutcome) }()
+        case 6: try { try decoder.decodeSingularMessageField(value: &_storage._checkpoint) }()
+        case 7: try { try decoder.decodeRepeatedMessageField(value: &_storage._blobs) }()
+        case 8: try { try decoder.decodeRepeatedStringField(value: &_storage._restoredFiles) }()
+        case 9: try { try decoder.decodeRepeatedStringField(value: &_storage._deletedFiles) }()
+        case 10: try { try decoder.decodeSingularMessageField(value: &_storage._gitStatus) }()
+        case 11: try { try decoder.decodeSingularStringField(value: &_storage._gitMessage) }()
+        case 12: try { try decoder.decodeRepeatedMessageField(value: &_storage._diffs) }()
+        case 13: try { try decoder.decodeSingularStringField(value: &_storage._commitHash) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._actionID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._actionID, fieldNumber: 1)
+      }
+      if _storage._ok != false {
+        try visitor.visitSingularBoolField(value: _storage._ok, fieldNumber: 2)
+      }
+      if !_storage._errorMessage.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._errorMessage, fieldNumber: 3)
+      }
+      if _storage._hasGitUpdate_p != false {
+        try visitor.visitSingularBoolField(value: _storage._hasGitUpdate_p, fieldNumber: 4)
+      }
+      try { if let v = _storage._gitOutcome {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      try { if let v = _storage._checkpoint {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+      } }()
+      if !_storage._blobs.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._blobs, fieldNumber: 7)
+      }
+      if !_storage._restoredFiles.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._restoredFiles, fieldNumber: 8)
+      }
+      if !_storage._deletedFiles.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._deletedFiles, fieldNumber: 9)
+      }
+      try { if let v = _storage._gitStatus {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+      } }()
+      if !_storage._gitMessage.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._gitMessage, fieldNumber: 11)
+      }
+      if !_storage._diffs.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._diffs, fieldNumber: 12)
+      }
+      if !_storage._commitHash.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._commitHash, fieldNumber: 13)
+      }
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1WorkspaceActionResponse, rhs: HV1WorkspaceActionResponse) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._actionID != rhs_storage._actionID {return false}
+        if _storage._ok != rhs_storage._ok {return false}
+        if _storage._errorMessage != rhs_storage._errorMessage {return false}
+        if _storage._hasGitUpdate_p != rhs_storage._hasGitUpdate_p {return false}
+        if _storage._gitOutcome != rhs_storage._gitOutcome {return false}
+        if _storage._checkpoint != rhs_storage._checkpoint {return false}
+        if _storage._blobs != rhs_storage._blobs {return false}
+        if _storage._restoredFiles != rhs_storage._restoredFiles {return false}
+        if _storage._deletedFiles != rhs_storage._deletedFiles {return false}
+        if _storage._gitStatus != rhs_storage._gitStatus {return false}
+        if _storage._gitMessage != rhs_storage._gitMessage {return false}
+        if _storage._diffs != rhs_storage._diffs {return false}
+        if _storage._commitHash != rhs_storage._commitHash {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkerToControlFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hello\0\u{1}heartbeat\0\u{3}run_event\0\u{3}run_commit\0\u{3}ack_control_seq\0\u{3}update_report\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hello\0\u{1}heartbeat\0\u{3}run_event\0\u{3}run_commit\0\u{3}ack_control_seq\0\u{3}update_report\0\u{3}workspace_action_result\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -919,6 +1509,19 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
           self.frame = .updateReport(v)
         }
       }()
+      case 7: try {
+        var v: HV1WorkspaceActionResponse?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .workspaceActionResult(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .workspaceActionResult(v)
+        }
+      }()
       default: break
       }
     }
@@ -954,6 +1557,10 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
       guard case .updateReport(let v)? = self.frame else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
     }()
+    case .workspaceActionResult?: try {
+      guard case .workspaceActionResult(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -968,7 +1575,7 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ControlToWorkerFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0\u{3}run_ack\0\u{3}revoke_grant\0\u{3}retry_mcp\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0\u{3}run_ack\0\u{3}revoke_grant\0\u{3}retry_mcp\0\u{3}workspace_action\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1084,6 +1691,19 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
           self.frame = .retryMcp(v)
         }
       }()
+      case 11: try {
+        var v: HV1WorkspaceActionRequest?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .workspaceAction(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .workspaceAction(v)
+        }
+      }()
       default: break
       }
     }
@@ -1133,6 +1753,10 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
     case .retryMcp?: try {
       guard case .retryMcp(let v)? = self.frame else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+    }()
+    case .workspaceAction?: try {
+      guard case .workspaceAction(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
     }()
     case nil: break
     }

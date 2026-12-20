@@ -1002,6 +1002,677 @@ impl<'de> serde::Deserialize<'de> for CheckWorkerUpdatesResponse {
         deserializer.deserialize_struct("harness.v1.CheckWorkerUpdatesResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for CheckpointBlob {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.sha256.is_empty() {
+            len += 1;
+        }
+        if !self.content.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CheckpointBlob", len)?;
+        if !self.sha256.is_empty() {
+            struct_ser.serialize_field("sha256", &self.sha256)?;
+        }
+        if !self.content.is_empty() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("content", pbjson::private::base64::encode(&self.content).as_str())?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CheckpointBlob {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "sha256",
+            "content",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Sha256,
+            Content,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sha256" => Ok(GeneratedField::Sha256),
+                            "content" => Ok(GeneratedField::Content),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CheckpointBlob;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CheckpointBlob")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CheckpointBlob, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut sha256__ = None;
+                let mut content__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Sha256 => {
+                            if sha256__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sha256"));
+                            }
+                            sha256__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Content => {
+                            if content__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("content"));
+                            }
+                            content__ = 
+                                Some(map_.next_value::<::pbjson::private::BytesDeserialize<_>>()?.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(CheckpointBlob {
+                    sha256: sha256__.unwrap_or_default(),
+                    content: content__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CheckpointBlob", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for CheckpointFileChange {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.relative_path.is_empty() {
+            len += 1;
+        }
+        if self.before.is_some() {
+            len += 1;
+        }
+        if self.after.is_some() {
+            len += 1;
+        }
+        if self.added_lines != 0 {
+            len += 1;
+        }
+        if self.removed_lines != 0 {
+            len += 1;
+        }
+        if self.is_binary {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CheckpointFileChange", len)?;
+        if !self.relative_path.is_empty() {
+            struct_ser.serialize_field("relativePath", &self.relative_path)?;
+        }
+        if let Some(v) = self.before.as_ref() {
+            struct_ser.serialize_field("before", v)?;
+        }
+        if let Some(v) = self.after.as_ref() {
+            struct_ser.serialize_field("after", v)?;
+        }
+        if self.added_lines != 0 {
+            struct_ser.serialize_field("addedLines", &self.added_lines)?;
+        }
+        if self.removed_lines != 0 {
+            struct_ser.serialize_field("removedLines", &self.removed_lines)?;
+        }
+        if self.is_binary {
+            struct_ser.serialize_field("isBinary", &self.is_binary)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CheckpointFileChange {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "relative_path",
+            "relativePath",
+            "before",
+            "after",
+            "added_lines",
+            "addedLines",
+            "removed_lines",
+            "removedLines",
+            "is_binary",
+            "isBinary",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            RelativePath,
+            Before,
+            After,
+            AddedLines,
+            RemovedLines,
+            IsBinary,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "relativePath" | "relative_path" => Ok(GeneratedField::RelativePath),
+                            "before" => Ok(GeneratedField::Before),
+                            "after" => Ok(GeneratedField::After),
+                            "addedLines" | "added_lines" => Ok(GeneratedField::AddedLines),
+                            "removedLines" | "removed_lines" => Ok(GeneratedField::RemovedLines),
+                            "isBinary" | "is_binary" => Ok(GeneratedField::IsBinary),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CheckpointFileChange;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CheckpointFileChange")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CheckpointFileChange, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut relative_path__ = None;
+                let mut before__ = None;
+                let mut after__ = None;
+                let mut added_lines__ = None;
+                let mut removed_lines__ = None;
+                let mut is_binary__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::RelativePath => {
+                            if relative_path__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("relativePath"));
+                            }
+                            relative_path__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Before => {
+                            if before__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("before"));
+                            }
+                            before__ = map_.next_value()?;
+                        }
+                        GeneratedField::After => {
+                            if after__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("after"));
+                            }
+                            after__ = map_.next_value()?;
+                        }
+                        GeneratedField::AddedLines => {
+                            if added_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("addedLines"));
+                            }
+                            added_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::RemovedLines => {
+                            if removed_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("removedLines"));
+                            }
+                            removed_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::IsBinary => {
+                            if is_binary__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("isBinary"));
+                            }
+                            is_binary__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(CheckpointFileChange {
+                    relative_path: relative_path__.unwrap_or_default(),
+                    before: before__,
+                    after: after__,
+                    added_lines: added_lines__.unwrap_or_default(),
+                    removed_lines: removed_lines__.unwrap_or_default(),
+                    is_binary: is_binary__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CheckpointFileChange", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for CheckpointKind {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "CHECKPOINT_KIND_UNSPECIFIED",
+            Self::Tool => "CHECKPOINT_KIND_TOOL",
+            Self::Manual => "CHECKPOINT_KIND_MANUAL",
+            Self::AutoBackup => "CHECKPOINT_KIND_AUTO_BACKUP",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for CheckpointKind {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "CHECKPOINT_KIND_UNSPECIFIED",
+            "CHECKPOINT_KIND_TOOL",
+            "CHECKPOINT_KIND_MANUAL",
+            "CHECKPOINT_KIND_AUTO_BACKUP",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CheckpointKind;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "CHECKPOINT_KIND_UNSPECIFIED" => Ok(CheckpointKind::Unspecified),
+                    "CHECKPOINT_KIND_TOOL" => Ok(CheckpointKind::Tool),
+                    "CHECKPOINT_KIND_MANUAL" => Ok(CheckpointKind::Manual),
+                    "CHECKPOINT_KIND_AUTO_BACKUP" => Ok(CheckpointKind::AutoBackup),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for CheckpointRecord {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.id.is_empty() {
+            len += 1;
+        }
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if !self.run_id.is_empty() {
+            len += 1;
+        }
+        if self.created_at_unix_ms != 0 {
+            len += 1;
+        }
+        if self.anchor_message_count.is_some() {
+            len += 1;
+        }
+        if !self.agent_name.is_empty() {
+            len += 1;
+        }
+        if !self.tool_name.is_empty() {
+            len += 1;
+        }
+        if !self.title.is_empty() {
+            len += 1;
+        }
+        if self.kind != 0 {
+            len += 1;
+        }
+        if !self.changes.is_empty() {
+            len += 1;
+        }
+        if !self.workspace_snapshot.is_empty() {
+            len += 1;
+        }
+        if self.skipped_files_count != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CheckpointRecord", len)?;
+        if !self.id.is_empty() {
+            struct_ser.serialize_field("id", &self.id)?;
+        }
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if !self.run_id.is_empty() {
+            struct_ser.serialize_field("runId", &self.run_id)?;
+        }
+        if self.created_at_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("createdAtUnixMs", ToString::to_string(&self.created_at_unix_ms).as_str())?;
+        }
+        if let Some(v) = self.anchor_message_count.as_ref() {
+            struct_ser.serialize_field("anchorMessageCount", v)?;
+        }
+        if !self.agent_name.is_empty() {
+            struct_ser.serialize_field("agentName", &self.agent_name)?;
+        }
+        if !self.tool_name.is_empty() {
+            struct_ser.serialize_field("toolName", &self.tool_name)?;
+        }
+        if !self.title.is_empty() {
+            struct_ser.serialize_field("title", &self.title)?;
+        }
+        if self.kind != 0 {
+            let v = CheckpointKind::try_from(self.kind)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.kind)))?;
+            struct_ser.serialize_field("kind", &v)?;
+        }
+        if !self.changes.is_empty() {
+            struct_ser.serialize_field("changes", &self.changes)?;
+        }
+        if !self.workspace_snapshot.is_empty() {
+            struct_ser.serialize_field("workspaceSnapshot", &self.workspace_snapshot)?;
+        }
+        if self.skipped_files_count != 0 {
+            struct_ser.serialize_field("skippedFilesCount", &self.skipped_files_count)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CheckpointRecord {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "id",
+            "session_id",
+            "sessionId",
+            "run_id",
+            "runId",
+            "created_at_unix_ms",
+            "createdAtUnixMs",
+            "anchor_message_count",
+            "anchorMessageCount",
+            "agent_name",
+            "agentName",
+            "tool_name",
+            "toolName",
+            "title",
+            "kind",
+            "changes",
+            "workspace_snapshot",
+            "workspaceSnapshot",
+            "skipped_files_count",
+            "skippedFilesCount",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Id,
+            SessionId,
+            RunId,
+            CreatedAtUnixMs,
+            AnchorMessageCount,
+            AgentName,
+            ToolName,
+            Title,
+            Kind,
+            Changes,
+            WorkspaceSnapshot,
+            SkippedFilesCount,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "id" => Ok(GeneratedField::Id),
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "runId" | "run_id" => Ok(GeneratedField::RunId),
+                            "createdAtUnixMs" | "created_at_unix_ms" => Ok(GeneratedField::CreatedAtUnixMs),
+                            "anchorMessageCount" | "anchor_message_count" => Ok(GeneratedField::AnchorMessageCount),
+                            "agentName" | "agent_name" => Ok(GeneratedField::AgentName),
+                            "toolName" | "tool_name" => Ok(GeneratedField::ToolName),
+                            "title" => Ok(GeneratedField::Title),
+                            "kind" => Ok(GeneratedField::Kind),
+                            "changes" => Ok(GeneratedField::Changes),
+                            "workspaceSnapshot" | "workspace_snapshot" => Ok(GeneratedField::WorkspaceSnapshot),
+                            "skippedFilesCount" | "skipped_files_count" => Ok(GeneratedField::SkippedFilesCount),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CheckpointRecord;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CheckpointRecord")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CheckpointRecord, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut id__ = None;
+                let mut session_id__ = None;
+                let mut run_id__ = None;
+                let mut created_at_unix_ms__ = None;
+                let mut anchor_message_count__ = None;
+                let mut agent_name__ = None;
+                let mut tool_name__ = None;
+                let mut title__ = None;
+                let mut kind__ = None;
+                let mut changes__ = None;
+                let mut workspace_snapshot__ = None;
+                let mut skipped_files_count__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Id => {
+                            if id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("id"));
+                            }
+                            id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RunId => {
+                            if run_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("runId"));
+                            }
+                            run_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CreatedAtUnixMs => {
+                            if created_at_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("createdAtUnixMs"));
+                            }
+                            created_at_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::AnchorMessageCount => {
+                            if anchor_message_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("anchorMessageCount"));
+                            }
+                            anchor_message_count__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::AgentName => {
+                            if agent_name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("agentName"));
+                            }
+                            agent_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ToolName => {
+                            if tool_name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("toolName"));
+                            }
+                            tool_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Title => {
+                            if title__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("title"));
+                            }
+                            title__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Kind => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("kind"));
+                            }
+                            kind__ = Some(map_.next_value::<CheckpointKind>()? as i32);
+                        }
+                        GeneratedField::Changes => {
+                            if changes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("changes"));
+                            }
+                            changes__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::WorkspaceSnapshot => {
+                            if workspace_snapshot__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workspaceSnapshot"));
+                            }
+                            workspace_snapshot__ = Some(
+                                map_.next_value::<std::collections::HashMap<_, _>>()?
+                            );
+                        }
+                        GeneratedField::SkippedFilesCount => {
+                            if skipped_files_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("skippedFilesCount"));
+                            }
+                            skipped_files_count__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(CheckpointRecord {
+                    id: id__.unwrap_or_default(),
+                    session_id: session_id__.unwrap_or_default(),
+                    run_id: run_id__.unwrap_or_default(),
+                    created_at_unix_ms: created_at_unix_ms__.unwrap_or_default(),
+                    anchor_message_count: anchor_message_count__,
+                    agent_name: agent_name__.unwrap_or_default(),
+                    tool_name: tool_name__.unwrap_or_default(),
+                    title: title__.unwrap_or_default(),
+                    kind: kind__.unwrap_or_default(),
+                    changes: changes__.unwrap_or_default(),
+                    workspace_snapshot: workspace_snapshot__.unwrap_or_default(),
+                    skipped_files_count: skipped_files_count__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CheckpointRecord", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for CompleteChatGptOAuthRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -2043,6 +2714,9 @@ impl serde::Serialize for ControlToWorkerFrame {
                 control_to_worker_frame::Frame::RetryMcp(v) => {
                     struct_ser.serialize_field("retryMcp", v)?;
                 }
+                control_to_worker_frame::Frame::WorkspaceAction(v) => {
+                    struct_ser.serialize_field("workspaceAction", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -2074,6 +2748,8 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
             "revokeGrant",
             "retry_mcp",
             "retryMcp",
+            "workspace_action",
+            "workspaceAction",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -2088,6 +2764,7 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
             RunAck,
             RevokeGrant,
             RetryMcp,
+            WorkspaceAction,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -2119,6 +2796,7 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
                             "runAck" | "run_ack" => Ok(GeneratedField::RunAck),
                             "revokeGrant" | "revoke_grant" => Ok(GeneratedField::RevokeGrant),
                             "retryMcp" | "retry_mcp" => Ok(GeneratedField::RetryMcp),
+                            "workspaceAction" | "workspace_action" => Ok(GeneratedField::WorkspaceAction),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -2211,6 +2889,13 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
                             frame__ = map_.next_value::<::std::option::Option<_>>()?.map(control_to_worker_frame::Frame::RetryMcp)
 ;
                         }
+                        GeneratedField::WorkspaceAction => {
+                            if frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workspaceAction"));
+                            }
+                            frame__ = map_.next_value::<::std::option::Option<_>>()?.map(control_to_worker_frame::Frame::WorkspaceAction)
+;
+                        }
                     }
                 }
                 Ok(ControlToWorkerFrame {
@@ -2220,6 +2905,223 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
             }
         }
         deserializer.deserialize_struct("harness.v1.ControlToWorkerFrame", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for CreateManualCheckpointRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if !self.title.is_empty() {
+            len += 1;
+        }
+        if self.target.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CreateManualCheckpointRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if !self.title.is_empty() {
+            struct_ser.serialize_field("title", &self.title)?;
+        }
+        if let Some(v) = self.target.as_ref() {
+            struct_ser.serialize_field("target", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CreateManualCheckpointRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "title",
+            "target",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            Title,
+            Target,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "title" => Ok(GeneratedField::Title),
+                            "target" => Ok(GeneratedField::Target),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CreateManualCheckpointRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CreateManualCheckpointRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CreateManualCheckpointRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut title__ = None;
+                let mut target__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Title => {
+                            if title__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("title"));
+                            }
+                            title__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Target => {
+                            if target__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("target"));
+                            }
+                            target__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(CreateManualCheckpointRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                    title: title__.unwrap_or_default(),
+                    target: target__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CreateManualCheckpointRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for CreateManualCheckpointResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.checkpoint.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.CreateManualCheckpointResponse", len)?;
+        if let Some(v) = self.checkpoint.as_ref() {
+            struct_ser.serialize_field("checkpoint", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for CreateManualCheckpointResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "checkpoint",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Checkpoint,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "checkpoint" => Ok(GeneratedField::Checkpoint),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = CreateManualCheckpointResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.CreateManualCheckpointResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<CreateManualCheckpointResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut checkpoint__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Checkpoint => {
+                            if checkpoint__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpoint"));
+                            }
+                            checkpoint__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(CreateManualCheckpointResponse {
+                    checkpoint: checkpoint__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.CreateManualCheckpointResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for CreateSessionRequest {
@@ -5394,6 +6296,27 @@ impl serde::Serialize for FileChangeDiff {
         if self.timestamp_unix_ms != 0 {
             len += 1;
         }
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if !self.agent_name.is_empty() {
+            len += 1;
+        }
+        if self.anchor_message_count.is_some() {
+            len += 1;
+        }
+        if self.added_lines != 0 {
+            len += 1;
+        }
+        if self.removed_lines != 0 {
+            len += 1;
+        }
+        if self.is_binary {
+            len += 1;
+        }
+        if !self.checkpoint_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.FileChangeDiff", len)?;
         if !self.path.is_empty() {
             struct_ser.serialize_field("path", &self.path)?;
@@ -5411,6 +6334,27 @@ impl serde::Serialize for FileChangeDiff {
             #[allow(clippy::needless_borrow)]
             #[allow(clippy::needless_borrows_for_generic_args)]
             struct_ser.serialize_field("timestampUnixMs", ToString::to_string(&self.timestamp_unix_ms).as_str())?;
+        }
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if !self.agent_name.is_empty() {
+            struct_ser.serialize_field("agentName", &self.agent_name)?;
+        }
+        if let Some(v) = self.anchor_message_count.as_ref() {
+            struct_ser.serialize_field("anchorMessageCount", v)?;
+        }
+        if self.added_lines != 0 {
+            struct_ser.serialize_field("addedLines", &self.added_lines)?;
+        }
+        if self.removed_lines != 0 {
+            struct_ser.serialize_field("removedLines", &self.removed_lines)?;
+        }
+        if self.is_binary {
+            struct_ser.serialize_field("isBinary", &self.is_binary)?;
+        }
+        if !self.checkpoint_id.is_empty() {
+            struct_ser.serialize_field("checkpointId", &self.checkpoint_id)?;
         }
         struct_ser.end()
     }
@@ -5431,6 +6375,20 @@ impl<'de> serde::Deserialize<'de> for FileChangeDiff {
             "toolName",
             "timestamp_unix_ms",
             "timestampUnixMs",
+            "session_id",
+            "sessionId",
+            "agent_name",
+            "agentName",
+            "anchor_message_count",
+            "anchorMessageCount",
+            "added_lines",
+            "addedLines",
+            "removed_lines",
+            "removedLines",
+            "is_binary",
+            "isBinary",
+            "checkpoint_id",
+            "checkpointId",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -5440,6 +6398,13 @@ impl<'de> serde::Deserialize<'de> for FileChangeDiff {
             ChangeKind,
             ToolName,
             TimestampUnixMs,
+            SessionId,
+            AgentName,
+            AnchorMessageCount,
+            AddedLines,
+            RemovedLines,
+            IsBinary,
+            CheckpointId,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -5466,6 +6431,13 @@ impl<'de> serde::Deserialize<'de> for FileChangeDiff {
                             "changeKind" | "change_kind" => Ok(GeneratedField::ChangeKind),
                             "toolName" | "tool_name" => Ok(GeneratedField::ToolName),
                             "timestampUnixMs" | "timestamp_unix_ms" => Ok(GeneratedField::TimestampUnixMs),
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "agentName" | "agent_name" => Ok(GeneratedField::AgentName),
+                            "anchorMessageCount" | "anchor_message_count" => Ok(GeneratedField::AnchorMessageCount),
+                            "addedLines" | "added_lines" => Ok(GeneratedField::AddedLines),
+                            "removedLines" | "removed_lines" => Ok(GeneratedField::RemovedLines),
+                            "isBinary" | "is_binary" => Ok(GeneratedField::IsBinary),
+                            "checkpointId" | "checkpoint_id" => Ok(GeneratedField::CheckpointId),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -5490,6 +6462,13 @@ impl<'de> serde::Deserialize<'de> for FileChangeDiff {
                 let mut change_kind__ = None;
                 let mut tool_name__ = None;
                 let mut timestamp_unix_ms__ = None;
+                let mut session_id__ = None;
+                let mut agent_name__ = None;
+                let mut anchor_message_count__ = None;
+                let mut added_lines__ = None;
+                let mut removed_lines__ = None;
+                let mut is_binary__ = None;
+                let mut checkpoint_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Path => {
@@ -5524,6 +6503,54 @@ impl<'de> serde::Deserialize<'de> for FileChangeDiff {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AgentName => {
+                            if agent_name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("agentName"));
+                            }
+                            agent_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AnchorMessageCount => {
+                            if anchor_message_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("anchorMessageCount"));
+                            }
+                            anchor_message_count__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::AddedLines => {
+                            if added_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("addedLines"));
+                            }
+                            added_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::RemovedLines => {
+                            if removed_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("removedLines"));
+                            }
+                            removed_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::IsBinary => {
+                            if is_binary__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("isBinary"));
+                            }
+                            is_binary__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CheckpointId => {
+                            if checkpoint_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpointId"));
+                            }
+                            checkpoint_id__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(FileChangeDiff {
@@ -5532,10 +6559,605 @@ impl<'de> serde::Deserialize<'de> for FileChangeDiff {
                     change_kind: change_kind__.unwrap_or_default(),
                     tool_name: tool_name__.unwrap_or_default(),
                     timestamp_unix_ms: timestamp_unix_ms__.unwrap_or_default(),
+                    session_id: session_id__.unwrap_or_default(),
+                    agent_name: agent_name__.unwrap_or_default(),
+                    anchor_message_count: anchor_message_count__,
+                    added_lines: added_lines__.unwrap_or_default(),
+                    removed_lines: removed_lines__.unwrap_or_default(),
+                    is_binary: is_binary__.unwrap_or_default(),
+                    checkpoint_id: checkpoint_id__.unwrap_or_default(),
                 })
             }
         }
         deserializer.deserialize_struct("harness.v1.FileChangeDiff", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for FileSnapshot {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.sha256.is_empty() {
+            len += 1;
+        }
+        if self.size_bytes != 0 {
+            len += 1;
+        }
+        if self.is_executable {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.FileSnapshot", len)?;
+        if !self.sha256.is_empty() {
+            struct_ser.serialize_field("sha256", &self.sha256)?;
+        }
+        if self.size_bytes != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("sizeBytes", ToString::to_string(&self.size_bytes).as_str())?;
+        }
+        if self.is_executable {
+            struct_ser.serialize_field("isExecutable", &self.is_executable)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileSnapshot {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "sha256",
+            "size_bytes",
+            "sizeBytes",
+            "is_executable",
+            "isExecutable",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Sha256,
+            SizeBytes,
+            IsExecutable,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sha256" => Ok(GeneratedField::Sha256),
+                            "sizeBytes" | "size_bytes" => Ok(GeneratedField::SizeBytes),
+                            "isExecutable" | "is_executable" => Ok(GeneratedField::IsExecutable),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = FileSnapshot;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.FileSnapshot")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<FileSnapshot, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut sha256__ = None;
+                let mut size_bytes__ = None;
+                let mut is_executable__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Sha256 => {
+                            if sha256__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sha256"));
+                            }
+                            sha256__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::SizeBytes => {
+                            if size_bytes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sizeBytes"));
+                            }
+                            size_bytes__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::IsExecutable => {
+                            if is_executable__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("isExecutable"));
+                            }
+                            is_executable__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(FileSnapshot {
+                    sha256: sha256__.unwrap_or_default(),
+                    size_bytes: size_bytes__.unwrap_or_default(),
+                    is_executable: is_executable__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.FileSnapshot", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for FileUnifiedDiff {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.path.is_empty() {
+            len += 1;
+        }
+        if !self.old_path.is_empty() {
+            len += 1;
+        }
+        if !self.change_kind.is_empty() {
+            len += 1;
+        }
+        if self.is_binary {
+            len += 1;
+        }
+        if self.added_lines != 0 {
+            len += 1;
+        }
+        if self.removed_lines != 0 {
+            len += 1;
+        }
+        if !self.unified_diff.is_empty() {
+            len += 1;
+        }
+        if self.truncated {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.FileUnifiedDiff", len)?;
+        if !self.path.is_empty() {
+            struct_ser.serialize_field("path", &self.path)?;
+        }
+        if !self.old_path.is_empty() {
+            struct_ser.serialize_field("oldPath", &self.old_path)?;
+        }
+        if !self.change_kind.is_empty() {
+            struct_ser.serialize_field("changeKind", &self.change_kind)?;
+        }
+        if self.is_binary {
+            struct_ser.serialize_field("isBinary", &self.is_binary)?;
+        }
+        if self.added_lines != 0 {
+            struct_ser.serialize_field("addedLines", &self.added_lines)?;
+        }
+        if self.removed_lines != 0 {
+            struct_ser.serialize_field("removedLines", &self.removed_lines)?;
+        }
+        if !self.unified_diff.is_empty() {
+            struct_ser.serialize_field("unifiedDiff", &self.unified_diff)?;
+        }
+        if self.truncated {
+            struct_ser.serialize_field("truncated", &self.truncated)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for FileUnifiedDiff {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "path",
+            "old_path",
+            "oldPath",
+            "change_kind",
+            "changeKind",
+            "is_binary",
+            "isBinary",
+            "added_lines",
+            "addedLines",
+            "removed_lines",
+            "removedLines",
+            "unified_diff",
+            "unifiedDiff",
+            "truncated",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Path,
+            OldPath,
+            ChangeKind,
+            IsBinary,
+            AddedLines,
+            RemovedLines,
+            UnifiedDiff,
+            Truncated,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "path" => Ok(GeneratedField::Path),
+                            "oldPath" | "old_path" => Ok(GeneratedField::OldPath),
+                            "changeKind" | "change_kind" => Ok(GeneratedField::ChangeKind),
+                            "isBinary" | "is_binary" => Ok(GeneratedField::IsBinary),
+                            "addedLines" | "added_lines" => Ok(GeneratedField::AddedLines),
+                            "removedLines" | "removed_lines" => Ok(GeneratedField::RemovedLines),
+                            "unifiedDiff" | "unified_diff" => Ok(GeneratedField::UnifiedDiff),
+                            "truncated" => Ok(GeneratedField::Truncated),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = FileUnifiedDiff;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.FileUnifiedDiff")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<FileUnifiedDiff, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut path__ = None;
+                let mut old_path__ = None;
+                let mut change_kind__ = None;
+                let mut is_binary__ = None;
+                let mut added_lines__ = None;
+                let mut removed_lines__ = None;
+                let mut unified_diff__ = None;
+                let mut truncated__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Path => {
+                            if path__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("path"));
+                            }
+                            path__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::OldPath => {
+                            if old_path__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("oldPath"));
+                            }
+                            old_path__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ChangeKind => {
+                            if change_kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("changeKind"));
+                            }
+                            change_kind__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::IsBinary => {
+                            if is_binary__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("isBinary"));
+                            }
+                            is_binary__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AddedLines => {
+                            if added_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("addedLines"));
+                            }
+                            added_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::RemovedLines => {
+                            if removed_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("removedLines"));
+                            }
+                            removed_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::UnifiedDiff => {
+                            if unified_diff__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("unifiedDiff"));
+                            }
+                            unified_diff__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Truncated => {
+                            if truncated__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("truncated"));
+                            }
+                            truncated__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(FileUnifiedDiff {
+                    path: path__.unwrap_or_default(),
+                    old_path: old_path__.unwrap_or_default(),
+                    change_kind: change_kind__.unwrap_or_default(),
+                    is_binary: is_binary__.unwrap_or_default(),
+                    added_lines: added_lines__.unwrap_or_default(),
+                    removed_lines: removed_lines__.unwrap_or_default(),
+                    unified_diff: unified_diff__.unwrap_or_default(),
+                    truncated: truncated__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.FileUnifiedDiff", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GetCheckpointDiffRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if !self.checkpoint_id.is_empty() {
+            len += 1;
+        }
+        if !self.compare_to_checkpoint_id.is_empty() {
+            len += 1;
+        }
+        if !self.relative_path.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GetCheckpointDiffRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if !self.checkpoint_id.is_empty() {
+            struct_ser.serialize_field("checkpointId", &self.checkpoint_id)?;
+        }
+        if !self.compare_to_checkpoint_id.is_empty() {
+            struct_ser.serialize_field("compareToCheckpointId", &self.compare_to_checkpoint_id)?;
+        }
+        if !self.relative_path.is_empty() {
+            struct_ser.serialize_field("relativePath", &self.relative_path)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetCheckpointDiffRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "checkpoint_id",
+            "checkpointId",
+            "compare_to_checkpoint_id",
+            "compareToCheckpointId",
+            "relative_path",
+            "relativePath",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            CheckpointId,
+            CompareToCheckpointId,
+            RelativePath,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "checkpointId" | "checkpoint_id" => Ok(GeneratedField::CheckpointId),
+                            "compareToCheckpointId" | "compare_to_checkpoint_id" => Ok(GeneratedField::CompareToCheckpointId),
+                            "relativePath" | "relative_path" => Ok(GeneratedField::RelativePath),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetCheckpointDiffRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GetCheckpointDiffRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GetCheckpointDiffRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut checkpoint_id__ = None;
+                let mut compare_to_checkpoint_id__ = None;
+                let mut relative_path__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CheckpointId => {
+                            if checkpoint_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpointId"));
+                            }
+                            checkpoint_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CompareToCheckpointId => {
+                            if compare_to_checkpoint_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("compareToCheckpointId"));
+                            }
+                            compare_to_checkpoint_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RelativePath => {
+                            if relative_path__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("relativePath"));
+                            }
+                            relative_path__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(GetCheckpointDiffRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                    checkpoint_id: checkpoint_id__.unwrap_or_default(),
+                    compare_to_checkpoint_id: compare_to_checkpoint_id__.unwrap_or_default(),
+                    relative_path: relative_path__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GetCheckpointDiffRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GetCheckpointDiffResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.diffs.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GetCheckpointDiffResponse", len)?;
+        if !self.diffs.is_empty() {
+            struct_ser.serialize_field("diffs", &self.diffs)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetCheckpointDiffResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "diffs",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Diffs,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "diffs" => Ok(GeneratedField::Diffs),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetCheckpointDiffResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GetCheckpointDiffResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GetCheckpointDiffResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut diffs__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Diffs => {
+                            if diffs__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("diffs"));
+                            }
+                            diffs__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(GetCheckpointDiffResponse {
+                    diffs: diffs__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GetCheckpointDiffResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for GetControlUpdateStatusRequest {
@@ -6575,6 +8197,549 @@ impl<'de> serde::Deserialize<'de> for GetSystemInfoResponse {
         deserializer.deserialize_struct("harness.v1.GetSystemInfoResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for GitActionKind {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "GIT_ACTION_KIND_UNSPECIFIED",
+            Self::Status => "GIT_ACTION_KIND_STATUS",
+            Self::Init => "GIT_ACTION_KIND_INIT",
+            Self::Stage => "GIT_ACTION_KIND_STAGE",
+            Self::Unstage => "GIT_ACTION_KIND_UNSTAGE",
+            Self::Discard => "GIT_ACTION_KIND_DISCARD",
+            Self::Commit => "GIT_ACTION_KIND_COMMIT",
+            Self::Diff => "GIT_ACTION_KIND_DIFF",
+            Self::CommitDiff => "GIT_ACTION_KIND_COMMIT_DIFF",
+            Self::Pull => "GIT_ACTION_KIND_PULL",
+            Self::Push => "GIT_ACTION_KIND_PUSH",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for GitActionKind {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "GIT_ACTION_KIND_UNSPECIFIED",
+            "GIT_ACTION_KIND_STATUS",
+            "GIT_ACTION_KIND_INIT",
+            "GIT_ACTION_KIND_STAGE",
+            "GIT_ACTION_KIND_UNSTAGE",
+            "GIT_ACTION_KIND_DISCARD",
+            "GIT_ACTION_KIND_COMMIT",
+            "GIT_ACTION_KIND_DIFF",
+            "GIT_ACTION_KIND_COMMIT_DIFF",
+            "GIT_ACTION_KIND_PULL",
+            "GIT_ACTION_KIND_PUSH",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GitActionKind;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "GIT_ACTION_KIND_UNSPECIFIED" => Ok(GitActionKind::Unspecified),
+                    "GIT_ACTION_KIND_STATUS" => Ok(GitActionKind::Status),
+                    "GIT_ACTION_KIND_INIT" => Ok(GitActionKind::Init),
+                    "GIT_ACTION_KIND_STAGE" => Ok(GitActionKind::Stage),
+                    "GIT_ACTION_KIND_UNSTAGE" => Ok(GitActionKind::Unstage),
+                    "GIT_ACTION_KIND_DISCARD" => Ok(GitActionKind::Discard),
+                    "GIT_ACTION_KIND_COMMIT" => Ok(GitActionKind::Commit),
+                    "GIT_ACTION_KIND_DIFF" => Ok(GitActionKind::Diff),
+                    "GIT_ACTION_KIND_COMMIT_DIFF" => Ok(GitActionKind::CommitDiff),
+                    "GIT_ACTION_KIND_PULL" => Ok(GitActionKind::Pull),
+                    "GIT_ACTION_KIND_PUSH" => Ok(GitActionKind::Push),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GitCommitItem {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.hash.is_empty() {
+            len += 1;
+        }
+        if !self.short_hash.is_empty() {
+            len += 1;
+        }
+        if !self.author.is_empty() {
+            len += 1;
+        }
+        if !self.relative_date.is_empty() {
+            len += 1;
+        }
+        if !self.subject.is_empty() {
+            len += 1;
+        }
+        if self.unpushed {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GitCommitItem", len)?;
+        if !self.hash.is_empty() {
+            struct_ser.serialize_field("hash", &self.hash)?;
+        }
+        if !self.short_hash.is_empty() {
+            struct_ser.serialize_field("shortHash", &self.short_hash)?;
+        }
+        if !self.author.is_empty() {
+            struct_ser.serialize_field("author", &self.author)?;
+        }
+        if !self.relative_date.is_empty() {
+            struct_ser.serialize_field("relativeDate", &self.relative_date)?;
+        }
+        if !self.subject.is_empty() {
+            struct_ser.serialize_field("subject", &self.subject)?;
+        }
+        if self.unpushed {
+            struct_ser.serialize_field("unpushed", &self.unpushed)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GitCommitItem {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "hash",
+            "short_hash",
+            "shortHash",
+            "author",
+            "relative_date",
+            "relativeDate",
+            "subject",
+            "unpushed",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Hash,
+            ShortHash,
+            Author,
+            RelativeDate,
+            Subject,
+            Unpushed,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "hash" => Ok(GeneratedField::Hash),
+                            "shortHash" | "short_hash" => Ok(GeneratedField::ShortHash),
+                            "author" => Ok(GeneratedField::Author),
+                            "relativeDate" | "relative_date" => Ok(GeneratedField::RelativeDate),
+                            "subject" => Ok(GeneratedField::Subject),
+                            "unpushed" => Ok(GeneratedField::Unpushed),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GitCommitItem;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GitCommitItem")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GitCommitItem, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut hash__ = None;
+                let mut short_hash__ = None;
+                let mut author__ = None;
+                let mut relative_date__ = None;
+                let mut subject__ = None;
+                let mut unpushed__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Hash => {
+                            if hash__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("hash"));
+                            }
+                            hash__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ShortHash => {
+                            if short_hash__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("shortHash"));
+                            }
+                            short_hash__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Author => {
+                            if author__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("author"));
+                            }
+                            author__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RelativeDate => {
+                            if relative_date__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("relativeDate"));
+                            }
+                            relative_date__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Subject => {
+                            if subject__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("subject"));
+                            }
+                            subject__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Unpushed => {
+                            if unpushed__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("unpushed"));
+                            }
+                            unpushed__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(GitCommitItem {
+                    hash: hash__.unwrap_or_default(),
+                    short_hash: short_hash__.unwrap_or_default(),
+                    author: author__.unwrap_or_default(),
+                    relative_date: relative_date__.unwrap_or_default(),
+                    subject: subject__.unwrap_or_default(),
+                    unpushed: unpushed__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GitCommitItem", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GitDeliveryState {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "GIT_DELIVERY_STATE_UNSPECIFIED",
+            Self::NotARepo => "GIT_DELIVERY_STATE_NOT_A_REPO",
+            Self::Clean => "GIT_DELIVERY_STATE_CLEAN",
+            Self::Uncommitted => "GIT_DELIVERY_STATE_UNCOMMITTED",
+            Self::CommittedUnpushed => "GIT_DELIVERY_STATE_COMMITTED_UNPUSHED",
+            Self::Pushed => "GIT_DELIVERY_STATE_PUSHED",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for GitDeliveryState {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "GIT_DELIVERY_STATE_UNSPECIFIED",
+            "GIT_DELIVERY_STATE_NOT_A_REPO",
+            "GIT_DELIVERY_STATE_CLEAN",
+            "GIT_DELIVERY_STATE_UNCOMMITTED",
+            "GIT_DELIVERY_STATE_COMMITTED_UNPUSHED",
+            "GIT_DELIVERY_STATE_PUSHED",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GitDeliveryState;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "GIT_DELIVERY_STATE_UNSPECIFIED" => Ok(GitDeliveryState::Unspecified),
+                    "GIT_DELIVERY_STATE_NOT_A_REPO" => Ok(GitDeliveryState::NotARepo),
+                    "GIT_DELIVERY_STATE_CLEAN" => Ok(GitDeliveryState::Clean),
+                    "GIT_DELIVERY_STATE_UNCOMMITTED" => Ok(GitDeliveryState::Uncommitted),
+                    "GIT_DELIVERY_STATE_COMMITTED_UNPUSHED" => Ok(GitDeliveryState::CommittedUnpushed),
+                    "GIT_DELIVERY_STATE_PUSHED" => Ok(GitDeliveryState::Pushed),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GitFileItem {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.path.is_empty() {
+            len += 1;
+        }
+        if !self.orig_path.is_empty() {
+            len += 1;
+        }
+        if !self.status_code.is_empty() {
+            len += 1;
+        }
+        if self.staged {
+            len += 1;
+        }
+        if self.added_lines != 0 {
+            len += 1;
+        }
+        if self.removed_lines != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GitFileItem", len)?;
+        if !self.path.is_empty() {
+            struct_ser.serialize_field("path", &self.path)?;
+        }
+        if !self.orig_path.is_empty() {
+            struct_ser.serialize_field("origPath", &self.orig_path)?;
+        }
+        if !self.status_code.is_empty() {
+            struct_ser.serialize_field("statusCode", &self.status_code)?;
+        }
+        if self.staged {
+            struct_ser.serialize_field("staged", &self.staged)?;
+        }
+        if self.added_lines != 0 {
+            struct_ser.serialize_field("addedLines", &self.added_lines)?;
+        }
+        if self.removed_lines != 0 {
+            struct_ser.serialize_field("removedLines", &self.removed_lines)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GitFileItem {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "path",
+            "orig_path",
+            "origPath",
+            "status_code",
+            "statusCode",
+            "staged",
+            "added_lines",
+            "addedLines",
+            "removed_lines",
+            "removedLines",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Path,
+            OrigPath,
+            StatusCode,
+            Staged,
+            AddedLines,
+            RemovedLines,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "path" => Ok(GeneratedField::Path),
+                            "origPath" | "orig_path" => Ok(GeneratedField::OrigPath),
+                            "statusCode" | "status_code" => Ok(GeneratedField::StatusCode),
+                            "staged" => Ok(GeneratedField::Staged),
+                            "addedLines" | "added_lines" => Ok(GeneratedField::AddedLines),
+                            "removedLines" | "removed_lines" => Ok(GeneratedField::RemovedLines),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GitFileItem;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GitFileItem")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GitFileItem, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut path__ = None;
+                let mut orig_path__ = None;
+                let mut status_code__ = None;
+                let mut staged__ = None;
+                let mut added_lines__ = None;
+                let mut removed_lines__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Path => {
+                            if path__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("path"));
+                            }
+                            path__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::OrigPath => {
+                            if orig_path__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("origPath"));
+                            }
+                            orig_path__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::StatusCode => {
+                            if status_code__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("statusCode"));
+                            }
+                            status_code__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Staged => {
+                            if staged__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("staged"));
+                            }
+                            staged__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AddedLines => {
+                            if added_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("addedLines"));
+                            }
+                            added_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::RemovedLines => {
+                            if removed_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("removedLines"));
+                            }
+                            removed_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(GitFileItem {
+                    path: path__.unwrap_or_default(),
+                    orig_path: orig_path__.unwrap_or_default(),
+                    status_code: status_code__.unwrap_or_default(),
+                    staged: staged__.unwrap_or_default(),
+                    added_lines: added_lines__.unwrap_or_default(),
+                    removed_lines: removed_lines__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GitFileItem", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for GitHubAppStatus {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -6876,6 +9041,15 @@ impl serde::Serialize for GitOutcome {
         if !self.changed_files.is_empty() {
             len += 1;
         }
+        if !self.push_error.is_empty() {
+            len += 1;
+        }
+        if self.ahead_count != 0 {
+            len += 1;
+        }
+        if self.has_uncommitted_changes {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.GitOutcome", len)?;
         if !self.head_sha.is_empty() {
             struct_ser.serialize_field("headSha", &self.head_sha)?;
@@ -6891,6 +9065,15 @@ impl serde::Serialize for GitOutcome {
         }
         if !self.changed_files.is_empty() {
             struct_ser.serialize_field("changedFiles", &self.changed_files)?;
+        }
+        if !self.push_error.is_empty() {
+            struct_ser.serialize_field("pushError", &self.push_error)?;
+        }
+        if self.ahead_count != 0 {
+            struct_ser.serialize_field("aheadCount", &self.ahead_count)?;
+        }
+        if self.has_uncommitted_changes {
+            struct_ser.serialize_field("hasUncommittedChanges", &self.has_uncommitted_changes)?;
         }
         struct_ser.end()
     }
@@ -6910,6 +9093,12 @@ impl<'de> serde::Deserialize<'de> for GitOutcome {
             "uncommittedDiffPatch",
             "changed_files",
             "changedFiles",
+            "push_error",
+            "pushError",
+            "ahead_count",
+            "aheadCount",
+            "has_uncommitted_changes",
+            "hasUncommittedChanges",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -6919,6 +9108,9 @@ impl<'de> serde::Deserialize<'de> for GitOutcome {
             Pushed,
             UncommittedDiffPatch,
             ChangedFiles,
+            PushError,
+            AheadCount,
+            HasUncommittedChanges,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -6945,6 +9137,9 @@ impl<'de> serde::Deserialize<'de> for GitOutcome {
                             "pushed" => Ok(GeneratedField::Pushed),
                             "uncommittedDiffPatch" | "uncommitted_diff_patch" => Ok(GeneratedField::UncommittedDiffPatch),
                             "changedFiles" | "changed_files" => Ok(GeneratedField::ChangedFiles),
+                            "pushError" | "push_error" => Ok(GeneratedField::PushError),
+                            "aheadCount" | "ahead_count" => Ok(GeneratedField::AheadCount),
+                            "hasUncommittedChanges" | "has_uncommitted_changes" => Ok(GeneratedField::HasUncommittedChanges),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -6969,6 +9164,9 @@ impl<'de> serde::Deserialize<'de> for GitOutcome {
                 let mut pushed__ = None;
                 let mut uncommitted_diff_patch__ = None;
                 let mut changed_files__ = None;
+                let mut push_error__ = None;
+                let mut ahead_count__ = None;
+                let mut has_uncommitted_changes__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::HeadSha => {
@@ -7001,6 +9199,26 @@ impl<'de> serde::Deserialize<'de> for GitOutcome {
                             }
                             changed_files__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::PushError => {
+                            if push_error__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("pushError"));
+                            }
+                            push_error__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AheadCount => {
+                            if ahead_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("aheadCount"));
+                            }
+                            ahead_count__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::HasUncommittedChanges => {
+                            if has_uncommitted_changes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("hasUncommittedChanges"));
+                            }
+                            has_uncommitted_changes__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(GitOutcome {
@@ -7009,6 +9227,9 @@ impl<'de> serde::Deserialize<'de> for GitOutcome {
                     pushed: pushed__.unwrap_or_default(),
                     uncommitted_diff_patch: uncommitted_diff_patch__.unwrap_or_default(),
                     changed_files: changed_files__.unwrap_or_default(),
+                    push_error: push_error__.unwrap_or_default(),
+                    ahead_count: ahead_count__.unwrap_or_default(),
+                    has_uncommitted_changes: has_uncommitted_changes__.unwrap_or_default(),
                 })
             }
         }
@@ -7194,6 +9415,314 @@ impl<'de> serde::Deserialize<'de> for GitWorkspace {
             }
         }
         deserializer.deserialize_struct("harness.v1.GitWorkspace", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GitWorkspaceStatus {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.is_repo {
+            len += 1;
+        }
+        if !self.branch.is_empty() {
+            len += 1;
+        }
+        if !self.upstream.is_empty() {
+            len += 1;
+        }
+        if !self.head_sha.is_empty() {
+            len += 1;
+        }
+        if !self.base_sha.is_empty() {
+            len += 1;
+        }
+        if self.ahead != 0 {
+            len += 1;
+        }
+        if self.behind != 0 {
+            len += 1;
+        }
+        if self.delivery_state != 0 {
+            len += 1;
+        }
+        if self.has_uncommitted_changes {
+            len += 1;
+        }
+        if !self.last_push_error.is_empty() {
+            len += 1;
+        }
+        if !self.staged.is_empty() {
+            len += 1;
+        }
+        if !self.unstaged.is_empty() {
+            len += 1;
+        }
+        if !self.recent_commits.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GitWorkspaceStatus", len)?;
+        if self.is_repo {
+            struct_ser.serialize_field("isRepo", &self.is_repo)?;
+        }
+        if !self.branch.is_empty() {
+            struct_ser.serialize_field("branch", &self.branch)?;
+        }
+        if !self.upstream.is_empty() {
+            struct_ser.serialize_field("upstream", &self.upstream)?;
+        }
+        if !self.head_sha.is_empty() {
+            struct_ser.serialize_field("headSha", &self.head_sha)?;
+        }
+        if !self.base_sha.is_empty() {
+            struct_ser.serialize_field("baseSha", &self.base_sha)?;
+        }
+        if self.ahead != 0 {
+            struct_ser.serialize_field("ahead", &self.ahead)?;
+        }
+        if self.behind != 0 {
+            struct_ser.serialize_field("behind", &self.behind)?;
+        }
+        if self.delivery_state != 0 {
+            let v = GitDeliveryState::try_from(self.delivery_state)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.delivery_state)))?;
+            struct_ser.serialize_field("deliveryState", &v)?;
+        }
+        if self.has_uncommitted_changes {
+            struct_ser.serialize_field("hasUncommittedChanges", &self.has_uncommitted_changes)?;
+        }
+        if !self.last_push_error.is_empty() {
+            struct_ser.serialize_field("lastPushError", &self.last_push_error)?;
+        }
+        if !self.staged.is_empty() {
+            struct_ser.serialize_field("staged", &self.staged)?;
+        }
+        if !self.unstaged.is_empty() {
+            struct_ser.serialize_field("unstaged", &self.unstaged)?;
+        }
+        if !self.recent_commits.is_empty() {
+            struct_ser.serialize_field("recentCommits", &self.recent_commits)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GitWorkspaceStatus {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "is_repo",
+            "isRepo",
+            "branch",
+            "upstream",
+            "head_sha",
+            "headSha",
+            "base_sha",
+            "baseSha",
+            "ahead",
+            "behind",
+            "delivery_state",
+            "deliveryState",
+            "has_uncommitted_changes",
+            "hasUncommittedChanges",
+            "last_push_error",
+            "lastPushError",
+            "staged",
+            "unstaged",
+            "recent_commits",
+            "recentCommits",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            IsRepo,
+            Branch,
+            Upstream,
+            HeadSha,
+            BaseSha,
+            Ahead,
+            Behind,
+            DeliveryState,
+            HasUncommittedChanges,
+            LastPushError,
+            Staged,
+            Unstaged,
+            RecentCommits,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "isRepo" | "is_repo" => Ok(GeneratedField::IsRepo),
+                            "branch" => Ok(GeneratedField::Branch),
+                            "upstream" => Ok(GeneratedField::Upstream),
+                            "headSha" | "head_sha" => Ok(GeneratedField::HeadSha),
+                            "baseSha" | "base_sha" => Ok(GeneratedField::BaseSha),
+                            "ahead" => Ok(GeneratedField::Ahead),
+                            "behind" => Ok(GeneratedField::Behind),
+                            "deliveryState" | "delivery_state" => Ok(GeneratedField::DeliveryState),
+                            "hasUncommittedChanges" | "has_uncommitted_changes" => Ok(GeneratedField::HasUncommittedChanges),
+                            "lastPushError" | "last_push_error" => Ok(GeneratedField::LastPushError),
+                            "staged" => Ok(GeneratedField::Staged),
+                            "unstaged" => Ok(GeneratedField::Unstaged),
+                            "recentCommits" | "recent_commits" => Ok(GeneratedField::RecentCommits),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GitWorkspaceStatus;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GitWorkspaceStatus")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GitWorkspaceStatus, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut is_repo__ = None;
+                let mut branch__ = None;
+                let mut upstream__ = None;
+                let mut head_sha__ = None;
+                let mut base_sha__ = None;
+                let mut ahead__ = None;
+                let mut behind__ = None;
+                let mut delivery_state__ = None;
+                let mut has_uncommitted_changes__ = None;
+                let mut last_push_error__ = None;
+                let mut staged__ = None;
+                let mut unstaged__ = None;
+                let mut recent_commits__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::IsRepo => {
+                            if is_repo__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("isRepo"));
+                            }
+                            is_repo__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Branch => {
+                            if branch__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("branch"));
+                            }
+                            branch__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Upstream => {
+                            if upstream__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("upstream"));
+                            }
+                            upstream__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::HeadSha => {
+                            if head_sha__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("headSha"));
+                            }
+                            head_sha__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::BaseSha => {
+                            if base_sha__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("baseSha"));
+                            }
+                            base_sha__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Ahead => {
+                            if ahead__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ahead"));
+                            }
+                            ahead__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Behind => {
+                            if behind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("behind"));
+                            }
+                            behind__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::DeliveryState => {
+                            if delivery_state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("deliveryState"));
+                            }
+                            delivery_state__ = Some(map_.next_value::<GitDeliveryState>()? as i32);
+                        }
+                        GeneratedField::HasUncommittedChanges => {
+                            if has_uncommitted_changes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("hasUncommittedChanges"));
+                            }
+                            has_uncommitted_changes__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::LastPushError => {
+                            if last_push_error__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("lastPushError"));
+                            }
+                            last_push_error__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Staged => {
+                            if staged__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("staged"));
+                            }
+                            staged__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Unstaged => {
+                            if unstaged__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("unstaged"));
+                            }
+                            unstaged__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RecentCommits => {
+                            if recent_commits__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("recentCommits"));
+                            }
+                            recent_commits__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(GitWorkspaceStatus {
+                    is_repo: is_repo__.unwrap_or_default(),
+                    branch: branch__.unwrap_or_default(),
+                    upstream: upstream__.unwrap_or_default(),
+                    head_sha: head_sha__.unwrap_or_default(),
+                    base_sha: base_sha__.unwrap_or_default(),
+                    ahead: ahead__.unwrap_or_default(),
+                    behind: behind__.unwrap_or_default(),
+                    delivery_state: delivery_state__.unwrap_or_default(),
+                    has_uncommitted_changes: has_uncommitted_changes__.unwrap_or_default(),
+                    last_push_error: last_push_error__.unwrap_or_default(),
+                    staged: staged__.unwrap_or_default(),
+                    unstaged: unstaged__.unwrap_or_default(),
+                    recent_commits: recent_commits__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GitWorkspaceStatus", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for GrantKind {
@@ -8473,6 +11002,267 @@ impl<'de> serde::Deserialize<'de> for K8sClusterConfig {
             }
         }
         deserializer.deserialize_struct("harness.v1.K8sClusterConfig", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for ListCheckpointsRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.ListCheckpointsRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListCheckpointsRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListCheckpointsRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.ListCheckpointsRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<ListCheckpointsRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(ListCheckpointsRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.ListCheckpointsRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for ListCheckpointsResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.checkpoints.is_empty() {
+            len += 1;
+        }
+        if !self.session_changes.is_empty() {
+            len += 1;
+        }
+        if self.max_tracked_file_bytes != 0 {
+            len += 1;
+        }
+        if self.max_workspace_scan_files != 0 {
+            len += 1;
+        }
+        if !self.excluded_directories.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.ListCheckpointsResponse", len)?;
+        if !self.checkpoints.is_empty() {
+            struct_ser.serialize_field("checkpoints", &self.checkpoints)?;
+        }
+        if !self.session_changes.is_empty() {
+            struct_ser.serialize_field("sessionChanges", &self.session_changes)?;
+        }
+        if self.max_tracked_file_bytes != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("maxTrackedFileBytes", ToString::to_string(&self.max_tracked_file_bytes).as_str())?;
+        }
+        if self.max_workspace_scan_files != 0 {
+            struct_ser.serialize_field("maxWorkspaceScanFiles", &self.max_workspace_scan_files)?;
+        }
+        if !self.excluded_directories.is_empty() {
+            struct_ser.serialize_field("excludedDirectories", &self.excluded_directories)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ListCheckpointsResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "checkpoints",
+            "session_changes",
+            "sessionChanges",
+            "max_tracked_file_bytes",
+            "maxTrackedFileBytes",
+            "max_workspace_scan_files",
+            "maxWorkspaceScanFiles",
+            "excluded_directories",
+            "excludedDirectories",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Checkpoints,
+            SessionChanges,
+            MaxTrackedFileBytes,
+            MaxWorkspaceScanFiles,
+            ExcludedDirectories,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "checkpoints" => Ok(GeneratedField::Checkpoints),
+                            "sessionChanges" | "session_changes" => Ok(GeneratedField::SessionChanges),
+                            "maxTrackedFileBytes" | "max_tracked_file_bytes" => Ok(GeneratedField::MaxTrackedFileBytes),
+                            "maxWorkspaceScanFiles" | "max_workspace_scan_files" => Ok(GeneratedField::MaxWorkspaceScanFiles),
+                            "excludedDirectories" | "excluded_directories" => Ok(GeneratedField::ExcludedDirectories),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ListCheckpointsResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.ListCheckpointsResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<ListCheckpointsResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut checkpoints__ = None;
+                let mut session_changes__ = None;
+                let mut max_tracked_file_bytes__ = None;
+                let mut max_workspace_scan_files__ = None;
+                let mut excluded_directories__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Checkpoints => {
+                            if checkpoints__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpoints"));
+                            }
+                            checkpoints__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::SessionChanges => {
+                            if session_changes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionChanges"));
+                            }
+                            session_changes__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::MaxTrackedFileBytes => {
+                            if max_tracked_file_bytes__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("maxTrackedFileBytes"));
+                            }
+                            max_tracked_file_bytes__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::MaxWorkspaceScanFiles => {
+                            if max_workspace_scan_files__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("maxWorkspaceScanFiles"));
+                            }
+                            max_workspace_scan_files__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::ExcludedDirectories => {
+                            if excluded_directories__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("excludedDirectories"));
+                            }
+                            excluded_directories__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(ListCheckpointsResponse {
+                    checkpoints: checkpoints__.unwrap_or_default(),
+                    session_changes: session_changes__.unwrap_or_default(),
+                    max_tracked_file_bytes: max_tracked_file_bytes__.unwrap_or_default(),
+                    max_workspace_scan_files: max_workspace_scan_files__.unwrap_or_default(),
+                    excluded_directories: excluded_directories__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.ListCheckpointsResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for ListEnvTemplatesRequest {
@@ -13623,6 +16413,466 @@ impl<'de> serde::Deserialize<'de> for ResolveInterruptResponse {
         deserializer.deserialize_struct("harness.v1.ResolveInterruptResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for RestoreCheckpointRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if !self.checkpoint_id.is_empty() {
+            len += 1;
+        }
+        if self.rewind_messages {
+            len += 1;
+        }
+        if self.target.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.RestoreCheckpointRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if !self.checkpoint_id.is_empty() {
+            struct_ser.serialize_field("checkpointId", &self.checkpoint_id)?;
+        }
+        if self.rewind_messages {
+            struct_ser.serialize_field("rewindMessages", &self.rewind_messages)?;
+        }
+        if let Some(v) = self.target.as_ref() {
+            struct_ser.serialize_field("target", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RestoreCheckpointRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "checkpoint_id",
+            "checkpointId",
+            "rewind_messages",
+            "rewindMessages",
+            "target",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            CheckpointId,
+            RewindMessages,
+            Target,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "checkpointId" | "checkpoint_id" => Ok(GeneratedField::CheckpointId),
+                            "rewindMessages" | "rewind_messages" => Ok(GeneratedField::RewindMessages),
+                            "target" => Ok(GeneratedField::Target),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RestoreCheckpointRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.RestoreCheckpointRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<RestoreCheckpointRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut checkpoint_id__ = None;
+                let mut rewind_messages__ = None;
+                let mut target__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CheckpointId => {
+                            if checkpoint_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpointId"));
+                            }
+                            checkpoint_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RewindMessages => {
+                            if rewind_messages__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("rewindMessages"));
+                            }
+                            rewind_messages__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Target => {
+                            if target__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("target"));
+                            }
+                            target__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(RestoreCheckpointRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                    checkpoint_id: checkpoint_id__.unwrap_or_default(),
+                    rewind_messages: rewind_messages__.unwrap_or_default(),
+                    target: target__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.RestoreCheckpointRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for RestoreCheckpointResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.restored_files.is_empty() {
+            len += 1;
+        }
+        if !self.deleted_files.is_empty() {
+            len += 1;
+        }
+        if !self.backup_checkpoint_id.is_empty() {
+            len += 1;
+        }
+        if self.messages_rewound {
+            len += 1;
+        }
+        if self.message_count != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.RestoreCheckpointResponse", len)?;
+        if !self.restored_files.is_empty() {
+            struct_ser.serialize_field("restoredFiles", &self.restored_files)?;
+        }
+        if !self.deleted_files.is_empty() {
+            struct_ser.serialize_field("deletedFiles", &self.deleted_files)?;
+        }
+        if !self.backup_checkpoint_id.is_empty() {
+            struct_ser.serialize_field("backupCheckpointId", &self.backup_checkpoint_id)?;
+        }
+        if self.messages_rewound {
+            struct_ser.serialize_field("messagesRewound", &self.messages_rewound)?;
+        }
+        if self.message_count != 0 {
+            struct_ser.serialize_field("messageCount", &self.message_count)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RestoreCheckpointResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "restored_files",
+            "restoredFiles",
+            "deleted_files",
+            "deletedFiles",
+            "backup_checkpoint_id",
+            "backupCheckpointId",
+            "messages_rewound",
+            "messagesRewound",
+            "message_count",
+            "messageCount",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            RestoredFiles,
+            DeletedFiles,
+            BackupCheckpointId,
+            MessagesRewound,
+            MessageCount,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "restoredFiles" | "restored_files" => Ok(GeneratedField::RestoredFiles),
+                            "deletedFiles" | "deleted_files" => Ok(GeneratedField::DeletedFiles),
+                            "backupCheckpointId" | "backup_checkpoint_id" => Ok(GeneratedField::BackupCheckpointId),
+                            "messagesRewound" | "messages_rewound" => Ok(GeneratedField::MessagesRewound),
+                            "messageCount" | "message_count" => Ok(GeneratedField::MessageCount),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RestoreCheckpointResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.RestoreCheckpointResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<RestoreCheckpointResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut restored_files__ = None;
+                let mut deleted_files__ = None;
+                let mut backup_checkpoint_id__ = None;
+                let mut messages_rewound__ = None;
+                let mut message_count__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::RestoredFiles => {
+                            if restored_files__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("restoredFiles"));
+                            }
+                            restored_files__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DeletedFiles => {
+                            if deleted_files__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("deletedFiles"));
+                            }
+                            deleted_files__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::BackupCheckpointId => {
+                            if backup_checkpoint_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("backupCheckpointId"));
+                            }
+                            backup_checkpoint_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::MessagesRewound => {
+                            if messages_rewound__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("messagesRewound"));
+                            }
+                            messages_rewound__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::MessageCount => {
+                            if message_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("messageCount"));
+                            }
+                            message_count__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(RestoreCheckpointResponse {
+                    restored_files: restored_files__.unwrap_or_default(),
+                    deleted_files: deleted_files__.unwrap_or_default(),
+                    backup_checkpoint_id: backup_checkpoint_id__.unwrap_or_default(),
+                    messages_rewound: messages_rewound__.unwrap_or_default(),
+                    message_count: message_count__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.RestoreCheckpointResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for RestoreFileTarget {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.relative_path.is_empty() {
+            len += 1;
+        }
+        if self.delete_file {
+            len += 1;
+        }
+        if !self.content.is_empty() {
+            len += 1;
+        }
+        if self.is_executable {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.RestoreFileTarget", len)?;
+        if !self.relative_path.is_empty() {
+            struct_ser.serialize_field("relativePath", &self.relative_path)?;
+        }
+        if self.delete_file {
+            struct_ser.serialize_field("deleteFile", &self.delete_file)?;
+        }
+        if !self.content.is_empty() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("content", pbjson::private::base64::encode(&self.content).as_str())?;
+        }
+        if self.is_executable {
+            struct_ser.serialize_field("isExecutable", &self.is_executable)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RestoreFileTarget {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "relative_path",
+            "relativePath",
+            "delete_file",
+            "deleteFile",
+            "content",
+            "is_executable",
+            "isExecutable",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            RelativePath,
+            DeleteFile,
+            Content,
+            IsExecutable,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "relativePath" | "relative_path" => Ok(GeneratedField::RelativePath),
+                            "deleteFile" | "delete_file" => Ok(GeneratedField::DeleteFile),
+                            "content" => Ok(GeneratedField::Content),
+                            "isExecutable" | "is_executable" => Ok(GeneratedField::IsExecutable),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RestoreFileTarget;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.RestoreFileTarget")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<RestoreFileTarget, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut relative_path__ = None;
+                let mut delete_file__ = None;
+                let mut content__ = None;
+                let mut is_executable__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::RelativePath => {
+                            if relative_path__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("relativePath"));
+                            }
+                            relative_path__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DeleteFile => {
+                            if delete_file__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("deleteFile"));
+                            }
+                            delete_file__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Content => {
+                            if content__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("content"));
+                            }
+                            content__ = 
+                                Some(map_.next_value::<::pbjson::private::BytesDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::IsExecutable => {
+                            if is_executable__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("isExecutable"));
+                            }
+                            is_executable__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(RestoreFileTarget {
+                    relative_path: relative_path__.unwrap_or_default(),
+                    delete_file: delete_file__.unwrap_or_default(),
+                    content: content__.unwrap_or_default(),
+                    is_executable: is_executable__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.RestoreFileTarget", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for RetryMcpServerCommand {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -13932,6 +17182,279 @@ impl<'de> serde::Deserialize<'de> for RetryMcpServerResponse {
             }
         }
         deserializer.deserialize_struct("harness.v1.RetryMcpServerResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for RevertSessionFilesRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if !self.relative_paths.is_empty() {
+            len += 1;
+        }
+        if self.revert_all {
+            len += 1;
+        }
+        if self.target.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.RevertSessionFilesRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if !self.relative_paths.is_empty() {
+            struct_ser.serialize_field("relativePaths", &self.relative_paths)?;
+        }
+        if self.revert_all {
+            struct_ser.serialize_field("revertAll", &self.revert_all)?;
+        }
+        if let Some(v) = self.target.as_ref() {
+            struct_ser.serialize_field("target", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RevertSessionFilesRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "relative_paths",
+            "relativePaths",
+            "revert_all",
+            "revertAll",
+            "target",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            RelativePaths,
+            RevertAll,
+            Target,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "relativePaths" | "relative_paths" => Ok(GeneratedField::RelativePaths),
+                            "revertAll" | "revert_all" => Ok(GeneratedField::RevertAll),
+                            "target" => Ok(GeneratedField::Target),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RevertSessionFilesRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.RevertSessionFilesRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<RevertSessionFilesRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut relative_paths__ = None;
+                let mut revert_all__ = None;
+                let mut target__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RelativePaths => {
+                            if relative_paths__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("relativePaths"));
+                            }
+                            relative_paths__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RevertAll => {
+                            if revert_all__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("revertAll"));
+                            }
+                            revert_all__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Target => {
+                            if target__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("target"));
+                            }
+                            target__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(RevertSessionFilesRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                    relative_paths: relative_paths__.unwrap_or_default(),
+                    revert_all: revert_all__.unwrap_or_default(),
+                    target: target__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.RevertSessionFilesRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for RevertSessionFilesResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.restored_files.is_empty() {
+            len += 1;
+        }
+        if !self.deleted_files.is_empty() {
+            len += 1;
+        }
+        if !self.backup_checkpoint_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.RevertSessionFilesResponse", len)?;
+        if !self.restored_files.is_empty() {
+            struct_ser.serialize_field("restoredFiles", &self.restored_files)?;
+        }
+        if !self.deleted_files.is_empty() {
+            struct_ser.serialize_field("deletedFiles", &self.deleted_files)?;
+        }
+        if !self.backup_checkpoint_id.is_empty() {
+            struct_ser.serialize_field("backupCheckpointId", &self.backup_checkpoint_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RevertSessionFilesResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "restored_files",
+            "restoredFiles",
+            "deleted_files",
+            "deletedFiles",
+            "backup_checkpoint_id",
+            "backupCheckpointId",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            RestoredFiles,
+            DeletedFiles,
+            BackupCheckpointId,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "restoredFiles" | "restored_files" => Ok(GeneratedField::RestoredFiles),
+                            "deletedFiles" | "deleted_files" => Ok(GeneratedField::DeletedFiles),
+                            "backupCheckpointId" | "backup_checkpoint_id" => Ok(GeneratedField::BackupCheckpointId),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RevertSessionFilesResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.RevertSessionFilesResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<RevertSessionFilesResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut restored_files__ = None;
+                let mut deleted_files__ = None;
+                let mut backup_checkpoint_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::RestoredFiles => {
+                            if restored_files__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("restoredFiles"));
+                            }
+                            restored_files__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DeletedFiles => {
+                            if deleted_files__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("deletedFiles"));
+                            }
+                            deleted_files__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::BackupCheckpointId => {
+                            if backup_checkpoint_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("backupCheckpointId"));
+                            }
+                            backup_checkpoint_id__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(RevertSessionFilesResponse {
+                    restored_files: restored_files__.unwrap_or_default(),
+                    deleted_files: deleted_files__.unwrap_or_default(),
+                    backup_checkpoint_id: backup_checkpoint_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.RevertSessionFilesResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for RevokeSessionGrantCommand {
@@ -14702,6 +18225,9 @@ impl serde::Serialize for RunEvent {
                 run_event::Payload::SandboxStatus(v) => {
                     struct_ser.serialize_field("sandboxStatus", v)?;
                 }
+                run_event::Payload::CheckpointCreated(v) => {
+                    struct_ser.serialize_field("checkpointCreated", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -14751,6 +18277,8 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
             "mcpDiscovery",
             "sandbox_status",
             "sandboxStatus",
+            "checkpoint_created",
+            "checkpointCreated",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -14774,6 +18302,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
             RunPaused,
             McpDiscovery,
             SandboxStatus,
+            CheckpointCreated,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -14814,6 +18343,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
                             "runPaused" | "run_paused" => Ok(GeneratedField::RunPaused),
                             "mcpDiscovery" | "mcp_discovery" => Ok(GeneratedField::McpDiscovery),
                             "sandboxStatus" | "sandbox_status" => Ok(GeneratedField::SandboxStatus),
+                            "checkpointCreated" | "checkpoint_created" => Ok(GeneratedField::CheckpointCreated),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -14972,6 +18502,13 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
                             payload__ = map_.next_value::<::std::option::Option<_>>()?.map(run_event::Payload::SandboxStatus)
 ;
                         }
+                        GeneratedField::CheckpointCreated => {
+                            if payload__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpointCreated"));
+                            }
+                            payload__ = map_.next_value::<::std::option::Option<_>>()?.map(run_event::Payload::CheckpointCreated)
+;
+                        }
                     }
                 }
                 Ok(RunEvent {
@@ -15109,6 +18646,418 @@ impl<'de> serde::Deserialize<'de> for RunFailed {
             }
         }
         deserializer.deserialize_struct("harness.v1.RunFailed", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for RunGitActionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if self.action != 0 {
+            len += 1;
+        }
+        if !self.paths.is_empty() {
+            len += 1;
+        }
+        if self.all {
+            len += 1;
+        }
+        if !self.commit_message.is_empty() {
+            len += 1;
+        }
+        if self.stage_all_if_empty {
+            len += 1;
+        }
+        if self.staged {
+            len += 1;
+        }
+        if !self.commit_hash.is_empty() {
+            len += 1;
+        }
+        if !self.target_branch.is_empty() {
+            len += 1;
+        }
+        if self.target.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.RunGitActionRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if self.action != 0 {
+            let v = GitActionKind::try_from(self.action)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.action)))?;
+            struct_ser.serialize_field("action", &v)?;
+        }
+        if !self.paths.is_empty() {
+            struct_ser.serialize_field("paths", &self.paths)?;
+        }
+        if self.all {
+            struct_ser.serialize_field("all", &self.all)?;
+        }
+        if !self.commit_message.is_empty() {
+            struct_ser.serialize_field("commitMessage", &self.commit_message)?;
+        }
+        if self.stage_all_if_empty {
+            struct_ser.serialize_field("stageAllIfEmpty", &self.stage_all_if_empty)?;
+        }
+        if self.staged {
+            struct_ser.serialize_field("staged", &self.staged)?;
+        }
+        if !self.commit_hash.is_empty() {
+            struct_ser.serialize_field("commitHash", &self.commit_hash)?;
+        }
+        if !self.target_branch.is_empty() {
+            struct_ser.serialize_field("targetBranch", &self.target_branch)?;
+        }
+        if let Some(v) = self.target.as_ref() {
+            struct_ser.serialize_field("target", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RunGitActionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "action",
+            "paths",
+            "all",
+            "commit_message",
+            "commitMessage",
+            "stage_all_if_empty",
+            "stageAllIfEmpty",
+            "staged",
+            "commit_hash",
+            "commitHash",
+            "target_branch",
+            "targetBranch",
+            "target",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            Action,
+            Paths,
+            All,
+            CommitMessage,
+            StageAllIfEmpty,
+            Staged,
+            CommitHash,
+            TargetBranch,
+            Target,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "action" => Ok(GeneratedField::Action),
+                            "paths" => Ok(GeneratedField::Paths),
+                            "all" => Ok(GeneratedField::All),
+                            "commitMessage" | "commit_message" => Ok(GeneratedField::CommitMessage),
+                            "stageAllIfEmpty" | "stage_all_if_empty" => Ok(GeneratedField::StageAllIfEmpty),
+                            "staged" => Ok(GeneratedField::Staged),
+                            "commitHash" | "commit_hash" => Ok(GeneratedField::CommitHash),
+                            "targetBranch" | "target_branch" => Ok(GeneratedField::TargetBranch),
+                            "target" => Ok(GeneratedField::Target),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RunGitActionRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.RunGitActionRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<RunGitActionRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut action__ = None;
+                let mut paths__ = None;
+                let mut all__ = None;
+                let mut commit_message__ = None;
+                let mut stage_all_if_empty__ = None;
+                let mut staged__ = None;
+                let mut commit_hash__ = None;
+                let mut target_branch__ = None;
+                let mut target__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Action => {
+                            if action__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("action"));
+                            }
+                            action__ = Some(map_.next_value::<GitActionKind>()? as i32);
+                        }
+                        GeneratedField::Paths => {
+                            if paths__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("paths"));
+                            }
+                            paths__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::All => {
+                            if all__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("all"));
+                            }
+                            all__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CommitMessage => {
+                            if commit_message__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("commitMessage"));
+                            }
+                            commit_message__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::StageAllIfEmpty => {
+                            if stage_all_if_empty__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("stageAllIfEmpty"));
+                            }
+                            stage_all_if_empty__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Staged => {
+                            if staged__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("staged"));
+                            }
+                            staged__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CommitHash => {
+                            if commit_hash__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("commitHash"));
+                            }
+                            commit_hash__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::TargetBranch => {
+                            if target_branch__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("targetBranch"));
+                            }
+                            target_branch__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Target => {
+                            if target__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("target"));
+                            }
+                            target__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(RunGitActionRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                    action: action__.unwrap_or_default(),
+                    paths: paths__.unwrap_or_default(),
+                    all: all__.unwrap_or_default(),
+                    commit_message: commit_message__.unwrap_or_default(),
+                    stage_all_if_empty: stage_all_if_empty__.unwrap_or_default(),
+                    staged: staged__.unwrap_or_default(),
+                    commit_hash: commit_hash__.unwrap_or_default(),
+                    target_branch: target_branch__.unwrap_or_default(),
+                    target: target__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.RunGitActionRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for RunGitActionResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.status.is_some() {
+            len += 1;
+        }
+        if !self.message.is_empty() {
+            len += 1;
+        }
+        if !self.backup_checkpoint_id.is_empty() {
+            len += 1;
+        }
+        if !self.diffs.is_empty() {
+            len += 1;
+        }
+        if !self.commit_hash.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.RunGitActionResponse", len)?;
+        if let Some(v) = self.status.as_ref() {
+            struct_ser.serialize_field("status", v)?;
+        }
+        if !self.message.is_empty() {
+            struct_ser.serialize_field("message", &self.message)?;
+        }
+        if !self.backup_checkpoint_id.is_empty() {
+            struct_ser.serialize_field("backupCheckpointId", &self.backup_checkpoint_id)?;
+        }
+        if !self.diffs.is_empty() {
+            struct_ser.serialize_field("diffs", &self.diffs)?;
+        }
+        if !self.commit_hash.is_empty() {
+            struct_ser.serialize_field("commitHash", &self.commit_hash)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for RunGitActionResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "status",
+            "message",
+            "backup_checkpoint_id",
+            "backupCheckpointId",
+            "diffs",
+            "commit_hash",
+            "commitHash",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Status,
+            Message,
+            BackupCheckpointId,
+            Diffs,
+            CommitHash,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "status" => Ok(GeneratedField::Status),
+                            "message" => Ok(GeneratedField::Message),
+                            "backupCheckpointId" | "backup_checkpoint_id" => Ok(GeneratedField::BackupCheckpointId),
+                            "diffs" => Ok(GeneratedField::Diffs),
+                            "commitHash" | "commit_hash" => Ok(GeneratedField::CommitHash),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = RunGitActionResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.RunGitActionResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<RunGitActionResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut status__ = None;
+                let mut message__ = None;
+                let mut backup_checkpoint_id__ = None;
+                let mut diffs__ = None;
+                let mut commit_hash__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Status => {
+                            if status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("status"));
+                            }
+                            status__ = map_.next_value()?;
+                        }
+                        GeneratedField::Message => {
+                            if message__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("message"));
+                            }
+                            message__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::BackupCheckpointId => {
+                            if backup_checkpoint_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("backupCheckpointId"));
+                            }
+                            backup_checkpoint_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Diffs => {
+                            if diffs__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("diffs"));
+                            }
+                            diffs__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CommitHash => {
+                            if commit_hash__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("commitHash"));
+                            }
+                            commit_hash__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(RunGitActionResponse {
+                    status: status__,
+                    message: message__.unwrap_or_default(),
+                    backup_checkpoint_id: backup_checkpoint_id__.unwrap_or_default(),
+                    diffs: diffs__.unwrap_or_default(),
+                    commit_hash: commit_hash__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.RunGitActionResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for RunPaused {
@@ -16431,6 +20380,12 @@ impl serde::Serialize for SessionDetail {
         if self.sandbox_status.is_some() {
             len += 1;
         }
+        if self.checkpoint_count != 0 {
+            len += 1;
+        }
+        if !self.last_push_error.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.SessionDetail", len)?;
         if let Some(v) = self.summary.as_ref() {
             struct_ser.serialize_field("summary", v)?;
@@ -16462,6 +20417,12 @@ impl serde::Serialize for SessionDetail {
         if let Some(v) = self.sandbox_status.as_ref() {
             struct_ser.serialize_field("sandboxStatus", v)?;
         }
+        if self.checkpoint_count != 0 {
+            struct_ser.serialize_field("checkpointCount", &self.checkpoint_count)?;
+        }
+        if !self.last_push_error.is_empty() {
+            struct_ser.serialize_field("lastPushError", &self.last_push_error)?;
+        }
         struct_ser.end()
     }
 }
@@ -16489,6 +20450,10 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
             "sessionGrants",
             "sandbox_status",
             "sandboxStatus",
+            "checkpoint_count",
+            "checkpointCount",
+            "last_push_error",
+            "lastPushError",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -16503,6 +20468,8 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
             McpDiscovery,
             SessionGrants,
             SandboxStatus,
+            CheckpointCount,
+            LastPushError,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -16534,6 +20501,8 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
                             "mcpDiscovery" | "mcp_discovery" => Ok(GeneratedField::McpDiscovery),
                             "sessionGrants" | "session_grants" => Ok(GeneratedField::SessionGrants),
                             "sandboxStatus" | "sandbox_status" => Ok(GeneratedField::SandboxStatus),
+                            "checkpointCount" | "checkpoint_count" => Ok(GeneratedField::CheckpointCount),
+                            "lastPushError" | "last_push_error" => Ok(GeneratedField::LastPushError),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -16563,6 +20532,8 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
                 let mut mcp_discovery__ = None;
                 let mut session_grants__ = None;
                 let mut sandbox_status__ = None;
+                let mut checkpoint_count__ = None;
+                let mut last_push_error__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Summary => {
@@ -16625,6 +20596,20 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
                             }
                             sandbox_status__ = map_.next_value()?;
                         }
+                        GeneratedField::CheckpointCount => {
+                            if checkpoint_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpointCount"));
+                            }
+                            checkpoint_count__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::LastPushError => {
+                            if last_push_error__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("lastPushError"));
+                            }
+                            last_push_error__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(SessionDetail {
@@ -16638,10 +20623,256 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
                     mcp_discovery: mcp_discovery__,
                     session_grants: session_grants__.unwrap_or_default(),
                     sandbox_status: sandbox_status__,
+                    checkpoint_count: checkpoint_count__.unwrap_or_default(),
+                    last_push_error: last_push_error__.unwrap_or_default(),
                 })
             }
         }
         deserializer.deserialize_struct("harness.v1.SessionDetail", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SessionFileChangeSummary {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.relative_path.is_empty() {
+            len += 1;
+        }
+        if !self.change_kind.is_empty() {
+            len += 1;
+        }
+        if self.baseline.is_some() {
+            len += 1;
+        }
+        if self.current.is_some() {
+            len += 1;
+        }
+        if self.added_lines != 0 {
+            len += 1;
+        }
+        if self.removed_lines != 0 {
+            len += 1;
+        }
+        if self.touch_count != 0 {
+            len += 1;
+        }
+        if self.last_updated_at_unix_ms != 0 {
+            len += 1;
+        }
+        if self.is_binary {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SessionFileChangeSummary", len)?;
+        if !self.relative_path.is_empty() {
+            struct_ser.serialize_field("relativePath", &self.relative_path)?;
+        }
+        if !self.change_kind.is_empty() {
+            struct_ser.serialize_field("changeKind", &self.change_kind)?;
+        }
+        if let Some(v) = self.baseline.as_ref() {
+            struct_ser.serialize_field("baseline", v)?;
+        }
+        if let Some(v) = self.current.as_ref() {
+            struct_ser.serialize_field("current", v)?;
+        }
+        if self.added_lines != 0 {
+            struct_ser.serialize_field("addedLines", &self.added_lines)?;
+        }
+        if self.removed_lines != 0 {
+            struct_ser.serialize_field("removedLines", &self.removed_lines)?;
+        }
+        if self.touch_count != 0 {
+            struct_ser.serialize_field("touchCount", &self.touch_count)?;
+        }
+        if self.last_updated_at_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("lastUpdatedAtUnixMs", ToString::to_string(&self.last_updated_at_unix_ms).as_str())?;
+        }
+        if self.is_binary {
+            struct_ser.serialize_field("isBinary", &self.is_binary)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SessionFileChangeSummary {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "relative_path",
+            "relativePath",
+            "change_kind",
+            "changeKind",
+            "baseline",
+            "current",
+            "added_lines",
+            "addedLines",
+            "removed_lines",
+            "removedLines",
+            "touch_count",
+            "touchCount",
+            "last_updated_at_unix_ms",
+            "lastUpdatedAtUnixMs",
+            "is_binary",
+            "isBinary",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            RelativePath,
+            ChangeKind,
+            Baseline,
+            Current,
+            AddedLines,
+            RemovedLines,
+            TouchCount,
+            LastUpdatedAtUnixMs,
+            IsBinary,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "relativePath" | "relative_path" => Ok(GeneratedField::RelativePath),
+                            "changeKind" | "change_kind" => Ok(GeneratedField::ChangeKind),
+                            "baseline" => Ok(GeneratedField::Baseline),
+                            "current" => Ok(GeneratedField::Current),
+                            "addedLines" | "added_lines" => Ok(GeneratedField::AddedLines),
+                            "removedLines" | "removed_lines" => Ok(GeneratedField::RemovedLines),
+                            "touchCount" | "touch_count" => Ok(GeneratedField::TouchCount),
+                            "lastUpdatedAtUnixMs" | "last_updated_at_unix_ms" => Ok(GeneratedField::LastUpdatedAtUnixMs),
+                            "isBinary" | "is_binary" => Ok(GeneratedField::IsBinary),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SessionFileChangeSummary;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SessionFileChangeSummary")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SessionFileChangeSummary, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut relative_path__ = None;
+                let mut change_kind__ = None;
+                let mut baseline__ = None;
+                let mut current__ = None;
+                let mut added_lines__ = None;
+                let mut removed_lines__ = None;
+                let mut touch_count__ = None;
+                let mut last_updated_at_unix_ms__ = None;
+                let mut is_binary__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::RelativePath => {
+                            if relative_path__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("relativePath"));
+                            }
+                            relative_path__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ChangeKind => {
+                            if change_kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("changeKind"));
+                            }
+                            change_kind__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Baseline => {
+                            if baseline__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("baseline"));
+                            }
+                            baseline__ = map_.next_value()?;
+                        }
+                        GeneratedField::Current => {
+                            if current__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("current"));
+                            }
+                            current__ = map_.next_value()?;
+                        }
+                        GeneratedField::AddedLines => {
+                            if added_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("addedLines"));
+                            }
+                            added_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::RemovedLines => {
+                            if removed_lines__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("removedLines"));
+                            }
+                            removed_lines__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::TouchCount => {
+                            if touch_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("touchCount"));
+                            }
+                            touch_count__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::LastUpdatedAtUnixMs => {
+                            if last_updated_at_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("lastUpdatedAtUnixMs"));
+                            }
+                            last_updated_at_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::IsBinary => {
+                            if is_binary__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("isBinary"));
+                            }
+                            is_binary__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(SessionFileChangeSummary {
+                    relative_path: relative_path__.unwrap_or_default(),
+                    change_kind: change_kind__.unwrap_or_default(),
+                    baseline: baseline__,
+                    current: current__,
+                    added_lines: added_lines__.unwrap_or_default(),
+                    removed_lines: removed_lines__.unwrap_or_default(),
+                    touch_count: touch_count__.unwrap_or_default(),
+                    last_updated_at_unix_ms: last_updated_at_unix_ms__.unwrap_or_default(),
+                    is_binary: is_binary__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SessionFileChangeSummary", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for SessionGrant {
@@ -19571,6 +23802,12 @@ impl serde::Serialize for TaskCommitBundle {
         if self.commit_version != 0 {
             len += 1;
         }
+        if !self.checkpoints.is_empty() {
+            len += 1;
+        }
+        if !self.checkpoint_blobs.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.TaskCommitBundle", len)?;
         if !self.run_id.is_empty() {
             struct_ser.serialize_field("runId", &self.run_id)?;
@@ -19624,6 +23861,12 @@ impl serde::Serialize for TaskCommitBundle {
             #[allow(clippy::needless_borrows_for_generic_args)]
             struct_ser.serialize_field("commitVersion", ToString::to_string(&self.commit_version).as_str())?;
         }
+        if !self.checkpoints.is_empty() {
+            struct_ser.serialize_field("checkpoints", &self.checkpoints)?;
+        }
+        if !self.checkpoint_blobs.is_empty() {
+            struct_ser.serialize_field("checkpointBlobs", &self.checkpoint_blobs)?;
+        }
         struct_ser.end()
     }
 }
@@ -19664,6 +23907,9 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
             "replaceTodos",
             "commit_version",
             "commitVersion",
+            "checkpoints",
+            "checkpoint_blobs",
+            "checkpointBlobs",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -19684,6 +23930,8 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
             GoalUnverifiedReason,
             ReplaceTodos,
             CommitVersion,
+            Checkpoints,
+            CheckpointBlobs,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -19721,6 +23969,8 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
                             "goalUnverifiedReason" | "goal_unverified_reason" => Ok(GeneratedField::GoalUnverifiedReason),
                             "replaceTodos" | "replace_todos" => Ok(GeneratedField::ReplaceTodos),
                             "commitVersion" | "commit_version" => Ok(GeneratedField::CommitVersion),
+                            "checkpoints" => Ok(GeneratedField::Checkpoints),
+                            "checkpointBlobs" | "checkpoint_blobs" => Ok(GeneratedField::CheckpointBlobs),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -19756,6 +24006,8 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
                 let mut goal_unverified_reason__ = None;
                 let mut replace_todos__ = None;
                 let mut commit_version__ = None;
+                let mut checkpoints__ = None;
+                let mut checkpoint_blobs__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::RunId => {
@@ -19856,6 +24108,18 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::Checkpoints => {
+                            if checkpoints__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpoints"));
+                            }
+                            checkpoints__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CheckpointBlobs => {
+                            if checkpoint_blobs__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpointBlobs"));
+                            }
+                            checkpoint_blobs__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(TaskCommitBundle {
@@ -19875,6 +24139,8 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
                     goal_unverified_reason: goal_unverified_reason__.unwrap_or_default(),
                     replace_todos: replace_todos__.unwrap_or_default(),
                     commit_version: commit_version__.unwrap_or_default(),
+                    checkpoints: checkpoints__.unwrap_or_default(),
+                    checkpoint_blobs: checkpoint_blobs__.unwrap_or_default(),
                 })
             }
         }
@@ -25398,6 +29664,9 @@ impl serde::Serialize for WorkerToControlFrame {
                 worker_to_control_frame::Frame::UpdateReport(v) => {
                     struct_ser.serialize_field("updateReport", v)?;
                 }
+                worker_to_control_frame::Frame::WorkspaceActionResult(v) => {
+                    struct_ser.serialize_field("workspaceActionResult", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -25420,6 +29689,8 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
             "ackControlSeq",
             "update_report",
             "updateReport",
+            "workspace_action_result",
+            "workspaceActionResult",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -25430,6 +29701,7 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
             RunCommit,
             AckControlSeq,
             UpdateReport,
+            WorkspaceActionResult,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -25457,6 +29729,7 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
                             "runCommit" | "run_commit" => Ok(GeneratedField::RunCommit),
                             "ackControlSeq" | "ack_control_seq" => Ok(GeneratedField::AckControlSeq),
                             "updateReport" | "update_report" => Ok(GeneratedField::UpdateReport),
+                            "workspaceActionResult" | "workspace_action_result" => Ok(GeneratedField::WorkspaceActionResult),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -25518,6 +29791,13 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
                                 return Err(serde::de::Error::duplicate_field("updateReport"));
                             }
                             frame__ = map_.next_value::<::std::option::Option<_>>()?.map(worker_to_control_frame::Frame::UpdateReport)
+;
+                        }
+                        GeneratedField::WorkspaceActionResult => {
+                            if frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workspaceActionResult"));
+                            }
+                            frame__ = map_.next_value::<::std::option::Option<_>>()?.map(worker_to_control_frame::Frame::WorkspaceActionResult)
 ;
                         }
                     }
@@ -25941,6 +30221,659 @@ impl<'de> serde::Deserialize<'de> for WorkerUpdateReport {
             }
         }
         deserializer.deserialize_struct("harness.v1.WorkerUpdateReport", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for WorkspaceActionKind {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "WORKSPACE_ACTION_KIND_UNSPECIFIED",
+            Self::CaptureCheckpoint => "WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT",
+            Self::RestoreFiles => "WORKSPACE_ACTION_KIND_RESTORE_FILES",
+            Self::Git => "WORKSPACE_ACTION_KIND_GIT",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for WorkspaceActionKind {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "WORKSPACE_ACTION_KIND_UNSPECIFIED",
+            "WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT",
+            "WORKSPACE_ACTION_KIND_RESTORE_FILES",
+            "WORKSPACE_ACTION_KIND_GIT",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = WorkspaceActionKind;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "WORKSPACE_ACTION_KIND_UNSPECIFIED" => Ok(WorkspaceActionKind::Unspecified),
+                    "WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT" => Ok(WorkspaceActionKind::CaptureCheckpoint),
+                    "WORKSPACE_ACTION_KIND_RESTORE_FILES" => Ok(WorkspaceActionKind::RestoreFiles),
+                    "WORKSPACE_ACTION_KIND_GIT" => Ok(WorkspaceActionKind::Git),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for WorkspaceActionRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.action_id.is_empty() {
+            len += 1;
+        }
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if self.kind != 0 {
+            len += 1;
+        }
+        if self.workspace.is_some() {
+            len += 1;
+        }
+        if !self.github_access_token.is_empty() {
+            len += 1;
+        }
+        if !self.github_bot_name.is_empty() {
+            len += 1;
+        }
+        if !self.github_bot_email.is_empty() {
+            len += 1;
+        }
+        if !self.restore_targets.is_empty() {
+            len += 1;
+        }
+        if self.capture_backup {
+            len += 1;
+        }
+        if self.git_action.is_some() {
+            len += 1;
+        }
+        if !self.checkpoint_title.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.WorkspaceActionRequest", len)?;
+        if !self.action_id.is_empty() {
+            struct_ser.serialize_field("actionId", &self.action_id)?;
+        }
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if self.kind != 0 {
+            let v = WorkspaceActionKind::try_from(self.kind)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.kind)))?;
+            struct_ser.serialize_field("kind", &v)?;
+        }
+        if let Some(v) = self.workspace.as_ref() {
+            struct_ser.serialize_field("workspace", v)?;
+        }
+        if !self.github_access_token.is_empty() {
+            struct_ser.serialize_field("githubAccessToken", &self.github_access_token)?;
+        }
+        if !self.github_bot_name.is_empty() {
+            struct_ser.serialize_field("githubBotName", &self.github_bot_name)?;
+        }
+        if !self.github_bot_email.is_empty() {
+            struct_ser.serialize_field("githubBotEmail", &self.github_bot_email)?;
+        }
+        if !self.restore_targets.is_empty() {
+            struct_ser.serialize_field("restoreTargets", &self.restore_targets)?;
+        }
+        if self.capture_backup {
+            struct_ser.serialize_field("captureBackup", &self.capture_backup)?;
+        }
+        if let Some(v) = self.git_action.as_ref() {
+            struct_ser.serialize_field("gitAction", v)?;
+        }
+        if !self.checkpoint_title.is_empty() {
+            struct_ser.serialize_field("checkpointTitle", &self.checkpoint_title)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for WorkspaceActionRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "action_id",
+            "actionId",
+            "session_id",
+            "sessionId",
+            "kind",
+            "workspace",
+            "github_access_token",
+            "githubAccessToken",
+            "github_bot_name",
+            "githubBotName",
+            "github_bot_email",
+            "githubBotEmail",
+            "restore_targets",
+            "restoreTargets",
+            "capture_backup",
+            "captureBackup",
+            "git_action",
+            "gitAction",
+            "checkpoint_title",
+            "checkpointTitle",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            ActionId,
+            SessionId,
+            Kind,
+            Workspace,
+            GithubAccessToken,
+            GithubBotName,
+            GithubBotEmail,
+            RestoreTargets,
+            CaptureBackup,
+            GitAction,
+            CheckpointTitle,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "actionId" | "action_id" => Ok(GeneratedField::ActionId),
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "kind" => Ok(GeneratedField::Kind),
+                            "workspace" => Ok(GeneratedField::Workspace),
+                            "githubAccessToken" | "github_access_token" => Ok(GeneratedField::GithubAccessToken),
+                            "githubBotName" | "github_bot_name" => Ok(GeneratedField::GithubBotName),
+                            "githubBotEmail" | "github_bot_email" => Ok(GeneratedField::GithubBotEmail),
+                            "restoreTargets" | "restore_targets" => Ok(GeneratedField::RestoreTargets),
+                            "captureBackup" | "capture_backup" => Ok(GeneratedField::CaptureBackup),
+                            "gitAction" | "git_action" => Ok(GeneratedField::GitAction),
+                            "checkpointTitle" | "checkpoint_title" => Ok(GeneratedField::CheckpointTitle),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = WorkspaceActionRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.WorkspaceActionRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<WorkspaceActionRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut action_id__ = None;
+                let mut session_id__ = None;
+                let mut kind__ = None;
+                let mut workspace__ = None;
+                let mut github_access_token__ = None;
+                let mut github_bot_name__ = None;
+                let mut github_bot_email__ = None;
+                let mut restore_targets__ = None;
+                let mut capture_backup__ = None;
+                let mut git_action__ = None;
+                let mut checkpoint_title__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::ActionId => {
+                            if action_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("actionId"));
+                            }
+                            action_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Kind => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("kind"));
+                            }
+                            kind__ = Some(map_.next_value::<WorkspaceActionKind>()? as i32);
+                        }
+                        GeneratedField::Workspace => {
+                            if workspace__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workspace"));
+                            }
+                            workspace__ = map_.next_value()?;
+                        }
+                        GeneratedField::GithubAccessToken => {
+                            if github_access_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("githubAccessToken"));
+                            }
+                            github_access_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GithubBotName => {
+                            if github_bot_name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("githubBotName"));
+                            }
+                            github_bot_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GithubBotEmail => {
+                            if github_bot_email__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("githubBotEmail"));
+                            }
+                            github_bot_email__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RestoreTargets => {
+                            if restore_targets__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("restoreTargets"));
+                            }
+                            restore_targets__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CaptureBackup => {
+                            if capture_backup__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("captureBackup"));
+                            }
+                            capture_backup__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GitAction => {
+                            if git_action__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("gitAction"));
+                            }
+                            git_action__ = map_.next_value()?;
+                        }
+                        GeneratedField::CheckpointTitle => {
+                            if checkpoint_title__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpointTitle"));
+                            }
+                            checkpoint_title__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(WorkspaceActionRequest {
+                    action_id: action_id__.unwrap_or_default(),
+                    session_id: session_id__.unwrap_or_default(),
+                    kind: kind__.unwrap_or_default(),
+                    workspace: workspace__,
+                    github_access_token: github_access_token__.unwrap_or_default(),
+                    github_bot_name: github_bot_name__.unwrap_or_default(),
+                    github_bot_email: github_bot_email__.unwrap_or_default(),
+                    restore_targets: restore_targets__.unwrap_or_default(),
+                    capture_backup: capture_backup__.unwrap_or_default(),
+                    git_action: git_action__,
+                    checkpoint_title: checkpoint_title__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.WorkspaceActionRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for WorkspaceActionResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.action_id.is_empty() {
+            len += 1;
+        }
+        if self.ok {
+            len += 1;
+        }
+        if !self.error_message.is_empty() {
+            len += 1;
+        }
+        if self.has_git_update {
+            len += 1;
+        }
+        if self.git_outcome.is_some() {
+            len += 1;
+        }
+        if self.checkpoint.is_some() {
+            len += 1;
+        }
+        if !self.blobs.is_empty() {
+            len += 1;
+        }
+        if !self.restored_files.is_empty() {
+            len += 1;
+        }
+        if !self.deleted_files.is_empty() {
+            len += 1;
+        }
+        if self.git_status.is_some() {
+            len += 1;
+        }
+        if !self.git_message.is_empty() {
+            len += 1;
+        }
+        if !self.diffs.is_empty() {
+            len += 1;
+        }
+        if !self.commit_hash.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.WorkspaceActionResponse", len)?;
+        if !self.action_id.is_empty() {
+            struct_ser.serialize_field("actionId", &self.action_id)?;
+        }
+        if self.ok {
+            struct_ser.serialize_field("ok", &self.ok)?;
+        }
+        if !self.error_message.is_empty() {
+            struct_ser.serialize_field("errorMessage", &self.error_message)?;
+        }
+        if self.has_git_update {
+            struct_ser.serialize_field("hasGitUpdate", &self.has_git_update)?;
+        }
+        if let Some(v) = self.git_outcome.as_ref() {
+            struct_ser.serialize_field("gitOutcome", v)?;
+        }
+        if let Some(v) = self.checkpoint.as_ref() {
+            struct_ser.serialize_field("checkpoint", v)?;
+        }
+        if !self.blobs.is_empty() {
+            struct_ser.serialize_field("blobs", &self.blobs)?;
+        }
+        if !self.restored_files.is_empty() {
+            struct_ser.serialize_field("restoredFiles", &self.restored_files)?;
+        }
+        if !self.deleted_files.is_empty() {
+            struct_ser.serialize_field("deletedFiles", &self.deleted_files)?;
+        }
+        if let Some(v) = self.git_status.as_ref() {
+            struct_ser.serialize_field("gitStatus", v)?;
+        }
+        if !self.git_message.is_empty() {
+            struct_ser.serialize_field("gitMessage", &self.git_message)?;
+        }
+        if !self.diffs.is_empty() {
+            struct_ser.serialize_field("diffs", &self.diffs)?;
+        }
+        if !self.commit_hash.is_empty() {
+            struct_ser.serialize_field("commitHash", &self.commit_hash)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for WorkspaceActionResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "action_id",
+            "actionId",
+            "ok",
+            "error_message",
+            "errorMessage",
+            "has_git_update",
+            "hasGitUpdate",
+            "git_outcome",
+            "gitOutcome",
+            "checkpoint",
+            "blobs",
+            "restored_files",
+            "restoredFiles",
+            "deleted_files",
+            "deletedFiles",
+            "git_status",
+            "gitStatus",
+            "git_message",
+            "gitMessage",
+            "diffs",
+            "commit_hash",
+            "commitHash",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            ActionId,
+            Ok,
+            ErrorMessage,
+            HasGitUpdate,
+            GitOutcome,
+            Checkpoint,
+            Blobs,
+            RestoredFiles,
+            DeletedFiles,
+            GitStatus,
+            GitMessage,
+            Diffs,
+            CommitHash,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "actionId" | "action_id" => Ok(GeneratedField::ActionId),
+                            "ok" => Ok(GeneratedField::Ok),
+                            "errorMessage" | "error_message" => Ok(GeneratedField::ErrorMessage),
+                            "hasGitUpdate" | "has_git_update" => Ok(GeneratedField::HasGitUpdate),
+                            "gitOutcome" | "git_outcome" => Ok(GeneratedField::GitOutcome),
+                            "checkpoint" => Ok(GeneratedField::Checkpoint),
+                            "blobs" => Ok(GeneratedField::Blobs),
+                            "restoredFiles" | "restored_files" => Ok(GeneratedField::RestoredFiles),
+                            "deletedFiles" | "deleted_files" => Ok(GeneratedField::DeletedFiles),
+                            "gitStatus" | "git_status" => Ok(GeneratedField::GitStatus),
+                            "gitMessage" | "git_message" => Ok(GeneratedField::GitMessage),
+                            "diffs" => Ok(GeneratedField::Diffs),
+                            "commitHash" | "commit_hash" => Ok(GeneratedField::CommitHash),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = WorkspaceActionResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.WorkspaceActionResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<WorkspaceActionResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut action_id__ = None;
+                let mut ok__ = None;
+                let mut error_message__ = None;
+                let mut has_git_update__ = None;
+                let mut git_outcome__ = None;
+                let mut checkpoint__ = None;
+                let mut blobs__ = None;
+                let mut restored_files__ = None;
+                let mut deleted_files__ = None;
+                let mut git_status__ = None;
+                let mut git_message__ = None;
+                let mut diffs__ = None;
+                let mut commit_hash__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::ActionId => {
+                            if action_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("actionId"));
+                            }
+                            action_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Ok => {
+                            if ok__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ok"));
+                            }
+                            ok__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ErrorMessage => {
+                            if error_message__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("errorMessage"));
+                            }
+                            error_message__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::HasGitUpdate => {
+                            if has_git_update__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("hasGitUpdate"));
+                            }
+                            has_git_update__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GitOutcome => {
+                            if git_outcome__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("gitOutcome"));
+                            }
+                            git_outcome__ = map_.next_value()?;
+                        }
+                        GeneratedField::Checkpoint => {
+                            if checkpoint__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("checkpoint"));
+                            }
+                            checkpoint__ = map_.next_value()?;
+                        }
+                        GeneratedField::Blobs => {
+                            if blobs__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("blobs"));
+                            }
+                            blobs__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RestoredFiles => {
+                            if restored_files__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("restoredFiles"));
+                            }
+                            restored_files__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::DeletedFiles => {
+                            if deleted_files__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("deletedFiles"));
+                            }
+                            deleted_files__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GitStatus => {
+                            if git_status__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("gitStatus"));
+                            }
+                            git_status__ = map_.next_value()?;
+                        }
+                        GeneratedField::GitMessage => {
+                            if git_message__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("gitMessage"));
+                            }
+                            git_message__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Diffs => {
+                            if diffs__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("diffs"));
+                            }
+                            diffs__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CommitHash => {
+                            if commit_hash__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("commitHash"));
+                            }
+                            commit_hash__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(WorkspaceActionResponse {
+                    action_id: action_id__.unwrap_or_default(),
+                    ok: ok__.unwrap_or_default(),
+                    error_message: error_message__.unwrap_or_default(),
+                    has_git_update: has_git_update__.unwrap_or_default(),
+                    git_outcome: git_outcome__,
+                    checkpoint: checkpoint__,
+                    blobs: blobs__.unwrap_or_default(),
+                    restored_files: restored_files__.unwrap_or_default(),
+                    deleted_files: deleted_files__.unwrap_or_default(),
+                    git_status: git_status__,
+                    git_message: git_message__.unwrap_or_default(),
+                    diffs: diffs__.unwrap_or_default(),
+                    commit_hash: commit_hash__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.WorkspaceActionResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for WorkspaceSource {

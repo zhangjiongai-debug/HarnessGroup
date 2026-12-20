@@ -34,6 +34,13 @@ struct ComposerBar: View {
                     ComposerAttachmentStrip()
                         .padding(.horizontal, 12)
                         .padding(.top, 6)
+                    if let profile = store.selectedModelProfile, !profile.acceptsImages {
+                        Label("当前模型 \(profile.model) 不支持图片输入，请先切换到支持图片的模型", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 TextEditor(text: $store.composerText)
                     .font(.system(size: 14))
@@ -73,7 +80,7 @@ struct ComposerBar: View {
                 }
                 .padding(.leading, 14).padding(.trailing, 9).padding(.vertical, 8)
             }
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
             .overlay(
                 RoundedRectangle(cornerRadius: 22).strokeBorder(
                     store.planMode ? Color.primary.opacity(0.3) : Color.primary.opacity(0.12))

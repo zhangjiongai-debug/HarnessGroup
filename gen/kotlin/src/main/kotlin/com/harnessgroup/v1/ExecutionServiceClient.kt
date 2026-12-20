@@ -123,4 +123,76 @@ public class ExecutionServiceClient(
     ),
   )
 
+
+  override suspend fun listCheckpoints(request: ListCheckpointsRequest, headers: Headers): ResponseMessage<ListCheckpointsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/ListCheckpoints",
+      com.harnessgroup.v1.ListCheckpointsRequest::class,
+      com.harnessgroup.v1.ListCheckpointsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun createManualCheckpoint(request: CreateManualCheckpointRequest, headers: Headers): ResponseMessage<CreateManualCheckpointResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/CreateManualCheckpoint",
+      com.harnessgroup.v1.CreateManualCheckpointRequest::class,
+      com.harnessgroup.v1.CreateManualCheckpointResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun getCheckpointDiff(request: GetCheckpointDiffRequest, headers: Headers): ResponseMessage<GetCheckpointDiffResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/GetCheckpointDiff",
+      com.harnessgroup.v1.GetCheckpointDiffRequest::class,
+      com.harnessgroup.v1.GetCheckpointDiffResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun restoreCheckpoint(request: RestoreCheckpointRequest, headers: Headers): ResponseMessage<RestoreCheckpointResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/RestoreCheckpoint",
+      com.harnessgroup.v1.RestoreCheckpointRequest::class,
+      com.harnessgroup.v1.RestoreCheckpointResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun revertSessionFiles(request: RevertSessionFilesRequest, headers: Headers): ResponseMessage<RevertSessionFilesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/RevertSessionFiles",
+      com.harnessgroup.v1.RevertSessionFilesRequest::class,
+      com.harnessgroup.v1.RevertSessionFilesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun runGitAction(request: RunGitActionRequest, headers: Headers): ResponseMessage<RunGitActionResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/RunGitAction",
+      com.harnessgroup.v1.RunGitActionRequest::class,
+      com.harnessgroup.v1.RunGitActionResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
 }

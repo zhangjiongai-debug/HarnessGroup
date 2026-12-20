@@ -104,6 +104,8 @@ message SessionDetail {
   McpDiscovery mcp_discovery = 8;
   repeated SessionGrant session_grants = 9;
   SandboxStatus sandbox_status = 10;
+  int32 checkpoint_count = 11;
+  string last_push_error = 12;
 }
 
 message CreateSessionRequest {

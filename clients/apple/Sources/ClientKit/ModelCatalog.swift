@@ -62,9 +62,18 @@ extension ModelProfileDTO {
         get { compactionReasoningEffort.flatMap(ReasoningLevel.init(rawValue:)) }
         set { compactionReasoningEffort = newValue?.rawValue }
     }
+
+    var acceptsImages: Bool { ModelCatalog.guessVision(model: model) }
 }
 
 enum ModelCatalog {
+    /// Models are assumed to take images unless the name matches a known text-only family
+    /// (aligned with HarnessStudio ProviderProfile.guessVision).
+    static func guessVision(model: String) -> Bool {
+        let m = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if m.contains("vision") || m.contains("-vl") || m.contains("vl-") { return true }
+        return !["deepseek", "gpt-3.5", "o1-mini", "o1-preview", "o3-mini"].contains { m.contains($0) }
+    }
     // The control plane resolves saved connections. A draft never combines an
     // edited URL with credentials from a saved profile.
     enum Source: Encodable, Sendable {

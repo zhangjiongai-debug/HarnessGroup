@@ -58,37 +58,73 @@ namespace Harness.V1 {
             "MS5HcmFudEtpbmRSBGtpbmQSFAoFdmFsdWUYBCABKAlSBXZhbHVlEh0KCnJl",
             "dm9rZV9hbGwYBSABKAhSCXJldm9rZUFsbCJLChVSZXRyeU1jcFNlcnZlckNv",
             "bW1hbmQSFQoGcnVuX2lkGAEgASgJUgVydW5JZBIbCglzZXJ2ZXJfaWQYAiAB",
-            "KAlSCHNlcnZlcklkIvICChRXb3JrZXJUb0NvbnRyb2xGcmFtZRIvCgVoZWxs",
-            "bxgBIAEoCzIXLmhhcm5lc3MudjEuV29ya2VySGVsbG9IAFIFaGVsbG8SOwoJ",
-            "aGVhcnRiZWF0GAIgASgLMhsuaGFybmVzcy52MS5Xb3JrZXJIZWFydGJlYXRI",
-            "AFIJaGVhcnRiZWF0EjMKCXJ1bl9ldmVudBgDIAEoCzIULmhhcm5lc3MudjEu",
-            "UnVuRXZlbnRIAFIIcnVuRXZlbnQSPQoKcnVuX2NvbW1pdBgEIAEoCzIcLmhh",
-            "cm5lc3MudjEuVGFza0NvbW1pdEJ1bmRsZUgAUglydW5Db21taXQSKAoPYWNr",
-            "X2NvbnRyb2xfc2VxGAUgASgESABSDWFja0NvbnRyb2xTZXESRQoNdXBkYXRl",
-            "X3JlcG9ydBgGIAEoCzIeLmhhcm5lc3MudjEuV29ya2VyVXBkYXRlUmVwb3J0",
-            "SABSDHVwZGF0ZVJlcG9ydEIHCgVmcmFtZSLaBAoUQ29udHJvbFRvV29ya2Vy",
-            "RnJhbWUSHwoLY29udHJvbF9zZXEYASABKARSCmNvbnRyb2xTZXESMgoHd2Vs",
-            "Y29tZRgCIAEoCzIWLmhhcm5lc3MudjEuV2VsY29tZUFja0gAUgd3ZWxjb21l",
-            "EkMKDGRpc3BhdGNoX3J1bhgDIAEoCzIeLmhhcm5lc3MudjEuVGFza0Rpc3Bh",
-            "dGNoQnVuZGxlSABSC2Rpc3BhdGNoUnVuEk4KEXJlc29sdmVfaW50ZXJydXB0",
-            "GAQgASgLMh8uaGFybmVzcy52MS5JbnRlcnJ1cHRSZXNvbHV0aW9uSABSEHJl",
-            "c29sdmVJbnRlcnJ1cHQSJAoNY2FuY2VsX3J1bl9pZBgFIAEoCUgAUgtjYW5j",
-            "ZWxSdW5JZBIkCg1hY2tfZXZlbnRfc2VxGAYgASgESABSC2Fja0V2ZW50U2Vx",
-            "EkYKDXVwZGF0ZV93b3JrZXIYByABKAsyHy5oYXJuZXNzLnYxLldvcmtlclVw",
-            "ZGF0ZUNvbW1hbmRIAFIMdXBkYXRlV29ya2VyEi0KB3J1bl9hY2sYCCABKAsy",
-            "Ei5oYXJuZXNzLnYxLlJ1bkFja0gAUgZydW5BY2sSSgoMcmV2b2tlX2dyYW50",
-            "GAkgASgLMiUuaGFybmVzcy52MS5SZXZva2VTZXNzaW9uR3JhbnRDb21tYW5k",
-            "SABSC3Jldm9rZUdyYW50EkAKCXJldHJ5X21jcBgKIAEoCzIhLmhhcm5lc3Mu",
-            "djEuUmV0cnlNY3BTZXJ2ZXJDb21tYW5kSABSCHJldHJ5TWNwQgcKBWZyYW1l",
-            "MmsKE1dvcmtlclR1bm5lbFNlcnZpY2USVAoKT3BlblR1bm5lbBIgLmhhcm5l",
-            "c3MudjEuV29ya2VyVG9Db250cm9sRnJhbWUaIC5oYXJuZXNzLnYxLkNvbnRy",
-            "b2xUb1dvcmtlckZyYW1lKAEwAUJyChNjb20uaGFybmVzc2dyb3VwLnYxUAFa",
-            "RmdpdGh1Yi5jb20vemhhbmdqaW9uZ2FpLWRlYnVnL0hhcm5lc3NHcm91cC9n",
-            "ZW4vZ28vaGFybmVzcy92MTtoYXJuZXNzdjGqAgpIYXJuZXNzLlYxugIDSFYx",
-            "YgZwcm90bzM="));
+            "KAlSCHNlcnZlcklkIpgBChFSZXN0b3JlRmlsZVRhcmdldBIjCg1yZWxhdGl2",
+            "ZV9wYXRoGAEgASgJUgxyZWxhdGl2ZVBhdGgSHwoLZGVsZXRlX2ZpbGUYAiAB",
+            "KAhSCmRlbGV0ZUZpbGUSGAoHY29udGVudBgDIAEoDFIHY29udGVudBIjCg1p",
+            "c19leGVjdXRhYmxlGAQgASgIUgxpc0V4ZWN1dGFibGUioAQKFldvcmtzcGFj",
+            "ZUFjdGlvblJlcXVlc3QSGwoJYWN0aW9uX2lkGAEgASgJUghhY3Rpb25JZBId",
+            "CgpzZXNzaW9uX2lkGAIgASgJUglzZXNzaW9uSWQSMwoEa2luZBgDIAEoDjIf",
+            "Lmhhcm5lc3MudjEuV29ya3NwYWNlQWN0aW9uS2luZFIEa2luZBI5Cgl3b3Jr",
+            "c3BhY2UYBCABKAsyGy5oYXJuZXNzLnYxLldvcmtzcGFjZVNvdXJjZVIJd29y",
+            "a3NwYWNlEi4KE2dpdGh1Yl9hY2Nlc3NfdG9rZW4YBSABKAlSEWdpdGh1YkFj",
+            "Y2Vzc1Rva2VuEiYKD2dpdGh1Yl9ib3RfbmFtZRgGIAEoCVINZ2l0aHViQm90",
+            "TmFtZRIoChBnaXRodWJfYm90X2VtYWlsGAcgASgJUg5naXRodWJCb3RFbWFp",
+            "bBJGCg9yZXN0b3JlX3RhcmdldHMYCCADKAsyHS5oYXJuZXNzLnYxLlJlc3Rv",
+            "cmVGaWxlVGFyZ2V0Ug5yZXN0b3JlVGFyZ2V0cxIlCg5jYXB0dXJlX2JhY2t1",
+            "cBgJIAEoCFINY2FwdHVyZUJhY2t1cBI+CgpnaXRfYWN0aW9uGAogASgLMh8u",
+            "aGFybmVzcy52MS5SdW5HaXRBY3Rpb25SZXF1ZXN0UglnaXRBY3Rpb24SKQoQ",
+            "Y2hlY2twb2ludF90aXRsZRgLIAEoCVIPY2hlY2twb2ludFRpdGxlIroEChdX",
+            "b3Jrc3BhY2VBY3Rpb25SZXNwb25zZRIbCglhY3Rpb25faWQYASABKAlSCGFj",
+            "dGlvbklkEg4KAm9rGAIgASgIUgJvaxIjCg1lcnJvcl9tZXNzYWdlGAMgASgJ",
+            "UgxlcnJvck1lc3NhZ2USJAoOaGFzX2dpdF91cGRhdGUYBCABKAhSDGhhc0dp",
+            "dFVwZGF0ZRI3CgtnaXRfb3V0Y29tZRgFIAEoCzIWLmhhcm5lc3MudjEuR2l0",
+            "T3V0Y29tZVIKZ2l0T3V0Y29tZRI8CgpjaGVja3BvaW50GAYgASgLMhwuaGFy",
+            "bmVzcy52MS5DaGVja3BvaW50UmVjb3JkUgpjaGVja3BvaW50EjAKBWJsb2Jz",
+            "GAcgAygLMhouaGFybmVzcy52MS5DaGVja3BvaW50QmxvYlIFYmxvYnMSJQoO",
+            "cmVzdG9yZWRfZmlsZXMYCCADKAlSDXJlc3RvcmVkRmlsZXMSIwoNZGVsZXRl",
+            "ZF9maWxlcxgJIAMoCVIMZGVsZXRlZEZpbGVzEj0KCmdpdF9zdGF0dXMYCiAB",
+            "KAsyHi5oYXJuZXNzLnYxLkdpdFdvcmtzcGFjZVN0YXR1c1IJZ2l0U3RhdHVz",
+            "Eh8KC2dpdF9tZXNzYWdlGAsgASgJUgpnaXRNZXNzYWdlEjEKBWRpZmZzGAwg",
+            "AygLMhsuaGFybmVzcy52MS5GaWxlVW5pZmllZERpZmZSBWRpZmZzEh8KC2Nv",
+            "bW1pdF9oYXNoGA0gASgJUgpjb21taXRIYXNoItEDChRXb3JrZXJUb0NvbnRy",
+            "b2xGcmFtZRIvCgVoZWxsbxgBIAEoCzIXLmhhcm5lc3MudjEuV29ya2VySGVs",
+            "bG9IAFIFaGVsbG8SOwoJaGVhcnRiZWF0GAIgASgLMhsuaGFybmVzcy52MS5X",
+            "b3JrZXJIZWFydGJlYXRIAFIJaGVhcnRiZWF0EjMKCXJ1bl9ldmVudBgDIAEo",
+            "CzIULmhhcm5lc3MudjEuUnVuRXZlbnRIAFIIcnVuRXZlbnQSPQoKcnVuX2Nv",
+            "bW1pdBgEIAEoCzIcLmhhcm5lc3MudjEuVGFza0NvbW1pdEJ1bmRsZUgAUgly",
+            "dW5Db21taXQSKAoPYWNrX2NvbnRyb2xfc2VxGAUgASgESABSDWFja0NvbnRy",
+            "b2xTZXESRQoNdXBkYXRlX3JlcG9ydBgGIAEoCzIeLmhhcm5lc3MudjEuV29y",
+            "a2VyVXBkYXRlUmVwb3J0SABSDHVwZGF0ZVJlcG9ydBJdChd3b3Jrc3BhY2Vf",
+            "YWN0aW9uX3Jlc3VsdBgHIAEoCzIjLmhhcm5lc3MudjEuV29ya3NwYWNlQWN0",
+            "aW9uUmVzcG9uc2VIAFIVd29ya3NwYWNlQWN0aW9uUmVzdWx0QgcKBWZyYW1l",
+            "IqsFChRDb250cm9sVG9Xb3JrZXJGcmFtZRIfCgtjb250cm9sX3NlcRgBIAEo",
+            "BFIKY29udHJvbFNlcRIyCgd3ZWxjb21lGAIgASgLMhYuaGFybmVzcy52MS5X",
+            "ZWxjb21lQWNrSABSB3dlbGNvbWUSQwoMZGlzcGF0Y2hfcnVuGAMgASgLMh4u",
+            "aGFybmVzcy52MS5UYXNrRGlzcGF0Y2hCdW5kbGVIAFILZGlzcGF0Y2hSdW4S",
+            "TgoRcmVzb2x2ZV9pbnRlcnJ1cHQYBCABKAsyHy5oYXJuZXNzLnYxLkludGVy",
+            "cnVwdFJlc29sdXRpb25IAFIQcmVzb2x2ZUludGVycnVwdBIkCg1jYW5jZWxf",
+            "cnVuX2lkGAUgASgJSABSC2NhbmNlbFJ1bklkEiQKDWFja19ldmVudF9zZXEY",
+            "BiABKARIAFILYWNrRXZlbnRTZXESRgoNdXBkYXRlX3dvcmtlchgHIAEoCzIf",
+            "Lmhhcm5lc3MudjEuV29ya2VyVXBkYXRlQ29tbWFuZEgAUgx1cGRhdGVXb3Jr",
+            "ZXISLQoHcnVuX2FjaxgIIAEoCzISLmhhcm5lc3MudjEuUnVuQWNrSABSBnJ1",
+            "bkFjaxJKCgxyZXZva2VfZ3JhbnQYCSABKAsyJS5oYXJuZXNzLnYxLlJldm9r",
+            "ZVNlc3Npb25HcmFudENvbW1hbmRIAFILcmV2b2tlR3JhbnQSQAoJcmV0cnlf",
+            "bWNwGAogASgLMiEuaGFybmVzcy52MS5SZXRyeU1jcFNlcnZlckNvbW1hbmRI",
+            "AFIIcmV0cnlNY3ASTwoQd29ya3NwYWNlX2FjdGlvbhgLIAEoCzIiLmhhcm5l",
+            "c3MudjEuV29ya3NwYWNlQWN0aW9uUmVxdWVzdEgAUg93b3Jrc3BhY2VBY3Rp",
+            "b25CBwoFZnJhbWUqsgEKE1dvcmtzcGFjZUFjdGlvbktpbmQSJQohV09SS1NQ",
+            "QUNFX0FDVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASLAooV09SS1NQQUNFX0FD",
+            "VElPTl9LSU5EX0NBUFRVUkVfQ0hFQ0tQT0lOVBABEicKI1dPUktTUEFDRV9B",
+            "Q1RJT05fS0lORF9SRVNUT1JFX0ZJTEVTEAISHQoZV09SS1NQQUNFX0FDVElP",
+            "Tl9LSU5EX0dJVBADMmsKE1dvcmtlclR1bm5lbFNlcnZpY2USVAoKT3BlblR1",
+            "bm5lbBIgLmhhcm5lc3MudjEuV29ya2VyVG9Db250cm9sRnJhbWUaIC5oYXJu",
+            "ZXNzLnYxLkNvbnRyb2xUb1dvcmtlckZyYW1lKAEwAUJyChNjb20uaGFybmVz",
+            "c2dyb3VwLnYxUAFaRmdpdGh1Yi5jb20vemhhbmdqaW9uZ2FpLWRlYnVnL0hh",
+            "cm5lc3NHcm91cC9nZW4vZ28vaGFybmVzcy92MTtoYXJuZXNzdjGqAgpIYXJu",
+            "ZXNzLlYxugIDSFYxYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Harness.V1.TypesReflection.Descriptor, global::Harness.V1.ExecutionReflection.Descriptor, },
-          new pbr::GeneratedClrTypeInfo(null, null, new pbr::GeneratedClrTypeInfo[] {
+          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.WorkspaceActionKind), }, null, new pbr::GeneratedClrTypeInfo[] {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerHello), global::Harness.V1.WorkerHello.Parser, new[]{ "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ApiVersion", "BuildVersion", "OneshotRunId", "AuthToken", "BuildCommit", "SandboxCapabilities" }, null, null, null, new pbr::GeneratedClrTypeInfo[] { null, }),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerHeartbeat), global::Harness.V1.WorkerHeartbeat.Parser, new[]{ "WorkerId", "ActiveRunIds", "CpuPercent", "MemoryBytes", "TimestampUnixMs" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WelcomeAck), global::Harness.V1.WelcomeAck.Parser, new[]{ "ApiVersion", "InstanceId", "HeartbeatIntervalSec", "SupportsRunAck" }, null, null, null, null),
@@ -97,13 +133,26 @@ namespace Harness.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerUpdateReport), global::Harness.V1.WorkerUpdateReport.Parser, new[]{ "WorkerId", "Status" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.RevokeSessionGrantCommand), global::Harness.V1.RevokeSessionGrantCommand.Parser, new[]{ "RunId", "SessionId", "Kind", "Value", "RevokeAll" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.RetryMcpServerCommand), global::Harness.V1.RetryMcpServerCommand.Parser, new[]{ "RunId", "ServerId" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerToControlFrame), global::Harness.V1.WorkerToControlFrame.Parser, new[]{ "Hello", "Heartbeat", "RunEvent", "RunCommit", "AckControlSeq", "UpdateReport" }, new[]{ "Frame" }, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ControlToWorkerFrame), global::Harness.V1.ControlToWorkerFrame.Parser, new[]{ "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp" }, new[]{ "Frame" }, null, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.RestoreFileTarget), global::Harness.V1.RestoreFileTarget.Parser, new[]{ "RelativePath", "DeleteFile", "Content", "IsExecutable" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkspaceActionRequest), global::Harness.V1.WorkspaceActionRequest.Parser, new[]{ "ActionId", "SessionId", "Kind", "Workspace", "GithubAccessToken", "GithubBotName", "GithubBotEmail", "RestoreTargets", "CaptureBackup", "GitAction", "CheckpointTitle" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkspaceActionResponse), global::Harness.V1.WorkspaceActionResponse.Parser, new[]{ "ActionId", "Ok", "ErrorMessage", "HasGitUpdate", "GitOutcome", "Checkpoint", "Blobs", "RestoredFiles", "DeletedFiles", "GitStatus", "GitMessage", "Diffs", "CommitHash" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerToControlFrame), global::Harness.V1.WorkerToControlFrame.Parser, new[]{ "Hello", "Heartbeat", "RunEvent", "RunCommit", "AckControlSeq", "UpdateReport", "WorkspaceActionResult" }, new[]{ "Frame" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ControlToWorkerFrame), global::Harness.V1.ControlToWorkerFrame.Parser, new[]{ "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction" }, new[]{ "Frame" }, null, null, null)
           }));
     }
     #endregion
 
   }
+  #region Enums
+  public enum WorkspaceActionKind {
+    [pbr::OriginalName("WORKSPACE_ACTION_KIND_UNSPECIFIED")] Unspecified = 0,
+    [pbr::OriginalName("WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT")] CaptureCheckpoint = 1,
+    [pbr::OriginalName("WORKSPACE_ACTION_KIND_RESTORE_FILES")] RestoreFiles = 2,
+    [pbr::OriginalName("WORKSPACE_ACTION_KIND_GIT")] Git = 3,
+  }
+
+  #endregion
+
   #region Messages
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class WorkerHello : pb::IMessage<WorkerHello>
@@ -2690,6 +2739,1515 @@ namespace Harness.V1 {
   }
 
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class RestoreFileTarget : pb::IMessage<RestoreFileTarget>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<RestoreFileTarget> _parser = new pb::MessageParser<RestoreFileTarget>(() => new RestoreFileTarget());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<RestoreFileTarget> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[8]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RestoreFileTarget() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RestoreFileTarget(RestoreFileTarget other) : this() {
+      relativePath_ = other.relativePath_;
+      deleteFile_ = other.deleteFile_;
+      content_ = other.content_;
+      isExecutable_ = other.isExecutable_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RestoreFileTarget Clone() {
+      return new RestoreFileTarget(this);
+    }
+
+    /// <summary>Field number for the "relative_path" field.</summary>
+    public const int RelativePathFieldNumber = 1;
+    private string relativePath_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string RelativePath {
+      get { return relativePath_; }
+      set {
+        relativePath_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "delete_file" field.</summary>
+    public const int DeleteFileFieldNumber = 2;
+    private bool deleteFile_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool DeleteFile {
+      get { return deleteFile_; }
+      set {
+        deleteFile_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "content" field.</summary>
+    public const int ContentFieldNumber = 3;
+    private pb::ByteString content_ = pb::ByteString.Empty;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pb::ByteString Content {
+      get { return content_; }
+      set {
+        content_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "is_executable" field.</summary>
+    public const int IsExecutableFieldNumber = 4;
+    private bool isExecutable_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool IsExecutable {
+      get { return isExecutable_; }
+      set {
+        isExecutable_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as RestoreFileTarget);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(RestoreFileTarget other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (RelativePath != other.RelativePath) return false;
+      if (DeleteFile != other.DeleteFile) return false;
+      if (Content != other.Content) return false;
+      if (IsExecutable != other.IsExecutable) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (RelativePath.Length != 0) hash ^= RelativePath.GetHashCode();
+      if (DeleteFile != false) hash ^= DeleteFile.GetHashCode();
+      if (Content.Length != 0) hash ^= Content.GetHashCode();
+      if (IsExecutable != false) hash ^= IsExecutable.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (RelativePath.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(RelativePath);
+      }
+      if (DeleteFile != false) {
+        output.WriteRawTag(16);
+        output.WriteBool(DeleteFile);
+      }
+      if (Content.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteBytes(Content);
+      }
+      if (IsExecutable != false) {
+        output.WriteRawTag(32);
+        output.WriteBool(IsExecutable);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (RelativePath.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(RelativePath);
+      }
+      if (DeleteFile != false) {
+        output.WriteRawTag(16);
+        output.WriteBool(DeleteFile);
+      }
+      if (Content.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteBytes(Content);
+      }
+      if (IsExecutable != false) {
+        output.WriteRawTag(32);
+        output.WriteBool(IsExecutable);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (RelativePath.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(RelativePath);
+      }
+      if (DeleteFile != false) {
+        size += 1 + 1;
+      }
+      if (Content.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeBytesSize(Content);
+      }
+      if (IsExecutable != false) {
+        size += 1 + 1;
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(RestoreFileTarget other) {
+      if (other == null) {
+        return;
+      }
+      if (other.RelativePath.Length != 0) {
+        RelativePath = other.RelativePath;
+      }
+      if (other.DeleteFile != false) {
+        DeleteFile = other.DeleteFile;
+      }
+      if (other.Content.Length != 0) {
+        Content = other.Content;
+      }
+      if (other.IsExecutable != false) {
+        IsExecutable = other.IsExecutable;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            RelativePath = input.ReadString();
+            break;
+          }
+          case 16: {
+            DeleteFile = input.ReadBool();
+            break;
+          }
+          case 26: {
+            Content = input.ReadBytes();
+            break;
+          }
+          case 32: {
+            IsExecutable = input.ReadBool();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            RelativePath = input.ReadString();
+            break;
+          }
+          case 16: {
+            DeleteFile = input.ReadBool();
+            break;
+          }
+          case 26: {
+            Content = input.ReadBytes();
+            break;
+          }
+          case 32: {
+            IsExecutable = input.ReadBool();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class WorkspaceActionRequest : pb::IMessage<WorkspaceActionRequest>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<WorkspaceActionRequest> _parser = new pb::MessageParser<WorkspaceActionRequest>(() => new WorkspaceActionRequest());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<WorkspaceActionRequest> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[9]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public WorkspaceActionRequest() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public WorkspaceActionRequest(WorkspaceActionRequest other) : this() {
+      actionId_ = other.actionId_;
+      sessionId_ = other.sessionId_;
+      kind_ = other.kind_;
+      workspace_ = other.workspace_ != null ? other.workspace_.Clone() : null;
+      githubAccessToken_ = other.githubAccessToken_;
+      githubBotName_ = other.githubBotName_;
+      githubBotEmail_ = other.githubBotEmail_;
+      restoreTargets_ = other.restoreTargets_.Clone();
+      captureBackup_ = other.captureBackup_;
+      gitAction_ = other.gitAction_ != null ? other.gitAction_.Clone() : null;
+      checkpointTitle_ = other.checkpointTitle_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public WorkspaceActionRequest Clone() {
+      return new WorkspaceActionRequest(this);
+    }
+
+    /// <summary>Field number for the "action_id" field.</summary>
+    public const int ActionIdFieldNumber = 1;
+    private string actionId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string ActionId {
+      get { return actionId_; }
+      set {
+        actionId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "session_id" field.</summary>
+    public const int SessionIdFieldNumber = 2;
+    private string sessionId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string SessionId {
+      get { return sessionId_; }
+      set {
+        sessionId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "kind" field.</summary>
+    public const int KindFieldNumber = 3;
+    private global::Harness.V1.WorkspaceActionKind kind_ = global::Harness.V1.WorkspaceActionKind.Unspecified;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.WorkspaceActionKind Kind {
+      get { return kind_; }
+      set {
+        kind_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "workspace" field.</summary>
+    public const int WorkspaceFieldNumber = 4;
+    private global::Harness.V1.WorkspaceSource workspace_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.WorkspaceSource Workspace {
+      get { return workspace_; }
+      set {
+        workspace_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "github_access_token" field.</summary>
+    public const int GithubAccessTokenFieldNumber = 5;
+    private string githubAccessToken_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string GithubAccessToken {
+      get { return githubAccessToken_; }
+      set {
+        githubAccessToken_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "github_bot_name" field.</summary>
+    public const int GithubBotNameFieldNumber = 6;
+    private string githubBotName_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string GithubBotName {
+      get { return githubBotName_; }
+      set {
+        githubBotName_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "github_bot_email" field.</summary>
+    public const int GithubBotEmailFieldNumber = 7;
+    private string githubBotEmail_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string GithubBotEmail {
+      get { return githubBotEmail_; }
+      set {
+        githubBotEmail_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "restore_targets" field.</summary>
+    public const int RestoreTargetsFieldNumber = 8;
+    private static readonly pb::FieldCodec<global::Harness.V1.RestoreFileTarget> _repeated_restoreTargets_codec
+        = pb::FieldCodec.ForMessage(66, global::Harness.V1.RestoreFileTarget.Parser);
+    private readonly pbc::RepeatedField<global::Harness.V1.RestoreFileTarget> restoreTargets_ = new pbc::RepeatedField<global::Harness.V1.RestoreFileTarget>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::Harness.V1.RestoreFileTarget> RestoreTargets {
+      get { return restoreTargets_; }
+    }
+
+    /// <summary>Field number for the "capture_backup" field.</summary>
+    public const int CaptureBackupFieldNumber = 9;
+    private bool captureBackup_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool CaptureBackup {
+      get { return captureBackup_; }
+      set {
+        captureBackup_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "git_action" field.</summary>
+    public const int GitActionFieldNumber = 10;
+    private global::Harness.V1.RunGitActionRequest gitAction_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.RunGitActionRequest GitAction {
+      get { return gitAction_; }
+      set {
+        gitAction_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "checkpoint_title" field.</summary>
+    public const int CheckpointTitleFieldNumber = 11;
+    private string checkpointTitle_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string CheckpointTitle {
+      get { return checkpointTitle_; }
+      set {
+        checkpointTitle_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as WorkspaceActionRequest);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(WorkspaceActionRequest other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (ActionId != other.ActionId) return false;
+      if (SessionId != other.SessionId) return false;
+      if (Kind != other.Kind) return false;
+      if (!object.Equals(Workspace, other.Workspace)) return false;
+      if (GithubAccessToken != other.GithubAccessToken) return false;
+      if (GithubBotName != other.GithubBotName) return false;
+      if (GithubBotEmail != other.GithubBotEmail) return false;
+      if(!restoreTargets_.Equals(other.restoreTargets_)) return false;
+      if (CaptureBackup != other.CaptureBackup) return false;
+      if (!object.Equals(GitAction, other.GitAction)) return false;
+      if (CheckpointTitle != other.CheckpointTitle) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (ActionId.Length != 0) hash ^= ActionId.GetHashCode();
+      if (SessionId.Length != 0) hash ^= SessionId.GetHashCode();
+      if (Kind != global::Harness.V1.WorkspaceActionKind.Unspecified) hash ^= Kind.GetHashCode();
+      if (workspace_ != null) hash ^= Workspace.GetHashCode();
+      if (GithubAccessToken.Length != 0) hash ^= GithubAccessToken.GetHashCode();
+      if (GithubBotName.Length != 0) hash ^= GithubBotName.GetHashCode();
+      if (GithubBotEmail.Length != 0) hash ^= GithubBotEmail.GetHashCode();
+      hash ^= restoreTargets_.GetHashCode();
+      if (CaptureBackup != false) hash ^= CaptureBackup.GetHashCode();
+      if (gitAction_ != null) hash ^= GitAction.GetHashCode();
+      if (CheckpointTitle.Length != 0) hash ^= CheckpointTitle.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (ActionId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(ActionId);
+      }
+      if (SessionId.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(SessionId);
+      }
+      if (Kind != global::Harness.V1.WorkspaceActionKind.Unspecified) {
+        output.WriteRawTag(24);
+        output.WriteEnum((int) Kind);
+      }
+      if (workspace_ != null) {
+        output.WriteRawTag(34);
+        output.WriteMessage(Workspace);
+      }
+      if (GithubAccessToken.Length != 0) {
+        output.WriteRawTag(42);
+        output.WriteString(GithubAccessToken);
+      }
+      if (GithubBotName.Length != 0) {
+        output.WriteRawTag(50);
+        output.WriteString(GithubBotName);
+      }
+      if (GithubBotEmail.Length != 0) {
+        output.WriteRawTag(58);
+        output.WriteString(GithubBotEmail);
+      }
+      restoreTargets_.WriteTo(output, _repeated_restoreTargets_codec);
+      if (CaptureBackup != false) {
+        output.WriteRawTag(72);
+        output.WriteBool(CaptureBackup);
+      }
+      if (gitAction_ != null) {
+        output.WriteRawTag(82);
+        output.WriteMessage(GitAction);
+      }
+      if (CheckpointTitle.Length != 0) {
+        output.WriteRawTag(90);
+        output.WriteString(CheckpointTitle);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (ActionId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(ActionId);
+      }
+      if (SessionId.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(SessionId);
+      }
+      if (Kind != global::Harness.V1.WorkspaceActionKind.Unspecified) {
+        output.WriteRawTag(24);
+        output.WriteEnum((int) Kind);
+      }
+      if (workspace_ != null) {
+        output.WriteRawTag(34);
+        output.WriteMessage(Workspace);
+      }
+      if (GithubAccessToken.Length != 0) {
+        output.WriteRawTag(42);
+        output.WriteString(GithubAccessToken);
+      }
+      if (GithubBotName.Length != 0) {
+        output.WriteRawTag(50);
+        output.WriteString(GithubBotName);
+      }
+      if (GithubBotEmail.Length != 0) {
+        output.WriteRawTag(58);
+        output.WriteString(GithubBotEmail);
+      }
+      restoreTargets_.WriteTo(ref output, _repeated_restoreTargets_codec);
+      if (CaptureBackup != false) {
+        output.WriteRawTag(72);
+        output.WriteBool(CaptureBackup);
+      }
+      if (gitAction_ != null) {
+        output.WriteRawTag(82);
+        output.WriteMessage(GitAction);
+      }
+      if (CheckpointTitle.Length != 0) {
+        output.WriteRawTag(90);
+        output.WriteString(CheckpointTitle);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (ActionId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(ActionId);
+      }
+      if (SessionId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(SessionId);
+      }
+      if (Kind != global::Harness.V1.WorkspaceActionKind.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Kind);
+      }
+      if (workspace_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Workspace);
+      }
+      if (GithubAccessToken.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(GithubAccessToken);
+      }
+      if (GithubBotName.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(GithubBotName);
+      }
+      if (GithubBotEmail.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(GithubBotEmail);
+      }
+      size += restoreTargets_.CalculateSize(_repeated_restoreTargets_codec);
+      if (CaptureBackup != false) {
+        size += 1 + 1;
+      }
+      if (gitAction_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(GitAction);
+      }
+      if (CheckpointTitle.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(CheckpointTitle);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(WorkspaceActionRequest other) {
+      if (other == null) {
+        return;
+      }
+      if (other.ActionId.Length != 0) {
+        ActionId = other.ActionId;
+      }
+      if (other.SessionId.Length != 0) {
+        SessionId = other.SessionId;
+      }
+      if (other.Kind != global::Harness.V1.WorkspaceActionKind.Unspecified) {
+        Kind = other.Kind;
+      }
+      if (other.workspace_ != null) {
+        if (workspace_ == null) {
+          Workspace = new global::Harness.V1.WorkspaceSource();
+        }
+        Workspace.MergeFrom(other.Workspace);
+      }
+      if (other.GithubAccessToken.Length != 0) {
+        GithubAccessToken = other.GithubAccessToken;
+      }
+      if (other.GithubBotName.Length != 0) {
+        GithubBotName = other.GithubBotName;
+      }
+      if (other.GithubBotEmail.Length != 0) {
+        GithubBotEmail = other.GithubBotEmail;
+      }
+      restoreTargets_.Add(other.restoreTargets_);
+      if (other.CaptureBackup != false) {
+        CaptureBackup = other.CaptureBackup;
+      }
+      if (other.gitAction_ != null) {
+        if (gitAction_ == null) {
+          GitAction = new global::Harness.V1.RunGitActionRequest();
+        }
+        GitAction.MergeFrom(other.GitAction);
+      }
+      if (other.CheckpointTitle.Length != 0) {
+        CheckpointTitle = other.CheckpointTitle;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            ActionId = input.ReadString();
+            break;
+          }
+          case 18: {
+            SessionId = input.ReadString();
+            break;
+          }
+          case 24: {
+            Kind = (global::Harness.V1.WorkspaceActionKind) input.ReadEnum();
+            break;
+          }
+          case 34: {
+            if (workspace_ == null) {
+              Workspace = new global::Harness.V1.WorkspaceSource();
+            }
+            input.ReadMessage(Workspace);
+            break;
+          }
+          case 42: {
+            GithubAccessToken = input.ReadString();
+            break;
+          }
+          case 50: {
+            GithubBotName = input.ReadString();
+            break;
+          }
+          case 58: {
+            GithubBotEmail = input.ReadString();
+            break;
+          }
+          case 66: {
+            restoreTargets_.AddEntriesFrom(input, _repeated_restoreTargets_codec);
+            break;
+          }
+          case 72: {
+            CaptureBackup = input.ReadBool();
+            break;
+          }
+          case 82: {
+            if (gitAction_ == null) {
+              GitAction = new global::Harness.V1.RunGitActionRequest();
+            }
+            input.ReadMessage(GitAction);
+            break;
+          }
+          case 90: {
+            CheckpointTitle = input.ReadString();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            ActionId = input.ReadString();
+            break;
+          }
+          case 18: {
+            SessionId = input.ReadString();
+            break;
+          }
+          case 24: {
+            Kind = (global::Harness.V1.WorkspaceActionKind) input.ReadEnum();
+            break;
+          }
+          case 34: {
+            if (workspace_ == null) {
+              Workspace = new global::Harness.V1.WorkspaceSource();
+            }
+            input.ReadMessage(Workspace);
+            break;
+          }
+          case 42: {
+            GithubAccessToken = input.ReadString();
+            break;
+          }
+          case 50: {
+            GithubBotName = input.ReadString();
+            break;
+          }
+          case 58: {
+            GithubBotEmail = input.ReadString();
+            break;
+          }
+          case 66: {
+            restoreTargets_.AddEntriesFrom(ref input, _repeated_restoreTargets_codec);
+            break;
+          }
+          case 72: {
+            CaptureBackup = input.ReadBool();
+            break;
+          }
+          case 82: {
+            if (gitAction_ == null) {
+              GitAction = new global::Harness.V1.RunGitActionRequest();
+            }
+            input.ReadMessage(GitAction);
+            break;
+          }
+          case 90: {
+            CheckpointTitle = input.ReadString();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class WorkspaceActionResponse : pb::IMessage<WorkspaceActionResponse>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<WorkspaceActionResponse> _parser = new pb::MessageParser<WorkspaceActionResponse>(() => new WorkspaceActionResponse());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<WorkspaceActionResponse> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[10]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public WorkspaceActionResponse() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public WorkspaceActionResponse(WorkspaceActionResponse other) : this() {
+      actionId_ = other.actionId_;
+      ok_ = other.ok_;
+      errorMessage_ = other.errorMessage_;
+      hasGitUpdate_ = other.hasGitUpdate_;
+      gitOutcome_ = other.gitOutcome_ != null ? other.gitOutcome_.Clone() : null;
+      checkpoint_ = other.checkpoint_ != null ? other.checkpoint_.Clone() : null;
+      blobs_ = other.blobs_.Clone();
+      restoredFiles_ = other.restoredFiles_.Clone();
+      deletedFiles_ = other.deletedFiles_.Clone();
+      gitStatus_ = other.gitStatus_ != null ? other.gitStatus_.Clone() : null;
+      gitMessage_ = other.gitMessage_;
+      diffs_ = other.diffs_.Clone();
+      commitHash_ = other.commitHash_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public WorkspaceActionResponse Clone() {
+      return new WorkspaceActionResponse(this);
+    }
+
+    /// <summary>Field number for the "action_id" field.</summary>
+    public const int ActionIdFieldNumber = 1;
+    private string actionId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string ActionId {
+      get { return actionId_; }
+      set {
+        actionId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "ok" field.</summary>
+    public const int OkFieldNumber = 2;
+    private bool ok_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Ok {
+      get { return ok_; }
+      set {
+        ok_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "error_message" field.</summary>
+    public const int ErrorMessageFieldNumber = 3;
+    private string errorMessage_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string ErrorMessage {
+      get { return errorMessage_; }
+      set {
+        errorMessage_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "has_git_update" field.</summary>
+    public const int HasGitUpdateFieldNumber = 4;
+    private bool hasGitUpdate_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool HasGitUpdate {
+      get { return hasGitUpdate_; }
+      set {
+        hasGitUpdate_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "git_outcome" field.</summary>
+    public const int GitOutcomeFieldNumber = 5;
+    private global::Harness.V1.GitOutcome gitOutcome_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.GitOutcome GitOutcome {
+      get { return gitOutcome_; }
+      set {
+        gitOutcome_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "checkpoint" field.</summary>
+    public const int CheckpointFieldNumber = 6;
+    private global::Harness.V1.CheckpointRecord checkpoint_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.CheckpointRecord Checkpoint {
+      get { return checkpoint_; }
+      set {
+        checkpoint_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "blobs" field.</summary>
+    public const int BlobsFieldNumber = 7;
+    private static readonly pb::FieldCodec<global::Harness.V1.CheckpointBlob> _repeated_blobs_codec
+        = pb::FieldCodec.ForMessage(58, global::Harness.V1.CheckpointBlob.Parser);
+    private readonly pbc::RepeatedField<global::Harness.V1.CheckpointBlob> blobs_ = new pbc::RepeatedField<global::Harness.V1.CheckpointBlob>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::Harness.V1.CheckpointBlob> Blobs {
+      get { return blobs_; }
+    }
+
+    /// <summary>Field number for the "restored_files" field.</summary>
+    public const int RestoredFilesFieldNumber = 8;
+    private static readonly pb::FieldCodec<string> _repeated_restoredFiles_codec
+        = pb::FieldCodec.ForString(66);
+    private readonly pbc::RepeatedField<string> restoredFiles_ = new pbc::RepeatedField<string>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<string> RestoredFiles {
+      get { return restoredFiles_; }
+    }
+
+    /// <summary>Field number for the "deleted_files" field.</summary>
+    public const int DeletedFilesFieldNumber = 9;
+    private static readonly pb::FieldCodec<string> _repeated_deletedFiles_codec
+        = pb::FieldCodec.ForString(74);
+    private readonly pbc::RepeatedField<string> deletedFiles_ = new pbc::RepeatedField<string>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<string> DeletedFiles {
+      get { return deletedFiles_; }
+    }
+
+    /// <summary>Field number for the "git_status" field.</summary>
+    public const int GitStatusFieldNumber = 10;
+    private global::Harness.V1.GitWorkspaceStatus gitStatus_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.GitWorkspaceStatus GitStatus {
+      get { return gitStatus_; }
+      set {
+        gitStatus_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "git_message" field.</summary>
+    public const int GitMessageFieldNumber = 11;
+    private string gitMessage_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string GitMessage {
+      get { return gitMessage_; }
+      set {
+        gitMessage_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "diffs" field.</summary>
+    public const int DiffsFieldNumber = 12;
+    private static readonly pb::FieldCodec<global::Harness.V1.FileUnifiedDiff> _repeated_diffs_codec
+        = pb::FieldCodec.ForMessage(98, global::Harness.V1.FileUnifiedDiff.Parser);
+    private readonly pbc::RepeatedField<global::Harness.V1.FileUnifiedDiff> diffs_ = new pbc::RepeatedField<global::Harness.V1.FileUnifiedDiff>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::Harness.V1.FileUnifiedDiff> Diffs {
+      get { return diffs_; }
+    }
+
+    /// <summary>Field number for the "commit_hash" field.</summary>
+    public const int CommitHashFieldNumber = 13;
+    private string commitHash_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string CommitHash {
+      get { return commitHash_; }
+      set {
+        commitHash_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as WorkspaceActionResponse);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(WorkspaceActionResponse other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (ActionId != other.ActionId) return false;
+      if (Ok != other.Ok) return false;
+      if (ErrorMessage != other.ErrorMessage) return false;
+      if (HasGitUpdate != other.HasGitUpdate) return false;
+      if (!object.Equals(GitOutcome, other.GitOutcome)) return false;
+      if (!object.Equals(Checkpoint, other.Checkpoint)) return false;
+      if(!blobs_.Equals(other.blobs_)) return false;
+      if(!restoredFiles_.Equals(other.restoredFiles_)) return false;
+      if(!deletedFiles_.Equals(other.deletedFiles_)) return false;
+      if (!object.Equals(GitStatus, other.GitStatus)) return false;
+      if (GitMessage != other.GitMessage) return false;
+      if(!diffs_.Equals(other.diffs_)) return false;
+      if (CommitHash != other.CommitHash) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (ActionId.Length != 0) hash ^= ActionId.GetHashCode();
+      if (Ok != false) hash ^= Ok.GetHashCode();
+      if (ErrorMessage.Length != 0) hash ^= ErrorMessage.GetHashCode();
+      if (HasGitUpdate != false) hash ^= HasGitUpdate.GetHashCode();
+      if (gitOutcome_ != null) hash ^= GitOutcome.GetHashCode();
+      if (checkpoint_ != null) hash ^= Checkpoint.GetHashCode();
+      hash ^= blobs_.GetHashCode();
+      hash ^= restoredFiles_.GetHashCode();
+      hash ^= deletedFiles_.GetHashCode();
+      if (gitStatus_ != null) hash ^= GitStatus.GetHashCode();
+      if (GitMessage.Length != 0) hash ^= GitMessage.GetHashCode();
+      hash ^= diffs_.GetHashCode();
+      if (CommitHash.Length != 0) hash ^= CommitHash.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (ActionId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(ActionId);
+      }
+      if (Ok != false) {
+        output.WriteRawTag(16);
+        output.WriteBool(Ok);
+      }
+      if (ErrorMessage.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(ErrorMessage);
+      }
+      if (HasGitUpdate != false) {
+        output.WriteRawTag(32);
+        output.WriteBool(HasGitUpdate);
+      }
+      if (gitOutcome_ != null) {
+        output.WriteRawTag(42);
+        output.WriteMessage(GitOutcome);
+      }
+      if (checkpoint_ != null) {
+        output.WriteRawTag(50);
+        output.WriteMessage(Checkpoint);
+      }
+      blobs_.WriteTo(output, _repeated_blobs_codec);
+      restoredFiles_.WriteTo(output, _repeated_restoredFiles_codec);
+      deletedFiles_.WriteTo(output, _repeated_deletedFiles_codec);
+      if (gitStatus_ != null) {
+        output.WriteRawTag(82);
+        output.WriteMessage(GitStatus);
+      }
+      if (GitMessage.Length != 0) {
+        output.WriteRawTag(90);
+        output.WriteString(GitMessage);
+      }
+      diffs_.WriteTo(output, _repeated_diffs_codec);
+      if (CommitHash.Length != 0) {
+        output.WriteRawTag(106);
+        output.WriteString(CommitHash);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (ActionId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(ActionId);
+      }
+      if (Ok != false) {
+        output.WriteRawTag(16);
+        output.WriteBool(Ok);
+      }
+      if (ErrorMessage.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(ErrorMessage);
+      }
+      if (HasGitUpdate != false) {
+        output.WriteRawTag(32);
+        output.WriteBool(HasGitUpdate);
+      }
+      if (gitOutcome_ != null) {
+        output.WriteRawTag(42);
+        output.WriteMessage(GitOutcome);
+      }
+      if (checkpoint_ != null) {
+        output.WriteRawTag(50);
+        output.WriteMessage(Checkpoint);
+      }
+      blobs_.WriteTo(ref output, _repeated_blobs_codec);
+      restoredFiles_.WriteTo(ref output, _repeated_restoredFiles_codec);
+      deletedFiles_.WriteTo(ref output, _repeated_deletedFiles_codec);
+      if (gitStatus_ != null) {
+        output.WriteRawTag(82);
+        output.WriteMessage(GitStatus);
+      }
+      if (GitMessage.Length != 0) {
+        output.WriteRawTag(90);
+        output.WriteString(GitMessage);
+      }
+      diffs_.WriteTo(ref output, _repeated_diffs_codec);
+      if (CommitHash.Length != 0) {
+        output.WriteRawTag(106);
+        output.WriteString(CommitHash);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (ActionId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(ActionId);
+      }
+      if (Ok != false) {
+        size += 1 + 1;
+      }
+      if (ErrorMessage.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(ErrorMessage);
+      }
+      if (HasGitUpdate != false) {
+        size += 1 + 1;
+      }
+      if (gitOutcome_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(GitOutcome);
+      }
+      if (checkpoint_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Checkpoint);
+      }
+      size += blobs_.CalculateSize(_repeated_blobs_codec);
+      size += restoredFiles_.CalculateSize(_repeated_restoredFiles_codec);
+      size += deletedFiles_.CalculateSize(_repeated_deletedFiles_codec);
+      if (gitStatus_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(GitStatus);
+      }
+      if (GitMessage.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(GitMessage);
+      }
+      size += diffs_.CalculateSize(_repeated_diffs_codec);
+      if (CommitHash.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(CommitHash);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(WorkspaceActionResponse other) {
+      if (other == null) {
+        return;
+      }
+      if (other.ActionId.Length != 0) {
+        ActionId = other.ActionId;
+      }
+      if (other.Ok != false) {
+        Ok = other.Ok;
+      }
+      if (other.ErrorMessage.Length != 0) {
+        ErrorMessage = other.ErrorMessage;
+      }
+      if (other.HasGitUpdate != false) {
+        HasGitUpdate = other.HasGitUpdate;
+      }
+      if (other.gitOutcome_ != null) {
+        if (gitOutcome_ == null) {
+          GitOutcome = new global::Harness.V1.GitOutcome();
+        }
+        GitOutcome.MergeFrom(other.GitOutcome);
+      }
+      if (other.checkpoint_ != null) {
+        if (checkpoint_ == null) {
+          Checkpoint = new global::Harness.V1.CheckpointRecord();
+        }
+        Checkpoint.MergeFrom(other.Checkpoint);
+      }
+      blobs_.Add(other.blobs_);
+      restoredFiles_.Add(other.restoredFiles_);
+      deletedFiles_.Add(other.deletedFiles_);
+      if (other.gitStatus_ != null) {
+        if (gitStatus_ == null) {
+          GitStatus = new global::Harness.V1.GitWorkspaceStatus();
+        }
+        GitStatus.MergeFrom(other.GitStatus);
+      }
+      if (other.GitMessage.Length != 0) {
+        GitMessage = other.GitMessage;
+      }
+      diffs_.Add(other.diffs_);
+      if (other.CommitHash.Length != 0) {
+        CommitHash = other.CommitHash;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            ActionId = input.ReadString();
+            break;
+          }
+          case 16: {
+            Ok = input.ReadBool();
+            break;
+          }
+          case 26: {
+            ErrorMessage = input.ReadString();
+            break;
+          }
+          case 32: {
+            HasGitUpdate = input.ReadBool();
+            break;
+          }
+          case 42: {
+            if (gitOutcome_ == null) {
+              GitOutcome = new global::Harness.V1.GitOutcome();
+            }
+            input.ReadMessage(GitOutcome);
+            break;
+          }
+          case 50: {
+            if (checkpoint_ == null) {
+              Checkpoint = new global::Harness.V1.CheckpointRecord();
+            }
+            input.ReadMessage(Checkpoint);
+            break;
+          }
+          case 58: {
+            blobs_.AddEntriesFrom(input, _repeated_blobs_codec);
+            break;
+          }
+          case 66: {
+            restoredFiles_.AddEntriesFrom(input, _repeated_restoredFiles_codec);
+            break;
+          }
+          case 74: {
+            deletedFiles_.AddEntriesFrom(input, _repeated_deletedFiles_codec);
+            break;
+          }
+          case 82: {
+            if (gitStatus_ == null) {
+              GitStatus = new global::Harness.V1.GitWorkspaceStatus();
+            }
+            input.ReadMessage(GitStatus);
+            break;
+          }
+          case 90: {
+            GitMessage = input.ReadString();
+            break;
+          }
+          case 98: {
+            diffs_.AddEntriesFrom(input, _repeated_diffs_codec);
+            break;
+          }
+          case 106: {
+            CommitHash = input.ReadString();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            ActionId = input.ReadString();
+            break;
+          }
+          case 16: {
+            Ok = input.ReadBool();
+            break;
+          }
+          case 26: {
+            ErrorMessage = input.ReadString();
+            break;
+          }
+          case 32: {
+            HasGitUpdate = input.ReadBool();
+            break;
+          }
+          case 42: {
+            if (gitOutcome_ == null) {
+              GitOutcome = new global::Harness.V1.GitOutcome();
+            }
+            input.ReadMessage(GitOutcome);
+            break;
+          }
+          case 50: {
+            if (checkpoint_ == null) {
+              Checkpoint = new global::Harness.V1.CheckpointRecord();
+            }
+            input.ReadMessage(Checkpoint);
+            break;
+          }
+          case 58: {
+            blobs_.AddEntriesFrom(ref input, _repeated_blobs_codec);
+            break;
+          }
+          case 66: {
+            restoredFiles_.AddEntriesFrom(ref input, _repeated_restoredFiles_codec);
+            break;
+          }
+          case 74: {
+            deletedFiles_.AddEntriesFrom(ref input, _repeated_deletedFiles_codec);
+            break;
+          }
+          case 82: {
+            if (gitStatus_ == null) {
+              GitStatus = new global::Harness.V1.GitWorkspaceStatus();
+            }
+            input.ReadMessage(GitStatus);
+            break;
+          }
+          case 90: {
+            GitMessage = input.ReadString();
+            break;
+          }
+          case 98: {
+            diffs_.AddEntriesFrom(ref input, _repeated_diffs_codec);
+            break;
+          }
+          case 106: {
+            CommitHash = input.ReadString();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class WorkerToControlFrame : pb::IMessage<WorkerToControlFrame>
   #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
       , pb::IBufferMessage
@@ -2704,7 +4262,7 @@ namespace Harness.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[8]; }
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[11]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -2742,6 +4300,9 @@ namespace Harness.V1 {
           break;
         case FrameOneofCase.UpdateReport:
           UpdateReport = other.UpdateReport.Clone();
+          break;
+        case FrameOneofCase.WorkspaceActionResult:
+          WorkspaceActionResult = other.WorkspaceActionResult.Clone();
           break;
       }
 
@@ -2840,6 +4401,18 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "workspace_action_result" field.</summary>
+    public const int WorkspaceActionResultFieldNumber = 7;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.WorkspaceActionResponse WorkspaceActionResult {
+      get { return frameCase_ == FrameOneofCase.WorkspaceActionResult ? (global::Harness.V1.WorkspaceActionResponse) frame_ : null; }
+      set {
+        frame_ = value;
+        frameCase_ = value == null ? FrameOneofCase.None : FrameOneofCase.WorkspaceActionResult;
+      }
+    }
+
     private object frame_;
     /// <summary>Enum of possible cases for the "frame" oneof.</summary>
     public enum FrameOneofCase {
@@ -2850,6 +4423,7 @@ namespace Harness.V1 {
       RunCommit = 4,
       AckControlSeq = 5,
       UpdateReport = 6,
+      WorkspaceActionResult = 7,
     }
     private FrameOneofCase frameCase_ = FrameOneofCase.None;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -2886,6 +4460,7 @@ namespace Harness.V1 {
       if (!object.Equals(RunCommit, other.RunCommit)) return false;
       if (AckControlSeq != other.AckControlSeq) return false;
       if (!object.Equals(UpdateReport, other.UpdateReport)) return false;
+      if (!object.Equals(WorkspaceActionResult, other.WorkspaceActionResult)) return false;
       if (FrameCase != other.FrameCase) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -2900,6 +4475,7 @@ namespace Harness.V1 {
       if (frameCase_ == FrameOneofCase.RunCommit) hash ^= RunCommit.GetHashCode();
       if (HasAckControlSeq) hash ^= AckControlSeq.GetHashCode();
       if (frameCase_ == FrameOneofCase.UpdateReport) hash ^= UpdateReport.GetHashCode();
+      if (frameCase_ == FrameOneofCase.WorkspaceActionResult) hash ^= WorkspaceActionResult.GetHashCode();
       hash ^= (int) frameCase_;
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -2943,6 +4519,10 @@ namespace Harness.V1 {
         output.WriteRawTag(50);
         output.WriteMessage(UpdateReport);
       }
+      if (frameCase_ == FrameOneofCase.WorkspaceActionResult) {
+        output.WriteRawTag(58);
+        output.WriteMessage(WorkspaceActionResult);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -2977,6 +4557,10 @@ namespace Harness.V1 {
         output.WriteRawTag(50);
         output.WriteMessage(UpdateReport);
       }
+      if (frameCase_ == FrameOneofCase.WorkspaceActionResult) {
+        output.WriteRawTag(58);
+        output.WriteMessage(WorkspaceActionResult);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -3004,6 +4588,9 @@ namespace Harness.V1 {
       }
       if (frameCase_ == FrameOneofCase.UpdateReport) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(UpdateReport);
+      }
+      if (frameCase_ == FrameOneofCase.WorkspaceActionResult) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(WorkspaceActionResult);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -3050,6 +4637,12 @@ namespace Harness.V1 {
             UpdateReport = new global::Harness.V1.WorkerUpdateReport();
           }
           UpdateReport.MergeFrom(other.UpdateReport);
+          break;
+        case FrameOneofCase.WorkspaceActionResult:
+          if (WorkspaceActionResult == null) {
+            WorkspaceActionResult = new global::Harness.V1.WorkspaceActionResponse();
+          }
+          WorkspaceActionResult.MergeFrom(other.WorkspaceActionResult);
           break;
       }
 
@@ -3121,6 +4714,15 @@ namespace Harness.V1 {
             UpdateReport = subBuilder;
             break;
           }
+          case 58: {
+            global::Harness.V1.WorkspaceActionResponse subBuilder = new global::Harness.V1.WorkspaceActionResponse();
+            if (frameCase_ == FrameOneofCase.WorkspaceActionResult) {
+              subBuilder.MergeFrom(WorkspaceActionResult);
+            }
+            input.ReadMessage(subBuilder);
+            WorkspaceActionResult = subBuilder;
+            break;
+          }
         }
       }
     #endif
@@ -3189,6 +4791,15 @@ namespace Harness.V1 {
             UpdateReport = subBuilder;
             break;
           }
+          case 58: {
+            global::Harness.V1.WorkspaceActionResponse subBuilder = new global::Harness.V1.WorkspaceActionResponse();
+            if (frameCase_ == FrameOneofCase.WorkspaceActionResult) {
+              subBuilder.MergeFrom(WorkspaceActionResult);
+            }
+            input.ReadMessage(subBuilder);
+            WorkspaceActionResult = subBuilder;
+            break;
+          }
         }
       }
     }
@@ -3211,7 +4822,7 @@ namespace Harness.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[9]; }
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[12]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3259,6 +4870,9 @@ namespace Harness.V1 {
           break;
         case FrameOneofCase.RetryMcp:
           RetryMcp = other.RetryMcp.Clone();
+          break;
+        case FrameOneofCase.WorkspaceAction:
+          WorkspaceAction = other.WorkspaceAction.Clone();
           break;
       }
 
@@ -3419,6 +5033,18 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "workspace_action" field.</summary>
+    public const int WorkspaceActionFieldNumber = 11;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.WorkspaceActionRequest WorkspaceAction {
+      get { return frameCase_ == FrameOneofCase.WorkspaceAction ? (global::Harness.V1.WorkspaceActionRequest) frame_ : null; }
+      set {
+        frame_ = value;
+        frameCase_ = value == null ? FrameOneofCase.None : FrameOneofCase.WorkspaceAction;
+      }
+    }
+
     private object frame_;
     /// <summary>Enum of possible cases for the "frame" oneof.</summary>
     public enum FrameOneofCase {
@@ -3432,6 +5058,7 @@ namespace Harness.V1 {
       RunAck = 8,
       RevokeGrant = 9,
       RetryMcp = 10,
+      WorkspaceAction = 11,
     }
     private FrameOneofCase frameCase_ = FrameOneofCase.None;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3472,6 +5099,7 @@ namespace Harness.V1 {
       if (!object.Equals(RunAck, other.RunAck)) return false;
       if (!object.Equals(RevokeGrant, other.RevokeGrant)) return false;
       if (!object.Equals(RetryMcp, other.RetryMcp)) return false;
+      if (!object.Equals(WorkspaceAction, other.WorkspaceAction)) return false;
       if (FrameCase != other.FrameCase) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -3490,6 +5118,7 @@ namespace Harness.V1 {
       if (frameCase_ == FrameOneofCase.RunAck) hash ^= RunAck.GetHashCode();
       if (frameCase_ == FrameOneofCase.RevokeGrant) hash ^= RevokeGrant.GetHashCode();
       if (frameCase_ == FrameOneofCase.RetryMcp) hash ^= RetryMcp.GetHashCode();
+      if (frameCase_ == FrameOneofCase.WorkspaceAction) hash ^= WorkspaceAction.GetHashCode();
       hash ^= (int) frameCase_;
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -3549,6 +5178,10 @@ namespace Harness.V1 {
         output.WriteRawTag(82);
         output.WriteMessage(RetryMcp);
       }
+      if (frameCase_ == FrameOneofCase.WorkspaceAction) {
+        output.WriteRawTag(90);
+        output.WriteMessage(WorkspaceAction);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -3599,6 +5232,10 @@ namespace Harness.V1 {
         output.WriteRawTag(82);
         output.WriteMessage(RetryMcp);
       }
+      if (frameCase_ == FrameOneofCase.WorkspaceAction) {
+        output.WriteRawTag(90);
+        output.WriteMessage(WorkspaceAction);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -3638,6 +5275,9 @@ namespace Harness.V1 {
       }
       if (frameCase_ == FrameOneofCase.RetryMcp) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(RetryMcp);
+      }
+      if (frameCase_ == FrameOneofCase.WorkspaceAction) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(WorkspaceAction);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -3702,6 +5342,12 @@ namespace Harness.V1 {
             RetryMcp = new global::Harness.V1.RetryMcpServerCommand();
           }
           RetryMcp.MergeFrom(other.RetryMcp);
+          break;
+        case FrameOneofCase.WorkspaceAction:
+          if (WorkspaceAction == null) {
+            WorkspaceAction = new global::Harness.V1.WorkspaceActionRequest();
+          }
+          WorkspaceAction.MergeFrom(other.WorkspaceAction);
           break;
       }
 
@@ -3799,6 +5445,15 @@ namespace Harness.V1 {
             RetryMcp = subBuilder;
             break;
           }
+          case 90: {
+            global::Harness.V1.WorkspaceActionRequest subBuilder = new global::Harness.V1.WorkspaceActionRequest();
+            if (frameCase_ == FrameOneofCase.WorkspaceAction) {
+              subBuilder.MergeFrom(WorkspaceAction);
+            }
+            input.ReadMessage(subBuilder);
+            WorkspaceAction = subBuilder;
+            break;
+          }
         }
       }
     #endif
@@ -3891,6 +5546,15 @@ namespace Harness.V1 {
             }
             input.ReadMessage(subBuilder);
             RetryMcp = subBuilder;
+            break;
+          }
+          case 90: {
+            global::Harness.V1.WorkspaceActionRequest subBuilder = new global::Harness.V1.WorkspaceActionRequest();
+            if (frameCase_ == FrameOneofCase.WorkspaceAction) {
+              subBuilder.MergeFrom(WorkspaceAction);
+            }
+            input.ReadMessage(subBuilder);
+            WorkspaceAction = subBuilder;
             break;
           }
         }

@@ -580,6 +580,146 @@ final class HarnessConnectClient: Sendable {
         )
     }
 
+    // MARK: - Checkpoints & Git Operations (F02–F04)
+
+    func listCheckpoints(sessionID: String) async throws -> ListCheckpointsResponseDTO {
+        struct Req: Encodable { var sessionId: String }
+        return try await callUnary(
+            procedure: "/harness.v1.ExecutionService/ListCheckpoints",
+            request: Req(sessionId: sessionID)
+        )
+    }
+
+    func createManualCheckpoint(
+        sessionID: String,
+        title: String = "",
+        target: ComputeTargetDTO? = nil
+    ) async throws -> CheckpointRecordDTO {
+        struct Req: Encodable {
+            var sessionId: String
+            var title: String
+            var target: ComputeTargetDTO?
+        }
+        struct Res: Decodable { var checkpoint: CheckpointRecordDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/CreateManualCheckpoint",
+            request: Req(sessionId: sessionID, title: title, target: target)
+        )
+        return res.checkpoint
+    }
+
+    func getCheckpointDiff(
+        sessionID: String,
+        checkpointID: String = "",
+        compareToCheckpointID: String = "",
+        relativePath: String = ""
+    ) async throws -> [FileUnifiedDiffDTO] {
+        struct Req: Encodable {
+            var sessionId: String
+            var checkpointId: String
+            var compareToCheckpointId: String
+            var relativePath: String
+        }
+        struct Res: Decodable { var diffs: [FileUnifiedDiffDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/GetCheckpointDiff",
+            request: Req(
+                sessionId: sessionID,
+                checkpointId: checkpointID,
+                compareToCheckpointId: compareToCheckpointID,
+                relativePath: relativePath
+            )
+        )
+        return res.diffs ?? []
+    }
+
+    func restoreCheckpoint(
+        sessionID: String,
+        checkpointID: String,
+        rewindMessages: Bool = false,
+        target: ComputeTargetDTO? = nil
+    ) async throws -> RestoreCheckpointResponseDTO {
+        struct Req: Encodable {
+            var sessionId: String
+            var checkpointId: String
+            var rewindMessages: Bool
+            var target: ComputeTargetDTO?
+        }
+        return try await callUnary(
+            procedure: "/harness.v1.ExecutionService/RestoreCheckpoint",
+            request: Req(
+                sessionId: sessionID,
+                checkpointId: checkpointID,
+                rewindMessages: rewindMessages,
+                target: target
+            )
+        )
+    }
+
+    func revertSessionFiles(
+        sessionID: String,
+        relativePaths: [String] = [],
+        revertAll: Bool = false,
+        target: ComputeTargetDTO? = nil
+    ) async throws -> RevertSessionFilesResponseDTO {
+        struct Req: Encodable {
+            var sessionId: String
+            var relativePaths: [String]
+            var revertAll: Bool
+            var target: ComputeTargetDTO?
+        }
+        return try await callUnary(
+            procedure: "/harness.v1.ExecutionService/RevertSessionFiles",
+            request: Req(
+                sessionId: sessionID,
+                relativePaths: relativePaths,
+                revertAll: revertAll,
+                target: target
+            )
+        )
+    }
+
+    func runGitAction(
+        sessionID: String,
+        action: GitActionKindDTO,
+        paths: [String] = [],
+        all: Bool = false,
+        commitMessage: String = "",
+        stageAllIfEmpty: Bool = false,
+        staged: Bool = false,
+        commitHash: String = "",
+        targetBranch: String = "",
+        target: ComputeTargetDTO? = nil
+    ) async throws -> RunGitActionResponseDTO {
+        struct Req: Encodable {
+            var sessionId: String
+            var action: GitActionKindDTO
+            var paths: [String]
+            var all: Bool
+            var commitMessage: String
+            var stageAllIfEmpty: Bool
+            var staged: Bool
+            var commitHash: String
+            var targetBranch: String
+            var target: ComputeTargetDTO?
+        }
+        return try await callUnary(
+            procedure: "/harness.v1.ExecutionService/RunGitAction",
+            request: Req(
+                sessionId: sessionID,
+                action: action,
+                paths: paths,
+                all: all,
+                commitMessage: commitMessage,
+                stageAllIfEmpty: stageAllIfEmpty,
+                staged: staged,
+                commitHash: commitHash,
+                targetBranch: targetBranch,
+                target: target
+            )
+        )
+    }
+
     /// Returns the control-plane run record (status), used to recover after an event-stream disconnect.
     func getRun(runID: String) async throws -> RunRecordDTO {
         struct Req: Encodable { var runId: String }

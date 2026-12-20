@@ -149,6 +149,10 @@ final class EndpointStore: ObservableObject {
         get { permissionOverrides.deniedCommandPrefixes ?? currentProject?.defaultPolicy?.deniedCommandPrefixes ?? [] }
         set { permissionOverrides.deniedCommandPrefixes = newValue }
     }
+    var checkpointsEnabled: Bool {
+        get { permissionOverrides.checkpointsEnabled ?? currentProject?.defaultPolicy?.checkpointsEnabled ?? true }
+        set { permissionOverrides.checkpointsEnabled = newValue }
+    }
     var hasLocalPermissionOverrides: Bool {
         permissions[projectKey] != nil && permissions[projectKey] != ExecutionPolicyDTO()
     }
@@ -226,7 +230,147 @@ final class EndpointStore: ObservableObject {
     }
 
     @Published private(set) var waitingCount = 0
+    @Published var checkpoints: [CheckpointRecordDTO] = []
+    @Published var sessionChanges: [SessionFileChangeSummaryDTO] = []
+    @Published var checkpointMaxFileBytes: Int64 = 2_097_152
+    @Published var checkpointMaxScanFiles: Int32 = 2500
+    @Published var checkpointExcludedDirs: [String] = []
+    @Published var gitStatus: GitWorkspaceStatusDTO?
     private var queueRevision = 0
+
+    func refreshCheckpoints() async {
+        guard let client = activeClient, !selectedSessionID.isEmpty else {
+            checkpoints = []
+            sessionChanges = []
+            return
+        }
+        let sid = selectedSessionID
+        do {
+            let res = try await client.listCheckpoints(sessionID: sid)
+            guard sid == selectedSessionID else { return }
+            checkpoints = res.checkpoints
+            sessionChanges = res.sessionChanges
+            checkpointMaxFileBytes = res.maxTrackedFileBytes > 0 ? res.maxTrackedFileBytes : 2_097_152
+            checkpointMaxScanFiles = res.maxWorkspaceScanFiles > 0 ? res.maxWorkspaceScanFiles : 2500
+            checkpointExcludedDirs = res.excludedDirectories
+        } catch {
+            // Keep existing state on transient error
+        }
+    }
+
+    func createManualCheckpoint(title: String) async throws -> CheckpointRecordDTO {
+        guard let client = activeClient, !selectedSessionID.isEmpty else {
+            throw NSError(domain: "HarnessGroup", code: 1, userInfo: [NSLocalizedDescriptionKey: "未连接到控制层或未选择会话"])
+        }
+        let target = targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID)
+        let cp = try await client.createManualCheckpoint(sessionID: selectedSessionID, title: title, target: target)
+        await refreshCheckpoints()
+        if let detail = try? await client.getSession(sessionID: selectedSessionID) {
+            activeSessionDetail = detail
+        }
+        return cp
+    }
+
+    func loadCheckpointDiff(
+        checkpointID: String = "",
+        compareToCheckpointID: String = "",
+        relativePath: String = ""
+    ) async throws -> [FileUnifiedDiffDTO] {
+        guard let client = activeClient, !selectedSessionID.isEmpty else { return [] }
+        return try await client.getCheckpointDiff(
+            sessionID: selectedSessionID,
+            checkpointID: checkpointID,
+            compareToCheckpointID: compareToCheckpointID,
+            relativePath: relativePath
+        )
+    }
+
+    func restoreCheckpoint(id: String, rewindMessages: Bool) async throws -> RestoreCheckpointResponseDTO {
+        guard let client = activeClient, !selectedSessionID.isEmpty else {
+            throw NSError(domain: "HarnessGroup", code: 1, userInfo: [NSLocalizedDescriptionKey: "未连接到控制层或未选择会话"])
+        }
+        let target = targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID)
+        let res = try await client.restoreCheckpoint(
+            sessionID: selectedSessionID,
+            checkpointID: id,
+            rewindMessages: rewindMessages,
+            target: target
+        )
+        await refreshCheckpoints()
+        if let detail = try? await client.getSession(sessionID: selectedSessionID) {
+            activeSessionDetail = detail
+        }
+        return res
+    }
+
+    func revertSessionFiles(paths: [String] = [], revertAll: Bool = false) async throws -> RevertSessionFilesResponseDTO {
+        guard let client = activeClient, !selectedSessionID.isEmpty else {
+            throw NSError(domain: "HarnessGroup", code: 1, userInfo: [NSLocalizedDescriptionKey: "未连接到控制层或未选择会话"])
+        }
+        let target = targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID)
+        let res = try await client.revertSessionFiles(
+            sessionID: selectedSessionID,
+            relativePaths: paths,
+            revertAll: revertAll,
+            target: target
+        )
+        await refreshCheckpoints()
+        if let detail = try? await client.getSession(sessionID: selectedSessionID) {
+            activeSessionDetail = detail
+        }
+        return res
+    }
+
+    func refreshGitStatus() async throws -> GitWorkspaceStatusDTO {
+        let res = try await runGitAction(.status)
+        if let st = res.status {
+            gitStatus = st
+            return st
+        }
+        let empty = GitWorkspaceStatusDTO()
+        gitStatus = empty
+        return empty
+    }
+
+    func runGitAction(
+        _ action: GitActionKindDTO,
+        paths: [String] = [],
+        all: Bool = false,
+        commitMessage: String = "",
+        stageAllIfEmpty: Bool = false,
+        staged: Bool = false,
+        commitHash: String = "",
+        targetBranch: String = ""
+    ) async throws -> RunGitActionResponseDTO {
+        guard let client = activeClient, !selectedSessionID.isEmpty else {
+            throw NSError(domain: "HarnessGroup", code: 1, userInfo: [NSLocalizedDescriptionKey: "未连接到控制层或未选择会话"])
+        }
+        let target = targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID)
+        let res = try await client.runGitAction(
+            sessionID: selectedSessionID,
+            action: action,
+            paths: paths,
+            all: all,
+            commitMessage: commitMessage,
+            stageAllIfEmpty: stageAllIfEmpty,
+            staged: staged,
+            commitHash: commitHash,
+            targetBranch: targetBranch,
+            target: target
+        )
+        if let st = res.status {
+            gitStatus = st
+        }
+        if action != .status && action != .diff && action != .commitDiff {
+            if let detail = try? await client.getSession(sessionID: selectedSessionID) {
+                activeSessionDetail = detail
+            }
+            if action == .discard {
+                await refreshCheckpoints()
+            }
+        }
+        return res
+    }
 
     var supportsSessionQueue: Bool {
         RunStreamSupport.supportsSessionQueue(apiVersion: systemInfo?.apiVersion ?? "")
@@ -393,6 +537,7 @@ final class EndpointStore: ObservableObject {
             policy.sandbox = permissionOverrides.sandbox
             policy.allowedCommandPrefixes = permissionOverrides.allowedCommandPrefixes
             policy.deniedCommandPrefixes = permissionOverrides.deniedCommandPrefixes
+            policy.checkpointsEnabled = permissionOverrides.checkpointsEnabled
             policy.planMode = planModes[sessionStateKey]
             policy.goalCondition = goals[sessionStateKey]
             return policy == ExecutionPolicyDTO() ? nil : policy
@@ -410,7 +555,7 @@ final class EndpointStore: ObservableObject {
             deniedCommandPrefixes: deniedCommandPrefixes,
             maxRounds: Int32(runtimeSettings.effectiveInteractiveMaxTurns),
             goalCondition: goalCondition,
-            checkpointsEnabled: true,
+            checkpointsEnabled: checkpointsEnabled,
             planMode: planMode ? true : nil,
             limitTurns: runtimeSettings.limitTurns,
             doomLoopProtection: runtimeSettings.doomLoopProtection,
@@ -834,6 +979,10 @@ final class EndpointStore: ObservableObject {
 
     private func submitTurn(text prompt: String, attachments images: [ComposerAttachment], draft: ComposerDraft? = nil) {
         guard let client = activeClient, !submitting, activeSessionDetail != nil else { return }
+        if !images.isEmpty, let profile = selectedModelProfile, !profile.acceptsImages {
+            connectionError = "当前模型 \(profile.model) 不支持图片输入：请切换到支持图片的模型后再发送"
+            return
+        }
         let key = draftKey
         let previousRun = activeRunID
         compactResult = nil
@@ -1118,6 +1267,13 @@ final class EndpointStore: ObservableObject {
 
         if let diff = ev.fileChanged {
             activeSessionDetail?.fileChanges.append(diff)
+        }
+
+        if let cp = ev.checkpointCreated {
+            activeSessionDetail?.checkpointCount += 1
+            if !checkpoints.contains(where: { $0.id == cp.id }) {
+                checkpoints.insert(cp, at: 0)
+            }
         }
 
         if let usage = ev.usageRecorded {

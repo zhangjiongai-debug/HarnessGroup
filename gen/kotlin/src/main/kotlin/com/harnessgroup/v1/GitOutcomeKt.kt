@@ -166,7 +166,58 @@ public object GitOutcomeKt {
 @kotlin.jvm.JvmName("setChangedFiles")
     public fun com.google.protobuf.kotlin.DslList<kotlin.String, ChangedFilesProxy>.clear() {
       _builder.clearChangedFiles()
-    }}
+    }
+    /**
+     * `string push_error = 6 [json_name = "pushError"];`
+     */
+    public var pushError: kotlin.String
+      @kotlin.jvm.JvmName("getPushError")
+        get() = _builder.pushError
+      @kotlin.jvm.JvmName("setPushError")
+        set(value) {
+        _builder.pushError = value
+      }
+    /**
+     * `string push_error = 6 [json_name = "pushError"];`
+     */
+    public fun clearPushError() {
+      _builder.clearPushError()
+    }
+
+    /**
+     * `int32 ahead_count = 7 [json_name = "aheadCount"];`
+     */
+    public var aheadCount: kotlin.Int
+      @kotlin.jvm.JvmName("getAheadCount")
+        get() = _builder.aheadCount
+      @kotlin.jvm.JvmName("setAheadCount")
+        set(value) {
+        _builder.aheadCount = value
+      }
+    /**
+     * `int32 ahead_count = 7 [json_name = "aheadCount"];`
+     */
+    public fun clearAheadCount() {
+      _builder.clearAheadCount()
+    }
+
+    /**
+     * `bool has_uncommitted_changes = 8 [json_name = "hasUncommittedChanges"];`
+     */
+    public var hasUncommittedChanges: kotlin.Boolean
+      @kotlin.jvm.JvmName("getHasUncommittedChanges")
+        get() = _builder.hasUncommittedChanges
+      @kotlin.jvm.JvmName("setHasUncommittedChanges")
+        set(value) {
+        _builder.hasUncommittedChanges = value
+      }
+    /**
+     * `bool has_uncommitted_changes = 8 [json_name = "hasUncommittedChanges"];`
+     */
+    public fun clearHasUncommittedChanges() {
+      _builder.clearHasUncommittedChanges()
+    }
+  }
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.GitOutcome.copy(block: `com.harnessgroup.v1`.GitOutcomeKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.GitOutcome =

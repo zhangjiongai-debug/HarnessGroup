@@ -793,6 +793,8 @@ type SessionDetail struct {
 	McpDiscovery      *McpDiscovery          `protobuf:"bytes,8,opt,name=mcp_discovery,json=mcpDiscovery,proto3" json:"mcp_discovery,omitempty"`
 	SessionGrants     []*SessionGrant        `protobuf:"bytes,9,rep,name=session_grants,json=sessionGrants,proto3" json:"session_grants,omitempty"`
 	SandboxStatus     *SandboxStatus         `protobuf:"bytes,10,opt,name=sandbox_status,json=sandboxStatus,proto3" json:"sandbox_status,omitempty"`
+	CheckpointCount   int32                  `protobuf:"varint,11,opt,name=checkpoint_count,json=checkpointCount,proto3" json:"checkpoint_count,omitempty"`
+	LastPushError     string                 `protobuf:"bytes,12,opt,name=last_push_error,json=lastPushError,proto3" json:"last_push_error,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -895,6 +897,20 @@ func (x *SessionDetail) GetSandboxStatus() *SandboxStatus {
 		return x.SandboxStatus
 	}
 	return nil
+}
+
+func (x *SessionDetail) GetCheckpointCount() int32 {
+	if x != nil {
+		return x.CheckpointCount
+	}
+	return 0
+}
+
+func (x *SessionDetail) GetLastPushError() string {
+	if x != nil {
+		return x.LastPushError
+	}
+	return ""
 }
 
 type CreateSessionRequest struct {
@@ -5907,7 +5923,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	" \x01(\x0e2\x17.harness.v1.PauseReasonR\x0flastPauseReason\x12*\n" +
 	"\x11last_pause_detail\x18\v \x01(\tR\x0flastPauseDetail\x12=\n" +
 	"\x1blast_goal_unverified_reason\x18\f \x01(\tR\x18lastGoalUnverifiedReason\x126\n" +
-	"\x17pending_interrupt_count\x18\r \x01(\x05R\x15pendingInterruptCount\"\xde\x04\n" +
+	"\x17pending_interrupt_count\x18\r \x01(\x05R\x15pendingInterruptCount\"\xb1\x05\n" +
 	"\rSessionDetail\x124\n" +
 	"\asummary\x18\x01 \x01(\v2\x1a.harness.v1.SessionSummaryR\asummary\x123\n" +
 	"\bmessages\x18\x02 \x03(\v2\x17.harness.v1.ChatMessageR\bmessages\x12*\n" +
@@ -5919,7 +5935,9 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\rmcp_discovery\x18\b \x01(\v2\x18.harness.v1.McpDiscoveryR\fmcpDiscovery\x12?\n" +
 	"\x0esession_grants\x18\t \x03(\v2\x18.harness.v1.SessionGrantR\rsessionGrants\x12@\n" +
 	"\x0esandbox_status\x18\n" +
-	" \x01(\v2\x19.harness.v1.SandboxStatusR\rsandboxStatus\"K\n" +
+	" \x01(\v2\x19.harness.v1.SandboxStatusR\rsandboxStatus\x12)\n" +
+	"\x10checkpoint_count\x18\v \x01(\x05R\x0fcheckpointCount\x12&\n" +
+	"\x0flast_push_error\x18\f \x01(\tR\rlastPushError\"K\n" +
 	"\x14CreateSessionRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x14\n" +

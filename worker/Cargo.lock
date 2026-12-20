@@ -659,6 +659,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "dashmap",
+ "flate2",
  "harness-llm",
  "harness-proto",
  "harness-sandbox",

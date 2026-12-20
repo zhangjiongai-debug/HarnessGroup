@@ -663,6 +663,15 @@ func (s *ExecutionService) resolveWorkspace(
 			}, nil
 		}
 	}
+	if strings.HasPrefix(sess.LatestDiffPatch, "HarnessGroup-Git-") {
+		return &v1.WorkspaceSource{
+			Kind: &v1.WorkspaceSource_Git{
+				Git: &v1.GitWorkspace{
+					BaseDiffPatch: sess.LatestDiffPatch,
+				},
+			},
+		}, nil
+	}
 	return &v1.WorkspaceSource{
 		Kind: &v1.WorkspaceSource_EmptyScratch{EmptyScratch: true},
 	}, nil

@@ -91,6 +91,9 @@ message TaskCommitBundle {
   bool replace_todos = 15;
   // Stable across retries of this run's final submission. Zero denotes a legacy worker.
   uint64 commit_version = 16;
+  // Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+  repeated CheckpointRecord checkpoints = 17;
+  repeated CheckpointBlob checkpoint_blobs = 18;
 }
 
 enum RunStatus {
@@ -246,6 +249,7 @@ message RunEvent {
     RunPaused run_paused = 17;
     McpDiscovery mcp_discovery = 18;
     SandboxStatus sandbox_status = 19;
+    CheckpointRecord checkpoint_created = 20;
   }
 }
 
@@ -368,6 +372,102 @@ message RetryMcpServerResponse {
   bool ok = 1;
 }
 
+message ListCheckpointsRequest {
+  string session_id = 1;
+}
+
+message ListCheckpointsResponse {
+  repeated CheckpointRecord checkpoints = 1;
+  repeated SessionFileChangeSummary session_changes = 2;
+  int64 max_tracked_file_bytes = 3;
+  int32 max_workspace_scan_files = 4;
+  repeated string excluded_directories = 5;
+}
+
+message CreateManualCheckpointRequest {
+  string session_id = 1;
+  string title = 2;
+  ComputeTarget target = 3;
+}
+
+message CreateManualCheckpointResponse {
+  CheckpointRecord checkpoint = 1;
+}
+
+message GetCheckpointDiffRequest {
+  string session_id = 1;
+  string checkpoint_id = 2;
+  string compare_to_checkpoint_id = 3;
+  string relative_path = 4;
+}
+
+message GetCheckpointDiffResponse {
+  repeated FileUnifiedDiff diffs = 1;
+}
+
+message RestoreCheckpointRequest {
+  string session_id = 1;
+  string checkpoint_id = 2;
+  bool rewind_messages = 3;
+  ComputeTarget target = 4;
+}
+
+message RestoreCheckpointResponse {
+  repeated string restored_files = 1;
+  repeated string deleted_files = 2;
+  string backup_checkpoint_id = 3;
+  bool messages_rewound = 4;
+  int32 message_count = 5;
+}
+
+message RevertSessionFilesRequest {
+  string session_id = 1;
+  repeated string relative_paths = 2;
+  bool revert_all = 3;
+  ComputeTarget target = 4;
+}
+
+message RevertSessionFilesResponse {
+  repeated string restored_files = 1;
+  repeated string deleted_files = 2;
+  string backup_checkpoint_id = 3;
+}
+
+enum GitActionKind {
+  GIT_ACTION_KIND_UNSPECIFIED = 0;
+  GIT_ACTION_KIND_STATUS = 1;
+  GIT_ACTION_KIND_INIT = 2;
+  GIT_ACTION_KIND_STAGE = 3;
+  GIT_ACTION_KIND_UNSTAGE = 4;
+  GIT_ACTION_KIND_DISCARD = 5;
+  GIT_ACTION_KIND_COMMIT = 6;
+  GIT_ACTION_KIND_DIFF = 7;
+  GIT_ACTION_KIND_COMMIT_DIFF = 8;
+  GIT_ACTION_KIND_PULL = 9;
+  GIT_ACTION_KIND_PUSH = 10;
+}
+
+message RunGitActionRequest {
+  string session_id = 1;
+  GitActionKind action = 2;
+  repeated string paths = 3;
+  bool all = 4;
+  string commit_message = 5;
+  bool stage_all_if_empty = 6;
+  bool staged = 7;
+  string commit_hash = 8;
+  string target_branch = 9;
+  ComputeTarget target = 10;
+}
+
+message RunGitActionResponse {
+  GitWorkspaceStatus status = 1;
+  string message = 2;
+  string backup_checkpoint_id = 3;
+  repeated FileUnifiedDiff diffs = 4;
+  string commit_hash = 5;
+}
+
 // Isomorphic execution service implemented identically by both Go Control Plane and local Rust harnessd.
 service ExecutionService {
   rpc SubmitTurn(SubmitTurnRequest) returns (SubmitTurnResponse);
@@ -379,4 +479,10 @@ service ExecutionService {
   rpc ListPendingInterrupts(ListPendingInterruptsRequest) returns (ListPendingInterruptsResponse);
   rpc RevokeSessionGrant(RevokeSessionGrantRequest) returns (RevokeSessionGrantResponse);
   rpc RetryMcpServer(RetryMcpServerRequest) returns (RetryMcpServerResponse);
+  rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse);
+  rpc CreateManualCheckpoint(CreateManualCheckpointRequest) returns (CreateManualCheckpointResponse);
+  rpc GetCheckpointDiff(GetCheckpointDiffRequest) returns (GetCheckpointDiffResponse);
+  rpc RestoreCheckpoint(RestoreCheckpointRequest) returns (RestoreCheckpointResponse);
+  rpc RevertSessionFiles(RevertSessionFilesRequest) returns (RevertSessionFilesResponse);
+  rpc RunGitAction(RunGitActionRequest) returns (RunGitActionResponse);
 }

@@ -479,14 +479,24 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
 }
 
 struct FileChangeDiffDTO: Codable, Equatable, Identifiable, Sendable {
-    var id: String { "\(path)-\(timestampUnixMs)" }
+    var id: String { "\(path)-\(timestampUnixMs)-\(toolName)" }
     var path: String = ""
     var unifiedDiff: String = ""
     var changeKind: String = ""
     var toolName: String = ""
     var timestampUnixMs: Int64 = 0
+    var sessionId: String = ""
+    var agentName: String = ""
+    var anchorMessageCount: Int32?
+    var addedLines: Int32 = 0
+    var removedLines: Int32 = 0
+    var isBinary: Bool = false
+    var checkpointId: String = ""
 
-    enum CodingKeys: String, CodingKey { case path, unifiedDiff, changeKind, toolName, timestampUnixMs }
+    enum CodingKeys: String, CodingKey {
+        case path, unifiedDiff, changeKind, toolName, timestampUnixMs
+        case sessionId, agentName, anchorMessageCount, addedLines, removedLines, isBinary, checkpointId
+    }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         path = (try? c.decodeIfPresent(String.self, forKey: .path)) ?? ""
@@ -494,6 +504,399 @@ struct FileChangeDiffDTO: Codable, Equatable, Identifiable, Sendable {
         changeKind = (try? c.decodeIfPresent(String.self, forKey: .changeKind)) ?? ""
         toolName = (try? c.decodeIfPresent(String.self, forKey: .toolName)) ?? ""
         timestampUnixMs = ProtoNum.decodeInt64(c, forKey: .timestampUnixMs)
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        agentName = (try? c.decodeIfPresent(String.self, forKey: .agentName)) ?? ""
+        anchorMessageCount = try? c.decodeIfPresent(Int32.self, forKey: .anchorMessageCount)
+        addedLines = (try? c.decodeIfPresent(Int32.self, forKey: .addedLines)) ?? 0
+        removedLines = (try? c.decodeIfPresent(Int32.self, forKey: .removedLines)) ?? 0
+        isBinary = (try? c.decodeIfPresent(Bool.self, forKey: .isBinary)) ?? false
+        checkpointId = (try? c.decodeIfPresent(String.self, forKey: .checkpointId)) ?? ""
+    }
+}
+
+enum CheckpointKindDTO: String, Codable, Equatable, Sendable {
+    case unspecified = "CHECKPOINT_KIND_UNSPECIFIED"
+    case tool = "CHECKPOINT_KIND_TOOL"
+    case manual = "CHECKPOINT_KIND_MANUAL"
+    case autoBackup = "CHECKPOINT_KIND_AUTO_BACKUP"
+
+    var label: String {
+        switch self {
+        case .tool: return "工具改动"
+        case .manual: return "手动快照"
+        case .autoBackup: return "回滚前备份"
+        case .unspecified: return "检查点"
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 1: self = .tool
+            case 2: self = .manual
+            case 3: self = .autoBackup
+            default: self = .unspecified
+            }
+            return
+        }
+        self = .unspecified
+    }
+}
+
+struct FileSnapshotDTO: Codable, Equatable, Sendable {
+    var sha256: String = ""
+    var sizeBytes: Int64 = 0
+    var isExecutable: Bool = false
+
+    enum CodingKeys: String, CodingKey { case sha256, sizeBytes, isExecutable }
+    init(sha256: String = "", sizeBytes: Int64 = 0, isExecutable: Bool = false) {
+        self.sha256 = sha256
+        self.sizeBytes = sizeBytes
+        self.isExecutable = isExecutable
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sha256 = (try? c.decodeIfPresent(String.self, forKey: .sha256)) ?? ""
+        sizeBytes = ProtoNum.decodeInt64(c, forKey: .sizeBytes)
+        isExecutable = (try? c.decodeIfPresent(Bool.self, forKey: .isExecutable)) ?? false
+    }
+}
+
+struct CheckpointFileChangeDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { relativePath }
+    var relativePath: String = ""
+    var before: FileSnapshotDTO?
+    var after: FileSnapshotDTO?
+    var addedLines: Int32 = 0
+    var removedLines: Int32 = 0
+    var isBinary: Bool = false
+
+    var changeKind: String {
+        if before == nil && after != nil { return "created" }
+        if before != nil && after == nil { return "deleted" }
+        return "modified"
+    }
+
+    enum CodingKeys: String, CodingKey { case relativePath, before, after, addedLines, removedLines, isBinary }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        relativePath = (try? c.decodeIfPresent(String.self, forKey: .relativePath)) ?? ""
+        before = try? c.decodeIfPresent(FileSnapshotDTO.self, forKey: .before)
+        after = try? c.decodeIfPresent(FileSnapshotDTO.self, forKey: .after)
+        addedLines = (try? c.decodeIfPresent(Int32.self, forKey: .addedLines)) ?? 0
+        removedLines = (try? c.decodeIfPresent(Int32.self, forKey: .removedLines)) ?? 0
+        isBinary = (try? c.decodeIfPresent(Bool.self, forKey: .isBinary)) ?? false
+    }
+}
+
+struct CheckpointRecordDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = ""
+    var sessionId: String = ""
+    var runId: String = ""
+    var createdAtUnixMs: Int64 = 0
+    var anchorMessageCount: Int32?
+    var agentName: String = ""
+    var toolName: String = ""
+    var title: String = ""
+    var kind: CheckpointKindDTO = .tool
+    var changes: [CheckpointFileChangeDTO] = []
+    var workspaceSnapshot: [String: FileSnapshotDTO] = [:]
+    var skippedFilesCount: Int32 = 0
+
+    var totalAddedLines: Int32 { changes.reduce(0) { $0 + $1.addedLines } }
+    var totalRemovedLines: Int32 { changes.reduce(0) { $0 + $1.removedLines } }
+    var createdDate: Date { Date(timeIntervalSince1970: Double(createdAtUnixMs) / 1000.0) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, sessionId, runId, createdAtUnixMs, anchorMessageCount
+        case agentName, toolName, title, kind, changes, workspaceSnapshot, skippedFilesCount
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
+        createdAtUnixMs = ProtoNum.decodeInt64(c, forKey: .createdAtUnixMs)
+        anchorMessageCount = try? c.decodeIfPresent(Int32.self, forKey: .anchorMessageCount)
+        agentName = (try? c.decodeIfPresent(String.self, forKey: .agentName)) ?? ""
+        toolName = (try? c.decodeIfPresent(String.self, forKey: .toolName)) ?? ""
+        title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? ""
+        kind = (try? c.decodeIfPresent(CheckpointKindDTO.self, forKey: .kind)) ?? .tool
+        changes = (try? c.decodeIfPresent([CheckpointFileChangeDTO].self, forKey: .changes)) ?? []
+        workspaceSnapshot = (try? c.decodeIfPresent([String: FileSnapshotDTO].self, forKey: .workspaceSnapshot)) ?? [:]
+        skippedFilesCount = (try? c.decodeIfPresent(Int32.self, forKey: .skippedFilesCount)) ?? 0
+    }
+}
+
+struct SessionFileChangeSummaryDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { relativePath }
+    var relativePath: String = ""
+    var changeKind: String = "modified"
+    var baseline: FileSnapshotDTO?
+    var current: FileSnapshotDTO?
+    var addedLines: Int32 = 0
+    var removedLines: Int32 = 0
+    var touchCount: Int32 = 1
+    var lastUpdatedAtUnixMs: Int64 = 0
+    var isBinary: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case relativePath, changeKind, baseline, current, addedLines, removedLines
+        case touchCount, lastUpdatedAtUnixMs, isBinary
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        relativePath = (try? c.decodeIfPresent(String.self, forKey: .relativePath)) ?? ""
+        changeKind = (try? c.decodeIfPresent(String.self, forKey: .changeKind)) ?? "modified"
+        baseline = try? c.decodeIfPresent(FileSnapshotDTO.self, forKey: .baseline)
+        current = try? c.decodeIfPresent(FileSnapshotDTO.self, forKey: .current)
+        addedLines = (try? c.decodeIfPresent(Int32.self, forKey: .addedLines)) ?? 0
+        removedLines = (try? c.decodeIfPresent(Int32.self, forKey: .removedLines)) ?? 0
+        touchCount = (try? c.decodeIfPresent(Int32.self, forKey: .touchCount)) ?? 1
+        lastUpdatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .lastUpdatedAtUnixMs)
+        isBinary = (try? c.decodeIfPresent(Bool.self, forKey: .isBinary)) ?? false
+    }
+}
+
+struct FileUnifiedDiffDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { "\(path):\(changeKind)" }
+    var path: String = ""
+    var oldPath: String = ""
+    var changeKind: String = "modified"
+    var isBinary: Bool = false
+    var addedLines: Int32 = 0
+    var removedLines: Int32 = 0
+    var unifiedDiff: String = ""
+    var truncated: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case path, oldPath, changeKind, isBinary, addedLines, removedLines, unifiedDiff, truncated
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        path = (try? c.decodeIfPresent(String.self, forKey: .path)) ?? ""
+        oldPath = (try? c.decodeIfPresent(String.self, forKey: .oldPath)) ?? ""
+        changeKind = (try? c.decodeIfPresent(String.self, forKey: .changeKind)) ?? "modified"
+        isBinary = (try? c.decodeIfPresent(Bool.self, forKey: .isBinary)) ?? false
+        addedLines = (try? c.decodeIfPresent(Int32.self, forKey: .addedLines)) ?? 0
+        removedLines = (try? c.decodeIfPresent(Int32.self, forKey: .removedLines)) ?? 0
+        unifiedDiff = (try? c.decodeIfPresent(String.self, forKey: .unifiedDiff)) ?? ""
+        truncated = (try? c.decodeIfPresent(Bool.self, forKey: .truncated)) ?? false
+    }
+}
+
+enum GitDeliveryStateDTO: String, Codable, Equatable, Sendable {
+    case unspecified = "GIT_DELIVERY_STATE_UNSPECIFIED"
+    case notARepo = "GIT_DELIVERY_STATE_NOT_A_REPO"
+    case clean = "GIT_DELIVERY_STATE_CLEAN"
+    case uncommitted = "GIT_DELIVERY_STATE_UNCOMMITTED"
+    case committedUnpushed = "GIT_DELIVERY_STATE_COMMITTED_UNPUSHED"
+    case pushed = "GIT_DELIVERY_STATE_PUSHED"
+
+    var badgeText: String {
+        switch self {
+        case .notARepo: return "未初始化"
+        case .clean: return "工作树干净"
+        case .uncommitted: return "未提交更改"
+        case .committedUnpushed: return "已提交未推送"
+        case .pushed: return "已推送"
+        case .unspecified: return ""
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 1: self = .notARepo
+            case 2: self = .clean
+            case 3: self = .uncommitted
+            case 4: self = .committedUnpushed
+            case 5: self = .pushed
+            default: self = .unspecified
+            }
+            return
+        }
+        self = .unspecified
+    }
+}
+
+struct GitFileItemDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { "\(staged ? "S" : "U"):\(path)" }
+    var path: String = ""
+    var origPath: String = ""
+    var statusCode: String = "M"
+    var staged: Bool = false
+    var addedLines: Int32 = 0
+    var removedLines: Int32 = 0
+
+    var badgeLabel: String {
+        switch statusCode {
+        case "?": return "未跟踪"
+        case "A": return "新增"
+        case "D": return "删除"
+        case "R": return "重命名"
+        default: return "修改"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey { case path, origPath, statusCode, staged, addedLines, removedLines }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        path = (try? c.decodeIfPresent(String.self, forKey: .path)) ?? ""
+        origPath = (try? c.decodeIfPresent(String.self, forKey: .origPath)) ?? ""
+        statusCode = (try? c.decodeIfPresent(String.self, forKey: .statusCode)) ?? "M"
+        staged = (try? c.decodeIfPresent(Bool.self, forKey: .staged)) ?? false
+        addedLines = (try? c.decodeIfPresent(Int32.self, forKey: .addedLines)) ?? 0
+        removedLines = (try? c.decodeIfPresent(Int32.self, forKey: .removedLines)) ?? 0
+    }
+}
+
+struct GitCommitItemDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { hash }
+    var hash: String = ""
+    var shortHash: String = ""
+    var author: String = ""
+    var relativeDate: String = ""
+    var subject: String = ""
+    var unpushed: Bool = false
+
+    enum CodingKeys: String, CodingKey { case hash, shortHash, author, relativeDate, subject, unpushed }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hash = (try? c.decodeIfPresent(String.self, forKey: .hash)) ?? ""
+        shortHash = (try? c.decodeIfPresent(String.self, forKey: .shortHash)) ?? ""
+        author = (try? c.decodeIfPresent(String.self, forKey: .author)) ?? ""
+        relativeDate = (try? c.decodeIfPresent(String.self, forKey: .relativeDate)) ?? ""
+        subject = (try? c.decodeIfPresent(String.self, forKey: .subject)) ?? ""
+        unpushed = (try? c.decodeIfPresent(Bool.self, forKey: .unpushed)) ?? false
+    }
+}
+
+struct GitWorkspaceStatusDTO: Codable, Equatable, Sendable {
+    var isRepo: Bool = false
+    var branch: String = ""
+    var upstream: String = ""
+    var headSha: String = ""
+    var baseSha: String = ""
+    var ahead: Int32 = 0
+    var behind: Int32 = 0
+    var deliveryState: GitDeliveryStateDTO = .unspecified
+    var hasUncommittedChanges: Bool = false
+    var lastPushError: String = ""
+    var staged: [GitFileItemDTO] = []
+    var unstaged: [GitFileItemDTO] = []
+    var recentCommits: [GitCommitItemDTO] = []
+
+    enum CodingKeys: String, CodingKey {
+        case isRepo, branch, upstream, headSha, baseSha, ahead, behind
+        case deliveryState, hasUncommittedChanges, lastPushError, staged, unstaged, recentCommits
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        isRepo = (try? c.decodeIfPresent(Bool.self, forKey: .isRepo)) ?? false
+        branch = (try? c.decodeIfPresent(String.self, forKey: .branch)) ?? ""
+        upstream = (try? c.decodeIfPresent(String.self, forKey: .upstream)) ?? ""
+        headSha = (try? c.decodeIfPresent(String.self, forKey: .headSha)) ?? ""
+        baseSha = (try? c.decodeIfPresent(String.self, forKey: .baseSha)) ?? ""
+        ahead = (try? c.decodeIfPresent(Int32.self, forKey: .ahead)) ?? 0
+        behind = (try? c.decodeIfPresent(Int32.self, forKey: .behind)) ?? 0
+        deliveryState = (try? c.decodeIfPresent(GitDeliveryStateDTO.self, forKey: .deliveryState)) ?? .unspecified
+        hasUncommittedChanges = (try? c.decodeIfPresent(Bool.self, forKey: .hasUncommittedChanges)) ?? false
+        lastPushError = (try? c.decodeIfPresent(String.self, forKey: .lastPushError)) ?? ""
+        staged = (try? c.decodeIfPresent([GitFileItemDTO].self, forKey: .staged)) ?? []
+        unstaged = (try? c.decodeIfPresent([GitFileItemDTO].self, forKey: .unstaged)) ?? []
+        recentCommits = (try? c.decodeIfPresent([GitCommitItemDTO].self, forKey: .recentCommits)) ?? []
+    }
+}
+
+struct ListCheckpointsResponseDTO: Decodable, Sendable {
+    var checkpoints: [CheckpointRecordDTO] = []
+    var sessionChanges: [SessionFileChangeSummaryDTO] = []
+    var maxTrackedFileBytes: Int64 = 2_097_152
+    var maxWorkspaceScanFiles: Int32 = 2500
+    var excludedDirectories: [String] = []
+
+    enum CodingKeys: String, CodingKey {
+        case checkpoints, sessionChanges, maxTrackedFileBytes, maxWorkspaceScanFiles, excludedDirectories
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        checkpoints = (try? c.decodeIfPresent([CheckpointRecordDTO].self, forKey: .checkpoints)) ?? []
+        sessionChanges = (try? c.decodeIfPresent([SessionFileChangeSummaryDTO].self, forKey: .sessionChanges)) ?? []
+        maxTrackedFileBytes = ProtoNum.decodeInt64(c, forKey: .maxTrackedFileBytes)
+        maxWorkspaceScanFiles = (try? c.decodeIfPresent(Int32.self, forKey: .maxWorkspaceScanFiles)) ?? 2500
+        excludedDirectories = (try? c.decodeIfPresent([String].self, forKey: .excludedDirectories)) ?? []
+    }
+}
+
+struct RestoreCheckpointResponseDTO: Decodable, Sendable {
+    var restoredFiles: [String] = []
+    var deletedFiles: [String] = []
+    var backupCheckpointId: String = ""
+    var messagesRewound: Bool = false
+    var messageCount: Int32 = 0
+
+    enum CodingKeys: String, CodingKey {
+        case restoredFiles, deletedFiles, backupCheckpointId, messagesRewound, messageCount
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        restoredFiles = (try? c.decodeIfPresent([String].self, forKey: .restoredFiles)) ?? []
+        deletedFiles = (try? c.decodeIfPresent([String].self, forKey: .deletedFiles)) ?? []
+        backupCheckpointId = (try? c.decodeIfPresent(String.self, forKey: .backupCheckpointId)) ?? ""
+        messagesRewound = (try? c.decodeIfPresent(Bool.self, forKey: .messagesRewound)) ?? false
+        messageCount = (try? c.decodeIfPresent(Int32.self, forKey: .messageCount)) ?? 0
+    }
+}
+
+struct RevertSessionFilesResponseDTO: Decodable, Sendable {
+    var restoredFiles: [String] = []
+    var deletedFiles: [String] = []
+    var backupCheckpointId: String = ""
+
+    enum CodingKeys: String, CodingKey { case restoredFiles, deletedFiles, backupCheckpointId }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        restoredFiles = (try? c.decodeIfPresent([String].self, forKey: .restoredFiles)) ?? []
+        deletedFiles = (try? c.decodeIfPresent([String].self, forKey: .deletedFiles)) ?? []
+        backupCheckpointId = (try? c.decodeIfPresent(String.self, forKey: .backupCheckpointId)) ?? ""
+    }
+}
+
+enum GitActionKindDTO: String, Encodable, Sendable {
+    case status = "GIT_ACTION_KIND_STATUS"
+    case initRepo = "GIT_ACTION_KIND_INIT"
+    case stage = "GIT_ACTION_KIND_STAGE"
+    case unstage = "GIT_ACTION_KIND_UNSTAGE"
+    case discard = "GIT_ACTION_KIND_DISCARD"
+    case commit = "GIT_ACTION_KIND_COMMIT"
+    case diff = "GIT_ACTION_KIND_DIFF"
+    case commitDiff = "GIT_ACTION_KIND_COMMIT_DIFF"
+    case pull = "GIT_ACTION_KIND_PULL"
+    case push = "GIT_ACTION_KIND_PUSH"
+}
+
+struct RunGitActionResponseDTO: Decodable, Sendable {
+    var status: GitWorkspaceStatusDTO?
+    var message: String = ""
+    var backupCheckpointId: String = ""
+    var diffs: [FileUnifiedDiffDTO] = []
+    var commitHash: String = ""
+
+    enum CodingKeys: String, CodingKey { case status, message, backupCheckpointId, diffs, commitHash }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = try? c.decodeIfPresent(GitWorkspaceStatusDTO.self, forKey: .status)
+        message = (try? c.decodeIfPresent(String.self, forKey: .message)) ?? ""
+        backupCheckpointId = (try? c.decodeIfPresent(String.self, forKey: .backupCheckpointId)) ?? ""
+        diffs = (try? c.decodeIfPresent([FileUnifiedDiffDTO].self, forKey: .diffs)) ?? []
+        commitHash = (try? c.decodeIfPresent(String.self, forKey: .commitHash)) ?? ""
     }
 }
 
@@ -809,10 +1212,13 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
     var mcpDiscovery: McpDiscoveryDTO?
     var sessionGrants: [SessionGrantDTO] = []
     var sandboxStatus: SandboxStatusDTO?
+    var checkpointCount: Int32 = 0
+    var lastPushError: String = ""
 
     enum CodingKeys: String, CodingKey {
         case summary, messages, todos, latestDiffPatch, usageRecords, fileChanges
         case pendingInterrupts, mcpDiscovery, sessionGrants, sandboxStatus
+        case checkpointCount, lastPushError
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -826,6 +1232,8 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
         pendingInterrupts = (try? c.decodeIfPresent([InterruptRequestDTO].self, forKey: .pendingInterrupts)) ?? []
         sessionGrants = (try? c.decodeIfPresent([SessionGrantDTO].self, forKey: .sessionGrants)) ?? []
         sandboxStatus = try? c.decodeIfPresent(SandboxStatusDTO.self, forKey: .sandboxStatus)
+        checkpointCount = (try? c.decodeIfPresent(Int32.self, forKey: .checkpointCount)) ?? 0
+        lastPushError = (try? c.decodeIfPresent(String.self, forKey: .lastPushError)) ?? ""
     }
 }
 
@@ -1230,6 +1638,9 @@ struct GitOutcomeDTO: Codable, Equatable, Sendable {
     var branch: String?
     var pushed: Bool?
     var uncommittedDiffPatch: String?
+    var pushError: String?
+    var aheadCount: Int32?
+    var hasUncommittedChanges: Bool?
 }
 
 struct RunCompletedDTO: Codable, Equatable, Sendable {
@@ -1286,12 +1697,14 @@ struct RunEventDTO: Codable, Equatable, Sendable {
     var runPaused: RunPausedDTO?
     var mcpDiscovery: McpDiscoveryDTO?
     var sandboxStatus: SandboxStatusDTO?
+    var checkpointCreated: CheckpointRecordDTO?
 
     enum CodingKeys: String, CodingKey {
         case runId, sessionId, seq, timestampUnixMs
         case statusChanged, streamDelta, messageAppended, todosUpdated
         case interruptRaised, interruptResolved, fileChanged, usageRecorded
         case imageBuildLog, runCompleted, runFailed, runPaused, mcpDiscovery, sandboxStatus
+        case checkpointCreated
     }
 
     init(from decoder: Decoder) throws {
@@ -1314,6 +1727,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         mcpDiscovery = try? c.decodeIfPresent(McpDiscoveryDTO.self, forKey: .mcpDiscovery)
         sandboxStatus = try? c.decodeIfPresent(SandboxStatusDTO.self, forKey: .sandboxStatus)
         runPaused = try? c.decodeIfPresent(RunPausedDTO.self, forKey: .runPaused)
+        checkpointCreated = try? c.decodeIfPresent(CheckpointRecordDTO.self, forKey: .checkpointCreated)
     }
 }
 

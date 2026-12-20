@@ -96,5 +96,20 @@ public interface WorkerToControlFrameOrBuilder extends
    */
   com.harnessgroup.v1.WorkerUpdateReportOrBuilder getUpdateReportOrBuilder();
 
+  /**
+   * <code>.harness.v1.WorkspaceActionResponse workspace_action_result = 7 [json_name = "workspaceActionResult"];</code>
+   * @return Whether the workspaceActionResult field is set.
+   */
+  boolean hasWorkspaceActionResult();
+  /**
+   * <code>.harness.v1.WorkspaceActionResponse workspace_action_result = 7 [json_name = "workspaceActionResult"];</code>
+   * @return The workspaceActionResult.
+   */
+  com.harnessgroup.v1.WorkspaceActionResponse getWorkspaceActionResult();
+  /**
+   * <code>.harness.v1.WorkspaceActionResponse workspace_action_result = 7 [json_name = "workspaceActionResult"];</code>
+   */
+  com.harnessgroup.v1.WorkspaceActionResponseOrBuilder getWorkspaceActionResultOrBuilder();
+
   com.harnessgroup.v1.WorkerToControlFrame.FrameCase getFrameCase();
 }

@@ -444,6 +444,20 @@ pub struct FileChangeDiff {
     pub tool_name: ::prost::alloc::string::String,
     #[prost(int64, tag="5")]
     pub timestamp_unix_ms: i64,
+    #[prost(string, tag="6")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub agent_name: ::prost::alloc::string::String,
+    #[prost(int32, optional, tag="8")]
+    pub anchor_message_count: ::core::option::Option<i32>,
+    #[prost(int32, tag="9")]
+    pub added_lines: i32,
+    #[prost(int32, tag="10")]
+    pub removed_lines: i32,
+    #[prost(bool, tag="11")]
+    pub is_binary: bool,
+    #[prost(string, tag="12")]
+    pub checkpoint_id: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GitOutcome {
@@ -457,6 +471,172 @@ pub struct GitOutcome {
     pub uncommitted_diff_patch: ::prost::alloc::string::String,
     #[prost(string, repeated, tag="5")]
     pub changed_files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="6")]
+    pub push_error: ::prost::alloc::string::String,
+    #[prost(int32, tag="7")]
+    pub ahead_count: i32,
+    #[prost(bool, tag="8")]
+    pub has_uncommitted_changes: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FileSnapshot {
+    #[prost(string, tag="1")]
+    pub sha256: ::prost::alloc::string::String,
+    #[prost(int64, tag="2")]
+    pub size_bytes: i64,
+    #[prost(bool, tag="3")]
+    pub is_executable: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckpointFileChange {
+    #[prost(string, tag="1")]
+    pub relative_path: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub before: ::core::option::Option<FileSnapshot>,
+    #[prost(message, optional, tag="3")]
+    pub after: ::core::option::Option<FileSnapshot>,
+    #[prost(int32, tag="4")]
+    pub added_lines: i32,
+    #[prost(int32, tag="5")]
+    pub removed_lines: i32,
+    #[prost(bool, tag="6")]
+    pub is_binary: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CheckpointRecord {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(int64, tag="4")]
+    pub created_at_unix_ms: i64,
+    #[prost(int32, optional, tag="5")]
+    pub anchor_message_count: ::core::option::Option<i32>,
+    #[prost(string, tag="6")]
+    pub agent_name: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub tool_name: ::prost::alloc::string::String,
+    #[prost(string, tag="8")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(enumeration="CheckpointKind", tag="9")]
+    pub kind: i32,
+    #[prost(message, repeated, tag="10")]
+    pub changes: ::prost::alloc::vec::Vec<CheckpointFileChange>,
+    #[prost(map="string, message", tag="11")]
+    pub workspace_snapshot: ::std::collections::HashMap<::prost::alloc::string::String, FileSnapshot>,
+    #[prost(int32, tag="12")]
+    pub skipped_files_count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckpointBlob {
+    #[prost(string, tag="1")]
+    pub sha256: ::prost::alloc::string::String,
+    #[prost(bytes="vec", tag="2")]
+    pub content: ::prost::alloc::vec::Vec<u8>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SessionFileChangeSummary {
+    #[prost(string, tag="1")]
+    pub relative_path: ::prost::alloc::string::String,
+    /// "created" | "modified" | "deleted"
+    #[prost(string, tag="2")]
+    pub change_kind: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub baseline: ::core::option::Option<FileSnapshot>,
+    #[prost(message, optional, tag="4")]
+    pub current: ::core::option::Option<FileSnapshot>,
+    #[prost(int32, tag="5")]
+    pub added_lines: i32,
+    #[prost(int32, tag="6")]
+    pub removed_lines: i32,
+    #[prost(int32, tag="7")]
+    pub touch_count: i32,
+    #[prost(int64, tag="8")]
+    pub last_updated_at_unix_ms: i64,
+    #[prost(bool, tag="9")]
+    pub is_binary: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FileUnifiedDiff {
+    #[prost(string, tag="1")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub old_path: ::prost::alloc::string::String,
+    /// "created" | "modified" | "deleted" | "renamed"
+    #[prost(string, tag="3")]
+    pub change_kind: ::prost::alloc::string::String,
+    #[prost(bool, tag="4")]
+    pub is_binary: bool,
+    #[prost(int32, tag="5")]
+    pub added_lines: i32,
+    #[prost(int32, tag="6")]
+    pub removed_lines: i32,
+    #[prost(string, tag="7")]
+    pub unified_diff: ::prost::alloc::string::String,
+    #[prost(bool, tag="8")]
+    pub truncated: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GitFileItem {
+    #[prost(string, tag="1")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub orig_path: ::prost::alloc::string::String,
+    /// "M" | "A" | "D" | "R" | "?"
+    #[prost(string, tag="3")]
+    pub status_code: ::prost::alloc::string::String,
+    #[prost(bool, tag="4")]
+    pub staged: bool,
+    #[prost(int32, tag="5")]
+    pub added_lines: i32,
+    #[prost(int32, tag="6")]
+    pub removed_lines: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GitCommitItem {
+    #[prost(string, tag="1")]
+    pub hash: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub short_hash: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub author: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub relative_date: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub subject: ::prost::alloc::string::String,
+    #[prost(bool, tag="6")]
+    pub unpushed: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GitWorkspaceStatus {
+    #[prost(bool, tag="1")]
+    pub is_repo: bool,
+    #[prost(string, tag="2")]
+    pub branch: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub upstream: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub head_sha: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub base_sha: ::prost::alloc::string::String,
+    #[prost(int32, tag="6")]
+    pub ahead: i32,
+    #[prost(int32, tag="7")]
+    pub behind: i32,
+    #[prost(enumeration="GitDeliveryState", tag="8")]
+    pub delivery_state: i32,
+    #[prost(bool, tag="9")]
+    pub has_uncommitted_changes: bool,
+    #[prost(string, tag="10")]
+    pub last_push_error: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="11")]
+    pub staged: ::prost::alloc::vec::Vec<GitFileItem>,
+    #[prost(message, repeated, tag="12")]
+    pub unstaged: ::prost::alloc::vec::Vec<GitFileItem>,
+    #[prost(message, repeated, tag="13")]
+    pub recent_commits: ::prost::alloc::vec::Vec<GitCommitItem>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpdateStatus {
@@ -799,6 +979,76 @@ impl PauseReason {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
+pub enum CheckpointKind {
+    Unspecified = 0,
+    Tool = 1,
+    Manual = 2,
+    AutoBackup = 3,
+}
+impl CheckpointKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "CHECKPOINT_KIND_UNSPECIFIED",
+            Self::Tool => "CHECKPOINT_KIND_TOOL",
+            Self::Manual => "CHECKPOINT_KIND_MANUAL",
+            Self::AutoBackup => "CHECKPOINT_KIND_AUTO_BACKUP",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "CHECKPOINT_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "CHECKPOINT_KIND_TOOL" => Some(Self::Tool),
+            "CHECKPOINT_KIND_MANUAL" => Some(Self::Manual),
+            "CHECKPOINT_KIND_AUTO_BACKUP" => Some(Self::AutoBackup),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum GitDeliveryState {
+    Unspecified = 0,
+    NotARepo = 1,
+    Clean = 2,
+    Uncommitted = 3,
+    CommittedUnpushed = 4,
+    Pushed = 5,
+}
+impl GitDeliveryState {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "GIT_DELIVERY_STATE_UNSPECIFIED",
+            Self::NotARepo => "GIT_DELIVERY_STATE_NOT_A_REPO",
+            Self::Clean => "GIT_DELIVERY_STATE_CLEAN",
+            Self::Uncommitted => "GIT_DELIVERY_STATE_UNCOMMITTED",
+            Self::CommittedUnpushed => "GIT_DELIVERY_STATE_COMMITTED_UNPUSHED",
+            Self::Pushed => "GIT_DELIVERY_STATE_PUSHED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "GIT_DELIVERY_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+            "GIT_DELIVERY_STATE_NOT_A_REPO" => Some(Self::NotARepo),
+            "GIT_DELIVERY_STATE_CLEAN" => Some(Self::Clean),
+            "GIT_DELIVERY_STATE_UNCOMMITTED" => Some(Self::Uncommitted),
+            "GIT_DELIVERY_STATE_COMMITTED_UNPUSHED" => Some(Self::CommittedUnpushed),
+            "GIT_DELIVERY_STATE_PUSHED" => Some(Self::Pushed),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
 pub enum UpdatePhase {
     Unspecified = 0,
     Idle = 1,
@@ -981,6 +1231,11 @@ pub struct TaskCommitBundle {
     /// Stable across retries of this run's final submission. Zero denotes a legacy worker.
     #[prost(uint64, tag="16")]
     pub commit_version: u64,
+    /// Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+    #[prost(message, repeated, tag="17")]
+    pub checkpoints: ::prost::alloc::vec::Vec<CheckpointRecord>,
+    #[prost(message, repeated, tag="18")]
+    pub checkpoint_blobs: ::prost::alloc::vec::Vec<CheckpointBlob>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ToolStartDelta {
@@ -1134,7 +1389,7 @@ pub struct RunEvent {
     pub seq: u64,
     #[prost(int64, tag="4")]
     pub timestamp_unix_ms: i64,
-    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19")]
+    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20")]
     pub payload: ::core::option::Option<run_event::Payload>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -1171,6 +1426,8 @@ pub mod run_event {
         McpDiscovery(super::McpDiscovery),
         #[prost(message, tag="19")]
         SandboxStatus(super::SandboxStatus),
+        #[prost(message, tag="20")]
+        CheckpointCreated(super::CheckpointRecord),
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1348,6 +1605,134 @@ pub struct RetryMcpServerResponse {
     #[prost(bool, tag="1")]
     pub ok: bool,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListCheckpointsRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListCheckpointsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub checkpoints: ::prost::alloc::vec::Vec<CheckpointRecord>,
+    #[prost(message, repeated, tag="2")]
+    pub session_changes: ::prost::alloc::vec::Vec<SessionFileChangeSummary>,
+    #[prost(int64, tag="3")]
+    pub max_tracked_file_bytes: i64,
+    #[prost(int32, tag="4")]
+    pub max_workspace_scan_files: i32,
+    #[prost(string, repeated, tag="5")]
+    pub excluded_directories: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateManualCheckpointRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub target: ::core::option::Option<ComputeTarget>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CreateManualCheckpointResponse {
+    #[prost(message, optional, tag="1")]
+    pub checkpoint: ::core::option::Option<CheckpointRecord>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetCheckpointDiffRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub checkpoint_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub compare_to_checkpoint_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub relative_path: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetCheckpointDiffResponse {
+    #[prost(message, repeated, tag="1")]
+    pub diffs: ::prost::alloc::vec::Vec<FileUnifiedDiff>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreCheckpointRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub checkpoint_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub rewind_messages: bool,
+    #[prost(message, optional, tag="4")]
+    pub target: ::core::option::Option<ComputeTarget>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreCheckpointResponse {
+    #[prost(string, repeated, tag="1")]
+    pub restored_files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="2")]
+    pub deleted_files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub backup_checkpoint_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="4")]
+    pub messages_rewound: bool,
+    #[prost(int32, tag="5")]
+    pub message_count: i32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevertSessionFilesRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub relative_paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag="3")]
+    pub revert_all: bool,
+    #[prost(message, optional, tag="4")]
+    pub target: ::core::option::Option<ComputeTarget>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevertSessionFilesResponse {
+    #[prost(string, repeated, tag="1")]
+    pub restored_files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="2")]
+    pub deleted_files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub backup_checkpoint_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RunGitActionRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(enumeration="GitActionKind", tag="2")]
+    pub action: i32,
+    #[prost(string, repeated, tag="3")]
+    pub paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(bool, tag="4")]
+    pub all: bool,
+    #[prost(string, tag="5")]
+    pub commit_message: ::prost::alloc::string::String,
+    #[prost(bool, tag="6")]
+    pub stage_all_if_empty: bool,
+    #[prost(bool, tag="7")]
+    pub staged: bool,
+    #[prost(string, tag="8")]
+    pub commit_hash: ::prost::alloc::string::String,
+    #[prost(string, tag="9")]
+    pub target_branch: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="10")]
+    pub target: ::core::option::Option<ComputeTarget>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RunGitActionResponse {
+    #[prost(message, optional, tag="1")]
+    pub status: ::core::option::Option<GitWorkspaceStatus>,
+    #[prost(string, tag="2")]
+    pub message: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub backup_checkpoint_id: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="4")]
+    pub diffs: ::prost::alloc::vec::Vec<FileUnifiedDiff>,
+    #[prost(string, tag="5")]
+    pub commit_hash: ::prost::alloc::string::String,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum RunStatus {
@@ -1522,6 +1907,59 @@ impl McpConnectionState {
         }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum GitActionKind {
+    Unspecified = 0,
+    Status = 1,
+    Init = 2,
+    Stage = 3,
+    Unstage = 4,
+    Discard = 5,
+    Commit = 6,
+    Diff = 7,
+    CommitDiff = 8,
+    Pull = 9,
+    Push = 10,
+}
+impl GitActionKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "GIT_ACTION_KIND_UNSPECIFIED",
+            Self::Status => "GIT_ACTION_KIND_STATUS",
+            Self::Init => "GIT_ACTION_KIND_INIT",
+            Self::Stage => "GIT_ACTION_KIND_STAGE",
+            Self::Unstage => "GIT_ACTION_KIND_UNSTAGE",
+            Self::Discard => "GIT_ACTION_KIND_DISCARD",
+            Self::Commit => "GIT_ACTION_KIND_COMMIT",
+            Self::Diff => "GIT_ACTION_KIND_DIFF",
+            Self::CommitDiff => "GIT_ACTION_KIND_COMMIT_DIFF",
+            Self::Pull => "GIT_ACTION_KIND_PULL",
+            Self::Push => "GIT_ACTION_KIND_PUSH",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "GIT_ACTION_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "GIT_ACTION_KIND_STATUS" => Some(Self::Status),
+            "GIT_ACTION_KIND_INIT" => Some(Self::Init),
+            "GIT_ACTION_KIND_STAGE" => Some(Self::Stage),
+            "GIT_ACTION_KIND_UNSTAGE" => Some(Self::Unstage),
+            "GIT_ACTION_KIND_DISCARD" => Some(Self::Discard),
+            "GIT_ACTION_KIND_COMMIT" => Some(Self::Commit),
+            "GIT_ACTION_KIND_DIFF" => Some(Self::Diff),
+            "GIT_ACTION_KIND_COMMIT_DIFF" => Some(Self::CommitDiff),
+            "GIT_ACTION_KIND_PULL" => Some(Self::Pull),
+            "GIT_ACTION_KIND_PUSH" => Some(Self::Push),
+            _ => None,
+        }
+    }
+}
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetSystemInfoRequest {
 }
@@ -1664,6 +2102,10 @@ pub struct SessionDetail {
     pub session_grants: ::prost::alloc::vec::Vec<SessionGrant>,
     #[prost(message, optional, tag="10")]
     pub sandbox_status: ::core::option::Option<SandboxStatus>,
+    #[prost(int32, tag="11")]
+    pub checkpoint_count: i32,
+    #[prost(string, tag="12")]
+    pub last_push_error: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateSessionRequest {
@@ -2473,9 +2915,74 @@ pub struct RetryMcpServerCommand {
     #[prost(string, tag="2")]
     pub server_id: ::prost::alloc::string::String,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RestoreFileTarget {
+    #[prost(string, tag="1")]
+    pub relative_path: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub delete_file: bool,
+    #[prost(bytes="vec", tag="3")]
+    pub content: ::prost::alloc::vec::Vec<u8>,
+    #[prost(bool, tag="4")]
+    pub is_executable: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WorkspaceActionRequest {
+    #[prost(string, tag="1")]
+    pub action_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(enumeration="WorkspaceActionKind", tag="3")]
+    pub kind: i32,
+    #[prost(message, optional, tag="4")]
+    pub workspace: ::core::option::Option<WorkspaceSource>,
+    #[prost(string, tag="5")]
+    pub github_access_token: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub github_bot_name: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub github_bot_email: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="8")]
+    pub restore_targets: ::prost::alloc::vec::Vec<RestoreFileTarget>,
+    #[prost(bool, tag="9")]
+    pub capture_backup: bool,
+    #[prost(message, optional, tag="10")]
+    pub git_action: ::core::option::Option<RunGitActionRequest>,
+    #[prost(string, tag="11")]
+    pub checkpoint_title: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct WorkspaceActionResponse {
+    #[prost(string, tag="1")]
+    pub action_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub ok: bool,
+    #[prost(string, tag="3")]
+    pub error_message: ::prost::alloc::string::String,
+    #[prost(bool, tag="4")]
+    pub has_git_update: bool,
+    #[prost(message, optional, tag="5")]
+    pub git_outcome: ::core::option::Option<GitOutcome>,
+    #[prost(message, optional, tag="6")]
+    pub checkpoint: ::core::option::Option<CheckpointRecord>,
+    #[prost(message, repeated, tag="7")]
+    pub blobs: ::prost::alloc::vec::Vec<CheckpointBlob>,
+    #[prost(string, repeated, tag="8")]
+    pub restored_files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag="9")]
+    pub deleted_files: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag="10")]
+    pub git_status: ::core::option::Option<GitWorkspaceStatus>,
+    #[prost(string, tag="11")]
+    pub git_message: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="12")]
+    pub diffs: ::prost::alloc::vec::Vec<FileUnifiedDiff>,
+    #[prost(string, tag="13")]
+    pub commit_hash: ::prost::alloc::string::String,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct WorkerToControlFrame {
-    #[prost(oneof="worker_to_control_frame::Frame", tags="1, 2, 3, 4, 5, 6")]
+    #[prost(oneof="worker_to_control_frame::Frame", tags="1, 2, 3, 4, 5, 6, 7")]
     pub frame: ::core::option::Option<worker_to_control_frame::Frame>,
 }
 /// Nested message and enum types in `WorkerToControlFrame`.
@@ -2494,13 +3001,15 @@ pub mod worker_to_control_frame {
         AckControlSeq(u64),
         #[prost(message, tag="6")]
         UpdateReport(super::WorkerUpdateReport),
+        #[prost(message, tag="7")]
+        WorkspaceActionResult(super::WorkspaceActionResponse),
     }
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ControlToWorkerFrame {
     #[prost(uint64, tag="1")]
     pub control_seq: u64,
-    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8, 9, 10")]
+    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11")]
     pub frame: ::core::option::Option<control_to_worker_frame::Frame>,
 }
 /// Nested message and enum types in `ControlToWorkerFrame`.
@@ -2525,6 +3034,40 @@ pub mod control_to_worker_frame {
         RevokeGrant(super::RevokeSessionGrantCommand),
         #[prost(message, tag="10")]
         RetryMcp(super::RetryMcpServerCommand),
+        #[prost(message, tag="11")]
+        WorkspaceAction(super::WorkspaceActionRequest),
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum WorkspaceActionKind {
+    Unspecified = 0,
+    CaptureCheckpoint = 1,
+    RestoreFiles = 2,
+    Git = 3,
+}
+impl WorkspaceActionKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "WORKSPACE_ACTION_KIND_UNSPECIFIED",
+            Self::CaptureCheckpoint => "WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT",
+            Self::RestoreFiles => "WORKSPACE_ACTION_KIND_RESTORE_FILES",
+            Self::Git => "WORKSPACE_ACTION_KIND_GIT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "WORKSPACE_ACTION_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT" => Some(Self::CaptureCheckpoint),
+            "WORKSPACE_ACTION_KIND_RESTORE_FILES" => Some(Self::RestoreFiles),
+            "WORKSPACE_ACTION_KIND_GIT" => Some(Self::Git),
+            _ => None,
+        }
     }
 }
 include!("harness.v1.serde.rs");

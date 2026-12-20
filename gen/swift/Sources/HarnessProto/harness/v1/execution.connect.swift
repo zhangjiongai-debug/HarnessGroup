@@ -38,6 +38,24 @@ public protocol HV1ExecutionServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `retryMcpServer`(request: HV1RetryMcpServerRequest, headers: Connect.Headers) async -> ResponseMessage<HV1RetryMcpServerResponse>
+
+    @available(iOS 13, *)
+    func `listCheckpoints`(request: HV1ListCheckpointsRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListCheckpointsResponse>
+
+    @available(iOS 13, *)
+    func `createManualCheckpoint`(request: HV1CreateManualCheckpointRequest, headers: Connect.Headers) async -> ResponseMessage<HV1CreateManualCheckpointResponse>
+
+    @available(iOS 13, *)
+    func `getCheckpointDiff`(request: HV1GetCheckpointDiffRequest, headers: Connect.Headers) async -> ResponseMessage<HV1GetCheckpointDiffResponse>
+
+    @available(iOS 13, *)
+    func `restoreCheckpoint`(request: HV1RestoreCheckpointRequest, headers: Connect.Headers) async -> ResponseMessage<HV1RestoreCheckpointResponse>
+
+    @available(iOS 13, *)
+    func `revertSessionFiles`(request: HV1RevertSessionFilesRequest, headers: Connect.Headers) async -> ResponseMessage<HV1RevertSessionFilesResponse>
+
+    @available(iOS 13, *)
+    func `runGitAction`(request: HV1RunGitActionRequest, headers: Connect.Headers) async -> ResponseMessage<HV1RunGitActionResponse>
 }
 
 /// Concrete implementation of `HV1ExecutionServiceClientInterface`.
@@ -93,6 +111,36 @@ public final class HV1ExecutionServiceClient: HV1ExecutionServiceClientInterface
         return await self.client.unary(path: "/harness.v1.ExecutionService/RetryMcpServer", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `listCheckpoints`(request: HV1ListCheckpointsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ListCheckpointsResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/ListCheckpoints", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `createManualCheckpoint`(request: HV1CreateManualCheckpointRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1CreateManualCheckpointResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/CreateManualCheckpoint", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getCheckpointDiff`(request: HV1GetCheckpointDiffRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1GetCheckpointDiffResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/GetCheckpointDiff", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `restoreCheckpoint`(request: HV1RestoreCheckpointRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1RestoreCheckpointResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/RestoreCheckpoint", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `revertSessionFiles`(request: HV1RevertSessionFilesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1RevertSessionFilesResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/RevertSessionFiles", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `runGitAction`(request: HV1RunGitActionRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1RunGitActionResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/RunGitAction", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let submitTurn = Connect.MethodSpec(name: "SubmitTurn", service: "harness.v1.ExecutionService", type: .unary)
@@ -104,6 +152,12 @@ public final class HV1ExecutionServiceClient: HV1ExecutionServiceClientInterface
             public static let listPendingInterrupts = Connect.MethodSpec(name: "ListPendingInterrupts", service: "harness.v1.ExecutionService", type: .unary)
             public static let revokeSessionGrant = Connect.MethodSpec(name: "RevokeSessionGrant", service: "harness.v1.ExecutionService", type: .unary)
             public static let retryMcpServer = Connect.MethodSpec(name: "RetryMcpServer", service: "harness.v1.ExecutionService", type: .unary)
+            public static let listCheckpoints = Connect.MethodSpec(name: "ListCheckpoints", service: "harness.v1.ExecutionService", type: .unary)
+            public static let createManualCheckpoint = Connect.MethodSpec(name: "CreateManualCheckpoint", service: "harness.v1.ExecutionService", type: .unary)
+            public static let getCheckpointDiff = Connect.MethodSpec(name: "GetCheckpointDiff", service: "harness.v1.ExecutionService", type: .unary)
+            public static let restoreCheckpoint = Connect.MethodSpec(name: "RestoreCheckpoint", service: "harness.v1.ExecutionService", type: .unary)
+            public static let revertSessionFiles = Connect.MethodSpec(name: "RevertSessionFiles", service: "harness.v1.ExecutionService", type: .unary)
+            public static let runGitAction = Connect.MethodSpec(name: "RunGitAction", service: "harness.v1.ExecutionService", type: .unary)
         }
     }
 }

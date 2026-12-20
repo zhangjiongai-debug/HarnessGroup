@@ -72,6 +72,7 @@ private static final long serialVersionUID = 0L;
     RUN_PAUSED(17),
     MCP_DISCOVERY(18),
     SANDBOX_STATUS(19),
+    CHECKPOINT_CREATED(20),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -104,6 +105,7 @@ private static final long serialVersionUID = 0L;
         case 17: return RUN_PAUSED;
         case 18: return MCP_DISCOVERY;
         case 19: return SANDBOX_STATUS;
+        case 20: return CHECKPOINT_CREATED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -813,6 +815,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int CHECKPOINT_CREATED_FIELD_NUMBER = 20;
+  /**
+   * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+   * @return Whether the checkpointCreated field is set.
+   */
+  @java.lang.Override
+  public boolean hasCheckpointCreated() {
+    return payloadCase_ == 20;
+  }
+  /**
+   * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+   * @return The checkpointCreated.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.CheckpointRecord getCheckpointCreated() {
+    if (payloadCase_ == 20) {
+       return (com.harnessgroup.v1.CheckpointRecord) payload_;
+    }
+    return com.harnessgroup.v1.CheckpointRecord.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.CheckpointRecordOrBuilder getCheckpointCreatedOrBuilder() {
+    if (payloadCase_ == 20) {
+       return (com.harnessgroup.v1.CheckpointRecord) payload_;
+    }
+    return com.harnessgroup.v1.CheckpointRecord.getDefaultInstance();
+  }
+  private void writeCheckpointCreatedField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.CheckpointRecord tmp = (com.harnessgroup.v1.CheckpointRecord) payload_;
+    output.writeUInt32NoTag(162);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -883,6 +924,9 @@ private static final long serialVersionUID = 0L;
     }
     if (payloadCase_ == 19) {
       writeSandboxStatusField(output);
+    }
+    if (payloadCase_ == 20) {
+      writeCheckpointCreatedField(output);
     }
     getUnknownFields().writeTo(output);
   }
@@ -960,6 +1004,10 @@ private static final long serialVersionUID = 0L;
     if (payloadCase_ == 19) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(19, (com.harnessgroup.v1.SandboxStatus) payload_);
+    }
+    if (payloadCase_ == 20) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(20, (com.harnessgroup.v1.CheckpointRecord) payload_);
     }
     return size;
   }
@@ -1055,6 +1103,10 @@ private static final long serialVersionUID = 0L;
         if (!getSandboxStatus()
             .equals(other.getSandboxStatus())) return false;
         break;
+      case 20:
+        if (!getCheckpointCreated()
+            .equals(other.getCheckpointCreated())) return false;
+        break;
       case 0:
       default:
     }
@@ -1139,6 +1191,10 @@ private static final long serialVersionUID = 0L;
       case 19:
         hash = (37 * hash) + SANDBOX_STATUS_FIELD_NUMBER;
         hash = (53 * hash) + getSandboxStatus().hashCode();
+        break;
+      case 20:
+        hash = (37 * hash) + CHECKPOINT_CREATED_FIELD_NUMBER;
+        hash = (53 * hash) + getCheckpointCreated().hashCode();
         break;
       case 0:
       default:
@@ -1320,9 +1376,12 @@ private static final long serialVersionUID = 0L;
       if (sandboxStatusBuilder_ != null) {
         sandboxStatusBuilder_.clear();
       }
+      if (checkpointCreatedBuilder_ != null) {
+        checkpointCreatedBuilder_.clear();
+      }
       payloadCase_ = 0;
       payload_ = null;
-      bitField0_ = (bitField0_ & ~0x0007fff0);
+      bitField0_ = (bitField0_ & ~0x000ffff0);
       return this;
     }
 
@@ -1471,6 +1530,13 @@ private static final long serialVersionUID = 0L;
         result.payloadCase_ = 19;
         ;
       }
+      if (((from_bitField0_ & 0x00080000) != 0)) {
+        result.payload_ = checkpointCreatedBuilder_ == null
+            ? payload_
+            : checkpointCreatedBuilder_.build();
+        result.payloadCase_ = 20;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00002000);
       if ((from_bitField0_ & 0x00002000) != 0) {
         result.payloadCase_ = payloadCase_;
@@ -1576,6 +1642,10 @@ private static final long serialVersionUID = 0L;
         }
         case SANDBOX_STATUS: {
           mergeSandboxStatus(other.getSandboxStatus());
+          break;
+        }
+        case CHECKPOINT_CREATED: {
+          mergeCheckpointCreated(other.getCheckpointCreated());
           break;
         }
         case PAYLOAD_NOT_SET: {
@@ -1686,6 +1756,10 @@ private static final long serialVersionUID = 0L;
               parseSandboxStatus(input, extensionRegistry);
               break;
             } // case 154
+            case 162: {
+              parseCheckpointCreated(input, extensionRegistry);
+              break;
+            } // case 162
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1710,7 +1784,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearPayload() {
-      bitField0_ = (bitField0_ & ~0x0007fff0);
+      bitField0_ = (bitField0_ & ~0x000ffff0);
       payloadCase_ = 0;
       payload_ = null;
       onChanged();
@@ -1719,7 +1793,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearPayloadHasBits() {
-      bitField0_ = (bitField0_ & ~0x0007fff0);
+      bitField0_ = (bitField0_ & ~0x000ffff0);
     }
 
     private int bitField0_;
@@ -4526,6 +4600,183 @@ private static final long serialVersionUID = 0L;
         payloadCase_ = 19;
         bitField0_ |= 0x00040000; // fallthrough
       case 19:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.CheckpointRecord, com.harnessgroup.v1.CheckpointRecord.Builder, com.harnessgroup.v1.CheckpointRecordOrBuilder> checkpointCreatedBuilder_;
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     * @return Whether the checkpointCreated field is set.
+     */
+    @java.lang.Override
+    public boolean hasCheckpointCreated() {
+      return payloadCase_ == 20;
+    }
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     * @return The checkpointCreated.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.CheckpointRecord getCheckpointCreated() {
+      if (checkpointCreatedBuilder_ == null) {
+        if (payloadCase_ == 20) {
+          return (com.harnessgroup.v1.CheckpointRecord) payload_;
+        }
+        return com.harnessgroup.v1.CheckpointRecord.getDefaultInstance();
+      } else {
+        if (payloadCase_ == 20) {
+          return checkpointCreatedBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.CheckpointRecord.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     */
+    public Builder setCheckpointCreated(com.harnessgroup.v1.CheckpointRecord value) {
+      if (checkpointCreatedBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        payload_ = value;
+        onChanged();
+      } else {
+        checkpointCreatedBuilder_.setMessage(value);
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 20;
+        bitField0_ |= 0x00080000; // fallthrough
+      case 20:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     */
+    public Builder setCheckpointCreated(
+        com.harnessgroup.v1.CheckpointRecord.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setCheckpointCreated(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     */
+    public Builder mergeCheckpointCreated(com.harnessgroup.v1.CheckpointRecord value) {
+      if (checkpointCreatedBuilder_ == null) {
+        if (payloadCase_ == 20 &&
+            payload_ != com.harnessgroup.v1.CheckpointRecord.getDefaultInstance()) {
+          payload_ = com.harnessgroup.v1.CheckpointRecord.newBuilder((com.harnessgroup.v1.CheckpointRecord) payload_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          payload_ = value;
+        }
+        onChanged();
+      } else {
+        if (payloadCase_ == 20) {
+          checkpointCreatedBuilder_.mergeFrom(value);
+        } else {
+          checkpointCreatedBuilder_.setMessage(value);
+        }
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 20;
+        bitField0_ |= 0x00080000; // fallthrough
+      case 20:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     */
+    public Builder clearCheckpointCreated() {
+      if (checkpointCreatedBuilder_ == null) {
+        if (payloadCase_ == 20) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00080000);
+          payload_ = null;
+          onChanged();
+        }
+      } else {
+        if (payloadCase_ == 20) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00080000);
+          payload_ = null;
+        }
+        checkpointCreatedBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointRecord.Builder getCheckpointCreatedBuilder() {
+      return internalGetCheckpointCreatedFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.CheckpointRecordOrBuilder getCheckpointCreatedOrBuilder() {
+      if ((payloadCase_ == 20) && (checkpointCreatedBuilder_ != null)) {
+        return checkpointCreatedBuilder_.getMessageOrBuilder();
+      } else {
+        if (payloadCase_ == 20) {
+          return (com.harnessgroup.v1.CheckpointRecord) payload_;
+        }
+        return com.harnessgroup.v1.CheckpointRecord.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.CheckpointRecord, com.harnessgroup.v1.CheckpointRecord.Builder, com.harnessgroup.v1.CheckpointRecordOrBuilder> 
+        internalGetCheckpointCreatedFieldBuilder() {
+      if (checkpointCreatedBuilder_ == null) {
+        if (!(payloadCase_ == 20)) {
+          payload_ = com.harnessgroup.v1.CheckpointRecord.getDefaultInstance();
+        }
+        checkpointCreatedBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.CheckpointRecord, com.harnessgroup.v1.CheckpointRecord.Builder, com.harnessgroup.v1.CheckpointRecordOrBuilder>(
+                (com.harnessgroup.v1.CheckpointRecord) payload_,
+                getParentForChildren(),
+                isClean());
+        payload_ = null;
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 20;
+        bitField0_ |= 0x00080000; // fallthrough
+      case 20:
+        break;
+      }
+      onChanged();
+      return checkpointCreatedBuilder_;
+    }
+    private void parseCheckpointCreated(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetCheckpointCreatedFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 20;
+        bitField0_ |= 0x00080000; // fallthrough
+      case 20:
         break;
       }
     }

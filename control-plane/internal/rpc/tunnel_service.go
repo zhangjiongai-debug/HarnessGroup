@@ -179,6 +179,10 @@ func (s *WorkerTunnelService) OpenTunnel(
 				if f.UpdateReport != nil && f.UpdateReport.Status != nil {
 					s.hub.UpdateWorkerUpdateStatus(conn.WorkerID, f.UpdateReport.Status)
 				}
+			case *v1.WorkerToControlFrame_WorkspaceActionResult:
+				if f.WorkspaceActionResult != nil {
+					s.hub.CompleteWorkspaceAction(f.WorkspaceActionResult)
+				}
 			case *v1.WorkerToControlFrame_RunEvent:
 				ev := f.RunEvent
 				if ev == nil {

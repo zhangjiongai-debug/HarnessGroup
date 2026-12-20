@@ -273,5 +273,20 @@ public interface RunEventOrBuilder extends
    */
   com.harnessgroup.v1.SandboxStatusOrBuilder getSandboxStatusOrBuilder();
 
+  /**
+   * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+   * @return Whether the checkpointCreated field is set.
+   */
+  boolean hasCheckpointCreated();
+  /**
+   * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+   * @return The checkpointCreated.
+   */
+  com.harnessgroup.v1.CheckpointRecord getCheckpointCreated();
+  /**
+   * <code>.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];</code>
+   */
+  com.harnessgroup.v1.CheckpointRecordOrBuilder getCheckpointCreatedOrBuilder();
+
   com.harnessgroup.v1.RunEvent.PayloadCase getPayloadCase();
 }

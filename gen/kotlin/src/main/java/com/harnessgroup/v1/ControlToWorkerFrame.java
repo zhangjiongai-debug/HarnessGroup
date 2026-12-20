@@ -64,6 +64,7 @@ private static final long serialVersionUID = 0L;
     RUN_ACK(8),
     REVOKE_GRANT(9),
     RETRY_MCP(10),
+    WORKSPACE_ACTION(11),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -90,6 +91,7 @@ private static final long serialVersionUID = 0L;
         case 8: return RUN_ACK;
         case 9: return REVOKE_GRANT;
         case 10: return RETRY_MCP;
+        case 11: return WORKSPACE_ACTION;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -458,6 +460,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int WORKSPACE_ACTION_FIELD_NUMBER = 11;
+  /**
+   * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+   * @return Whether the workspaceAction field is set.
+   */
+  @java.lang.Override
+  public boolean hasWorkspaceAction() {
+    return frameCase_ == 11;
+  }
+  /**
+   * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+   * @return The workspaceAction.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.WorkspaceActionRequest getWorkspaceAction() {
+    if (frameCase_ == 11) {
+       return (com.harnessgroup.v1.WorkspaceActionRequest) frame_;
+    }
+    return com.harnessgroup.v1.WorkspaceActionRequest.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.WorkspaceActionRequestOrBuilder getWorkspaceActionOrBuilder() {
+    if (frameCase_ == 11) {
+       return (com.harnessgroup.v1.WorkspaceActionRequest) frame_;
+    }
+    return com.harnessgroup.v1.WorkspaceActionRequest.getDefaultInstance();
+  }
+  private void writeWorkspaceActionField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.WorkspaceActionRequest tmp = (com.harnessgroup.v1.WorkspaceActionRequest) frame_;
+    output.writeUInt32NoTag(90);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -503,6 +544,9 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 10) {
       writeRetryMcpField(output);
     }
+    if (frameCase_ == 11) {
+      writeWorkspaceActionField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -546,6 +590,10 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 10) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(10, (com.harnessgroup.v1.RetryMcpServerCommand) frame_);
+    }
+    if (frameCase_ == 11) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(11, (com.harnessgroup.v1.WorkspaceActionRequest) frame_);
     }
     return size;
   }
@@ -611,6 +659,10 @@ private static final long serialVersionUID = 0L;
         if (!getRetryMcp()
             .equals(other.getRetryMcp())) return false;
         break;
+      case 11:
+        if (!getWorkspaceAction()
+            .equals(other.getWorkspaceAction())) return false;
+        break;
       case 0:
       default:
     }
@@ -665,6 +717,10 @@ private static final long serialVersionUID = 0L;
       case 10:
         hash = (37 * hash) + RETRY_MCP_FIELD_NUMBER;
         hash = (53 * hash) + getRetryMcp().hashCode();
+        break;
+      case 11:
+        hash = (37 * hash) + WORKSPACE_ACTION_FIELD_NUMBER;
+        hash = (53 * hash) + getWorkspaceAction().hashCode();
         break;
       case 0:
       default:
@@ -822,9 +878,12 @@ private static final long serialVersionUID = 0L;
       if (retryMcpBuilder_ != null) {
         retryMcpBuilder_.clear();
       }
+      if (workspaceActionBuilder_ != null) {
+        workspaceActionBuilder_.clear();
+      }
       frameCase_ = 0;
       frame_ = null;
-      bitField0_ = (bitField0_ & ~0x000003fe);
+      bitField0_ = (bitField0_ & ~0x000007fe);
       return this;
     }
 
@@ -912,6 +971,13 @@ private static final long serialVersionUID = 0L;
         result.frameCase_ = 10;
         ;
       }
+      if (((from_bitField0_ & 0x00000400) != 0)) {
+        result.frame_ = workspaceActionBuilder_ == null
+            ? frame_
+            : workspaceActionBuilder_.build();
+        result.frameCase_ = 11;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00000030);
       if ((from_bitField0_ & 0x00000030) != 0) {
         result.frameCase_ = frameCase_;
@@ -980,6 +1046,10 @@ private static final long serialVersionUID = 0L;
         }
         case RETRY_MCP: {
           mergeRetryMcp(other.getRetryMcp());
+          break;
+        }
+        case WORKSPACE_ACTION: {
+          mergeWorkspaceAction(other.getWorkspaceAction());
           break;
         }
         case FRAME_NOT_SET: {
@@ -1051,6 +1121,10 @@ private static final long serialVersionUID = 0L;
               parseRetryMcp(input, extensionRegistry);
               break;
             } // case 82
+            case 90: {
+              parseWorkspaceAction(input, extensionRegistry);
+              break;
+            } // case 90
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1075,7 +1149,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearFrame() {
-      bitField0_ = (bitField0_ & ~0x000003fe);
+      bitField0_ = (bitField0_ & ~0x000007fe);
       frameCase_ = 0;
       frame_ = null;
       onChanged();
@@ -1084,7 +1158,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearFrameHasBits() {
-      bitField0_ = (bitField0_ & ~0x000003fe);
+      bitField0_ = (bitField0_ & ~0x000007fe);
     }
 
     private int bitField0_;
@@ -2541,6 +2615,183 @@ private static final long serialVersionUID = 0L;
         frameCase_ = 10;
         bitField0_ |= 0x00000200; // fallthrough
       case 10:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.WorkspaceActionRequest, com.harnessgroup.v1.WorkspaceActionRequest.Builder, com.harnessgroup.v1.WorkspaceActionRequestOrBuilder> workspaceActionBuilder_;
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     * @return Whether the workspaceAction field is set.
+     */
+    @java.lang.Override
+    public boolean hasWorkspaceAction() {
+      return frameCase_ == 11;
+    }
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     * @return The workspaceAction.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.WorkspaceActionRequest getWorkspaceAction() {
+      if (workspaceActionBuilder_ == null) {
+        if (frameCase_ == 11) {
+          return (com.harnessgroup.v1.WorkspaceActionRequest) frame_;
+        }
+        return com.harnessgroup.v1.WorkspaceActionRequest.getDefaultInstance();
+      } else {
+        if (frameCase_ == 11) {
+          return workspaceActionBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.WorkspaceActionRequest.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     */
+    public Builder setWorkspaceAction(com.harnessgroup.v1.WorkspaceActionRequest value) {
+      if (workspaceActionBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        workspaceActionBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 11;
+        bitField0_ |= 0x00000400; // fallthrough
+      case 11:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     */
+    public Builder setWorkspaceAction(
+        com.harnessgroup.v1.WorkspaceActionRequest.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setWorkspaceAction(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     */
+    public Builder mergeWorkspaceAction(com.harnessgroup.v1.WorkspaceActionRequest value) {
+      if (workspaceActionBuilder_ == null) {
+        if (frameCase_ == 11 &&
+            frame_ != com.harnessgroup.v1.WorkspaceActionRequest.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.WorkspaceActionRequest.newBuilder((com.harnessgroup.v1.WorkspaceActionRequest) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 11) {
+          workspaceActionBuilder_.mergeFrom(value);
+        } else {
+          workspaceActionBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 11;
+        bitField0_ |= 0x00000400; // fallthrough
+      case 11:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     */
+    public Builder clearWorkspaceAction() {
+      if (workspaceActionBuilder_ == null) {
+        if (frameCase_ == 11) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000400);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 11) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000400);
+          frame_ = null;
+        }
+        workspaceActionBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     */
+    public com.harnessgroup.v1.WorkspaceActionRequest.Builder getWorkspaceActionBuilder() {
+      return internalGetWorkspaceActionFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.WorkspaceActionRequestOrBuilder getWorkspaceActionOrBuilder() {
+      if ((frameCase_ == 11) && (workspaceActionBuilder_ != null)) {
+        return workspaceActionBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 11) {
+          return (com.harnessgroup.v1.WorkspaceActionRequest) frame_;
+        }
+        return com.harnessgroup.v1.WorkspaceActionRequest.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.WorkspaceActionRequest, com.harnessgroup.v1.WorkspaceActionRequest.Builder, com.harnessgroup.v1.WorkspaceActionRequestOrBuilder> 
+        internalGetWorkspaceActionFieldBuilder() {
+      if (workspaceActionBuilder_ == null) {
+        if (!(frameCase_ == 11)) {
+          frame_ = com.harnessgroup.v1.WorkspaceActionRequest.getDefaultInstance();
+        }
+        workspaceActionBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.WorkspaceActionRequest, com.harnessgroup.v1.WorkspaceActionRequest.Builder, com.harnessgroup.v1.WorkspaceActionRequestOrBuilder>(
+                (com.harnessgroup.v1.WorkspaceActionRequest) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 11;
+        bitField0_ |= 0x00000400; // fallthrough
+      case 11:
+        break;
+      }
+      onChanged();
+      return workspaceActionBuilder_;
+    }
+    private void parseWorkspaceAction(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetWorkspaceActionFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 11;
+        bitField0_ |= 0x00000400; // fallthrough
+      case 11:
         break;
       }
     }

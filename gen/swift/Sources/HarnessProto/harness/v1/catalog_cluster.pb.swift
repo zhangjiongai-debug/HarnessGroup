@@ -346,6 +346,16 @@ public nonisolated struct HV1SessionDetail: @unchecked Sendable {
   /// Clears the value of `sandboxStatus`. Subsequent reads from it will return its default value.
   public mutating func clearSandboxStatus() {_uniqueStorage()._sandboxStatus = nil}
 
+  public var checkpointCount: Int32 {
+    get {_storage._checkpointCount}
+    set {_uniqueStorage()._checkpointCount = newValue}
+  }
+
+  public var lastPushError: String {
+    get {_storage._lastPushError}
+    set {_uniqueStorage()._lastPushError = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2620,7 +2630,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionDetail"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0\u{3}mcp_discovery\0\u{3}session_grants\0\u{3}sandbox_status\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0\u{3}mcp_discovery\0\u{3}session_grants\0\u{3}sandbox_status\0\u{3}checkpoint_count\0\u{3}last_push_error\0")
 
   fileprivate class _StorageClass {
     var _summary: HV1SessionSummary? = nil
@@ -2633,6 +2643,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
     var _mcpDiscovery: HV1McpDiscovery? = nil
     var _sessionGrants: [HV1SessionGrant] = []
     var _sandboxStatus: HV1SandboxStatus? = nil
+    var _checkpointCount: Int32 = 0
+    var _lastPushError: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2653,6 +2665,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
       _mcpDiscovery = source._mcpDiscovery
       _sessionGrants = source._sessionGrants
       _sandboxStatus = source._sandboxStatus
+      _checkpointCount = source._checkpointCount
+      _lastPushError = source._lastPushError
     }
   }
 
@@ -2681,6 +2695,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
         case 8: try { try decoder.decodeSingularMessageField(value: &_storage._mcpDiscovery) }()
         case 9: try { try decoder.decodeRepeatedMessageField(value: &_storage._sessionGrants) }()
         case 10: try { try decoder.decodeSingularMessageField(value: &_storage._sandboxStatus) }()
+        case 11: try { try decoder.decodeSingularInt32Field(value: &_storage._checkpointCount) }()
+        case 12: try { try decoder.decodeSingularStringField(value: &_storage._lastPushError) }()
         default: break
         }
       }
@@ -2723,6 +2739,12 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
       try { if let v = _storage._sandboxStatus {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
       } }()
+      if _storage._checkpointCount != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._checkpointCount, fieldNumber: 11)
+      }
+      if !_storage._lastPushError.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._lastPushError, fieldNumber: 12)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2742,6 +2764,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
         if _storage._mcpDiscovery != rhs_storage._mcpDiscovery {return false}
         if _storage._sessionGrants != rhs_storage._sessionGrants {return false}
         if _storage._sandboxStatus != rhs_storage._sandboxStatus {return false}
+        if _storage._checkpointCount != rhs_storage._checkpointCount {return false}
+        if _storage._lastPushError != rhs_storage._lastPushError {return false}
         return true
       }
       if !storagesAreEqual {return false}
