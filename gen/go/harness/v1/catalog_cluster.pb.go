@@ -794,6 +794,8 @@ type SessionDetail struct {
 	SessionGrants     []*SessionGrant        `protobuf:"bytes,9,rep,name=session_grants,json=sessionGrants,proto3" json:"session_grants,omitempty"`
 	SandboxStatus     *SandboxStatus         `protobuf:"bytes,10,opt,name=sandbox_status,json=sandboxStatus,proto3" json:"sandbox_status,omitempty"`
 	CheckpointCount   int32                  `protobuf:"varint,11,opt,name=checkpoint_count,json=checkpointCount,proto3" json:"checkpoint_count,omitempty"`
+	Archive           []*ChatMessage         `protobuf:"bytes,13,rep,name=archive,proto3" json:"archive,omitempty"`
+	GoalReviews       []string               `protobuf:"bytes,14,rep,name=goal_reviews,json=goalReviews,proto3" json:"goal_reviews,omitempty"`
 	LastPushError     string                 `protobuf:"bytes,12,opt,name=last_push_error,json=lastPushError,proto3" json:"last_push_error,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -906,6 +908,20 @@ func (x *SessionDetail) GetCheckpointCount() int32 {
 	return 0
 }
 
+func (x *SessionDetail) GetArchive() []*ChatMessage {
+	if x != nil {
+		return x.Archive
+	}
+	return nil
+}
+
+func (x *SessionDetail) GetGoalReviews() []string {
+	if x != nil {
+		return x.GoalReviews
+	}
+	return nil
+}
+
 func (x *SessionDetail) GetLastPushError() string {
 	if x != nil {
 		return x.LastPushError
@@ -1010,10 +1026,12 @@ func (x *CreateSessionResponse) GetSession() *SessionDetail {
 }
 
 type GetSessionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// When set, return only this one-based archived message.
+	ArchivePosition *uint32 `protobuf:"varint,2,opt,name=archive_position,json=archivePosition,proto3,oneof" json:"archive_position,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetSessionRequest) Reset() {
@@ -1051,6 +1069,13 @@ func (x *GetSessionRequest) GetSessionId() string {
 		return x.SessionId
 	}
 	return ""
+}
+
+func (x *GetSessionRequest) GetArchivePosition() uint32 {
+	if x != nil && x.ArchivePosition != nil {
+		return *x.ArchivePosition
+	}
+	return 0
 }
 
 type GetSessionResponse struct {
@@ -1817,6 +1842,94 @@ func (x *ProviderPreview) GetApiKey() string {
 	return ""
 }
 
+type TestModelRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProfileId     string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestModelRequest) Reset() {
+	*x = TestModelRequest{}
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestModelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestModelRequest) ProtoMessage() {}
+
+func (x *TestModelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestModelRequest.ProtoReflect.Descriptor instead.
+func (*TestModelRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *TestModelRequest) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+type TestModelResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestModelResponse) Reset() {
+	*x = TestModelResponse{}
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestModelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestModelResponse) ProtoMessage() {}
+
+func (x *TestModelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestModelResponse.ProtoReflect.Descriptor instead.
+func (*TestModelResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *TestModelResponse) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
 type ListProviderModelsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Source:
@@ -1830,7 +1943,7 @@ type ListProviderModelsRequest struct {
 
 func (x *ListProviderModelsRequest) Reset() {
 	*x = ListProviderModelsRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[27]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1842,7 +1955,7 @@ func (x *ListProviderModelsRequest) String() string {
 func (*ListProviderModelsRequest) ProtoMessage() {}
 
 func (x *ListProviderModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[27]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1855,7 +1968,7 @@ func (x *ListProviderModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderModelsRequest.ProtoReflect.Descriptor instead.
 func (*ListProviderModelsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{27}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListProviderModelsRequest) GetSource() isListProviderModelsRequest_Source {
@@ -1910,7 +2023,7 @@ type ProviderModel struct {
 
 func (x *ProviderModel) Reset() {
 	*x = ProviderModel{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[28]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1922,7 +2035,7 @@ func (x *ProviderModel) String() string {
 func (*ProviderModel) ProtoMessage() {}
 
 func (x *ProviderModel) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[28]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1935,7 +2048,7 @@ func (x *ProviderModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderModel.ProtoReflect.Descriptor instead.
 func (*ProviderModel) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{28}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ProviderModel) GetId() string {
@@ -1961,7 +2074,7 @@ type ListProviderModelsResponse struct {
 
 func (x *ListProviderModelsResponse) Reset() {
 	*x = ListProviderModelsResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[29]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1973,7 +2086,7 @@ func (x *ListProviderModelsResponse) String() string {
 func (*ListProviderModelsResponse) ProtoMessage() {}
 
 func (x *ListProviderModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[29]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1986,7 +2099,7 @@ func (x *ListProviderModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderModelsResponse.ProtoReflect.Descriptor instead.
 func (*ListProviderModelsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{29}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListProviderModelsResponse) GetModels() []*ProviderModel {
@@ -2005,7 +2118,7 @@ type DeleteModelProfileRequest struct {
 
 func (x *DeleteModelProfileRequest) Reset() {
 	*x = DeleteModelProfileRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[30]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2017,7 +2130,7 @@ func (x *DeleteModelProfileRequest) String() string {
 func (*DeleteModelProfileRequest) ProtoMessage() {}
 
 func (x *DeleteModelProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[30]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2030,7 +2143,7 @@ func (x *DeleteModelProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteModelProfileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteModelProfileRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{30}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DeleteModelProfileRequest) GetProfileId() string {
@@ -2049,7 +2162,7 @@ type DeleteModelProfileResponse struct {
 
 func (x *DeleteModelProfileResponse) Reset() {
 	*x = DeleteModelProfileResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[31]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2061,7 +2174,7 @@ func (x *DeleteModelProfileResponse) String() string {
 func (*DeleteModelProfileResponse) ProtoMessage() {}
 
 func (x *DeleteModelProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[31]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2074,7 +2187,7 @@ func (x *DeleteModelProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteModelProfileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteModelProfileResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{31}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DeleteModelProfileResponse) GetOk() bool {
@@ -2095,7 +2208,7 @@ type StartChatGptOAuthRequest struct {
 
 func (x *StartChatGptOAuthRequest) Reset() {
 	*x = StartChatGptOAuthRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[32]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2107,7 +2220,7 @@ func (x *StartChatGptOAuthRequest) String() string {
 func (*StartChatGptOAuthRequest) ProtoMessage() {}
 
 func (x *StartChatGptOAuthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[32]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2120,7 +2233,7 @@ func (x *StartChatGptOAuthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartChatGptOAuthRequest.ProtoReflect.Descriptor instead.
 func (*StartChatGptOAuthRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{32}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *StartChatGptOAuthRequest) GetProfileId() string {
@@ -2154,7 +2267,7 @@ type StartChatGptOAuthResponse struct {
 
 func (x *StartChatGptOAuthResponse) Reset() {
 	*x = StartChatGptOAuthResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[33]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2166,7 +2279,7 @@ func (x *StartChatGptOAuthResponse) String() string {
 func (*StartChatGptOAuthResponse) ProtoMessage() {}
 
 func (x *StartChatGptOAuthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[33]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2179,7 +2292,7 @@ func (x *StartChatGptOAuthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartChatGptOAuthResponse.ProtoReflect.Descriptor instead.
 func (*StartChatGptOAuthResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{33}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *StartChatGptOAuthResponse) GetAuthorizeUrl() string {
@@ -2209,7 +2322,7 @@ type CompleteChatGptOAuthRequest struct {
 
 func (x *CompleteChatGptOAuthRequest) Reset() {
 	*x = CompleteChatGptOAuthRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[34]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2221,7 +2334,7 @@ func (x *CompleteChatGptOAuthRequest) String() string {
 func (*CompleteChatGptOAuthRequest) ProtoMessage() {}
 
 func (x *CompleteChatGptOAuthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[34]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2234,7 +2347,7 @@ func (x *CompleteChatGptOAuthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteChatGptOAuthRequest.ProtoReflect.Descriptor instead.
 func (*CompleteChatGptOAuthRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{34}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CompleteChatGptOAuthRequest) GetProfileId() string {
@@ -2281,7 +2394,7 @@ type CompleteChatGptOAuthResponse struct {
 
 func (x *CompleteChatGptOAuthResponse) Reset() {
 	*x = CompleteChatGptOAuthResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[35]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2293,7 +2406,7 @@ func (x *CompleteChatGptOAuthResponse) String() string {
 func (*CompleteChatGptOAuthResponse) ProtoMessage() {}
 
 func (x *CompleteChatGptOAuthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[35]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2306,7 +2419,7 @@ func (x *CompleteChatGptOAuthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteChatGptOAuthResponse.ProtoReflect.Descriptor instead.
 func (*CompleteChatGptOAuthResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{35}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CompleteChatGptOAuthResponse) GetProfile() *ModelProfile {
@@ -2325,7 +2438,7 @@ type SignOutChatGptOAuthRequest struct {
 
 func (x *SignOutChatGptOAuthRequest) Reset() {
 	*x = SignOutChatGptOAuthRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[36]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2337,7 +2450,7 @@ func (x *SignOutChatGptOAuthRequest) String() string {
 func (*SignOutChatGptOAuthRequest) ProtoMessage() {}
 
 func (x *SignOutChatGptOAuthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[36]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2350,7 +2463,7 @@ func (x *SignOutChatGptOAuthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutChatGptOAuthRequest.ProtoReflect.Descriptor instead.
 func (*SignOutChatGptOAuthRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{36}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SignOutChatGptOAuthRequest) GetProfileId() string {
@@ -2370,7 +2483,7 @@ type SignOutChatGptOAuthResponse struct {
 
 func (x *SignOutChatGptOAuthResponse) Reset() {
 	*x = SignOutChatGptOAuthResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[37]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2382,7 +2495,7 @@ func (x *SignOutChatGptOAuthResponse) String() string {
 func (*SignOutChatGptOAuthResponse) ProtoMessage() {}
 
 func (x *SignOutChatGptOAuthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[37]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2395,7 +2508,7 @@ func (x *SignOutChatGptOAuthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutChatGptOAuthResponse.ProtoReflect.Descriptor instead.
 func (*SignOutChatGptOAuthResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{37}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SignOutChatGptOAuthResponse) GetProfile() *ModelProfile {
@@ -2432,7 +2545,7 @@ type GitHubAppStatus struct {
 
 func (x *GitHubAppStatus) Reset() {
 	*x = GitHubAppStatus{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[38]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2444,7 +2557,7 @@ func (x *GitHubAppStatus) String() string {
 func (*GitHubAppStatus) ProtoMessage() {}
 
 func (x *GitHubAppStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[38]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2457,7 +2570,7 @@ func (x *GitHubAppStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubAppStatus.ProtoReflect.Descriptor instead.
 func (*GitHubAppStatus) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{38}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GitHubAppStatus) GetConfigured() bool {
@@ -2545,7 +2658,7 @@ type GetGitHubAppStatusRequest struct {
 
 func (x *GetGitHubAppStatusRequest) Reset() {
 	*x = GetGitHubAppStatusRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[39]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2557,7 +2670,7 @@ func (x *GetGitHubAppStatusRequest) String() string {
 func (*GetGitHubAppStatusRequest) ProtoMessage() {}
 
 func (x *GetGitHubAppStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[39]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2570,7 +2683,7 @@ func (x *GetGitHubAppStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubAppStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubAppStatusRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{39}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{41}
 }
 
 type GetGitHubAppStatusResponse struct {
@@ -2582,7 +2695,7 @@ type GetGitHubAppStatusResponse struct {
 
 func (x *GetGitHubAppStatusResponse) Reset() {
 	*x = GetGitHubAppStatusResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[40]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2594,7 +2707,7 @@ func (x *GetGitHubAppStatusResponse) String() string {
 func (*GetGitHubAppStatusResponse) ProtoMessage() {}
 
 func (x *GetGitHubAppStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[40]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2607,7 +2720,7 @@ func (x *GetGitHubAppStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubAppStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubAppStatusResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{40}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetGitHubAppStatusResponse) GetStatus() *GitHubAppStatus {
@@ -2629,7 +2742,7 @@ type ConfigureGitHubAppRequest struct {
 
 func (x *ConfigureGitHubAppRequest) Reset() {
 	*x = ConfigureGitHubAppRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[41]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2641,7 +2754,7 @@ func (x *ConfigureGitHubAppRequest) String() string {
 func (*ConfigureGitHubAppRequest) ProtoMessage() {}
 
 func (x *ConfigureGitHubAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[41]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2654,7 +2767,7 @@ func (x *ConfigureGitHubAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureGitHubAppRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureGitHubAppRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{41}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ConfigureGitHubAppRequest) GetAppId() string {
@@ -2694,7 +2807,7 @@ type ConfigureGitHubAppResponse struct {
 
 func (x *ConfigureGitHubAppResponse) Reset() {
 	*x = ConfigureGitHubAppResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[42]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2706,7 +2819,7 @@ func (x *ConfigureGitHubAppResponse) String() string {
 func (*ConfigureGitHubAppResponse) ProtoMessage() {}
 
 func (x *ConfigureGitHubAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[42]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2719,7 +2832,7 @@ func (x *ConfigureGitHubAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureGitHubAppResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureGitHubAppResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{42}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ConfigureGitHubAppResponse) GetStatus() *GitHubAppStatus {
@@ -2738,7 +2851,7 @@ type StartGitHubAppInstallRequest struct {
 
 func (x *StartGitHubAppInstallRequest) Reset() {
 	*x = StartGitHubAppInstallRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[43]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2750,7 +2863,7 @@ func (x *StartGitHubAppInstallRequest) String() string {
 func (*StartGitHubAppInstallRequest) ProtoMessage() {}
 
 func (x *StartGitHubAppInstallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[43]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2763,7 +2876,7 @@ func (x *StartGitHubAppInstallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartGitHubAppInstallRequest.ProtoReflect.Descriptor instead.
 func (*StartGitHubAppInstallRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{43}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *StartGitHubAppInstallRequest) GetRedirectUri() string {
@@ -2783,7 +2896,7 @@ type StartGitHubAppInstallResponse struct {
 
 func (x *StartGitHubAppInstallResponse) Reset() {
 	*x = StartGitHubAppInstallResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[44]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2795,7 +2908,7 @@ func (x *StartGitHubAppInstallResponse) String() string {
 func (*StartGitHubAppInstallResponse) ProtoMessage() {}
 
 func (x *StartGitHubAppInstallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[44]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2808,7 +2921,7 @@ func (x *StartGitHubAppInstallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartGitHubAppInstallResponse.ProtoReflect.Descriptor instead.
 func (*StartGitHubAppInstallResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{44}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *StartGitHubAppInstallResponse) GetInstallUrl() string {
@@ -2836,7 +2949,7 @@ type CompleteGitHubAppInstallRequest struct {
 
 func (x *CompleteGitHubAppInstallRequest) Reset() {
 	*x = CompleteGitHubAppInstallRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[45]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2848,7 +2961,7 @@ func (x *CompleteGitHubAppInstallRequest) String() string {
 func (*CompleteGitHubAppInstallRequest) ProtoMessage() {}
 
 func (x *CompleteGitHubAppInstallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[45]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2861,7 +2974,7 @@ func (x *CompleteGitHubAppInstallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteGitHubAppInstallRequest.ProtoReflect.Descriptor instead.
 func (*CompleteGitHubAppInstallRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{45}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CompleteGitHubAppInstallRequest) GetState() string {
@@ -2894,7 +3007,7 @@ type CompleteGitHubAppInstallResponse struct {
 
 func (x *CompleteGitHubAppInstallResponse) Reset() {
 	*x = CompleteGitHubAppInstallResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[46]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2906,7 +3019,7 @@ func (x *CompleteGitHubAppInstallResponse) String() string {
 func (*CompleteGitHubAppInstallResponse) ProtoMessage() {}
 
 func (x *CompleteGitHubAppInstallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[46]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2919,7 +3032,7 @@ func (x *CompleteGitHubAppInstallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteGitHubAppInstallResponse.ProtoReflect.Descriptor instead.
 func (*CompleteGitHubAppInstallResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{46}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CompleteGitHubAppInstallResponse) GetStatus() *GitHubAppStatus {
@@ -2937,7 +3050,7 @@ type TestGitHubAppConnectionRequest struct {
 
 func (x *TestGitHubAppConnectionRequest) Reset() {
 	*x = TestGitHubAppConnectionRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[47]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2949,7 +3062,7 @@ func (x *TestGitHubAppConnectionRequest) String() string {
 func (*TestGitHubAppConnectionRequest) ProtoMessage() {}
 
 func (x *TestGitHubAppConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[47]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2962,7 +3075,7 @@ func (x *TestGitHubAppConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestGitHubAppConnectionRequest.ProtoReflect.Descriptor instead.
 func (*TestGitHubAppConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{47}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{49}
 }
 
 type TestGitHubAppConnectionResponse struct {
@@ -2974,7 +3087,7 @@ type TestGitHubAppConnectionResponse struct {
 
 func (x *TestGitHubAppConnectionResponse) Reset() {
 	*x = TestGitHubAppConnectionResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[48]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2986,7 +3099,7 @@ func (x *TestGitHubAppConnectionResponse) String() string {
 func (*TestGitHubAppConnectionResponse) ProtoMessage() {}
 
 func (x *TestGitHubAppConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[48]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2999,7 +3112,7 @@ func (x *TestGitHubAppConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestGitHubAppConnectionResponse.ProtoReflect.Descriptor instead.
 func (*TestGitHubAppConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{48}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *TestGitHubAppConnectionResponse) GetStatus() *GitHubAppStatus {
@@ -3017,7 +3130,7 @@ type DisconnectGitHubAppRequest struct {
 
 func (x *DisconnectGitHubAppRequest) Reset() {
 	*x = DisconnectGitHubAppRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[49]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3029,7 +3142,7 @@ func (x *DisconnectGitHubAppRequest) String() string {
 func (*DisconnectGitHubAppRequest) ProtoMessage() {}
 
 func (x *DisconnectGitHubAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[49]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3042,7 +3155,7 @@ func (x *DisconnectGitHubAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectGitHubAppRequest.ProtoReflect.Descriptor instead.
 func (*DisconnectGitHubAppRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{49}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{51}
 }
 
 type DisconnectGitHubAppResponse struct {
@@ -3054,7 +3167,7 @@ type DisconnectGitHubAppResponse struct {
 
 func (x *DisconnectGitHubAppResponse) Reset() {
 	*x = DisconnectGitHubAppResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[50]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3066,7 +3179,7 @@ func (x *DisconnectGitHubAppResponse) String() string {
 func (*DisconnectGitHubAppResponse) ProtoMessage() {}
 
 func (x *DisconnectGitHubAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[50]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3079,7 +3192,7 @@ func (x *DisconnectGitHubAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectGitHubAppResponse.ProtoReflect.Descriptor instead.
 func (*DisconnectGitHubAppResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{50}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *DisconnectGitHubAppResponse) GetOk() bool {
@@ -3098,7 +3211,7 @@ type ListMemoriesRequest struct {
 
 func (x *ListMemoriesRequest) Reset() {
 	*x = ListMemoriesRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[51]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3110,7 +3223,7 @@ func (x *ListMemoriesRequest) String() string {
 func (*ListMemoriesRequest) ProtoMessage() {}
 
 func (x *ListMemoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[51]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3123,7 +3236,7 @@ func (x *ListMemoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoriesRequest.ProtoReflect.Descriptor instead.
 func (*ListMemoriesRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{51}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListMemoriesRequest) GetProjectId() string {
@@ -3142,7 +3255,7 @@ type ListMemoriesResponse struct {
 
 func (x *ListMemoriesResponse) Reset() {
 	*x = ListMemoriesResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[52]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3154,7 +3267,7 @@ func (x *ListMemoriesResponse) String() string {
 func (*ListMemoriesResponse) ProtoMessage() {}
 
 func (x *ListMemoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[52]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3167,7 +3280,7 @@ func (x *ListMemoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoriesResponse.ProtoReflect.Descriptor instead.
 func (*ListMemoriesResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{52}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ListMemoriesResponse) GetMemories() []*MemoryItem {
@@ -3187,7 +3300,7 @@ type UpsertMemoryRequest struct {
 
 func (x *UpsertMemoryRequest) Reset() {
 	*x = UpsertMemoryRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[53]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3199,7 +3312,7 @@ func (x *UpsertMemoryRequest) String() string {
 func (*UpsertMemoryRequest) ProtoMessage() {}
 
 func (x *UpsertMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[53]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3212,7 +3325,7 @@ func (x *UpsertMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMemoryRequest.ProtoReflect.Descriptor instead.
 func (*UpsertMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{53}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *UpsertMemoryRequest) GetProjectId() string {
@@ -3238,7 +3351,7 @@ type UpsertMemoryResponse struct {
 
 func (x *UpsertMemoryResponse) Reset() {
 	*x = UpsertMemoryResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[54]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3250,7 +3363,7 @@ func (x *UpsertMemoryResponse) String() string {
 func (*UpsertMemoryResponse) ProtoMessage() {}
 
 func (x *UpsertMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[54]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3263,7 +3376,7 @@ func (x *UpsertMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMemoryResponse.ProtoReflect.Descriptor instead.
 func (*UpsertMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{54}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *UpsertMemoryResponse) GetMemory() *MemoryItem {
@@ -3283,7 +3396,7 @@ type DeleteMemoryRequest struct {
 
 func (x *DeleteMemoryRequest) Reset() {
 	*x = DeleteMemoryRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[55]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3295,7 +3408,7 @@ func (x *DeleteMemoryRequest) String() string {
 func (*DeleteMemoryRequest) ProtoMessage() {}
 
 func (x *DeleteMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[55]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3308,7 +3421,7 @@ func (x *DeleteMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMemoryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{55}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *DeleteMemoryRequest) GetProjectId() string {
@@ -3334,7 +3447,7 @@ type DeleteMemoryResponse struct {
 
 func (x *DeleteMemoryResponse) Reset() {
 	*x = DeleteMemoryResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[56]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3346,7 +3459,7 @@ func (x *DeleteMemoryResponse) String() string {
 func (*DeleteMemoryResponse) ProtoMessage() {}
 
 func (x *DeleteMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[56]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3359,7 +3472,7 @@ func (x *DeleteMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMemoryResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{56}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *DeleteMemoryResponse) GetOk() bool {
@@ -3378,7 +3491,7 @@ type ListSkillsRequest struct {
 
 func (x *ListSkillsRequest) Reset() {
 	*x = ListSkillsRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[57]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3390,7 +3503,7 @@ func (x *ListSkillsRequest) String() string {
 func (*ListSkillsRequest) ProtoMessage() {}
 
 func (x *ListSkillsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[57]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3403,7 +3516,7 @@ func (x *ListSkillsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillsRequest.ProtoReflect.Descriptor instead.
 func (*ListSkillsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{57}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListSkillsRequest) GetProjectId() string {
@@ -3422,7 +3535,7 @@ type ListSkillsResponse struct {
 
 func (x *ListSkillsResponse) Reset() {
 	*x = ListSkillsResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[58]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3434,7 +3547,7 @@ func (x *ListSkillsResponse) String() string {
 func (*ListSkillsResponse) ProtoMessage() {}
 
 func (x *ListSkillsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[58]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3447,7 +3560,7 @@ func (x *ListSkillsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillsResponse.ProtoReflect.Descriptor instead.
 func (*ListSkillsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{58}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ListSkillsResponse) GetSkills() []*SkillBundle {
@@ -3467,7 +3580,7 @@ type UpsertSkillRequest struct {
 
 func (x *UpsertSkillRequest) Reset() {
 	*x = UpsertSkillRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[59]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3479,7 +3592,7 @@ func (x *UpsertSkillRequest) String() string {
 func (*UpsertSkillRequest) ProtoMessage() {}
 
 func (x *UpsertSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[59]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3492,7 +3605,7 @@ func (x *UpsertSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSkillRequest.ProtoReflect.Descriptor instead.
 func (*UpsertSkillRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{59}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *UpsertSkillRequest) GetProjectId() string {
@@ -3518,7 +3631,7 @@ type UpsertSkillResponse struct {
 
 func (x *UpsertSkillResponse) Reset() {
 	*x = UpsertSkillResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[60]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3530,7 +3643,7 @@ func (x *UpsertSkillResponse) String() string {
 func (*UpsertSkillResponse) ProtoMessage() {}
 
 func (x *UpsertSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[60]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3543,7 +3656,7 @@ func (x *UpsertSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSkillResponse.ProtoReflect.Descriptor instead.
 func (*UpsertSkillResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{60}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *UpsertSkillResponse) GetSkill() *SkillBundle {
@@ -3562,7 +3675,7 @@ type DeleteSkillRequest struct {
 
 func (x *DeleteSkillRequest) Reset() {
 	*x = DeleteSkillRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[61]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3574,7 +3687,7 @@ func (x *DeleteSkillRequest) String() string {
 func (*DeleteSkillRequest) ProtoMessage() {}
 
 func (x *DeleteSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[61]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3587,7 +3700,7 @@ func (x *DeleteSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSkillRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSkillRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{61}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DeleteSkillRequest) GetSkillId() string {
@@ -3606,7 +3719,7 @@ type DeleteSkillResponse struct {
 
 func (x *DeleteSkillResponse) Reset() {
 	*x = DeleteSkillResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[62]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3618,7 +3731,7 @@ func (x *DeleteSkillResponse) String() string {
 func (*DeleteSkillResponse) ProtoMessage() {}
 
 func (x *DeleteSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[62]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3631,7 +3744,7 @@ func (x *DeleteSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSkillResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSkillResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{62}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DeleteSkillResponse) GetOk() bool {
@@ -3649,7 +3762,7 @@ type ListMcpServersRequest struct {
 
 func (x *ListMcpServersRequest) Reset() {
 	*x = ListMcpServersRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[63]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3661,7 +3774,7 @@ func (x *ListMcpServersRequest) String() string {
 func (*ListMcpServersRequest) ProtoMessage() {}
 
 func (x *ListMcpServersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[63]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3674,7 +3787,7 @@ func (x *ListMcpServersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMcpServersRequest.ProtoReflect.Descriptor instead.
 func (*ListMcpServersRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{63}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{65}
 }
 
 type ListMcpServersResponse struct {
@@ -3686,7 +3799,7 @@ type ListMcpServersResponse struct {
 
 func (x *ListMcpServersResponse) Reset() {
 	*x = ListMcpServersResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[64]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3698,7 +3811,7 @@ func (x *ListMcpServersResponse) String() string {
 func (*ListMcpServersResponse) ProtoMessage() {}
 
 func (x *ListMcpServersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[64]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3711,7 +3824,7 @@ func (x *ListMcpServersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMcpServersResponse.ProtoReflect.Descriptor instead.
 func (*ListMcpServersResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{64}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ListMcpServersResponse) GetMcpServers() []*McpServerSpec {
@@ -3732,7 +3845,7 @@ type UpsertMcpServerRequest struct {
 
 func (x *UpsertMcpServerRequest) Reset() {
 	*x = UpsertMcpServerRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[65]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3744,7 +3857,7 @@ func (x *UpsertMcpServerRequest) String() string {
 func (*UpsertMcpServerRequest) ProtoMessage() {}
 
 func (x *UpsertMcpServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[65]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3757,7 +3870,7 @@ func (x *UpsertMcpServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMcpServerRequest.ProtoReflect.Descriptor instead.
 func (*UpsertMcpServerRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{65}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *UpsertMcpServerRequest) GetMcpServer() *McpServerSpec {
@@ -3783,7 +3896,7 @@ type UpsertMcpServerResponse struct {
 
 func (x *UpsertMcpServerResponse) Reset() {
 	*x = UpsertMcpServerResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[66]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3795,7 +3908,7 @@ func (x *UpsertMcpServerResponse) String() string {
 func (*UpsertMcpServerResponse) ProtoMessage() {}
 
 func (x *UpsertMcpServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[66]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3808,7 +3921,7 @@ func (x *UpsertMcpServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertMcpServerResponse.ProtoReflect.Descriptor instead.
 func (*UpsertMcpServerResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{66}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *UpsertMcpServerResponse) GetMcpServer() *McpServerSpec {
@@ -3827,7 +3940,7 @@ type DeleteMcpServerRequest struct {
 
 func (x *DeleteMcpServerRequest) Reset() {
 	*x = DeleteMcpServerRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[67]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3839,7 +3952,7 @@ func (x *DeleteMcpServerRequest) String() string {
 func (*DeleteMcpServerRequest) ProtoMessage() {}
 
 func (x *DeleteMcpServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[67]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3852,7 +3965,7 @@ func (x *DeleteMcpServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMcpServerRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMcpServerRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{67}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *DeleteMcpServerRequest) GetMcpId() string {
@@ -3871,7 +3984,7 @@ type DeleteMcpServerResponse struct {
 
 func (x *DeleteMcpServerResponse) Reset() {
 	*x = DeleteMcpServerResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[68]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3883,7 +3996,7 @@ func (x *DeleteMcpServerResponse) String() string {
 func (*DeleteMcpServerResponse) ProtoMessage() {}
 
 func (x *DeleteMcpServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[68]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3896,7 +4009,7 @@ func (x *DeleteMcpServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMcpServerResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMcpServerResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{68}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *DeleteMcpServerResponse) GetOk() bool {
@@ -3925,13 +4038,14 @@ type WorkerNodeInfo struct {
 	UpdateStatus        *UpdateStatus          `protobuf:"bytes,14,opt,name=update_status,json=updateStatus,proto3" json:"update_status,omitempty"`
 	BuildCommit         string                 `protobuf:"bytes,15,opt,name=build_commit,json=buildCommit,proto3" json:"build_commit,omitempty"`
 	SandboxCapabilities *SandboxCapabilities   `protobuf:"bytes,16,opt,name=sandbox_capabilities,json=sandboxCapabilities,proto3" json:"sandbox_capabilities,omitempty"`
+	BrowserCapabilities *BrowserCapabilities   `protobuf:"bytes,17,opt,name=browser_capabilities,json=browserCapabilities,proto3" json:"browser_capabilities,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *WorkerNodeInfo) Reset() {
 	*x = WorkerNodeInfo{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[69]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3943,7 +4057,7 @@ func (x *WorkerNodeInfo) String() string {
 func (*WorkerNodeInfo) ProtoMessage() {}
 
 func (x *WorkerNodeInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[69]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3956,7 +4070,7 @@ func (x *WorkerNodeInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerNodeInfo.ProtoReflect.Descriptor instead.
 func (*WorkerNodeInfo) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{69}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *WorkerNodeInfo) GetWorkerId() string {
@@ -4071,6 +4185,13 @@ func (x *WorkerNodeInfo) GetSandboxCapabilities() *SandboxCapabilities {
 	return nil
 }
 
+func (x *WorkerNodeInfo) GetBrowserCapabilities() *BrowserCapabilities {
+	if x != nil {
+		return x.BrowserCapabilities
+	}
+	return nil
+}
+
 type ListWorkersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -4079,7 +4200,7 @@ type ListWorkersRequest struct {
 
 func (x *ListWorkersRequest) Reset() {
 	*x = ListWorkersRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[70]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4091,7 +4212,7 @@ func (x *ListWorkersRequest) String() string {
 func (*ListWorkersRequest) ProtoMessage() {}
 
 func (x *ListWorkersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[70]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4104,7 +4225,7 @@ func (x *ListWorkersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkersRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkersRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{70}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{72}
 }
 
 type ListWorkersResponse struct {
@@ -4116,7 +4237,7 @@ type ListWorkersResponse struct {
 
 func (x *ListWorkersResponse) Reset() {
 	*x = ListWorkersResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[71]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4128,7 +4249,7 @@ func (x *ListWorkersResponse) String() string {
 func (*ListWorkersResponse) ProtoMessage() {}
 
 func (x *ListWorkersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[71]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4141,7 +4262,7 @@ func (x *ListWorkersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkersResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkersResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{71}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ListWorkersResponse) GetWorkers() []*WorkerNodeInfo {
@@ -4171,7 +4292,7 @@ type SshHostConfig struct {
 
 func (x *SshHostConfig) Reset() {
 	*x = SshHostConfig{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[72]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4183,7 +4304,7 @@ func (x *SshHostConfig) String() string {
 func (*SshHostConfig) ProtoMessage() {}
 
 func (x *SshHostConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[72]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4196,7 +4317,7 @@ func (x *SshHostConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SshHostConfig.ProtoReflect.Descriptor instead.
 func (*SshHostConfig) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{72}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *SshHostConfig) GetId() string {
@@ -4294,7 +4415,7 @@ type UpsertSshHostRequest struct {
 
 func (x *UpsertSshHostRequest) Reset() {
 	*x = UpsertSshHostRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[73]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4306,7 +4427,7 @@ func (x *UpsertSshHostRequest) String() string {
 func (*UpsertSshHostRequest) ProtoMessage() {}
 
 func (x *UpsertSshHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[73]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4319,7 +4440,7 @@ func (x *UpsertSshHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSshHostRequest.ProtoReflect.Descriptor instead.
 func (*UpsertSshHostRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{73}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *UpsertSshHostRequest) GetHost() *SshHostConfig {
@@ -4352,7 +4473,7 @@ type UpsertSshHostResponse struct {
 
 func (x *UpsertSshHostResponse) Reset() {
 	*x = UpsertSshHostResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[74]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4364,7 +4485,7 @@ func (x *UpsertSshHostResponse) String() string {
 func (*UpsertSshHostResponse) ProtoMessage() {}
 
 func (x *UpsertSshHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[74]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4377,7 +4498,7 @@ func (x *UpsertSshHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSshHostResponse.ProtoReflect.Descriptor instead.
 func (*UpsertSshHostResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{74}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *UpsertSshHostResponse) GetHost() *SshHostConfig {
@@ -4395,7 +4516,7 @@ type ListSshHostsRequest struct {
 
 func (x *ListSshHostsRequest) Reset() {
 	*x = ListSshHostsRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[75]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4407,7 +4528,7 @@ func (x *ListSshHostsRequest) String() string {
 func (*ListSshHostsRequest) ProtoMessage() {}
 
 func (x *ListSshHostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[75]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4420,7 +4541,7 @@ func (x *ListSshHostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSshHostsRequest.ProtoReflect.Descriptor instead.
 func (*ListSshHostsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{75}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{77}
 }
 
 type ListSshHostsResponse struct {
@@ -4432,7 +4553,7 @@ type ListSshHostsResponse struct {
 
 func (x *ListSshHostsResponse) Reset() {
 	*x = ListSshHostsResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[76]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4444,7 +4565,7 @@ func (x *ListSshHostsResponse) String() string {
 func (*ListSshHostsResponse) ProtoMessage() {}
 
 func (x *ListSshHostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[76]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4457,7 +4578,7 @@ func (x *ListSshHostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSshHostsResponse.ProtoReflect.Descriptor instead.
 func (*ListSshHostsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{76}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ListSshHostsResponse) GetHosts() []*SshHostConfig {
@@ -4477,7 +4598,7 @@ type DeploySshWorkerRequest struct {
 
 func (x *DeploySshWorkerRequest) Reset() {
 	*x = DeploySshWorkerRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[77]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4489,7 +4610,7 @@ func (x *DeploySshWorkerRequest) String() string {
 func (*DeploySshWorkerRequest) ProtoMessage() {}
 
 func (x *DeploySshWorkerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[77]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4502,7 +4623,7 @@ func (x *DeploySshWorkerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploySshWorkerRequest.ProtoReflect.Descriptor instead.
 func (*DeploySshWorkerRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{77}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *DeploySshWorkerRequest) GetSshHostId() string {
@@ -4529,7 +4650,7 @@ type DeploySshWorkerResponse struct {
 
 func (x *DeploySshWorkerResponse) Reset() {
 	*x = DeploySshWorkerResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[78]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4541,7 +4662,7 @@ func (x *DeploySshWorkerResponse) String() string {
 func (*DeploySshWorkerResponse) ProtoMessage() {}
 
 func (x *DeploySshWorkerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[78]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4554,7 +4675,7 @@ func (x *DeploySshWorkerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploySshWorkerResponse.ProtoReflect.Descriptor instead.
 func (*DeploySshWorkerResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{78}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *DeploySshWorkerResponse) GetHost() *SshHostConfig {
@@ -4580,7 +4701,7 @@ type DeleteSshHostRequest struct {
 
 func (x *DeleteSshHostRequest) Reset() {
 	*x = DeleteSshHostRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[79]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4592,7 +4713,7 @@ func (x *DeleteSshHostRequest) String() string {
 func (*DeleteSshHostRequest) ProtoMessage() {}
 
 func (x *DeleteSshHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[79]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4605,7 +4726,7 @@ func (x *DeleteSshHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSshHostRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSshHostRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{79}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *DeleteSshHostRequest) GetSshHostId() string {
@@ -4624,7 +4745,7 @@ type DeleteSshHostResponse struct {
 
 func (x *DeleteSshHostResponse) Reset() {
 	*x = DeleteSshHostResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[80]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4636,7 +4757,7 @@ func (x *DeleteSshHostResponse) String() string {
 func (*DeleteSshHostResponse) ProtoMessage() {}
 
 func (x *DeleteSshHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[80]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4649,7 +4770,7 @@ func (x *DeleteSshHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSshHostResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSshHostResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{80}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *DeleteSshHostResponse) GetOk() bool {
@@ -4674,7 +4795,7 @@ type K8SClusterConfig struct {
 
 func (x *K8SClusterConfig) Reset() {
 	*x = K8SClusterConfig{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[81]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4686,7 +4807,7 @@ func (x *K8SClusterConfig) String() string {
 func (*K8SClusterConfig) ProtoMessage() {}
 
 func (x *K8SClusterConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[81]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4699,7 +4820,7 @@ func (x *K8SClusterConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use K8SClusterConfig.ProtoReflect.Descriptor instead.
 func (*K8SClusterConfig) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{81}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *K8SClusterConfig) GetId() string {
@@ -4761,7 +4882,7 @@ type UpsertK8SClusterRequest struct {
 
 func (x *UpsertK8SClusterRequest) Reset() {
 	*x = UpsertK8SClusterRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[82]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4773,7 +4894,7 @@ func (x *UpsertK8SClusterRequest) String() string {
 func (*UpsertK8SClusterRequest) ProtoMessage() {}
 
 func (x *UpsertK8SClusterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[82]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4786,7 +4907,7 @@ func (x *UpsertK8SClusterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertK8SClusterRequest.ProtoReflect.Descriptor instead.
 func (*UpsertK8SClusterRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{82}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *UpsertK8SClusterRequest) GetCluster() *K8SClusterConfig {
@@ -4812,7 +4933,7 @@ type UpsertK8SClusterResponse struct {
 
 func (x *UpsertK8SClusterResponse) Reset() {
 	*x = UpsertK8SClusterResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[83]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4824,7 +4945,7 @@ func (x *UpsertK8SClusterResponse) String() string {
 func (*UpsertK8SClusterResponse) ProtoMessage() {}
 
 func (x *UpsertK8SClusterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[83]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4837,7 +4958,7 @@ func (x *UpsertK8SClusterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertK8SClusterResponse.ProtoReflect.Descriptor instead.
 func (*UpsertK8SClusterResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{83}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *UpsertK8SClusterResponse) GetCluster() *K8SClusterConfig {
@@ -4855,7 +4976,7 @@ type ListK8SClustersRequest struct {
 
 func (x *ListK8SClustersRequest) Reset() {
 	*x = ListK8SClustersRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[84]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4867,7 +4988,7 @@ func (x *ListK8SClustersRequest) String() string {
 func (*ListK8SClustersRequest) ProtoMessage() {}
 
 func (x *ListK8SClustersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[84]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4880,7 +5001,7 @@ func (x *ListK8SClustersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListK8SClustersRequest.ProtoReflect.Descriptor instead.
 func (*ListK8SClustersRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{84}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{86}
 }
 
 type ListK8SClustersResponse struct {
@@ -4892,7 +5013,7 @@ type ListK8SClustersResponse struct {
 
 func (x *ListK8SClustersResponse) Reset() {
 	*x = ListK8SClustersResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[85]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4904,7 +5025,7 @@ func (x *ListK8SClustersResponse) String() string {
 func (*ListK8SClustersResponse) ProtoMessage() {}
 
 func (x *ListK8SClustersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[85]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4917,7 +5038,7 @@ func (x *ListK8SClustersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListK8SClustersResponse.ProtoReflect.Descriptor instead.
 func (*ListK8SClustersResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{85}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *ListK8SClustersResponse) GetClusters() []*K8SClusterConfig {
@@ -4936,7 +5057,7 @@ type DeleteK8SClusterRequest struct {
 
 func (x *DeleteK8SClusterRequest) Reset() {
 	*x = DeleteK8SClusterRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[86]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4948,7 +5069,7 @@ func (x *DeleteK8SClusterRequest) String() string {
 func (*DeleteK8SClusterRequest) ProtoMessage() {}
 
 func (x *DeleteK8SClusterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[86]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4961,7 +5082,7 @@ func (x *DeleteK8SClusterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteK8SClusterRequest.ProtoReflect.Descriptor instead.
 func (*DeleteK8SClusterRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{86}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *DeleteK8SClusterRequest) GetClusterId() string {
@@ -4980,7 +5101,7 @@ type DeleteK8SClusterResponse struct {
 
 func (x *DeleteK8SClusterResponse) Reset() {
 	*x = DeleteK8SClusterResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[87]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4992,7 +5113,7 @@ func (x *DeleteK8SClusterResponse) String() string {
 func (*DeleteK8SClusterResponse) ProtoMessage() {}
 
 func (x *DeleteK8SClusterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[87]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5005,7 +5126,7 @@ func (x *DeleteK8SClusterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteK8SClusterResponse.ProtoReflect.Descriptor instead.
 func (*DeleteK8SClusterResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{87}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *DeleteK8SClusterResponse) GetOk() bool {
@@ -5031,7 +5152,7 @@ type EnvTemplate struct {
 
 func (x *EnvTemplate) Reset() {
 	*x = EnvTemplate{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[88]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5043,7 +5164,7 @@ func (x *EnvTemplate) String() string {
 func (*EnvTemplate) ProtoMessage() {}
 
 func (x *EnvTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[88]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5056,7 +5177,7 @@ func (x *EnvTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvTemplate.ProtoReflect.Descriptor instead.
 func (*EnvTemplate) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{88}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *EnvTemplate) GetId() string {
@@ -5124,7 +5245,7 @@ type UpsertEnvTemplateRequest struct {
 
 func (x *UpsertEnvTemplateRequest) Reset() {
 	*x = UpsertEnvTemplateRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[89]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5136,7 +5257,7 @@ func (x *UpsertEnvTemplateRequest) String() string {
 func (*UpsertEnvTemplateRequest) ProtoMessage() {}
 
 func (x *UpsertEnvTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[89]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5149,7 +5270,7 @@ func (x *UpsertEnvTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertEnvTemplateRequest.ProtoReflect.Descriptor instead.
 func (*UpsertEnvTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{89}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *UpsertEnvTemplateRequest) GetTemplate() *EnvTemplate {
@@ -5168,7 +5289,7 @@ type UpsertEnvTemplateResponse struct {
 
 func (x *UpsertEnvTemplateResponse) Reset() {
 	*x = UpsertEnvTemplateResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[90]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5180,7 +5301,7 @@ func (x *UpsertEnvTemplateResponse) String() string {
 func (*UpsertEnvTemplateResponse) ProtoMessage() {}
 
 func (x *UpsertEnvTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[90]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5193,7 +5314,7 @@ func (x *UpsertEnvTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertEnvTemplateResponse.ProtoReflect.Descriptor instead.
 func (*UpsertEnvTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{90}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *UpsertEnvTemplateResponse) GetTemplate() *EnvTemplate {
@@ -5212,7 +5333,7 @@ type ListEnvTemplatesRequest struct {
 
 func (x *ListEnvTemplatesRequest) Reset() {
 	*x = ListEnvTemplatesRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[91]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5224,7 +5345,7 @@ func (x *ListEnvTemplatesRequest) String() string {
 func (*ListEnvTemplatesRequest) ProtoMessage() {}
 
 func (x *ListEnvTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[91]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5237,7 +5358,7 @@ func (x *ListEnvTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEnvTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListEnvTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{91}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *ListEnvTemplatesRequest) GetClusterId() string {
@@ -5256,7 +5377,7 @@ type ListEnvTemplatesResponse struct {
 
 func (x *ListEnvTemplatesResponse) Reset() {
 	*x = ListEnvTemplatesResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[92]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5268,7 +5389,7 @@ func (x *ListEnvTemplatesResponse) String() string {
 func (*ListEnvTemplatesResponse) ProtoMessage() {}
 
 func (x *ListEnvTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[92]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5281,7 +5402,7 @@ func (x *ListEnvTemplatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEnvTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListEnvTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{92}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *ListEnvTemplatesResponse) GetTemplates() []*EnvTemplate {
@@ -5300,7 +5421,7 @@ type DeleteEnvTemplateRequest struct {
 
 func (x *DeleteEnvTemplateRequest) Reset() {
 	*x = DeleteEnvTemplateRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[93]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5312,7 +5433,7 @@ func (x *DeleteEnvTemplateRequest) String() string {
 func (*DeleteEnvTemplateRequest) ProtoMessage() {}
 
 func (x *DeleteEnvTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[93]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5325,7 +5446,7 @@ func (x *DeleteEnvTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEnvTemplateRequest.ProtoReflect.Descriptor instead.
 func (*DeleteEnvTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{93}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *DeleteEnvTemplateRequest) GetTemplateId() string {
@@ -5344,7 +5465,7 @@ type DeleteEnvTemplateResponse struct {
 
 func (x *DeleteEnvTemplateResponse) Reset() {
 	*x = DeleteEnvTemplateResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[94]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5356,7 +5477,7 @@ func (x *DeleteEnvTemplateResponse) String() string {
 func (*DeleteEnvTemplateResponse) ProtoMessage() {}
 
 func (x *DeleteEnvTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[94]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5369,7 +5490,7 @@ func (x *DeleteEnvTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEnvTemplateResponse.ProtoReflect.Descriptor instead.
 func (*DeleteEnvTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{94}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *DeleteEnvTemplateResponse) GetOk() bool {
@@ -5388,7 +5509,7 @@ type GetControlUpdateStatusRequest struct {
 
 func (x *GetControlUpdateStatusRequest) Reset() {
 	*x = GetControlUpdateStatusRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[95]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5400,7 +5521,7 @@ func (x *GetControlUpdateStatusRequest) String() string {
 func (*GetControlUpdateStatusRequest) ProtoMessage() {}
 
 func (x *GetControlUpdateStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[95]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5413,7 +5534,7 @@ func (x *GetControlUpdateStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetControlUpdateStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetControlUpdateStatusRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{95}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *GetControlUpdateStatusRequest) GetCheckRemote() bool {
@@ -5432,7 +5553,7 @@ type GetControlUpdateStatusResponse struct {
 
 func (x *GetControlUpdateStatusResponse) Reset() {
 	*x = GetControlUpdateStatusResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[96]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5444,7 +5565,7 @@ func (x *GetControlUpdateStatusResponse) String() string {
 func (*GetControlUpdateStatusResponse) ProtoMessage() {}
 
 func (x *GetControlUpdateStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[96]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5457,7 +5578,7 @@ func (x *GetControlUpdateStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetControlUpdateStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetControlUpdateStatusResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{96}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *GetControlUpdateStatusResponse) GetStatus() *UpdateStatus {
@@ -5476,7 +5597,7 @@ type TriggerControlUpdateRequest struct {
 
 func (x *TriggerControlUpdateRequest) Reset() {
 	*x = TriggerControlUpdateRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[97]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5488,7 +5609,7 @@ func (x *TriggerControlUpdateRequest) String() string {
 func (*TriggerControlUpdateRequest) ProtoMessage() {}
 
 func (x *TriggerControlUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[97]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5501,7 +5622,7 @@ func (x *TriggerControlUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerControlUpdateRequest.ProtoReflect.Descriptor instead.
 func (*TriggerControlUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{97}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *TriggerControlUpdateRequest) GetTargetVersion() string {
@@ -5520,7 +5641,7 @@ type TriggerControlUpdateResponse struct {
 
 func (x *TriggerControlUpdateResponse) Reset() {
 	*x = TriggerControlUpdateResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[98]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5532,7 +5653,7 @@ func (x *TriggerControlUpdateResponse) String() string {
 func (*TriggerControlUpdateResponse) ProtoMessage() {}
 
 func (x *TriggerControlUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[98]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5545,7 +5666,7 @@ func (x *TriggerControlUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerControlUpdateResponse.ProtoReflect.Descriptor instead.
 func (*TriggerControlUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{98}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *TriggerControlUpdateResponse) GetStatus() *UpdateStatus {
@@ -5571,7 +5692,7 @@ type WorkerUpdateEntry struct {
 
 func (x *WorkerUpdateEntry) Reset() {
 	*x = WorkerUpdateEntry{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[99]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5583,7 +5704,7 @@ func (x *WorkerUpdateEntry) String() string {
 func (*WorkerUpdateEntry) ProtoMessage() {}
 
 func (x *WorkerUpdateEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[99]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5596,7 +5717,7 @@ func (x *WorkerUpdateEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerUpdateEntry.ProtoReflect.Descriptor instead.
 func (*WorkerUpdateEntry) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{99}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *WorkerUpdateEntry) GetWorkerId() string {
@@ -5664,7 +5785,7 @@ type CheckWorkerUpdatesRequest struct {
 
 func (x *CheckWorkerUpdatesRequest) Reset() {
 	*x = CheckWorkerUpdatesRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[100]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5676,7 +5797,7 @@ func (x *CheckWorkerUpdatesRequest) String() string {
 func (*CheckWorkerUpdatesRequest) ProtoMessage() {}
 
 func (x *CheckWorkerUpdatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[100]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5689,7 +5810,7 @@ func (x *CheckWorkerUpdatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckWorkerUpdatesRequest.ProtoReflect.Descriptor instead.
 func (*CheckWorkerUpdatesRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{100}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *CheckWorkerUpdatesRequest) GetCheckRemote() bool {
@@ -5710,7 +5831,7 @@ type CheckWorkerUpdatesResponse struct {
 
 func (x *CheckWorkerUpdatesResponse) Reset() {
 	*x = CheckWorkerUpdatesResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[101]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5722,7 +5843,7 @@ func (x *CheckWorkerUpdatesResponse) String() string {
 func (*CheckWorkerUpdatesResponse) ProtoMessage() {}
 
 func (x *CheckWorkerUpdatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[101]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5735,7 +5856,7 @@ func (x *CheckWorkerUpdatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckWorkerUpdatesResponse.ProtoReflect.Descriptor instead.
 func (*CheckWorkerUpdatesResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{101}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *CheckWorkerUpdatesResponse) GetLatestVersion() string {
@@ -5769,7 +5890,7 @@ type TriggerWorkerUpdateRequest struct {
 
 func (x *TriggerWorkerUpdateRequest) Reset() {
 	*x = TriggerWorkerUpdateRequest{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[102]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5781,7 +5902,7 @@ func (x *TriggerWorkerUpdateRequest) String() string {
 func (*TriggerWorkerUpdateRequest) ProtoMessage() {}
 
 func (x *TriggerWorkerUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[102]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5794,7 +5915,7 @@ func (x *TriggerWorkerUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerWorkerUpdateRequest.ProtoReflect.Descriptor instead.
 func (*TriggerWorkerUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{102}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *TriggerWorkerUpdateRequest) GetWorkerIds() []string {
@@ -5820,7 +5941,7 @@ type TriggerWorkerUpdateResponse struct {
 
 func (x *TriggerWorkerUpdateResponse) Reset() {
 	*x = TriggerWorkerUpdateResponse{}
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[103]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5832,7 +5953,7 @@ func (x *TriggerWorkerUpdateResponse) String() string {
 func (*TriggerWorkerUpdateResponse) ProtoMessage() {}
 
 func (x *TriggerWorkerUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[103]
+	mi := &file_harness_v1_catalog_cluster_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5845,7 +5966,7 @@ func (x *TriggerWorkerUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerWorkerUpdateResponse.ProtoReflect.Descriptor instead.
 func (*TriggerWorkerUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{103}
+	return file_harness_v1_catalog_cluster_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *TriggerWorkerUpdateResponse) GetWorkers() []*WorkerUpdateEntry {
@@ -5923,7 +6044,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	" \x01(\x0e2\x17.harness.v1.PauseReasonR\x0flastPauseReason\x12*\n" +
 	"\x11last_pause_detail\x18\v \x01(\tR\x0flastPauseDetail\x12=\n" +
 	"\x1blast_goal_unverified_reason\x18\f \x01(\tR\x18lastGoalUnverifiedReason\x126\n" +
-	"\x17pending_interrupt_count\x18\r \x01(\x05R\x15pendingInterruptCount\"\xb1\x05\n" +
+	"\x17pending_interrupt_count\x18\r \x01(\x05R\x15pendingInterruptCount\"\x87\x06\n" +
 	"\rSessionDetail\x124\n" +
 	"\asummary\x18\x01 \x01(\v2\x1a.harness.v1.SessionSummaryR\asummary\x123\n" +
 	"\bmessages\x18\x02 \x03(\v2\x17.harness.v1.ChatMessageR\bmessages\x12*\n" +
@@ -5936,17 +6057,21 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x0esession_grants\x18\t \x03(\v2\x18.harness.v1.SessionGrantR\rsessionGrants\x12@\n" +
 	"\x0esandbox_status\x18\n" +
 	" \x01(\v2\x19.harness.v1.SandboxStatusR\rsandboxStatus\x12)\n" +
-	"\x10checkpoint_count\x18\v \x01(\x05R\x0fcheckpointCount\x12&\n" +
+	"\x10checkpoint_count\x18\v \x01(\x05R\x0fcheckpointCount\x121\n" +
+	"\aarchive\x18\r \x03(\v2\x17.harness.v1.ChatMessageR\aarchive\x12!\n" +
+	"\fgoal_reviews\x18\x0e \x03(\tR\vgoalReviews\x12&\n" +
 	"\x0flast_push_error\x18\f \x01(\tR\rlastPushError\"K\n" +
 	"\x14CreateSessionRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\"L\n" +
 	"\x15CreateSessionResponse\x123\n" +
-	"\asession\x18\x01 \x01(\v2\x19.harness.v1.SessionDetailR\asession\"2\n" +
+	"\asession\x18\x01 \x01(\v2\x19.harness.v1.SessionDetailR\asession\"w\n" +
 	"\x11GetSessionRequest\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\"I\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12.\n" +
+	"\x10archive_position\x18\x02 \x01(\rH\x00R\x0farchivePosition\x88\x01\x01B\x13\n" +
+	"\x11_archive_position\"I\n" +
 	"\x12GetSessionResponse\x123\n" +
 	"\asession\x18\x01 \x01(\v2\x19.harness.v1.SessionDetailR\asession\"4\n" +
 	"\x13ListSessionsRequest\x12\x1d\n" +
@@ -6009,7 +6134,12 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x0fProviderPreview\x12,\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x18.harness.v1.ProviderKindR\x04kind\x12\x19\n" +
 	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\x12\x17\n" +
-	"\aapi_key\x18\x03 \x01(\tR\x06apiKey\"\x7f\n" +
+	"\aapi_key\x18\x03 \x01(\tR\x06apiKey\"1\n" +
+	"\x10TestModelRequest\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x01 \x01(\tR\tprofileId\"#\n" +
+	"\x11TestModelResponse\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"\x7f\n" +
 	"\x19ListProviderModelsRequest\x12\x1f\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tH\x00R\tprofileId\x127\n" +
@@ -6140,7 +6270,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x16DeleteMcpServerRequest\x12\x15\n" +
 	"\x06mcp_id\x18\x01 \x01(\tR\x05mcpId\")\n" +
 	"\x17DeleteMcpServerResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok\"\xc7\x05\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"\x9b\x06\n" +
 	"\x0eWorkerNodeInfo\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x0e\n" +
@@ -6160,7 +6290,8 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\aversion\x18\r \x01(\tR\aversion\x12=\n" +
 	"\rupdate_status\x18\x0e \x01(\v2\x18.harness.v1.UpdateStatusR\fupdateStatus\x12!\n" +
 	"\fbuild_commit\x18\x0f \x01(\tR\vbuildCommit\x12R\n" +
-	"\x14sandbox_capabilities\x18\x10 \x01(\v2\x1f.harness.v1.SandboxCapabilitiesR\x13sandboxCapabilities\x1a9\n" +
+	"\x14sandbox_capabilities\x18\x10 \x01(\v2\x1f.harness.v1.SandboxCapabilitiesR\x13sandboxCapabilities\x12R\n" +
+	"\x14browser_capabilities\x18\x11 \x01(\v2\x1f.harness.v1.BrowserCapabilitiesR\x13browserCapabilities\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x14\n" +
@@ -6285,7 +6416,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\aworkers\x18\x01 \x03(\v2\x1d.harness.v1.WorkerUpdateEntryR\aworkers*p\n" +
 	"\fEndpointMode\x12\x1d\n" +
 	"\x19ENDPOINT_MODE_UNSPECIFIED\x10\x00\x12\x1f\n" +
-	"\x1bENDPOINT_MODE_CONTROL_PLANE\x10\x01\"\x04\b\x02\x10\x02*\x1aENDPOINT_MODE_LOCAL_DAEMON2\xcf\x16\n" +
+	"\x1bENDPOINT_MODE_CONTROL_PLANE\x10\x01\"\x04\b\x02\x10\x02*\x1aENDPOINT_MODE_LOCAL_DAEMON2\x99\x17\n" +
 	"\x0eCatalogService\x12T\n" +
 	"\rGetSystemInfo\x12 .harness.v1.GetSystemInfoRequest\x1a!.harness.v1.GetSystemInfoResponse\x12T\n" +
 	"\rUpsertProject\x12 .harness.v1.UpsertProjectRequest\x1a!.harness.v1.UpsertProjectResponse\x12Q\n" +
@@ -6298,7 +6429,8 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\rUpdateSession\x12 .harness.v1.UpdateSessionRequest\x1a!.harness.v1.UpdateSessionResponse\x12T\n" +
 	"\rDeleteSession\x12 .harness.v1.DeleteSessionRequest\x1a!.harness.v1.DeleteSessionResponse\x12c\n" +
 	"\x12UpsertModelProfile\x12%.harness.v1.UpsertModelProfileRequest\x1a&.harness.v1.UpsertModelProfileResponse\x12`\n" +
-	"\x11ListModelProfiles\x12$.harness.v1.ListModelProfilesRequest\x1a%.harness.v1.ListModelProfilesResponse\x12c\n" +
+	"\x11ListModelProfiles\x12$.harness.v1.ListModelProfilesRequest\x1a%.harness.v1.ListModelProfilesResponse\x12H\n" +
+	"\tTestModel\x12\x1c.harness.v1.TestModelRequest\x1a\x1d.harness.v1.TestModelResponse\x12c\n" +
 	"\x12ListProviderModels\x12%.harness.v1.ListProviderModelsRequest\x1a&.harness.v1.ListProviderModelsResponse\x12c\n" +
 	"\x12DeleteModelProfile\x12%.harness.v1.DeleteModelProfileRequest\x1a&.harness.v1.DeleteModelProfileResponse\x12`\n" +
 	"\x11StartChatGptOAuth\x12$.harness.v1.StartChatGptOAuthRequest\x1a%.harness.v1.StartChatGptOAuthResponse\x12i\n" +
@@ -6352,7 +6484,7 @@ func file_harness_v1_catalog_cluster_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_v1_catalog_cluster_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_harness_v1_catalog_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 107)
+var file_harness_v1_catalog_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 109)
 var file_harness_v1_catalog_cluster_proto_goTypes = []any{
 	(EndpointMode)(0),                        // 0: harness.v1.EndpointMode
 	(*GetSystemInfoRequest)(nil),             // 1: harness.v1.GetSystemInfoRequest
@@ -6382,268 +6514,275 @@ var file_harness_v1_catalog_cluster_proto_goTypes = []any{
 	(*ListModelProfilesRequest)(nil),         // 25: harness.v1.ListModelProfilesRequest
 	(*ListModelProfilesResponse)(nil),        // 26: harness.v1.ListModelProfilesResponse
 	(*ProviderPreview)(nil),                  // 27: harness.v1.ProviderPreview
-	(*ListProviderModelsRequest)(nil),        // 28: harness.v1.ListProviderModelsRequest
-	(*ProviderModel)(nil),                    // 29: harness.v1.ProviderModel
-	(*ListProviderModelsResponse)(nil),       // 30: harness.v1.ListProviderModelsResponse
-	(*DeleteModelProfileRequest)(nil),        // 31: harness.v1.DeleteModelProfileRequest
-	(*DeleteModelProfileResponse)(nil),       // 32: harness.v1.DeleteModelProfileResponse
-	(*StartChatGptOAuthRequest)(nil),         // 33: harness.v1.StartChatGptOAuthRequest
-	(*StartChatGptOAuthResponse)(nil),        // 34: harness.v1.StartChatGptOAuthResponse
-	(*CompleteChatGptOAuthRequest)(nil),      // 35: harness.v1.CompleteChatGptOAuthRequest
-	(*CompleteChatGptOAuthResponse)(nil),     // 36: harness.v1.CompleteChatGptOAuthResponse
-	(*SignOutChatGptOAuthRequest)(nil),       // 37: harness.v1.SignOutChatGptOAuthRequest
-	(*SignOutChatGptOAuthResponse)(nil),      // 38: harness.v1.SignOutChatGptOAuthResponse
-	(*GitHubAppStatus)(nil),                  // 39: harness.v1.GitHubAppStatus
-	(*GetGitHubAppStatusRequest)(nil),        // 40: harness.v1.GetGitHubAppStatusRequest
-	(*GetGitHubAppStatusResponse)(nil),       // 41: harness.v1.GetGitHubAppStatusResponse
-	(*ConfigureGitHubAppRequest)(nil),        // 42: harness.v1.ConfigureGitHubAppRequest
-	(*ConfigureGitHubAppResponse)(nil),       // 43: harness.v1.ConfigureGitHubAppResponse
-	(*StartGitHubAppInstallRequest)(nil),     // 44: harness.v1.StartGitHubAppInstallRequest
-	(*StartGitHubAppInstallResponse)(nil),    // 45: harness.v1.StartGitHubAppInstallResponse
-	(*CompleteGitHubAppInstallRequest)(nil),  // 46: harness.v1.CompleteGitHubAppInstallRequest
-	(*CompleteGitHubAppInstallResponse)(nil), // 47: harness.v1.CompleteGitHubAppInstallResponse
-	(*TestGitHubAppConnectionRequest)(nil),   // 48: harness.v1.TestGitHubAppConnectionRequest
-	(*TestGitHubAppConnectionResponse)(nil),  // 49: harness.v1.TestGitHubAppConnectionResponse
-	(*DisconnectGitHubAppRequest)(nil),       // 50: harness.v1.DisconnectGitHubAppRequest
-	(*DisconnectGitHubAppResponse)(nil),      // 51: harness.v1.DisconnectGitHubAppResponse
-	(*ListMemoriesRequest)(nil),              // 52: harness.v1.ListMemoriesRequest
-	(*ListMemoriesResponse)(nil),             // 53: harness.v1.ListMemoriesResponse
-	(*UpsertMemoryRequest)(nil),              // 54: harness.v1.UpsertMemoryRequest
-	(*UpsertMemoryResponse)(nil),             // 55: harness.v1.UpsertMemoryResponse
-	(*DeleteMemoryRequest)(nil),              // 56: harness.v1.DeleteMemoryRequest
-	(*DeleteMemoryResponse)(nil),             // 57: harness.v1.DeleteMemoryResponse
-	(*ListSkillsRequest)(nil),                // 58: harness.v1.ListSkillsRequest
-	(*ListSkillsResponse)(nil),               // 59: harness.v1.ListSkillsResponse
-	(*UpsertSkillRequest)(nil),               // 60: harness.v1.UpsertSkillRequest
-	(*UpsertSkillResponse)(nil),              // 61: harness.v1.UpsertSkillResponse
-	(*DeleteSkillRequest)(nil),               // 62: harness.v1.DeleteSkillRequest
-	(*DeleteSkillResponse)(nil),              // 63: harness.v1.DeleteSkillResponse
-	(*ListMcpServersRequest)(nil),            // 64: harness.v1.ListMcpServersRequest
-	(*ListMcpServersResponse)(nil),           // 65: harness.v1.ListMcpServersResponse
-	(*UpsertMcpServerRequest)(nil),           // 66: harness.v1.UpsertMcpServerRequest
-	(*UpsertMcpServerResponse)(nil),          // 67: harness.v1.UpsertMcpServerResponse
-	(*DeleteMcpServerRequest)(nil),           // 68: harness.v1.DeleteMcpServerRequest
-	(*DeleteMcpServerResponse)(nil),          // 69: harness.v1.DeleteMcpServerResponse
-	(*WorkerNodeInfo)(nil),                   // 70: harness.v1.WorkerNodeInfo
-	(*ListWorkersRequest)(nil),               // 71: harness.v1.ListWorkersRequest
-	(*ListWorkersResponse)(nil),              // 72: harness.v1.ListWorkersResponse
-	(*SshHostConfig)(nil),                    // 73: harness.v1.SshHostConfig
-	(*UpsertSshHostRequest)(nil),             // 74: harness.v1.UpsertSshHostRequest
-	(*UpsertSshHostResponse)(nil),            // 75: harness.v1.UpsertSshHostResponse
-	(*ListSshHostsRequest)(nil),              // 76: harness.v1.ListSshHostsRequest
-	(*ListSshHostsResponse)(nil),             // 77: harness.v1.ListSshHostsResponse
-	(*DeploySshWorkerRequest)(nil),           // 78: harness.v1.DeploySshWorkerRequest
-	(*DeploySshWorkerResponse)(nil),          // 79: harness.v1.DeploySshWorkerResponse
-	(*DeleteSshHostRequest)(nil),             // 80: harness.v1.DeleteSshHostRequest
-	(*DeleteSshHostResponse)(nil),            // 81: harness.v1.DeleteSshHostResponse
-	(*K8SClusterConfig)(nil),                 // 82: harness.v1.K8sClusterConfig
-	(*UpsertK8SClusterRequest)(nil),          // 83: harness.v1.UpsertK8sClusterRequest
-	(*UpsertK8SClusterResponse)(nil),         // 84: harness.v1.UpsertK8sClusterResponse
-	(*ListK8SClustersRequest)(nil),           // 85: harness.v1.ListK8sClustersRequest
-	(*ListK8SClustersResponse)(nil),          // 86: harness.v1.ListK8sClustersResponse
-	(*DeleteK8SClusterRequest)(nil),          // 87: harness.v1.DeleteK8sClusterRequest
-	(*DeleteK8SClusterResponse)(nil),         // 88: harness.v1.DeleteK8sClusterResponse
-	(*EnvTemplate)(nil),                      // 89: harness.v1.EnvTemplate
-	(*UpsertEnvTemplateRequest)(nil),         // 90: harness.v1.UpsertEnvTemplateRequest
-	(*UpsertEnvTemplateResponse)(nil),        // 91: harness.v1.UpsertEnvTemplateResponse
-	(*ListEnvTemplatesRequest)(nil),          // 92: harness.v1.ListEnvTemplatesRequest
-	(*ListEnvTemplatesResponse)(nil),         // 93: harness.v1.ListEnvTemplatesResponse
-	(*DeleteEnvTemplateRequest)(nil),         // 94: harness.v1.DeleteEnvTemplateRequest
-	(*DeleteEnvTemplateResponse)(nil),        // 95: harness.v1.DeleteEnvTemplateResponse
-	(*GetControlUpdateStatusRequest)(nil),    // 96: harness.v1.GetControlUpdateStatusRequest
-	(*GetControlUpdateStatusResponse)(nil),   // 97: harness.v1.GetControlUpdateStatusResponse
-	(*TriggerControlUpdateRequest)(nil),      // 98: harness.v1.TriggerControlUpdateRequest
-	(*TriggerControlUpdateResponse)(nil),     // 99: harness.v1.TriggerControlUpdateResponse
-	(*WorkerUpdateEntry)(nil),                // 100: harness.v1.WorkerUpdateEntry
-	(*CheckWorkerUpdatesRequest)(nil),        // 101: harness.v1.CheckWorkerUpdatesRequest
-	(*CheckWorkerUpdatesResponse)(nil),       // 102: harness.v1.CheckWorkerUpdatesResponse
-	(*TriggerWorkerUpdateRequest)(nil),       // 103: harness.v1.TriggerWorkerUpdateRequest
-	(*TriggerWorkerUpdateResponse)(nil),      // 104: harness.v1.TriggerWorkerUpdateResponse
-	nil,                                      // 105: harness.v1.ModelProfile.ExtraHeadersEntry
-	nil,                                      // 106: harness.v1.WorkerNodeInfo.LabelsEntry
-	nil,                                      // 107: harness.v1.SshHostConfig.LabelsEntry
-	(*ExecutionPolicy)(nil),                  // 108: harness.v1.ExecutionPolicy
-	(RunStatus)(0),                           // 109: harness.v1.RunStatus
-	(PauseReason)(0),                         // 110: harness.v1.PauseReason
-	(*ChatMessage)(nil),                      // 111: harness.v1.ChatMessage
-	(*TodoItem)(nil),                         // 112: harness.v1.TodoItem
-	(*UsageRecord)(nil),                      // 113: harness.v1.UsageRecord
-	(*FileChangeDiff)(nil),                   // 114: harness.v1.FileChangeDiff
-	(*InterruptRequest)(nil),                 // 115: harness.v1.InterruptRequest
-	(*McpDiscovery)(nil),                     // 116: harness.v1.McpDiscovery
-	(*SessionGrant)(nil),                     // 117: harness.v1.SessionGrant
-	(*SandboxStatus)(nil),                    // 118: harness.v1.SandboxStatus
-	(ProviderKind)(0),                        // 119: harness.v1.ProviderKind
-	(ReasoningEffort)(0),                     // 120: harness.v1.ReasoningEffort
-	(*MemoryItem)(nil),                       // 121: harness.v1.MemoryItem
-	(*SkillBundle)(nil),                      // 122: harness.v1.SkillBundle
-	(*McpServerSpec)(nil),                    // 123: harness.v1.McpServerSpec
-	(*UpdateStatus)(nil),                     // 124: harness.v1.UpdateStatus
-	(*SandboxCapabilities)(nil),              // 125: harness.v1.SandboxCapabilities
+	(*TestModelRequest)(nil),                 // 28: harness.v1.TestModelRequest
+	(*TestModelResponse)(nil),                // 29: harness.v1.TestModelResponse
+	(*ListProviderModelsRequest)(nil),        // 30: harness.v1.ListProviderModelsRequest
+	(*ProviderModel)(nil),                    // 31: harness.v1.ProviderModel
+	(*ListProviderModelsResponse)(nil),       // 32: harness.v1.ListProviderModelsResponse
+	(*DeleteModelProfileRequest)(nil),        // 33: harness.v1.DeleteModelProfileRequest
+	(*DeleteModelProfileResponse)(nil),       // 34: harness.v1.DeleteModelProfileResponse
+	(*StartChatGptOAuthRequest)(nil),         // 35: harness.v1.StartChatGptOAuthRequest
+	(*StartChatGptOAuthResponse)(nil),        // 36: harness.v1.StartChatGptOAuthResponse
+	(*CompleteChatGptOAuthRequest)(nil),      // 37: harness.v1.CompleteChatGptOAuthRequest
+	(*CompleteChatGptOAuthResponse)(nil),     // 38: harness.v1.CompleteChatGptOAuthResponse
+	(*SignOutChatGptOAuthRequest)(nil),       // 39: harness.v1.SignOutChatGptOAuthRequest
+	(*SignOutChatGptOAuthResponse)(nil),      // 40: harness.v1.SignOutChatGptOAuthResponse
+	(*GitHubAppStatus)(nil),                  // 41: harness.v1.GitHubAppStatus
+	(*GetGitHubAppStatusRequest)(nil),        // 42: harness.v1.GetGitHubAppStatusRequest
+	(*GetGitHubAppStatusResponse)(nil),       // 43: harness.v1.GetGitHubAppStatusResponse
+	(*ConfigureGitHubAppRequest)(nil),        // 44: harness.v1.ConfigureGitHubAppRequest
+	(*ConfigureGitHubAppResponse)(nil),       // 45: harness.v1.ConfigureGitHubAppResponse
+	(*StartGitHubAppInstallRequest)(nil),     // 46: harness.v1.StartGitHubAppInstallRequest
+	(*StartGitHubAppInstallResponse)(nil),    // 47: harness.v1.StartGitHubAppInstallResponse
+	(*CompleteGitHubAppInstallRequest)(nil),  // 48: harness.v1.CompleteGitHubAppInstallRequest
+	(*CompleteGitHubAppInstallResponse)(nil), // 49: harness.v1.CompleteGitHubAppInstallResponse
+	(*TestGitHubAppConnectionRequest)(nil),   // 50: harness.v1.TestGitHubAppConnectionRequest
+	(*TestGitHubAppConnectionResponse)(nil),  // 51: harness.v1.TestGitHubAppConnectionResponse
+	(*DisconnectGitHubAppRequest)(nil),       // 52: harness.v1.DisconnectGitHubAppRequest
+	(*DisconnectGitHubAppResponse)(nil),      // 53: harness.v1.DisconnectGitHubAppResponse
+	(*ListMemoriesRequest)(nil),              // 54: harness.v1.ListMemoriesRequest
+	(*ListMemoriesResponse)(nil),             // 55: harness.v1.ListMemoriesResponse
+	(*UpsertMemoryRequest)(nil),              // 56: harness.v1.UpsertMemoryRequest
+	(*UpsertMemoryResponse)(nil),             // 57: harness.v1.UpsertMemoryResponse
+	(*DeleteMemoryRequest)(nil),              // 58: harness.v1.DeleteMemoryRequest
+	(*DeleteMemoryResponse)(nil),             // 59: harness.v1.DeleteMemoryResponse
+	(*ListSkillsRequest)(nil),                // 60: harness.v1.ListSkillsRequest
+	(*ListSkillsResponse)(nil),               // 61: harness.v1.ListSkillsResponse
+	(*UpsertSkillRequest)(nil),               // 62: harness.v1.UpsertSkillRequest
+	(*UpsertSkillResponse)(nil),              // 63: harness.v1.UpsertSkillResponse
+	(*DeleteSkillRequest)(nil),               // 64: harness.v1.DeleteSkillRequest
+	(*DeleteSkillResponse)(nil),              // 65: harness.v1.DeleteSkillResponse
+	(*ListMcpServersRequest)(nil),            // 66: harness.v1.ListMcpServersRequest
+	(*ListMcpServersResponse)(nil),           // 67: harness.v1.ListMcpServersResponse
+	(*UpsertMcpServerRequest)(nil),           // 68: harness.v1.UpsertMcpServerRequest
+	(*UpsertMcpServerResponse)(nil),          // 69: harness.v1.UpsertMcpServerResponse
+	(*DeleteMcpServerRequest)(nil),           // 70: harness.v1.DeleteMcpServerRequest
+	(*DeleteMcpServerResponse)(nil),          // 71: harness.v1.DeleteMcpServerResponse
+	(*WorkerNodeInfo)(nil),                   // 72: harness.v1.WorkerNodeInfo
+	(*ListWorkersRequest)(nil),               // 73: harness.v1.ListWorkersRequest
+	(*ListWorkersResponse)(nil),              // 74: harness.v1.ListWorkersResponse
+	(*SshHostConfig)(nil),                    // 75: harness.v1.SshHostConfig
+	(*UpsertSshHostRequest)(nil),             // 76: harness.v1.UpsertSshHostRequest
+	(*UpsertSshHostResponse)(nil),            // 77: harness.v1.UpsertSshHostResponse
+	(*ListSshHostsRequest)(nil),              // 78: harness.v1.ListSshHostsRequest
+	(*ListSshHostsResponse)(nil),             // 79: harness.v1.ListSshHostsResponse
+	(*DeploySshWorkerRequest)(nil),           // 80: harness.v1.DeploySshWorkerRequest
+	(*DeploySshWorkerResponse)(nil),          // 81: harness.v1.DeploySshWorkerResponse
+	(*DeleteSshHostRequest)(nil),             // 82: harness.v1.DeleteSshHostRequest
+	(*DeleteSshHostResponse)(nil),            // 83: harness.v1.DeleteSshHostResponse
+	(*K8SClusterConfig)(nil),                 // 84: harness.v1.K8sClusterConfig
+	(*UpsertK8SClusterRequest)(nil),          // 85: harness.v1.UpsertK8sClusterRequest
+	(*UpsertK8SClusterResponse)(nil),         // 86: harness.v1.UpsertK8sClusterResponse
+	(*ListK8SClustersRequest)(nil),           // 87: harness.v1.ListK8sClustersRequest
+	(*ListK8SClustersResponse)(nil),          // 88: harness.v1.ListK8sClustersResponse
+	(*DeleteK8SClusterRequest)(nil),          // 89: harness.v1.DeleteK8sClusterRequest
+	(*DeleteK8SClusterResponse)(nil),         // 90: harness.v1.DeleteK8sClusterResponse
+	(*EnvTemplate)(nil),                      // 91: harness.v1.EnvTemplate
+	(*UpsertEnvTemplateRequest)(nil),         // 92: harness.v1.UpsertEnvTemplateRequest
+	(*UpsertEnvTemplateResponse)(nil),        // 93: harness.v1.UpsertEnvTemplateResponse
+	(*ListEnvTemplatesRequest)(nil),          // 94: harness.v1.ListEnvTemplatesRequest
+	(*ListEnvTemplatesResponse)(nil),         // 95: harness.v1.ListEnvTemplatesResponse
+	(*DeleteEnvTemplateRequest)(nil),         // 96: harness.v1.DeleteEnvTemplateRequest
+	(*DeleteEnvTemplateResponse)(nil),        // 97: harness.v1.DeleteEnvTemplateResponse
+	(*GetControlUpdateStatusRequest)(nil),    // 98: harness.v1.GetControlUpdateStatusRequest
+	(*GetControlUpdateStatusResponse)(nil),   // 99: harness.v1.GetControlUpdateStatusResponse
+	(*TriggerControlUpdateRequest)(nil),      // 100: harness.v1.TriggerControlUpdateRequest
+	(*TriggerControlUpdateResponse)(nil),     // 101: harness.v1.TriggerControlUpdateResponse
+	(*WorkerUpdateEntry)(nil),                // 102: harness.v1.WorkerUpdateEntry
+	(*CheckWorkerUpdatesRequest)(nil),        // 103: harness.v1.CheckWorkerUpdatesRequest
+	(*CheckWorkerUpdatesResponse)(nil),       // 104: harness.v1.CheckWorkerUpdatesResponse
+	(*TriggerWorkerUpdateRequest)(nil),       // 105: harness.v1.TriggerWorkerUpdateRequest
+	(*TriggerWorkerUpdateResponse)(nil),      // 106: harness.v1.TriggerWorkerUpdateResponse
+	nil,                                      // 107: harness.v1.ModelProfile.ExtraHeadersEntry
+	nil,                                      // 108: harness.v1.WorkerNodeInfo.LabelsEntry
+	nil,                                      // 109: harness.v1.SshHostConfig.LabelsEntry
+	(*ExecutionPolicy)(nil),                  // 110: harness.v1.ExecutionPolicy
+	(RunStatus)(0),                           // 111: harness.v1.RunStatus
+	(PauseReason)(0),                         // 112: harness.v1.PauseReason
+	(*ChatMessage)(nil),                      // 113: harness.v1.ChatMessage
+	(*TodoItem)(nil),                         // 114: harness.v1.TodoItem
+	(*UsageRecord)(nil),                      // 115: harness.v1.UsageRecord
+	(*FileChangeDiff)(nil),                   // 116: harness.v1.FileChangeDiff
+	(*InterruptRequest)(nil),                 // 117: harness.v1.InterruptRequest
+	(*McpDiscovery)(nil),                     // 118: harness.v1.McpDiscovery
+	(*SessionGrant)(nil),                     // 119: harness.v1.SessionGrant
+	(*SandboxStatus)(nil),                    // 120: harness.v1.SandboxStatus
+	(ProviderKind)(0),                        // 121: harness.v1.ProviderKind
+	(ReasoningEffort)(0),                     // 122: harness.v1.ReasoningEffort
+	(*MemoryItem)(nil),                       // 123: harness.v1.MemoryItem
+	(*SkillBundle)(nil),                      // 124: harness.v1.SkillBundle
+	(*McpServerSpec)(nil),                    // 125: harness.v1.McpServerSpec
+	(*UpdateStatus)(nil),                     // 126: harness.v1.UpdateStatus
+	(*SandboxCapabilities)(nil),              // 127: harness.v1.SandboxCapabilities
+	(*BrowserCapabilities)(nil),              // 128: harness.v1.BrowserCapabilities
 }
 var file_harness_v1_catalog_cluster_proto_depIdxs = []int32{
 	0,   // 0: harness.v1.GetSystemInfoResponse.mode:type_name -> harness.v1.EndpointMode
-	108, // 1: harness.v1.Project.default_policy:type_name -> harness.v1.ExecutionPolicy
+	110, // 1: harness.v1.Project.default_policy:type_name -> harness.v1.ExecutionPolicy
 	3,   // 2: harness.v1.UpsertProjectRequest.project:type_name -> harness.v1.Project
 	3,   // 3: harness.v1.UpsertProjectResponse.project:type_name -> harness.v1.Project
 	3,   // 4: harness.v1.ListProjectsResponse.projects:type_name -> harness.v1.Project
-	109, // 5: harness.v1.SessionSummary.last_run_status:type_name -> harness.v1.RunStatus
-	110, // 6: harness.v1.SessionSummary.last_pause_reason:type_name -> harness.v1.PauseReason
+	111, // 5: harness.v1.SessionSummary.last_run_status:type_name -> harness.v1.RunStatus
+	112, // 6: harness.v1.SessionSummary.last_pause_reason:type_name -> harness.v1.PauseReason
 	10,  // 7: harness.v1.SessionDetail.summary:type_name -> harness.v1.SessionSummary
-	111, // 8: harness.v1.SessionDetail.messages:type_name -> harness.v1.ChatMessage
-	112, // 9: harness.v1.SessionDetail.todos:type_name -> harness.v1.TodoItem
-	113, // 10: harness.v1.SessionDetail.usage_records:type_name -> harness.v1.UsageRecord
-	114, // 11: harness.v1.SessionDetail.file_changes:type_name -> harness.v1.FileChangeDiff
-	115, // 12: harness.v1.SessionDetail.pending_interrupts:type_name -> harness.v1.InterruptRequest
-	116, // 13: harness.v1.SessionDetail.mcp_discovery:type_name -> harness.v1.McpDiscovery
-	117, // 14: harness.v1.SessionDetail.session_grants:type_name -> harness.v1.SessionGrant
-	118, // 15: harness.v1.SessionDetail.sandbox_status:type_name -> harness.v1.SandboxStatus
-	11,  // 16: harness.v1.CreateSessionResponse.session:type_name -> harness.v1.SessionDetail
-	11,  // 17: harness.v1.GetSessionResponse.session:type_name -> harness.v1.SessionDetail
-	10,  // 18: harness.v1.ListSessionsResponse.sessions:type_name -> harness.v1.SessionSummary
-	10,  // 19: harness.v1.UpdateSessionResponse.summary:type_name -> harness.v1.SessionSummary
-	119, // 20: harness.v1.ModelProfile.kind:type_name -> harness.v1.ProviderKind
-	105, // 21: harness.v1.ModelProfile.extra_headers:type_name -> harness.v1.ModelProfile.ExtraHeadersEntry
-	120, // 22: harness.v1.ModelProfile.reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	120, // 23: harness.v1.ModelProfile.compaction_reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	22,  // 24: harness.v1.UpsertModelProfileRequest.profile:type_name -> harness.v1.ModelProfile
-	22,  // 25: harness.v1.UpsertModelProfileResponse.profile:type_name -> harness.v1.ModelProfile
-	22,  // 26: harness.v1.ListModelProfilesResponse.profiles:type_name -> harness.v1.ModelProfile
-	119, // 27: harness.v1.ProviderPreview.kind:type_name -> harness.v1.ProviderKind
-	27,  // 28: harness.v1.ListProviderModelsRequest.preview:type_name -> harness.v1.ProviderPreview
-	29,  // 29: harness.v1.ListProviderModelsResponse.models:type_name -> harness.v1.ProviderModel
-	22,  // 30: harness.v1.CompleteChatGptOAuthResponse.profile:type_name -> harness.v1.ModelProfile
-	22,  // 31: harness.v1.SignOutChatGptOAuthResponse.profile:type_name -> harness.v1.ModelProfile
-	39,  // 32: harness.v1.GetGitHubAppStatusResponse.status:type_name -> harness.v1.GitHubAppStatus
-	39,  // 33: harness.v1.ConfigureGitHubAppResponse.status:type_name -> harness.v1.GitHubAppStatus
-	39,  // 34: harness.v1.CompleteGitHubAppInstallResponse.status:type_name -> harness.v1.GitHubAppStatus
-	39,  // 35: harness.v1.TestGitHubAppConnectionResponse.status:type_name -> harness.v1.GitHubAppStatus
-	121, // 36: harness.v1.ListMemoriesResponse.memories:type_name -> harness.v1.MemoryItem
-	121, // 37: harness.v1.UpsertMemoryRequest.memory:type_name -> harness.v1.MemoryItem
-	121, // 38: harness.v1.UpsertMemoryResponse.memory:type_name -> harness.v1.MemoryItem
-	122, // 39: harness.v1.ListSkillsResponse.skills:type_name -> harness.v1.SkillBundle
-	122, // 40: harness.v1.UpsertSkillRequest.skill:type_name -> harness.v1.SkillBundle
-	122, // 41: harness.v1.UpsertSkillResponse.skill:type_name -> harness.v1.SkillBundle
-	123, // 42: harness.v1.ListMcpServersResponse.mcp_servers:type_name -> harness.v1.McpServerSpec
-	123, // 43: harness.v1.UpsertMcpServerRequest.mcp_server:type_name -> harness.v1.McpServerSpec
-	123, // 44: harness.v1.UpsertMcpServerResponse.mcp_server:type_name -> harness.v1.McpServerSpec
-	106, // 45: harness.v1.WorkerNodeInfo.labels:type_name -> harness.v1.WorkerNodeInfo.LabelsEntry
-	124, // 46: harness.v1.WorkerNodeInfo.update_status:type_name -> harness.v1.UpdateStatus
-	125, // 47: harness.v1.WorkerNodeInfo.sandbox_capabilities:type_name -> harness.v1.SandboxCapabilities
-	70,  // 48: harness.v1.ListWorkersResponse.workers:type_name -> harness.v1.WorkerNodeInfo
-	107, // 49: harness.v1.SshHostConfig.labels:type_name -> harness.v1.SshHostConfig.LabelsEntry
-	73,  // 50: harness.v1.UpsertSshHostRequest.host:type_name -> harness.v1.SshHostConfig
-	73,  // 51: harness.v1.UpsertSshHostResponse.host:type_name -> harness.v1.SshHostConfig
-	73,  // 52: harness.v1.ListSshHostsResponse.hosts:type_name -> harness.v1.SshHostConfig
-	73,  // 53: harness.v1.DeploySshWorkerResponse.host:type_name -> harness.v1.SshHostConfig
-	82,  // 54: harness.v1.UpsertK8sClusterRequest.cluster:type_name -> harness.v1.K8sClusterConfig
-	82,  // 55: harness.v1.UpsertK8sClusterResponse.cluster:type_name -> harness.v1.K8sClusterConfig
-	82,  // 56: harness.v1.ListK8sClustersResponse.clusters:type_name -> harness.v1.K8sClusterConfig
-	89,  // 57: harness.v1.UpsertEnvTemplateRequest.template:type_name -> harness.v1.EnvTemplate
-	89,  // 58: harness.v1.UpsertEnvTemplateResponse.template:type_name -> harness.v1.EnvTemplate
-	89,  // 59: harness.v1.ListEnvTemplatesResponse.templates:type_name -> harness.v1.EnvTemplate
-	124, // 60: harness.v1.GetControlUpdateStatusResponse.status:type_name -> harness.v1.UpdateStatus
-	124, // 61: harness.v1.TriggerControlUpdateResponse.status:type_name -> harness.v1.UpdateStatus
-	124, // 62: harness.v1.WorkerUpdateEntry.status:type_name -> harness.v1.UpdateStatus
-	100, // 63: harness.v1.CheckWorkerUpdatesResponse.workers:type_name -> harness.v1.WorkerUpdateEntry
-	100, // 64: harness.v1.TriggerWorkerUpdateResponse.workers:type_name -> harness.v1.WorkerUpdateEntry
-	1,   // 65: harness.v1.CatalogService.GetSystemInfo:input_type -> harness.v1.GetSystemInfoRequest
-	4,   // 66: harness.v1.CatalogService.UpsertProject:input_type -> harness.v1.UpsertProjectRequest
-	6,   // 67: harness.v1.CatalogService.ListProjects:input_type -> harness.v1.ListProjectsRequest
-	8,   // 68: harness.v1.CatalogService.DeleteProject:input_type -> harness.v1.DeleteProjectRequest
-	12,  // 69: harness.v1.CatalogService.CreateSession:input_type -> harness.v1.CreateSessionRequest
-	14,  // 70: harness.v1.CatalogService.GetSession:input_type -> harness.v1.GetSessionRequest
-	16,  // 71: harness.v1.CatalogService.ListSessions:input_type -> harness.v1.ListSessionsRequest
-	18,  // 72: harness.v1.CatalogService.UpdateSession:input_type -> harness.v1.UpdateSessionRequest
-	20,  // 73: harness.v1.CatalogService.DeleteSession:input_type -> harness.v1.DeleteSessionRequest
-	23,  // 74: harness.v1.CatalogService.UpsertModelProfile:input_type -> harness.v1.UpsertModelProfileRequest
-	25,  // 75: harness.v1.CatalogService.ListModelProfiles:input_type -> harness.v1.ListModelProfilesRequest
-	28,  // 76: harness.v1.CatalogService.ListProviderModels:input_type -> harness.v1.ListProviderModelsRequest
-	31,  // 77: harness.v1.CatalogService.DeleteModelProfile:input_type -> harness.v1.DeleteModelProfileRequest
-	33,  // 78: harness.v1.CatalogService.StartChatGptOAuth:input_type -> harness.v1.StartChatGptOAuthRequest
-	35,  // 79: harness.v1.CatalogService.CompleteChatGptOAuth:input_type -> harness.v1.CompleteChatGptOAuthRequest
-	37,  // 80: harness.v1.CatalogService.SignOutChatGptOAuth:input_type -> harness.v1.SignOutChatGptOAuthRequest
-	40,  // 81: harness.v1.CatalogService.GetGitHubAppStatus:input_type -> harness.v1.GetGitHubAppStatusRequest
-	42,  // 82: harness.v1.CatalogService.ConfigureGitHubApp:input_type -> harness.v1.ConfigureGitHubAppRequest
-	44,  // 83: harness.v1.CatalogService.StartGitHubAppInstall:input_type -> harness.v1.StartGitHubAppInstallRequest
-	46,  // 84: harness.v1.CatalogService.CompleteGitHubAppInstall:input_type -> harness.v1.CompleteGitHubAppInstallRequest
-	48,  // 85: harness.v1.CatalogService.TestGitHubAppConnection:input_type -> harness.v1.TestGitHubAppConnectionRequest
-	50,  // 86: harness.v1.CatalogService.DisconnectGitHubApp:input_type -> harness.v1.DisconnectGitHubAppRequest
-	52,  // 87: harness.v1.CatalogService.ListMemories:input_type -> harness.v1.ListMemoriesRequest
-	54,  // 88: harness.v1.CatalogService.UpsertMemory:input_type -> harness.v1.UpsertMemoryRequest
-	56,  // 89: harness.v1.CatalogService.DeleteMemory:input_type -> harness.v1.DeleteMemoryRequest
-	58,  // 90: harness.v1.CatalogService.ListSkills:input_type -> harness.v1.ListSkillsRequest
-	60,  // 91: harness.v1.CatalogService.UpsertSkill:input_type -> harness.v1.UpsertSkillRequest
-	62,  // 92: harness.v1.CatalogService.DeleteSkill:input_type -> harness.v1.DeleteSkillRequest
-	64,  // 93: harness.v1.CatalogService.ListMcpServers:input_type -> harness.v1.ListMcpServersRequest
-	66,  // 94: harness.v1.CatalogService.UpsertMcpServer:input_type -> harness.v1.UpsertMcpServerRequest
-	68,  // 95: harness.v1.CatalogService.DeleteMcpServer:input_type -> harness.v1.DeleteMcpServerRequest
-	71,  // 96: harness.v1.ClusterAdminService.ListWorkers:input_type -> harness.v1.ListWorkersRequest
-	96,  // 97: harness.v1.ClusterAdminService.GetControlUpdateStatus:input_type -> harness.v1.GetControlUpdateStatusRequest
-	98,  // 98: harness.v1.ClusterAdminService.TriggerControlUpdate:input_type -> harness.v1.TriggerControlUpdateRequest
-	101, // 99: harness.v1.ClusterAdminService.CheckWorkerUpdates:input_type -> harness.v1.CheckWorkerUpdatesRequest
-	103, // 100: harness.v1.ClusterAdminService.TriggerWorkerUpdate:input_type -> harness.v1.TriggerWorkerUpdateRequest
-	74,  // 101: harness.v1.ClusterAdminService.UpsertSshHost:input_type -> harness.v1.UpsertSshHostRequest
-	76,  // 102: harness.v1.ClusterAdminService.ListSshHosts:input_type -> harness.v1.ListSshHostsRequest
-	78,  // 103: harness.v1.ClusterAdminService.DeploySshWorker:input_type -> harness.v1.DeploySshWorkerRequest
-	80,  // 104: harness.v1.ClusterAdminService.DeleteSshHost:input_type -> harness.v1.DeleteSshHostRequest
-	83,  // 105: harness.v1.ClusterAdminService.UpsertK8sCluster:input_type -> harness.v1.UpsertK8sClusterRequest
-	85,  // 106: harness.v1.ClusterAdminService.ListK8sClusters:input_type -> harness.v1.ListK8sClustersRequest
-	87,  // 107: harness.v1.ClusterAdminService.DeleteK8sCluster:input_type -> harness.v1.DeleteK8sClusterRequest
-	90,  // 108: harness.v1.ClusterAdminService.UpsertEnvTemplate:input_type -> harness.v1.UpsertEnvTemplateRequest
-	92,  // 109: harness.v1.ClusterAdminService.ListEnvTemplates:input_type -> harness.v1.ListEnvTemplatesRequest
-	94,  // 110: harness.v1.ClusterAdminService.DeleteEnvTemplate:input_type -> harness.v1.DeleteEnvTemplateRequest
-	2,   // 111: harness.v1.CatalogService.GetSystemInfo:output_type -> harness.v1.GetSystemInfoResponse
-	5,   // 112: harness.v1.CatalogService.UpsertProject:output_type -> harness.v1.UpsertProjectResponse
-	7,   // 113: harness.v1.CatalogService.ListProjects:output_type -> harness.v1.ListProjectsResponse
-	9,   // 114: harness.v1.CatalogService.DeleteProject:output_type -> harness.v1.DeleteProjectResponse
-	13,  // 115: harness.v1.CatalogService.CreateSession:output_type -> harness.v1.CreateSessionResponse
-	15,  // 116: harness.v1.CatalogService.GetSession:output_type -> harness.v1.GetSessionResponse
-	17,  // 117: harness.v1.CatalogService.ListSessions:output_type -> harness.v1.ListSessionsResponse
-	19,  // 118: harness.v1.CatalogService.UpdateSession:output_type -> harness.v1.UpdateSessionResponse
-	21,  // 119: harness.v1.CatalogService.DeleteSession:output_type -> harness.v1.DeleteSessionResponse
-	24,  // 120: harness.v1.CatalogService.UpsertModelProfile:output_type -> harness.v1.UpsertModelProfileResponse
-	26,  // 121: harness.v1.CatalogService.ListModelProfiles:output_type -> harness.v1.ListModelProfilesResponse
-	30,  // 122: harness.v1.CatalogService.ListProviderModels:output_type -> harness.v1.ListProviderModelsResponse
-	32,  // 123: harness.v1.CatalogService.DeleteModelProfile:output_type -> harness.v1.DeleteModelProfileResponse
-	34,  // 124: harness.v1.CatalogService.StartChatGptOAuth:output_type -> harness.v1.StartChatGptOAuthResponse
-	36,  // 125: harness.v1.CatalogService.CompleteChatGptOAuth:output_type -> harness.v1.CompleteChatGptOAuthResponse
-	38,  // 126: harness.v1.CatalogService.SignOutChatGptOAuth:output_type -> harness.v1.SignOutChatGptOAuthResponse
-	41,  // 127: harness.v1.CatalogService.GetGitHubAppStatus:output_type -> harness.v1.GetGitHubAppStatusResponse
-	43,  // 128: harness.v1.CatalogService.ConfigureGitHubApp:output_type -> harness.v1.ConfigureGitHubAppResponse
-	45,  // 129: harness.v1.CatalogService.StartGitHubAppInstall:output_type -> harness.v1.StartGitHubAppInstallResponse
-	47,  // 130: harness.v1.CatalogService.CompleteGitHubAppInstall:output_type -> harness.v1.CompleteGitHubAppInstallResponse
-	49,  // 131: harness.v1.CatalogService.TestGitHubAppConnection:output_type -> harness.v1.TestGitHubAppConnectionResponse
-	51,  // 132: harness.v1.CatalogService.DisconnectGitHubApp:output_type -> harness.v1.DisconnectGitHubAppResponse
-	53,  // 133: harness.v1.CatalogService.ListMemories:output_type -> harness.v1.ListMemoriesResponse
-	55,  // 134: harness.v1.CatalogService.UpsertMemory:output_type -> harness.v1.UpsertMemoryResponse
-	57,  // 135: harness.v1.CatalogService.DeleteMemory:output_type -> harness.v1.DeleteMemoryResponse
-	59,  // 136: harness.v1.CatalogService.ListSkills:output_type -> harness.v1.ListSkillsResponse
-	61,  // 137: harness.v1.CatalogService.UpsertSkill:output_type -> harness.v1.UpsertSkillResponse
-	63,  // 138: harness.v1.CatalogService.DeleteSkill:output_type -> harness.v1.DeleteSkillResponse
-	65,  // 139: harness.v1.CatalogService.ListMcpServers:output_type -> harness.v1.ListMcpServersResponse
-	67,  // 140: harness.v1.CatalogService.UpsertMcpServer:output_type -> harness.v1.UpsertMcpServerResponse
-	69,  // 141: harness.v1.CatalogService.DeleteMcpServer:output_type -> harness.v1.DeleteMcpServerResponse
-	72,  // 142: harness.v1.ClusterAdminService.ListWorkers:output_type -> harness.v1.ListWorkersResponse
-	97,  // 143: harness.v1.ClusterAdminService.GetControlUpdateStatus:output_type -> harness.v1.GetControlUpdateStatusResponse
-	99,  // 144: harness.v1.ClusterAdminService.TriggerControlUpdate:output_type -> harness.v1.TriggerControlUpdateResponse
-	102, // 145: harness.v1.ClusterAdminService.CheckWorkerUpdates:output_type -> harness.v1.CheckWorkerUpdatesResponse
-	104, // 146: harness.v1.ClusterAdminService.TriggerWorkerUpdate:output_type -> harness.v1.TriggerWorkerUpdateResponse
-	75,  // 147: harness.v1.ClusterAdminService.UpsertSshHost:output_type -> harness.v1.UpsertSshHostResponse
-	77,  // 148: harness.v1.ClusterAdminService.ListSshHosts:output_type -> harness.v1.ListSshHostsResponse
-	79,  // 149: harness.v1.ClusterAdminService.DeploySshWorker:output_type -> harness.v1.DeploySshWorkerResponse
-	81,  // 150: harness.v1.ClusterAdminService.DeleteSshHost:output_type -> harness.v1.DeleteSshHostResponse
-	84,  // 151: harness.v1.ClusterAdminService.UpsertK8sCluster:output_type -> harness.v1.UpsertK8sClusterResponse
-	86,  // 152: harness.v1.ClusterAdminService.ListK8sClusters:output_type -> harness.v1.ListK8sClustersResponse
-	88,  // 153: harness.v1.ClusterAdminService.DeleteK8sCluster:output_type -> harness.v1.DeleteK8sClusterResponse
-	91,  // 154: harness.v1.ClusterAdminService.UpsertEnvTemplate:output_type -> harness.v1.UpsertEnvTemplateResponse
-	93,  // 155: harness.v1.ClusterAdminService.ListEnvTemplates:output_type -> harness.v1.ListEnvTemplatesResponse
-	95,  // 156: harness.v1.ClusterAdminService.DeleteEnvTemplate:output_type -> harness.v1.DeleteEnvTemplateResponse
-	111, // [111:157] is the sub-list for method output_type
-	65,  // [65:111] is the sub-list for method input_type
-	65,  // [65:65] is the sub-list for extension type_name
-	65,  // [65:65] is the sub-list for extension extendee
-	0,   // [0:65] is the sub-list for field type_name
+	113, // 8: harness.v1.SessionDetail.messages:type_name -> harness.v1.ChatMessage
+	114, // 9: harness.v1.SessionDetail.todos:type_name -> harness.v1.TodoItem
+	115, // 10: harness.v1.SessionDetail.usage_records:type_name -> harness.v1.UsageRecord
+	116, // 11: harness.v1.SessionDetail.file_changes:type_name -> harness.v1.FileChangeDiff
+	117, // 12: harness.v1.SessionDetail.pending_interrupts:type_name -> harness.v1.InterruptRequest
+	118, // 13: harness.v1.SessionDetail.mcp_discovery:type_name -> harness.v1.McpDiscovery
+	119, // 14: harness.v1.SessionDetail.session_grants:type_name -> harness.v1.SessionGrant
+	120, // 15: harness.v1.SessionDetail.sandbox_status:type_name -> harness.v1.SandboxStatus
+	113, // 16: harness.v1.SessionDetail.archive:type_name -> harness.v1.ChatMessage
+	11,  // 17: harness.v1.CreateSessionResponse.session:type_name -> harness.v1.SessionDetail
+	11,  // 18: harness.v1.GetSessionResponse.session:type_name -> harness.v1.SessionDetail
+	10,  // 19: harness.v1.ListSessionsResponse.sessions:type_name -> harness.v1.SessionSummary
+	10,  // 20: harness.v1.UpdateSessionResponse.summary:type_name -> harness.v1.SessionSummary
+	121, // 21: harness.v1.ModelProfile.kind:type_name -> harness.v1.ProviderKind
+	107, // 22: harness.v1.ModelProfile.extra_headers:type_name -> harness.v1.ModelProfile.ExtraHeadersEntry
+	122, // 23: harness.v1.ModelProfile.reasoning_effort:type_name -> harness.v1.ReasoningEffort
+	122, // 24: harness.v1.ModelProfile.compaction_reasoning_effort:type_name -> harness.v1.ReasoningEffort
+	22,  // 25: harness.v1.UpsertModelProfileRequest.profile:type_name -> harness.v1.ModelProfile
+	22,  // 26: harness.v1.UpsertModelProfileResponse.profile:type_name -> harness.v1.ModelProfile
+	22,  // 27: harness.v1.ListModelProfilesResponse.profiles:type_name -> harness.v1.ModelProfile
+	121, // 28: harness.v1.ProviderPreview.kind:type_name -> harness.v1.ProviderKind
+	27,  // 29: harness.v1.ListProviderModelsRequest.preview:type_name -> harness.v1.ProviderPreview
+	31,  // 30: harness.v1.ListProviderModelsResponse.models:type_name -> harness.v1.ProviderModel
+	22,  // 31: harness.v1.CompleteChatGptOAuthResponse.profile:type_name -> harness.v1.ModelProfile
+	22,  // 32: harness.v1.SignOutChatGptOAuthResponse.profile:type_name -> harness.v1.ModelProfile
+	41,  // 33: harness.v1.GetGitHubAppStatusResponse.status:type_name -> harness.v1.GitHubAppStatus
+	41,  // 34: harness.v1.ConfigureGitHubAppResponse.status:type_name -> harness.v1.GitHubAppStatus
+	41,  // 35: harness.v1.CompleteGitHubAppInstallResponse.status:type_name -> harness.v1.GitHubAppStatus
+	41,  // 36: harness.v1.TestGitHubAppConnectionResponse.status:type_name -> harness.v1.GitHubAppStatus
+	123, // 37: harness.v1.ListMemoriesResponse.memories:type_name -> harness.v1.MemoryItem
+	123, // 38: harness.v1.UpsertMemoryRequest.memory:type_name -> harness.v1.MemoryItem
+	123, // 39: harness.v1.UpsertMemoryResponse.memory:type_name -> harness.v1.MemoryItem
+	124, // 40: harness.v1.ListSkillsResponse.skills:type_name -> harness.v1.SkillBundle
+	124, // 41: harness.v1.UpsertSkillRequest.skill:type_name -> harness.v1.SkillBundle
+	124, // 42: harness.v1.UpsertSkillResponse.skill:type_name -> harness.v1.SkillBundle
+	125, // 43: harness.v1.ListMcpServersResponse.mcp_servers:type_name -> harness.v1.McpServerSpec
+	125, // 44: harness.v1.UpsertMcpServerRequest.mcp_server:type_name -> harness.v1.McpServerSpec
+	125, // 45: harness.v1.UpsertMcpServerResponse.mcp_server:type_name -> harness.v1.McpServerSpec
+	108, // 46: harness.v1.WorkerNodeInfo.labels:type_name -> harness.v1.WorkerNodeInfo.LabelsEntry
+	126, // 47: harness.v1.WorkerNodeInfo.update_status:type_name -> harness.v1.UpdateStatus
+	127, // 48: harness.v1.WorkerNodeInfo.sandbox_capabilities:type_name -> harness.v1.SandboxCapabilities
+	128, // 49: harness.v1.WorkerNodeInfo.browser_capabilities:type_name -> harness.v1.BrowserCapabilities
+	72,  // 50: harness.v1.ListWorkersResponse.workers:type_name -> harness.v1.WorkerNodeInfo
+	109, // 51: harness.v1.SshHostConfig.labels:type_name -> harness.v1.SshHostConfig.LabelsEntry
+	75,  // 52: harness.v1.UpsertSshHostRequest.host:type_name -> harness.v1.SshHostConfig
+	75,  // 53: harness.v1.UpsertSshHostResponse.host:type_name -> harness.v1.SshHostConfig
+	75,  // 54: harness.v1.ListSshHostsResponse.hosts:type_name -> harness.v1.SshHostConfig
+	75,  // 55: harness.v1.DeploySshWorkerResponse.host:type_name -> harness.v1.SshHostConfig
+	84,  // 56: harness.v1.UpsertK8sClusterRequest.cluster:type_name -> harness.v1.K8sClusterConfig
+	84,  // 57: harness.v1.UpsertK8sClusterResponse.cluster:type_name -> harness.v1.K8sClusterConfig
+	84,  // 58: harness.v1.ListK8sClustersResponse.clusters:type_name -> harness.v1.K8sClusterConfig
+	91,  // 59: harness.v1.UpsertEnvTemplateRequest.template:type_name -> harness.v1.EnvTemplate
+	91,  // 60: harness.v1.UpsertEnvTemplateResponse.template:type_name -> harness.v1.EnvTemplate
+	91,  // 61: harness.v1.ListEnvTemplatesResponse.templates:type_name -> harness.v1.EnvTemplate
+	126, // 62: harness.v1.GetControlUpdateStatusResponse.status:type_name -> harness.v1.UpdateStatus
+	126, // 63: harness.v1.TriggerControlUpdateResponse.status:type_name -> harness.v1.UpdateStatus
+	126, // 64: harness.v1.WorkerUpdateEntry.status:type_name -> harness.v1.UpdateStatus
+	102, // 65: harness.v1.CheckWorkerUpdatesResponse.workers:type_name -> harness.v1.WorkerUpdateEntry
+	102, // 66: harness.v1.TriggerWorkerUpdateResponse.workers:type_name -> harness.v1.WorkerUpdateEntry
+	1,   // 67: harness.v1.CatalogService.GetSystemInfo:input_type -> harness.v1.GetSystemInfoRequest
+	4,   // 68: harness.v1.CatalogService.UpsertProject:input_type -> harness.v1.UpsertProjectRequest
+	6,   // 69: harness.v1.CatalogService.ListProjects:input_type -> harness.v1.ListProjectsRequest
+	8,   // 70: harness.v1.CatalogService.DeleteProject:input_type -> harness.v1.DeleteProjectRequest
+	12,  // 71: harness.v1.CatalogService.CreateSession:input_type -> harness.v1.CreateSessionRequest
+	14,  // 72: harness.v1.CatalogService.GetSession:input_type -> harness.v1.GetSessionRequest
+	16,  // 73: harness.v1.CatalogService.ListSessions:input_type -> harness.v1.ListSessionsRequest
+	18,  // 74: harness.v1.CatalogService.UpdateSession:input_type -> harness.v1.UpdateSessionRequest
+	20,  // 75: harness.v1.CatalogService.DeleteSession:input_type -> harness.v1.DeleteSessionRequest
+	23,  // 76: harness.v1.CatalogService.UpsertModelProfile:input_type -> harness.v1.UpsertModelProfileRequest
+	25,  // 77: harness.v1.CatalogService.ListModelProfiles:input_type -> harness.v1.ListModelProfilesRequest
+	28,  // 78: harness.v1.CatalogService.TestModel:input_type -> harness.v1.TestModelRequest
+	30,  // 79: harness.v1.CatalogService.ListProviderModels:input_type -> harness.v1.ListProviderModelsRequest
+	33,  // 80: harness.v1.CatalogService.DeleteModelProfile:input_type -> harness.v1.DeleteModelProfileRequest
+	35,  // 81: harness.v1.CatalogService.StartChatGptOAuth:input_type -> harness.v1.StartChatGptOAuthRequest
+	37,  // 82: harness.v1.CatalogService.CompleteChatGptOAuth:input_type -> harness.v1.CompleteChatGptOAuthRequest
+	39,  // 83: harness.v1.CatalogService.SignOutChatGptOAuth:input_type -> harness.v1.SignOutChatGptOAuthRequest
+	42,  // 84: harness.v1.CatalogService.GetGitHubAppStatus:input_type -> harness.v1.GetGitHubAppStatusRequest
+	44,  // 85: harness.v1.CatalogService.ConfigureGitHubApp:input_type -> harness.v1.ConfigureGitHubAppRequest
+	46,  // 86: harness.v1.CatalogService.StartGitHubAppInstall:input_type -> harness.v1.StartGitHubAppInstallRequest
+	48,  // 87: harness.v1.CatalogService.CompleteGitHubAppInstall:input_type -> harness.v1.CompleteGitHubAppInstallRequest
+	50,  // 88: harness.v1.CatalogService.TestGitHubAppConnection:input_type -> harness.v1.TestGitHubAppConnectionRequest
+	52,  // 89: harness.v1.CatalogService.DisconnectGitHubApp:input_type -> harness.v1.DisconnectGitHubAppRequest
+	54,  // 90: harness.v1.CatalogService.ListMemories:input_type -> harness.v1.ListMemoriesRequest
+	56,  // 91: harness.v1.CatalogService.UpsertMemory:input_type -> harness.v1.UpsertMemoryRequest
+	58,  // 92: harness.v1.CatalogService.DeleteMemory:input_type -> harness.v1.DeleteMemoryRequest
+	60,  // 93: harness.v1.CatalogService.ListSkills:input_type -> harness.v1.ListSkillsRequest
+	62,  // 94: harness.v1.CatalogService.UpsertSkill:input_type -> harness.v1.UpsertSkillRequest
+	64,  // 95: harness.v1.CatalogService.DeleteSkill:input_type -> harness.v1.DeleteSkillRequest
+	66,  // 96: harness.v1.CatalogService.ListMcpServers:input_type -> harness.v1.ListMcpServersRequest
+	68,  // 97: harness.v1.CatalogService.UpsertMcpServer:input_type -> harness.v1.UpsertMcpServerRequest
+	70,  // 98: harness.v1.CatalogService.DeleteMcpServer:input_type -> harness.v1.DeleteMcpServerRequest
+	73,  // 99: harness.v1.ClusterAdminService.ListWorkers:input_type -> harness.v1.ListWorkersRequest
+	98,  // 100: harness.v1.ClusterAdminService.GetControlUpdateStatus:input_type -> harness.v1.GetControlUpdateStatusRequest
+	100, // 101: harness.v1.ClusterAdminService.TriggerControlUpdate:input_type -> harness.v1.TriggerControlUpdateRequest
+	103, // 102: harness.v1.ClusterAdminService.CheckWorkerUpdates:input_type -> harness.v1.CheckWorkerUpdatesRequest
+	105, // 103: harness.v1.ClusterAdminService.TriggerWorkerUpdate:input_type -> harness.v1.TriggerWorkerUpdateRequest
+	76,  // 104: harness.v1.ClusterAdminService.UpsertSshHost:input_type -> harness.v1.UpsertSshHostRequest
+	78,  // 105: harness.v1.ClusterAdminService.ListSshHosts:input_type -> harness.v1.ListSshHostsRequest
+	80,  // 106: harness.v1.ClusterAdminService.DeploySshWorker:input_type -> harness.v1.DeploySshWorkerRequest
+	82,  // 107: harness.v1.ClusterAdminService.DeleteSshHost:input_type -> harness.v1.DeleteSshHostRequest
+	85,  // 108: harness.v1.ClusterAdminService.UpsertK8sCluster:input_type -> harness.v1.UpsertK8sClusterRequest
+	87,  // 109: harness.v1.ClusterAdminService.ListK8sClusters:input_type -> harness.v1.ListK8sClustersRequest
+	89,  // 110: harness.v1.ClusterAdminService.DeleteK8sCluster:input_type -> harness.v1.DeleteK8sClusterRequest
+	92,  // 111: harness.v1.ClusterAdminService.UpsertEnvTemplate:input_type -> harness.v1.UpsertEnvTemplateRequest
+	94,  // 112: harness.v1.ClusterAdminService.ListEnvTemplates:input_type -> harness.v1.ListEnvTemplatesRequest
+	96,  // 113: harness.v1.ClusterAdminService.DeleteEnvTemplate:input_type -> harness.v1.DeleteEnvTemplateRequest
+	2,   // 114: harness.v1.CatalogService.GetSystemInfo:output_type -> harness.v1.GetSystemInfoResponse
+	5,   // 115: harness.v1.CatalogService.UpsertProject:output_type -> harness.v1.UpsertProjectResponse
+	7,   // 116: harness.v1.CatalogService.ListProjects:output_type -> harness.v1.ListProjectsResponse
+	9,   // 117: harness.v1.CatalogService.DeleteProject:output_type -> harness.v1.DeleteProjectResponse
+	13,  // 118: harness.v1.CatalogService.CreateSession:output_type -> harness.v1.CreateSessionResponse
+	15,  // 119: harness.v1.CatalogService.GetSession:output_type -> harness.v1.GetSessionResponse
+	17,  // 120: harness.v1.CatalogService.ListSessions:output_type -> harness.v1.ListSessionsResponse
+	19,  // 121: harness.v1.CatalogService.UpdateSession:output_type -> harness.v1.UpdateSessionResponse
+	21,  // 122: harness.v1.CatalogService.DeleteSession:output_type -> harness.v1.DeleteSessionResponse
+	24,  // 123: harness.v1.CatalogService.UpsertModelProfile:output_type -> harness.v1.UpsertModelProfileResponse
+	26,  // 124: harness.v1.CatalogService.ListModelProfiles:output_type -> harness.v1.ListModelProfilesResponse
+	29,  // 125: harness.v1.CatalogService.TestModel:output_type -> harness.v1.TestModelResponse
+	32,  // 126: harness.v1.CatalogService.ListProviderModels:output_type -> harness.v1.ListProviderModelsResponse
+	34,  // 127: harness.v1.CatalogService.DeleteModelProfile:output_type -> harness.v1.DeleteModelProfileResponse
+	36,  // 128: harness.v1.CatalogService.StartChatGptOAuth:output_type -> harness.v1.StartChatGptOAuthResponse
+	38,  // 129: harness.v1.CatalogService.CompleteChatGptOAuth:output_type -> harness.v1.CompleteChatGptOAuthResponse
+	40,  // 130: harness.v1.CatalogService.SignOutChatGptOAuth:output_type -> harness.v1.SignOutChatGptOAuthResponse
+	43,  // 131: harness.v1.CatalogService.GetGitHubAppStatus:output_type -> harness.v1.GetGitHubAppStatusResponse
+	45,  // 132: harness.v1.CatalogService.ConfigureGitHubApp:output_type -> harness.v1.ConfigureGitHubAppResponse
+	47,  // 133: harness.v1.CatalogService.StartGitHubAppInstall:output_type -> harness.v1.StartGitHubAppInstallResponse
+	49,  // 134: harness.v1.CatalogService.CompleteGitHubAppInstall:output_type -> harness.v1.CompleteGitHubAppInstallResponse
+	51,  // 135: harness.v1.CatalogService.TestGitHubAppConnection:output_type -> harness.v1.TestGitHubAppConnectionResponse
+	53,  // 136: harness.v1.CatalogService.DisconnectGitHubApp:output_type -> harness.v1.DisconnectGitHubAppResponse
+	55,  // 137: harness.v1.CatalogService.ListMemories:output_type -> harness.v1.ListMemoriesResponse
+	57,  // 138: harness.v1.CatalogService.UpsertMemory:output_type -> harness.v1.UpsertMemoryResponse
+	59,  // 139: harness.v1.CatalogService.DeleteMemory:output_type -> harness.v1.DeleteMemoryResponse
+	61,  // 140: harness.v1.CatalogService.ListSkills:output_type -> harness.v1.ListSkillsResponse
+	63,  // 141: harness.v1.CatalogService.UpsertSkill:output_type -> harness.v1.UpsertSkillResponse
+	65,  // 142: harness.v1.CatalogService.DeleteSkill:output_type -> harness.v1.DeleteSkillResponse
+	67,  // 143: harness.v1.CatalogService.ListMcpServers:output_type -> harness.v1.ListMcpServersResponse
+	69,  // 144: harness.v1.CatalogService.UpsertMcpServer:output_type -> harness.v1.UpsertMcpServerResponse
+	71,  // 145: harness.v1.CatalogService.DeleteMcpServer:output_type -> harness.v1.DeleteMcpServerResponse
+	74,  // 146: harness.v1.ClusterAdminService.ListWorkers:output_type -> harness.v1.ListWorkersResponse
+	99,  // 147: harness.v1.ClusterAdminService.GetControlUpdateStatus:output_type -> harness.v1.GetControlUpdateStatusResponse
+	101, // 148: harness.v1.ClusterAdminService.TriggerControlUpdate:output_type -> harness.v1.TriggerControlUpdateResponse
+	104, // 149: harness.v1.ClusterAdminService.CheckWorkerUpdates:output_type -> harness.v1.CheckWorkerUpdatesResponse
+	106, // 150: harness.v1.ClusterAdminService.TriggerWorkerUpdate:output_type -> harness.v1.TriggerWorkerUpdateResponse
+	77,  // 151: harness.v1.ClusterAdminService.UpsertSshHost:output_type -> harness.v1.UpsertSshHostResponse
+	79,  // 152: harness.v1.ClusterAdminService.ListSshHosts:output_type -> harness.v1.ListSshHostsResponse
+	81,  // 153: harness.v1.ClusterAdminService.DeploySshWorker:output_type -> harness.v1.DeploySshWorkerResponse
+	83,  // 154: harness.v1.ClusterAdminService.DeleteSshHost:output_type -> harness.v1.DeleteSshHostResponse
+	86,  // 155: harness.v1.ClusterAdminService.UpsertK8sCluster:output_type -> harness.v1.UpsertK8sClusterResponse
+	88,  // 156: harness.v1.ClusterAdminService.ListK8sClusters:output_type -> harness.v1.ListK8sClustersResponse
+	90,  // 157: harness.v1.ClusterAdminService.DeleteK8sCluster:output_type -> harness.v1.DeleteK8sClusterResponse
+	93,  // 158: harness.v1.ClusterAdminService.UpsertEnvTemplate:output_type -> harness.v1.UpsertEnvTemplateResponse
+	95,  // 159: harness.v1.ClusterAdminService.ListEnvTemplates:output_type -> harness.v1.ListEnvTemplatesResponse
+	97,  // 160: harness.v1.ClusterAdminService.DeleteEnvTemplate:output_type -> harness.v1.DeleteEnvTemplateResponse
+	114, // [114:161] is the sub-list for method output_type
+	67,  // [67:114] is the sub-list for method input_type
+	67,  // [67:67] is the sub-list for extension type_name
+	67,  // [67:67] is the sub-list for extension extendee
+	0,   // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_catalog_cluster_proto_init() }
@@ -6654,22 +6793,23 @@ func file_harness_v1_catalog_cluster_proto_init() {
 	file_harness_v1_types_proto_init()
 	file_harness_v1_execution_proto_init()
 	file_harness_v1_catalog_cluster_proto_msgTypes[3].OneofWrappers = []any{}
+	file_harness_v1_catalog_cluster_proto_msgTypes[13].OneofWrappers = []any{}
 	file_harness_v1_catalog_cluster_proto_msgTypes[21].OneofWrappers = []any{}
 	file_harness_v1_catalog_cluster_proto_msgTypes[22].OneofWrappers = []any{}
-	file_harness_v1_catalog_cluster_proto_msgTypes[27].OneofWrappers = []any{
+	file_harness_v1_catalog_cluster_proto_msgTypes[29].OneofWrappers = []any{
 		(*ListProviderModelsRequest_ProfileId)(nil),
 		(*ListProviderModelsRequest_Preview)(nil),
 	}
-	file_harness_v1_catalog_cluster_proto_msgTypes[41].OneofWrappers = []any{}
-	file_harness_v1_catalog_cluster_proto_msgTypes[73].OneofWrappers = []any{}
-	file_harness_v1_catalog_cluster_proto_msgTypes[82].OneofWrappers = []any{}
+	file_harness_v1_catalog_cluster_proto_msgTypes[43].OneofWrappers = []any{}
+	file_harness_v1_catalog_cluster_proto_msgTypes[75].OneofWrappers = []any{}
+	file_harness_v1_catalog_cluster_proto_msgTypes[84].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_catalog_cluster_proto_rawDesc), len(file_harness_v1_catalog_cluster_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   107,
+			NumMessages:   109,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

@@ -1053,6 +1053,158 @@ struct ShellHookSpecDTO: Codable, Equatable, Sendable {
     var timeoutSec: Int32?
 }
 
+struct ToolFeaturePolicyDTO: Codable, Equatable, Sendable {
+    var browserEnabled: Bool?
+    var teamToolsEnabled: Bool?
+    var taskGraphToolsEnabled: Bool?
+    var scheduleToolsEnabled: Bool?
+    var workflowToolsEnabled: Bool?
+    var mcpEnabled: Bool?
+    var subagentEnabled: Bool?
+}
+
+struct BrowserCapabilitiesDTO: Codable, Equatable, Sendable {
+    var available: Bool = false
+    var executableName: String = ""
+    var detail: String = ""
+
+    enum CodingKeys: String, CodingKey { case available, executableName, detail }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        available = (try? c.decodeIfPresent(Bool.self, forKey: .available)) ?? false
+        executableName = (try? c.decodeIfPresent(String.self, forKey: .executableName)) ?? ""
+        detail = (try? c.decodeIfPresent(String.self, forKey: .detail)) ?? ""
+    }
+}
+
+enum BrowserControllerDTO: String, Codable, Equatable, Sendable {
+    case unspecified = "BROWSER_CONTROLLER_UNSPECIFIED"
+    case ai = "BROWSER_CONTROLLER_AI"
+    case user = "BROWSER_CONTROLLER_USER"
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let raw = try? c.decode(String.self), let parsed = BrowserControllerDTO(rawValue: raw) {
+            self = parsed
+            return
+        }
+        if let num = try? c.decode(Int.self) {
+            switch num {
+            case 1: self = .ai
+            case 2: self = .user
+            default: self = .unspecified
+            }
+            return
+        }
+        self = .unspecified
+    }
+}
+
+struct BrowserPageStateDTO: Codable, Equatable, Sendable {
+    var sessionId: String = ""
+    var workerId: String = ""
+    var active: Bool = false
+    var url: String = ""
+    var title: String = ""
+    var controller: BrowserControllerDTO = .ai
+    var handoffReason: String = ""
+    var loginPage: Bool = false
+    var paymentPromptPending: Bool = false
+    var canGoBack: Bool = false
+    var canGoForward: Bool = false
+    var viewportWidth: Double = 1280
+    var viewportHeight: Double = 860
+    var updatedAtUnixMs: Int64 = 0
+    var errorMessage: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case sessionId, workerId, active, url, title, controller, handoffReason
+        case loginPage, paymentPromptPending, canGoBack, canGoForward
+        case viewportWidth, viewportHeight, updatedAtUnixMs, errorMessage
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        workerId = (try? c.decodeIfPresent(String.self, forKey: .workerId)) ?? ""
+        active = (try? c.decodeIfPresent(Bool.self, forKey: .active)) ?? false
+        url = (try? c.decodeIfPresent(String.self, forKey: .url)) ?? ""
+        title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? ""
+        controller = (try? c.decodeIfPresent(BrowserControllerDTO.self, forKey: .controller)) ?? .ai
+        handoffReason = (try? c.decodeIfPresent(String.self, forKey: .handoffReason)) ?? ""
+        loginPage = (try? c.decodeIfPresent(Bool.self, forKey: .loginPage)) ?? false
+        paymentPromptPending = (try? c.decodeIfPresent(Bool.self, forKey: .paymentPromptPending)) ?? false
+        canGoBack = (try? c.decodeIfPresent(Bool.self, forKey: .canGoBack)) ?? false
+        canGoForward = (try? c.decodeIfPresent(Bool.self, forKey: .canGoForward)) ?? false
+        viewportWidth = (try? c.decodeIfPresent(Double.self, forKey: .viewportWidth)) ?? 1280
+        viewportHeight = (try? c.decodeIfPresent(Double.self, forKey: .viewportHeight)) ?? 860
+        updatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .updatedAtUnixMs)
+        errorMessage = (try? c.decodeIfPresent(String.self, forKey: .errorMessage)) ?? ""
+    }
+}
+
+enum BrowserInputKindDTO: String, Codable, Equatable, Sendable {
+    case unspecified = "BROWSER_INPUT_KIND_UNSPECIFIED"
+    case mousePressed = "BROWSER_INPUT_KIND_MOUSE_PRESSED"
+    case mouseReleased = "BROWSER_INPUT_KIND_MOUSE_RELEASED"
+    case mouseMoved = "BROWSER_INPUT_KIND_MOUSE_MOVED"
+    case mouseWheel = "BROWSER_INPUT_KIND_MOUSE_WHEEL"
+    case key = "BROWSER_INPUT_KIND_KEY"
+    case insertText = "BROWSER_INPUT_KIND_INSERT_TEXT"
+    case editCommand = "BROWSER_INPUT_KIND_EDIT_COMMAND"
+    case navigate = "BROWSER_INPUT_KIND_NAVIGATE"
+    case back = "BROWSER_INPUT_KIND_BACK"
+    case forward = "BROWSER_INPUT_KIND_FORWARD"
+    case reload = "BROWSER_INPUT_KIND_RELOAD"
+    case close = "BROWSER_INPUT_KIND_CLOSE"
+}
+
+struct BrowserInputEventDTO: Codable, Equatable, Sendable {
+    var kind: BrowserInputKindDTO
+    var x: Double?
+    var y: Double?
+    var button: String?
+    var clickCount: Int32?
+    var modifiers: Int32?
+    var deltaX: Double?
+    var deltaY: Double?
+    var key: String?
+    var text: String?
+    var command: String?
+}
+
+struct BrowserStreamEventDTO: Codable, Equatable, Sendable {
+    var sessionId: String = ""
+    var state: BrowserPageStateDTO?
+    var jpegFrame: Data?
+    var frameWidth: Double = 0
+    var frameHeight: Double = 0
+    var frameSeq: UInt64 = 0
+    var timestampUnixMs: Int64 = 0
+
+    enum CodingKeys: String, CodingKey {
+        case sessionId, state, jpegFrame, frameWidth, frameHeight, frameSeq, timestampUnixMs
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        state = try? c.decodeIfPresent(BrowserPageStateDTO.self, forKey: .state)
+        if let b64 = try? c.decodeIfPresent(String.self, forKey: .jpegFrame), !b64.isEmpty {
+            jpegFrame = Data(base64Encoded: b64)
+        }
+        frameWidth = (try? c.decodeIfPresent(Double.self, forKey: .frameWidth)) ?? 0
+        frameHeight = (try? c.decodeIfPresent(Double.self, forKey: .frameHeight)) ?? 0
+        frameSeq = ProtoNum.decodeUInt64(c, forKey: .frameSeq)
+        timestampUnixMs = ProtoNum.decodeInt64(c, forKey: .timestampUnixMs)
+    }
+}
+
 struct ExecutionPolicyDTO: Codable, Equatable, Sendable {
     var permissionMode: PermissionModeDTO?
     var sandbox: SandboxPolicyDTO?
@@ -1063,6 +1215,8 @@ struct ExecutionPolicyDTO: Codable, Equatable, Sendable {
     var maxArtifactBytes: String?
     var customSystemPrompt: String?
     var goalCondition: String?
+    var goalBlockLimit: Int32?
+    var goalPaused: Bool?
     var checkpointsEnabled: Bool?
     var hooks: [ShellHookSpecDTO]?
     var planMode: Bool?
@@ -1076,6 +1230,7 @@ struct ExecutionPolicyDTO: Codable, Equatable, Sendable {
     var contextSoftCapTokens: Int32?
     var autoWake: Bool?
     var headlessBackground: Bool?
+    var toolFeatures: ToolFeaturePolicyDTO?
 }
 
 // MARK: - Catalog & Cluster DTOs
@@ -1212,13 +1367,14 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
     var mcpDiscovery: McpDiscoveryDTO?
     var sessionGrants: [SessionGrantDTO] = []
     var sandboxStatus: SandboxStatusDTO?
+    var goalReviews: [String] = []
     var checkpointCount: Int32 = 0
     var lastPushError: String = ""
 
     enum CodingKeys: String, CodingKey {
         case summary, messages, todos, latestDiffPatch, usageRecords, fileChanges
         case pendingInterrupts, mcpDiscovery, sessionGrants, sandboxStatus
-        case checkpointCount, lastPushError
+        case checkpointCount, lastPushError, goalReviews
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1232,6 +1388,7 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
         pendingInterrupts = (try? c.decodeIfPresent([InterruptRequestDTO].self, forKey: .pendingInterrupts)) ?? []
         sessionGrants = (try? c.decodeIfPresent([SessionGrantDTO].self, forKey: .sessionGrants)) ?? []
         sandboxStatus = try? c.decodeIfPresent(SandboxStatusDTO.self, forKey: .sandboxStatus)
+        goalReviews = (try? c.decodeIfPresent([String].self, forKey: .goalReviews)) ?? []
         checkpointCount = (try? c.decodeIfPresent(Int32.self, forKey: .checkpointCount)) ?? 0
         lastPushError = (try? c.decodeIfPresent(String.self, forKey: .lastPushError)) ?? ""
     }
@@ -1489,9 +1646,10 @@ struct WorkerNodeInfoDTO: Codable, Equatable, Identifiable, Sendable {
     var buildCommit: String = ""
     var updateStatus: UpdateStatusDTO?
     var sandboxCapabilities: SandboxCapabilitiesDTO?
+    var browserCapabilities: BrowserCapabilitiesDTO?
 
     enum CodingKeys: String, CodingKey {
-        case workerId, hostname, os, arch, labels, maxConcurrency, activeRuns, online, version, buildCommit, updateStatus, sandboxCapabilities
+        case workerId, hostname, os, arch, labels, maxConcurrency, activeRuns, online, version, buildCommit, updateStatus, sandboxCapabilities, browserCapabilities
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1507,6 +1665,7 @@ struct WorkerNodeInfoDTO: Codable, Equatable, Identifiable, Sendable {
         buildCommit = (try? c.decodeIfPresent(String.self, forKey: .buildCommit)) ?? ""
         updateStatus = try? c.decodeIfPresent(UpdateStatusDTO.self, forKey: .updateStatus)
         sandboxCapabilities = try? c.decodeIfPresent(SandboxCapabilitiesDTO.self, forKey: .sandboxCapabilities)
+        browserCapabilities = try? c.decodeIfPresent(BrowserCapabilitiesDTO.self, forKey: .browserCapabilities)
     }
 }
 
@@ -1546,6 +1705,7 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var workspaceOverride: WorkspaceSourceDTO?
     var mainModelProfileId: String?
     var evaluatorModelProfileId: String?
+    var auxiliaryModelProfileId: String?
     var lightweightModelProfileId: String?
     var lightweightReasoningEffort: String?
     var policyOverride: ExecutionPolicyDTO?
@@ -1573,20 +1733,34 @@ struct InterruptRequestDTO: Codable, Equatable, Identifiable, Sendable {
     var interruptId: String = ""
     var runId: String = ""
     var sessionId: String = ""
+    var kind: String = ""
     var agentName: String = ""
     var toolName: String = ""
     var inputJson: String = ""
     var reason: String = ""
     var suggestedPrefix: String = ""
 
+    var isBrowserTakeover: Bool {
+        kind == "INTERRUPT_KIND_BROWSER_TAKEOVER" || kind == "3" || toolName == "browser_handoff"
+    }
+
+    var isBrowserPayment: Bool {
+        toolName == "browser_click"
+    }
+
     enum CodingKeys: String, CodingKey {
-        case interruptId, runId, sessionId, agentName, toolName, inputJson, reason, suggestedPrefix
+        case interruptId, runId, sessionId, kind, agentName, toolName, inputJson, reason, suggestedPrefix
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         interruptId = (try? c.decodeIfPresent(String.self, forKey: .interruptId)) ?? UUID().uuidString
         runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
         sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        if let rawKind = try? c.decodeIfPresent(String.self, forKey: .kind) {
+            kind = rawKind
+        } else if let numKind = try? c.decodeIfPresent(Int.self, forKey: .kind) {
+            kind = String(numKind)
+        }
         agentName = (try? c.decodeIfPresent(String.self, forKey: .agentName)) ?? "main"
         toolName = (try? c.decodeIfPresent(String.self, forKey: .toolName)) ?? ""
         inputJson = (try? c.decodeIfPresent(String.self, forKey: .inputJson)) ?? "{}"
@@ -1698,13 +1872,14 @@ struct RunEventDTO: Codable, Equatable, Sendable {
     var mcpDiscovery: McpDiscoveryDTO?
     var sandboxStatus: SandboxStatusDTO?
     var checkpointCreated: CheckpointRecordDTO?
+    var browserState: BrowserPageStateDTO?
 
     enum CodingKeys: String, CodingKey {
         case runId, sessionId, seq, timestampUnixMs
         case statusChanged, streamDelta, messageAppended, todosUpdated
         case interruptRaised, interruptResolved, fileChanged, usageRecorded
         case imageBuildLog, runCompleted, runFailed, runPaused, mcpDiscovery, sandboxStatus
-        case checkpointCreated
+        case checkpointCreated, browserState
     }
 
     init(from decoder: Decoder) throws {
@@ -1728,6 +1903,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         sandboxStatus = try? c.decodeIfPresent(SandboxStatusDTO.self, forKey: .sandboxStatus)
         runPaused = try? c.decodeIfPresent(RunPausedDTO.self, forKey: .runPaused)
         checkpointCreated = try? c.decodeIfPresent(CheckpointRecordDTO.self, forKey: .checkpointCreated)
+        browserState = try? c.decodeIfPresent(BrowserPageStateDTO.self, forKey: .browserState)
     }
 }
 

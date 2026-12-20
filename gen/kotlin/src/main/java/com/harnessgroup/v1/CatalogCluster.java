@@ -167,6 +167,16 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_ProviderPreview_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_TestModelRequest_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_TestModelRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_TestModelResponse_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_TestModelResponse_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_ListProviderModelsRequest_descriptor;
   static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
@@ -626,7 +636,7 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
         "ail\022=\n\033last_goal_unverified_reason\030\014 \001(\t" +
         "R\030lastGoalUnverifiedReason\0226\n\027pending_in" +
         "terrupt_count\030\r \001(\005R\025pendingInterruptCou" +
-        "nt\"\261\005\n\rSessionDetail\0224\n\007summary\030\001 \001(\0132\032." +
+        "nt\"\207\006\n\rSessionDetail\0224\n\007summary\030\001 \001(\0132\032." +
         "harness.v1.SessionSummaryR\007summary\0223\n\010me" +
         "ssages\030\002 \003(\0132\027.harness.v1.ChatMessageR\010m" +
         "essages\022*\n\005todos\030\003 \003(\0132\024.harness.v1.Todo" +
@@ -642,375 +652,385 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
         "ssionGrantR\rsessionGrants\022@\n\016sandbox_sta" +
         "tus\030\n \001(\0132\031.harness.v1.SandboxStatusR\rsa" +
         "ndboxStatus\022)\n\020checkpoint_count\030\013 \001(\005R\017c" +
-        "heckpointCount\022&\n\017last_push_error\030\014 \001(\tR" +
-        "\rlastPushError\"K\n\024CreateSessionRequest\022\035" +
-        "\n\nproject_id\030\001 \001(\tR\tprojectId\022\024\n\005title\030\002" +
-        " \001(\tR\005title\"L\n\025CreateSessionResponse\0223\n\007" +
-        "session\030\001 \001(\0132\031.harness.v1.SessionDetail" +
-        "R\007session\"2\n\021GetSessionRequest\022\035\n\nsessio" +
-        "n_id\030\001 \001(\tR\tsessionId\"I\n\022GetSessionRespo" +
-        "nse\0223\n\007session\030\001 \001(\0132\031.harness.v1.Sessio" +
-        "nDetailR\007session\"4\n\023ListSessionsRequest\022" +
-        "\035\n\nproject_id\030\001 \001(\tR\tprojectId\"N\n\024ListSe" +
-        "ssionsResponse\0226\n\010sessions\030\001 \003(\0132\032.harne" +
-        "ss.v1.SessionSummaryR\010sessions\"K\n\024Update" +
-        "SessionRequest\022\035\n\nsession_id\030\001 \001(\tR\tsess" +
-        "ionId\022\024\n\005title\030\002 \001(\tR\005title\"M\n\025UpdateSes" +
-        "sionResponse\0224\n\007summary\030\001 \001(\0132\032.harness." +
-        "v1.SessionSummaryR\007summary\"5\n\024DeleteSess" +
-        "ionRequest\022\035\n\nsession_id\030\001 \001(\tR\tsessionI" +
-        "d\"\'\n\025DeleteSessionResponse\022\016\n\002ok\030\001 \001(\010R\002" +
-        "ok\"\225\010\n\014ModelProfile\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004n" +
-        "ame\030\002 \001(\tR\004name\022,\n\004kind\030\003 \001(\0162\030.harness." +
-        "v1.ProviderKindR\004kind\022\031\n\010base_url\030\004 \001(\tR" +
-        "\007baseUrl\022\024\n\005model\030\005 \001(\tR\005model\022\036\n\013has_ap" +
-        "i_key\030\006 \001(\010R\thasApiKey\022$\n\016masked_api_key" +
-        "\030\007 \001(\tR\014maskedApiKey\022\035\n\nmax_tokens\030\010 \001(\005" +
-        "R\tmaxTokens\022%\n\013temperature\030\t \001(\001H\000R\013temp" +
-        "erature\210\001\001\022\026\n\006stream\030\n \001(\010R\006stream\0229\n\031us" +
-        "e_max_completion_tokens\030\013 \001(\010R\026useMaxCom" +
-        "pletionTokens\022O\n\rextra_headers\030\014 \003(\0132*.h" +
-        "arness.v1.ModelProfile.ExtraHeadersEntry" +
-        "R\014extraHeaders\022F\n\020reasoning_effort\030\r \001(\016" +
-        "2\033.harness.v1.ReasoningEffortR\017reasoning" +
-        "Effort\022\035\n\nis_default\030\016 \001(\010R\tisDefault\022\'\n" +
-        "\017oauth_connected\030\017 \001(\010R\016oauthConnected\022\037" +
-        "\n\013oauth_email\030\020 \001(\tR\noauthEmail\0227\n\030oauth" +
-        "_plan_usage_enabled\030\021 \001(\010R\025oauthPlanUsag" +
-        "eEnabled\0226\n\030oauth_expires_at_unix_ms\030\022 \001" +
-        "(\003R\024oauthExpiresAtUnixMs\0222\n\025oauth_reauth" +
-        "_required\030\023 \001(\010R\023oauthReauthRequired\022)\n\020" +
-        "compaction_model\030\024 \001(\tR\017compactionModel\022" +
-        "`\n\033compaction_reasoning_effort\030\025 \001(\0162\033.h" +
-        "arness.v1.ReasoningEffortH\001R\031compactionR" +
-        "easoningEffort\210\001\001\032?\n\021ExtraHeadersEntry\022\020" +
-        "\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:\002" +
-        "8\001B\016\n\014_temperatureB\036\n\034_compaction_reason" +
-        "ing_effort\"y\n\031UpsertModelProfileRequest\022" +
-        "2\n\007profile\030\001 \001(\0132\030.harness.v1.ModelProfi" +
-        "leR\007profile\022\034\n\007api_key\030\002 \001(\tH\000R\006apiKey\210\001" +
-        "\001B\n\n\010_api_key\"P\n\032UpsertModelProfileRespo" +
-        "nse\0222\n\007profile\030\001 \001(\0132\030.harness.v1.ModelP" +
-        "rofileR\007profile\"\032\n\030ListModelProfilesRequ" +
-        "est\"Q\n\031ListModelProfilesResponse\0224\n\010prof" +
-        "iles\030\001 \003(\0132\030.harness.v1.ModelProfileR\010pr" +
-        "ofiles\"s\n\017ProviderPreview\022,\n\004kind\030\001 \001(\0162" +
-        "\030.harness.v1.ProviderKindR\004kind\022\031\n\010base_" +
-        "url\030\002 \001(\tR\007baseUrl\022\027\n\007api_key\030\003 \001(\tR\006api" +
-        "Key\"\177\n\031ListProviderModelsRequest\022\037\n\nprof" +
-        "ile_id\030\001 \001(\tH\000R\tprofileId\0227\n\007preview\030\002 \001" +
-        "(\0132\033.harness.v1.ProviderPreviewH\000R\007previ" +
-        "ewB\010\n\006source\"B\n\rProviderModel\022\016\n\002id\030\001 \001(" +
-        "\tR\002id\022!\n\014display_name\030\002 \001(\tR\013displayName" +
-        "\"O\n\032ListProviderModelsResponse\0221\n\006models" +
-        "\030\001 \003(\0132\031.harness.v1.ProviderModelR\006model" +
-        "s\":\n\031DeleteModelProfileRequest\022\035\n\nprofil" +
-        "e_id\030\001 \001(\tR\tprofileId\",\n\032DeleteModelProf" +
-        "ileResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\201\001\n\030StartCha" +
-        "tGptOAuthRequest\022\035\n\nprofile_id\030\001 \001(\tR\tpr" +
-        "ofileId\022!\n\014redirect_uri\030\002 \001(\tR\013redirectU" +
-        "ri\022#\n\rforce_consent\030\003 \001(\010R\014forceConsent\"" +
-        "V\n\031StartChatGptOAuthResponse\022#\n\rauthoriz" +
-        "e_url\030\001 \001(\tR\014authorizeUrl\022\024\n\005state\030\002 \001(\t" +
-        "R\005state\"\231\001\n\033CompleteChatGptOAuthRequest\022" +
-        "\035\n\nprofile_id\030\001 \001(\tR\tprofileId\022\024\n\005state\030" +
-        "\002 \001(\tR\005state\022\022\n\004code\030\003 \001(\tR\004code\022\033\n\tclie" +
-        "nt_id\030\004 \001(\tR\010clientId\022\024\n\005scope\030\005 \001(\tR\005sc" +
-        "ope\"R\n\034CompleteChatGptOAuthResponse\0222\n\007p" +
-        "rofile\030\001 \001(\0132\030.harness.v1.ModelProfileR\007" +
-        "profile\";\n\032SignOutChatGptOAuthRequest\022\035\n" +
-        "\nprofile_id\030\001 \001(\tR\tprofileId\"x\n\033SignOutC" +
-        "hatGptOAuthResponse\0222\n\007profile\030\001 \001(\0132\030.h" +
-        "arness.v1.ModelProfileR\007profile\022%\n\016remot" +
-        "e_revoked\030\002 \001(\010R\rremoteRevoked\"\255\003\n\017GitHu" +
-        "bAppStatus\022\036\n\nconfigured\030\001 \001(\010R\nconfigur" +
-        "ed\022\025\n\006app_id\030\002 \001(\tR\005appId\022\031\n\010app_slug\030\003 " +
-        "\001(\tR\007appSlug\022\'\n\017installation_id\030\004 \001(\tR\016i" +
-        "nstallationId\022#\n\raccount_login\030\005 \001(\tR\014ac" +
-        "countLogin\0221\n\024repository_selection\030\006 \001(\t" +
-        "R\023repositorySelection\022\"\n\014repositories\030\007 " +
-        "\003(\tR\014repositories\022\037\n\013token_valid\030\010 \001(\010R\n" +
-        "tokenValid\0226\n\030token_expires_at_unix_ms\030\t" +
-        " \001(\003R\024tokenExpiresAtUnixMs\022+\n\022updated_at" +
-        "_unix_ms\030\n \001(\003R\017updatedAtUnixMs\022\035\n\nlast_" +
-        "error\030\013 \001(\tR\tlastError\"\033\n\031GetGitHubAppSt" +
-        "atusRequest\"Q\n\032GetGitHubAppStatusRespons" +
-        "e\0223\n\006status\030\001 \001(\0132\033.harness.v1.GitHubApp" +
-        "StatusR\006status\"\267\001\n\031ConfigureGitHubAppReq" +
-        "uest\022\025\n\006app_id\030\001 \001(\tR\005appId\022+\n\017private_k" +
-        "ey_pem\030\002 \001(\tH\000R\rprivateKeyPem\210\001\001\022\031\n\010app_" +
-        "slug\030\003 \001(\tR\007appSlug\022\'\n\017installation_id\030\004" +
-        " \001(\tR\016installationIdB\022\n\020_private_key_pem" +
-        "\"Q\n\032ConfigureGitHubAppResponse\0223\n\006status" +
-        "\030\001 \001(\0132\033.harness.v1.GitHubAppStatusR\006sta" +
-        "tus\"A\n\034StartGitHubAppInstallRequest\022!\n\014r" +
-        "edirect_uri\030\001 \001(\tR\013redirectUri\"V\n\035StartG" +
-        "itHubAppInstallResponse\022\037\n\013install_url\030\001" +
-        " \001(\tR\ninstallUrl\022\024\n\005state\030\002 \001(\tR\005state\"\203" +
-        "\001\n\037CompleteGitHubAppInstallRequest\022\024\n\005st" +
-        "ate\030\001 \001(\tR\005state\022\'\n\017installation_id\030\002 \001(" +
-        "\tR\016installationId\022!\n\014setup_action\030\003 \001(\tR" +
-        "\013setupAction\"W\n CompleteGitHubAppInstall" +
-        "Response\0223\n\006status\030\001 \001(\0132\033.harness.v1.Gi" +
-        "tHubAppStatusR\006status\" \n\036TestGitHubAppCo" +
-        "nnectionRequest\"V\n\037TestGitHubAppConnecti" +
-        "onResponse\0223\n\006status\030\001 \001(\0132\033.harness.v1." +
-        "GitHubAppStatusR\006status\"\034\n\032DisconnectGit" +
-        "HubAppRequest\"-\n\033DisconnectGitHubAppResp" +
-        "onse\022\016\n\002ok\030\001 \001(\010R\002ok\"4\n\023ListMemoriesRequ" +
-        "est\022\035\n\nproject_id\030\001 \001(\tR\tprojectId\"J\n\024Li" +
-        "stMemoriesResponse\0222\n\010memories\030\001 \003(\0132\026.h" +
-        "arness.v1.MemoryItemR\010memories\"d\n\023Upsert" +
-        "MemoryRequest\022\035\n\nproject_id\030\001 \001(\tR\tproje" +
-        "ctId\022.\n\006memory\030\002 \001(\0132\026.harness.v1.Memory" +
-        "ItemR\006memory\"F\n\024UpsertMemoryResponse\022.\n\006" +
-        "memory\030\001 \001(\0132\026.harness.v1.MemoryItemR\006me" +
-        "mory\"H\n\023DeleteMemoryRequest\022\035\n\nproject_i" +
-        "d\030\001 \001(\tR\tprojectId\022\022\n\004slug\030\002 \001(\tR\004slug\"&" +
-        "\n\024DeleteMemoryResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"2" +
-        "\n\021ListSkillsRequest\022\035\n\nproject_id\030\001 \001(\tR" +
-        "\tprojectId\"E\n\022ListSkillsResponse\022/\n\006skil" +
-        "ls\030\001 \003(\0132\027.harness.v1.SkillBundleR\006skill" +
-        "s\"b\n\022UpsertSkillRequest\022\035\n\nproject_id\030\001 " +
-        "\001(\tR\tprojectId\022-\n\005skill\030\002 \001(\0132\027.harness." +
-        "v1.SkillBundleR\005skill\"D\n\023UpsertSkillResp" +
-        "onse\022-\n\005skill\030\001 \001(\0132\027.harness.v1.SkillBu" +
-        "ndleR\005skill\"/\n\022DeleteSkillRequest\022\031\n\010ski" +
-        "ll_id\030\001 \001(\tR\007skillId\"%\n\023DeleteSkillRespo" +
-        "nse\022\016\n\002ok\030\001 \001(\010R\002ok\"\027\n\025ListMcpServersReq" +
-        "uest\"T\n\026ListMcpServersResponse\022:\n\013mcp_se" +
-        "rvers\030\001 \003(\0132\031.harness.v1.McpServerSpecR\n" +
-        "mcpServers\"\204\001\n\026UpsertMcpServerRequest\0228\n" +
-        "\nmcp_server\030\001 \001(\0132\031.harness.v1.McpServer" +
-        "SpecR\tmcpServer\0220\n\024preserve_secret_keys\030" +
-        "\002 \003(\tR\022preserveSecretKeys\"S\n\027UpsertMcpSe" +
-        "rverResponse\0228\n\nmcp_server\030\001 \001(\0132\031.harne" +
-        "ss.v1.McpServerSpecR\tmcpServer\"/\n\026Delete" +
-        "McpServerRequest\022\025\n\006mcp_id\030\001 \001(\tR\005mcpId\"" +
-        ")\n\027DeleteMcpServerResponse\022\016\n\002ok\030\001 \001(\010R\002" +
-        "ok\"\307\005\n\016WorkerNodeInfo\022\033\n\tworker_id\030\001 \001(\t" +
-        "R\010workerId\022\032\n\010hostname\030\002 \001(\tR\010hostname\022\016" +
-        "\n\002os\030\003 \001(\tR\002os\022\022\n\004arch\030\004 \001(\tR\004arch\022>\n\006la" +
-        "bels\030\005 \003(\0132&.harness.v1.WorkerNodeInfo.L" +
-        "abelsEntryR\006labels\022\'\n\017max_concurrency\030\006 " +
-        "\001(\005R\016maxConcurrency\022\037\n\013active_runs\030\007 \001(\005" +
-        "R\nactiveRuns\022\037\n\013cpu_percent\030\010 \001(\001R\ncpuPe" +
-        "rcent\022!\n\014memory_bytes\030\t \001(\004R\013memoryBytes" +
-        "\0223\n\026last_heartbeat_unix_ms\030\n \001(\003R\023lastHe" +
-        "artbeatUnixMs\022\026\n\006online\030\013 \001(\010R\006online\0222\n" +
-        "\025connected_instance_id\030\014 \001(\tR\023connectedI" +
-        "nstanceId\022\030\n\007version\030\r \001(\tR\007version\022=\n\ru" +
-        "pdate_status\030\016 \001(\0132\030.harness.v1.UpdateSt" +
-        "atusR\014updateStatus\022!\n\014build_commit\030\017 \001(\t" +
-        "R\013buildCommit\022R\n\024sandbox_capabilities\030\020 " +
-        "\001(\0132\037.harness.v1.SandboxCapabilitiesR\023sa" +
-        "ndboxCapabilities\0329\n\013LabelsEntry\022\020\n\003key\030" +
-        "\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\024\n\022" +
-        "ListWorkersRequest\"K\n\023ListWorkersRespons" +
-        "e\0224\n\007workers\030\001 \003(\0132\032.harness.v1.WorkerNo" +
-        "deInfoR\007workers\"\340\003\n\rSshHostConfig\022\016\n\002id\030" +
-        "\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022\022\n\004host\030\003 " +
-        "\001(\tR\004host\022\022\n\004port\030\004 \001(\005R\004port\022\032\n\010usernam" +
-        "e\030\005 \001(\tR\010username\022&\n\017has_private_key\030\006 \001" +
-        "(\010R\rhasPrivateKey\022=\n\006labels\030\007 \003(\0132%.harn" +
-        "ess.v1.SshHostConfig.LabelsEntryR\006labels" +
-        "\022\'\n\017max_concurrency\030\010 \001(\005R\016maxConcurrenc" +
-        "y\022\037\n\013detected_os\030\t \001(\tR\ndetectedOs\022#\n\rde" +
-        "tected_arch\030\n \001(\tR\014detectedArch\022#\n\rdeplo" +
-        "y_status\030\013 \001(\tR\014deployStatus\0221\n\025last_dep" +
-        "loyed_unix_ms\030\014 \001(\003R\022lastDeployedUnixMs\032" +
-        "9\n\013LabelsEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005valu" +
-        "e\030\002 \001(\tR\005value:\0028\001\"\251\001\n\024UpsertSshHostRequ" +
-        "est\022-\n\004host\030\001 \001(\0132\031.harness.v1.SshHostCo" +
-        "nfigR\004host\022$\n\013private_key\030\002 \001(\tH\000R\npriva" +
-        "teKey\210\001\001\022\037\n\010password\030\003 \001(\tH\001R\010password\210\001" +
-        "\001B\016\n\014_private_keyB\013\n\t_password\"F\n\025Upsert" +
-        "SshHostResponse\022-\n\004host\030\001 \001(\0132\031.harness." +
-        "v1.SshHostConfigR\004host\"\025\n\023ListSshHostsRe" +
-        "quest\"G\n\024ListSshHostsResponse\022/\n\005hosts\030\001" +
-        " \003(\0132\031.harness.v1.SshHostConfigR\005hosts\"f" +
-        "\n\026DeploySshWorkerRequest\022\036\n\013ssh_host_id\030" +
-        "\001 \001(\tR\tsshHostId\022,\n\022control_public_url\030\002" +
-        " \001(\tR\020controlPublicUrl\"g\n\027DeploySshWorke" +
-        "rResponse\022-\n\004host\030\001 \001(\0132\031.harness.v1.Ssh" +
-        "HostConfigR\004host\022\035\n\ndeploy_log\030\002 \001(\tR\tde" +
-        "ployLog\"6\n\024DeleteSshHostRequest\022\036\n\013ssh_h" +
-        "ost_id\030\001 \001(\tR\tsshHostId\"\'\n\025DeleteSshHost" +
-        "Response\022\016\n\002ok\030\001 \001(\010R\002ok\"\371\001\n\020K8sClusterC" +
-        "onfig\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004nam" +
-        "e\022\034\n\tnamespace\030\003 \001(\tR\tnamespace\022!\n\014regis" +
-        "try_url\030\004 \001(\tR\013registryUrl\022,\n\022runtime_ba" +
-        "se_image\030\005 \001(\tR\020runtimeBaseImage\022%\n\016has_" +
-        "kubeconfig\030\006 \001(\010R\rhasKubeconfig\022+\n\022updat" +
-        "ed_at_unix_ms\030\007 \001(\003R\017updatedAtUnixMs\"\223\001\n" +
-        "\027UpsertK8sClusterRequest\0226\n\007cluster\030\001 \001(" +
-        "\0132\034.harness.v1.K8sClusterConfigR\007cluster" +
-        "\022,\n\017kubeconfig_yaml\030\002 \001(\tH\000R\016kubeconfigY" +
-        "aml\210\001\001B\022\n\020_kubeconfig_yaml\"R\n\030UpsertK8sC" +
-        "lusterResponse\0226\n\007cluster\030\001 \001(\0132\034.harnes" +
-        "s.v1.K8sClusterConfigR\007cluster\"\030\n\026ListK8" +
-        "sClustersRequest\"S\n\027ListK8sClustersRespo" +
-        "nse\0228\n\010clusters\030\001 \003(\0132\034.harness.v1.K8sCl" +
-        "usterConfigR\010clusters\"8\n\027DeleteK8sCluste" +
-        "rRequest\022\035\n\ncluster_id\030\001 \001(\tR\tclusterId\"" +
-        "*\n\030DeleteK8sClusterResponse\022\016\n\002ok\030\001 \001(\010R" +
-        "\002ok\"\234\002\n\013EnvTemplate\022\016\n\002id\030\001 \001(\tR\002id\022\035\n\nc" +
-        "luster_id\030\002 \001(\tR\tclusterId\022\022\n\004name\030\003 \001(\t" +
-        "R\004name\022 \n\013description\030\004 \001(\tR\013description" +
-        "\022-\n\022dockerfile_content\030\005 \001(\tR\021dockerfile" +
-        "Content\022&\n\017last_built_hash\030\006 \001(\tR\rlastBu" +
-        "iltHash\022$\n\016last_image_ref\030\007 \001(\tR\014lastIma" +
-        "geRef\022+\n\022updated_at_unix_ms\030\010 \001(\003R\017updat" +
-        "edAtUnixMs\"O\n\030UpsertEnvTemplateRequest\0223" +
-        "\n\010template\030\001 \001(\0132\027.harness.v1.EnvTemplat" +
-        "eR\010template\"P\n\031UpsertEnvTemplateResponse" +
-        "\0223\n\010template\030\001 \001(\0132\027.harness.v1.EnvTempl" +
-        "ateR\010template\"8\n\027ListEnvTemplatesRequest" +
-        "\022\035\n\ncluster_id\030\001 \001(\tR\tclusterId\"Q\n\030ListE" +
-        "nvTemplatesResponse\0225\n\ttemplates\030\001 \003(\0132\027" +
-        ".harness.v1.EnvTemplateR\ttemplates\";\n\030De" +
-        "leteEnvTemplateRequest\022\037\n\013template_id\030\001 " +
-        "\001(\tR\ntemplateId\"+\n\031DeleteEnvTemplateResp" +
-        "onse\022\016\n\002ok\030\001 \001(\010R\002ok\"B\n\035GetControlUpdate" +
-        "StatusRequest\022!\n\014check_remote\030\001 \001(\010R\013che" +
-        "ckRemote\"R\n\036GetControlUpdateStatusRespon" +
-        "se\0220\n\006status\030\001 \001(\0132\030.harness.v1.UpdateSt" +
-        "atusR\006status\"D\n\033TriggerControlUpdateRequ" +
-        "est\022%\n\016target_version\030\001 \001(\tR\rtargetVersi" +
-        "on\"P\n\034TriggerControlUpdateResponse\0220\n\006st" +
-        "atus\030\001 \001(\0132\030.harness.v1.UpdateStatusR\006st" +
-        "atus\"\377\001\n\021WorkerUpdateEntry\022\033\n\tworker_id\030" +
-        "\001 \001(\tR\010workerId\022\032\n\010hostname\030\002 \001(\tR\010hostn" +
-        "ame\022\016\n\002os\030\003 \001(\tR\002os\022\022\n\004arch\030\004 \001(\tR\004arch\022" +
-        "\032\n\010platform\030\005 \001(\tR\010platform\022\026\n\006online\030\006 " +
-        "\001(\010R\006online\022\'\n\017current_version\030\007 \001(\tR\016cu" +
-        "rrentVersion\0220\n\006status\030\010 \001(\0132\030.harness.v" +
-        "1.UpdateStatusR\006status\">\n\031CheckWorkerUpd" +
-        "atesRequest\022!\n\014check_remote\030\001 \001(\010R\013check" +
-        "Remote\"\241\001\n\032CheckWorkerUpdatesResponse\022%\n" +
-        "\016latest_version\030\001 \001(\tR\rlatestVersion\022#\n\r" +
-        "latest_commit\030\002 \001(\tR\014latestCommit\0227\n\007wor" +
-        "kers\030\003 \003(\0132\035.harness.v1.WorkerUpdateEntr" +
-        "yR\007workers\"b\n\032TriggerWorkerUpdateRequest" +
-        "\022\035\n\nworker_ids\030\001 \003(\tR\tworkerIds\022%\n\016targe" +
-        "t_version\030\002 \001(\tR\rtargetVersion\"V\n\033Trigge" +
-        "rWorkerUpdateResponse\0227\n\007workers\030\001 \003(\0132\035" +
-        ".harness.v1.WorkerUpdateEntryR\007workers*p" +
-        "\n\014EndpointMode\022\035\n\031ENDPOINT_MODE_UNSPECIF" +
-        "IED\020\000\022\037\n\033ENDPOINT_MODE_CONTROL_PLANE\020\001\"\004" +
-        "\010\002\020\002*\032ENDPOINT_MODE_LOCAL_DAEMON2\317\026\n\016Cat" +
-        "alogService\022T\n\rGetSystemInfo\022 .harness.v" +
-        "1.GetSystemInfoRequest\032!.harness.v1.GetS" +
-        "ystemInfoResponse\022T\n\rUpsertProject\022 .har" +
-        "ness.v1.UpsertProjectRequest\032!.harness.v" +
-        "1.UpsertProjectResponse\022Q\n\014ListProjects\022" +
-        "\037.harness.v1.ListProjectsRequest\032 .harne" +
-        "ss.v1.ListProjectsResponse\022T\n\rDeleteProj" +
-        "ect\022 .harness.v1.DeleteProjectRequest\032!." +
-        "harness.v1.DeleteProjectResponse\022T\n\rCrea" +
-        "teSession\022 .harness.v1.CreateSessionRequ" +
-        "est\032!.harness.v1.CreateSessionResponse\022K" +
-        "\n\nGetSession\022\035.harness.v1.GetSessionRequ" +
-        "est\032\036.harness.v1.GetSessionResponse\022Q\n\014L" +
-        "istSessions\022\037.harness.v1.ListSessionsReq" +
-        "uest\032 .harness.v1.ListSessionsResponse\022T" +
-        "\n\rUpdateSession\022 .harness.v1.UpdateSessi" +
-        "onRequest\032!.harness.v1.UpdateSessionResp" +
-        "onse\022T\n\rDeleteSession\022 .harness.v1.Delet" +
-        "eSessionRequest\032!.harness.v1.DeleteSessi" +
-        "onResponse\022c\n\022UpsertModelProfile\022%.harne" +
-        "ss.v1.UpsertModelProfileRequest\032&.harnes" +
-        "s.v1.UpsertModelProfileResponse\022`\n\021ListM" +
-        "odelProfiles\022$.harness.v1.ListModelProfi" +
-        "lesRequest\032%.harness.v1.ListModelProfile" +
-        "sResponse\022c\n\022ListProviderModels\022%.harnes" +
-        "s.v1.ListProviderModelsRequest\032&.harness" +
-        ".v1.ListProviderModelsResponse\022c\n\022Delete" +
-        "ModelProfile\022%.harness.v1.DeleteModelPro" +
-        "fileRequest\032&.harness.v1.DeleteModelProf" +
-        "ileResponse\022`\n\021StartChatGptOAuth\022$.harne" +
-        "ss.v1.StartChatGptOAuthRequest\032%.harness" +
-        ".v1.StartChatGptOAuthResponse\022i\n\024Complet" +
-        "eChatGptOAuth\022\'.harness.v1.CompleteChatG" +
-        "ptOAuthRequest\032(.harness.v1.CompleteChat" +
-        "GptOAuthResponse\022f\n\023SignOutChatGptOAuth\022" +
-        "&.harness.v1.SignOutChatGptOAuthRequest\032" +
-        "\'.harness.v1.SignOutChatGptOAuthResponse" +
-        "\022c\n\022GetGitHubAppStatus\022%.harness.v1.GetG" +
-        "itHubAppStatusRequest\032&.harness.v1.GetGi" +
-        "tHubAppStatusResponse\022c\n\022ConfigureGitHub" +
-        "App\022%.harness.v1.ConfigureGitHubAppReque" +
-        "st\032&.harness.v1.ConfigureGitHubAppRespon" +
-        "se\022l\n\025StartGitHubAppInstall\022(.harness.v1" +
-        ".StartGitHubAppInstallRequest\032).harness." +
-        "v1.StartGitHubAppInstallResponse\022u\n\030Comp" +
-        "leteGitHubAppInstall\022+.harness.v1.Comple" +
-        "teGitHubAppInstallRequest\032,.harness.v1.C" +
-        "ompleteGitHubAppInstallResponse\022r\n\027TestG" +
-        "itHubAppConnection\022*.harness.v1.TestGitH" +
-        "ubAppConnectionRequest\032+.harness.v1.Test" +
-        "GitHubAppConnectionResponse\022f\n\023Disconnec" +
-        "tGitHubApp\022&.harness.v1.DisconnectGitHub" +
-        "AppRequest\032\'.harness.v1.DisconnectGitHub" +
-        "AppResponse\022Q\n\014ListMemories\022\037.harness.v1" +
-        ".ListMemoriesRequest\032 .harness.v1.ListMe" +
-        "moriesResponse\022Q\n\014UpsertMemory\022\037.harness" +
-        ".v1.UpsertMemoryRequest\032 .harness.v1.Ups" +
-        "ertMemoryResponse\022Q\n\014DeleteMemory\022\037.harn" +
-        "ess.v1.DeleteMemoryRequest\032 .harness.v1." +
-        "DeleteMemoryResponse\022K\n\nListSkills\022\035.har" +
-        "ness.v1.ListSkillsRequest\032\036.harness.v1.L" +
-        "istSkillsResponse\022N\n\013UpsertSkill\022\036.harne" +
-        "ss.v1.UpsertSkillRequest\032\037.harness.v1.Up" +
-        "sertSkillResponse\022N\n\013DeleteSkill\022\036.harne" +
-        "ss.v1.DeleteSkillRequest\032\037.harness.v1.De" +
-        "leteSkillResponse\022W\n\016ListMcpServers\022!.ha" +
-        "rness.v1.ListMcpServersRequest\032\".harness" +
-        ".v1.ListMcpServersResponse\022Z\n\017UpsertMcpS" +
-        "erver\022\".harness.v1.UpsertMcpServerReques" +
-        "t\032#.harness.v1.UpsertMcpServerResponse\022Z" +
-        "\n\017DeleteMcpServer\022\".harness.v1.DeleteMcp" +
-        "ServerRequest\032#.harness.v1.DeleteMcpServ" +
-        "erResponse2\246\013\n\023ClusterAdminService\022N\n\013Li" +
-        "stWorkers\022\036.harness.v1.ListWorkersReques",
-        "t\032\037.harness.v1.ListWorkersResponse\022o\n\026Ge" +
-        "tControlUpdateStatus\022).harness.v1.GetCon" +
-        "trolUpdateStatusRequest\032*.harness.v1.Get" +
-        "ControlUpdateStatusResponse\022i\n\024TriggerCo" +
-        "ntrolUpdate\022\'.harness.v1.TriggerControlU" +
-        "pdateRequest\032(.harness.v1.TriggerControl" +
-        "UpdateResponse\022c\n\022CheckWorkerUpdates\022%.h" +
-        "arness.v1.CheckWorkerUpdatesRequest\032&.ha" +
-        "rness.v1.CheckWorkerUpdatesResponse\022f\n\023T" +
-        "riggerWorkerUpdate\022&.harness.v1.TriggerW" +
-        "orkerUpdateRequest\032\'.harness.v1.TriggerW" +
-        "orkerUpdateResponse\022T\n\rUpsertSshHost\022 .h" +
-        "arness.v1.UpsertSshHostRequest\032!.harness" +
-        ".v1.UpsertSshHostResponse\022Q\n\014ListSshHost" +
-        "s\022\037.harness.v1.ListSshHostsRequest\032 .har" +
-        "ness.v1.ListSshHostsResponse\022Z\n\017DeploySs" +
-        "hWorker\022\".harness.v1.DeploySshWorkerRequ" +
-        "est\032#.harness.v1.DeploySshWorkerResponse" +
-        "\022T\n\rDeleteSshHost\022 .harness.v1.DeleteSsh" +
-        "HostRequest\032!.harness.v1.DeleteSshHostRe" +
-        "sponse\022]\n\020UpsertK8sCluster\022#.harness.v1." +
-        "UpsertK8sClusterRequest\032$.harness.v1.Ups" +
-        "ertK8sClusterResponse\022Z\n\017ListK8sClusters" +
-        "\022\".harness.v1.ListK8sClustersRequest\032#.h" +
-        "arness.v1.ListK8sClustersResponse\022]\n\020Del" +
-        "eteK8sCluster\022#.harness.v1.DeleteK8sClus" +
-        "terRequest\032$.harness.v1.DeleteK8sCluster" +
-        "Response\022`\n\021UpsertEnvTemplate\022$.harness." +
-        "v1.UpsertEnvTemplateRequest\032%.harness.v1" +
-        ".UpsertEnvTemplateResponse\022]\n\020ListEnvTem" +
-        "plates\022#.harness.v1.ListEnvTemplatesRequ" +
-        "est\032$.harness.v1.ListEnvTemplatesRespons" +
-        "e\022`\n\021DeleteEnvTemplate\022$.harness.v1.Dele" +
-        "teEnvTemplateRequest\032%.harness.v1.Delete" +
-        "EnvTemplateResponseBr\n\023com.harnessgroup." +
-        "v1P\001ZFgithub.com/zhangjiongai-debug/Harn" +
-        "essGroup/gen/go/harness/v1;harnessv1\252\002\nH" +
-        "arness.V1\272\002\003HV1b\006proto3"
+        "heckpointCount\0221\n\007archive\030\r \003(\0132\027.harnes" +
+        "s.v1.ChatMessageR\007archive\022!\n\014goal_review" +
+        "s\030\016 \003(\tR\013goalReviews\022&\n\017last_push_error\030" +
+        "\014 \001(\tR\rlastPushError\"K\n\024CreateSessionReq" +
+        "uest\022\035\n\nproject_id\030\001 \001(\tR\tprojectId\022\024\n\005t" +
+        "itle\030\002 \001(\tR\005title\"L\n\025CreateSessionRespon" +
+        "se\0223\n\007session\030\001 \001(\0132\031.harness.v1.Session" +
+        "DetailR\007session\"w\n\021GetSessionRequest\022\035\n\n" +
+        "session_id\030\001 \001(\tR\tsessionId\022.\n\020archive_p" +
+        "osition\030\002 \001(\rH\000R\017archivePosition\210\001\001B\023\n\021_" +
+        "archive_position\"I\n\022GetSessionResponse\0223" +
+        "\n\007session\030\001 \001(\0132\031.harness.v1.SessionDeta" +
+        "ilR\007session\"4\n\023ListSessionsRequest\022\035\n\npr" +
+        "oject_id\030\001 \001(\tR\tprojectId\"N\n\024ListSession" +
+        "sResponse\0226\n\010sessions\030\001 \003(\0132\032.harness.v1" +
+        ".SessionSummaryR\010sessions\"K\n\024UpdateSessi" +
+        "onRequest\022\035\n\nsession_id\030\001 \001(\tR\tsessionId" +
+        "\022\024\n\005title\030\002 \001(\tR\005title\"M\n\025UpdateSessionR" +
+        "esponse\0224\n\007summary\030\001 \001(\0132\032.harness.v1.Se" +
+        "ssionSummaryR\007summary\"5\n\024DeleteSessionRe" +
+        "quest\022\035\n\nsession_id\030\001 \001(\tR\tsessionId\"\'\n\025" +
+        "DeleteSessionResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\225\010" +
+        "\n\014ModelProfile\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002" +
+        " \001(\tR\004name\022,\n\004kind\030\003 \001(\0162\030.harness.v1.Pr" +
+        "oviderKindR\004kind\022\031\n\010base_url\030\004 \001(\tR\007base" +
+        "Url\022\024\n\005model\030\005 \001(\tR\005model\022\036\n\013has_api_key" +
+        "\030\006 \001(\010R\thasApiKey\022$\n\016masked_api_key\030\007 \001(" +
+        "\tR\014maskedApiKey\022\035\n\nmax_tokens\030\010 \001(\005R\tmax" +
+        "Tokens\022%\n\013temperature\030\t \001(\001H\000R\013temperatu" +
+        "re\210\001\001\022\026\n\006stream\030\n \001(\010R\006stream\0229\n\031use_max" +
+        "_completion_tokens\030\013 \001(\010R\026useMaxCompleti" +
+        "onTokens\022O\n\rextra_headers\030\014 \003(\0132*.harnes" +
+        "s.v1.ModelProfile.ExtraHeadersEntryR\014ext" +
+        "raHeaders\022F\n\020reasoning_effort\030\r \001(\0162\033.ha" +
+        "rness.v1.ReasoningEffortR\017reasoningEffor" +
+        "t\022\035\n\nis_default\030\016 \001(\010R\tisDefault\022\'\n\017oaut" +
+        "h_connected\030\017 \001(\010R\016oauthConnected\022\037\n\013oau" +
+        "th_email\030\020 \001(\tR\noauthEmail\0227\n\030oauth_plan" +
+        "_usage_enabled\030\021 \001(\010R\025oauthPlanUsageEnab" +
+        "led\0226\n\030oauth_expires_at_unix_ms\030\022 \001(\003R\024o" +
+        "authExpiresAtUnixMs\0222\n\025oauth_reauth_requ" +
+        "ired\030\023 \001(\010R\023oauthReauthRequired\022)\n\020compa" +
+        "ction_model\030\024 \001(\tR\017compactionModel\022`\n\033co" +
+        "mpaction_reasoning_effort\030\025 \001(\0162\033.harnes" +
+        "s.v1.ReasoningEffortH\001R\031compactionReason" +
+        "ingEffort\210\001\001\032?\n\021ExtraHeadersEntry\022\020\n\003key" +
+        "\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001B\016\n" +
+        "\014_temperatureB\036\n\034_compaction_reasoning_e" +
+        "ffort\"y\n\031UpsertModelProfileRequest\0222\n\007pr" +
+        "ofile\030\001 \001(\0132\030.harness.v1.ModelProfileR\007p" +
+        "rofile\022\034\n\007api_key\030\002 \001(\tH\000R\006apiKey\210\001\001B\n\n\010" +
+        "_api_key\"P\n\032UpsertModelProfileResponse\0222" +
+        "\n\007profile\030\001 \001(\0132\030.harness.v1.ModelProfil" +
+        "eR\007profile\"\032\n\030ListModelProfilesRequest\"Q" +
+        "\n\031ListModelProfilesResponse\0224\n\010profiles\030" +
+        "\001 \003(\0132\030.harness.v1.ModelProfileR\010profile" +
+        "s\"s\n\017ProviderPreview\022,\n\004kind\030\001 \001(\0162\030.har" +
+        "ness.v1.ProviderKindR\004kind\022\031\n\010base_url\030\002" +
+        " \001(\tR\007baseUrl\022\027\n\007api_key\030\003 \001(\tR\006apiKey\"1" +
+        "\n\020TestModelRequest\022\035\n\nprofile_id\030\001 \001(\tR\t" +
+        "profileId\"#\n\021TestModelResponse\022\016\n\002ok\030\001 \001" +
+        "(\010R\002ok\"\177\n\031ListProviderModelsRequest\022\037\n\np" +
+        "rofile_id\030\001 \001(\tH\000R\tprofileId\0227\n\007preview\030" +
+        "\002 \001(\0132\033.harness.v1.ProviderPreviewH\000R\007pr" +
+        "eviewB\010\n\006source\"B\n\rProviderModel\022\016\n\002id\030\001" +
+        " \001(\tR\002id\022!\n\014display_name\030\002 \001(\tR\013displayN" +
+        "ame\"O\n\032ListProviderModelsResponse\0221\n\006mod" +
+        "els\030\001 \003(\0132\031.harness.v1.ProviderModelR\006mo" +
+        "dels\":\n\031DeleteModelProfileRequest\022\035\n\npro" +
+        "file_id\030\001 \001(\tR\tprofileId\",\n\032DeleteModelP" +
+        "rofileResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\201\001\n\030Start" +
+        "ChatGptOAuthRequest\022\035\n\nprofile_id\030\001 \001(\tR" +
+        "\tprofileId\022!\n\014redirect_uri\030\002 \001(\tR\013redire" +
+        "ctUri\022#\n\rforce_consent\030\003 \001(\010R\014forceConse" +
+        "nt\"V\n\031StartChatGptOAuthResponse\022#\n\rautho" +
+        "rize_url\030\001 \001(\tR\014authorizeUrl\022\024\n\005state\030\002 " +
+        "\001(\tR\005state\"\231\001\n\033CompleteChatGptOAuthReque" +
+        "st\022\035\n\nprofile_id\030\001 \001(\tR\tprofileId\022\024\n\005sta" +
+        "te\030\002 \001(\tR\005state\022\022\n\004code\030\003 \001(\tR\004code\022\033\n\tc" +
+        "lient_id\030\004 \001(\tR\010clientId\022\024\n\005scope\030\005 \001(\tR" +
+        "\005scope\"R\n\034CompleteChatGptOAuthResponse\0222" +
+        "\n\007profile\030\001 \001(\0132\030.harness.v1.ModelProfil" +
+        "eR\007profile\";\n\032SignOutChatGptOAuthRequest" +
+        "\022\035\n\nprofile_id\030\001 \001(\tR\tprofileId\"x\n\033SignO" +
+        "utChatGptOAuthResponse\0222\n\007profile\030\001 \001(\0132" +
+        "\030.harness.v1.ModelProfileR\007profile\022%\n\016re" +
+        "mote_revoked\030\002 \001(\010R\rremoteRevoked\"\255\003\n\017Gi" +
+        "tHubAppStatus\022\036\n\nconfigured\030\001 \001(\010R\nconfi" +
+        "gured\022\025\n\006app_id\030\002 \001(\tR\005appId\022\031\n\010app_slug" +
+        "\030\003 \001(\tR\007appSlug\022\'\n\017installation_id\030\004 \001(\t" +
+        "R\016installationId\022#\n\raccount_login\030\005 \001(\tR" +
+        "\014accountLogin\0221\n\024repository_selection\030\006 " +
+        "\001(\tR\023repositorySelection\022\"\n\014repositories" +
+        "\030\007 \003(\tR\014repositories\022\037\n\013token_valid\030\010 \001(" +
+        "\010R\ntokenValid\0226\n\030token_expires_at_unix_m" +
+        "s\030\t \001(\003R\024tokenExpiresAtUnixMs\022+\n\022updated" +
+        "_at_unix_ms\030\n \001(\003R\017updatedAtUnixMs\022\035\n\nla" +
+        "st_error\030\013 \001(\tR\tlastError\"\033\n\031GetGitHubAp" +
+        "pStatusRequest\"Q\n\032GetGitHubAppStatusResp" +
+        "onse\0223\n\006status\030\001 \001(\0132\033.harness.v1.GitHub" +
+        "AppStatusR\006status\"\267\001\n\031ConfigureGitHubApp" +
+        "Request\022\025\n\006app_id\030\001 \001(\tR\005appId\022+\n\017privat" +
+        "e_key_pem\030\002 \001(\tH\000R\rprivateKeyPem\210\001\001\022\031\n\010a" +
+        "pp_slug\030\003 \001(\tR\007appSlug\022\'\n\017installation_i" +
+        "d\030\004 \001(\tR\016installationIdB\022\n\020_private_key_" +
+        "pem\"Q\n\032ConfigureGitHubAppResponse\0223\n\006sta" +
+        "tus\030\001 \001(\0132\033.harness.v1.GitHubAppStatusR\006" +
+        "status\"A\n\034StartGitHubAppInstallRequest\022!" +
+        "\n\014redirect_uri\030\001 \001(\tR\013redirectUri\"V\n\035Sta" +
+        "rtGitHubAppInstallResponse\022\037\n\013install_ur" +
+        "l\030\001 \001(\tR\ninstallUrl\022\024\n\005state\030\002 \001(\tR\005stat" +
+        "e\"\203\001\n\037CompleteGitHubAppInstallRequest\022\024\n" +
+        "\005state\030\001 \001(\tR\005state\022\'\n\017installation_id\030\002" +
+        " \001(\tR\016installationId\022!\n\014setup_action\030\003 \001" +
+        "(\tR\013setupAction\"W\n CompleteGitHubAppInst" +
+        "allResponse\0223\n\006status\030\001 \001(\0132\033.harness.v1" +
+        ".GitHubAppStatusR\006status\" \n\036TestGitHubAp" +
+        "pConnectionRequest\"V\n\037TestGitHubAppConne" +
+        "ctionResponse\0223\n\006status\030\001 \001(\0132\033.harness." +
+        "v1.GitHubAppStatusR\006status\"\034\n\032Disconnect" +
+        "GitHubAppRequest\"-\n\033DisconnectGitHubAppR" +
+        "esponse\022\016\n\002ok\030\001 \001(\010R\002ok\"4\n\023ListMemoriesR" +
+        "equest\022\035\n\nproject_id\030\001 \001(\tR\tprojectId\"J\n" +
+        "\024ListMemoriesResponse\0222\n\010memories\030\001 \003(\0132" +
+        "\026.harness.v1.MemoryItemR\010memories\"d\n\023Ups" +
+        "ertMemoryRequest\022\035\n\nproject_id\030\001 \001(\tR\tpr" +
+        "ojectId\022.\n\006memory\030\002 \001(\0132\026.harness.v1.Mem" +
+        "oryItemR\006memory\"F\n\024UpsertMemoryResponse\022" +
+        ".\n\006memory\030\001 \001(\0132\026.harness.v1.MemoryItemR" +
+        "\006memory\"H\n\023DeleteMemoryRequest\022\035\n\nprojec" +
+        "t_id\030\001 \001(\tR\tprojectId\022\022\n\004slug\030\002 \001(\tR\004slu" +
+        "g\"&\n\024DeleteMemoryResponse\022\016\n\002ok\030\001 \001(\010R\002o" +
+        "k\"2\n\021ListSkillsRequest\022\035\n\nproject_id\030\001 \001" +
+        "(\tR\tprojectId\"E\n\022ListSkillsResponse\022/\n\006s" +
+        "kills\030\001 \003(\0132\027.harness.v1.SkillBundleR\006sk" +
+        "ills\"b\n\022UpsertSkillRequest\022\035\n\nproject_id" +
+        "\030\001 \001(\tR\tprojectId\022-\n\005skill\030\002 \001(\0132\027.harne" +
+        "ss.v1.SkillBundleR\005skill\"D\n\023UpsertSkillR" +
+        "esponse\022-\n\005skill\030\001 \001(\0132\027.harness.v1.Skil" +
+        "lBundleR\005skill\"/\n\022DeleteSkillRequest\022\031\n\010" +
+        "skill_id\030\001 \001(\tR\007skillId\"%\n\023DeleteSkillRe" +
+        "sponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\027\n\025ListMcpServers" +
+        "Request\"T\n\026ListMcpServersResponse\022:\n\013mcp" +
+        "_servers\030\001 \003(\0132\031.harness.v1.McpServerSpe" +
+        "cR\nmcpServers\"\204\001\n\026UpsertMcpServerRequest" +
+        "\0228\n\nmcp_server\030\001 \001(\0132\031.harness.v1.McpSer" +
+        "verSpecR\tmcpServer\0220\n\024preserve_secret_ke" +
+        "ys\030\002 \003(\tR\022preserveSecretKeys\"S\n\027UpsertMc" +
+        "pServerResponse\0228\n\nmcp_server\030\001 \001(\0132\031.ha" +
+        "rness.v1.McpServerSpecR\tmcpServer\"/\n\026Del" +
+        "eteMcpServerRequest\022\025\n\006mcp_id\030\001 \001(\tR\005mcp" +
+        "Id\")\n\027DeleteMcpServerResponse\022\016\n\002ok\030\001 \001(" +
+        "\010R\002ok\"\233\006\n\016WorkerNodeInfo\022\033\n\tworker_id\030\001 " +
+        "\001(\tR\010workerId\022\032\n\010hostname\030\002 \001(\tR\010hostnam" +
+        "e\022\016\n\002os\030\003 \001(\tR\002os\022\022\n\004arch\030\004 \001(\tR\004arch\022>\n" +
+        "\006labels\030\005 \003(\0132&.harness.v1.WorkerNodeInf" +
+        "o.LabelsEntryR\006labels\022\'\n\017max_concurrency" +
+        "\030\006 \001(\005R\016maxConcurrency\022\037\n\013active_runs\030\007 " +
+        "\001(\005R\nactiveRuns\022\037\n\013cpu_percent\030\010 \001(\001R\ncp" +
+        "uPercent\022!\n\014memory_bytes\030\t \001(\004R\013memoryBy" +
+        "tes\0223\n\026last_heartbeat_unix_ms\030\n \001(\003R\023las" +
+        "tHeartbeatUnixMs\022\026\n\006online\030\013 \001(\010R\006online" +
+        "\0222\n\025connected_instance_id\030\014 \001(\tR\023connect" +
+        "edInstanceId\022\030\n\007version\030\r \001(\tR\007version\022=" +
+        "\n\rupdate_status\030\016 \001(\0132\030.harness.v1.Updat" +
+        "eStatusR\014updateStatus\022!\n\014build_commit\030\017 " +
+        "\001(\tR\013buildCommit\022R\n\024sandbox_capabilities" +
+        "\030\020 \001(\0132\037.harness.v1.SandboxCapabilitiesR" +
+        "\023sandboxCapabilities\022R\n\024browser_capabili" +
+        "ties\030\021 \001(\0132\037.harness.v1.BrowserCapabilit" +
+        "iesR\023browserCapabilities\0329\n\013LabelsEntry\022" +
+        "\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:" +
+        "\0028\001\"\024\n\022ListWorkersRequest\"K\n\023ListWorkers" +
+        "Response\0224\n\007workers\030\001 \003(\0132\032.harness.v1.W" +
+        "orkerNodeInfoR\007workers\"\340\003\n\rSshHostConfig" +
+        "\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022\022\n\004" +
+        "host\030\003 \001(\tR\004host\022\022\n\004port\030\004 \001(\005R\004port\022\032\n\010" +
+        "username\030\005 \001(\tR\010username\022&\n\017has_private_" +
+        "key\030\006 \001(\010R\rhasPrivateKey\022=\n\006labels\030\007 \003(\013" +
+        "2%.harness.v1.SshHostConfig.LabelsEntryR" +
+        "\006labels\022\'\n\017max_concurrency\030\010 \001(\005R\016maxCon" +
+        "currency\022\037\n\013detected_os\030\t \001(\tR\ndetectedO" +
+        "s\022#\n\rdetected_arch\030\n \001(\tR\014detectedArch\022#" +
+        "\n\rdeploy_status\030\013 \001(\tR\014deployStatus\0221\n\025l" +
+        "ast_deployed_unix_ms\030\014 \001(\003R\022lastDeployed" +
+        "UnixMs\0329\n\013LabelsEntry\022\020\n\003key\030\001 \001(\tR\003key\022" +
+        "\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\251\001\n\024UpsertSshH" +
+        "ostRequest\022-\n\004host\030\001 \001(\0132\031.harness.v1.Ss" +
+        "hHostConfigR\004host\022$\n\013private_key\030\002 \001(\tH\000" +
+        "R\nprivateKey\210\001\001\022\037\n\010password\030\003 \001(\tH\001R\010pas" +
+        "sword\210\001\001B\016\n\014_private_keyB\013\n\t_password\"F\n" +
+        "\025UpsertSshHostResponse\022-\n\004host\030\001 \001(\0132\031.h" +
+        "arness.v1.SshHostConfigR\004host\"\025\n\023ListSsh" +
+        "HostsRequest\"G\n\024ListSshHostsResponse\022/\n\005" +
+        "hosts\030\001 \003(\0132\031.harness.v1.SshHostConfigR\005" +
+        "hosts\"f\n\026DeploySshWorkerRequest\022\036\n\013ssh_h" +
+        "ost_id\030\001 \001(\tR\tsshHostId\022,\n\022control_publi" +
+        "c_url\030\002 \001(\tR\020controlPublicUrl\"g\n\027DeployS" +
+        "shWorkerResponse\022-\n\004host\030\001 \001(\0132\031.harness" +
+        ".v1.SshHostConfigR\004host\022\035\n\ndeploy_log\030\002 " +
+        "\001(\tR\tdeployLog\"6\n\024DeleteSshHostRequest\022\036" +
+        "\n\013ssh_host_id\030\001 \001(\tR\tsshHostId\"\'\n\025Delete" +
+        "SshHostResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"\371\001\n\020K8sC" +
+        "lusterConfig\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001" +
+        "(\tR\004name\022\034\n\tnamespace\030\003 \001(\tR\tnamespace\022!" +
+        "\n\014registry_url\030\004 \001(\tR\013registryUrl\022,\n\022run" +
+        "time_base_image\030\005 \001(\tR\020runtimeBaseImage\022" +
+        "%\n\016has_kubeconfig\030\006 \001(\010R\rhasKubeconfig\022+" +
+        "\n\022updated_at_unix_ms\030\007 \001(\003R\017updatedAtUni" +
+        "xMs\"\223\001\n\027UpsertK8sClusterRequest\0226\n\007clust" +
+        "er\030\001 \001(\0132\034.harness.v1.K8sClusterConfigR\007" +
+        "cluster\022,\n\017kubeconfig_yaml\030\002 \001(\tH\000R\016kube" +
+        "configYaml\210\001\001B\022\n\020_kubeconfig_yaml\"R\n\030Ups" +
+        "ertK8sClusterResponse\0226\n\007cluster\030\001 \001(\0132\034" +
+        ".harness.v1.K8sClusterConfigR\007cluster\"\030\n" +
+        "\026ListK8sClustersRequest\"S\n\027ListK8sCluste" +
+        "rsResponse\0228\n\010clusters\030\001 \003(\0132\034.harness.v" +
+        "1.K8sClusterConfigR\010clusters\"8\n\027DeleteK8" +
+        "sClusterRequest\022\035\n\ncluster_id\030\001 \001(\tR\tclu" +
+        "sterId\"*\n\030DeleteK8sClusterResponse\022\016\n\002ok" +
+        "\030\001 \001(\010R\002ok\"\234\002\n\013EnvTemplate\022\016\n\002id\030\001 \001(\tR\002" +
+        "id\022\035\n\ncluster_id\030\002 \001(\tR\tclusterId\022\022\n\004nam" +
+        "e\030\003 \001(\tR\004name\022 \n\013description\030\004 \001(\tR\013desc" +
+        "ription\022-\n\022dockerfile_content\030\005 \001(\tR\021doc" +
+        "kerfileContent\022&\n\017last_built_hash\030\006 \001(\tR" +
+        "\rlastBuiltHash\022$\n\016last_image_ref\030\007 \001(\tR\014" +
+        "lastImageRef\022+\n\022updated_at_unix_ms\030\010 \001(\003" +
+        "R\017updatedAtUnixMs\"O\n\030UpsertEnvTemplateRe" +
+        "quest\0223\n\010template\030\001 \001(\0132\027.harness.v1.Env" +
+        "TemplateR\010template\"P\n\031UpsertEnvTemplateR" +
+        "esponse\0223\n\010template\030\001 \001(\0132\027.harness.v1.E" +
+        "nvTemplateR\010template\"8\n\027ListEnvTemplates" +
+        "Request\022\035\n\ncluster_id\030\001 \001(\tR\tclusterId\"Q" +
+        "\n\030ListEnvTemplatesResponse\0225\n\ttemplates\030" +
+        "\001 \003(\0132\027.harness.v1.EnvTemplateR\ttemplate" +
+        "s\";\n\030DeleteEnvTemplateRequest\022\037\n\013templat" +
+        "e_id\030\001 \001(\tR\ntemplateId\"+\n\031DeleteEnvTempl" +
+        "ateResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"B\n\035GetContro" +
+        "lUpdateStatusRequest\022!\n\014check_remote\030\001 \001" +
+        "(\010R\013checkRemote\"R\n\036GetControlUpdateStatu" +
+        "sResponse\0220\n\006status\030\001 \001(\0132\030.harness.v1.U" +
+        "pdateStatusR\006status\"D\n\033TriggerControlUpd" +
+        "ateRequest\022%\n\016target_version\030\001 \001(\tR\rtarg" +
+        "etVersion\"P\n\034TriggerControlUpdateRespons" +
+        "e\0220\n\006status\030\001 \001(\0132\030.harness.v1.UpdateSta" +
+        "tusR\006status\"\377\001\n\021WorkerUpdateEntry\022\033\n\twor" +
+        "ker_id\030\001 \001(\tR\010workerId\022\032\n\010hostname\030\002 \001(\t" +
+        "R\010hostname\022\016\n\002os\030\003 \001(\tR\002os\022\022\n\004arch\030\004 \001(\t" +
+        "R\004arch\022\032\n\010platform\030\005 \001(\tR\010platform\022\026\n\006on" +
+        "line\030\006 \001(\010R\006online\022\'\n\017current_version\030\007 " +
+        "\001(\tR\016currentVersion\0220\n\006status\030\010 \001(\0132\030.ha" +
+        "rness.v1.UpdateStatusR\006status\">\n\031CheckWo" +
+        "rkerUpdatesRequest\022!\n\014check_remote\030\001 \001(\010" +
+        "R\013checkRemote\"\241\001\n\032CheckWorkerUpdatesResp" +
+        "onse\022%\n\016latest_version\030\001 \001(\tR\rlatestVers" +
+        "ion\022#\n\rlatest_commit\030\002 \001(\tR\014latestCommit" +
+        "\0227\n\007workers\030\003 \003(\0132\035.harness.v1.WorkerUpd" +
+        "ateEntryR\007workers\"b\n\032TriggerWorkerUpdate" +
+        "Request\022\035\n\nworker_ids\030\001 \003(\tR\tworkerIds\022%" +
+        "\n\016target_version\030\002 \001(\tR\rtargetVersion\"V\n" +
+        "\033TriggerWorkerUpdateResponse\0227\n\007workers\030" +
+        "\001 \003(\0132\035.harness.v1.WorkerUpdateEntryR\007wo" +
+        "rkers*p\n\014EndpointMode\022\035\n\031ENDPOINT_MODE_U" +
+        "NSPECIFIED\020\000\022\037\n\033ENDPOINT_MODE_CONTROL_PL" +
+        "ANE\020\001\"\004\010\002\020\002*\032ENDPOINT_MODE_LOCAL_DAEMON2" +
+        "\231\027\n\016CatalogService\022T\n\rGetSystemInfo\022 .ha" +
+        "rness.v1.GetSystemInfoRequest\032!.harness." +
+        "v1.GetSystemInfoResponse\022T\n\rUpsertProjec" +
+        "t\022 .harness.v1.UpsertProjectRequest\032!.ha" +
+        "rness.v1.UpsertProjectResponse\022Q\n\014ListPr" +
+        "ojects\022\037.harness.v1.ListProjectsRequest\032" +
+        " .harness.v1.ListProjectsResponse\022T\n\rDel" +
+        "eteProject\022 .harness.v1.DeleteProjectReq" +
+        "uest\032!.harness.v1.DeleteProjectResponse\022" +
+        "T\n\rCreateSession\022 .harness.v1.CreateSess" +
+        "ionRequest\032!.harness.v1.CreateSessionRes" +
+        "ponse\022K\n\nGetSession\022\035.harness.v1.GetSess" +
+        "ionRequest\032\036.harness.v1.GetSessionRespon" +
+        "se\022Q\n\014ListSessions\022\037.harness.v1.ListSess" +
+        "ionsRequest\032 .harness.v1.ListSessionsRes" +
+        "ponse\022T\n\rUpdateSession\022 .harness.v1.Upda" +
+        "teSessionRequest\032!.harness.v1.UpdateSess" +
+        "ionResponse\022T\n\rDeleteSession\022 .harness.v" +
+        "1.DeleteSessionRequest\032!.harness.v1.Dele" +
+        "teSessionResponse\022c\n\022UpsertModelProfile\022" +
+        "%.harness.v1.UpsertModelProfileRequest\032&" +
+        ".harness.v1.UpsertModelProfileResponse\022`" +
+        "\n\021ListModelProfiles\022$.harness.v1.ListMod" +
+        "elProfilesRequest\032%.harness.v1.ListModel" +
+        "ProfilesResponse\022H\n\tTestModel\022\034.harness." +
+        "v1.TestModelRequest\032\035.harness.v1.TestMod" +
+        "elResponse\022c\n\022ListProviderModels\022%.harne" +
+        "ss.v1.ListProviderModelsRequest\032&.harnes" +
+        "s.v1.ListProviderModelsResponse\022c\n\022Delet" +
+        "eModelProfile\022%.harness.v1.DeleteModelPr" +
+        "ofileRequest\032&.harness.v1.DeleteModelPro" +
+        "fileResponse\022`\n\021StartChatGptOAuth\022$.harn" +
+        "ess.v1.StartChatGptOAuthRequest\032%.harnes" +
+        "s.v1.StartChatGptOAuthResponse\022i\n\024Comple" +
+        "teChatGptOAuth\022\'.harness.v1.CompleteChat" +
+        "GptOAuthRequest\032(.harness.v1.CompleteCha" +
+        "tGptOAuthResponse\022f\n\023SignOutChatGptOAuth" +
+        "\022&.harness.v1.SignOutChatGptOAuthRequest" +
+        "\032\'.harness.v1.SignOutChatGptOAuthRespons" +
+        "e\022c\n\022GetGitHubAppStatus\022%.harness.v1.Get" +
+        "GitHubAppStatusRequest\032&.harness.v1.GetG" +
+        "itHubAppStatusResponse\022c\n\022ConfigureGitHu" +
+        "bApp\022%.harness.v1.ConfigureGitHubAppRequ" +
+        "est\032&.harness.v1.ConfigureGitHubAppRespo" +
+        "nse\022l\n\025StartGitHubAppInstall\022(.harness.v" +
+        "1.StartGitHubAppInstallRequest\032).harness" +
+        ".v1.StartGitHubAppInstallResponse\022u\n\030Com" +
+        "pleteGitHubAppInstall\022+.harness.v1.Compl" +
+        "eteGitHubAppInstallRequest\032,.harness.v1." +
+        "CompleteGitHubAppInstallResponse\022r\n\027Test" +
+        "GitHubAppConnection\022*.harness.v1.TestGit" +
+        "HubAppConnectionRequest\032+.harness.v1.Tes" +
+        "tGitHubAppConnectionResponse\022f\n\023Disconne" +
+        "ctGitHubApp\022&.harness.v1.DisconnectGitHu" +
+        "bAppRequest\032\'.harness.v1.DisconnectGitHu" +
+        "bAppResponse\022Q\n\014ListMemories\022\037.harness.v" +
+        "1.ListMemoriesRequest\032 .harness.v1.ListM" +
+        "emoriesResponse\022Q\n\014UpsertMemory\022\037.harnes" +
+        "s.v1.UpsertMemoryRequest\032 .harness.v1.Up" +
+        "sertMemoryResponse\022Q\n\014DeleteMemory\022\037.har" +
+        "ness.v1.DeleteMemoryRequest\032 .harness.v1" +
+        ".DeleteMemoryResponse\022K\n\nListSkills\022\035.ha" +
+        "rness.v1.ListSkillsRequest\032\036.harness.v1." +
+        "ListSkillsResponse\022N\n\013UpsertSkill\022\036.harn" +
+        "ess.v1.UpsertSkillRequest\032\037.harness.v1.U" +
+        "psertSkillResponse\022N\n\013DeleteSkill\022\036.harn",
+        "ess.v1.DeleteSkillRequest\032\037.harness.v1.D" +
+        "eleteSkillResponse\022W\n\016ListMcpServers\022!.h" +
+        "arness.v1.ListMcpServersRequest\032\".harnes" +
+        "s.v1.ListMcpServersResponse\022Z\n\017UpsertMcp" +
+        "Server\022\".harness.v1.UpsertMcpServerReque" +
+        "st\032#.harness.v1.UpsertMcpServerResponse\022" +
+        "Z\n\017DeleteMcpServer\022\".harness.v1.DeleteMc" +
+        "pServerRequest\032#.harness.v1.DeleteMcpSer" +
+        "verResponse2\246\013\n\023ClusterAdminService\022N\n\013L" +
+        "istWorkers\022\036.harness.v1.ListWorkersReque" +
+        "st\032\037.harness.v1.ListWorkersResponse\022o\n\026G" +
+        "etControlUpdateStatus\022).harness.v1.GetCo" +
+        "ntrolUpdateStatusRequest\032*.harness.v1.Ge" +
+        "tControlUpdateStatusResponse\022i\n\024TriggerC" +
+        "ontrolUpdate\022\'.harness.v1.TriggerControl" +
+        "UpdateRequest\032(.harness.v1.TriggerContro" +
+        "lUpdateResponse\022c\n\022CheckWorkerUpdates\022%." +
+        "harness.v1.CheckWorkerUpdatesRequest\032&.h" +
+        "arness.v1.CheckWorkerUpdatesResponse\022f\n\023" +
+        "TriggerWorkerUpdate\022&.harness.v1.Trigger" +
+        "WorkerUpdateRequest\032\'.harness.v1.Trigger" +
+        "WorkerUpdateResponse\022T\n\rUpsertSshHost\022 ." +
+        "harness.v1.UpsertSshHostRequest\032!.harnes" +
+        "s.v1.UpsertSshHostResponse\022Q\n\014ListSshHos" +
+        "ts\022\037.harness.v1.ListSshHostsRequest\032 .ha" +
+        "rness.v1.ListSshHostsResponse\022Z\n\017DeployS" +
+        "shWorker\022\".harness.v1.DeploySshWorkerReq" +
+        "uest\032#.harness.v1.DeploySshWorkerRespons" +
+        "e\022T\n\rDeleteSshHost\022 .harness.v1.DeleteSs" +
+        "hHostRequest\032!.harness.v1.DeleteSshHostR" +
+        "esponse\022]\n\020UpsertK8sCluster\022#.harness.v1" +
+        ".UpsertK8sClusterRequest\032$.harness.v1.Up" +
+        "sertK8sClusterResponse\022Z\n\017ListK8sCluster" +
+        "s\022\".harness.v1.ListK8sClustersRequest\032#." +
+        "harness.v1.ListK8sClustersResponse\022]\n\020De" +
+        "leteK8sCluster\022#.harness.v1.DeleteK8sClu" +
+        "sterRequest\032$.harness.v1.DeleteK8sCluste" +
+        "rResponse\022`\n\021UpsertEnvTemplate\022$.harness" +
+        ".v1.UpsertEnvTemplateRequest\032%.harness.v" +
+        "1.UpsertEnvTemplateResponse\022]\n\020ListEnvTe" +
+        "mplates\022#.harness.v1.ListEnvTemplatesReq" +
+        "uest\032$.harness.v1.ListEnvTemplatesRespon" +
+        "se\022`\n\021DeleteEnvTemplate\022$.harness.v1.Del" +
+        "eteEnvTemplateRequest\032%.harness.v1.Delet" +
+        "eEnvTemplateResponseBr\n\023com.harnessgroup" +
+        ".v1P\001ZFgithub.com/zhangjiongai-debug/Har" +
+        "nessGroup/gen/go/harness/v1;harnessv1\252\002\n" +
+        "Harness.V1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -1088,7 +1108,7 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_SessionDetail_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_SessionDetail_descriptor,
-        new java.lang.String[] { "Summary", "Messages", "Todos", "LatestDiffPatch", "UsageRecords", "FileChanges", "PendingInterrupts", "McpDiscovery", "SessionGrants", "SandboxStatus", "CheckpointCount", "LastPushError", });
+        new java.lang.String[] { "Summary", "Messages", "Todos", "LatestDiffPatch", "UsageRecords", "FileChanges", "PendingInterrupts", "McpDiscovery", "SessionGrants", "SandboxStatus", "CheckpointCount", "Archive", "GoalReviews", "LastPushError", });
     internal_static_harness_v1_CreateSessionRequest_descriptor =
       getDescriptor().getMessageType(11);
     internal_static_harness_v1_CreateSessionRequest_fieldAccessorTable = new
@@ -1106,7 +1126,7 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_GetSessionRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GetSessionRequest_descriptor,
-        new java.lang.String[] { "SessionId", });
+        new java.lang.String[] { "SessionId", "ArchivePosition", });
     internal_static_harness_v1_GetSessionResponse_descriptor =
       getDescriptor().getMessageType(14);
     internal_static_harness_v1_GetSessionResponse_fieldAccessorTable = new
@@ -1191,264 +1211,276 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ProviderPreview_descriptor,
         new java.lang.String[] { "Kind", "BaseUrl", "ApiKey", });
-    internal_static_harness_v1_ListProviderModelsRequest_descriptor =
+    internal_static_harness_v1_TestModelRequest_descriptor =
       getDescriptor().getMessageType(27);
+    internal_static_harness_v1_TestModelRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_TestModelRequest_descriptor,
+        new java.lang.String[] { "ProfileId", });
+    internal_static_harness_v1_TestModelResponse_descriptor =
+      getDescriptor().getMessageType(28);
+    internal_static_harness_v1_TestModelResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_TestModelResponse_descriptor,
+        new java.lang.String[] { "Ok", });
+    internal_static_harness_v1_ListProviderModelsRequest_descriptor =
+      getDescriptor().getMessageType(29);
     internal_static_harness_v1_ListProviderModelsRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListProviderModelsRequest_descriptor,
         new java.lang.String[] { "ProfileId", "Preview", "Source", });
     internal_static_harness_v1_ProviderModel_descriptor =
-      getDescriptor().getMessageType(28);
+      getDescriptor().getMessageType(30);
     internal_static_harness_v1_ProviderModel_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ProviderModel_descriptor,
         new java.lang.String[] { "Id", "DisplayName", });
     internal_static_harness_v1_ListProviderModelsResponse_descriptor =
-      getDescriptor().getMessageType(29);
+      getDescriptor().getMessageType(31);
     internal_static_harness_v1_ListProviderModelsResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListProviderModelsResponse_descriptor,
         new java.lang.String[] { "Models", });
     internal_static_harness_v1_DeleteModelProfileRequest_descriptor =
-      getDescriptor().getMessageType(30);
+      getDescriptor().getMessageType(32);
     internal_static_harness_v1_DeleteModelProfileRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteModelProfileRequest_descriptor,
         new java.lang.String[] { "ProfileId", });
     internal_static_harness_v1_DeleteModelProfileResponse_descriptor =
-      getDescriptor().getMessageType(31);
+      getDescriptor().getMessageType(33);
     internal_static_harness_v1_DeleteModelProfileResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteModelProfileResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_StartChatGptOAuthRequest_descriptor =
-      getDescriptor().getMessageType(32);
+      getDescriptor().getMessageType(34);
     internal_static_harness_v1_StartChatGptOAuthRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_StartChatGptOAuthRequest_descriptor,
         new java.lang.String[] { "ProfileId", "RedirectUri", "ForceConsent", });
     internal_static_harness_v1_StartChatGptOAuthResponse_descriptor =
-      getDescriptor().getMessageType(33);
+      getDescriptor().getMessageType(35);
     internal_static_harness_v1_StartChatGptOAuthResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_StartChatGptOAuthResponse_descriptor,
         new java.lang.String[] { "AuthorizeUrl", "State", });
     internal_static_harness_v1_CompleteChatGptOAuthRequest_descriptor =
-      getDescriptor().getMessageType(34);
+      getDescriptor().getMessageType(36);
     internal_static_harness_v1_CompleteChatGptOAuthRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_CompleteChatGptOAuthRequest_descriptor,
         new java.lang.String[] { "ProfileId", "State", "Code", "ClientId", "Scope", });
     internal_static_harness_v1_CompleteChatGptOAuthResponse_descriptor =
-      getDescriptor().getMessageType(35);
+      getDescriptor().getMessageType(37);
     internal_static_harness_v1_CompleteChatGptOAuthResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_CompleteChatGptOAuthResponse_descriptor,
         new java.lang.String[] { "Profile", });
     internal_static_harness_v1_SignOutChatGptOAuthRequest_descriptor =
-      getDescriptor().getMessageType(36);
+      getDescriptor().getMessageType(38);
     internal_static_harness_v1_SignOutChatGptOAuthRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_SignOutChatGptOAuthRequest_descriptor,
         new java.lang.String[] { "ProfileId", });
     internal_static_harness_v1_SignOutChatGptOAuthResponse_descriptor =
-      getDescriptor().getMessageType(37);
+      getDescriptor().getMessageType(39);
     internal_static_harness_v1_SignOutChatGptOAuthResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_SignOutChatGptOAuthResponse_descriptor,
         new java.lang.String[] { "Profile", "RemoteRevoked", });
     internal_static_harness_v1_GitHubAppStatus_descriptor =
-      getDescriptor().getMessageType(38);
+      getDescriptor().getMessageType(40);
     internal_static_harness_v1_GitHubAppStatus_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GitHubAppStatus_descriptor,
         new java.lang.String[] { "Configured", "AppId", "AppSlug", "InstallationId", "AccountLogin", "RepositorySelection", "Repositories", "TokenValid", "TokenExpiresAtUnixMs", "UpdatedAtUnixMs", "LastError", });
     internal_static_harness_v1_GetGitHubAppStatusRequest_descriptor =
-      getDescriptor().getMessageType(39);
+      getDescriptor().getMessageType(41);
     internal_static_harness_v1_GetGitHubAppStatusRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GetGitHubAppStatusRequest_descriptor,
         new java.lang.String[] { });
     internal_static_harness_v1_GetGitHubAppStatusResponse_descriptor =
-      getDescriptor().getMessageType(40);
+      getDescriptor().getMessageType(42);
     internal_static_harness_v1_GetGitHubAppStatusResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GetGitHubAppStatusResponse_descriptor,
         new java.lang.String[] { "Status", });
     internal_static_harness_v1_ConfigureGitHubAppRequest_descriptor =
-      getDescriptor().getMessageType(41);
+      getDescriptor().getMessageType(43);
     internal_static_harness_v1_ConfigureGitHubAppRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ConfigureGitHubAppRequest_descriptor,
         new java.lang.String[] { "AppId", "PrivateKeyPem", "AppSlug", "InstallationId", });
     internal_static_harness_v1_ConfigureGitHubAppResponse_descriptor =
-      getDescriptor().getMessageType(42);
+      getDescriptor().getMessageType(44);
     internal_static_harness_v1_ConfigureGitHubAppResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ConfigureGitHubAppResponse_descriptor,
         new java.lang.String[] { "Status", });
     internal_static_harness_v1_StartGitHubAppInstallRequest_descriptor =
-      getDescriptor().getMessageType(43);
+      getDescriptor().getMessageType(45);
     internal_static_harness_v1_StartGitHubAppInstallRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_StartGitHubAppInstallRequest_descriptor,
         new java.lang.String[] { "RedirectUri", });
     internal_static_harness_v1_StartGitHubAppInstallResponse_descriptor =
-      getDescriptor().getMessageType(44);
+      getDescriptor().getMessageType(46);
     internal_static_harness_v1_StartGitHubAppInstallResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_StartGitHubAppInstallResponse_descriptor,
         new java.lang.String[] { "InstallUrl", "State", });
     internal_static_harness_v1_CompleteGitHubAppInstallRequest_descriptor =
-      getDescriptor().getMessageType(45);
+      getDescriptor().getMessageType(47);
     internal_static_harness_v1_CompleteGitHubAppInstallRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_CompleteGitHubAppInstallRequest_descriptor,
         new java.lang.String[] { "State", "InstallationId", "SetupAction", });
     internal_static_harness_v1_CompleteGitHubAppInstallResponse_descriptor =
-      getDescriptor().getMessageType(46);
+      getDescriptor().getMessageType(48);
     internal_static_harness_v1_CompleteGitHubAppInstallResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_CompleteGitHubAppInstallResponse_descriptor,
         new java.lang.String[] { "Status", });
     internal_static_harness_v1_TestGitHubAppConnectionRequest_descriptor =
-      getDescriptor().getMessageType(47);
+      getDescriptor().getMessageType(49);
     internal_static_harness_v1_TestGitHubAppConnectionRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_TestGitHubAppConnectionRequest_descriptor,
         new java.lang.String[] { });
     internal_static_harness_v1_TestGitHubAppConnectionResponse_descriptor =
-      getDescriptor().getMessageType(48);
+      getDescriptor().getMessageType(50);
     internal_static_harness_v1_TestGitHubAppConnectionResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_TestGitHubAppConnectionResponse_descriptor,
         new java.lang.String[] { "Status", });
     internal_static_harness_v1_DisconnectGitHubAppRequest_descriptor =
-      getDescriptor().getMessageType(49);
+      getDescriptor().getMessageType(51);
     internal_static_harness_v1_DisconnectGitHubAppRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DisconnectGitHubAppRequest_descriptor,
         new java.lang.String[] { });
     internal_static_harness_v1_DisconnectGitHubAppResponse_descriptor =
-      getDescriptor().getMessageType(50);
+      getDescriptor().getMessageType(52);
     internal_static_harness_v1_DisconnectGitHubAppResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DisconnectGitHubAppResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_ListMemoriesRequest_descriptor =
-      getDescriptor().getMessageType(51);
+      getDescriptor().getMessageType(53);
     internal_static_harness_v1_ListMemoriesRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListMemoriesRequest_descriptor,
         new java.lang.String[] { "ProjectId", });
     internal_static_harness_v1_ListMemoriesResponse_descriptor =
-      getDescriptor().getMessageType(52);
+      getDescriptor().getMessageType(54);
     internal_static_harness_v1_ListMemoriesResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListMemoriesResponse_descriptor,
         new java.lang.String[] { "Memories", });
     internal_static_harness_v1_UpsertMemoryRequest_descriptor =
-      getDescriptor().getMessageType(53);
+      getDescriptor().getMessageType(55);
     internal_static_harness_v1_UpsertMemoryRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertMemoryRequest_descriptor,
         new java.lang.String[] { "ProjectId", "Memory", });
     internal_static_harness_v1_UpsertMemoryResponse_descriptor =
-      getDescriptor().getMessageType(54);
+      getDescriptor().getMessageType(56);
     internal_static_harness_v1_UpsertMemoryResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertMemoryResponse_descriptor,
         new java.lang.String[] { "Memory", });
     internal_static_harness_v1_DeleteMemoryRequest_descriptor =
-      getDescriptor().getMessageType(55);
+      getDescriptor().getMessageType(57);
     internal_static_harness_v1_DeleteMemoryRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteMemoryRequest_descriptor,
         new java.lang.String[] { "ProjectId", "Slug", });
     internal_static_harness_v1_DeleteMemoryResponse_descriptor =
-      getDescriptor().getMessageType(56);
+      getDescriptor().getMessageType(58);
     internal_static_harness_v1_DeleteMemoryResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteMemoryResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_ListSkillsRequest_descriptor =
-      getDescriptor().getMessageType(57);
+      getDescriptor().getMessageType(59);
     internal_static_harness_v1_ListSkillsRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListSkillsRequest_descriptor,
         new java.lang.String[] { "ProjectId", });
     internal_static_harness_v1_ListSkillsResponse_descriptor =
-      getDescriptor().getMessageType(58);
+      getDescriptor().getMessageType(60);
     internal_static_harness_v1_ListSkillsResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListSkillsResponse_descriptor,
         new java.lang.String[] { "Skills", });
     internal_static_harness_v1_UpsertSkillRequest_descriptor =
-      getDescriptor().getMessageType(59);
+      getDescriptor().getMessageType(61);
     internal_static_harness_v1_UpsertSkillRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertSkillRequest_descriptor,
         new java.lang.String[] { "ProjectId", "Skill", });
     internal_static_harness_v1_UpsertSkillResponse_descriptor =
-      getDescriptor().getMessageType(60);
+      getDescriptor().getMessageType(62);
     internal_static_harness_v1_UpsertSkillResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertSkillResponse_descriptor,
         new java.lang.String[] { "Skill", });
     internal_static_harness_v1_DeleteSkillRequest_descriptor =
-      getDescriptor().getMessageType(61);
+      getDescriptor().getMessageType(63);
     internal_static_harness_v1_DeleteSkillRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteSkillRequest_descriptor,
         new java.lang.String[] { "SkillId", });
     internal_static_harness_v1_DeleteSkillResponse_descriptor =
-      getDescriptor().getMessageType(62);
+      getDescriptor().getMessageType(64);
     internal_static_harness_v1_DeleteSkillResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteSkillResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_ListMcpServersRequest_descriptor =
-      getDescriptor().getMessageType(63);
+      getDescriptor().getMessageType(65);
     internal_static_harness_v1_ListMcpServersRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListMcpServersRequest_descriptor,
         new java.lang.String[] { });
     internal_static_harness_v1_ListMcpServersResponse_descriptor =
-      getDescriptor().getMessageType(64);
+      getDescriptor().getMessageType(66);
     internal_static_harness_v1_ListMcpServersResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListMcpServersResponse_descriptor,
         new java.lang.String[] { "McpServers", });
     internal_static_harness_v1_UpsertMcpServerRequest_descriptor =
-      getDescriptor().getMessageType(65);
+      getDescriptor().getMessageType(67);
     internal_static_harness_v1_UpsertMcpServerRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertMcpServerRequest_descriptor,
         new java.lang.String[] { "McpServer", "PreserveSecretKeys", });
     internal_static_harness_v1_UpsertMcpServerResponse_descriptor =
-      getDescriptor().getMessageType(66);
+      getDescriptor().getMessageType(68);
     internal_static_harness_v1_UpsertMcpServerResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertMcpServerResponse_descriptor,
         new java.lang.String[] { "McpServer", });
     internal_static_harness_v1_DeleteMcpServerRequest_descriptor =
-      getDescriptor().getMessageType(67);
+      getDescriptor().getMessageType(69);
     internal_static_harness_v1_DeleteMcpServerRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteMcpServerRequest_descriptor,
         new java.lang.String[] { "McpId", });
     internal_static_harness_v1_DeleteMcpServerResponse_descriptor =
-      getDescriptor().getMessageType(68);
+      getDescriptor().getMessageType(70);
     internal_static_harness_v1_DeleteMcpServerResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteMcpServerResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_WorkerNodeInfo_descriptor =
-      getDescriptor().getMessageType(69);
+      getDescriptor().getMessageType(71);
     internal_static_harness_v1_WorkerNodeInfo_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_WorkerNodeInfo_descriptor,
-        new java.lang.String[] { "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ActiveRuns", "CpuPercent", "MemoryBytes", "LastHeartbeatUnixMs", "Online", "ConnectedInstanceId", "Version", "UpdateStatus", "BuildCommit", "SandboxCapabilities", });
+        new java.lang.String[] { "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ActiveRuns", "CpuPercent", "MemoryBytes", "LastHeartbeatUnixMs", "Online", "ConnectedInstanceId", "Version", "UpdateStatus", "BuildCommit", "SandboxCapabilities", "BrowserCapabilities", });
     internal_static_harness_v1_WorkerNodeInfo_LabelsEntry_descriptor =
       internal_static_harness_v1_WorkerNodeInfo_descriptor.getNestedType(0);
     internal_static_harness_v1_WorkerNodeInfo_LabelsEntry_fieldAccessorTable = new
@@ -1456,19 +1488,19 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
         internal_static_harness_v1_WorkerNodeInfo_LabelsEntry_descriptor,
         new java.lang.String[] { "Key", "Value", });
     internal_static_harness_v1_ListWorkersRequest_descriptor =
-      getDescriptor().getMessageType(70);
+      getDescriptor().getMessageType(72);
     internal_static_harness_v1_ListWorkersRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListWorkersRequest_descriptor,
         new java.lang.String[] { });
     internal_static_harness_v1_ListWorkersResponse_descriptor =
-      getDescriptor().getMessageType(71);
+      getDescriptor().getMessageType(73);
     internal_static_harness_v1_ListWorkersResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListWorkersResponse_descriptor,
         new java.lang.String[] { "Workers", });
     internal_static_harness_v1_SshHostConfig_descriptor =
-      getDescriptor().getMessageType(72);
+      getDescriptor().getMessageType(74);
     internal_static_harness_v1_SshHostConfig_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_SshHostConfig_descriptor,
@@ -1480,187 +1512,187 @@ public final class CatalogCluster extends com.google.protobuf.GeneratedFile {
         internal_static_harness_v1_SshHostConfig_LabelsEntry_descriptor,
         new java.lang.String[] { "Key", "Value", });
     internal_static_harness_v1_UpsertSshHostRequest_descriptor =
-      getDescriptor().getMessageType(73);
+      getDescriptor().getMessageType(75);
     internal_static_harness_v1_UpsertSshHostRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertSshHostRequest_descriptor,
         new java.lang.String[] { "Host", "PrivateKey", "Password", });
     internal_static_harness_v1_UpsertSshHostResponse_descriptor =
-      getDescriptor().getMessageType(74);
+      getDescriptor().getMessageType(76);
     internal_static_harness_v1_UpsertSshHostResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertSshHostResponse_descriptor,
         new java.lang.String[] { "Host", });
     internal_static_harness_v1_ListSshHostsRequest_descriptor =
-      getDescriptor().getMessageType(75);
+      getDescriptor().getMessageType(77);
     internal_static_harness_v1_ListSshHostsRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListSshHostsRequest_descriptor,
         new java.lang.String[] { });
     internal_static_harness_v1_ListSshHostsResponse_descriptor =
-      getDescriptor().getMessageType(76);
+      getDescriptor().getMessageType(78);
     internal_static_harness_v1_ListSshHostsResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListSshHostsResponse_descriptor,
         new java.lang.String[] { "Hosts", });
     internal_static_harness_v1_DeploySshWorkerRequest_descriptor =
-      getDescriptor().getMessageType(77);
+      getDescriptor().getMessageType(79);
     internal_static_harness_v1_DeploySshWorkerRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeploySshWorkerRequest_descriptor,
         new java.lang.String[] { "SshHostId", "ControlPublicUrl", });
     internal_static_harness_v1_DeploySshWorkerResponse_descriptor =
-      getDescriptor().getMessageType(78);
+      getDescriptor().getMessageType(80);
     internal_static_harness_v1_DeploySshWorkerResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeploySshWorkerResponse_descriptor,
         new java.lang.String[] { "Host", "DeployLog", });
     internal_static_harness_v1_DeleteSshHostRequest_descriptor =
-      getDescriptor().getMessageType(79);
+      getDescriptor().getMessageType(81);
     internal_static_harness_v1_DeleteSshHostRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteSshHostRequest_descriptor,
         new java.lang.String[] { "SshHostId", });
     internal_static_harness_v1_DeleteSshHostResponse_descriptor =
-      getDescriptor().getMessageType(80);
+      getDescriptor().getMessageType(82);
     internal_static_harness_v1_DeleteSshHostResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteSshHostResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_K8sClusterConfig_descriptor =
-      getDescriptor().getMessageType(81);
+      getDescriptor().getMessageType(83);
     internal_static_harness_v1_K8sClusterConfig_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_K8sClusterConfig_descriptor,
         new java.lang.String[] { "Id", "Name", "Namespace", "RegistryUrl", "RuntimeBaseImage", "HasKubeconfig", "UpdatedAtUnixMs", });
     internal_static_harness_v1_UpsertK8sClusterRequest_descriptor =
-      getDescriptor().getMessageType(82);
+      getDescriptor().getMessageType(84);
     internal_static_harness_v1_UpsertK8sClusterRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertK8sClusterRequest_descriptor,
         new java.lang.String[] { "Cluster", "KubeconfigYaml", });
     internal_static_harness_v1_UpsertK8sClusterResponse_descriptor =
-      getDescriptor().getMessageType(83);
+      getDescriptor().getMessageType(85);
     internal_static_harness_v1_UpsertK8sClusterResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertK8sClusterResponse_descriptor,
         new java.lang.String[] { "Cluster", });
     internal_static_harness_v1_ListK8sClustersRequest_descriptor =
-      getDescriptor().getMessageType(84);
+      getDescriptor().getMessageType(86);
     internal_static_harness_v1_ListK8sClustersRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListK8sClustersRequest_descriptor,
         new java.lang.String[] { });
     internal_static_harness_v1_ListK8sClustersResponse_descriptor =
-      getDescriptor().getMessageType(85);
+      getDescriptor().getMessageType(87);
     internal_static_harness_v1_ListK8sClustersResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListK8sClustersResponse_descriptor,
         new java.lang.String[] { "Clusters", });
     internal_static_harness_v1_DeleteK8sClusterRequest_descriptor =
-      getDescriptor().getMessageType(86);
+      getDescriptor().getMessageType(88);
     internal_static_harness_v1_DeleteK8sClusterRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteK8sClusterRequest_descriptor,
         new java.lang.String[] { "ClusterId", });
     internal_static_harness_v1_DeleteK8sClusterResponse_descriptor =
-      getDescriptor().getMessageType(87);
+      getDescriptor().getMessageType(89);
     internal_static_harness_v1_DeleteK8sClusterResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteK8sClusterResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_EnvTemplate_descriptor =
-      getDescriptor().getMessageType(88);
+      getDescriptor().getMessageType(90);
     internal_static_harness_v1_EnvTemplate_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_EnvTemplate_descriptor,
         new java.lang.String[] { "Id", "ClusterId", "Name", "Description", "DockerfileContent", "LastBuiltHash", "LastImageRef", "UpdatedAtUnixMs", });
     internal_static_harness_v1_UpsertEnvTemplateRequest_descriptor =
-      getDescriptor().getMessageType(89);
+      getDescriptor().getMessageType(91);
     internal_static_harness_v1_UpsertEnvTemplateRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertEnvTemplateRequest_descriptor,
         new java.lang.String[] { "Template", });
     internal_static_harness_v1_UpsertEnvTemplateResponse_descriptor =
-      getDescriptor().getMessageType(90);
+      getDescriptor().getMessageType(92);
     internal_static_harness_v1_UpsertEnvTemplateResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpsertEnvTemplateResponse_descriptor,
         new java.lang.String[] { "Template", });
     internal_static_harness_v1_ListEnvTemplatesRequest_descriptor =
-      getDescriptor().getMessageType(91);
+      getDescriptor().getMessageType(93);
     internal_static_harness_v1_ListEnvTemplatesRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListEnvTemplatesRequest_descriptor,
         new java.lang.String[] { "ClusterId", });
     internal_static_harness_v1_ListEnvTemplatesResponse_descriptor =
-      getDescriptor().getMessageType(92);
+      getDescriptor().getMessageType(94);
     internal_static_harness_v1_ListEnvTemplatesResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListEnvTemplatesResponse_descriptor,
         new java.lang.String[] { "Templates", });
     internal_static_harness_v1_DeleteEnvTemplateRequest_descriptor =
-      getDescriptor().getMessageType(93);
+      getDescriptor().getMessageType(95);
     internal_static_harness_v1_DeleteEnvTemplateRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteEnvTemplateRequest_descriptor,
         new java.lang.String[] { "TemplateId", });
     internal_static_harness_v1_DeleteEnvTemplateResponse_descriptor =
-      getDescriptor().getMessageType(94);
+      getDescriptor().getMessageType(96);
     internal_static_harness_v1_DeleteEnvTemplateResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_DeleteEnvTemplateResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_GetControlUpdateStatusRequest_descriptor =
-      getDescriptor().getMessageType(95);
+      getDescriptor().getMessageType(97);
     internal_static_harness_v1_GetControlUpdateStatusRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GetControlUpdateStatusRequest_descriptor,
         new java.lang.String[] { "CheckRemote", });
     internal_static_harness_v1_GetControlUpdateStatusResponse_descriptor =
-      getDescriptor().getMessageType(96);
+      getDescriptor().getMessageType(98);
     internal_static_harness_v1_GetControlUpdateStatusResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GetControlUpdateStatusResponse_descriptor,
         new java.lang.String[] { "Status", });
     internal_static_harness_v1_TriggerControlUpdateRequest_descriptor =
-      getDescriptor().getMessageType(97);
+      getDescriptor().getMessageType(99);
     internal_static_harness_v1_TriggerControlUpdateRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_TriggerControlUpdateRequest_descriptor,
         new java.lang.String[] { "TargetVersion", });
     internal_static_harness_v1_TriggerControlUpdateResponse_descriptor =
-      getDescriptor().getMessageType(98);
+      getDescriptor().getMessageType(100);
     internal_static_harness_v1_TriggerControlUpdateResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_TriggerControlUpdateResponse_descriptor,
         new java.lang.String[] { "Status", });
     internal_static_harness_v1_WorkerUpdateEntry_descriptor =
-      getDescriptor().getMessageType(99);
+      getDescriptor().getMessageType(101);
     internal_static_harness_v1_WorkerUpdateEntry_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_WorkerUpdateEntry_descriptor,
         new java.lang.String[] { "WorkerId", "Hostname", "Os", "Arch", "Platform", "Online", "CurrentVersion", "Status", });
     internal_static_harness_v1_CheckWorkerUpdatesRequest_descriptor =
-      getDescriptor().getMessageType(100);
+      getDescriptor().getMessageType(102);
     internal_static_harness_v1_CheckWorkerUpdatesRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_CheckWorkerUpdatesRequest_descriptor,
         new java.lang.String[] { "CheckRemote", });
     internal_static_harness_v1_CheckWorkerUpdatesResponse_descriptor =
-      getDescriptor().getMessageType(101);
+      getDescriptor().getMessageType(103);
     internal_static_harness_v1_CheckWorkerUpdatesResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_CheckWorkerUpdatesResponse_descriptor,
         new java.lang.String[] { "LatestVersion", "LatestCommit", "Workers", });
     internal_static_harness_v1_TriggerWorkerUpdateRequest_descriptor =
-      getDescriptor().getMessageType(102);
+      getDescriptor().getMessageType(104);
     internal_static_harness_v1_TriggerWorkerUpdateRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_TriggerWorkerUpdateRequest_descriptor,
         new java.lang.String[] { "WorkerIds", "TargetVersion", });
     internal_static_harness_v1_TriggerWorkerUpdateResponse_descriptor =
-      getDescriptor().getMessageType(103);
+      getDescriptor().getMessageType(105);
     internal_static_harness_v1_TriggerWorkerUpdateResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_TriggerWorkerUpdateResponse_descriptor,

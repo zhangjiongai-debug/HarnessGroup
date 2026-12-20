@@ -164,5 +164,35 @@ public interface ControlToWorkerFrameOrBuilder extends
    */
   com.harnessgroup.v1.WorkspaceActionRequestOrBuilder getWorkspaceActionOrBuilder();
 
+  /**
+   * <code>.harness.v1.BrowserCommand browser_command = 12 [json_name = "browserCommand"];</code>
+   * @return Whether the browserCommand field is set.
+   */
+  boolean hasBrowserCommand();
+  /**
+   * <code>.harness.v1.BrowserCommand browser_command = 12 [json_name = "browserCommand"];</code>
+   * @return The browserCommand.
+   */
+  com.harnessgroup.v1.BrowserCommand getBrowserCommand();
+  /**
+   * <code>.harness.v1.BrowserCommand browser_command = 12 [json_name = "browserCommand"];</code>
+   */
+  com.harnessgroup.v1.BrowserCommandOrBuilder getBrowserCommandOrBuilder();
+
+  /**
+   * <code>.harness.v1.TokenRefreshResponse refreshed = 13 [json_name = "refreshed"];</code>
+   * @return Whether the refreshed field is set.
+   */
+  boolean hasRefreshed();
+  /**
+   * <code>.harness.v1.TokenRefreshResponse refreshed = 13 [json_name = "refreshed"];</code>
+   * @return The refreshed.
+   */
+  com.harnessgroup.v1.TokenRefreshResponse getRefreshed();
+  /**
+   * <code>.harness.v1.TokenRefreshResponse refreshed = 13 [json_name = "refreshed"];</code>
+   */
+  com.harnessgroup.v1.TokenRefreshResponseOrBuilder getRefreshedOrBuilder();
+
   com.harnessgroup.v1.ControlToWorkerFrame.FrameCase getFrameCase();
 }

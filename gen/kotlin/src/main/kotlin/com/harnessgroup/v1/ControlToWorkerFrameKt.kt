@@ -285,6 +285,54 @@ public object ControlToWorkerFrameKt {
     public fun hasWorkspaceAction(): kotlin.Boolean {
       return _builder.hasWorkspaceAction()
     }
+
+    /**
+     * `.harness.v1.BrowserCommand browser_command = 12 [json_name = "browserCommand"];`
+     */
+    public var browserCommand: com.harnessgroup.v1.BrowserCommand
+      @kotlin.jvm.JvmName("getBrowserCommand")
+        get() = _builder.browserCommand
+      @kotlin.jvm.JvmName("setBrowserCommand")
+        set(value) {
+        _builder.browserCommand = value
+      }
+    /**
+     * `.harness.v1.BrowserCommand browser_command = 12 [json_name = "browserCommand"];`
+     */
+    public fun clearBrowserCommand() {
+      _builder.clearBrowserCommand()
+    }
+    /**
+     * `.harness.v1.BrowserCommand browser_command = 12 [json_name = "browserCommand"];`
+     * @return Whether the browserCommand field is set.
+     */
+    public fun hasBrowserCommand(): kotlin.Boolean {
+      return _builder.hasBrowserCommand()
+    }
+
+    /**
+     * `.harness.v1.TokenRefreshResponse refreshed = 13 [json_name = "refreshed"];`
+     */
+    public var refreshed: com.harnessgroup.v1.TokenRefreshResponse
+      @kotlin.jvm.JvmName("getRefreshed")
+        get() = _builder.refreshed
+      @kotlin.jvm.JvmName("setRefreshed")
+        set(value) {
+        _builder.refreshed = value
+      }
+    /**
+     * `.harness.v1.TokenRefreshResponse refreshed = 13 [json_name = "refreshed"];`
+     */
+    public fun clearRefreshed() {
+      _builder.clearRefreshed()
+    }
+    /**
+     * `.harness.v1.TokenRefreshResponse refreshed = 13 [json_name = "refreshed"];`
+     * @return Whether the refreshed field is set.
+     */
+    public fun hasRefreshed(): kotlin.Boolean {
+      return _builder.hasRefreshed()
+    }
     public val frameCase: com.harnessgroup.v1.ControlToWorkerFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -321,4 +369,10 @@ public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.retryMcpOrNull: com
 
 public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.workspaceActionOrNull: com.harnessgroup.v1.WorkspaceActionRequest?
   get() = if (hasWorkspaceAction()) getWorkspaceAction() else null
+
+public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.browserCommandOrNull: com.harnessgroup.v1.BrowserCommand?
+  get() = if (hasBrowserCommand()) getBrowserCommand() else null
+
+public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.refreshedOrNull: com.harnessgroup.v1.TokenRefreshResponse?
+  get() = if (hasRefreshed()) getRefreshed() else null
 

@@ -89,6 +89,33 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int ARCHIVE_POSITION_FIELD_NUMBER = 2;
+  private int archivePosition_ = 0;
+  /**
+   * <pre>
+   * When set, return only this one-based archived message.
+   * </pre>
+   *
+   * <code>optional uint32 archive_position = 2 [json_name = "archivePosition"];</code>
+   * @return Whether the archivePosition field is set.
+   */
+  @java.lang.Override
+  public boolean hasArchivePosition() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * When set, return only this one-based archived message.
+   * </pre>
+   *
+   * <code>optional uint32 archive_position = 2 [json_name = "archivePosition"];</code>
+   * @return The archivePosition.
+   */
+  @java.lang.Override
+  public int getArchivePosition() {
+    return archivePosition_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -106,12 +133,19 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(sessionId_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 1, sessionId_);
     }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      output.writeUInt32(2, archivePosition_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
     int size = 0;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(sessionId_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(1, sessionId_);
+    }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeUInt32Size(2, archivePosition_);
     }
     return size;
   }
@@ -139,6 +173,11 @@ private static final long serialVersionUID = 0L;
 
     if (!getSessionId()
         .equals(other.getSessionId())) return false;
+    if (hasArchivePosition() != other.hasArchivePosition()) return false;
+    if (hasArchivePosition()) {
+      if (getArchivePosition()
+          != other.getArchivePosition()) return false;
+    }
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -152,6 +191,10 @@ private static final long serialVersionUID = 0L;
     hash = (19 * hash) + getDescriptor().hashCode();
     hash = (37 * hash) + SESSION_ID_FIELD_NUMBER;
     hash = (53 * hash) + getSessionId().hashCode();
+    if (hasArchivePosition()) {
+      hash = (37 * hash) + ARCHIVE_POSITION_FIELD_NUMBER;
+      hash = (53 * hash) + getArchivePosition();
+    }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -284,6 +327,7 @@ private static final long serialVersionUID = 0L;
       super.clear();
       bitField0_ = 0;
       sessionId_ = "";
+      archivePosition_ = 0;
       return this;
     }
 
@@ -319,6 +363,10 @@ private static final long serialVersionUID = 0L;
       int from_bitField0_ = bitField0_;
       int to_bitField0_ = 0;
       if (((from_bitField0_ & 0x00000001) != 0)) {
+        result.archivePosition_ = archivePosition_;
+        to_bitField0_ |= 0x00000001;
+      }
+      if (((from_bitField0_ & 0x00000002) != 0)) {
         result.sessionId_ = sessionId_;
         ;
       }
@@ -339,8 +387,11 @@ private static final long serialVersionUID = 0L;
       if (other == com.harnessgroup.v1.GetSessionRequest.getDefaultInstance()) return this;
       if (!other.getSessionId().isEmpty()) {
         sessionId_ = other.sessionId_;
-        bitField0_ |= 0x00000001;
+        bitField0_ |= 0x00000002;
         onChanged();
+      }
+      if (other.hasArchivePosition()) {
+        setArchivePosition(other.getArchivePosition());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -368,9 +419,14 @@ private static final long serialVersionUID = 0L;
               break;
             case 10: {
               sessionId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000001;
+              bitField0_ |= 0x00000002;
               break;
             } // case 10
+            case 16: {
+              archivePosition_ = input.readUInt32();
+              bitField0_ |= 0x00000001;
+              break;
+            } // case 16
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -431,7 +487,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       sessionId_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -441,7 +497,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearSessionId() {
       sessionId_ = getDefaultInstance().getSessionId();
-      bitField0_ = (bitField0_ & ~0x00000001);
+      bitField0_ = (bitField0_ & ~0x00000002);
       onChanged();
       return this;
     }
@@ -455,7 +511,63 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       sessionId_ = value;
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+
+    private int archivePosition_ ;
+    /**
+     * <pre>
+     * When set, return only this one-based archived message.
+     * </pre>
+     *
+     * <code>optional uint32 archive_position = 2 [json_name = "archivePosition"];</code>
+     * @return Whether the archivePosition field is set.
+     */
+    @java.lang.Override
+    public boolean hasArchivePosition() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <pre>
+     * When set, return only this one-based archived message.
+     * </pre>
+     *
+     * <code>optional uint32 archive_position = 2 [json_name = "archivePosition"];</code>
+     * @return The archivePosition.
+     */
+    @java.lang.Override
+    public int getArchivePosition() {
+      return archivePosition_;
+    }
+    /**
+     * <pre>
+     * When set, return only this one-based archived message.
+     * </pre>
+     *
+     * <code>optional uint32 archive_position = 2 [json_name = "archivePosition"];</code>
+     * @param value The archivePosition to set.
+     * @return This builder for chaining.
+     */
+    public Builder setArchivePosition(int value) {
+
+      archivePosition_ = value;
       bitField0_ |= 0x00000001;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When set, return only this one-based archived message.
+     * </pre>
+     *
+     * <code>optional uint32 archive_position = 2 [json_name = "archivePosition"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearArchivePosition() {
+      bitField0_ = (bitField0_ & ~0x00000001);
+      archivePosition_ = 0;
       onChanged();
       return this;
     }

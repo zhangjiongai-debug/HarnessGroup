@@ -109,6 +109,33 @@ public object ModelRoutingKt {
 
     public val ModelRoutingKt.Dsl.lightweightOrNull: com.harnessgroup.v1.ModelEndpoint?
       get() = _builder.lightweightOrNull
+
+    /**
+     * `.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];`
+     */
+    public var auxiliary: com.harnessgroup.v1.ModelEndpoint
+      @kotlin.jvm.JvmName("getAuxiliary")
+        get() = _builder.auxiliary
+      @kotlin.jvm.JvmName("setAuxiliary")
+        set(value) {
+        _builder.auxiliary = value
+      }
+    /**
+     * `.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];`
+     */
+    public fun clearAuxiliary() {
+      _builder.clearAuxiliary()
+    }
+    /**
+     * `.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];`
+     * @return Whether the auxiliary field is set.
+     */
+    public fun hasAuxiliary(): kotlin.Boolean {
+      return _builder.hasAuxiliary()
+    }
+
+    public val ModelRoutingKt.Dsl.auxiliaryOrNull: com.harnessgroup.v1.ModelEndpoint?
+      get() = _builder.auxiliaryOrNull
   }
 }
 @kotlin.jvm.JvmSynthetic
@@ -123,4 +150,7 @@ public val com.harnessgroup.v1.ModelRoutingOrBuilder.evaluatorOrNull: com.harnes
 
 public val com.harnessgroup.v1.ModelRoutingOrBuilder.lightweightOrNull: com.harnessgroup.v1.ModelEndpoint?
   get() = if (hasLightweight()) getLightweight() else null
+
+public val com.harnessgroup.v1.ModelRoutingOrBuilder.auxiliaryOrNull: com.harnessgroup.v1.ModelEndpoint?
+  get() = if (hasAuxiliary()) getAuxiliary() else null
 

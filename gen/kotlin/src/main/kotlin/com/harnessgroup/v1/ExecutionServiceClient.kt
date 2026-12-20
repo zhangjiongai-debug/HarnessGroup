@@ -195,4 +195,51 @@ public class ExecutionServiceClient(
     ),
   )
 
+
+  override suspend fun subscribeBrowser(headers: Headers): ServerOnlyStreamInterface<SubscribeBrowserRequest, BrowserStreamEvent> = client.serverStream(
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/SubscribeBrowser",
+      com.harnessgroup.v1.SubscribeBrowserRequest::class,
+      com.harnessgroup.v1.BrowserStreamEvent::class,
+      StreamType.SERVER,
+    ),
+  )
+
+
+  override suspend fun setBrowserController(request: SetBrowserControllerRequest, headers: Headers): ResponseMessage<SetBrowserControllerResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/SetBrowserController",
+      com.harnessgroup.v1.SetBrowserControllerRequest::class,
+      com.harnessgroup.v1.SetBrowserControllerResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun sendBrowserInput(request: SendBrowserInputRequest, headers: Headers): ResponseMessage<SendBrowserInputResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/SendBrowserInput",
+      com.harnessgroup.v1.SendBrowserInputRequest::class,
+      com.harnessgroup.v1.SendBrowserInputResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun getBrowserState(request: GetBrowserStateRequest, headers: Headers): ResponseMessage<GetBrowserStateResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/GetBrowserState",
+      com.harnessgroup.v1.GetBrowserStateRequest::class,
+      com.harnessgroup.v1.GetBrowserStateResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
 }

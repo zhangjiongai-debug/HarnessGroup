@@ -69,6 +69,8 @@ message TaskDispatchBundle {
   bool continue_run = 23;
   // Active session-scoped grants persisted by the Control Plane.
   repeated SessionGrant session_grants = 24;
+  // Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+  repeated ChatMessage archive = 25;
 }
 
 // Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
@@ -94,6 +96,8 @@ message TaskCommitBundle {
   // Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
   repeated CheckpointRecord checkpoints = 17;
   repeated CheckpointBlob checkpoint_blobs = 18;
+  repeated ChatMessage archive_delta = 19;
+  repeated string goal_reviews = 20;
 }
 
 enum RunStatus {
@@ -250,6 +254,7 @@ message RunEvent {
     McpDiscovery mcp_discovery = 18;
     SandboxStatus sandbox_status = 19;
     CheckpointRecord checkpoint_created = 20;
+    BrowserPageState browser_state = 21;
   }
 }
 
@@ -291,6 +296,7 @@ message SubmitTurnRequest {
   // When unset, the selected lightweight/main model profile's own reasoning_effort is used.
   // When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
   optional ReasoningEffort lightweight_reasoning_effort = 17;
+  string auxiliary_model_profile_id = 40;
   // Resume a paused or interrupted session without appending a new user message.
   bool continue_run = 18;
   // Populated policy_override fields replace project values. Also apply these
@@ -468,6 +474,76 @@ message RunGitActionResponse {
   string commit_hash = 5;
 }
 
+enum BrowserInputKind {
+  BROWSER_INPUT_KIND_UNSPECIFIED = 0;
+  BROWSER_INPUT_KIND_MOUSE_PRESSED = 1;
+  BROWSER_INPUT_KIND_MOUSE_RELEASED = 2;
+  BROWSER_INPUT_KIND_MOUSE_MOVED = 3;
+  BROWSER_INPUT_KIND_MOUSE_WHEEL = 4;
+  BROWSER_INPUT_KIND_KEY = 5;
+  BROWSER_INPUT_KIND_INSERT_TEXT = 6;
+  BROWSER_INPUT_KIND_EDIT_COMMAND = 7;
+  BROWSER_INPUT_KIND_NAVIGATE = 8;
+  BROWSER_INPUT_KIND_BACK = 9;
+  BROWSER_INPUT_KIND_FORWARD = 10;
+  BROWSER_INPUT_KIND_RELOAD = 11;
+  BROWSER_INPUT_KIND_CLOSE = 12;
+}
+
+message BrowserInputEvent {
+  BrowserInputKind kind = 1;
+  double x = 2;
+  double y = 3;
+  string button = 4;
+  int32 click_count = 5;
+  int32 modifiers = 6;
+  double delta_x = 7;
+  double delta_y = 8;
+  string key = 9;
+  string text = 10;
+  string command = 11;
+}
+
+message SubscribeBrowserRequest {
+  string session_id = 1;
+}
+
+message BrowserStreamEvent {
+  string session_id = 1;
+  BrowserPageState state = 2;
+  bytes jpeg_frame = 3;
+  double frame_width = 4;
+  double frame_height = 5;
+  uint64 frame_seq = 6;
+  int64 timestamp_unix_ms = 7;
+}
+
+message SetBrowserControllerRequest {
+  string session_id = 1;
+  BrowserController controller = 2;
+}
+
+message SetBrowserControllerResponse {
+  BrowserPageState state = 1;
+}
+
+message SendBrowserInputRequest {
+  string session_id = 1;
+  BrowserInputEvent input = 2;
+}
+
+message SendBrowserInputResponse {
+  bool ok = 1;
+}
+
+message GetBrowserStateRequest {
+  string session_id = 1;
+}
+
+message GetBrowserStateResponse {
+  BrowserPageState state = 1;
+}
+
 // Isomorphic execution service implemented identically by both Go Control Plane and local Rust harnessd.
 service ExecutionService {
   rpc SubmitTurn(SubmitTurnRequest) returns (SubmitTurnResponse);
@@ -485,4 +561,8 @@ service ExecutionService {
   rpc RestoreCheckpoint(RestoreCheckpointRequest) returns (RestoreCheckpointResponse);
   rpc RevertSessionFiles(RevertSessionFilesRequest) returns (RevertSessionFilesResponse);
   rpc RunGitAction(RunGitActionRequest) returns (RunGitActionResponse);
+  rpc SubscribeBrowser(SubscribeBrowserRequest) returns (stream BrowserStreamEvent);
+  rpc SetBrowserController(SetBrowserControllerRequest) returns (SetBrowserControllerResponse);
+  rpc SendBrowserInput(SendBrowserInputRequest) returns (SendBrowserInputResponse);
+  rpc GetBrowserState(GetBrowserStateRequest) returns (GetBrowserStateResponse);
 }

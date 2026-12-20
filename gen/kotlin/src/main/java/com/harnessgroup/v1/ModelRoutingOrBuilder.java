@@ -54,4 +54,19 @@ public interface ModelRoutingOrBuilder extends
    * <code>.harness.v1.ModelEndpoint lightweight = 3 [json_name = "lightweight"];</code>
    */
   com.harnessgroup.v1.ModelEndpointOrBuilder getLightweightOrBuilder();
+
+  /**
+   * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+   * @return Whether the auxiliary field is set.
+   */
+  boolean hasAuxiliary();
+  /**
+   * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+   * @return The auxiliary.
+   */
+  com.harnessgroup.v1.ModelEndpoint getAuxiliary();
+  /**
+   * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+   */
+  com.harnessgroup.v1.ModelEndpointOrBuilder getAuxiliaryOrBuilder();
 }

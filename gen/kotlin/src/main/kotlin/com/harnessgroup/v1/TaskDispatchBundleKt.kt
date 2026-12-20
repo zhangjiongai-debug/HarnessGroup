@@ -920,6 +920,105 @@ public object TaskDispatchBundleKt {
     public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.clear() {
       _builder.clearSessionGrants()
     }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class ArchiveProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * ```
+     *
+     * `repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];`
+     */
+     public val archive: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.archiveList
+      )
+    /**
+     * ```
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * ```
+     *
+     * `repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];`
+     * @param value The archive to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addArchive")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveProxy>.add(value: com.harnessgroup.v1.ChatMessage) {
+      _builder.addArchive(value)
+    }
+    /**
+     * ```
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * ```
+     *
+     * `repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];`
+     * @param value The archive to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignArchive")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveProxy>.plusAssign(value: com.harnessgroup.v1.ChatMessage) {
+      add(value)
+    }
+    /**
+     * ```
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * ```
+     *
+     * `repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];`
+     * @param values The archive to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllArchive")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.ChatMessage>) {
+      _builder.addAllArchive(values)
+    }
+    /**
+     * ```
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * ```
+     *
+     * `repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];`
+     * @param values The archive to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllArchive")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.ChatMessage>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * ```
+     *
+     * `repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];`
+     * @param index The index to set the value at.
+     * @param value The archive to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setArchive")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.ChatMessage) {
+      _builder.setArchive(index, value)
+    }
+    /**
+     * ```
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * ```
+     *
+     * `repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearArchive")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveProxy>.clear() {
+      _builder.clearArchive()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -3,9 +3,11 @@ package rpc
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 	"runtime"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/crypto"
@@ -21,11 +23,12 @@ const (
 )
 
 type CatalogService struct {
-	store store.Store
-	vault *crypto.Vault
-	hub   *scheduler.Hub
-	oauth     *ChatGPTOAuthManager
-	githubApp *GitHubAppManager
+	store          store.Store
+	vault          *crypto.Vault
+	hub            *scheduler.Hub
+	oauth          *ChatGPTOAuthManager
+	githubApp      *GitHubAppManager
+	providerClient *http.Client
 }
 
 func NewCatalogService(st store.Store, vault *crypto.Vault, hub *scheduler.Hub, oauth *ChatGPTOAuthManager, ghApp ...*GitHubAppManager) *CatalogService {
@@ -38,7 +41,13 @@ func NewCatalogService(st store.Store, vault *crypto.Vault, hub *scheduler.Hub, 
 	} else {
 		gh = NewGitHubAppManager(st, vault)
 	}
-	return &CatalogService{store: st, vault: vault, hub: hub, oauth: oauth, githubApp: gh}
+	// Share the restricted transport for billing and voice. Transcription may
+	// take longer than model discovery. Billing has its own 10-second deadline.
+	client := catalogHTTPClient("")
+	transport := client.Transport.(*http.Transport)
+	transport.ResponseHeaderTimeout = 50 * time.Second
+	transport.IdleConnTimeout = 60 * time.Second
+	return &CatalogService{store: st, vault: vault, hub: hub, oauth: oauth, githubApp: gh, providerClient: client}
 }
 
 func (s *CatalogService) GetSystemInfo(
@@ -131,6 +140,14 @@ func (s *CatalogService) GetSession(
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if pos := req.Msg.ArchivePosition; pos != nil {
+		if *pos == 0 || int(*pos) > len(sess.Archive) {
+			return nil, connect.NewError(connect.CodeOutOfRange, errors.New("归档位置超出范围"))
+		}
+		sess = &v1.SessionDetail{Archive: sess.Archive[*pos-1 : *pos]}
+	} else {
+		sess.Archive = nil
 	}
 	return connect.NewResponse(&v1.GetSessionResponse{Session: sess}), nil
 }

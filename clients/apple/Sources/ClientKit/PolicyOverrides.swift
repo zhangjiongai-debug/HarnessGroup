@@ -22,8 +22,14 @@ extension ExecutionPolicyDTO {
         if contextCharLimit == 0 { fields.append("context_char_limit") }
         if headlessBackground == false { fields.append("headless_background") }
         if planMode == false { fields.append("plan_mode") }
+        if goalPaused == false { fields.append("goal_paused") }
         if goalCondition == "" { fields.append("goal_condition") }
         if customContextLimit == false { fields.append("custom_context_limit") }
+        if toolFeatures?.browserEnabled == false { fields.append("tool_features.browser_enabled") }
+        if toolFeatures?.teamToolsEnabled == false { fields.append("tool_features.team_tools_enabled") }
+        if toolFeatures?.taskGraphToolsEnabled == false { fields.append("tool_features.task_graph_tools_enabled") }
+        if toolFeatures?.scheduleToolsEnabled == false { fields.append("tool_features.schedule_tools_enabled") }
+        if toolFeatures?.workflowToolsEnabled == false { fields.append("tool_features.workflow_tools_enabled") }
         return fields.isEmpty ? nil : fields
     }
 }

@@ -33,6 +33,8 @@ public interface CatalogServiceClientInterface {
 
   public suspend fun listModelProfiles(request: ListModelProfilesRequest, headers: Headers = emptyMap()): ResponseMessage<ListModelProfilesResponse>
 
+  public suspend fun testModel(request: TestModelRequest, headers: Headers = emptyMap()): ResponseMessage<TestModelResponse>
+
   public suspend fun listProviderModels(request: ListProviderModelsRequest, headers: Headers = emptyMap()): ResponseMessage<ListProviderModelsResponse>
 
   public suspend fun deleteModelProfile(request: DeleteModelProfileRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteModelProfileResponse>

@@ -1,0 +1,608 @@
+import AppKit
+import SwiftUI
+
+/// Publishes live screencast frames received over Control Plane -> Worker without re-rendering the entire app.
+@MainActor
+final class RemoteBrowserFrameModel: ObservableObject {
+    @Published var image: NSImage?
+    @Published var size = CGSize(width: 1280, height: 860)
+    @Published var frames: UInt64 = 0
+
+    func update(jpegData: Data, width: Double, height: Double, seq: UInt64) {
+        if let img = NSImage(data: jpegData) {
+            image = img
+        }
+        if width > 0 && height > 0 {
+            size = CGSize(width: width, height: height)
+        }
+        frames = seq
+    }
+
+    func reset() {
+        image = nil
+        size = CGSize(width: 1280, height: 860)
+        frames = 0
+    }
+}
+
+/// The AI browser view.
+/// Docked: compact preview in the right inspector while the AI works.
+/// Floating: enlarged, top-most borderless window centered over the main window when user intervention is needed.
+struct BrowserPanelView: View {
+    @EnvironmentObject var store: EndpointStore
+    @ObservedObject var frames: RemoteBrowserFrameModel
+    var docked = false
+    @State private var width: CGFloat = 420
+    @State private var urlDraft = ""
+
+    private var page: BrowserPageStateDTO? {
+        guard let st = store.browserState, st.active else { return nil }
+        return st
+    }
+
+    private var userControls: Bool {
+        page?.controller == .user
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            strip
+            if userControls && !docked {
+                navigationBar
+            }
+            ZStack(alignment: .bottom) {
+                content
+                if let reason = page?.handoffReason, !reason.isEmpty, !docked || !store.browserFloating {
+                    handoffBanner(reason)
+                }
+            }
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .modifier(BrowserPanelChrome(rounded: !docked))
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { width = g.size.width }
+                .onChange(of: g.size.width) { _, w in width = w }
+        })
+        .onAppear {
+            if let u = page?.url { urlDraft = u }
+            store.syncBrowserStreaming()
+        }
+        .onDisappear {
+            store.syncBrowserStreaming()
+        }
+        .onChange(of: page?.url) { _, newURL in
+            if let newURL, !newURL.isEmpty { urlDraft = newURL }
+        }
+    }
+
+    private var label: String {
+        guard let page else { return "AI 浏览器" }
+        if let host = URL(string: page.url)?.host, !host.isEmpty { return host }
+        return page.title.isEmpty ? "AI 浏览器" : page.title
+    }
+
+    private var strip: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(page == nil ? Color.secondary : (userControls ? Color.orange : Color.accentColor))
+                .frame(width: 7, height: 7)
+            if width >= 180 {
+                Text(label)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(.primary)
+            }
+            if width >= 340 {
+                Text(page == nil ? "" : (userControls ? "你在控制" : "AI 控制中"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
+            Spacer(minLength: 4)
+            Button(userControls ? "交还 AI" : "接管") {
+                store.setBrowserController(userControls ? .ai : .user)
+            }
+            .font(.caption)
+            .buttonStyle(.borderedProminent)
+            .controlSize(.mini)
+            .tint(userControls ? .orange : .accentColor)
+            .disabled(page == nil)
+            .help(userControls ? "把浏览器交还给 AI 继续操作" : "暂停 AI，由你直接在悬浮窗口里点击和输入")
+
+            if !docked {
+                Button {
+                    store.dismissBrowserFloat()
+                } label: {
+                    Image(systemName: "xmark").font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderless)
+                .help("收回到右栏（页面继续运行）")
+            } else if page != nil {
+                Button {
+                    store.openBrowserFloatManually()
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.borderless)
+                .help("在置顶居中窗口中查看与接管")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(.regularMaterial)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private var navigationBar: some View {
+        HStack(spacing: 6) {
+            Button {
+                store.sendBrowserInput(BrowserInputEventDTO(kind: .back))
+            } label: {
+                Image(systemName: "chevron.left")
+            }
+            .buttonStyle(.borderless)
+            .disabled(!(page?.canGoBack ?? false))
+            .help("后退")
+
+            Button {
+                store.sendBrowserInput(BrowserInputEventDTO(kind: .forward))
+            } label: {
+                Image(systemName: "chevron.right")
+            }
+            .buttonStyle(.borderless)
+            .disabled(!(page?.canGoForward ?? false))
+            .help("前进")
+
+            Button {
+                store.sendBrowserInput(BrowserInputEventDTO(kind: .reload))
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.borderless)
+            .help("刷新")
+
+            TextField("输入网址或搜索词…", text: $urlDraft)
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.small)
+                .onSubmit {
+                    let target = urlDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !target.isEmpty {
+                        store.sendBrowserInput(BrowserInputEventDTO(kind: .navigate, text: target))
+                    }
+                }
+
+            Button {
+                store.sendBrowserInput(BrowserInputEventDTO(kind: .close))
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .help("关闭当前会话标签页")
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private func handoffBanner(_ reason: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
+                Text(reason).font(.caption).lineLimit(3)
+            }
+            Button("完成，交还给 AI") {
+                store.setBrowserController(.ai)
+            }
+            .controlSize(.small)
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial)
+    }
+
+    @ViewBuilder private var content: some View {
+        if docked && store.browserFloating {
+            VStack(spacing: 8) {
+                Image(systemName: "hand.raised.fill").font(.system(size: 22)).foregroundStyle(.orange)
+                Text("需要你介入，已在悬浮窗口中打开")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button("收回到这里") {
+                    store.dismissBrowserFloat()
+                }
+                .controlSize(.small)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if page != nil {
+            RemoteBrowserCanvas(
+                image: frames.image,
+                pageSize: frames.size,
+                interactive: userControls && !docked,
+                onInput: { input in store.sendBrowserInput(input) }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            VStack(spacing: 8) {
+                Image(systemName: "globe").font(.system(size: 26)).foregroundStyle(.secondary)
+                Text("AI 浏览器").font(.callout.weight(.medium))
+                if !store.browserEnabled {
+                    Text("当前工作区未启用 AI 浏览器。开启后，智能体可在工作节点驱动无头 Chromium 并在此实时预览。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button("为当前工作区启用 AI 浏览器") {
+                        store.browserEnabled = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                } else {
+                    Text("模型调用 browser_* 工具时会在这里显示实时画面；遇到登录、验证码或支付确认会自动弹出接管窗口。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                if let err = store.browserState?.errorMessage, !err.isEmpty {
+                    Text(err).font(.caption2).foregroundStyle(.red).multilineTextAlignment(.center)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct BrowserPanelChrome: ViewModifier {
+    var rounded: Bool
+    func body(content: Content) -> some View {
+        if rounded {
+            content
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                )
+        } else {
+            content
+        }
+    }
+}
+
+/// Draws the latest remote JPEG screencast frame and forwards mouse / wheel / keyboard / IME input when interactive.
+struct RemoteBrowserCanvas: NSViewRepresentable {
+    var image: NSImage?
+    var pageSize: CGSize
+    var interactive: Bool
+    var onInput: (BrowserInputEventDTO) -> Void
+
+    func makeNSView(context: Context) -> RemoteBrowserCanvasView {
+        RemoteBrowserCanvasView()
+    }
+
+    func updateNSView(_ view: RemoteBrowserCanvasView, context: Context) {
+        view.image = image
+        view.pageSize = pageSize
+        view.onInput = onInput
+        if view.interactive != interactive {
+            view.interactive = interactive
+            if interactive {
+                view.window?.makeFirstResponder(view)
+            }
+        }
+        view.needsDisplay = true
+    }
+}
+
+final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
+    var image: NSImage?
+    var pageSize = CGSize(width: 1280, height: 860)
+    var interactive = false
+    var onInput: ((BrowserInputEventDTO) -> Void)?
+    private var marked = NSMutableAttributedString()
+
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { interactive }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { !interactive }
+
+    var pageRect: CGRect { BrowserGeometry.fit(page: pageSize, in: bounds.size) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.windowBackgroundColor.setFill()
+        bounds.fill()
+        guard let image else {
+            let text = NSAttributedString(
+                string: "正在连接实时画面…",
+                attributes: [
+                    .foregroundColor: NSColor.secondaryLabelColor,
+                    .font: NSFont.systemFont(ofSize: 12),
+                ]
+            )
+            text.draw(at: NSPoint(x: bounds.midX - text.size().width / 2, y: 40))
+            return
+        }
+        image.draw(
+            in: pageRect,
+            from: .zero,
+            operation: .copy,
+            fraction: 1,
+            respectFlipped: true,
+            hints: [.interpolation: NSImageInterpolation.high]
+        )
+        if interactive {
+            NSColor.systemOrange.setStroke()
+            let path = NSBezierPath(rect: pageRect.insetBy(dx: 1, dy: 1))
+            path.lineWidth = 2
+            path.stroke()
+        }
+    }
+
+    private func pagePoint(_ event: NSEvent) -> CGPoint? {
+        BrowserGeometry.pagePoint(convert(event.locationInWindow, from: nil), page: pageSize, in: bounds.size)
+    }
+
+    private func modifiers(_ event: NSEvent) -> Int32 {
+        var m: Int32 = 0
+        if event.modifierFlags.contains(.option) { m |= 1 }
+        if event.modifierFlags.contains(.control) { m |= 2 }
+        if event.modifierFlags.contains(.command) { m |= 4 }
+        if event.modifierFlags.contains(.shift) { m |= 8 }
+        return m
+    }
+
+    private func sendMouse(_ kind: BrowserInputKindDTO, _ event: NSEvent, button: String = "left") {
+        guard interactive, let onInput, let p = pagePoint(event) else { return }
+        onInput(BrowserInputEventDTO(
+            kind: kind,
+            x: Double(p.x),
+            y: Double(p.y),
+            button: button,
+            clickCount: Int32(max(event.clickCount, 1)),
+            modifiers: modifiers(event)
+        ))
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if interactive { window?.makeFirstResponder(self) }
+        sendMouse(.mousePressed, event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        sendMouse(.mouseReleased, event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        sendMouse(.mouseMoved, event)
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        sendMouse(.mousePressed, event, button: "right")
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        sendMouse(.mouseReleased, event, button: "right")
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard interactive, let onInput, let p = pagePoint(event) else { return }
+        let factor: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 40
+        onInput(BrowserInputEventDTO(
+            kind: .mouseWheel,
+            x: Double(p.x),
+            y: Double(p.y),
+            deltaX: Double(-event.scrollingDeltaX * factor),
+            deltaY: Double(-event.scrollingDeltaY * factor)
+        ))
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard interactive, let onInput else { return super.keyDown(with: event) }
+        if event.modifierFlags.contains(.command), let ch = event.charactersIgnoringModifiers?.lowercased() {
+            switch ch {
+            case "v":
+                if let s = NSPasteboard.general.string(forType: .string), !s.isEmpty {
+                    onInput(BrowserInputEventDTO(kind: .insertText, text: s))
+                }
+            case "a":
+                onInput(BrowserInputEventDTO(kind: .editCommand, command: "selectAll"))
+            case "x":
+                onInput(BrowserInputEventDTO(kind: .editCommand, command: "cut"))
+            case "c":
+                onInput(BrowserInputEventDTO(kind: .editCommand, command: "copy"))
+            case "z":
+                onInput(BrowserInputEventDTO(
+                    kind: .editCommand,
+                    command: event.modifierFlags.contains(.shift) ? "redo" : "undo"
+                ))
+            default:
+                super.keyDown(with: event)
+            }
+            return
+        }
+        interpretKeyEvents([event])
+    }
+
+    // MARK: - NSTextInputClient (supports Chinese Pinyin and other IMEs)
+
+    func insertText(_ string: Any, replacementRange: NSRange) {
+        let text = (string as? NSAttributedString)?.string ?? (string as? String) ?? ""
+        marked = NSMutableAttributedString()
+        if !text.isEmpty {
+            onInput?(BrowserInputEventDTO(kind: .insertText, text: text))
+        }
+    }
+
+    override func doCommand(by selector: Selector) {
+        let map: [Selector: String] = [
+            #selector(insertNewline(_:)): "Enter",
+            #selector(insertTab(_:)): "Tab",
+            #selector(cancelOperation(_:)): "Escape",
+            #selector(deleteBackward(_:)): "Backspace",
+            #selector(deleteForward(_:)): "Delete",
+            #selector(moveUp(_:)): "ArrowUp",
+            #selector(moveDown(_:)): "ArrowDown",
+            #selector(moveLeft(_:)): "ArrowLeft",
+            #selector(moveRight(_:)): "ArrowRight",
+            #selector(scrollPageUp(_:)): "PageUp",
+            #selector(scrollPageDown(_:)): "PageDown",
+            #selector(pageUp(_:)): "PageUp",
+            #selector(pageDown(_:)): "PageDown",
+            #selector(moveToBeginningOfLine(_:)): "Home",
+            #selector(moveToEndOfLine(_:)): "End",
+            #selector(scrollToBeginningOfDocument(_:)): "Home",
+            #selector(scrollToEndOfDocument(_:)): "End",
+        ]
+        if let name = map[selector] {
+            onInput?(BrowserInputEventDTO(kind: .key, key: name))
+        }
+    }
+
+    func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        if let s = string as? NSAttributedString {
+            marked = NSMutableAttributedString(attributedString: s)
+        } else if let s = string as? String {
+            marked = NSMutableAttributedString(string: s)
+        }
+    }
+
+    func unmarkText() { marked = NSMutableAttributedString() }
+    func selectedRange() -> NSRange { NSRange(location: 0, length: 0) }
+    func markedRange() -> NSRange {
+        marked.length > 0 ? NSRange(location: 0, length: marked.length) : NSRange(location: NSNotFound, length: 0)
+    }
+    func hasMarkedText() -> Bool { marked.length > 0 }
+    func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? { nil }
+    func validAttributesForMarkedText() -> [NSAttributedString.Key] { [] }
+    func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
+        let r = convert(NSRect(x: pageRect.minX + 20, y: pageRect.minY + 20, width: 1, height: 18), to: nil)
+        return window?.convertToScreen(r) ?? r
+    }
+    func characterIndex(for point: NSPoint) -> Int { 0 }
+}
+
+/// Borderless, non-activating floating panel. Only becomes key while the user has taken over.
+final class BrowserFloatingPanel: NSPanel {
+    var acceptsKey = false
+    override var canBecomeKey: Bool { acceptsKey }
+    override var canBecomeMain: Bool { false }
+    override var isExcludedFromWindowsMenu: Bool { get { true } set {} }
+}
+
+/// Enlarged top-most floating window centered on the main HarnessGroup window during user intervention.
+@MainActor
+final class BrowserWindowController: NSObject, NSWindowDelegate {
+    static let minSize = NSSize(width: BrowserPiP.minSize.width, height: BrowserPiP.minSize.height)
+    private(set) var panel: BrowserFloatingPanel?
+    private weak var store: EndpointStore?
+
+    var isVisible: Bool { panel?.isVisible ?? false }
+
+    func configuredSize() -> NSSize {
+        let w = store?.browserFloatWidth ?? Double(BrowserPiP.defaultFloatSize.width)
+        let h = store?.browserFloatHeight ?? Double(BrowserPiP.defaultFloatSize.height)
+        let clamped = BrowserPiP.clampSize(CGSize(width: w, height: h))
+        return NSSize(width: clamped.width, height: clamped.height)
+    }
+
+    static func mainWindowFrame() -> NSRect? {
+        NSApp?.windows.first { $0.isVisible && $0.canBecomeMain && !($0 is NSPanel) }?.frame
+    }
+
+    func targetFrame() -> NSRect {
+        let main = Self.mainWindowFrame()
+        let screen = NSScreen.screens.first { main.map($0.frame.intersects) ?? false } ?? NSScreen.main
+        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        return BrowserPiP.centeredFrame(size: configuredSize(), around: main ?? visible, visible: visible)
+    }
+
+    func showFloating(store: EndpointStore, animated: Bool) {
+        self.store = store
+        let p = panel ?? makePanel(store)
+        guard !p.isVisible else { return }
+        let target = targetFrame()
+        if animated {
+            let start = target.insetBy(dx: target.width * 0.08, dy: target.height * 0.08)
+            p.alphaValue = 0
+            p.setFrame(start, display: false)
+            p.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.22
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                p.animator().setFrame(target, display: true)
+                p.animator().alphaValue = 1
+            }
+        } else {
+            p.alphaValue = 1
+            p.setFrame(target, display: true)
+            p.orderFrontRegardless()
+        }
+    }
+
+    func hide() {
+        guard let panel else { return }
+        panel.acceptsKey = false
+        panel.orderOut(nil)
+    }
+
+    func syncInput(userControls: Bool) {
+        guard let panel, panel.isVisible else { return }
+        let was = panel.acceptsKey
+        panel.acceptsKey = userControls
+        panel.isMovableByWindowBackground = !userControls
+        if userControls {
+            if !was { panel.makeKey() }
+            if let canvas = Self.findCanvas(in: panel.contentView), panel.firstResponder !== canvas {
+                panel.makeFirstResponder(canvas)
+            }
+        } else if panel.isKeyWindow {
+            panel.resignKey()
+        }
+    }
+
+    private static func findCanvas(in view: NSView?) -> NSView? {
+        guard let view else { return nil }
+        if view is RemoteBrowserCanvasView { return view }
+        for sub in view.subviews {
+            if let found = findCanvas(in: sub) { return found }
+        }
+        return nil
+    }
+
+    private func makePanel(_ store: EndpointStore) -> BrowserFloatingPanel {
+        let p = BrowserFloatingPanel(
+            contentRect: NSRect(origin: .zero, size: configuredSize()),
+            styleMask: [.borderless, .nonactivatingPanel, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        p.isFloatingPanel = true
+        p.level = .floating
+        p.hidesOnDeactivate = false
+        p.becomesKeyOnlyIfNeeded = false
+        p.acceptsKey = false
+        p.isReleasedWhenClosed = false
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
+        p.isMovableByWindowBackground = true
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        p.minSize = Self.minSize
+        p.delegate = self
+        let hosting = NSHostingView(
+            rootView: BrowserPanelView(frames: store.browserFrames, docked: false).environmentObject(store)
+        )
+        hosting.sizingOptions = []
+        p.contentView = hosting
+        p.minSize = Self.minSize
+        panel = p
+        return p
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        NSSize(width: max(frameSize.width, Self.minSize.width), height: max(frameSize.height, Self.minSize.height))
+    }
+}

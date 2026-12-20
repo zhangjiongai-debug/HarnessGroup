@@ -831,7 +831,148 @@ public object TaskCommitBundleKt {
     public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.CheckpointBlob, CheckpointBlobsProxy>.clear() {
       _builder.clearCheckpointBlobs()
     }
-  }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class ArchiveDeltaProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];`
+     */
+     public val archiveDelta: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveDeltaProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.archiveDeltaList
+      )
+    /**
+     * `repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];`
+     * @param value The archiveDelta to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addArchiveDelta")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveDeltaProxy>.add(value: com.harnessgroup.v1.ChatMessage) {
+      _builder.addArchiveDelta(value)
+    }
+    /**
+     * `repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];`
+     * @param value The archiveDelta to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignArchiveDelta")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveDeltaProxy>.plusAssign(value: com.harnessgroup.v1.ChatMessage) {
+      add(value)
+    }
+    /**
+     * `repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];`
+     * @param values The archiveDelta to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllArchiveDelta")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveDeltaProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.ChatMessage>) {
+      _builder.addAllArchiveDelta(values)
+    }
+    /**
+     * `repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];`
+     * @param values The archiveDelta to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllArchiveDelta")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveDeltaProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.ChatMessage>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];`
+     * @param index The index to set the value at.
+     * @param value The archiveDelta to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setArchiveDelta")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveDeltaProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.ChatMessage) {
+      _builder.setArchiveDelta(index, value)
+    }
+    /**
+     * `repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearArchiveDelta")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveDeltaProxy>.clear() {
+      _builder.clearArchiveDelta()
+    }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class GoalReviewsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated string goal_reviews = 20 [json_name = "goalReviews"];`
+     * @return A list containing the goalReviews.
+     */
+    public val goalReviews: com.google.protobuf.kotlin.DslList<kotlin.String, GoalReviewsProxy>
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.goalReviewsList
+      )
+    /**
+     * `repeated string goal_reviews = 20 [json_name = "goalReviews"];`
+     * @param value The goalReviews to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addGoalReviews")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, GoalReviewsProxy>.add(value: kotlin.String) {
+      _builder.addGoalReviews(value)
+    }
+    /**
+     * `repeated string goal_reviews = 20 [json_name = "goalReviews"];`
+     * @param value The goalReviews to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignGoalReviews")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, GoalReviewsProxy>.plusAssign(value: kotlin.String) {
+      add(value)
+    }
+    /**
+     * `repeated string goal_reviews = 20 [json_name = "goalReviews"];`
+     * @param values The goalReviews to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllGoalReviews")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, GoalReviewsProxy>.addAll(values: kotlin.collections.Iterable<kotlin.String>) {
+      _builder.addAllGoalReviews(values)
+    }
+    /**
+     * `repeated string goal_reviews = 20 [json_name = "goalReviews"];`
+     * @param values The goalReviews to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllGoalReviews")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, GoalReviewsProxy>.plusAssign(values: kotlin.collections.Iterable<kotlin.String>) {
+      addAll(values)
+    }
+    /**
+     * `repeated string goal_reviews = 20 [json_name = "goalReviews"];`
+     * @param index The index to set the value at.
+     * @param value The goalReviews to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setGoalReviews")
+    public operator fun com.google.protobuf.kotlin.DslList<kotlin.String, GoalReviewsProxy>.set(index: kotlin.Int, value: kotlin.String) {
+      _builder.setGoalReviews(index, value)
+    }/**
+     * `repeated string goal_reviews = 20 [json_name = "goalReviews"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setGoalReviews")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, GoalReviewsProxy>.clear() {
+      _builder.clearGoalReviews()
+    }}
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.TaskCommitBundle.copy(block: `com.harnessgroup.v1`.TaskCommitBundleKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.TaskCommitBundle =

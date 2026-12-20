@@ -713,6 +713,79 @@ public object ExecutionPolicyKt {
     public fun clearHeadlessBackground() {
       _builder.clearHeadlessBackground()
     }
+
+    /**
+     * ```
+     * Advanced optional tool group switches (M07). Default all false.
+     * ```
+     *
+     * `.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];`
+     */
+    public var toolFeatures: com.harnessgroup.v1.ToolFeaturePolicy
+      @kotlin.jvm.JvmName("getToolFeatures")
+        get() = _builder.toolFeatures
+      @kotlin.jvm.JvmName("setToolFeatures")
+        set(value) {
+        _builder.toolFeatures = value
+      }
+    /**
+     * ```
+     * Advanced optional tool group switches (M07). Default all false.
+     * ```
+     *
+     * `.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];`
+     */
+    public fun clearToolFeatures() {
+      _builder.clearToolFeatures()
+    }
+    /**
+     * ```
+     * Advanced optional tool group switches (M07). Default all false.
+     * ```
+     *
+     * `.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];`
+     * @return Whether the toolFeatures field is set.
+     */
+    public fun hasToolFeatures(): kotlin.Boolean {
+      return _builder.hasToolFeatures()
+    }
+
+    public val ExecutionPolicyKt.Dsl.toolFeaturesOrNull: com.harnessgroup.v1.ToolFeaturePolicy?
+      get() = _builder.toolFeaturesOrNull
+
+    /**
+     * `int32 goal_block_limit = 24 [json_name = "goalBlockLimit"];`
+     */
+    public var goalBlockLimit: kotlin.Int
+      @kotlin.jvm.JvmName("getGoalBlockLimit")
+        get() = _builder.goalBlockLimit
+      @kotlin.jvm.JvmName("setGoalBlockLimit")
+        set(value) {
+        _builder.goalBlockLimit = value
+      }
+    /**
+     * `int32 goal_block_limit = 24 [json_name = "goalBlockLimit"];`
+     */
+    public fun clearGoalBlockLimit() {
+      _builder.clearGoalBlockLimit()
+    }
+
+    /**
+     * `bool goal_paused = 25 [json_name = "goalPaused"];`
+     */
+    public var goalPaused: kotlin.Boolean
+      @kotlin.jvm.JvmName("getGoalPaused")
+        get() = _builder.goalPaused
+      @kotlin.jvm.JvmName("setGoalPaused")
+        set(value) {
+        _builder.goalPaused = value
+      }
+    /**
+     * `bool goal_paused = 25 [json_name = "goalPaused"];`
+     */
+    public fun clearGoalPaused() {
+      _builder.clearGoalPaused()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic
@@ -721,4 +794,7 @@ public inline fun com.harnessgroup.v1.ExecutionPolicy.copy(block: `com.harnessgr
 
 public val com.harnessgroup.v1.ExecutionPolicyOrBuilder.sandboxOrNull: com.harnessgroup.v1.SandboxPolicy?
   get() = if (hasSandbox()) getSandbox() else null
+
+public val com.harnessgroup.v1.ExecutionPolicyOrBuilder.toolFeaturesOrNull: com.harnessgroup.v1.ToolFeaturePolicy?
+  get() = if (hasToolFeatures()) getToolFeatures() else null
 

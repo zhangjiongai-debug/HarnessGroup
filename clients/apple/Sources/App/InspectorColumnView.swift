@@ -8,6 +8,7 @@ enum InspectorTab: String, CaseIterable {
     case artifacts = "产物"
     case memory = "记忆"
     case skills = "技能"
+    case browser = "浏览器"
 
     var icon: String {
         switch self {
@@ -18,6 +19,7 @@ enum InspectorTab: String, CaseIterable {
         case .artifacts: "arrow.down.doc"
         case .memory: "brain"
         case .skills: "bolt"
+        case .browser: "globe"
         }
     }
 }
@@ -51,6 +53,16 @@ struct InspectorColumnView: View {
                                         .padding(.horizontal, 4)
                                         .background(Color.orange, in: Capsule())
                                         .offset(x: 10, y: -4)
+                                } else if item == .browser && store.browserNeedsIntervention {
+                                    Circle()
+                                        .fill(Color.orange)
+                                        .frame(width: 7, height: 7)
+                                        .offset(x: 8, y: -2)
+                                } else if item == .browser && store.browserState?.active == true {
+                                    Circle()
+                                        .fill(Color.accentColor)
+                                        .frame(width: 6, height: 6)
+                                        .offset(x: 8, y: -2)
                                 }
                             }
                             Text(item.rawValue).font(.system(size: 11, weight: .medium))
@@ -66,27 +78,40 @@ struct InspectorColumnView: View {
                 }
             }.padding(9)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if !store.isConnected {
+            if tab == .browser {
+                if !store.isConnected {
+                    VStack {
                         Label("等待连接控制层", systemImage: "network.slash").foregroundStyle(.secondary)
-                    } else {
-                        switch tab {
-                        case .overview: overview
-                        case .approvals: approvalsSection
-                        case .tasks: todosSection
-                        case .changes: changesSection
-                        case .artifacts:
-                            ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
-                        case .memory: memoriesSection
-                        case .skills: skillsSection
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    BrowserPanelView(frames: store.browserFrames, docked: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !store.isConnected {
+                            Label("等待连接控制层", systemImage: "network.slash").foregroundStyle(.secondary)
+                        } else {
+                            switch tab {
+                            case .overview: overview
+                            case .approvals: approvalsSection
+                            case .tasks: todosSection
+                            case .changes: changesSection
+                            case .artifacts:
+                                ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
+                            case .memory: memoriesSection
+                            case .skills: skillsSection
+                            case .browser: EmptyView()
+                            }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
+                .id(tab)
             }
-            .id(tab)
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .alert("保存失败", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
@@ -129,6 +154,7 @@ struct InspectorColumnView: View {
             let changeFilesCount = !store.sessionChanges.isEmpty ? store.sessionChanges.count : Set(detail?.fileChanges.map(\.path) ?? []).count
             let cpCount = max(store.checkpoints.count, Int(detail?.checkpointCount ?? 0))
             link(.changes, cpCount > 0 ? "\(changeFilesCount) 文件 · \(cpCount) 快照" : "\(changeFilesCount) 个文件")
+            link(.browser, store.browserState?.active == true ? (store.browserState?.controller == .user ? "人工接管中" : "运行中") : (store.browserEnabled ? "已启用" : "未启用"))
         }
         if let sb = detail?.sandboxStatus {
             Divider()

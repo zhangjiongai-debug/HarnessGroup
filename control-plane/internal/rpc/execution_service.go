@@ -210,6 +210,13 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 	bundle := msg.InlineDispatch
 	if bundle != nil {
 		bundle.ProjectId, bundle.SessionId, bundle.RunId = projectID, sessionID, turn.RunID
+		// Inline endpoints are caller supplied and cannot claim a stored OAuth grant.
+		m := bundle.Models
+		for _, ep := range []*v1.ModelEndpoint{m.GetMain(), m.GetEvaluator(), m.GetAuxiliary(), m.GetLightweight()} {
+			if ep.GetKind() == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+				ep.ProfileId = ""
+			}
+		}
 		bundle.HistoryMessages, bundle.UserInput, bundle.Todos = sess.Messages, turn.Input, sess.Todos
 		// An inline bundle may narrow the selection, but must not substitute
 		// a different executable or URL for a managed project's server ID.
@@ -270,7 +277,15 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 	}
 	// Do not send credentials or executable specs to a worker that cannot
 	// use MCP in this run. This also protects older workers during upgrades.
-	if bundle.CompactContext || bundle.Policy.GetPlanMode() ||
+	bundle.Archive = sess.Archive
+	if proto.Size(&v1.TaskDispatchBundle{Archive: sess.Archive}) > 512<<10 {
+		bundle.Archive = make([]*v1.ChatMessage, len(sess.Archive))
+		for i, m := range sess.Archive {
+			bundle.Archive[i] = &v1.ChatMessage{Id: m.GetId()}
+		}
+	}
+	features := bundle.Policy.GetToolFeatures()
+	if (features != nil && features.McpEnabled != nil && !features.GetMcpEnabled()) || bundle.CompactContext || bundle.Policy.GetPlanMode() ||
 		bundle.Policy.GetPermissionMode() == v1.PermissionMode_PERMISSION_MODE_READ_ONLY {
 		bundle.McpServers = nil
 	}
@@ -706,11 +721,15 @@ func (s *ExecutionService) resolveModelRouting(
 			routing.Evaluator = ep
 		}
 	}
+	if id := strings.TrimSpace(req.AuxiliaryModelProfileId); id != "" {
+		routing.Auxiliary, _ = s.loadDecryptedModelEndpoint(ctx, id, false)
+	}
 	if req.LightweightModelProfileId != "" {
 		if ep, e := s.loadDecryptedModelEndpoint(ctx, req.LightweightModelProfileId, false); e == nil {
 			routing.Lightweight = ep
 		}
-	} else if mainProfile != nil {
+	}
+	if routing.Lightweight == nil && mainProfile != nil {
 		compactionModel := strings.TrimSpace(mainProfile.CompactionModel)
 		if compactionModel != "" || mainProfile.CompactionReasoningEffort != nil {
 			lw := proto.Clone(mainEp).(*v1.ModelEndpoint)
@@ -722,6 +741,9 @@ func (s *ExecutionService) resolveModelRouting(
 			}
 			routing.Lightweight = lw
 		}
+	}
+	if routing.Lightweight == nil && routing.Auxiliary != nil {
+		routing.Lightweight = proto.Clone(routing.Auxiliary).(*v1.ModelEndpoint)
 	}
 	if req.LightweightReasoningEffort != nil {
 		if routing.Lightweight == nil && routing.Main != nil {

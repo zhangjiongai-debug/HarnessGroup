@@ -1,10 +1,13 @@
 pub mod artifacts;
+pub mod browser;
 pub mod checkpoints;
 pub mod images;
 pub mod mcp;
 pub mod permissions;
+pub mod tool_access;
 
 use sha2::{Digest, Sha256};
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -12,8 +15,8 @@ use std::time::Duration;
 use dashmap::DashMap;
 use harness_llm::ToolDefinition;
 use harness_proto::harness::v1::{
-    CheckpointRecord, FileChangeDiff, ImageRef, McpDiscovery, SandboxPolicy, SkillBundle, TodoItem,
-    TodoStatus,
+    BrowserPageState, CheckpointRecord, FileChangeDiff, ImageRef, McpDiscovery, SandboxPolicy,
+    SkillBundle, TodoItem, TodoStatus,
 };
 use harness_sandbox::{run_shell_command, ProcessRegistry, SandboxConfig};
 use ignore::WalkBuilder;
@@ -22,8 +25,10 @@ use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::browser::BrowserManager;
 use crate::checkpoints::CheckpointTracker;
 use crate::mcp::McpHub;
+use crate::tool_access::{classify_tool, ToolAccessConfig};
 
 #[derive(Debug, Clone)]
 pub struct ToolExecutionOutput {
@@ -228,6 +233,10 @@ pub struct ToolSuite {
     pub checkpoints: CheckpointTracker,
     model_name: String,
     model_accepts_images: bool,
+    pub session_id: String,
+    pub browser: Option<Arc<BrowserManager>>,
+    browser_state_sink: Option<Arc<dyn Fn(BrowserPageState) + Send + Sync>>,
+    pub tool_access: ToolAccessConfig,
 }
 
 impl ToolSuite {
@@ -266,7 +275,31 @@ impl ToolSuite {
             checkpoints,
             model_name: String::new(),
             model_accepts_images: true,
+            session_id: String::new(),
+            browser: None,
+            browser_state_sink: None,
+            tool_access: ToolAccessConfig::default(),
         }
+    }
+
+    pub fn with_tool_access(mut self, cfg: ToolAccessConfig) -> Self {
+        self.tool_access = cfg;
+        self
+    }
+
+    pub fn with_browser<F>(
+        mut self,
+        session_id: String,
+        browser: Arc<BrowserManager>,
+        state_sink: F,
+    ) -> Self
+    where
+        F: Fn(BrowserPageState) + Send + Sync + 'static,
+    {
+        self.session_id = session_id;
+        self.browser = Some(browser);
+        self.browser_state_sink = Some(Arc::new(state_sink));
+        self
     }
 
     pub fn with_checkpoints(mut self, tracker: CheckpointTracker) -> Self {
@@ -293,6 +326,13 @@ impl ToolSuite {
         self
     }
 
+    pub fn finish_todos(&self) -> Vec<TodoItem> {
+        let mut items = self.todos.lock().unwrap_or_else(|e| e.into_inner());
+        for item in items.iter_mut() {
+            item.status = TodoStatus::Completed as i32;
+        }
+        items.clone()
+    }
     pub fn current_todos(&self) -> Vec<TodoItem> {
         self.todos.lock().map(|g| g.clone()).unwrap_or_default()
     }
@@ -318,6 +358,10 @@ impl ToolSuite {
             checkpoints: self.checkpoints.for_subagent("subagent"),
             model_name: self.model_name.clone(),
             model_accepts_images: self.model_accepts_images,
+            session_id: self.session_id.clone(),
+            browser: self.browser.clone(),
+            browser_state_sink: self.browser_state_sink.clone(),
+            tool_access: self.tool_access.for_subagent(false),
         }
     }
 
@@ -363,8 +407,10 @@ impl ToolSuite {
         remaining
     }
 
-    pub fn definitions(&self) -> Vec<ToolDefinition> {
+    fn all_definitions(&self) -> Vec<ToolDefinition> {
         let mut defs = vec![
+ ToolDefinition{name:"compact".into(),description:"Schedule a context summary at the next safe turn boundary.".into(),input_schema:json!({"type":"object","properties":{}})},
+ ToolDefinition{name:"read_archive".into(),description:"Read an original session record and attachments by 1-based position. Use offset to page through long records.".into(),input_schema:json!({"type":"object","properties":{"position":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0}},"required":["position"]})},
             ToolDefinition {
                 name: "bash".to_string(),
                 description: "Run a zsh shell command inside the macOS Seatbelt sandbox by default (writable: workspace and /tmp; network disabled unless allowed). Set bypass_sandbox=true ONLY when network access or host paths outside workspace are required.".to_string(),
@@ -512,6 +558,7 @@ impl ToolSuite {
                 "type": "object",
                 "properties": {
                     "prompt": { "type": "string", "description": "Clear task description and expected output for the subagent" },
+                    "lightweight":{"type":"boolean","description":"Use auxiliary model for a small task"},
                     "readonly": { "type": "boolean", "description": "Restrict subagent to read-only inspection tools (default false)" },
                     "max_turns": { "type": "integer", "description": "Optional turn ceiling override (defaults to policy subagent_max_turns)" },
                     "timeout_seconds": { "type": "integer", "description": "Optional wall-clock timeout in seconds (defaults to policy subagent_timeout_seconds)" }
@@ -541,25 +588,250 @@ impl ToolSuite {
             });
         }
         defs.extend(self.mcp_hub.tool_definitions());
+
+        if self.browser.is_some() {
+            defs.extend(browser_tool_definitions());
+        }
+
         defs
     }
 
-    pub fn definitions_for_subagent(&self, readonly: bool) -> Vec<ToolDefinition> {
-        self.definitions()
+    /// Returns visible tool definitions filtered by the unified M07 ToolAccessConfig.
+    pub fn definitions_for(&self, cfg: &ToolAccessConfig) -> Vec<ToolDefinition> {
+        self.all_definitions()
             .into_iter()
             .filter(|d| {
-                if d.name == "subagent" {
-                    return false;
-                }
-                if readonly
-                    && (matches!(d.name.as_str(), "write_file" | "edit_file" | "connect_mcp")
-                        || d.name.starts_with("mcp__"))
-                {
-                    return false;
-                }
-                true
+                let (cat, mutating) = classify_tool(&d.name);
+                cfg.allows_tool(&d.name, cat, mutating)
             })
             .collect()
+    }
+
+    pub fn definitions(&self) -> Vec<ToolDefinition> {
+        self.definitions_for(&self.tool_access)
+    }
+
+    pub fn definitions_for_subagent(&self, readonly: bool) -> Vec<ToolDefinition> {
+        let sub_cfg = self.tool_access.for_subagent(readonly);
+        self.definitions_for(&sub_cfg)
+    }
+
+    /// Dispatch-time double-check (M07): blocks disabled, role-forbidden, or read-only-disallowed tools.
+    pub fn check_tool_gate(&self, tool_name: &str, input: &Value) -> Result<(), String> {
+        self.check_tool_gate_with(&self.tool_access, tool_name, input)
+    }
+
+    pub fn check_tool_gate_with(
+        &self,
+        cfg: &ToolAccessConfig,
+        tool_name: &str,
+        input: &Value,
+    ) -> Result<(), String> {
+        let (cat, mutating) = classify_tool(tool_name);
+        cfg.check_call(tool_name, cat, mutating, input)
+    }
+
+    /// Executes `browser_click` with an explicit payment confirmation callback (never auto-approved).
+    pub async fn exec_browser_click<F, Fut>(
+        &self,
+        input: &Value,
+        cancel: &CancellationToken,
+        confirm_payment: F,
+    ) -> ToolExecutionOutput
+    where
+        F: FnOnce(String) -> Fut,
+        Fut: Future<Output = bool>,
+    {
+        let Some(ref browser) = self.browser else {
+            return ToolExecutionOutput::err("浏览器未初始化");
+        };
+        let Some(ref_id) = input.get("ref").and_then(Value::as_i64) else {
+            return ToolExecutionOutput::err("ref is required");
+        };
+        let res = browser
+            .click(&self.session_id, ref_id, cancel, confirm_payment)
+            .await;
+        self.emit_browser_state(browser).await;
+        match res {
+            Ok(text) => ToolExecutionOutput::ok(text),
+            Err(e) => ToolExecutionOutput::err(e.0),
+        }
+    }
+
+    /// Executes `browser_handoff`, notifying the caller of state transitions so the UI floats & focuses.
+    pub async fn exec_browser_handoff<F>(
+        &self,
+        input: &Value,
+        cancel: &CancellationToken,
+        on_state: F,
+    ) -> ToolExecutionOutput
+    where
+        F: Fn(BrowserPageState),
+    {
+        let Some(ref browser) = self.browser else {
+            return ToolExecutionOutput::err("浏览器未初始化");
+        };
+        let reason = input
+            .get("reason")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("请接管浏览器");
+        let sink = self.browser_state_sink.clone();
+        let res = browser
+            .handoff(&self.session_id, reason, cancel, move |st| {
+                if let Some(ref f) = sink {
+                    f(st.clone());
+                }
+                on_state(st);
+            })
+            .await;
+        match res {
+            Ok(text) => ToolExecutionOutput::ok(text),
+            Err(e) => ToolExecutionOutput::err(e.0),
+        }
+    }
+
+    async fn emit_browser_state(&self, browser: &BrowserManager) {
+        if let Some(ref sink) = self.browser_state_sink {
+            let st = browser.page_state(&self.session_id).await;
+            sink(st);
+        }
+    }
+
+    async fn exec_browser_simple(
+        &self,
+        tool_name: &str,
+        input: &Value,
+        cancel: &CancellationToken,
+    ) -> ToolExecutionOutput {
+        let Some(ref browser) = self.browser else {
+            return ToolExecutionOutput::err("浏览器未初始化");
+        };
+        let sid = &self.session_id;
+        let out = match tool_name {
+            "browser_navigate" => {
+                let Some(url) = input
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty())
+                else {
+                    return ToolExecutionOutput::err("url is required");
+                };
+                match browser.navigate(sid, url, cancel).await {
+                    Ok(t) => ToolExecutionOutput::ok(t),
+                    Err(e) => ToolExecutionOutput::err(e.0),
+                }
+            }
+            "browser_snapshot" => match browser.snapshot(sid, 12_000, cancel).await {
+                Ok(t) => ToolExecutionOutput::ok(t),
+                Err(e) => ToolExecutionOutput::err(e.0),
+            },
+            "browser_type" => {
+                let Some(ref_id) = input.get("ref").and_then(Value::as_i64) else {
+                    return ToolExecutionOutput::err("ref is required");
+                };
+                let Some(text) = input.get("text").and_then(Value::as_str) else {
+                    return ToolExecutionOutput::err("text is required");
+                };
+                let submit = input
+                    .get("submit")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                match browser.type_text(sid, ref_id, text, submit, cancel).await {
+                    Ok(t) => ToolExecutionOutput::ok(t),
+                    Err(e) => ToolExecutionOutput::err(e.0),
+                }
+            }
+            "browser_scroll" => {
+                let down = input
+                    .get("direction")
+                    .and_then(Value::as_str)
+                    .map(|d| d != "up")
+                    .unwrap_or(true);
+                let amount = input.get("amount").and_then(Value::as_i64);
+                match browser.scroll(sid, down, amount, cancel).await {
+                    Ok(t) => ToolExecutionOutput::ok(t),
+                    Err(e) => ToolExecutionOutput::err(e.0),
+                }
+            }
+            "browser_press_key" => {
+                let Some(key) = input.get("key").and_then(Value::as_str) else {
+                    return ToolExecutionOutput::err("key is required");
+                };
+                match browser.press_key(sid, key, cancel).await {
+                    Ok(t) => ToolExecutionOutput::ok(t),
+                    Err(e) => ToolExecutionOutput::err(e.0),
+                }
+            }
+            "browser_screenshot" => {
+                if !self.model_accepts_images {
+                    let name = if self.model_name.is_empty() {
+                        "当前模型"
+                    } else {
+                        self.model_name.as_str()
+                    };
+                    return ToolExecutionOutput::err(format!(
+                        "当前模型 '{name}' 不支持图片输入，请改用 browser_snapshot"
+                    ));
+                }
+                match browser.screenshot(sid, cancel).await {
+                    Ok((bytes, title, url)) => {
+                        match images::ingest_image_bytes(
+                            &bytes,
+                            "browser-screenshot.jpg".to_string(),
+                        ) {
+                            Ok(img_ref) => ToolExecutionOutput {
+                                content: format!(
+                                    "浏览器截图（{}×{}）：{title} {url}",
+                                    img_ref.width, img_ref.height
+                                ),
+                                is_error: false,
+                                file_diffs: Vec::new(),
+                                checkpoint: None,
+                                updated_todos: None,
+                                images: vec![img_ref],
+                                updated_mcp_discovery: None,
+                            },
+                            Err(e) => ToolExecutionOutput::err(format!("截图处理失败：{e}")),
+                        }
+                    }
+                    Err(e) => ToolExecutionOutput::err(e.0),
+                }
+            }
+            "browser_wait" => {
+                let seconds = input
+                    .get("seconds")
+                    .and_then(Value::as_f64)
+                    .or_else(|| {
+                        input
+                            .get("seconds")
+                            .and_then(Value::as_i64)
+                            .map(|v| v as f64)
+                    })
+                    .unwrap_or(3.0);
+                let text = input.get("text").and_then(Value::as_str);
+                match browser.wait(sid, seconds, text, cancel).await {
+                    Ok(t) => ToolExecutionOutput::ok(t),
+                    Err(e) => ToolExecutionOutput::err(e.0),
+                }
+            }
+            "browser_back" => match browser.back(sid, cancel).await {
+                Ok(t) => ToolExecutionOutput::ok(t),
+                Err(e) => ToolExecutionOutput::err(e.0),
+            },
+            "browser_close" => {
+                browser.close_page(sid).await;
+                ToolExecutionOutput::ok("已关闭浏览器标签页。")
+            }
+            "browser_click" => {
+                self.exec_browser_click(input, cancel, |_| async { false })
+                    .await
+            }
+            "browser_handoff" => self.exec_browser_handoff(input, cancel, |_| {}).await,
+            other => ToolExecutionOutput::err(format!("unknown browser tool '{other}'")),
+        };
+        self.emit_browser_state(browser).await;
+        out
     }
 
     pub async fn execute(
@@ -592,6 +864,9 @@ impl ToolSuite {
             "todo_write" => self.exec_todo_write(input),
             "load_skill" => self.exec_load_skill(input),
             "connect_mcp" => self.exec_connect_mcp(input).await,
+            other if other.starts_with("browser_") => {
+                self.exec_browser_simple(other, input, cancel).await
+            }
             other if self.mcp_hub.has_tool(other) => {
                 match self.mcp_hub.call_tool(other, input).await {
                     Ok(outcome) => ToolExecutionOutput {
@@ -823,7 +1098,11 @@ impl ToolSuite {
         out
     }
 
-    async fn exec_read_image(&self, input: &Value, cancel: &CancellationToken) -> ToolExecutionOutput {
+    async fn exec_read_image(
+        &self,
+        input: &Value,
+        cancel: &CancellationToken,
+    ) -> ToolExecutionOutput {
         let Some(raw_p) = input.get("path").and_then(Value::as_str) else {
             return ToolExecutionOutput::err("path is required");
         };
@@ -857,7 +1136,9 @@ impl ToolSuite {
         } else {
             let path = self.resolve_path(raw_p);
             if path.is_dir() {
-                return ToolExecutionOutput::err(format!("'{raw_p}' is a directory, not an image file"));
+                return ToolExecutionOutput::err(format!(
+                    "'{raw_p}' is a directory, not an image file"
+                ));
             }
             let meta = match std::fs::metadata(&path) {
                 Ok(m) => m,
@@ -1261,7 +1542,6 @@ impl ToolSuite {
         }
         ToolExecutionOutput::ok(out)
     }
-
 }
 
 fn glob_to_regex(pat: &str) -> String {
@@ -1292,6 +1572,118 @@ fn glob_to_regex(pat: &str) -> String {
     } else {
         re
     }
+}
+
+/// The 11 built-in AI browser tools (X03/X04), aligned 1:1 with HarnessStudio BrowserTools.swift.
+pub fn browser_tool_definitions() -> Vec<ToolDefinition> {
+    const SAFETY: &str = "安全规则：不得替用户完成付款/下单，不得输入密码、银行卡号、验证码；遇到登录、验证码、支付或最终确认下单时，调用 browser_handoff 请用户接管。";
+    vec![
+        ToolDefinition {
+            name: "browser_navigate".to_string(),
+            description: format!(
+                "在内置 AI 浏览器（独立的无头 Chromium，不影响用户的键盘鼠标，用户可随时在右栏面板接管）中打开网址；首次调用会启动浏览器。可传完整网址、域名或搜索词（搜索词用 Bing）。打开后用 browser_snapshot 读取页面。{SAFETY}"
+            ),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "url": { "type": "string", "description": "网址，如 https://www.jd.com；也可以是搜索词" }
+                },
+                "required": ["url"]
+            }),
+        },
+        ToolDefinition {
+            name: "browser_snapshot".to_string(),
+            description: "读取内置浏览器当前页面：标题、URL、带编号 [ref] 的可交互元素列表（链接、按钮、输入框等，视口内优先）和页面文字摘录。ref 只在下一次 snapshot 前有效；页面变化或滚动后请重新 snapshot。".to_string(),
+            input_schema: json!({ "type": "object", "properties": {} }),
+        },
+        ToolDefinition {
+            name: "browser_click".to_string(),
+            description: format!(
+                "点击上一次 browser_snapshot 中编号为 ref 的元素（以真实鼠标事件发送到页面）。疑似支付/下单的按钮会被拦截并请求用户确认。{SAFETY}"
+            ),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "ref": { "type": "integer", "description": "browser_snapshot 给出的元素编号" }
+                },
+                "required": ["ref"]
+            }),
+        },
+        ToolDefinition {
+            name: "browser_type".to_string(),
+            description: format!(
+                "在编号为 ref 的输入框中输入文字（会先清空原内容）；submit=true 时随后按回车。密码、银行卡、验证码类输入框会被拒绝。{SAFETY}"
+            ),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "ref": { "type": "integer", "description": "browser_snapshot 给出的输入框编号" },
+                    "text": { "type": "string", "description": "要输入的文字" },
+                    "submit": { "type": "boolean", "description": "输入后按回车（如提交搜索），默认 false" }
+                },
+                "required": ["ref", "text"]
+            }),
+        },
+        ToolDefinition {
+            name: "browser_scroll".to_string(),
+            description: "滚动内置浏览器页面。direction=down/up，amount 为像素（默认约一屏）。滚动后元素编号失效，需重新 browser_snapshot。".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "direction": { "type": "string", "enum": ["down", "up"], "description": "滚动方向，默认 down" },
+                    "amount": { "type": "integer", "description": "滚动像素，默认约一屏" }
+                }
+            }),
+        },
+        ToolDefinition {
+            name: "browser_press_key".to_string(),
+            description: "在内置浏览器中按一个键：Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, PageUp, PageDown, Home, End, Space。".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "key": { "type": "string", "description": "按键名" }
+                },
+                "required": ["key"]
+            }),
+        },
+        ToolDefinition {
+            name: "browser_screenshot".to_string(),
+            description: "截取内置浏览器当前视口的图片并附给模型（需要当前模型支持图片输入）。优先用 browser_snapshot，只有需要看图片、布局或验证码时才截图。".to_string(),
+            input_schema: json!({ "type": "object", "properties": {} }),
+        },
+        ToolDefinition {
+            name: "browser_wait".to_string(),
+            description: "等待页面变化：给 text 时最多等待 seconds 秒直到页面出现该文字，否则单纯等待 seconds 秒（最多 30）。".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "seconds": { "type": "integer", "description": "最长等待秒数，默认 3，最多 30" },
+                    "text": { "type": "string", "description": "等待出现的文字（可选）" }
+                }
+            }),
+        },
+        ToolDefinition {
+            name: "browser_back".to_string(),
+            description: "内置浏览器后退到上一页。".to_string(),
+            input_schema: json!({ "type": "object", "properties": {} }),
+        },
+        ToolDefinition {
+            name: "browser_handoff".to_string(),
+            description: "把内置浏览器交给用户操作（登录、扫码、验证码、填写密码/支付信息、最终确认下单或付款等），面板会显示 reason 并等待用户完成后点「交还给 AI」；本工具会一直等到用户交还。".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "reason": { "type": "string", "description": "请用户做什么，例如：请登录京东账号，完成后点「交还给 AI」" }
+                },
+                "required": ["reason"]
+            }),
+        },
+        ToolDefinition {
+            name: "browser_close".to_string(),
+            description: "关闭本会话的内置浏览器标签页（登录状态保留在浏览器配置中）。".to_string(),
+            input_schema: json!({ "type": "object", "properties": {} }),
+        },
+    ]
 }
 
 #[cfg(test)]
@@ -1442,7 +1834,8 @@ mod isolation_tests {
     }
 
     #[tokio::test]
-    async fn f01_f02_foreground_bash_tracks_created_modified_deleted_and_checkpoints() -> Result<(), Box<dyn std::error::Error>> {
+    async fn f01_f02_foreground_bash_tracks_created_modified_deleted_and_checkpoints(
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let tmp = tempfile::tempdir()?;
         let root = tmp.path();
         let rt = tempfile::tempdir()?;
@@ -1474,9 +1867,7 @@ mod isolation_tests {
         let cancel = CancellationToken::new();
 
         // Read-only command should not emit diffs or checkpoints.
-        let ro = tools
-            .exec_bash(&json!({"command": "ls"}), &cancel)
-            .await;
+        let ro = tools.exec_bash(&json!({"command": "ls"}), &cancel).await;
         assert!(!ro.is_error);
         assert!(ro.file_diffs.is_empty());
         assert!(ro.checkpoint.is_none());
@@ -1520,7 +1911,8 @@ mod isolation_tests {
         let rt = tempfile::tempdir()?;
         // Valid 1x1 red PNG
         let png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-        let png_bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, png_b64)?;
+        let png_bytes =
+            base64::Engine::decode(&base64::engine::general_purpose::STANDARD, png_b64)?;
         std::fs::write(root.join("sample.png"), &png_bytes)?;
 
         let cancel = CancellationToken::new();

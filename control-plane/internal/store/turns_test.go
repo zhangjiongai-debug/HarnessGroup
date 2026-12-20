@@ -61,7 +61,7 @@ func TestAdmissionAcrossConnectionsAndCommitRollback(t *testing.T) {
 	}
 	other := map[string]string{"A": "B", "B": "A"}[active.RunID]
 	commit := &v1.TaskCommitBundle{RunId: active.RunID, SessionId: sid, FinalMessages: []*v1.ChatMessage{active.Input, {Id: "reply"}},
-		GitOutcome: &v1.GitOutcome{HeadSha: "base"}}
+		ArchiveDelta: []*v1.ChatMessage{active.Input}, GoalReviews: []string{"met"}, GitOutcome: &v1.GitOutcome{HeadSha: "base"}}
 
 	// Trigger a write failure after the queue head has been selected. Neither
 	// history nor ownership may move forward until the transaction succeeds.
@@ -73,7 +73,7 @@ func TestAdmissionAcrossConnectionsAndCommitRollback(t *testing.T) {
 		t.Fatal("failed commit dispatched a turn")
 	}
 	detail, err := dbs[1].GetSession(ctx, sid)
-	if err != nil || detail.Summary.ActiveRunId != active.RunID || len(detail.Messages) != 1 {
+	if err != nil || detail.Summary.ActiveRunId != active.RunID || len(detail.Messages) != 1 || len(detail.Archive) != 0 || len(detail.GoalReviews) != 0 {
 		t.Fatalf("rollback: %v, %v", detail, err)
 	}
 	if captured, err := dbs[1].HasGitCapture(ctx, sid); err != nil || captured {
@@ -83,7 +83,7 @@ func TestAdmissionAcrossConnectionsAndCommitRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	next, err := dbs[1].CommitRunBundle(ctx, "worker", commit, 0)
-	if err != nil || next == nil || next.RunID != other || next.EncryptedOptions != "options-"+other || len(next.Session.Messages) != 2 {
+	if err != nil || next == nil || next.RunID != other || next.EncryptedOptions != "options-"+other || len(next.Session.Messages) != 2 || len(next.Session.Archive) != 1 || len(next.Session.GoalReviews) != 1 {
 		t.Fatalf("promotion: %v, %v", next, err)
 	}
 	if captured, err := st.HasGitCapture(ctx, sid); err != nil || !captured {

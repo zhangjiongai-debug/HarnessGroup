@@ -113,8 +113,9 @@ func activateTurn(detail *v1.SessionDetail, runID string, input *v1.ChatMessage)
 		RunID: runID,
 		Input: input,
 		Session: &v1.SessionDetail{
-			Summary:         summary,
-			Messages:        history,
+			Summary:  summary,
+			Messages: history,
+			Archive:  detail.Archive, GoalReviews: detail.GoalReviews,
 			Todos:           detail.Todos,
 			LatestDiffPatch: detail.LatestDiffPatch,
 		},

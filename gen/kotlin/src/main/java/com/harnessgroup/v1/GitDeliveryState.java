@@ -133,7 +133,7 @@ public enum GitDeliveryState
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(10);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(11);
   }
 
   private static final GitDeliveryState[] VALUES = values();

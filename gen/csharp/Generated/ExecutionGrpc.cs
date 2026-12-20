@@ -108,6 +108,22 @@ namespace Harness.V1 {
     static readonly grpc::Marshaller<global::Harness.V1.RunGitActionRequest> __Marshaller_harness_v1_RunGitActionRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RunGitActionRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.RunGitActionResponse> __Marshaller_harness_v1_RunGitActionResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RunGitActionResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.SubscribeBrowserRequest> __Marshaller_harness_v1_SubscribeBrowserRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SubscribeBrowserRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.BrowserStreamEvent> __Marshaller_harness_v1_BrowserStreamEvent = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.BrowserStreamEvent.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.SetBrowserControllerRequest> __Marshaller_harness_v1_SetBrowserControllerRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SetBrowserControllerRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.SetBrowserControllerResponse> __Marshaller_harness_v1_SetBrowserControllerResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SetBrowserControllerResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.SendBrowserInputRequest> __Marshaller_harness_v1_SendBrowserInputRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SendBrowserInputRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.SendBrowserInputResponse> __Marshaller_harness_v1_SendBrowserInputResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SendBrowserInputResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GetBrowserStateRequest> __Marshaller_harness_v1_GetBrowserStateRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetBrowserStateRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GetBrowserStateResponse> __Marshaller_harness_v1_GetBrowserStateResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetBrowserStateResponse.Parser));
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse> __Method_SubmitTurn = new grpc::Method<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse>(
@@ -229,6 +245,38 @@ namespace Harness.V1 {
         __Marshaller_harness_v1_RunGitActionRequest,
         __Marshaller_harness_v1_RunGitActionResponse);
 
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.SubscribeBrowserRequest, global::Harness.V1.BrowserStreamEvent> __Method_SubscribeBrowser = new grpc::Method<global::Harness.V1.SubscribeBrowserRequest, global::Harness.V1.BrowserStreamEvent>(
+        grpc::MethodType.ServerStreaming,
+        __ServiceName,
+        "SubscribeBrowser",
+        __Marshaller_harness_v1_SubscribeBrowserRequest,
+        __Marshaller_harness_v1_BrowserStreamEvent);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.SetBrowserControllerRequest, global::Harness.V1.SetBrowserControllerResponse> __Method_SetBrowserController = new grpc::Method<global::Harness.V1.SetBrowserControllerRequest, global::Harness.V1.SetBrowserControllerResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "SetBrowserController",
+        __Marshaller_harness_v1_SetBrowserControllerRequest,
+        __Marshaller_harness_v1_SetBrowserControllerResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.SendBrowserInputRequest, global::Harness.V1.SendBrowserInputResponse> __Method_SendBrowserInput = new grpc::Method<global::Harness.V1.SendBrowserInputRequest, global::Harness.V1.SendBrowserInputResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "SendBrowserInput",
+        __Marshaller_harness_v1_SendBrowserInputRequest,
+        __Marshaller_harness_v1_SendBrowserInputResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.GetBrowserStateRequest, global::Harness.V1.GetBrowserStateResponse> __Method_GetBrowserState = new grpc::Method<global::Harness.V1.GetBrowserStateRequest, global::Harness.V1.GetBrowserStateResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "GetBrowserState",
+        __Marshaller_harness_v1_GetBrowserStateRequest,
+        __Marshaller_harness_v1_GetBrowserStateResponse);
+
     /// <summary>Service descriptor</summary>
     public static global::Google.Protobuf.Reflection.ServiceDescriptor Descriptor
     {
@@ -325,6 +373,30 @@ namespace Harness.V1 {
 
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.RunGitActionResponse> RunGitAction(global::Harness.V1.RunGitActionRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task SubscribeBrowser(global::Harness.V1.SubscribeBrowserRequest request, grpc::IServerStreamWriter<global::Harness.V1.BrowserStreamEvent> responseStream, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.SetBrowserControllerResponse> SetBrowserController(global::Harness.V1.SetBrowserControllerRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.SendBrowserInputResponse> SendBrowserInput(global::Harness.V1.SendBrowserInputRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.GetBrowserStateResponse> GetBrowserState(global::Harness.V1.GetBrowserStateRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -648,6 +720,76 @@ namespace Harness.V1 {
       {
         return CallInvoker.AsyncUnaryCall(__Method_RunGitAction, null, options, request);
       }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncServerStreamingCall<global::Harness.V1.BrowserStreamEvent> SubscribeBrowser(global::Harness.V1.SubscribeBrowserRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return SubscribeBrowser(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncServerStreamingCall<global::Harness.V1.BrowserStreamEvent> SubscribeBrowser(global::Harness.V1.SubscribeBrowserRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncServerStreamingCall(__Method_SubscribeBrowser, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.SetBrowserControllerResponse SetBrowserController(global::Harness.V1.SetBrowserControllerRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return SetBrowserController(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.SetBrowserControllerResponse SetBrowserController(global::Harness.V1.SetBrowserControllerRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_SetBrowserController, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.SetBrowserControllerResponse> SetBrowserControllerAsync(global::Harness.V1.SetBrowserControllerRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return SetBrowserControllerAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.SetBrowserControllerResponse> SetBrowserControllerAsync(global::Harness.V1.SetBrowserControllerRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_SetBrowserController, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.SendBrowserInputResponse SendBrowserInput(global::Harness.V1.SendBrowserInputRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return SendBrowserInput(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.SendBrowserInputResponse SendBrowserInput(global::Harness.V1.SendBrowserInputRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_SendBrowserInput, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.SendBrowserInputResponse> SendBrowserInputAsync(global::Harness.V1.SendBrowserInputRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return SendBrowserInputAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.SendBrowserInputResponse> SendBrowserInputAsync(global::Harness.V1.SendBrowserInputRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_SendBrowserInput, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GetBrowserStateResponse GetBrowserState(global::Harness.V1.GetBrowserStateRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetBrowserState(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GetBrowserStateResponse GetBrowserState(global::Harness.V1.GetBrowserStateRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_GetBrowserState, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GetBrowserStateResponse> GetBrowserStateAsync(global::Harness.V1.GetBrowserStateRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetBrowserStateAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GetBrowserStateResponse> GetBrowserStateAsync(global::Harness.V1.GetBrowserStateRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_GetBrowserState, null, options, request);
+      }
       /// <summary>Creates a new instance of client from given <c>ClientBaseConfiguration</c>.</summary>
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       protected override ExecutionServiceClient NewInstance(ClientBaseConfiguration configuration)
@@ -676,7 +818,11 @@ namespace Harness.V1 {
           .AddMethod(__Method_GetCheckpointDiff, serviceImpl.GetCheckpointDiff)
           .AddMethod(__Method_RestoreCheckpoint, serviceImpl.RestoreCheckpoint)
           .AddMethod(__Method_RevertSessionFiles, serviceImpl.RevertSessionFiles)
-          .AddMethod(__Method_RunGitAction, serviceImpl.RunGitAction).Build();
+          .AddMethod(__Method_RunGitAction, serviceImpl.RunGitAction)
+          .AddMethod(__Method_SubscribeBrowser, serviceImpl.SubscribeBrowser)
+          .AddMethod(__Method_SetBrowserController, serviceImpl.SetBrowserController)
+          .AddMethod(__Method_SendBrowserInput, serviceImpl.SendBrowserInput)
+          .AddMethod(__Method_GetBrowserState, serviceImpl.GetBrowserState).Build();
     }
 
     /// <summary>Register service method with a service binder with or without implementation. Useful when customizing the service binding logic.
@@ -701,6 +847,10 @@ namespace Harness.V1 {
       serviceBinder.AddMethod(__Method_RestoreCheckpoint, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RestoreCheckpointRequest, global::Harness.V1.RestoreCheckpointResponse>(serviceImpl.RestoreCheckpoint));
       serviceBinder.AddMethod(__Method_RevertSessionFiles, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RevertSessionFilesRequest, global::Harness.V1.RevertSessionFilesResponse>(serviceImpl.RevertSessionFiles));
       serviceBinder.AddMethod(__Method_RunGitAction, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RunGitActionRequest, global::Harness.V1.RunGitActionResponse>(serviceImpl.RunGitAction));
+      serviceBinder.AddMethod(__Method_SubscribeBrowser, serviceImpl == null ? null : new grpc::ServerStreamingServerMethod<global::Harness.V1.SubscribeBrowserRequest, global::Harness.V1.BrowserStreamEvent>(serviceImpl.SubscribeBrowser));
+      serviceBinder.AddMethod(__Method_SetBrowserController, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.SetBrowserControllerRequest, global::Harness.V1.SetBrowserControllerResponse>(serviceImpl.SetBrowserController));
+      serviceBinder.AddMethod(__Method_SendBrowserInput, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.SendBrowserInputRequest, global::Harness.V1.SendBrowserInputResponse>(serviceImpl.SendBrowserInput));
+      serviceBinder.AddMethod(__Method_GetBrowserState, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.GetBrowserStateRequest, global::Harness.V1.GetBrowserStateResponse>(serviceImpl.GetBrowserState));
     }
 
   }

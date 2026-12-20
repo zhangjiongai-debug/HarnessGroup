@@ -45,6 +45,42 @@ public object GetSessionRequestKt {
     public fun clearSessionId() {
       _builder.clearSessionId()
     }
+
+    /**
+     * ```
+     * When set, return only this one-based archived message.
+     * ```
+     *
+     * `optional uint32 archive_position = 2 [json_name = "archivePosition"];`
+     */
+    public var archivePosition: kotlin.Int
+      @kotlin.jvm.JvmName("getArchivePosition")
+        get() = _builder.archivePosition
+      @kotlin.jvm.JvmName("setArchivePosition")
+        set(value) {
+        _builder.archivePosition = value
+      }
+    /**
+     * ```
+     * When set, return only this one-based archived message.
+     * ```
+     *
+     * `optional uint32 archive_position = 2 [json_name = "archivePosition"];`
+     */
+    public fun clearArchivePosition() {
+      _builder.clearArchivePosition()
+    }
+    /**
+     * ```
+     * When set, return only this one-based archived message.
+     * ```
+     *
+     * `optional uint32 archive_position = 2 [json_name = "archivePosition"];`
+     * @return Whether the archivePosition field is set.
+     */
+    public fun hasArchivePosition(): kotlin.Boolean {
+      return _builder.hasArchivePosition()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

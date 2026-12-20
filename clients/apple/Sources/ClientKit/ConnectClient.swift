@@ -210,6 +210,14 @@ final class HarnessConnectClient: Sendable {
         return res.profiles ?? []
     }
 
+    func testModel(_ id: String) async throws {
+        struct Request: Encodable { let profileId: String }
+        struct Response: Decodable { let ok: Bool }
+        let response: Response = try await callUnary(
+            procedure: "/harness.v1.CatalogService/TestModel", request: Request(profileId: id))
+        guard response.ok else { throw URLError(.badServerResponse) }
+    }
+
     func listProviderModels(_ source: ModelCatalog.Source) async throws -> [CatalogModel] {
         struct Response: Decodable { var models: [CatalogModel]? }
         let result: Response = try await callUnary(
@@ -791,6 +799,97 @@ final class HarnessConnectClient: Sendable {
                                 return
                             }
                             let event = try decoder.decode(RunEventDTO.self, from: payload)
+                            continuation.yield(event)
+                        }
+                    }
+                    continuation.finish()
+                } catch {
+                    if !Task.isCancelled {
+                        continuation.finish(throwing: error)
+                    } else {
+                        continuation.finish()
+                    }
+                }
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
+    }
+
+    // MARK: - Remote Browser (X03 / X04)
+
+    func getBrowserState(sessionID: String) async throws -> BrowserPageStateDTO {
+        struct Req: Encodable { var sessionId: String }
+        struct Res: Decodable { var state: BrowserPageStateDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/GetBrowserState",
+            request: Req(sessionId: sessionID)
+        )
+        return res.state ?? BrowserPageStateDTO()
+    }
+
+    func setBrowserController(sessionID: String, controller: BrowserControllerDTO) async throws -> BrowserPageStateDTO {
+        struct Req: Encodable { var sessionId: String; var controller: BrowserControllerDTO }
+        struct Res: Decodable { var state: BrowserPageStateDTO? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/SetBrowserController",
+            request: Req(sessionId: sessionID, controller: controller)
+        )
+        return res.state ?? BrowserPageStateDTO()
+    }
+
+    func sendBrowserInput(sessionID: String, input: BrowserInputEventDTO) async throws {
+        struct Req: Encodable { var sessionId: String; var input: BrowserInputEventDTO }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/SendBrowserInput",
+            request: Req(sessionId: sessionID, input: input)
+        )
+    }
+
+    /// Streams live JPEG screencast frames and state changes for a session's remote browser page.
+    func subscribeBrowser(sessionID: String) -> AsyncThrowingStream<BrowserStreamEventDTO, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    struct Req: Encodable { var sessionId: String }
+                    let jsonReq = try JSONEncoder().encode(Req(sessionId: sessionID))
+                    let enveloped = ConnectEnvelopeParser.encodeEnvelope(flags: 0x00, payload: jsonReq)
+                    let req = try self.makeRequest(
+                        procedure: "/harness.v1.ExecutionService/SubscribeBrowser",
+                        contentType: "application/connect+json",
+                        body: enveloped
+                    )
+                    let (bytes, response) = try await self.streamSession.bytes(for: req)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 500
+                    guard (200..<300).contains(status) else {
+                        throw ConnectClientError.serverError(
+                            code: "browser_stream_http_\(status)",
+                            message: "订阅浏览器画面失败 (HTTP \(status))",
+                            status: status
+                        )
+                    }
+
+                    var parser = ConnectEnvelopeParser()
+                    let decoder = JSONDecoder()
+                    for try await byte in bytes {
+                        if Task.isCancelled { break }
+                        parser.appendByte(byte)
+                        while let (flags, payload) = parser.nextFrame() {
+                            if (flags & 0x02) != 0 {
+                                if let end = try? decoder.decode(ConnectStreamEndPayload.self, from: payload),
+                                   let err = end.error {
+                                    throw ConnectClientError.serverError(
+                                        code: err.code ?? "browser_stream_error",
+                                        message: err.message ?? "浏览器画面流中断",
+                                        status: 500
+                                    )
+                                }
+                                continuation.finish()
+                                return
+                            }
+                            let event = try decoder.decode(BrowserStreamEventDTO.self, from: payload)
                             continuation.yield(event)
                         }
                     }

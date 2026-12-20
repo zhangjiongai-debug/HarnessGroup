@@ -68,6 +68,9 @@ const (
 	// CatalogServiceListModelProfilesProcedure is the fully-qualified name of the CatalogService's
 	// ListModelProfiles RPC.
 	CatalogServiceListModelProfilesProcedure = "/harness.v1.CatalogService/ListModelProfiles"
+	// CatalogServiceTestModelProcedure is the fully-qualified name of the CatalogService's TestModel
+	// RPC.
+	CatalogServiceTestModelProcedure = "/harness.v1.CatalogService/TestModel"
 	// CatalogServiceListProviderModelsProcedure is the fully-qualified name of the CatalogService's
 	// ListProviderModels RPC.
 	CatalogServiceListProviderModelsProcedure = "/harness.v1.CatalogService/ListProviderModels"
@@ -188,6 +191,7 @@ type CatalogServiceClient interface {
 	DeleteSession(context.Context, *connect.Request[v1.DeleteSessionRequest]) (*connect.Response[v1.DeleteSessionResponse], error)
 	UpsertModelProfile(context.Context, *connect.Request[v1.UpsertModelProfileRequest]) (*connect.Response[v1.UpsertModelProfileResponse], error)
 	ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error)
+	TestModel(context.Context, *connect.Request[v1.TestModelRequest]) (*connect.Response[v1.TestModelResponse], error)
 	ListProviderModels(context.Context, *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error)
 	DeleteModelProfile(context.Context, *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error)
 	StartChatGptOAuth(context.Context, *connect.Request[v1.StartChatGptOAuthRequest]) (*connect.Response[v1.StartChatGptOAuthResponse], error)
@@ -285,6 +289,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+CatalogServiceListModelProfilesProcedure,
 			connect.WithSchema(catalogServiceMethods.ByName("ListModelProfiles")),
+			connect.WithClientOptions(opts...),
+		),
+		testModel: connect.NewClient[v1.TestModelRequest, v1.TestModelResponse](
+			httpClient,
+			baseURL+CatalogServiceTestModelProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("TestModel")),
 			connect.WithClientOptions(opts...),
 		),
 		listProviderModels: connect.NewClient[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse](
@@ -423,6 +433,7 @@ type catalogServiceClient struct {
 	deleteSession            *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
 	upsertModelProfile       *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
 	listModelProfiles        *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
+	testModel                *connect.Client[v1.TestModelRequest, v1.TestModelResponse]
 	listProviderModels       *connect.Client[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse]
 	deleteModelProfile       *connect.Client[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse]
 	startChatGptOAuth        *connect.Client[v1.StartChatGptOAuthRequest, v1.StartChatGptOAuthResponse]
@@ -498,6 +509,11 @@ func (c *catalogServiceClient) UpsertModelProfile(ctx context.Context, req *conn
 // ListModelProfiles calls harness.v1.CatalogService.ListModelProfiles.
 func (c *catalogServiceClient) ListModelProfiles(ctx context.Context, req *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error) {
 	return c.listModelProfiles.CallUnary(ctx, req)
+}
+
+// TestModel calls harness.v1.CatalogService.TestModel.
+func (c *catalogServiceClient) TestModel(ctx context.Context, req *connect.Request[v1.TestModelRequest]) (*connect.Response[v1.TestModelResponse], error) {
+	return c.testModel.CallUnary(ctx, req)
 }
 
 // ListProviderModels calls harness.v1.CatalogService.ListProviderModels.
@@ -613,6 +629,7 @@ type CatalogServiceHandler interface {
 	DeleteSession(context.Context, *connect.Request[v1.DeleteSessionRequest]) (*connect.Response[v1.DeleteSessionResponse], error)
 	UpsertModelProfile(context.Context, *connect.Request[v1.UpsertModelProfileRequest]) (*connect.Response[v1.UpsertModelProfileResponse], error)
 	ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error)
+	TestModel(context.Context, *connect.Request[v1.TestModelRequest]) (*connect.Response[v1.TestModelResponse], error)
 	ListProviderModels(context.Context, *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error)
 	DeleteModelProfile(context.Context, *connect.Request[v1.DeleteModelProfileRequest]) (*connect.Response[v1.DeleteModelProfileResponse], error)
 	StartChatGptOAuth(context.Context, *connect.Request[v1.StartChatGptOAuthRequest]) (*connect.Response[v1.StartChatGptOAuthResponse], error)
@@ -706,6 +723,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		CatalogServiceListModelProfilesProcedure,
 		svc.ListModelProfiles,
 		connect.WithSchema(catalogServiceMethods.ByName("ListModelProfiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceTestModelHandler := connect.NewUnaryHandler(
+		CatalogServiceTestModelProcedure,
+		svc.TestModel,
+		connect.WithSchema(catalogServiceMethods.ByName("TestModel")),
 		connect.WithHandlerOptions(opts...),
 	)
 	catalogServiceListProviderModelsHandler := connect.NewUnaryHandler(
@@ -852,6 +875,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceUpsertModelProfileHandler.ServeHTTP(w, r)
 		case CatalogServiceListModelProfilesProcedure:
 			catalogServiceListModelProfilesHandler.ServeHTTP(w, r)
+		case CatalogServiceTestModelProcedure:
+			catalogServiceTestModelHandler.ServeHTTP(w, r)
 		case CatalogServiceListProviderModelsProcedure:
 			catalogServiceListProviderModelsHandler.ServeHTTP(w, r)
 		case CatalogServiceDeleteModelProfileProcedure:
@@ -943,6 +968,10 @@ func (UnimplementedCatalogServiceHandler) UpsertModelProfile(context.Context, *c
 
 func (UnimplementedCatalogServiceHandler) ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.ListModelProfiles is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) TestModel(context.Context, *connect.Request[v1.TestModelRequest]) (*connect.Response[v1.TestModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.TestModel is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) ListProviderModels(context.Context, *connect.Request[v1.ListProviderModelsRequest]) (*connect.Response[v1.ListProviderModelsResponse], error) {

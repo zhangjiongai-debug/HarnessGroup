@@ -8,7 +8,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::{Args, Parser, Subcommand};
 use dashmap::DashMap;
-use harness_engine::{execute_stateless_run, execute_workspace_action, InterruptBridge};
+use harness_engine::{
+    execute_stateless_run_with_browser, execute_workspace_action, BrowserManager, InterruptBridge,
+};
 use harness_llm::LlmClient;
 use harness_proto::harness::v1::worker_tunnel_service_client::WorkerTunnelServiceClient;
 use harness_proto::harness::v1::{
@@ -194,10 +196,33 @@ async fn run_worker_tunnel_loop(
     let draining = Arc::new(AtomicBool::new(false));
     let interrupts = InterruptBridge::new();
     let llm = LlmClient::new();
+    let refreshes = Arc::new(DashMap::<
+        String,
+        tokio::sync::oneshot::Sender<Result<String, String>>,
+    >::new());
+    let browser = BrowserManager::new(worker_id.clone());
 
     let (task_out_tx, mut task_out_rx) = mpsc::channel::<WorkerToControlFrame>(64);
     let live_tunnel_tx: Arc<Mutex<Option<mpsc::Sender<WorkerToControlFrame>>>> =
         Arc::new(Mutex::new(None));
+
+    // Forward ephemeral browser screencast frames & state directly on the live tunnel stream
+    // without touching the durable run Outbox (non-blocking drop-if-full backpressure).
+    {
+        let live_tx_browser = Arc::clone(&live_tunnel_tx);
+        browser
+            .set_stream_sink(Some(Arc::new(move |ev| {
+                let frame = WorkerToControlFrame {
+                    frame: Some(worker_to_control_frame::Frame::BrowserStream(ev)),
+                };
+                if let Ok(guard) = live_tx_browser.try_lock() {
+                    if let Some(ref tx) = *guard {
+                        let _ = tx.try_send(frame);
+                    }
+                }
+            })))
+            .await;
+    }
 
     let backoffs = [
         Duration::from_millis(500),
@@ -272,6 +297,7 @@ async fn run_worker_tunnel_loop(
                     landlock_abi: probed_sandbox.landlock_abi,
                     bwrap_available: probed_sandbox.bwrap_available,
                 }),
+                browser_capabilities: Some(BrowserManager::probe_capabilities()),
             })),
         };
         if stream_tx.send(hello).await.is_err() {
@@ -540,6 +566,17 @@ async fn run_worker_tunnel_loop(
                                 }
                             });
                         }
+                        Some(control_to_worker_frame::Frame::Refreshed(r)) => {
+                            if let Some((_, tx)) = refreshes.remove(&r.request_id) {
+                                let _ = tx.send(if r.access_token.is_empty() { Err(r.error) } else { Ok(r.access_token) });
+                            }
+                        }
+                        Some(control_to_worker_frame::Frame::BrowserCommand(cmd)) => {
+                            let b = Arc::clone(&browser);
+                            tokio::spawn(async move {
+                                b.apply_command(cmd).await;
+                            });
+                        }
                         Some(control_to_worker_frame::Frame::DispatchRun(mut bundle)) => {
                             // Use the actual tunnel origin, including when the advertised
                             // public URL is loopback or the request uses inline dispatch.
@@ -551,16 +588,18 @@ async fn run_worker_tunnel_loop(
                             active_runs.insert(run_id.clone(), run_cancel.clone());
 
                             let wid = worker_id.clone();
-                            let llm_cl = llm.clone();
+                            let llm_cl = client_for_run(&llm, run_id, refreshes.clone(), live_tunnel_tx.clone());
                             let int_br = interrupts.clone();
+                            let browser_cl = Arc::clone(&browser);
                             let out_tx = task_out_tx.clone();
                             let out_tx_events = task_out_tx.clone();
                             tokio::spawn(async move {
-                                let commit = execute_stateless_run(
+                                let commit = execute_stateless_run_with_browser(
                                     bundle,
                                     wid,
                                     llm_cl,
                                     int_br,
+                                    Some(browser_cl),
                                     run_cancel,
                                     move |ev| {
                                         let frame = WorkerToControlFrame {
@@ -590,6 +629,49 @@ async fn run_worker_tunnel_loop(
             tokio::time::sleep(backoffs[0]).await;
         }
     }
+    browser.shutdown().await;
+}
+
+type RefreshWaiters = Arc<DashMap<String, tokio::sync::oneshot::Sender<Result<String, String>>>>;
+struct RefreshGuard(RefreshWaiters, String);
+impl Drop for RefreshGuard {
+    fn drop(&mut self) {
+        self.0.remove(&self.1);
+    }
+}
+
+// Refresh frames are transient. Never enqueue credentials in the replay outbox.
+fn client_for_run(
+    llm: &LlmClient,
+    run_id: String,
+    pending: RefreshWaiters,
+    live: Arc<Mutex<Option<mpsc::Sender<WorkerToControlFrame>>>>,
+) -> LlmClient {
+    llm.clone().with_refresh(Arc::new(move |profile_id| {
+        let live = live.clone();
+        let pending = pending.clone();
+        let run_id = run_id.clone();
+        Box::pin(async move {
+            let tx = live.lock().await.clone().ok_or("控制端离线")?;
+            let request_id = Uuid::new_v4().to_string();
+            let (send, recv) = tokio::sync::oneshot::channel();
+            pending.insert(request_id.clone(), send);
+            let _guard = RefreshGuard(pending, request_id.clone());
+            let request = harness_proto::harness::v1::TokenRefreshRequest {
+                run_id,
+                profile_id,
+                request_id,
+            };
+            tx.try_send(WorkerToControlFrame {
+                frame: Some(worker_to_control_frame::Frame::Refresh(request)),
+            })
+            .map_err(|_| "控制端不可用")?;
+            tokio::time::timeout(Duration::from_secs(25), recv)
+                .await
+                .map_err(|_| "刷新超时")?
+                .map_err(|_| "连接关闭")?
+        })
+    }))
 }
 
 fn parse_labels(raw: &str) -> HashMap<String, String> {

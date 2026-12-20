@@ -557,6 +557,8 @@ struct ApprovalCardView: View {
 
     private var isDoomLoop: Bool { request.toolName == "doom_loop" }
     private var isBash: Bool { request.toolName == "bash" }
+    private var isBrowserTakeover: Bool { request.isBrowserTakeover }
+    private var isBrowserPayment: Bool { request.isBrowserPayment }
 
     private var parsedInput: [String: Any] {
         guard let data = request.inputJson.data(using: .utf8),
@@ -595,7 +597,11 @@ struct ApprovalCardView: View {
                         .background(Color.purple.opacity(0.15), in: Capsule())
                         .foregroundStyle(.purple)
                 }
-                Text(isDoomLoop ? "死循环保护 · 疑似重复空转" : "需要审批 · \(request.toolName)")
+                Text(isBrowserTakeover
+                     ? "浏览器人工接管 · 等待你操作"
+                     : (isBrowserPayment
+                        ? "浏览器支付/下单确认"
+                        : (isDoomLoop ? "死循环保护 · 疑似重复空转" : "需要审批 · \(request.toolName)")))
                     .font(.subheadline.weight(.bold))
                 if bypassesSandbox {
                     Text("脱离沙箱")
@@ -631,29 +637,45 @@ struct ApprovalCardView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Button(isDoomLoop ? "继续执行" : "允许一次") {
-                        store.resolveInterrupt(request, decision: .allowOnce)
-                    }
-                    .buttonStyle(.borderedProminent)
+                if isBrowserTakeover {
+                    HStack(spacing: 8) {
+                        Button("打开接管窗口") {
+                            store.openBrowserFloatManually()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
 
-                    if isDoomLoop {
-                        Button("本轮不再提示") {
-                            store.resolveInterrupt(request, decision: .allowForRun)
+                        Button("完成，交还给 AI") {
+                            store.setBrowserController(.ai)
                         }
                         .buttonStyle(.bordered)
-                    } else if !isBash {
-                        Button("本轮允许") {
-                            store.resolveInterrupt(request, decision: .allowForRun)
-                        }
-                        .buttonStyle(.bordered)
-
-                        Button("本会话允许") {
-                            store.resolveInterrupt(request, decision: .allowForSession)
-                        }
-                        .buttonStyle(.bordered)
+                        Spacer()
                     }
-                    Spacer()
+                } else {
+                    HStack(spacing: 6) {
+                        Button(isDoomLoop ? "继续执行" : "允许一次") {
+                            store.resolveInterrupt(request, decision: .allowOnce)
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        if isDoomLoop {
+                            Button("本轮不再提示") {
+                                store.resolveInterrupt(request, decision: .allowForRun)
+                            }
+                            .buttonStyle(.bordered)
+                        } else if !isBash && !isBrowserPayment {
+                            Button("本轮允许") {
+                                store.resolveInterrupt(request, decision: .allowForRun)
+                            }
+                            .buttonStyle(.bordered)
+
+                            Button("本会话允许") {
+                                store.resolveInterrupt(request, decision: .allowForSession)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        Spacer()
+                    }
                 }
 
                 if !request.suggestedPrefix.isEmpty {

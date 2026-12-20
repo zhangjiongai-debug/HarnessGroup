@@ -23,6 +23,7 @@ message WorkerHello {
   string auth_token = 10;
   string build_commit = 11;
   SandboxCapabilities sandbox_capabilities = 12;
+  BrowserCapabilities browser_capabilities = 13;
 }
 
 message WorkerHeartbeat {
@@ -114,6 +115,22 @@ message WorkspaceActionResponse {
   string commit_hash = 13;
 }
 
+enum BrowserCommandKind {
+  BROWSER_COMMAND_KIND_UNSPECIFIED = 0;
+  BROWSER_COMMAND_KIND_SET_STREAMING = 1;
+  BROWSER_COMMAND_KIND_SET_CONTROLLER = 2;
+  BROWSER_COMMAND_KIND_INPUT = 3;
+  BROWSER_COMMAND_KIND_CLOSE_PAGE = 4;
+}
+
+message BrowserCommand {
+  string session_id = 1;
+  BrowserCommandKind kind = 2;
+  bool streaming = 3;
+  BrowserController controller = 4;
+  BrowserInputEvent input = 5;
+}
+
 message WorkerToControlFrame {
   oneof frame {
     WorkerHello hello = 1;
@@ -123,6 +140,8 @@ message WorkerToControlFrame {
     uint64 ack_control_seq = 5;
     WorkerUpdateReport update_report = 6;
     WorkspaceActionResponse workspace_action_result = 7;
+    BrowserStreamEvent browser_stream = 8;
+    TokenRefreshRequest refresh = 9;
   }
 }
 
@@ -139,10 +158,24 @@ message ControlToWorkerFrame {
     RevokeSessionGrantCommand revoke_grant = 9;
     RetryMcpServerCommand retry_mcp = 10;
     WorkspaceActionRequest workspace_action = 11;
+    BrowserCommand browser_command = 12;
+    TokenRefreshResponse refreshed = 13;
   }
 }
 
 // Reverse bidirectional gRPC tunnel established from stateless workers to the Control Plane.
 service WorkerTunnelService {
   rpc OpenTunnel(stream WorkerToControlFrame) returns (stream ControlToWorkerFrame);
+}
+
+message TokenRefreshRequest {
+  string run_id = 1;
+  string profile_id = 2;
+  string request_id = 3;
+}
+
+message TokenRefreshResponse {
+  string request_id = 1;
+  string access_token = 2;
+  string error = 3;
 }

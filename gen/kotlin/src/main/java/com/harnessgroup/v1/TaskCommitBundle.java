@@ -46,6 +46,9 @@ private static final long serialVersionUID = 0L;
     goalUnverifiedReason_ = "";
     checkpoints_ = emptyList(com.harnessgroup.v1.CheckpointRecord.class);
     checkpointBlobs_ = emptyList(com.harnessgroup.v1.CheckpointBlob.class);
+    archiveDelta_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+    goalReviews_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -783,6 +786,94 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int ARCHIVE_DELTA_FIELD_NUMBER = 19;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.ChatMessage> archiveDelta_ =
+      emptyList(com.harnessgroup.v1.ChatMessage.class);
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.ChatMessage> getArchiveDeltaList() {
+    return archiveDelta_;
+  }
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+      getArchiveDeltaOrBuilderList() {
+    return archiveDelta_;
+  }
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  @java.lang.Override
+  public int getArchiveDeltaCount() {
+    return archiveDelta_.size();
+  }
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ChatMessage getArchiveDelta(int index) {
+    return archiveDelta_.get(index);
+  }
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ChatMessageOrBuilder getArchiveDeltaOrBuilder(
+      int index) {
+    return archiveDelta_.get(index);
+  }
+  private void writeArchiveDeltaField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < archiveDelta_.size(); i++) {
+      com.harnessgroup.v1.ChatMessage tmp = archiveDelta_.get(i);
+      output.writeUInt32NoTag(154);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
+  public static final int GOAL_REVIEWS_FIELD_NUMBER = 20;
+  @SuppressWarnings("serial")
+  private com.google.protobuf.LazyStringArrayList goalReviews_ =
+      com.google.protobuf.LazyStringArrayList.emptyList();
+  /**
+   * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+   * @return A list containing the goalReviews.
+   */
+  public com.google.protobuf.ProtocolStringList
+      getGoalReviewsList() {
+    return goalReviews_;
+  }
+  /**
+   * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+   * @return The count of goalReviews.
+   */
+  public int getGoalReviewsCount() {
+    return goalReviews_.size();
+  }
+  /**
+   * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+   * @param index The index of the element to return.
+   * @return The goalReviews at the given index.
+   */
+  public java.lang.String getGoalReviews(int index) {
+    return goalReviews_.get(index);
+  }
+  /**
+   * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the goalReviews at the given index.
+   */
+  public com.google.protobuf.ByteString
+      getGoalReviewsBytes(int index) {
+    return goalReviews_.getByteString(index);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -835,6 +926,10 @@ private static final long serialVersionUID = 0L;
     }
     writeCheckpointsField(output);
     writeCheckpointBlobsField(output);
+    writeArchiveDeltaField(output);
+    for (int i = 0; i < goalReviews_.size(); i++) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 20, goalReviews_.getRaw(i));
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -946,6 +1041,23 @@ private static final long serialVersionUID = 0L;
           }
           size += 2 * count;
         }
+
+        {
+          final int count = archiveDelta_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(archiveDelta_.get(i));
+          }
+          size += 2 * count;
+        }
+    {
+      int dataSize = 0;
+      for (int i = 0; i < goalReviews_.size(); i++) {
+        dataSize += computeStringSizeNoTag(goalReviews_.getRaw(i));
+      }
+      size += dataSize;
+      size += 2 * getGoalReviewsList().size();
+    }
     return size;
   }
   @java.lang.Override
@@ -1008,6 +1120,10 @@ private static final long serialVersionUID = 0L;
         .equals(other.getCheckpointsList())) return false;
     if (!getCheckpointBlobsList()
         .equals(other.getCheckpointBlobsList())) return false;
+    if (!getArchiveDeltaList()
+        .equals(other.getArchiveDeltaList())) return false;
+    if (!getGoalReviewsList()
+        .equals(other.getGoalReviewsList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1075,6 +1191,14 @@ private static final long serialVersionUID = 0L;
     if (getCheckpointBlobsCount() > 0) {
       hash = (37 * hash) + CHECKPOINT_BLOBS_FIELD_NUMBER;
       hash = (53 * hash) + getCheckpointBlobsList().hashCode();
+    }
+    if (getArchiveDeltaCount() > 0) {
+      hash = (37 * hash) + ARCHIVE_DELTA_FIELD_NUMBER;
+      hash = (53 * hash) + getArchiveDeltaList().hashCode();
+    }
+    if (getGoalReviewsCount() > 0) {
+      hash = (37 * hash) + GOAL_REVIEWS_FIELD_NUMBER;
+      hash = (53 * hash) + getGoalReviewsList().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -1219,6 +1343,7 @@ private static final long serialVersionUID = 0L;
         internalGetFileChangesFieldBuilder();
         internalGetCheckpointsFieldBuilder();
         internalGetCheckpointBlobsFieldBuilder();
+        internalGetArchiveDeltaFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1295,6 +1420,15 @@ private static final long serialVersionUID = 0L;
         checkpointBlobsBuilder_.clear();
       }
       bitField0_ = (bitField0_ & ~0x00020000);;
+      if (archiveDeltaBuilder_ == null) {
+        archiveDelta_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+      } else {
+        archiveDelta_ = null;
+        archiveDeltaBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00040000);;
+      goalReviews_ =
+          com.google.protobuf.LazyStringArrayList.emptyList();
       return this;
     }
 
@@ -1434,6 +1568,18 @@ private static final long serialVersionUID = 0L;
       } else {
         result.checkpointBlobs_ = checkpointBlobsBuilder_.buildProtobufList();
       }
+      }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
+      if (archiveDeltaBuilder_ == null) {
+        archiveDelta_.makeImmutable();
+        result.archiveDelta_ = archiveDelta_;
+      } else {
+        result.archiveDelta_ = archiveDeltaBuilder_.buildProtobufList();
+      }
+      }
+      if (((from_bitField0_ & 0x00080000) != 0)) {
+        goalReviews_.makeImmutable();
+        result.goalReviews_ = goalReviews_;
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1714,6 +1860,44 @@ private static final long serialVersionUID = 0L;
           onChanged();
         }
       }
+      if (archiveDeltaBuilder_ == null) {
+        if (!other.archiveDelta_.isEmpty()) {
+          if (archiveDelta_.isEmpty()) {
+            archiveDelta_ = other.archiveDelta_;
+            bitField0_ |= 0x00040000;
+          } else {
+            ensureArchiveDeltaIsMutable();
+            archiveDelta_.addAll(other.archiveDelta_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.archiveDelta_.isEmpty()) {
+          if (archiveDeltaBuilder_.isEmpty()) {
+            archiveDeltaBuilder_.dispose();
+            archiveDeltaBuilder_ = null;
+            archiveDelta_ = other.archiveDelta_;
+            bitField0_ |= 0x00040000;
+            archiveDeltaBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetArchiveDeltaFieldBuilder() : null;
+          } else {
+            archiveDeltaBuilder_.addAllMessages(other.archiveDelta_);
+            bitField0_ |= 0x00040000;
+          }
+          onChanged();
+        }
+      }
+      if (!other.goalReviews_.isEmpty()) {
+        if (goalReviews_.isEmpty()) {
+          goalReviews_ = other.goalReviews_;
+          bitField0_ |= 0x00080000;
+        } else {
+          ensureGoalReviewsIsMutable();
+          goalReviews_.addAll(other.goalReviews_);
+        }
+        onChanged();
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1899,6 +2083,25 @@ private static final long serialVersionUID = 0L;
               }
               break;
             } // case 146
+            case 154: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.ChatMessage m = com.harnessgroup.v1.ChatMessage.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (archiveDeltaBuilder_ == null) {
+                ensureArchiveDeltaIsMutable();
+                archiveDelta_.add(m);
+              } else {
+                archiveDeltaBuilder_.addMessage(m);
+                bitField0_ |= 0x00040000;
+                onChanged();
+              }
+              break;
+            } // case 154
+            case 162: {
+              ensureGoalReviewsIsMutable();
+              goalReviews_.add(input.readStringRequireUtf8());
+              break;
+            } // case 162
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -4518,6 +4721,351 @@ private static final long serialVersionUID = 0L;
       bitField0_ |= 0x00020000;
       onChanged();
       return checkpointBlobsBuilder_;
+    }
+
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.ChatMessage> archiveDelta_ =
+        emptyList(com.harnessgroup.v1.ChatMessage.class);
+    private void ensureArchiveDeltaIsMutable() {
+      if (!archiveDelta_.isModifiable()) {
+        archiveDelta_ = makeMutableCopy(archiveDelta_);
+      }
+      bitField0_ |= 0x00040000;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder> archiveDeltaBuilder_;
+
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.ChatMessage> getArchiveDeltaList() {
+      if (archiveDeltaBuilder_ == null) {
+        archiveDelta_.makeImmutable();
+        return archiveDelta_;
+      } else {
+        return archiveDeltaBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public int getArchiveDeltaCount() {
+      if (archiveDeltaBuilder_ == null) {
+        return archiveDelta_.size();
+      } else {
+        return archiveDeltaBuilder_.getCount();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage getArchiveDelta(int index) {
+      if (archiveDeltaBuilder_ == null) {
+        return archiveDelta_.get(index);
+      } else {
+        return archiveDeltaBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder setArchiveDelta(
+        int index, com.harnessgroup.v1.ChatMessage value) {
+      if (archiveDeltaBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveDeltaIsMutable();
+        archiveDelta_.set(index, value);
+        onChanged();
+      } else {
+        archiveDeltaBuilder_.setMessage(index, value);
+        bitField0_ |= 0x00040000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder setArchiveDelta(
+        int index, com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setArchiveDelta(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder addArchiveDelta(com.harnessgroup.v1.ChatMessage value) {
+      if (archiveDeltaBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveDeltaIsMutable();
+        archiveDelta_.add(value);
+        onChanged();
+      } else {
+        archiveDeltaBuilder_.addMessage(value);
+        bitField0_ |= 0x00040000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder addArchiveDelta(
+        int index, com.harnessgroup.v1.ChatMessage value) {
+      if (archiveDeltaBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveDeltaIsMutable();
+        archiveDelta_.add(index, value);
+        onChanged();
+      } else {
+        archiveDeltaBuilder_.addMessage(index, value);
+        bitField0_ |= 0x00040000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder addArchiveDelta(
+        com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addArchiveDelta(builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder addArchiveDelta(
+        int index, com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addArchiveDelta(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder addAllArchiveDelta(
+        java.lang.Iterable<? extends com.harnessgroup.v1.ChatMessage> values) {
+      if (archiveDeltaBuilder_ == null) {
+        archiveDelta_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            archiveDelta_, values);
+      } else {
+        archiveDeltaBuilder_.addAllMessages(values);
+      }
+      if (getArchiveDeltaCount() > 0) {
+        bitField0_ |= 0x00040000;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder clearArchiveDelta() {
+      if (archiveDeltaBuilder_ == null) {
+        archiveDelta_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+      } else {
+        archiveDeltaBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00040000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public Builder removeArchiveDelta(int index) {
+      if (archiveDeltaBuilder_ == null) {
+        ensureArchiveDeltaIsMutable();
+        archiveDelta_.remove(index);
+      } else {
+        archiveDeltaBuilder_.remove(index);
+      }
+      if (getArchiveDeltaCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x00040000);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder getArchiveDeltaBuilder(
+        int index) {
+      return internalGetArchiveDeltaFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessageOrBuilder getArchiveDeltaOrBuilder(
+        int index) {
+      if (archiveDeltaBuilder_ == null) {
+        return archiveDelta_.get(index);  } else {
+        return archiveDeltaBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+         getArchiveDeltaOrBuilderList() {
+      if (archiveDeltaBuilder_ != null) {
+        return archiveDeltaBuilder_.getMessageOrBuilderList();
+      } else {
+        archiveDelta_.makeImmutable();
+        return archiveDelta_;
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder addArchiveDeltaBuilder() {
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return internalGetArchiveDeltaFieldBuilder().addBuilder(
+          com.harnessgroup.v1.ChatMessage.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder addArchiveDeltaBuilder(
+        int index) {
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return internalGetArchiveDeltaFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.ChatMessage.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.ChatMessage.Builder> 
+         getArchiveDeltaBuilderList() {
+      return internalGetArchiveDeltaFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder> 
+        internalGetArchiveDeltaFieldBuilder() {
+      if (archiveDeltaBuilder_ == null) {
+        archiveDeltaBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder>(
+                archiveDelta_,
+                archiveDelta_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        archiveDelta_ = null;
+      }
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return archiveDeltaBuilder_;
+    }
+
+    private com.google.protobuf.LazyStringArrayList goalReviews_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+    private void ensureGoalReviewsIsMutable() {
+      if (!goalReviews_.isModifiable()) {
+        goalReviews_ = new com.google.protobuf.LazyStringArrayList(goalReviews_);
+      }
+      bitField0_ |= 0x00080000;
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @return A list containing the goalReviews.
+     */
+    public com.google.protobuf.ProtocolStringList
+        getGoalReviewsList() {
+      goalReviews_.makeImmutable();
+      return goalReviews_;
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @return The count of goalReviews.
+     */
+    public int getGoalReviewsCount() {
+      return goalReviews_.size();
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @param index The index of the element to return.
+     * @return The goalReviews at the given index.
+     */
+    public java.lang.String getGoalReviews(int index) {
+      return goalReviews_.get(index);
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the goalReviews at the given index.
+     */
+    public com.google.protobuf.ByteString
+        getGoalReviewsBytes(int index) {
+      return goalReviews_.getByteString(index);
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @param index The index to set the value at.
+     * @param value The goalReviews to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalReviews(
+        int index, java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureGoalReviewsIsMutable();
+      goalReviews_.set(index, value);
+      bitField0_ |= 0x00080000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @param value The goalReviews to add.
+     * @return This builder for chaining.
+     */
+    public Builder addGoalReviews(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureGoalReviewsIsMutable();
+      goalReviews_.add(value);
+      bitField0_ |= 0x00080000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @param values The goalReviews to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllGoalReviews(
+        java.lang.Iterable<java.lang.String> values) {
+      ensureGoalReviewsIsMutable();
+      com.google.protobuf.AbstractMessageLite.Builder.addAll(
+          values, goalReviews_);
+      bitField0_ |= 0x00080000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalReviews() {
+      goalReviews_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+      bitField0_ = (bitField0_ & ~0x00080000);;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+     * @param value The bytes of the goalReviews to add.
+     * @return This builder for chaining.
+     */
+    public Builder addGoalReviewsBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      ensureGoalReviewsIsMutable();
+      goalReviews_.add(value);
+      bitField0_ |= 0x00080000;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.TaskCommitBundle)

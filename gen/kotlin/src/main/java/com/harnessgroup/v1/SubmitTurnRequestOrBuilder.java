@@ -276,6 +276,18 @@ public interface SubmitTurnRequestOrBuilder extends
   com.harnessgroup.v1.ReasoningEffort getLightweightReasoningEffort();
 
   /**
+   * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+   * @return The auxiliaryModelProfileId.
+   */
+  java.lang.String getAuxiliaryModelProfileId();
+  /**
+   * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+   * @return The bytes for auxiliaryModelProfileId.
+   */
+  com.google.protobuf.ByteString
+      getAuxiliaryModelProfileIdBytes();
+
+  /**
    * <pre>
    * Resume a paused or interrupted session without appending a new user message.
    * </pre>

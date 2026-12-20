@@ -48,6 +48,7 @@ private static final long serialVersionUID = 0L;
     githubBotName_ = "";
     githubBotEmail_ = "";
     sessionGrants_ = emptyList(com.harnessgroup.v1.SessionGrant.class);
+    archive_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -1016,6 +1017,77 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int ARCHIVE_FIELD_NUMBER = 25;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.ChatMessage> archive_ =
+      emptyList(com.harnessgroup.v1.ChatMessage.class);
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.ChatMessage> getArchiveList() {
+    return archive_;
+  }
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+      getArchiveOrBuilderList() {
+    return archive_;
+  }
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public int getArchiveCount() {
+    return archive_.size();
+  }
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ChatMessage getArchive(int index) {
+    return archive_.get(index);
+  }
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ChatMessageOrBuilder getArchiveOrBuilder(
+      int index) {
+    return archive_.get(index);
+  }
+  private void writeArchiveField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < archive_.size(); i++) {
+      com.harnessgroup.v1.ChatMessage tmp = archive_.get(i);
+      output.writeUInt32NoTag(202);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -1088,6 +1160,7 @@ private static final long serialVersionUID = 0L;
       output.writeBool(23, continueRun_);
     }
     writeSessionGrantsField(output);
+    writeArchiveField(output);
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -1214,6 +1287,15 @@ private static final long serialVersionUID = 0L;
           }
           size += 2 * count;
         }
+
+        {
+          final int count = archive_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(archive_.get(i));
+          }
+          size += 2 * count;
+        }
     return size;
   }
   @java.lang.Override
@@ -1301,6 +1383,8 @@ private static final long serialVersionUID = 0L;
         != other.getContinueRun()) return false;
     if (!getSessionGrantsList()
         .equals(other.getSessionGrantsList())) return false;
+    if (!getArchiveList()
+        .equals(other.getArchiveList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1386,6 +1470,10 @@ private static final long serialVersionUID = 0L;
     if (getSessionGrantsCount() > 0) {
       hash = (37 * hash) + SESSION_GRANTS_FIELD_NUMBER;
       hash = (53 * hash) + getSessionGrantsList().hashCode();
+    }
+    if (getArchiveCount() > 0) {
+      hash = (37 * hash) + ARCHIVE_FIELD_NUMBER;
+      hash = (53 * hash) + getArchiveList().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -1533,6 +1621,7 @@ private static final long serialVersionUID = 0L;
         internalGetModelsFieldBuilder();
         internalGetPolicyFieldBuilder();
         internalGetSessionGrantsFieldBuilder();
+        internalGetArchiveFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1625,6 +1714,13 @@ private static final long serialVersionUID = 0L;
         sessionGrantsBuilder_.clear();
       }
       bitField0_ = (bitField0_ & ~0x00800000);;
+      if (archiveBuilder_ == null) {
+        archive_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+      } else {
+        archive_ = null;
+        archiveBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x01000000);;
       return this;
     }
 
@@ -1791,6 +1887,14 @@ private static final long serialVersionUID = 0L;
         result.sessionGrants_ = sessionGrants_;
       } else {
         result.sessionGrants_ = sessionGrantsBuilder_.buildProtobufList();
+      }
+      }
+      if (((from_bitField0_ & 0x01000000) != 0)) {
+      if (archiveBuilder_ == null) {
+        archive_.makeImmutable();
+        result.archive_ = archive_;
+      } else {
+        result.archive_ = archiveBuilder_.buildProtobufList();
       }
       }
       result.bitField0_ |= to_bitField0_;
@@ -2073,6 +2177,34 @@ private static final long serialVersionUID = 0L;
           onChanged();
         }
       }
+      if (archiveBuilder_ == null) {
+        if (!other.archive_.isEmpty()) {
+          if (archive_.isEmpty()) {
+            archive_ = other.archive_;
+            bitField0_ |= 0x01000000;
+          } else {
+            ensureArchiveIsMutable();
+            archive_.addAll(other.archive_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.archive_.isEmpty()) {
+          if (archiveBuilder_.isEmpty()) {
+            archiveBuilder_.dispose();
+            archiveBuilder_ = null;
+            archive_ = other.archive_;
+            bitField0_ |= 0x01000000;
+            archiveBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetArchiveFieldBuilder() : null;
+          } else {
+            archiveBuilder_.addAllMessages(other.archive_);
+            bitField0_ |= 0x01000000;
+          }
+          onChanged();
+        }
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -2275,6 +2407,20 @@ private static final long serialVersionUID = 0L;
               }
               break;
             } // case 194
+            case 202: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.ChatMessage m = com.harnessgroup.v1.ChatMessage.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (archiveBuilder_ == null) {
+                ensureArchiveIsMutable();
+                archive_.add(m);
+              } else {
+                archiveBuilder_.addMessage(m);
+                bitField0_ |= 0x01000000;
+                onChanged();
+              }
+              break;
+            } // case 202
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -5428,6 +5574,312 @@ private static final long serialVersionUID = 0L;
       bitField0_ |= 0x00800000;
       onChanged();
       return sessionGrantsBuilder_;
+    }
+
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.ChatMessage> archive_ =
+        emptyList(com.harnessgroup.v1.ChatMessage.class);
+    private void ensureArchiveIsMutable() {
+      if (!archive_.isModifiable()) {
+        archive_ = makeMutableCopy(archive_);
+      }
+      bitField0_ |= 0x01000000;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder> archiveBuilder_;
+
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.ChatMessage> getArchiveList() {
+      if (archiveBuilder_ == null) {
+        archive_.makeImmutable();
+        return archive_;
+      } else {
+        return archiveBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public int getArchiveCount() {
+      if (archiveBuilder_ == null) {
+        return archive_.size();
+      } else {
+        return archiveBuilder_.getCount();
+      }
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage getArchive(int index) {
+      if (archiveBuilder_ == null) {
+        return archive_.get(index);
+      } else {
+        return archiveBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder setArchive(
+        int index, com.harnessgroup.v1.ChatMessage value) {
+      if (archiveBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveIsMutable();
+        archive_.set(index, value);
+        onChanged();
+      } else {
+        archiveBuilder_.setMessage(index, value);
+        bitField0_ |= 0x01000000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder setArchive(
+        int index, com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setArchive(index, builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder addArchive(com.harnessgroup.v1.ChatMessage value) {
+      if (archiveBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveIsMutable();
+        archive_.add(value);
+        onChanged();
+      } else {
+        archiveBuilder_.addMessage(value);
+        bitField0_ |= 0x01000000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder addArchive(
+        int index, com.harnessgroup.v1.ChatMessage value) {
+      if (archiveBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveIsMutable();
+        archive_.add(index, value);
+        onChanged();
+      } else {
+        archiveBuilder_.addMessage(index, value);
+        bitField0_ |= 0x01000000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder addArchive(
+        com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addArchive(builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder addArchive(
+        int index, com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addArchive(index, builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder addAllArchive(
+        java.lang.Iterable<? extends com.harnessgroup.v1.ChatMessage> values) {
+      if (archiveBuilder_ == null) {
+        archive_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            archive_, values);
+      } else {
+        archiveBuilder_.addAllMessages(values);
+      }
+      if (getArchiveCount() > 0) {
+        bitField0_ |= 0x01000000;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder clearArchive() {
+      if (archiveBuilder_ == null) {
+        archive_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+      } else {
+        archiveBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x01000000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public Builder removeArchive(int index) {
+      if (archiveBuilder_ == null) {
+        ensureArchiveIsMutable();
+        archive_.remove(index);
+      } else {
+        archiveBuilder_.remove(index);
+      }
+      if (getArchiveCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x01000000);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder getArchiveBuilder(
+        int index) {
+      return internalGetArchiveFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessageOrBuilder getArchiveOrBuilder(
+        int index) {
+      if (archiveBuilder_ == null) {
+        return archive_.get(index);  } else {
+        return archiveBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+         getArchiveOrBuilderList() {
+      if (archiveBuilder_ != null) {
+        return archiveBuilder_.getMessageOrBuilderList();
+      } else {
+        archive_.makeImmutable();
+        return archive_;
+      }
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder addArchiveBuilder() {
+      bitField0_ |= 0x01000000;
+      onChanged();
+      return internalGetArchiveFieldBuilder().addBuilder(
+          com.harnessgroup.v1.ChatMessage.getDefaultInstance());
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder addArchiveBuilder(
+        int index) {
+      bitField0_ |= 0x01000000;
+      onChanged();
+      return internalGetArchiveFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.ChatMessage.getDefaultInstance());
+    }
+    /**
+     * <pre>
+     * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.ChatMessage.Builder> 
+         getArchiveBuilderList() {
+      return internalGetArchiveFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder> 
+        internalGetArchiveFieldBuilder() {
+      if (archiveBuilder_ == null) {
+        archiveBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder>(
+                archive_,
+                archive_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        archive_ = null;
+      }
+      bitField0_ |= 0x01000000;
+      onChanged();
+      return archiveBuilder_;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.TaskDispatchBundle)

@@ -106,7 +106,7 @@ public enum GrantKind
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(6);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(7);
   }
 
   private static final GrantKind[] VALUES = values();

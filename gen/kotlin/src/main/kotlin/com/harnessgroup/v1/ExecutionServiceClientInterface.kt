@@ -41,4 +41,12 @@ public interface ExecutionServiceClientInterface {
   public suspend fun revertSessionFiles(request: RevertSessionFilesRequest, headers: Headers = emptyMap()): ResponseMessage<RevertSessionFilesResponse>
 
   public suspend fun runGitAction(request: RunGitActionRequest, headers: Headers = emptyMap()): ResponseMessage<RunGitActionResponse>
+
+  public suspend fun subscribeBrowser(headers: Headers = emptyMap()): ServerOnlyStreamInterface<SubscribeBrowserRequest, BrowserStreamEvent>
+
+  public suspend fun setBrowserController(request: SetBrowserControllerRequest, headers: Headers = emptyMap()): ResponseMessage<SetBrowserControllerResponse>
+
+  public suspend fun sendBrowserInput(request: SendBrowserInputRequest, headers: Headers = emptyMap()): ResponseMessage<SendBrowserInputResponse>
+
+  public suspend fun getBrowserState(request: GetBrowserStateRequest, headers: Headers = emptyMap()): ResponseMessage<GetBrowserStateResponse>
 }

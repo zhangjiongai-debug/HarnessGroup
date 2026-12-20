@@ -105,6 +105,8 @@ message SessionDetail {
   repeated SessionGrant session_grants = 9;
   SandboxStatus sandbox_status = 10;
   int32 checkpoint_count = 11;
+  repeated ChatMessage archive = 13;
+  repeated string goal_reviews = 14;
   string last_push_error = 12;
 }
 
@@ -119,6 +121,8 @@ message CreateSessionResponse {
 
 message GetSessionRequest {
   string session_id = 1;
+  // When set, return only this one-based archived message.
+  optional uint32 archive_position = 2;
 }
 
 message GetSessionResponse {
@@ -201,6 +205,14 @@ message ProviderPreview {
   ProviderKind kind = 1;
   string base_url = 2;
   string api_key = 3;
+}
+
+message TestModelRequest {
+  string profile_id = 1;
+}
+
+message TestModelResponse {
+  bool ok = 1;
 }
 
 message ListProviderModelsRequest {
@@ -414,6 +426,7 @@ service CatalogService {
 
   rpc UpsertModelProfile(UpsertModelProfileRequest) returns (UpsertModelProfileResponse);
   rpc ListModelProfiles(ListModelProfilesRequest) returns (ListModelProfilesResponse);
+  rpc TestModel(TestModelRequest) returns (TestModelResponse);
   rpc ListProviderModels(ListProviderModelsRequest) returns (ListProviderModelsResponse);
   rpc DeleteModelProfile(DeleteModelProfileRequest) returns (DeleteModelProfileResponse);
   rpc StartChatGptOAuth(StartChatGptOAuthRequest) returns (StartChatGptOAuthResponse);
@@ -458,6 +471,7 @@ message WorkerNodeInfo {
   UpdateStatus update_status = 14;
   string build_commit = 15;
   SandboxCapabilities sandbox_capabilities = 16;
+  BrowserCapabilities browser_capabilities = 17;
 }
 
 message ListWorkersRequest {}

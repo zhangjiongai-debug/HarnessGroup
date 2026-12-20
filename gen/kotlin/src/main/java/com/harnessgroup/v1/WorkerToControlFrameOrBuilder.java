@@ -111,5 +111,35 @@ public interface WorkerToControlFrameOrBuilder extends
    */
   com.harnessgroup.v1.WorkspaceActionResponseOrBuilder getWorkspaceActionResultOrBuilder();
 
+  /**
+   * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+   * @return Whether the browserStream field is set.
+   */
+  boolean hasBrowserStream();
+  /**
+   * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+   * @return The browserStream.
+   */
+  com.harnessgroup.v1.BrowserStreamEvent getBrowserStream();
+  /**
+   * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+   */
+  com.harnessgroup.v1.BrowserStreamEventOrBuilder getBrowserStreamOrBuilder();
+
+  /**
+   * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+   * @return Whether the refresh field is set.
+   */
+  boolean hasRefresh();
+  /**
+   * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+   * @return The refresh.
+   */
+  com.harnessgroup.v1.TokenRefreshRequest getRefresh();
+  /**
+   * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+   */
+  com.harnessgroup.v1.TokenRefreshRequestOrBuilder getRefreshOrBuilder();
+
   com.harnessgroup.v1.WorkerToControlFrame.FrameCase getFrameCase();
 }

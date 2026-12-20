@@ -1,7 +1,35 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 
-final class HarnessGroupAppDelegate: NSObject, NSApplicationDelegate {
+@MainActor
+final class HarnessGroupAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    weak var store: EndpointStore?
+    private var pendingNotice: RunNotice?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if Bundle.main.bundleIdentifier != nil {
+            UNUserNotificationCenter.current().delegate = self
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              let notice = RunNotice(payload: response.notification.request.content.userInfo) else { return }
+        await MainActor.run {
+            pendingNotice = notice
+            openWindow?(id: "main")
+            NSApp.activate(ignoringOtherApps: true)
+            routePendingNotice()
+        }
+    }
+
+    func routePendingNotice() {
+        guard let store, let notice = pendingNotice else { return }
+        pendingNotice = nil
+        store.openNotification(notice)
+    }
+
     var openWindow: OpenWindowAction?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -38,6 +66,8 @@ struct HarnessGroupApp: App {
                 .frame(minWidth: 1040, minHeight: 680)
                 .onAppear {
                     appDelegate.openWindow = openWindow
+                    appDelegate.store = store
+                    appDelegate.routePendingNotice()
                     if !store.isConnected && !store.isConnecting {
                         store.bootstrap()
                     }
@@ -81,6 +111,12 @@ struct HarnessGroupApp: App {
                     withAnimation { store.showInspector.toggle() }
                 }
                 .keyboardShortcut("i", modifiers: [.command, .option])
+
+                Button("显示 AI 浏览器") {
+                    openWindow(id: "main")
+                    store.showBrowserManually()
+                }
+                .keyboardShortcut("b", modifiers: [.command, .option])
 
                 Button("显示/隐藏侧边栏") {
                     openWindow(id: "main")

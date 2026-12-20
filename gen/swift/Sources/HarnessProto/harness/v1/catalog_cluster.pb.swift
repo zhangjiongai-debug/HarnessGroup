@@ -351,6 +351,16 @@ public nonisolated struct HV1SessionDetail: @unchecked Sendable {
     set {_uniqueStorage()._checkpointCount = newValue}
   }
 
+  public var archive: [HV1ChatMessage] {
+    get {_storage._archive}
+    set {_uniqueStorage()._archive = newValue}
+  }
+
+  public var goalReviews: [String] {
+    get {_storage._goalReviews}
+    set {_uniqueStorage()._goalReviews = newValue}
+  }
+
   public var lastPushError: String {
     get {_storage._lastPushError}
     set {_uniqueStorage()._lastPushError = newValue}
@@ -405,9 +415,21 @@ public nonisolated struct HV1GetSessionRequest: Sendable {
 
   public var sessionID: String = String()
 
+  /// When set, return only this one-based archived message.
+  public var archivePosition: UInt32 {
+    get {_archivePosition ?? 0}
+    set {_archivePosition = newValue}
+  }
+  /// Returns true if `archivePosition` has been explicitly set.
+  public var hasArchivePosition: Bool {self._archivePosition != nil}
+  /// Clears the value of `archivePosition`. Subsequent reads from it will return its default value.
+  public mutating func clearArchivePosition() {self._archivePosition = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _archivePosition: UInt32? = nil
 }
 
 public nonisolated struct HV1GetSessionResponse: Sendable {
@@ -731,6 +753,30 @@ public nonisolated struct HV1ProviderPreview: Sendable {
   public var baseURL: String = String()
 
   public var apiKey: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1TestModelRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var profileID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1TestModelResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var ok: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1527,6 +1573,15 @@ public nonisolated struct HV1WorkerNodeInfo: @unchecked Sendable {
   public var hasSandboxCapabilities: Bool {_storage._sandboxCapabilities != nil}
   /// Clears the value of `sandboxCapabilities`. Subsequent reads from it will return its default value.
   public mutating func clearSandboxCapabilities() {_uniqueStorage()._sandboxCapabilities = nil}
+
+  public var browserCapabilities: HV1BrowserCapabilities {
+    get {_storage._browserCapabilities ?? HV1BrowserCapabilities()}
+    set {_uniqueStorage()._browserCapabilities = newValue}
+  }
+  /// Returns true if `browserCapabilities` has been explicitly set.
+  public var hasBrowserCapabilities: Bool {_storage._browserCapabilities != nil}
+  /// Clears the value of `browserCapabilities`. Subsequent reads from it will return its default value.
+  public mutating func clearBrowserCapabilities() {_uniqueStorage()._browserCapabilities = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2630,7 +2685,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionDetail"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0\u{3}mcp_discovery\0\u{3}session_grants\0\u{3}sandbox_status\0\u{3}checkpoint_count\0\u{3}last_push_error\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0\u{3}mcp_discovery\0\u{3}session_grants\0\u{3}sandbox_status\0\u{3}checkpoint_count\0\u{3}last_push_error\0\u{1}archive\0\u{3}goal_reviews\0")
 
   fileprivate class _StorageClass {
     var _summary: HV1SessionSummary? = nil
@@ -2644,6 +2699,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
     var _sessionGrants: [HV1SessionGrant] = []
     var _sandboxStatus: HV1SandboxStatus? = nil
     var _checkpointCount: Int32 = 0
+    var _archive: [HV1ChatMessage] = []
+    var _goalReviews: [String] = []
     var _lastPushError: String = String()
 
       // This property is used as the initial default value for new instances of the type.
@@ -2666,6 +2723,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
       _sessionGrants = source._sessionGrants
       _sandboxStatus = source._sandboxStatus
       _checkpointCount = source._checkpointCount
+      _archive = source._archive
+      _goalReviews = source._goalReviews
       _lastPushError = source._lastPushError
     }
   }
@@ -2697,6 +2756,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
         case 10: try { try decoder.decodeSingularMessageField(value: &_storage._sandboxStatus) }()
         case 11: try { try decoder.decodeSingularInt32Field(value: &_storage._checkpointCount) }()
         case 12: try { try decoder.decodeSingularStringField(value: &_storage._lastPushError) }()
+        case 13: try { try decoder.decodeRepeatedMessageField(value: &_storage._archive) }()
+        case 14: try { try decoder.decodeRepeatedStringField(value: &_storage._goalReviews) }()
         default: break
         }
       }
@@ -2745,6 +2806,12 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
       if !_storage._lastPushError.isEmpty {
         try visitor.visitSingularStringField(value: _storage._lastPushError, fieldNumber: 12)
       }
+      if !_storage._archive.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._archive, fieldNumber: 13)
+      }
+      if !_storage._goalReviews.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._goalReviews, fieldNumber: 14)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2765,6 +2832,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
         if _storage._sessionGrants != rhs_storage._sessionGrants {return false}
         if _storage._sandboxStatus != rhs_storage._sandboxStatus {return false}
         if _storage._checkpointCount != rhs_storage._checkpointCount {return false}
+        if _storage._archive != rhs_storage._archive {return false}
+        if _storage._goalReviews != rhs_storage._goalReviews {return false}
         if _storage._lastPushError != rhs_storage._lastPushError {return false}
         return true
       }
@@ -2846,7 +2915,7 @@ nonisolated extension HV1CreateSessionResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1GetSessionRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetSessionRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}archive_position\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2855,20 +2924,29 @@ nonisolated extension HV1GetSessionRequest: SwiftProtobuf.Message, SwiftProtobuf
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self._archivePosition) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.sessionID.isEmpty {
       try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
     }
+    try { if let v = self._archivePosition {
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 2)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1GetSessionRequest, rhs: HV1GetSessionRequest) -> Bool {
     if lhs.sessionID != rhs.sessionID {return false}
+    if lhs._archivePosition != rhs._archivePosition {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3464,6 +3542,66 @@ nonisolated extension HV1ProviderPreview: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.kind != rhs.kind {return false}
     if lhs.baseURL != rhs.baseURL {return false}
     if lhs.apiKey != rhs.apiKey {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1TestModelRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TestModelRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}profile_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.profileID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.profileID.isEmpty {
+      try visitor.visitSingularStringField(value: self.profileID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1TestModelRequest, rhs: HV1TestModelRequest) -> Bool {
+    if lhs.profileID != rhs.profileID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1TestModelResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TestModelResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ok\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.ok) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.ok != false {
+      try visitor.visitSingularBoolField(value: self.ok, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1TestModelResponse, rhs: HV1TestModelResponse) -> Bool {
+    if lhs.ok != rhs.ok {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4916,7 +5054,7 @@ nonisolated extension HV1DeleteMcpServerResponse: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkerNodeInfo"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}hostname\0\u{1}os\0\u{1}arch\0\u{1}labels\0\u{3}max_concurrency\0\u{3}active_runs\0\u{3}cpu_percent\0\u{3}memory_bytes\0\u{3}last_heartbeat_unix_ms\0\u{1}online\0\u{3}connected_instance_id\0\u{1}version\0\u{3}update_status\0\u{3}build_commit\0\u{3}sandbox_capabilities\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}hostname\0\u{1}os\0\u{1}arch\0\u{1}labels\0\u{3}max_concurrency\0\u{3}active_runs\0\u{3}cpu_percent\0\u{3}memory_bytes\0\u{3}last_heartbeat_unix_ms\0\u{1}online\0\u{3}connected_instance_id\0\u{1}version\0\u{3}update_status\0\u{3}build_commit\0\u{3}sandbox_capabilities\0\u{3}browser_capabilities\0")
 
   fileprivate class _StorageClass {
     var _workerID: String = String()
@@ -4935,6 +5073,7 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
     var _updateStatus: HV1UpdateStatus? = nil
     var _buildCommit: String = String()
     var _sandboxCapabilities: HV1SandboxCapabilities? = nil
+    var _browserCapabilities: HV1BrowserCapabilities? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -4961,6 +5100,7 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
       _updateStatus = source._updateStatus
       _buildCommit = source._buildCommit
       _sandboxCapabilities = source._sandboxCapabilities
+      _browserCapabilities = source._browserCapabilities
     }
   }
 
@@ -4995,6 +5135,7 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
         case 14: try { try decoder.decodeSingularMessageField(value: &_storage._updateStatus) }()
         case 15: try { try decoder.decodeSingularStringField(value: &_storage._buildCommit) }()
         case 16: try { try decoder.decodeSingularMessageField(value: &_storage._sandboxCapabilities) }()
+        case 17: try { try decoder.decodeSingularMessageField(value: &_storage._browserCapabilities) }()
         default: break
         }
       }
@@ -5055,6 +5196,9 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
       try { if let v = _storage._sandboxCapabilities {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
       } }()
+      try { if let v = _storage._browserCapabilities {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 17)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -5080,6 +5224,7 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
         if _storage._updateStatus != rhs_storage._updateStatus {return false}
         if _storage._buildCommit != rhs_storage._buildCommit {return false}
         if _storage._sandboxCapabilities != rhs_storage._sandboxCapabilities {return false}
+        if _storage._browserCapabilities != rhs_storage._browserCapabilities {return false}
         return true
       }
       if !storagesAreEqual {return false}

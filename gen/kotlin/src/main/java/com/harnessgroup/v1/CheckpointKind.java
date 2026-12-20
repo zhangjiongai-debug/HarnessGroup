@@ -115,7 +115,7 @@ public enum CheckpointKind
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(9);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(10);
   }
 
   private static final CheckpointKind[] VALUES = values();

@@ -490,6 +490,117 @@ pub mod execution_service_client {
                 .insert(GrpcMethod::new("harness.v1.ExecutionService", "RunGitAction"));
             self.inner.unary(req, path, codec).await
         }
+        ///
+        pub async fn subscribe_browser(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SubscribeBrowserRequest>,
+        ) -> std::result::Result<
+            tonic::Response<tonic::codec::Streaming<super::BrowserStreamEvent>>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/SubscribeBrowser",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.ExecutionService", "SubscribeBrowser"),
+                );
+            self.inner.server_streaming(req, path, codec).await
+        }
+        ///
+        pub async fn set_browser_controller(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SetBrowserControllerRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SetBrowserControllerResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/SetBrowserController",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.ExecutionService",
+                        "SetBrowserController",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
+        pub async fn send_browser_input(
+            &mut self,
+            request: impl tonic::IntoRequest<super::SendBrowserInputRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SendBrowserInputResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/SendBrowserInput",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.ExecutionService", "SendBrowserInput"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
+        pub async fn get_browser_state(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetBrowserStateRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetBrowserStateResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/GetBrowserState",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.ExecutionService", "GetBrowserState"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -626,6 +737,44 @@ pub mod execution_service_server {
             request: tonic::Request<super::RunGitActionRequest>,
         ) -> std::result::Result<
             tonic::Response<super::RunGitActionResponse>,
+            tonic::Status,
+        >;
+        /// Server streaming response type for the SubscribeBrowser method.
+        type SubscribeBrowserStream: tonic::codegen::tokio_stream::Stream<
+                Item = std::result::Result<super::BrowserStreamEvent, tonic::Status>,
+            >
+            + std::marker::Send
+            + 'static;
+        ///
+        async fn subscribe_browser(
+            &self,
+            request: tonic::Request<super::SubscribeBrowserRequest>,
+        ) -> std::result::Result<
+            tonic::Response<Self::SubscribeBrowserStream>,
+            tonic::Status,
+        >;
+        ///
+        async fn set_browser_controller(
+            &self,
+            request: tonic::Request<super::SetBrowserControllerRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SetBrowserControllerResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn send_browser_input(
+            &self,
+            request: tonic::Request<super::SendBrowserInputRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::SendBrowserInputResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn get_browser_state(
+            &self,
+            request: tonic::Request<super::GetBrowserStateRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GetBrowserStateResponse>,
             tonic::Status,
         >;
     }
@@ -1413,6 +1562,195 @@ pub mod execution_service_server {
                     };
                     Box::pin(fut)
                 }
+                "/harness.v1.ExecutionService/SubscribeBrowser" => {
+                    #[allow(non_camel_case_types)]
+                    struct SubscribeBrowserSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::ServerStreamingService<
+                        super::SubscribeBrowserRequest,
+                    > for SubscribeBrowserSvc<T> {
+                        type Response = super::BrowserStreamEvent;
+                        type ResponseStream = T::SubscribeBrowserStream;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::ResponseStream>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::SubscribeBrowserRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::subscribe_browser(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SubscribeBrowserSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.server_streaming(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ExecutionService/SetBrowserController" => {
+                    #[allow(non_camel_case_types)]
+                    struct SetBrowserControllerSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::UnaryService<super::SetBrowserControllerRequest>
+                    for SetBrowserControllerSvc<T> {
+                        type Response = super::SetBrowserControllerResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::SetBrowserControllerRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::set_browser_controller(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SetBrowserControllerSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ExecutionService/SendBrowserInput" => {
+                    #[allow(non_camel_case_types)]
+                    struct SendBrowserInputSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::UnaryService<super::SendBrowserInputRequest>
+                    for SendBrowserInputSvc<T> {
+                        type Response = super::SendBrowserInputResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::SendBrowserInputRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::send_browser_input(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = SendBrowserInputSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ExecutionService/GetBrowserState" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetBrowserStateSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::UnaryService<super::GetBrowserStateRequest>
+                    for GetBrowserStateSvc<T> {
+                        type Response = super::GetBrowserStateResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetBrowserStateRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::get_browser_state(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetBrowserStateSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
                 _ => {
                     Box::pin(async move {
                         let mut response = http::Response::new(
@@ -1810,6 +2148,30 @@ pub mod catalog_service_client {
                 .insert(
                     GrpcMethod::new("harness.v1.CatalogService", "ListModelProfiles"),
                 );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn test_model(
+            &mut self,
+            request: impl tonic::IntoRequest<super::TestModelRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TestModelResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/TestModel",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(GrpcMethod::new("harness.v1.CatalogService", "TestModel"));
             self.inner.unary(req, path, codec).await
         }
         pub async fn list_provider_models(
@@ -2410,6 +2772,13 @@ pub mod catalog_service_server {
             request: tonic::Request<super::ListModelProfilesRequest>,
         ) -> std::result::Result<
             tonic::Response<super::ListModelProfilesResponse>,
+            tonic::Status,
+        >;
+        async fn test_model(
+            &self,
+            request: tonic::Request<super::TestModelRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::TestModelResponse>,
             tonic::Status,
         >;
         async fn list_provider_models(
@@ -3112,6 +3481,51 @@ pub mod catalog_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = ListModelProfilesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/TestModel" => {
+                    #[allow(non_camel_case_types)]
+                    struct TestModelSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::TestModelRequest>
+                    for TestModelSvc<T> {
+                        type Response = super::TestModelResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::TestModelRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::test_model(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = TestModelSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

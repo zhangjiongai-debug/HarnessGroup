@@ -286,6 +286,33 @@ public object WorkerHelloKt {
 
     public val WorkerHelloKt.Dsl.sandboxCapabilitiesOrNull: com.harnessgroup.v1.SandboxCapabilities?
       get() = _builder.sandboxCapabilitiesOrNull
+
+    /**
+     * `.harness.v1.BrowserCapabilities browser_capabilities = 13 [json_name = "browserCapabilities"];`
+     */
+    public var browserCapabilities: com.harnessgroup.v1.BrowserCapabilities
+      @kotlin.jvm.JvmName("getBrowserCapabilities")
+        get() = _builder.browserCapabilities
+      @kotlin.jvm.JvmName("setBrowserCapabilities")
+        set(value) {
+        _builder.browserCapabilities = value
+      }
+    /**
+     * `.harness.v1.BrowserCapabilities browser_capabilities = 13 [json_name = "browserCapabilities"];`
+     */
+    public fun clearBrowserCapabilities() {
+      _builder.clearBrowserCapabilities()
+    }
+    /**
+     * `.harness.v1.BrowserCapabilities browser_capabilities = 13 [json_name = "browserCapabilities"];`
+     * @return Whether the browserCapabilities field is set.
+     */
+    public fun hasBrowserCapabilities(): kotlin.Boolean {
+      return _builder.hasBrowserCapabilities()
+    }
+
+    public val WorkerHelloKt.Dsl.browserCapabilitiesOrNull: com.harnessgroup.v1.BrowserCapabilities?
+      get() = _builder.browserCapabilitiesOrNull
   }
 }
 @kotlin.jvm.JvmSynthetic
@@ -294,4 +321,7 @@ public inline fun com.harnessgroup.v1.WorkerHello.copy(block: `com.harnessgroup.
 
 public val com.harnessgroup.v1.WorkerHelloOrBuilder.sandboxCapabilitiesOrNull: com.harnessgroup.v1.SandboxCapabilities?
   get() = if (hasSandboxCapabilities()) getSandboxCapabilities() else null
+
+public val com.harnessgroup.v1.WorkerHelloOrBuilder.browserCapabilitiesOrNull: com.harnessgroup.v1.BrowserCapabilities?
+  get() = if (hasBrowserCapabilities()) getBrowserCapabilities() else null
 

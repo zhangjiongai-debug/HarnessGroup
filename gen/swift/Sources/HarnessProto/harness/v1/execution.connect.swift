@@ -56,6 +56,18 @@ public protocol HV1ExecutionServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `runGitAction`(request: HV1RunGitActionRequest, headers: Connect.Headers) async -> ResponseMessage<HV1RunGitActionResponse>
+
+    @available(iOS 13, *)
+    func `subscribeBrowser`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<HV1SubscribeBrowserRequest, HV1BrowserStreamEvent>
+
+    @available(iOS 13, *)
+    func `setBrowserController`(request: HV1SetBrowserControllerRequest, headers: Connect.Headers) async -> ResponseMessage<HV1SetBrowserControllerResponse>
+
+    @available(iOS 13, *)
+    func `sendBrowserInput`(request: HV1SendBrowserInputRequest, headers: Connect.Headers) async -> ResponseMessage<HV1SendBrowserInputResponse>
+
+    @available(iOS 13, *)
+    func `getBrowserState`(request: HV1GetBrowserStateRequest, headers: Connect.Headers) async -> ResponseMessage<HV1GetBrowserStateResponse>
 }
 
 /// Concrete implementation of `HV1ExecutionServiceClientInterface`.
@@ -141,6 +153,26 @@ public final class HV1ExecutionServiceClient: HV1ExecutionServiceClientInterface
         return await self.client.unary(path: "/harness.v1.ExecutionService/RunGitAction", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `subscribeBrowser`(headers: Connect.Headers = [:]) -> any Connect.ServerOnlyAsyncStreamInterface<HV1SubscribeBrowserRequest, HV1BrowserStreamEvent> {
+        return self.client.serverOnlyStream(path: "/harness.v1.ExecutionService/SubscribeBrowser", headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `setBrowserController`(request: HV1SetBrowserControllerRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1SetBrowserControllerResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/SetBrowserController", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `sendBrowserInput`(request: HV1SendBrowserInputRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1SendBrowserInputResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/SendBrowserInput", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getBrowserState`(request: HV1GetBrowserStateRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1GetBrowserStateResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/GetBrowserState", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let submitTurn = Connect.MethodSpec(name: "SubmitTurn", service: "harness.v1.ExecutionService", type: .unary)
@@ -158,6 +190,10 @@ public final class HV1ExecutionServiceClient: HV1ExecutionServiceClientInterface
             public static let restoreCheckpoint = Connect.MethodSpec(name: "RestoreCheckpoint", service: "harness.v1.ExecutionService", type: .unary)
             public static let revertSessionFiles = Connect.MethodSpec(name: "RevertSessionFiles", service: "harness.v1.ExecutionService", type: .unary)
             public static let runGitAction = Connect.MethodSpec(name: "RunGitAction", service: "harness.v1.ExecutionService", type: .unary)
+            public static let subscribeBrowser = Connect.MethodSpec(name: "SubscribeBrowser", service: "harness.v1.ExecutionService", type: .serverStream)
+            public static let setBrowserController = Connect.MethodSpec(name: "SetBrowserController", service: "harness.v1.ExecutionService", type: .unary)
+            public static let sendBrowserInput = Connect.MethodSpec(name: "SendBrowserInput", service: "harness.v1.ExecutionService", type: .unary)
+            public static let getBrowserState = Connect.MethodSpec(name: "GetBrowserState", service: "harness.v1.ExecutionService", type: .unary)
         }
     }
 }

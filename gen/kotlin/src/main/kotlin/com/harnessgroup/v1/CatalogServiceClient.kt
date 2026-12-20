@@ -148,6 +148,18 @@ public class CatalogServiceClient(
   )
 
 
+  override suspend fun testModel(request: TestModelRequest, headers: Headers): ResponseMessage<TestModelResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/TestModel",
+      com.harnessgroup.v1.TestModelRequest::class,
+      com.harnessgroup.v1.TestModelResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun listProviderModels(request: ListProviderModelsRequest, headers: Headers): ResponseMessage<ListProviderModelsResponse> = client.unary(
     request,
     headers,

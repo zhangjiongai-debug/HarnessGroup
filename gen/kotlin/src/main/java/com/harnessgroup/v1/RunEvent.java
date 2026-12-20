@@ -73,6 +73,7 @@ private static final long serialVersionUID = 0L;
     MCP_DISCOVERY(18),
     SANDBOX_STATUS(19),
     CHECKPOINT_CREATED(20),
+    BROWSER_STATE(21),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -106,6 +107,7 @@ private static final long serialVersionUID = 0L;
         case 18: return MCP_DISCOVERY;
         case 19: return SANDBOX_STATUS;
         case 20: return CHECKPOINT_CREATED;
+        case 21: return BROWSER_STATE;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -854,6 +856,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int BROWSER_STATE_FIELD_NUMBER = 21;
+  /**
+   * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+   * @return Whether the browserState field is set.
+   */
+  @java.lang.Override
+  public boolean hasBrowserState() {
+    return payloadCase_ == 21;
+  }
+  /**
+   * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+   * @return The browserState.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.BrowserPageState getBrowserState() {
+    if (payloadCase_ == 21) {
+       return (com.harnessgroup.v1.BrowserPageState) payload_;
+    }
+    return com.harnessgroup.v1.BrowserPageState.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.BrowserPageStateOrBuilder getBrowserStateOrBuilder() {
+    if (payloadCase_ == 21) {
+       return (com.harnessgroup.v1.BrowserPageState) payload_;
+    }
+    return com.harnessgroup.v1.BrowserPageState.getDefaultInstance();
+  }
+  private void writeBrowserStateField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.BrowserPageState tmp = (com.harnessgroup.v1.BrowserPageState) payload_;
+    output.writeUInt32NoTag(170);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -927,6 +968,9 @@ private static final long serialVersionUID = 0L;
     }
     if (payloadCase_ == 20) {
       writeCheckpointCreatedField(output);
+    }
+    if (payloadCase_ == 21) {
+      writeBrowserStateField(output);
     }
     getUnknownFields().writeTo(output);
   }
@@ -1008,6 +1052,10 @@ private static final long serialVersionUID = 0L;
     if (payloadCase_ == 20) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(20, (com.harnessgroup.v1.CheckpointRecord) payload_);
+    }
+    if (payloadCase_ == 21) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(21, (com.harnessgroup.v1.BrowserPageState) payload_);
     }
     return size;
   }
@@ -1107,6 +1155,10 @@ private static final long serialVersionUID = 0L;
         if (!getCheckpointCreated()
             .equals(other.getCheckpointCreated())) return false;
         break;
+      case 21:
+        if (!getBrowserState()
+            .equals(other.getBrowserState())) return false;
+        break;
       case 0:
       default:
     }
@@ -1195,6 +1247,10 @@ private static final long serialVersionUID = 0L;
       case 20:
         hash = (37 * hash) + CHECKPOINT_CREATED_FIELD_NUMBER;
         hash = (53 * hash) + getCheckpointCreated().hashCode();
+        break;
+      case 21:
+        hash = (37 * hash) + BROWSER_STATE_FIELD_NUMBER;
+        hash = (53 * hash) + getBrowserState().hashCode();
         break;
       case 0:
       default:
@@ -1379,9 +1435,12 @@ private static final long serialVersionUID = 0L;
       if (checkpointCreatedBuilder_ != null) {
         checkpointCreatedBuilder_.clear();
       }
+      if (browserStateBuilder_ != null) {
+        browserStateBuilder_.clear();
+      }
       payloadCase_ = 0;
       payload_ = null;
-      bitField0_ = (bitField0_ & ~0x000ffff0);
+      bitField0_ = (bitField0_ & ~0x001ffff0);
       return this;
     }
 
@@ -1537,6 +1596,13 @@ private static final long serialVersionUID = 0L;
         result.payloadCase_ = 20;
         ;
       }
+      if (((from_bitField0_ & 0x00100000) != 0)) {
+        result.payload_ = browserStateBuilder_ == null
+            ? payload_
+            : browserStateBuilder_.build();
+        result.payloadCase_ = 21;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00002000);
       if ((from_bitField0_ & 0x00002000) != 0) {
         result.payloadCase_ = payloadCase_;
@@ -1646,6 +1712,10 @@ private static final long serialVersionUID = 0L;
         }
         case CHECKPOINT_CREATED: {
           mergeCheckpointCreated(other.getCheckpointCreated());
+          break;
+        }
+        case BROWSER_STATE: {
+          mergeBrowserState(other.getBrowserState());
           break;
         }
         case PAYLOAD_NOT_SET: {
@@ -1760,6 +1830,10 @@ private static final long serialVersionUID = 0L;
               parseCheckpointCreated(input, extensionRegistry);
               break;
             } // case 162
+            case 170: {
+              parseBrowserState(input, extensionRegistry);
+              break;
+            } // case 170
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1784,7 +1858,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearPayload() {
-      bitField0_ = (bitField0_ & ~0x000ffff0);
+      bitField0_ = (bitField0_ & ~0x001ffff0);
       payloadCase_ = 0;
       payload_ = null;
       onChanged();
@@ -1793,7 +1867,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearPayloadHasBits() {
-      bitField0_ = (bitField0_ & ~0x000ffff0);
+      bitField0_ = (bitField0_ & ~0x001ffff0);
     }
 
     private int bitField0_;
@@ -4777,6 +4851,183 @@ private static final long serialVersionUID = 0L;
         payloadCase_ = 20;
         bitField0_ |= 0x00080000; // fallthrough
       case 20:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.BrowserPageState, com.harnessgroup.v1.BrowserPageState.Builder, com.harnessgroup.v1.BrowserPageStateOrBuilder> browserStateBuilder_;
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     * @return Whether the browserState field is set.
+     */
+    @java.lang.Override
+    public boolean hasBrowserState() {
+      return payloadCase_ == 21;
+    }
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     * @return The browserState.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.BrowserPageState getBrowserState() {
+      if (browserStateBuilder_ == null) {
+        if (payloadCase_ == 21) {
+          return (com.harnessgroup.v1.BrowserPageState) payload_;
+        }
+        return com.harnessgroup.v1.BrowserPageState.getDefaultInstance();
+      } else {
+        if (payloadCase_ == 21) {
+          return browserStateBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.BrowserPageState.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     */
+    public Builder setBrowserState(com.harnessgroup.v1.BrowserPageState value) {
+      if (browserStateBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        payload_ = value;
+        onChanged();
+      } else {
+        browserStateBuilder_.setMessage(value);
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 21;
+        bitField0_ |= 0x00100000; // fallthrough
+      case 21:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     */
+    public Builder setBrowserState(
+        com.harnessgroup.v1.BrowserPageState.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setBrowserState(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     */
+    public Builder mergeBrowserState(com.harnessgroup.v1.BrowserPageState value) {
+      if (browserStateBuilder_ == null) {
+        if (payloadCase_ == 21 &&
+            payload_ != com.harnessgroup.v1.BrowserPageState.getDefaultInstance()) {
+          payload_ = com.harnessgroup.v1.BrowserPageState.newBuilder((com.harnessgroup.v1.BrowserPageState) payload_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          payload_ = value;
+        }
+        onChanged();
+      } else {
+        if (payloadCase_ == 21) {
+          browserStateBuilder_.mergeFrom(value);
+        } else {
+          browserStateBuilder_.setMessage(value);
+        }
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 21;
+        bitField0_ |= 0x00100000; // fallthrough
+      case 21:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     */
+    public Builder clearBrowserState() {
+      if (browserStateBuilder_ == null) {
+        if (payloadCase_ == 21) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00100000);
+          payload_ = null;
+          onChanged();
+        }
+      } else {
+        if (payloadCase_ == 21) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00100000);
+          payload_ = null;
+        }
+        browserStateBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     */
+    public com.harnessgroup.v1.BrowserPageState.Builder getBrowserStateBuilder() {
+      return internalGetBrowserStateFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.BrowserPageStateOrBuilder getBrowserStateOrBuilder() {
+      if ((payloadCase_ == 21) && (browserStateBuilder_ != null)) {
+        return browserStateBuilder_.getMessageOrBuilder();
+      } else {
+        if (payloadCase_ == 21) {
+          return (com.harnessgroup.v1.BrowserPageState) payload_;
+        }
+        return com.harnessgroup.v1.BrowserPageState.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.BrowserPageState, com.harnessgroup.v1.BrowserPageState.Builder, com.harnessgroup.v1.BrowserPageStateOrBuilder> 
+        internalGetBrowserStateFieldBuilder() {
+      if (browserStateBuilder_ == null) {
+        if (!(payloadCase_ == 21)) {
+          payload_ = com.harnessgroup.v1.BrowserPageState.getDefaultInstance();
+        }
+        browserStateBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.BrowserPageState, com.harnessgroup.v1.BrowserPageState.Builder, com.harnessgroup.v1.BrowserPageStateOrBuilder>(
+                (com.harnessgroup.v1.BrowserPageState) payload_,
+                getParentForChildren(),
+                isClean());
+        payload_ = null;
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 21;
+        bitField0_ |= 0x00100000; // fallthrough
+      case 21:
+        break;
+      }
+      onChanged();
+      return browserStateBuilder_;
+    }
+    private void parseBrowserState(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetBrowserStateFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 21;
+        bitField0_ |= 0x00100000; // fallthrough
+      case 21:
         break;
       }
     }

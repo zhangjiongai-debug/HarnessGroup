@@ -4,7 +4,6 @@ import SwiftUI
 struct MainWorkbenchView: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var updater: AppUpdater
-    @State private var tab: InspectorTab = .overview
     @State private var showModelPicker = false
     @State private var showComposerMenu = false
     @State private var showGoalEditor = false
@@ -37,7 +36,7 @@ struct MainWorkbenchView: View {
                                             .onEnded { width = min(max(current - $0.translation.width, 274), maxWidth) })
                             }
                             .zIndex(1)
-                        InspectorColumnView(tab: $tab)
+                        InspectorColumnView(tab: $store.selectedInspectorTab)
                             .id([store.selectedEndpointID, store.selectedProjectID])
                             .frame(width: min(max(current - drag, 274), maxWidth))
                             .transition(.move(edge: .trailing).combined(with: .opacity))

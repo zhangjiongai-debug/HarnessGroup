@@ -12,8 +12,9 @@ type StoredProject struct {
 }
 
 type StoredModelProfile struct {
-	Profile         *v1.ModelProfile
-	EncryptedApiKey string
+	Profile          *v1.ModelProfile
+	EncryptedApiKey  string
+	EncryptedBilling string
 }
 
 type StoredChatGPTOAuth struct {
@@ -83,6 +84,7 @@ type Store interface {
 	GetModelProfile(ctx context.Context, profileID string) (*StoredModelProfile, error)
 	GetDefaultModelProfile(ctx context.Context) (*StoredModelProfile, error)
 	ListModelProfiles(ctx context.Context) ([]*v1.ModelProfile, error)
+	SetProfileBilling(ctx context.Context, profileID, baseURL, encrypted string) error
 	DeleteModelProfile(ctx context.Context, profileID string) error
 
 	// App metadata & ChatGPT OAuth (encrypted secrets stored ONLY on Control Plane)

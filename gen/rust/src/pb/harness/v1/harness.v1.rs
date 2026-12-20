@@ -279,6 +279,8 @@ pub struct ModelRouting {
     pub evaluator: ::core::option::Option<ModelEndpoint>,
     #[prost(message, optional, tag="3")]
     pub lightweight: ::core::option::Option<ModelEndpoint>,
+    #[prost(message, optional, tag="4")]
+    pub auxiliary: ::core::option::Option<ModelEndpoint>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SandboxPolicy {
@@ -290,6 +292,68 @@ pub struct SandboxPolicy {
     pub extra_writable_paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, repeated, tag="4")]
     pub protected_write_paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// Probed browser availability reported by a worker node (X03).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct BrowserCapabilities {
+    #[prost(bool, tag="1")]
+    pub available: bool,
+    #[prost(string, tag="2")]
+    pub executable_name: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub detail: ::prost::alloc::string::String,
+}
+/// Advanced optional tool groups (M07 forward-compatible interface).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ToolFeaturePolicy {
+    #[prost(bool, tag="1")]
+    pub browser_enabled: bool,
+    #[prost(bool, tag="2")]
+    pub team_tools_enabled: bool,
+    #[prost(bool, tag="3")]
+    pub task_graph_tools_enabled: bool,
+    #[prost(bool, tag="4")]
+    pub schedule_tools_enabled: bool,
+    #[prost(bool, tag="5")]
+    pub workflow_tools_enabled: bool,
+    #[prost(bool, optional, tag="6")]
+    pub mcp_enabled: ::core::option::Option<bool>,
+    #[prost(bool, optional, tag="7")]
+    pub subagent_enabled: ::core::option::Option<bool>,
+}
+/// Live state of a session's remote headless Chromium page (X03/X04).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BrowserPageState {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub worker_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub active: bool,
+    #[prost(string, tag="4")]
+    pub url: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(enumeration="BrowserController", tag="6")]
+    pub controller: i32,
+    #[prost(string, tag="7")]
+    pub handoff_reason: ::prost::alloc::string::String,
+    #[prost(bool, tag="8")]
+    pub login_page: bool,
+    #[prost(bool, tag="9")]
+    pub payment_prompt_pending: bool,
+    #[prost(bool, tag="10")]
+    pub can_go_back: bool,
+    #[prost(bool, tag="11")]
+    pub can_go_forward: bool,
+    #[prost(double, tag="12")]
+    pub viewport_width: f64,
+    #[prost(double, tag="13")]
+    pub viewport_height: f64,
+    #[prost(int64, tag="14")]
+    pub updated_at_unix_ms: i64,
+    #[prost(string, tag="15")]
+    pub error_message: ::prost::alloc::string::String,
 }
 /// Probed terminal sandbox capabilities reported by a worker node.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -411,6 +475,13 @@ pub struct ExecutionPolicy {
     /// Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
     #[prost(bool, tag="22")]
     pub headless_background: bool,
+    /// Advanced optional tool group switches (M07). Default all false.
+    #[prost(message, optional, tag="23")]
+    pub tool_features: ::core::option::Option<ToolFeaturePolicy>,
+    #[prost(int32, tag="24")]
+    pub goal_block_limit: i32,
+    #[prost(bool, tag="25")]
+    pub goal_paused: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ArtifactMeta {
@@ -877,6 +948,35 @@ impl PermissionMode {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
+pub enum BrowserController {
+    Unspecified = 0,
+    Ai = 1,
+    User = 2,
+}
+impl BrowserController {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "BROWSER_CONTROLLER_UNSPECIFIED",
+            Self::Ai => "BROWSER_CONTROLLER_AI",
+            Self::User => "BROWSER_CONTROLLER_USER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "BROWSER_CONTROLLER_UNSPECIFIED" => Some(Self::Unspecified),
+            "BROWSER_CONTROLLER_AI" => Some(Self::Ai),
+            "BROWSER_CONTROLLER_USER" => Some(Self::User),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
 pub enum GrantKind {
     Unspecified = 0,
     Tool = 1,
@@ -1193,6 +1293,9 @@ pub struct TaskDispatchBundle {
     /// Active session-scoped grants persisted by the Control Plane.
     #[prost(message, repeated, tag="24")]
     pub session_grants: ::prost::alloc::vec::Vec<SessionGrant>,
+    /// Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+    #[prost(message, repeated, tag="25")]
+    pub archive: ::prost::alloc::vec::Vec<ChatMessage>,
 }
 /// Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1236,6 +1339,10 @@ pub struct TaskCommitBundle {
     pub checkpoints: ::prost::alloc::vec::Vec<CheckpointRecord>,
     #[prost(message, repeated, tag="18")]
     pub checkpoint_blobs: ::prost::alloc::vec::Vec<CheckpointBlob>,
+    #[prost(message, repeated, tag="19")]
+    pub archive_delta: ::prost::alloc::vec::Vec<ChatMessage>,
+    #[prost(string, repeated, tag="20")]
+    pub goal_reviews: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ToolStartDelta {
@@ -1389,7 +1496,7 @@ pub struct RunEvent {
     pub seq: u64,
     #[prost(int64, tag="4")]
     pub timestamp_unix_ms: i64,
-    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20")]
+    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21")]
     pub payload: ::core::option::Option<run_event::Payload>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -1428,6 +1535,8 @@ pub mod run_event {
         SandboxStatus(super::SandboxStatus),
         #[prost(message, tag="20")]
         CheckpointCreated(super::CheckpointRecord),
+        #[prost(message, tag="21")]
+        BrowserState(super::BrowserPageState),
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1498,6 +1607,8 @@ pub struct SubmitTurnRequest {
     /// When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
     #[prost(enumeration="ReasoningEffort", optional, tag="17")]
     pub lightweight_reasoning_effort: ::core::option::Option<i32>,
+    #[prost(string, tag="40")]
+    pub auxiliary_model_profile_id: ::prost::alloc::string::String,
     /// Resume a paused or interrupted session without appending a new user message.
     #[prost(bool, tag="18")]
     pub continue_run: bool,
@@ -1733,6 +1844,87 @@ pub struct RunGitActionResponse {
     #[prost(string, tag="5")]
     pub commit_hash: ::prost::alloc::string::String,
 }
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BrowserInputEvent {
+    #[prost(enumeration="BrowserInputKind", tag="1")]
+    pub kind: i32,
+    #[prost(double, tag="2")]
+    pub x: f64,
+    #[prost(double, tag="3")]
+    pub y: f64,
+    #[prost(string, tag="4")]
+    pub button: ::prost::alloc::string::String,
+    #[prost(int32, tag="5")]
+    pub click_count: i32,
+    #[prost(int32, tag="6")]
+    pub modifiers: i32,
+    #[prost(double, tag="7")]
+    pub delta_x: f64,
+    #[prost(double, tag="8")]
+    pub delta_y: f64,
+    #[prost(string, tag="9")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(string, tag="10")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(string, tag="11")]
+    pub command: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SubscribeBrowserRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BrowserStreamEvent {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub state: ::core::option::Option<BrowserPageState>,
+    #[prost(bytes="vec", tag="3")]
+    pub jpeg_frame: ::prost::alloc::vec::Vec<u8>,
+    #[prost(double, tag="4")]
+    pub frame_width: f64,
+    #[prost(double, tag="5")]
+    pub frame_height: f64,
+    #[prost(uint64, tag="6")]
+    pub frame_seq: u64,
+    #[prost(int64, tag="7")]
+    pub timestamp_unix_ms: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetBrowserControllerRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(enumeration="BrowserController", tag="2")]
+    pub controller: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SetBrowserControllerResponse {
+    #[prost(message, optional, tag="1")]
+    pub state: ::core::option::Option<BrowserPageState>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SendBrowserInputRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub input: ::core::option::Option<BrowserInputEvent>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SendBrowserInputResponse {
+    #[prost(bool, tag="1")]
+    pub ok: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetBrowserStateRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetBrowserStateResponse {
+    #[prost(message, optional, tag="1")]
+    pub state: ::core::option::Option<BrowserPageState>,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum RunStatus {
@@ -1960,6 +2152,65 @@ impl GitActionKind {
         }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum BrowserInputKind {
+    Unspecified = 0,
+    MousePressed = 1,
+    MouseReleased = 2,
+    MouseMoved = 3,
+    MouseWheel = 4,
+    Key = 5,
+    InsertText = 6,
+    EditCommand = 7,
+    Navigate = 8,
+    Back = 9,
+    Forward = 10,
+    Reload = 11,
+    Close = 12,
+}
+impl BrowserInputKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "BROWSER_INPUT_KIND_UNSPECIFIED",
+            Self::MousePressed => "BROWSER_INPUT_KIND_MOUSE_PRESSED",
+            Self::MouseReleased => "BROWSER_INPUT_KIND_MOUSE_RELEASED",
+            Self::MouseMoved => "BROWSER_INPUT_KIND_MOUSE_MOVED",
+            Self::MouseWheel => "BROWSER_INPUT_KIND_MOUSE_WHEEL",
+            Self::Key => "BROWSER_INPUT_KIND_KEY",
+            Self::InsertText => "BROWSER_INPUT_KIND_INSERT_TEXT",
+            Self::EditCommand => "BROWSER_INPUT_KIND_EDIT_COMMAND",
+            Self::Navigate => "BROWSER_INPUT_KIND_NAVIGATE",
+            Self::Back => "BROWSER_INPUT_KIND_BACK",
+            Self::Forward => "BROWSER_INPUT_KIND_FORWARD",
+            Self::Reload => "BROWSER_INPUT_KIND_RELOAD",
+            Self::Close => "BROWSER_INPUT_KIND_CLOSE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "BROWSER_INPUT_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "BROWSER_INPUT_KIND_MOUSE_PRESSED" => Some(Self::MousePressed),
+            "BROWSER_INPUT_KIND_MOUSE_RELEASED" => Some(Self::MouseReleased),
+            "BROWSER_INPUT_KIND_MOUSE_MOVED" => Some(Self::MouseMoved),
+            "BROWSER_INPUT_KIND_MOUSE_WHEEL" => Some(Self::MouseWheel),
+            "BROWSER_INPUT_KIND_KEY" => Some(Self::Key),
+            "BROWSER_INPUT_KIND_INSERT_TEXT" => Some(Self::InsertText),
+            "BROWSER_INPUT_KIND_EDIT_COMMAND" => Some(Self::EditCommand),
+            "BROWSER_INPUT_KIND_NAVIGATE" => Some(Self::Navigate),
+            "BROWSER_INPUT_KIND_BACK" => Some(Self::Back),
+            "BROWSER_INPUT_KIND_FORWARD" => Some(Self::Forward),
+            "BROWSER_INPUT_KIND_RELOAD" => Some(Self::Reload),
+            "BROWSER_INPUT_KIND_CLOSE" => Some(Self::Close),
+            _ => None,
+        }
+    }
+}
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetSystemInfoRequest {
 }
@@ -2104,6 +2355,10 @@ pub struct SessionDetail {
     pub sandbox_status: ::core::option::Option<SandboxStatus>,
     #[prost(int32, tag="11")]
     pub checkpoint_count: i32,
+    #[prost(message, repeated, tag="13")]
+    pub archive: ::prost::alloc::vec::Vec<ChatMessage>,
+    #[prost(string, repeated, tag="14")]
+    pub goal_reviews: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, tag="12")]
     pub last_push_error: ::prost::alloc::string::String,
 }
@@ -2123,6 +2378,9 @@ pub struct CreateSessionResponse {
 pub struct GetSessionRequest {
     #[prost(string, tag="1")]
     pub session_id: ::prost::alloc::string::String,
+    /// When set, return only this one-based archived message.
+    #[prost(uint32, optional, tag="2")]
+    pub archive_position: ::core::option::Option<u32>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetSessionResponse {
@@ -2242,6 +2500,16 @@ pub struct ProviderPreview {
     pub base_url: ::prost::alloc::string::String,
     #[prost(string, tag="3")]
     pub api_key: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TestModelRequest {
+    #[prost(string, tag="1")]
+    pub profile_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TestModelResponse {
+    #[prost(bool, tag="1")]
+    pub ok: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListProviderModelsRequest {
@@ -2551,6 +2819,8 @@ pub struct WorkerNodeInfo {
     pub build_commit: ::prost::alloc::string::String,
     #[prost(message, optional, tag="16")]
     pub sandbox_capabilities: ::core::option::Option<SandboxCapabilities>,
+    #[prost(message, optional, tag="17")]
+    pub browser_capabilities: ::core::option::Option<BrowserCapabilities>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListWorkersRequest {
@@ -2846,6 +3116,8 @@ pub struct WorkerHello {
     pub build_commit: ::prost::alloc::string::String,
     #[prost(message, optional, tag="12")]
     pub sandbox_capabilities: ::core::option::Option<SandboxCapabilities>,
+    #[prost(message, optional, tag="13")]
+    pub browser_capabilities: ::core::option::Option<BrowserCapabilities>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct WorkerHeartbeat {
@@ -2981,8 +3253,21 @@ pub struct WorkspaceActionResponse {
     pub commit_hash: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BrowserCommand {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(enumeration="BrowserCommandKind", tag="2")]
+    pub kind: i32,
+    #[prost(bool, tag="3")]
+    pub streaming: bool,
+    #[prost(enumeration="BrowserController", tag="4")]
+    pub controller: i32,
+    #[prost(message, optional, tag="5")]
+    pub input: ::core::option::Option<BrowserInputEvent>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct WorkerToControlFrame {
-    #[prost(oneof="worker_to_control_frame::Frame", tags="1, 2, 3, 4, 5, 6, 7")]
+    #[prost(oneof="worker_to_control_frame::Frame", tags="1, 2, 3, 4, 5, 6, 7, 8, 9")]
     pub frame: ::core::option::Option<worker_to_control_frame::Frame>,
 }
 /// Nested message and enum types in `WorkerToControlFrame`.
@@ -3003,13 +3288,17 @@ pub mod worker_to_control_frame {
         UpdateReport(super::WorkerUpdateReport),
         #[prost(message, tag="7")]
         WorkspaceActionResult(super::WorkspaceActionResponse),
+        #[prost(message, tag="8")]
+        BrowserStream(super::BrowserStreamEvent),
+        #[prost(message, tag="9")]
+        Refresh(super::TokenRefreshRequest),
     }
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ControlToWorkerFrame {
     #[prost(uint64, tag="1")]
     pub control_seq: u64,
-    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11")]
+    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13")]
     pub frame: ::core::option::Option<control_to_worker_frame::Frame>,
 }
 /// Nested message and enum types in `ControlToWorkerFrame`.
@@ -3036,7 +3325,29 @@ pub mod control_to_worker_frame {
         RetryMcp(super::RetryMcpServerCommand),
         #[prost(message, tag="11")]
         WorkspaceAction(super::WorkspaceActionRequest),
+        #[prost(message, tag="12")]
+        BrowserCommand(super::BrowserCommand),
+        #[prost(message, tag="13")]
+        Refreshed(super::TokenRefreshResponse),
     }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TokenRefreshRequest {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub profile_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub request_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TokenRefreshResponse {
+    #[prost(string, tag="1")]
+    pub request_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub access_token: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub error: ::prost::alloc::string::String,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
@@ -3066,6 +3377,41 @@ impl WorkspaceActionKind {
             "WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT" => Some(Self::CaptureCheckpoint),
             "WORKSPACE_ACTION_KIND_RESTORE_FILES" => Some(Self::RestoreFiles),
             "WORKSPACE_ACTION_KIND_GIT" => Some(Self::Git),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum BrowserCommandKind {
+    Unspecified = 0,
+    SetStreaming = 1,
+    SetController = 2,
+    Input = 3,
+    ClosePage = 4,
+}
+impl BrowserCommandKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "BROWSER_COMMAND_KIND_UNSPECIFIED",
+            Self::SetStreaming => "BROWSER_COMMAND_KIND_SET_STREAMING",
+            Self::SetController => "BROWSER_COMMAND_KIND_SET_CONTROLLER",
+            Self::Input => "BROWSER_COMMAND_KIND_INPUT",
+            Self::ClosePage => "BROWSER_COMMAND_KIND_CLOSE_PAGE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "BROWSER_COMMAND_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "BROWSER_COMMAND_KIND_SET_STREAMING" => Some(Self::SetStreaming),
+            "BROWSER_COMMAND_KIND_SET_CONTROLLER" => Some(Self::SetController),
+            "BROWSER_COMMAND_KIND_INPUT" => Some(Self::Input),
+            "BROWSER_COMMAND_KIND_CLOSE_PAGE" => Some(Self::ClosePage),
             _ => None,
         }
     }

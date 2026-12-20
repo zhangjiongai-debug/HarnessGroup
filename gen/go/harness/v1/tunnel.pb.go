@@ -73,6 +73,61 @@ func (WorkspaceActionKind) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{0}
 }
 
+type BrowserCommandKind int32
+
+const (
+	BrowserCommandKind_BROWSER_COMMAND_KIND_UNSPECIFIED    BrowserCommandKind = 0
+	BrowserCommandKind_BROWSER_COMMAND_KIND_SET_STREAMING  BrowserCommandKind = 1
+	BrowserCommandKind_BROWSER_COMMAND_KIND_SET_CONTROLLER BrowserCommandKind = 2
+	BrowserCommandKind_BROWSER_COMMAND_KIND_INPUT          BrowserCommandKind = 3
+	BrowserCommandKind_BROWSER_COMMAND_KIND_CLOSE_PAGE     BrowserCommandKind = 4
+)
+
+// Enum value maps for BrowserCommandKind.
+var (
+	BrowserCommandKind_name = map[int32]string{
+		0: "BROWSER_COMMAND_KIND_UNSPECIFIED",
+		1: "BROWSER_COMMAND_KIND_SET_STREAMING",
+		2: "BROWSER_COMMAND_KIND_SET_CONTROLLER",
+		3: "BROWSER_COMMAND_KIND_INPUT",
+		4: "BROWSER_COMMAND_KIND_CLOSE_PAGE",
+	}
+	BrowserCommandKind_value = map[string]int32{
+		"BROWSER_COMMAND_KIND_UNSPECIFIED":    0,
+		"BROWSER_COMMAND_KIND_SET_STREAMING":  1,
+		"BROWSER_COMMAND_KIND_SET_CONTROLLER": 2,
+		"BROWSER_COMMAND_KIND_INPUT":          3,
+		"BROWSER_COMMAND_KIND_CLOSE_PAGE":     4,
+	}
+)
+
+func (x BrowserCommandKind) Enum() *BrowserCommandKind {
+	p := new(BrowserCommandKind)
+	*p = x
+	return p
+}
+
+func (x BrowserCommandKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BrowserCommandKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_harness_v1_tunnel_proto_enumTypes[1].Descriptor()
+}
+
+func (BrowserCommandKind) Type() protoreflect.EnumType {
+	return &file_harness_v1_tunnel_proto_enumTypes[1]
+}
+
+func (x BrowserCommandKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BrowserCommandKind.Descriptor instead.
+func (BrowserCommandKind) EnumDescriptor() ([]byte, []int) {
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{1}
+}
+
 type WorkerHello struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	WorkerId            string                 `protobuf:"bytes,1,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
@@ -87,6 +142,7 @@ type WorkerHello struct {
 	AuthToken           string                 `protobuf:"bytes,10,opt,name=auth_token,json=authToken,proto3" json:"auth_token,omitempty"`
 	BuildCommit         string                 `protobuf:"bytes,11,opt,name=build_commit,json=buildCommit,proto3" json:"build_commit,omitempty"`
 	SandboxCapabilities *SandboxCapabilities   `protobuf:"bytes,12,opt,name=sandbox_capabilities,json=sandboxCapabilities,proto3" json:"sandbox_capabilities,omitempty"`
+	BrowserCapabilities *BrowserCapabilities   `protobuf:"bytes,13,opt,name=browser_capabilities,json=browserCapabilities,proto3" json:"browser_capabilities,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -201,6 +257,13 @@ func (x *WorkerHello) GetBuildCommit() string {
 func (x *WorkerHello) GetSandboxCapabilities() *SandboxCapabilities {
 	if x != nil {
 		return x.SandboxCapabilities
+	}
+	return nil
+}
+
+func (x *WorkerHello) GetBrowserCapabilities() *BrowserCapabilities {
+	if x != nil {
+		return x.BrowserCapabilities
 	}
 	return nil
 }
@@ -974,6 +1037,82 @@ func (x *WorkspaceActionResponse) GetCommitHash() string {
 	return ""
 }
 
+type BrowserCommand struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Kind          BrowserCommandKind     `protobuf:"varint,2,opt,name=kind,proto3,enum=harness.v1.BrowserCommandKind" json:"kind,omitempty"`
+	Streaming     bool                   `protobuf:"varint,3,opt,name=streaming,proto3" json:"streaming,omitempty"`
+	Controller    BrowserController      `protobuf:"varint,4,opt,name=controller,proto3,enum=harness.v1.BrowserController" json:"controller,omitempty"`
+	Input         *BrowserInputEvent     `protobuf:"bytes,5,opt,name=input,proto3" json:"input,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BrowserCommand) Reset() {
+	*x = BrowserCommand{}
+	mi := &file_harness_v1_tunnel_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BrowserCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BrowserCommand) ProtoMessage() {}
+
+func (x *BrowserCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_tunnel_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BrowserCommand.ProtoReflect.Descriptor instead.
+func (*BrowserCommand) Descriptor() ([]byte, []int) {
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *BrowserCommand) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *BrowserCommand) GetKind() BrowserCommandKind {
+	if x != nil {
+		return x.Kind
+	}
+	return BrowserCommandKind_BROWSER_COMMAND_KIND_UNSPECIFIED
+}
+
+func (x *BrowserCommand) GetStreaming() bool {
+	if x != nil {
+		return x.Streaming
+	}
+	return false
+}
+
+func (x *BrowserCommand) GetController() BrowserController {
+	if x != nil {
+		return x.Controller
+	}
+	return BrowserController_BROWSER_CONTROLLER_UNSPECIFIED
+}
+
+func (x *BrowserCommand) GetInput() *BrowserInputEvent {
+	if x != nil {
+		return x.Input
+	}
+	return nil
+}
+
 type WorkerToControlFrame struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Frame:
@@ -985,6 +1124,8 @@ type WorkerToControlFrame struct {
 	//	*WorkerToControlFrame_AckControlSeq
 	//	*WorkerToControlFrame_UpdateReport
 	//	*WorkerToControlFrame_WorkspaceActionResult
+	//	*WorkerToControlFrame_BrowserStream
+	//	*WorkerToControlFrame_Refresh
 	Frame         isWorkerToControlFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -992,7 +1133,7 @@ type WorkerToControlFrame struct {
 
 func (x *WorkerToControlFrame) Reset() {
 	*x = WorkerToControlFrame{}
-	mi := &file_harness_v1_tunnel_proto_msgTypes[11]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1004,7 +1145,7 @@ func (x *WorkerToControlFrame) String() string {
 func (*WorkerToControlFrame) ProtoMessage() {}
 
 func (x *WorkerToControlFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_tunnel_proto_msgTypes[11]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1017,7 +1158,7 @@ func (x *WorkerToControlFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerToControlFrame.ProtoReflect.Descriptor instead.
 func (*WorkerToControlFrame) Descriptor() ([]byte, []int) {
-	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{11}
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WorkerToControlFrame) GetFrame() isWorkerToControlFrame_Frame {
@@ -1090,6 +1231,24 @@ func (x *WorkerToControlFrame) GetWorkspaceActionResult() *WorkspaceActionRespon
 	return nil
 }
 
+func (x *WorkerToControlFrame) GetBrowserStream() *BrowserStreamEvent {
+	if x != nil {
+		if x, ok := x.Frame.(*WorkerToControlFrame_BrowserStream); ok {
+			return x.BrowserStream
+		}
+	}
+	return nil
+}
+
+func (x *WorkerToControlFrame) GetRefresh() *TokenRefreshRequest {
+	if x != nil {
+		if x, ok := x.Frame.(*WorkerToControlFrame_Refresh); ok {
+			return x.Refresh
+		}
+	}
+	return nil
+}
+
 type isWorkerToControlFrame_Frame interface {
 	isWorkerToControlFrame_Frame()
 }
@@ -1122,6 +1281,14 @@ type WorkerToControlFrame_WorkspaceActionResult struct {
 	WorkspaceActionResult *WorkspaceActionResponse `protobuf:"bytes,7,opt,name=workspace_action_result,json=workspaceActionResult,proto3,oneof"`
 }
 
+type WorkerToControlFrame_BrowserStream struct {
+	BrowserStream *BrowserStreamEvent `protobuf:"bytes,8,opt,name=browser_stream,json=browserStream,proto3,oneof"`
+}
+
+type WorkerToControlFrame_Refresh struct {
+	Refresh *TokenRefreshRequest `protobuf:"bytes,9,opt,name=refresh,proto3,oneof"`
+}
+
 func (*WorkerToControlFrame_Hello) isWorkerToControlFrame_Frame() {}
 
 func (*WorkerToControlFrame_Heartbeat) isWorkerToControlFrame_Frame() {}
@@ -1135,6 +1302,10 @@ func (*WorkerToControlFrame_AckControlSeq) isWorkerToControlFrame_Frame() {}
 func (*WorkerToControlFrame_UpdateReport) isWorkerToControlFrame_Frame() {}
 
 func (*WorkerToControlFrame_WorkspaceActionResult) isWorkerToControlFrame_Frame() {}
+
+func (*WorkerToControlFrame_BrowserStream) isWorkerToControlFrame_Frame() {}
+
+func (*WorkerToControlFrame_Refresh) isWorkerToControlFrame_Frame() {}
 
 type ControlToWorkerFrame struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -1151,6 +1322,8 @@ type ControlToWorkerFrame struct {
 	//	*ControlToWorkerFrame_RevokeGrant
 	//	*ControlToWorkerFrame_RetryMcp
 	//	*ControlToWorkerFrame_WorkspaceAction
+	//	*ControlToWorkerFrame_BrowserCommand
+	//	*ControlToWorkerFrame_Refreshed
 	Frame         isControlToWorkerFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1158,7 +1331,7 @@ type ControlToWorkerFrame struct {
 
 func (x *ControlToWorkerFrame) Reset() {
 	*x = ControlToWorkerFrame{}
-	mi := &file_harness_v1_tunnel_proto_msgTypes[12]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1170,7 +1343,7 @@ func (x *ControlToWorkerFrame) String() string {
 func (*ControlToWorkerFrame) ProtoMessage() {}
 
 func (x *ControlToWorkerFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_tunnel_proto_msgTypes[12]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1183,7 +1356,7 @@ func (x *ControlToWorkerFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlToWorkerFrame.ProtoReflect.Descriptor instead.
 func (*ControlToWorkerFrame) Descriptor() ([]byte, []int) {
-	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{12}
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ControlToWorkerFrame) GetControlSeq() uint64 {
@@ -1290,6 +1463,24 @@ func (x *ControlToWorkerFrame) GetWorkspaceAction() *WorkspaceActionRequest {
 	return nil
 }
 
+func (x *ControlToWorkerFrame) GetBrowserCommand() *BrowserCommand {
+	if x != nil {
+		if x, ok := x.Frame.(*ControlToWorkerFrame_BrowserCommand); ok {
+			return x.BrowserCommand
+		}
+	}
+	return nil
+}
+
+func (x *ControlToWorkerFrame) GetRefreshed() *TokenRefreshResponse {
+	if x != nil {
+		if x, ok := x.Frame.(*ControlToWorkerFrame_Refreshed); ok {
+			return x.Refreshed
+		}
+	}
+	return nil
+}
+
 type isControlToWorkerFrame_Frame interface {
 	isControlToWorkerFrame_Frame()
 }
@@ -1334,6 +1525,14 @@ type ControlToWorkerFrame_WorkspaceAction struct {
 	WorkspaceAction *WorkspaceActionRequest `protobuf:"bytes,11,opt,name=workspace_action,json=workspaceAction,proto3,oneof"`
 }
 
+type ControlToWorkerFrame_BrowserCommand struct {
+	BrowserCommand *BrowserCommand `protobuf:"bytes,12,opt,name=browser_command,json=browserCommand,proto3,oneof"`
+}
+
+type ControlToWorkerFrame_Refreshed struct {
+	Refreshed *TokenRefreshResponse `protobuf:"bytes,13,opt,name=refreshed,proto3,oneof"`
+}
+
 func (*ControlToWorkerFrame_Welcome) isControlToWorkerFrame_Frame() {}
 
 func (*ControlToWorkerFrame_DispatchRun) isControlToWorkerFrame_Frame() {}
@@ -1354,12 +1553,136 @@ func (*ControlToWorkerFrame_RetryMcp) isControlToWorkerFrame_Frame() {}
 
 func (*ControlToWorkerFrame_WorkspaceAction) isControlToWorkerFrame_Frame() {}
 
+func (*ControlToWorkerFrame_BrowserCommand) isControlToWorkerFrame_Frame() {}
+
+func (*ControlToWorkerFrame_Refreshed) isControlToWorkerFrame_Frame() {}
+
+type TokenRefreshRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	ProfileId     string                 `protobuf:"bytes,2,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TokenRefreshRequest) Reset() {
+	*x = TokenRefreshRequest{}
+	mi := &file_harness_v1_tunnel_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TokenRefreshRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TokenRefreshRequest) ProtoMessage() {}
+
+func (x *TokenRefreshRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_tunnel_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TokenRefreshRequest.ProtoReflect.Descriptor instead.
+func (*TokenRefreshRequest) Descriptor() ([]byte, []int) {
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *TokenRefreshRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *TokenRefreshRequest) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *TokenRefreshRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+type TokenRefreshResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	AccessToken   string                 `protobuf:"bytes,2,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	Error         string                 `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TokenRefreshResponse) Reset() {
+	*x = TokenRefreshResponse{}
+	mi := &file_harness_v1_tunnel_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TokenRefreshResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TokenRefreshResponse) ProtoMessage() {}
+
+func (x *TokenRefreshResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_tunnel_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TokenRefreshResponse.ProtoReflect.Descriptor instead.
+func (*TokenRefreshResponse) Descriptor() ([]byte, []int) {
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *TokenRefreshResponse) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *TokenRefreshResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *TokenRefreshResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 var File_harness_v1_tunnel_proto protoreflect.FileDescriptor
 
 const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"\n" +
 	"\x17harness/v1/tunnel.proto\x12\n" +
-	"harness.v1\x1a\x16harness/v1/types.proto\x1a\x1aharness/v1/execution.proto\"\x8d\x04\n" +
+	"harness.v1\x1a\x16harness/v1/types.proto\x1a\x1aharness/v1/execution.proto\"\xe1\x04\n" +
 	"\vWorkerHello\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x0e\n" +
@@ -1375,7 +1698,8 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"auth_token\x18\n" +
 	" \x01(\tR\tauthToken\x12!\n" +
 	"\fbuild_commit\x18\v \x01(\tR\vbuildCommit\x12R\n" +
-	"\x14sandbox_capabilities\x18\f \x01(\v2\x1f.harness.v1.SandboxCapabilitiesR\x13sandboxCapabilities\x1a9\n" +
+	"\x14sandbox_capabilities\x18\f \x01(\v2\x1f.harness.v1.SandboxCapabilitiesR\x13sandboxCapabilities\x12R\n" +
+	"\x14browser_capabilities\x18\r \x01(\v2\x1f.harness.v1.BrowserCapabilitiesR\x13browserCapabilities\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc4\x01\n" +
@@ -1456,7 +1780,16 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"gitMessage\x121\n" +
 	"\x05diffs\x18\f \x03(\v2\x1b.harness.v1.FileUnifiedDiffR\x05diffs\x12\x1f\n" +
 	"\vcommit_hash\x18\r \x01(\tR\n" +
-	"commitHash\"\xd1\x03\n" +
+	"commitHash\"\xf5\x01\n" +
+	"\x0eBrowserCommand\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x122\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1e.harness.v1.BrowserCommandKindR\x04kind\x12\x1c\n" +
+	"\tstreaming\x18\x03 \x01(\bR\tstreaming\x12=\n" +
+	"\n" +
+	"controller\x18\x04 \x01(\x0e2\x1d.harness.v1.BrowserControllerR\n" +
+	"controller\x123\n" +
+	"\x05input\x18\x05 \x01(\v2\x1d.harness.v1.BrowserInputEventR\x05input\"\xd7\x04\n" +
 	"\x14WorkerToControlFrame\x12/\n" +
 	"\x05hello\x18\x01 \x01(\v2\x17.harness.v1.WorkerHelloH\x00R\x05hello\x12;\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x1b.harness.v1.WorkerHeartbeatH\x00R\theartbeat\x123\n" +
@@ -1465,8 +1798,10 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"run_commit\x18\x04 \x01(\v2\x1c.harness.v1.TaskCommitBundleH\x00R\trunCommit\x12(\n" +
 	"\x0fack_control_seq\x18\x05 \x01(\x04H\x00R\rackControlSeq\x12E\n" +
 	"\rupdate_report\x18\x06 \x01(\v2\x1e.harness.v1.WorkerUpdateReportH\x00R\fupdateReport\x12]\n" +
-	"\x17workspace_action_result\x18\a \x01(\v2#.harness.v1.WorkspaceActionResponseH\x00R\x15workspaceActionResultB\a\n" +
-	"\x05frame\"\xab\x05\n" +
+	"\x17workspace_action_result\x18\a \x01(\v2#.harness.v1.WorkspaceActionResponseH\x00R\x15workspaceActionResult\x12G\n" +
+	"\x0ebrowser_stream\x18\b \x01(\v2\x1e.harness.v1.BrowserStreamEventH\x00R\rbrowserStream\x12;\n" +
+	"\arefresh\x18\t \x01(\v2\x1f.harness.v1.TokenRefreshRequestH\x00R\arefreshB\a\n" +
+	"\x05frame\"\xb4\x06\n" +
 	"\x14ControlToWorkerFrame\x12\x1f\n" +
 	"\vcontrol_seq\x18\x01 \x01(\x04R\n" +
 	"controlSeq\x122\n" +
@@ -1480,13 +1815,32 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"\frevoke_grant\x18\t \x01(\v2%.harness.v1.RevokeSessionGrantCommandH\x00R\vrevokeGrant\x12@\n" +
 	"\tretry_mcp\x18\n" +
 	" \x01(\v2!.harness.v1.RetryMcpServerCommandH\x00R\bretryMcp\x12O\n" +
-	"\x10workspace_action\x18\v \x01(\v2\".harness.v1.WorkspaceActionRequestH\x00R\x0fworkspaceActionB\a\n" +
-	"\x05frame*\xb2\x01\n" +
+	"\x10workspace_action\x18\v \x01(\v2\".harness.v1.WorkspaceActionRequestH\x00R\x0fworkspaceAction\x12E\n" +
+	"\x0fbrowser_command\x18\f \x01(\v2\x1a.harness.v1.BrowserCommandH\x00R\x0ebrowserCommand\x12@\n" +
+	"\trefreshed\x18\r \x01(\v2 .harness.v1.TokenRefreshResponseH\x00R\trefreshedB\a\n" +
+	"\x05frame\"j\n" +
+	"\x13TokenRefreshRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x02 \x01(\tR\tprofileId\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\"n\n" +
+	"\x14TokenRefreshResponse\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12!\n" +
+	"\faccess_token\x18\x02 \x01(\tR\vaccessToken\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error*\xb2\x01\n" +
 	"\x13WorkspaceActionKind\x12%\n" +
 	"!WORKSPACE_ACTION_KIND_UNSPECIFIED\x10\x00\x12,\n" +
 	"(WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT\x10\x01\x12'\n" +
 	"#WORKSPACE_ACTION_KIND_RESTORE_FILES\x10\x02\x12\x1d\n" +
-	"\x19WORKSPACE_ACTION_KIND_GIT\x10\x032k\n" +
+	"\x19WORKSPACE_ACTION_KIND_GIT\x10\x03*\xd0\x01\n" +
+	"\x12BrowserCommandKind\x12$\n" +
+	" BROWSER_COMMAND_KIND_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"BROWSER_COMMAND_KIND_SET_STREAMING\x10\x01\x12'\n" +
+	"#BROWSER_COMMAND_KIND_SET_CONTROLLER\x10\x02\x12\x1e\n" +
+	"\x1aBROWSER_COMMAND_KIND_INPUT\x10\x03\x12#\n" +
+	"\x1fBROWSER_COMMAND_KIND_CLOSE_PAGE\x10\x042k\n" +
 	"\x13WorkerTunnelService\x12T\n" +
 	"\n" +
 	"OpenTunnel\x12 .harness.v1.WorkerToControlFrame\x1a .harness.v1.ControlToWorkerFrame(\x010\x01Br\n" +
@@ -1505,74 +1859,90 @@ func file_harness_v1_tunnel_proto_rawDescGZIP() []byte {
 	return file_harness_v1_tunnel_proto_rawDescData
 }
 
-var file_harness_v1_tunnel_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_harness_v1_tunnel_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_harness_v1_tunnel_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_harness_v1_tunnel_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_harness_v1_tunnel_proto_goTypes = []any{
 	(WorkspaceActionKind)(0),          // 0: harness.v1.WorkspaceActionKind
-	(*WorkerHello)(nil),               // 1: harness.v1.WorkerHello
-	(*WorkerHeartbeat)(nil),           // 2: harness.v1.WorkerHeartbeat
-	(*WelcomeAck)(nil),                // 3: harness.v1.WelcomeAck
-	(*RunAck)(nil),                    // 4: harness.v1.RunAck
-	(*WorkerUpdateCommand)(nil),       // 5: harness.v1.WorkerUpdateCommand
-	(*WorkerUpdateReport)(nil),        // 6: harness.v1.WorkerUpdateReport
-	(*RevokeSessionGrantCommand)(nil), // 7: harness.v1.RevokeSessionGrantCommand
-	(*RetryMcpServerCommand)(nil),     // 8: harness.v1.RetryMcpServerCommand
-	(*RestoreFileTarget)(nil),         // 9: harness.v1.RestoreFileTarget
-	(*WorkspaceActionRequest)(nil),    // 10: harness.v1.WorkspaceActionRequest
-	(*WorkspaceActionResponse)(nil),   // 11: harness.v1.WorkspaceActionResponse
-	(*WorkerToControlFrame)(nil),      // 12: harness.v1.WorkerToControlFrame
-	(*ControlToWorkerFrame)(nil),      // 13: harness.v1.ControlToWorkerFrame
-	nil,                               // 14: harness.v1.WorkerHello.LabelsEntry
-	(*SandboxCapabilities)(nil),       // 15: harness.v1.SandboxCapabilities
-	(*UpdateStatus)(nil),              // 16: harness.v1.UpdateStatus
-	(GrantKind)(0),                    // 17: harness.v1.GrantKind
-	(*WorkspaceSource)(nil),           // 18: harness.v1.WorkspaceSource
-	(*RunGitActionRequest)(nil),       // 19: harness.v1.RunGitActionRequest
-	(*GitOutcome)(nil),                // 20: harness.v1.GitOutcome
-	(*CheckpointRecord)(nil),          // 21: harness.v1.CheckpointRecord
-	(*CheckpointBlob)(nil),            // 22: harness.v1.CheckpointBlob
-	(*GitWorkspaceStatus)(nil),        // 23: harness.v1.GitWorkspaceStatus
-	(*FileUnifiedDiff)(nil),           // 24: harness.v1.FileUnifiedDiff
-	(*RunEvent)(nil),                  // 25: harness.v1.RunEvent
-	(*TaskCommitBundle)(nil),          // 26: harness.v1.TaskCommitBundle
-	(*TaskDispatchBundle)(nil),        // 27: harness.v1.TaskDispatchBundle
-	(*InterruptResolution)(nil),       // 28: harness.v1.InterruptResolution
+	(BrowserCommandKind)(0),           // 1: harness.v1.BrowserCommandKind
+	(*WorkerHello)(nil),               // 2: harness.v1.WorkerHello
+	(*WorkerHeartbeat)(nil),           // 3: harness.v1.WorkerHeartbeat
+	(*WelcomeAck)(nil),                // 4: harness.v1.WelcomeAck
+	(*RunAck)(nil),                    // 5: harness.v1.RunAck
+	(*WorkerUpdateCommand)(nil),       // 6: harness.v1.WorkerUpdateCommand
+	(*WorkerUpdateReport)(nil),        // 7: harness.v1.WorkerUpdateReport
+	(*RevokeSessionGrantCommand)(nil), // 8: harness.v1.RevokeSessionGrantCommand
+	(*RetryMcpServerCommand)(nil),     // 9: harness.v1.RetryMcpServerCommand
+	(*RestoreFileTarget)(nil),         // 10: harness.v1.RestoreFileTarget
+	(*WorkspaceActionRequest)(nil),    // 11: harness.v1.WorkspaceActionRequest
+	(*WorkspaceActionResponse)(nil),   // 12: harness.v1.WorkspaceActionResponse
+	(*BrowserCommand)(nil),            // 13: harness.v1.BrowserCommand
+	(*WorkerToControlFrame)(nil),      // 14: harness.v1.WorkerToControlFrame
+	(*ControlToWorkerFrame)(nil),      // 15: harness.v1.ControlToWorkerFrame
+	(*TokenRefreshRequest)(nil),       // 16: harness.v1.TokenRefreshRequest
+	(*TokenRefreshResponse)(nil),      // 17: harness.v1.TokenRefreshResponse
+	nil,                               // 18: harness.v1.WorkerHello.LabelsEntry
+	(*SandboxCapabilities)(nil),       // 19: harness.v1.SandboxCapabilities
+	(*BrowserCapabilities)(nil),       // 20: harness.v1.BrowserCapabilities
+	(*UpdateStatus)(nil),              // 21: harness.v1.UpdateStatus
+	(GrantKind)(0),                    // 22: harness.v1.GrantKind
+	(*WorkspaceSource)(nil),           // 23: harness.v1.WorkspaceSource
+	(*RunGitActionRequest)(nil),       // 24: harness.v1.RunGitActionRequest
+	(*GitOutcome)(nil),                // 25: harness.v1.GitOutcome
+	(*CheckpointRecord)(nil),          // 26: harness.v1.CheckpointRecord
+	(*CheckpointBlob)(nil),            // 27: harness.v1.CheckpointBlob
+	(*GitWorkspaceStatus)(nil),        // 28: harness.v1.GitWorkspaceStatus
+	(*FileUnifiedDiff)(nil),           // 29: harness.v1.FileUnifiedDiff
+	(BrowserController)(0),            // 30: harness.v1.BrowserController
+	(*BrowserInputEvent)(nil),         // 31: harness.v1.BrowserInputEvent
+	(*RunEvent)(nil),                  // 32: harness.v1.RunEvent
+	(*TaskCommitBundle)(nil),          // 33: harness.v1.TaskCommitBundle
+	(*BrowserStreamEvent)(nil),        // 34: harness.v1.BrowserStreamEvent
+	(*TaskDispatchBundle)(nil),        // 35: harness.v1.TaskDispatchBundle
+	(*InterruptResolution)(nil),       // 36: harness.v1.InterruptResolution
 }
 var file_harness_v1_tunnel_proto_depIdxs = []int32{
-	14, // 0: harness.v1.WorkerHello.labels:type_name -> harness.v1.WorkerHello.LabelsEntry
-	15, // 1: harness.v1.WorkerHello.sandbox_capabilities:type_name -> harness.v1.SandboxCapabilities
-	16, // 2: harness.v1.WorkerUpdateReport.status:type_name -> harness.v1.UpdateStatus
-	17, // 3: harness.v1.RevokeSessionGrantCommand.kind:type_name -> harness.v1.GrantKind
-	0,  // 4: harness.v1.WorkspaceActionRequest.kind:type_name -> harness.v1.WorkspaceActionKind
-	18, // 5: harness.v1.WorkspaceActionRequest.workspace:type_name -> harness.v1.WorkspaceSource
-	9,  // 6: harness.v1.WorkspaceActionRequest.restore_targets:type_name -> harness.v1.RestoreFileTarget
-	19, // 7: harness.v1.WorkspaceActionRequest.git_action:type_name -> harness.v1.RunGitActionRequest
-	20, // 8: harness.v1.WorkspaceActionResponse.git_outcome:type_name -> harness.v1.GitOutcome
-	21, // 9: harness.v1.WorkspaceActionResponse.checkpoint:type_name -> harness.v1.CheckpointRecord
-	22, // 10: harness.v1.WorkspaceActionResponse.blobs:type_name -> harness.v1.CheckpointBlob
-	23, // 11: harness.v1.WorkspaceActionResponse.git_status:type_name -> harness.v1.GitWorkspaceStatus
-	24, // 12: harness.v1.WorkspaceActionResponse.diffs:type_name -> harness.v1.FileUnifiedDiff
-	1,  // 13: harness.v1.WorkerToControlFrame.hello:type_name -> harness.v1.WorkerHello
-	2,  // 14: harness.v1.WorkerToControlFrame.heartbeat:type_name -> harness.v1.WorkerHeartbeat
-	25, // 15: harness.v1.WorkerToControlFrame.run_event:type_name -> harness.v1.RunEvent
-	26, // 16: harness.v1.WorkerToControlFrame.run_commit:type_name -> harness.v1.TaskCommitBundle
-	6,  // 17: harness.v1.WorkerToControlFrame.update_report:type_name -> harness.v1.WorkerUpdateReport
-	11, // 18: harness.v1.WorkerToControlFrame.workspace_action_result:type_name -> harness.v1.WorkspaceActionResponse
-	3,  // 19: harness.v1.ControlToWorkerFrame.welcome:type_name -> harness.v1.WelcomeAck
-	27, // 20: harness.v1.ControlToWorkerFrame.dispatch_run:type_name -> harness.v1.TaskDispatchBundle
-	28, // 21: harness.v1.ControlToWorkerFrame.resolve_interrupt:type_name -> harness.v1.InterruptResolution
-	5,  // 22: harness.v1.ControlToWorkerFrame.update_worker:type_name -> harness.v1.WorkerUpdateCommand
-	4,  // 23: harness.v1.ControlToWorkerFrame.run_ack:type_name -> harness.v1.RunAck
-	7,  // 24: harness.v1.ControlToWorkerFrame.revoke_grant:type_name -> harness.v1.RevokeSessionGrantCommand
-	8,  // 25: harness.v1.ControlToWorkerFrame.retry_mcp:type_name -> harness.v1.RetryMcpServerCommand
-	10, // 26: harness.v1.ControlToWorkerFrame.workspace_action:type_name -> harness.v1.WorkspaceActionRequest
-	12, // 27: harness.v1.WorkerTunnelService.OpenTunnel:input_type -> harness.v1.WorkerToControlFrame
-	13, // 28: harness.v1.WorkerTunnelService.OpenTunnel:output_type -> harness.v1.ControlToWorkerFrame
-	28, // [28:29] is the sub-list for method output_type
-	27, // [27:28] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	18, // 0: harness.v1.WorkerHello.labels:type_name -> harness.v1.WorkerHello.LabelsEntry
+	19, // 1: harness.v1.WorkerHello.sandbox_capabilities:type_name -> harness.v1.SandboxCapabilities
+	20, // 2: harness.v1.WorkerHello.browser_capabilities:type_name -> harness.v1.BrowserCapabilities
+	21, // 3: harness.v1.WorkerUpdateReport.status:type_name -> harness.v1.UpdateStatus
+	22, // 4: harness.v1.RevokeSessionGrantCommand.kind:type_name -> harness.v1.GrantKind
+	0,  // 5: harness.v1.WorkspaceActionRequest.kind:type_name -> harness.v1.WorkspaceActionKind
+	23, // 6: harness.v1.WorkspaceActionRequest.workspace:type_name -> harness.v1.WorkspaceSource
+	10, // 7: harness.v1.WorkspaceActionRequest.restore_targets:type_name -> harness.v1.RestoreFileTarget
+	24, // 8: harness.v1.WorkspaceActionRequest.git_action:type_name -> harness.v1.RunGitActionRequest
+	25, // 9: harness.v1.WorkspaceActionResponse.git_outcome:type_name -> harness.v1.GitOutcome
+	26, // 10: harness.v1.WorkspaceActionResponse.checkpoint:type_name -> harness.v1.CheckpointRecord
+	27, // 11: harness.v1.WorkspaceActionResponse.blobs:type_name -> harness.v1.CheckpointBlob
+	28, // 12: harness.v1.WorkspaceActionResponse.git_status:type_name -> harness.v1.GitWorkspaceStatus
+	29, // 13: harness.v1.WorkspaceActionResponse.diffs:type_name -> harness.v1.FileUnifiedDiff
+	1,  // 14: harness.v1.BrowserCommand.kind:type_name -> harness.v1.BrowserCommandKind
+	30, // 15: harness.v1.BrowserCommand.controller:type_name -> harness.v1.BrowserController
+	31, // 16: harness.v1.BrowserCommand.input:type_name -> harness.v1.BrowserInputEvent
+	2,  // 17: harness.v1.WorkerToControlFrame.hello:type_name -> harness.v1.WorkerHello
+	3,  // 18: harness.v1.WorkerToControlFrame.heartbeat:type_name -> harness.v1.WorkerHeartbeat
+	32, // 19: harness.v1.WorkerToControlFrame.run_event:type_name -> harness.v1.RunEvent
+	33, // 20: harness.v1.WorkerToControlFrame.run_commit:type_name -> harness.v1.TaskCommitBundle
+	7,  // 21: harness.v1.WorkerToControlFrame.update_report:type_name -> harness.v1.WorkerUpdateReport
+	12, // 22: harness.v1.WorkerToControlFrame.workspace_action_result:type_name -> harness.v1.WorkspaceActionResponse
+	34, // 23: harness.v1.WorkerToControlFrame.browser_stream:type_name -> harness.v1.BrowserStreamEvent
+	16, // 24: harness.v1.WorkerToControlFrame.refresh:type_name -> harness.v1.TokenRefreshRequest
+	4,  // 25: harness.v1.ControlToWorkerFrame.welcome:type_name -> harness.v1.WelcomeAck
+	35, // 26: harness.v1.ControlToWorkerFrame.dispatch_run:type_name -> harness.v1.TaskDispatchBundle
+	36, // 27: harness.v1.ControlToWorkerFrame.resolve_interrupt:type_name -> harness.v1.InterruptResolution
+	6,  // 28: harness.v1.ControlToWorkerFrame.update_worker:type_name -> harness.v1.WorkerUpdateCommand
+	5,  // 29: harness.v1.ControlToWorkerFrame.run_ack:type_name -> harness.v1.RunAck
+	8,  // 30: harness.v1.ControlToWorkerFrame.revoke_grant:type_name -> harness.v1.RevokeSessionGrantCommand
+	9,  // 31: harness.v1.ControlToWorkerFrame.retry_mcp:type_name -> harness.v1.RetryMcpServerCommand
+	11, // 32: harness.v1.ControlToWorkerFrame.workspace_action:type_name -> harness.v1.WorkspaceActionRequest
+	13, // 33: harness.v1.ControlToWorkerFrame.browser_command:type_name -> harness.v1.BrowserCommand
+	17, // 34: harness.v1.ControlToWorkerFrame.refreshed:type_name -> harness.v1.TokenRefreshResponse
+	14, // 35: harness.v1.WorkerTunnelService.OpenTunnel:input_type -> harness.v1.WorkerToControlFrame
+	15, // 36: harness.v1.WorkerTunnelService.OpenTunnel:output_type -> harness.v1.ControlToWorkerFrame
+	36, // [36:37] is the sub-list for method output_type
+	35, // [35:36] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_tunnel_proto_init() }
@@ -1582,7 +1952,7 @@ func file_harness_v1_tunnel_proto_init() {
 	}
 	file_harness_v1_types_proto_init()
 	file_harness_v1_execution_proto_init()
-	file_harness_v1_tunnel_proto_msgTypes[11].OneofWrappers = []any{
+	file_harness_v1_tunnel_proto_msgTypes[12].OneofWrappers = []any{
 		(*WorkerToControlFrame_Hello)(nil),
 		(*WorkerToControlFrame_Heartbeat)(nil),
 		(*WorkerToControlFrame_RunEvent)(nil),
@@ -1590,8 +1960,10 @@ func file_harness_v1_tunnel_proto_init() {
 		(*WorkerToControlFrame_AckControlSeq)(nil),
 		(*WorkerToControlFrame_UpdateReport)(nil),
 		(*WorkerToControlFrame_WorkspaceActionResult)(nil),
+		(*WorkerToControlFrame_BrowserStream)(nil),
+		(*WorkerToControlFrame_Refresh)(nil),
 	}
-	file_harness_v1_tunnel_proto_msgTypes[12].OneofWrappers = []any{
+	file_harness_v1_tunnel_proto_msgTypes[13].OneofWrappers = []any{
 		(*ControlToWorkerFrame_Welcome)(nil),
 		(*ControlToWorkerFrame_DispatchRun)(nil),
 		(*ControlToWorkerFrame_ResolveInterrupt)(nil),
@@ -1602,14 +1974,16 @@ func file_harness_v1_tunnel_proto_init() {
 		(*ControlToWorkerFrame_RevokeGrant)(nil),
 		(*ControlToWorkerFrame_RetryMcp)(nil),
 		(*ControlToWorkerFrame_WorkspaceAction)(nil),
+		(*ControlToWorkerFrame_BrowserCommand)(nil),
+		(*ControlToWorkerFrame_Refreshed)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_tunnel_proto_rawDesc), len(file_harness_v1_tunnel_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   14,
+			NumEnums:      2,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

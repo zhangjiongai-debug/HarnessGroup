@@ -87,6 +87,11 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_WorkspaceActionResponse_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_BrowserCommand_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_BrowserCommand_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_WorkerToControlFrame_descriptor;
   static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
@@ -96,6 +101,16 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
   static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_ControlToWorkerFrame_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_TokenRefreshRequest_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_TokenRefreshRequest_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_TokenRefreshResponse_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_TokenRefreshResponse_fieldAccessorTable;
 
   public static com.google.protobuf.Descriptors.FileDescriptor
       getDescriptor() {
@@ -110,7 +125,7 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
       java.lang.String[] descriptorData = {
         "\n\027harness/v1/tunnel.proto\022\nharness.v1\032\026h" +
         "arness/v1/types.proto\032\032harness/v1/execut" +
-        "ion.proto\"\215\004\n\013WorkerHello\022\033\n\tworker_id\030\001" +
+        "ion.proto\"\341\004\n\013WorkerHello\022\033\n\tworker_id\030\001" +
         " \001(\tR\010workerId\022\032\n\010hostname\030\002 \001(\tR\010hostna" +
         "me\022\016\n\002os\030\003 \001(\tR\002os\022\022\n\004arch\030\004 \001(\tR\004arch\022;" +
         "\n\006labels\030\005 \003(\0132#.harness.v1.WorkerHello." +
@@ -121,103 +136,129 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
         "hotRunId\022\035\n\nauth_token\030\n \001(\tR\tauthToken\022" +
         "!\n\014build_commit\030\013 \001(\tR\013buildCommit\022R\n\024sa" +
         "ndbox_capabilities\030\014 \001(\0132\037.harness.v1.Sa" +
-        "ndboxCapabilitiesR\023sandboxCapabilities\0329" +
-        "\n\013LabelsEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value" +
-        "\030\002 \001(\tR\005value:\0028\001\"\304\001\n\017WorkerHeartbeat\022\033\n" +
-        "\tworker_id\030\001 \001(\tR\010workerId\022$\n\016active_run" +
-        "_ids\030\002 \003(\tR\014activeRunIds\022\037\n\013cpu_percent\030" +
-        "\003 \001(\001R\ncpuPercent\022!\n\014memory_bytes\030\004 \001(\004R" +
-        "\013memoryBytes\022*\n\021timestamp_unix_ms\030\005 \001(\003R" +
-        "\017timestampUnixMs\"\256\001\n\nWelcomeAck\022\037\n\013api_v" +
-        "ersion\030\001 \001(\tR\napiVersion\022\037\n\013instance_id\030" +
-        "\002 \001(\tR\ninstanceId\0224\n\026heartbeat_interval_" +
-        "sec\030\003 \001(\005R\024heartbeatIntervalSec\022(\n\020suppo" +
-        "rts_run_ack\030\004 \001(\010R\016supportsRunAck\"\177\n\006Run" +
-        "Ack\022\025\n\006run_id\030\001 \001(\tR\005runId\022\033\n\tevent_seq\030" +
-        "\002 \001(\004R\010eventSeq\022%\n\016commit_version\030\003 \001(\004R" +
-        "\rcommitVersion\022\032\n\010rejected\030\004 \001(\010R\010reject" +
-        "ed\"<\n\023WorkerUpdateCommand\022%\n\016target_vers" +
-        "ion\030\001 \001(\tR\rtargetVersion\"c\n\022WorkerUpdate" +
-        "Report\022\033\n\tworker_id\030\001 \001(\tR\010workerId\0220\n\006s" +
-        "tatus\030\002 \001(\0132\030.harness.v1.UpdateStatusR\006s" +
-        "tatus\"\261\001\n\031RevokeSessionGrantCommand\022\025\n\006r" +
-        "un_id\030\001 \001(\tR\005runId\022\035\n\nsession_id\030\002 \001(\tR\t" +
-        "sessionId\022)\n\004kind\030\003 \001(\0162\025.harness.v1.Gra" +
-        "ntKindR\004kind\022\024\n\005value\030\004 \001(\tR\005value\022\035\n\nre" +
-        "voke_all\030\005 \001(\010R\trevokeAll\"K\n\025RetryMcpSer" +
-        "verCommand\022\025\n\006run_id\030\001 \001(\tR\005runId\022\033\n\tser" +
-        "ver_id\030\002 \001(\tR\010serverId\"\230\001\n\021RestoreFileTa" +
-        "rget\022#\n\rrelative_path\030\001 \001(\tR\014relativePat" +
-        "h\022\037\n\013delete_file\030\002 \001(\010R\ndeleteFile\022\030\n\007co" +
-        "ntent\030\003 \001(\014R\007content\022#\n\ris_executable\030\004 " +
-        "\001(\010R\014isExecutable\"\240\004\n\026WorkspaceActionReq" +
-        "uest\022\033\n\taction_id\030\001 \001(\tR\010actionId\022\035\n\nses" +
-        "sion_id\030\002 \001(\tR\tsessionId\0223\n\004kind\030\003 \001(\0162\037" +
-        ".harness.v1.WorkspaceActionKindR\004kind\0229\n" +
-        "\tworkspace\030\004 \001(\0132\033.harness.v1.WorkspaceS" +
-        "ourceR\tworkspace\022.\n\023github_access_token\030" +
-        "\005 \001(\tR\021githubAccessToken\022&\n\017github_bot_n" +
-        "ame\030\006 \001(\tR\rgithubBotName\022(\n\020github_bot_e" +
-        "mail\030\007 \001(\tR\016githubBotEmail\022F\n\017restore_ta" +
-        "rgets\030\010 \003(\0132\035.harness.v1.RestoreFileTarg" +
-        "etR\016restoreTargets\022%\n\016capture_backup\030\t \001" +
-        "(\010R\rcaptureBackup\022>\n\ngit_action\030\n \001(\0132\037." +
-        "harness.v1.RunGitActionRequestR\tgitActio" +
-        "n\022)\n\020checkpoint_title\030\013 \001(\tR\017checkpointT" +
-        "itle\"\272\004\n\027WorkspaceActionResponse\022\033\n\tacti" +
-        "on_id\030\001 \001(\tR\010actionId\022\016\n\002ok\030\002 \001(\010R\002ok\022#\n" +
-        "\rerror_message\030\003 \001(\tR\014errorMessage\022$\n\016ha" +
-        "s_git_update\030\004 \001(\010R\014hasGitUpdate\0227\n\013git_" +
-        "outcome\030\005 \001(\0132\026.harness.v1.GitOutcomeR\ng" +
-        "itOutcome\022<\n\ncheckpoint\030\006 \001(\0132\034.harness." +
-        "v1.CheckpointRecordR\ncheckpoint\0220\n\005blobs" +
-        "\030\007 \003(\0132\032.harness.v1.CheckpointBlobR\005blob" +
-        "s\022%\n\016restored_files\030\010 \003(\tR\rrestoredFiles" +
-        "\022#\n\rdeleted_files\030\t \003(\tR\014deletedFiles\022=\n" +
-        "\ngit_status\030\n \001(\0132\036.harness.v1.GitWorksp" +
-        "aceStatusR\tgitStatus\022\037\n\013git_message\030\013 \001(" +
-        "\tR\ngitMessage\0221\n\005diffs\030\014 \003(\0132\033.harness.v" +
-        "1.FileUnifiedDiffR\005diffs\022\037\n\013commit_hash\030" +
-        "\r \001(\tR\ncommitHash\"\321\003\n\024WorkerToControlFra" +
-        "me\022/\n\005hello\030\001 \001(\0132\027.harness.v1.WorkerHel" +
-        "loH\000R\005hello\022;\n\theartbeat\030\002 \001(\0132\033.harness" +
-        ".v1.WorkerHeartbeatH\000R\theartbeat\0223\n\trun_" +
-        "event\030\003 \001(\0132\024.harness.v1.RunEventH\000R\010run" +
-        "Event\022=\n\nrun_commit\030\004 \001(\0132\034.harness.v1.T" +
-        "askCommitBundleH\000R\trunCommit\022(\n\017ack_cont" +
-        "rol_seq\030\005 \001(\004H\000R\rackControlSeq\022E\n\rupdate" +
-        "_report\030\006 \001(\0132\036.harness.v1.WorkerUpdateR" +
-        "eportH\000R\014updateReport\022]\n\027workspace_actio" +
-        "n_result\030\007 \001(\0132#.harness.v1.WorkspaceAct" +
-        "ionResponseH\000R\025workspaceActionResultB\007\n\005" +
-        "frame\"\253\005\n\024ControlToWorkerFrame\022\037\n\013contro" +
-        "l_seq\030\001 \001(\004R\ncontrolSeq\0222\n\007welcome\030\002 \001(\013" +
-        "2\026.harness.v1.WelcomeAckH\000R\007welcome\022C\n\014d" +
-        "ispatch_run\030\003 \001(\0132\036.harness.v1.TaskDispa" +
-        "tchBundleH\000R\013dispatchRun\022N\n\021resolve_inte" +
-        "rrupt\030\004 \001(\0132\037.harness.v1.InterruptResolu" +
-        "tionH\000R\020resolveInterrupt\022$\n\rcancel_run_i" +
-        "d\030\005 \001(\tH\000R\013cancelRunId\022$\n\rack_event_seq\030" +
-        "\006 \001(\004H\000R\013ackEventSeq\022F\n\rupdate_worker\030\007 " +
-        "\001(\0132\037.harness.v1.WorkerUpdateCommandH\000R\014" +
-        "updateWorker\022-\n\007run_ack\030\010 \001(\0132\022.harness." +
-        "v1.RunAckH\000R\006runAck\022J\n\014revoke_grant\030\t \001(" +
-        "\0132%.harness.v1.RevokeSessionGrantCommand" +
-        "H\000R\013revokeGrant\022@\n\tretry_mcp\030\n \001(\0132!.har" +
-        "ness.v1.RetryMcpServerCommandH\000R\010retryMc" +
-        "p\022O\n\020workspace_action\030\013 \001(\0132\".harness.v1" +
-        ".WorkspaceActionRequestH\000R\017workspaceActi" +
-        "onB\007\n\005frame*\262\001\n\023WorkspaceActionKind\022%\n!W" +
-        "ORKSPACE_ACTION_KIND_UNSPECIFIED\020\000\022,\n(WO" +
-        "RKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT\020\001" +
-        "\022\'\n#WORKSPACE_ACTION_KIND_RESTORE_FILES\020" +
-        "\002\022\035\n\031WORKSPACE_ACTION_KIND_GIT\020\0032k\n\023Work" +
-        "erTunnelService\022T\n\nOpenTunnel\022 .harness." +
-        "v1.WorkerToControlFrame\032 .harness.v1.Con" +
-        "trolToWorkerFrame(\0010\001Br\n\023com.harnessgrou" +
-        "p.v1P\001ZFgithub.com/zhangjiongai-debug/Ha" +
-        "rnessGroup/gen/go/harness/v1;harnessv1\252\002" +
-        "\nHarness.V1\272\002\003HV1b\006proto3"
+        "ndboxCapabilitiesR\023sandboxCapabilities\022R" +
+        "\n\024browser_capabilities\030\r \001(\0132\037.harness.v" +
+        "1.BrowserCapabilitiesR\023browserCapabiliti" +
+        "es\0329\n\013LabelsEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005v" +
+        "alue\030\002 \001(\tR\005value:\0028\001\"\304\001\n\017WorkerHeartbea" +
+        "t\022\033\n\tworker_id\030\001 \001(\tR\010workerId\022$\n\016active" +
+        "_run_ids\030\002 \003(\tR\014activeRunIds\022\037\n\013cpu_perc" +
+        "ent\030\003 \001(\001R\ncpuPercent\022!\n\014memory_bytes\030\004 " +
+        "\001(\004R\013memoryBytes\022*\n\021timestamp_unix_ms\030\005 " +
+        "\001(\003R\017timestampUnixMs\"\256\001\n\nWelcomeAck\022\037\n\013a" +
+        "pi_version\030\001 \001(\tR\napiVersion\022\037\n\013instance" +
+        "_id\030\002 \001(\tR\ninstanceId\0224\n\026heartbeat_inter" +
+        "val_sec\030\003 \001(\005R\024heartbeatIntervalSec\022(\n\020s" +
+        "upports_run_ack\030\004 \001(\010R\016supportsRunAck\"\177\n" +
+        "\006RunAck\022\025\n\006run_id\030\001 \001(\tR\005runId\022\033\n\tevent_" +
+        "seq\030\002 \001(\004R\010eventSeq\022%\n\016commit_version\030\003 " +
+        "\001(\004R\rcommitVersion\022\032\n\010rejected\030\004 \001(\010R\010re" +
+        "jected\"<\n\023WorkerUpdateCommand\022%\n\016target_" +
+        "version\030\001 \001(\tR\rtargetVersion\"c\n\022WorkerUp" +
+        "dateReport\022\033\n\tworker_id\030\001 \001(\tR\010workerId\022" +
+        "0\n\006status\030\002 \001(\0132\030.harness.v1.UpdateStatu" +
+        "sR\006status\"\261\001\n\031RevokeSessionGrantCommand\022" +
+        "\025\n\006run_id\030\001 \001(\tR\005runId\022\035\n\nsession_id\030\002 \001" +
+        "(\tR\tsessionId\022)\n\004kind\030\003 \001(\0162\025.harness.v1" +
+        ".GrantKindR\004kind\022\024\n\005value\030\004 \001(\tR\005value\022\035" +
+        "\n\nrevoke_all\030\005 \001(\010R\trevokeAll\"K\n\025RetryMc" +
+        "pServerCommand\022\025\n\006run_id\030\001 \001(\tR\005runId\022\033\n" +
+        "\tserver_id\030\002 \001(\tR\010serverId\"\230\001\n\021RestoreFi" +
+        "leTarget\022#\n\rrelative_path\030\001 \001(\tR\014relativ" +
+        "ePath\022\037\n\013delete_file\030\002 \001(\010R\ndeleteFile\022\030" +
+        "\n\007content\030\003 \001(\014R\007content\022#\n\ris_executabl" +
+        "e\030\004 \001(\010R\014isExecutable\"\240\004\n\026WorkspaceActio" +
+        "nRequest\022\033\n\taction_id\030\001 \001(\tR\010actionId\022\035\n" +
+        "\nsession_id\030\002 \001(\tR\tsessionId\0223\n\004kind\030\003 \001" +
+        "(\0162\037.harness.v1.WorkspaceActionKindR\004kin" +
+        "d\0229\n\tworkspace\030\004 \001(\0132\033.harness.v1.Worksp" +
+        "aceSourceR\tworkspace\022.\n\023github_access_to" +
+        "ken\030\005 \001(\tR\021githubAccessToken\022&\n\017github_b" +
+        "ot_name\030\006 \001(\tR\rgithubBotName\022(\n\020github_b" +
+        "ot_email\030\007 \001(\tR\016githubBotEmail\022F\n\017restor" +
+        "e_targets\030\010 \003(\0132\035.harness.v1.RestoreFile" +
+        "TargetR\016restoreTargets\022%\n\016capture_backup" +
+        "\030\t \001(\010R\rcaptureBackup\022>\n\ngit_action\030\n \001(" +
+        "\0132\037.harness.v1.RunGitActionRequestR\tgitA" +
+        "ction\022)\n\020checkpoint_title\030\013 \001(\tR\017checkpo" +
+        "intTitle\"\272\004\n\027WorkspaceActionResponse\022\033\n\t" +
+        "action_id\030\001 \001(\tR\010actionId\022\016\n\002ok\030\002 \001(\010R\002o" +
+        "k\022#\n\rerror_message\030\003 \001(\tR\014errorMessage\022$" +
+        "\n\016has_git_update\030\004 \001(\010R\014hasGitUpdate\0227\n\013" +
+        "git_outcome\030\005 \001(\0132\026.harness.v1.GitOutcom" +
+        "eR\ngitOutcome\022<\n\ncheckpoint\030\006 \001(\0132\034.harn" +
+        "ess.v1.CheckpointRecordR\ncheckpoint\0220\n\005b" +
+        "lobs\030\007 \003(\0132\032.harness.v1.CheckpointBlobR\005" +
+        "blobs\022%\n\016restored_files\030\010 \003(\tR\rrestoredF" +
+        "iles\022#\n\rdeleted_files\030\t \003(\tR\014deletedFile" +
+        "s\022=\n\ngit_status\030\n \001(\0132\036.harness.v1.GitWo" +
+        "rkspaceStatusR\tgitStatus\022\037\n\013git_message\030" +
+        "\013 \001(\tR\ngitMessage\0221\n\005diffs\030\014 \003(\0132\033.harne" +
+        "ss.v1.FileUnifiedDiffR\005diffs\022\037\n\013commit_h" +
+        "ash\030\r \001(\tR\ncommitHash\"\365\001\n\016BrowserCommand" +
+        "\022\035\n\nsession_id\030\001 \001(\tR\tsessionId\0222\n\004kind\030" +
+        "\002 \001(\0162\036.harness.v1.BrowserCommandKindR\004k" +
+        "ind\022\034\n\tstreaming\030\003 \001(\010R\tstreaming\022=\n\ncon" +
+        "troller\030\004 \001(\0162\035.harness.v1.BrowserContro" +
+        "llerR\ncontroller\0223\n\005input\030\005 \001(\0132\035.harnes" +
+        "s.v1.BrowserInputEventR\005input\"\327\004\n\024Worker" +
+        "ToControlFrame\022/\n\005hello\030\001 \001(\0132\027.harness." +
+        "v1.WorkerHelloH\000R\005hello\022;\n\theartbeat\030\002 \001" +
+        "(\0132\033.harness.v1.WorkerHeartbeatH\000R\theart" +
+        "beat\0223\n\trun_event\030\003 \001(\0132\024.harness.v1.Run" +
+        "EventH\000R\010runEvent\022=\n\nrun_commit\030\004 \001(\0132\034." +
+        "harness.v1.TaskCommitBundleH\000R\trunCommit" +
+        "\022(\n\017ack_control_seq\030\005 \001(\004H\000R\rackControlS" +
+        "eq\022E\n\rupdate_report\030\006 \001(\0132\036.harness.v1.W" +
+        "orkerUpdateReportH\000R\014updateReport\022]\n\027wor" +
+        "kspace_action_result\030\007 \001(\0132#.harness.v1." +
+        "WorkspaceActionResponseH\000R\025workspaceActi" +
+        "onResult\022G\n\016browser_stream\030\010 \001(\0132\036.harne" +
+        "ss.v1.BrowserStreamEventH\000R\rbrowserStrea" +
+        "m\022;\n\007refresh\030\t \001(\0132\037.harness.v1.TokenRef" +
+        "reshRequestH\000R\007refreshB\007\n\005frame\"\264\006\n\024Cont" +
+        "rolToWorkerFrame\022\037\n\013control_seq\030\001 \001(\004R\nc" +
+        "ontrolSeq\0222\n\007welcome\030\002 \001(\0132\026.harness.v1." +
+        "WelcomeAckH\000R\007welcome\022C\n\014dispatch_run\030\003 " +
+        "\001(\0132\036.harness.v1.TaskDispatchBundleH\000R\013d" +
+        "ispatchRun\022N\n\021resolve_interrupt\030\004 \001(\0132\037." +
+        "harness.v1.InterruptResolutionH\000R\020resolv" +
+        "eInterrupt\022$\n\rcancel_run_id\030\005 \001(\tH\000R\013can" +
+        "celRunId\022$\n\rack_event_seq\030\006 \001(\004H\000R\013ackEv" +
+        "entSeq\022F\n\rupdate_worker\030\007 \001(\0132\037.harness." +
+        "v1.WorkerUpdateCommandH\000R\014updateWorker\022-" +
+        "\n\007run_ack\030\010 \001(\0132\022.harness.v1.RunAckH\000R\006r" +
+        "unAck\022J\n\014revoke_grant\030\t \001(\0132%.harness.v1" +
+        ".RevokeSessionGrantCommandH\000R\013revokeGran" +
+        "t\022@\n\tretry_mcp\030\n \001(\0132!.harness.v1.RetryM" +
+        "cpServerCommandH\000R\010retryMcp\022O\n\020workspace" +
+        "_action\030\013 \001(\0132\".harness.v1.WorkspaceActi" +
+        "onRequestH\000R\017workspaceAction\022E\n\017browser_" +
+        "command\030\014 \001(\0132\032.harness.v1.BrowserComman" +
+        "dH\000R\016browserCommand\022@\n\trefreshed\030\r \001(\0132 " +
+        ".harness.v1.TokenRefreshResponseH\000R\trefr" +
+        "eshedB\007\n\005frame\"j\n\023TokenRefreshRequest\022\025\n" +
+        "\006run_id\030\001 \001(\tR\005runId\022\035\n\nprofile_id\030\002 \001(\t" +
+        "R\tprofileId\022\035\n\nrequest_id\030\003 \001(\tR\trequest" +
+        "Id\"n\n\024TokenRefreshResponse\022\035\n\nrequest_id" +
+        "\030\001 \001(\tR\trequestId\022!\n\014access_token\030\002 \001(\tR" +
+        "\013accessToken\022\024\n\005error\030\003 \001(\tR\005error*\262\001\n\023W" +
+        "orkspaceActionKind\022%\n!WORKSPACE_ACTION_K" +
+        "IND_UNSPECIFIED\020\000\022,\n(WORKSPACE_ACTION_KI" +
+        "ND_CAPTURE_CHECKPOINT\020\001\022\'\n#WORKSPACE_ACT" +
+        "ION_KIND_RESTORE_FILES\020\002\022\035\n\031WORKSPACE_AC" +
+        "TION_KIND_GIT\020\003*\320\001\n\022BrowserCommandKind\022$" +
+        "\n BROWSER_COMMAND_KIND_UNSPECIFIED\020\000\022&\n\"" +
+        "BROWSER_COMMAND_KIND_SET_STREAMING\020\001\022\'\n#" +
+        "BROWSER_COMMAND_KIND_SET_CONTROLLER\020\002\022\036\n" +
+        "\032BROWSER_COMMAND_KIND_INPUT\020\003\022#\n\037BROWSER" +
+        "_COMMAND_KIND_CLOSE_PAGE\020\0042k\n\023WorkerTunn" +
+        "elService\022T\n\nOpenTunnel\022 .harness.v1.Wor" +
+        "kerToControlFrame\032 .harness.v1.ControlTo" +
+        "WorkerFrame(\0010\001Br\n\023com.harnessgroup.v1P\001" +
+        "ZFgithub.com/zhangjiongai-debug/HarnessG" +
+        "roup/gen/go/harness/v1;harnessv1\252\002\nHarne" +
+        "ss.V1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -235,7 +276,7 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_WorkerHello_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_WorkerHello_descriptor,
-        new java.lang.String[] { "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ApiVersion", "BuildVersion", "OneshotRunId", "AuthToken", "BuildCommit", "SandboxCapabilities", });
+        new java.lang.String[] { "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ApiVersion", "BuildVersion", "OneshotRunId", "AuthToken", "BuildCommit", "SandboxCapabilities", "BrowserCapabilities", });
     internal_static_harness_v1_WorkerHello_LabelsEntry_descriptor =
       internal_static_harness_v1_WorkerHello_descriptor.getNestedType(0);
     internal_static_harness_v1_WorkerHello_LabelsEntry_fieldAccessorTable = new
@@ -302,18 +343,36 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_WorkspaceActionResponse_descriptor,
         new java.lang.String[] { "ActionId", "Ok", "ErrorMessage", "HasGitUpdate", "GitOutcome", "Checkpoint", "Blobs", "RestoredFiles", "DeletedFiles", "GitStatus", "GitMessage", "Diffs", "CommitHash", });
-    internal_static_harness_v1_WorkerToControlFrame_descriptor =
+    internal_static_harness_v1_BrowserCommand_descriptor =
       getDescriptor().getMessageType(11);
+    internal_static_harness_v1_BrowserCommand_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_BrowserCommand_descriptor,
+        new java.lang.String[] { "SessionId", "Kind", "Streaming", "Controller", "Input", });
+    internal_static_harness_v1_WorkerToControlFrame_descriptor =
+      getDescriptor().getMessageType(12);
     internal_static_harness_v1_WorkerToControlFrame_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_WorkerToControlFrame_descriptor,
-        new java.lang.String[] { "Hello", "Heartbeat", "RunEvent", "RunCommit", "AckControlSeq", "UpdateReport", "WorkspaceActionResult", "Frame", });
+        new java.lang.String[] { "Hello", "Heartbeat", "RunEvent", "RunCommit", "AckControlSeq", "UpdateReport", "WorkspaceActionResult", "BrowserStream", "Refresh", "Frame", });
     internal_static_harness_v1_ControlToWorkerFrame_descriptor =
-      getDescriptor().getMessageType(12);
+      getDescriptor().getMessageType(13);
     internal_static_harness_v1_ControlToWorkerFrame_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ControlToWorkerFrame_descriptor,
-        new java.lang.String[] { "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction", "Frame", });
+        new java.lang.String[] { "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction", "BrowserCommand", "Refreshed", "Frame", });
+    internal_static_harness_v1_TokenRefreshRequest_descriptor =
+      getDescriptor().getMessageType(14);
+    internal_static_harness_v1_TokenRefreshRequest_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_TokenRefreshRequest_descriptor,
+        new java.lang.String[] { "RunId", "ProfileId", "RequestId", });
+    internal_static_harness_v1_TokenRefreshResponse_descriptor =
+      getDescriptor().getMessageType(15);
+    internal_static_harness_v1_TokenRefreshResponse_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_TokenRefreshResponse_descriptor,
+        new java.lang.String[] { "RequestId", "AccessToken", "Error", });
     descriptor.resolveAllFeaturesImmutable();
     com.harnessgroup.v1.Types.getDescriptor();
     com.harnessgroup.v1.Execution.getDescriptor();

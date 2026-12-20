@@ -46,6 +46,9 @@ public protocol HV1CatalogServiceClientInterface: Sendable {
     func `listModelProfiles`(request: HV1ListModelProfilesRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListModelProfilesResponse>
 
     @available(iOS 13, *)
+    func `testModel`(request: HV1TestModelRequest, headers: Connect.Headers) async -> ResponseMessage<HV1TestModelResponse>
+
+    @available(iOS 13, *)
     func `listProviderModels`(request: HV1ListProviderModelsRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListProviderModelsResponse>
 
     @available(iOS 13, *)
@@ -170,6 +173,11 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
     }
 
     @available(iOS 13, *)
+    public func `testModel`(request: HV1TestModelRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1TestModelResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/TestModel", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `listProviderModels`(request: HV1ListProviderModelsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ListProviderModelsResponse> {
         return await self.client.unary(path: "/harness.v1.CatalogService/ListProviderModels", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -282,6 +290,7 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
             public static let deleteSession = Connect.MethodSpec(name: "DeleteSession", service: "harness.v1.CatalogService", type: .unary)
             public static let upsertModelProfile = Connect.MethodSpec(name: "UpsertModelProfile", service: "harness.v1.CatalogService", type: .unary)
             public static let listModelProfiles = Connect.MethodSpec(name: "ListModelProfiles", service: "harness.v1.CatalogService", type: .unary)
+            public static let testModel = Connect.MethodSpec(name: "TestModel", service: "harness.v1.CatalogService", type: .unary)
             public static let listProviderModels = Connect.MethodSpec(name: "ListProviderModels", service: "harness.v1.CatalogService", type: .unary)
             public static let deleteModelProfile = Connect.MethodSpec(name: "DeleteModelProfile", service: "harness.v1.CatalogService", type: .unary)
             public static let startChatGptOauth = Connect.MethodSpec(name: "StartChatGptOAuth", service: "harness.v1.CatalogService", type: .unary)

@@ -172,4 +172,19 @@ java.lang.String defaultValue);
    * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
    */
   com.harnessgroup.v1.SandboxCapabilitiesOrBuilder getSandboxCapabilitiesOrBuilder();
+
+  /**
+   * <code>.harness.v1.BrowserCapabilities browser_capabilities = 13 [json_name = "browserCapabilities"];</code>
+   * @return Whether the browserCapabilities field is set.
+   */
+  boolean hasBrowserCapabilities();
+  /**
+   * <code>.harness.v1.BrowserCapabilities browser_capabilities = 13 [json_name = "browserCapabilities"];</code>
+   * @return The browserCapabilities.
+   */
+  com.harnessgroup.v1.BrowserCapabilities getBrowserCapabilities();
+  /**
+   * <code>.harness.v1.BrowserCapabilities browser_capabilities = 13 [json_name = "browserCapabilities"];</code>
+   */
+  com.harnessgroup.v1.BrowserCapabilitiesOrBuilder getBrowserCapabilitiesOrBuilder();
 }

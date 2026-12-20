@@ -67,6 +67,52 @@ public nonisolated enum HV1WorkspaceActionKind: SwiftProtobuf.Enum, Swift.CaseIt
 
 }
 
+public nonisolated enum HV1BrowserCommandKind: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case setStreaming // = 1
+  case setController // = 2
+  case input // = 3
+  case closePage // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .setStreaming
+    case 2: self = .setController
+    case 3: self = .input
+    case 4: self = .closePage
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .setStreaming: return 1
+    case .setController: return 2
+    case .input: return 3
+    case .closePage: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1BrowserCommandKind] = [
+    .unspecified,
+    .setStreaming,
+    .setController,
+    .input,
+    .closePage,
+  ]
+
+}
+
 public nonisolated struct HV1WorkerHello: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -135,6 +181,15 @@ public nonisolated struct HV1WorkerHello: @unchecked Sendable {
   public var hasSandboxCapabilities: Bool {_storage._sandboxCapabilities != nil}
   /// Clears the value of `sandboxCapabilities`. Subsequent reads from it will return its default value.
   public mutating func clearSandboxCapabilities() {_uniqueStorage()._sandboxCapabilities = nil}
+
+  public var browserCapabilities: HV1BrowserCapabilities {
+    get {_storage._browserCapabilities ?? HV1BrowserCapabilities()}
+    set {_uniqueStorage()._browserCapabilities = newValue}
+  }
+  /// Returns true if `browserCapabilities` has been explicitly set.
+  public var hasBrowserCapabilities: Bool {_storage._browserCapabilities != nil}
+  /// Clears the value of `browserCapabilities`. Subsequent reads from it will return its default value.
+  public mutating func clearBrowserCapabilities() {_uniqueStorage()._browserCapabilities = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -451,6 +506,35 @@ public nonisolated struct HV1WorkspaceActionResponse: @unchecked Sendable {
   fileprivate var _storage = _StorageClass.defaultInstance
 }
 
+public nonisolated struct HV1BrowserCommand: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var kind: HV1BrowserCommandKind = .unspecified
+
+  public var streaming: Bool = false
+
+  public var controller: HV1BrowserController = .unspecified
+
+  public var input: HV1BrowserInputEvent {
+    get {_input ?? HV1BrowserInputEvent()}
+    set {_input = newValue}
+  }
+  /// Returns true if `input` has been explicitly set.
+  public var hasInput: Bool {self._input != nil}
+  /// Clears the value of `input`. Subsequent reads from it will return its default value.
+  public mutating func clearInput() {self._input = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _input: HV1BrowserInputEvent? = nil
+}
+
 public nonisolated struct HV1WorkerToControlFrame: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -514,6 +598,22 @@ public nonisolated struct HV1WorkerToControlFrame: Sendable {
     set {frame = .workspaceActionResult(newValue)}
   }
 
+  public var browserStream: HV1BrowserStreamEvent {
+    get {
+      if case .browserStream(let v)? = frame {return v}
+      return HV1BrowserStreamEvent()
+    }
+    set {frame = .browserStream(newValue)}
+  }
+
+  public var refresh: HV1TokenRefreshRequest {
+    get {
+      if case .refresh(let v)? = frame {return v}
+      return HV1TokenRefreshRequest()
+    }
+    set {frame = .refresh(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Frame: Equatable, Sendable {
@@ -524,6 +624,8 @@ public nonisolated struct HV1WorkerToControlFrame: Sendable {
     case ackControlSeq(UInt64)
     case updateReport(HV1WorkerUpdateReport)
     case workspaceActionResult(HV1WorkspaceActionResponse)
+    case browserStream(HV1BrowserStreamEvent)
+    case refresh(HV1TokenRefreshRequest)
 
   }
 
@@ -619,6 +721,22 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     set {frame = .workspaceAction(newValue)}
   }
 
+  public var browserCommand: HV1BrowserCommand {
+    get {
+      if case .browserCommand(let v)? = frame {return v}
+      return HV1BrowserCommand()
+    }
+    set {frame = .browserCommand(newValue)}
+  }
+
+  public var refreshed: HV1TokenRefreshResponse {
+    get {
+      if case .refreshed(let v)? = frame {return v}
+      return HV1TokenRefreshResponse()
+    }
+    set {frame = .refreshed(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Frame: Equatable, Sendable {
@@ -632,8 +750,42 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     case revokeGrant(HV1RevokeSessionGrantCommand)
     case retryMcp(HV1RetryMcpServerCommand)
     case workspaceAction(HV1WorkspaceActionRequest)
+    case browserCommand(HV1BrowserCommand)
+    case refreshed(HV1TokenRefreshResponse)
 
   }
+
+  public init() {}
+}
+
+public nonisolated struct HV1TokenRefreshRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var runID: String = String()
+
+  public var profileID: String = String()
+
+  public var requestID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1TokenRefreshResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var requestID: String = String()
+
+  public var accessToken: String = String()
+
+  public var error: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 }
@@ -646,9 +798,13 @@ nonisolated extension HV1WorkspaceActionKind: SwiftProtobuf._ProtoNameProviding 
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0WORKSPACE_ACTION_KIND_UNSPECIFIED\0\u{1}WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT\0\u{1}WORKSPACE_ACTION_KIND_RESTORE_FILES\0\u{1}WORKSPACE_ACTION_KIND_GIT\0")
 }
 
+nonisolated extension HV1BrowserCommandKind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0BROWSER_COMMAND_KIND_UNSPECIFIED\0\u{1}BROWSER_COMMAND_KIND_SET_STREAMING\0\u{1}BROWSER_COMMAND_KIND_SET_CONTROLLER\0\u{1}BROWSER_COMMAND_KIND_INPUT\0\u{1}BROWSER_COMMAND_KIND_CLOSE_PAGE\0")
+}
+
 nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkerHello"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}hostname\0\u{1}os\0\u{1}arch\0\u{1}labels\0\u{3}max_concurrency\0\u{3}api_version\0\u{3}build_version\0\u{3}oneshot_run_id\0\u{3}auth_token\0\u{3}build_commit\0\u{3}sandbox_capabilities\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}hostname\0\u{1}os\0\u{1}arch\0\u{1}labels\0\u{3}max_concurrency\0\u{3}api_version\0\u{3}build_version\0\u{3}oneshot_run_id\0\u{3}auth_token\0\u{3}build_commit\0\u{3}sandbox_capabilities\0\u{3}browser_capabilities\0")
 
   fileprivate class _StorageClass {
     var _workerID: String = String()
@@ -663,6 +819,7 @@ nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._Mess
     var _authToken: String = String()
     var _buildCommit: String = String()
     var _sandboxCapabilities: HV1SandboxCapabilities? = nil
+    var _browserCapabilities: HV1BrowserCapabilities? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -685,6 +842,7 @@ nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._Mess
       _authToken = source._authToken
       _buildCommit = source._buildCommit
       _sandboxCapabilities = source._sandboxCapabilities
+      _browserCapabilities = source._browserCapabilities
     }
   }
 
@@ -715,6 +873,7 @@ nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._Mess
         case 10: try { try decoder.decodeSingularStringField(value: &_storage._authToken) }()
         case 11: try { try decoder.decodeSingularStringField(value: &_storage._buildCommit) }()
         case 12: try { try decoder.decodeSingularMessageField(value: &_storage._sandboxCapabilities) }()
+        case 13: try { try decoder.decodeSingularMessageField(value: &_storage._browserCapabilities) }()
         default: break
         }
       }
@@ -763,6 +922,9 @@ nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._Mess
       try { if let v = _storage._sandboxCapabilities {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
       } }()
+      try { if let v = _storage._browserCapabilities {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -784,6 +946,7 @@ nonisolated extension HV1WorkerHello: SwiftProtobuf.Message, SwiftProtobuf._Mess
         if _storage._authToken != rhs_storage._authToken {return false}
         if _storage._buildCommit != rhs_storage._buildCommit {return false}
         if _storage._sandboxCapabilities != rhs_storage._sandboxCapabilities {return false}
+        if _storage._browserCapabilities != rhs_storage._browserCapabilities {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -1426,9 +1589,63 @@ nonisolated extension HV1WorkspaceActionResponse: SwiftProtobuf.Message, SwiftPr
   }
 }
 
+nonisolated extension HV1BrowserCommand: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".BrowserCommand"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{1}kind\0\u{1}streaming\0\u{1}controller\0\u{1}input\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.streaming) }()
+      case 4: try { try decoder.decodeSingularEnumField(value: &self.controller) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._input) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if self.kind != .unspecified {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 2)
+    }
+    if self.streaming != false {
+      try visitor.visitSingularBoolField(value: self.streaming, fieldNumber: 3)
+    }
+    if self.controller != .unspecified {
+      try visitor.visitSingularEnumField(value: self.controller, fieldNumber: 4)
+    }
+    try { if let v = self._input {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1BrowserCommand, rhs: HV1BrowserCommand) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.streaming != rhs.streaming {return false}
+    if lhs.controller != rhs.controller {return false}
+    if lhs._input != rhs._input {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkerToControlFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hello\0\u{1}heartbeat\0\u{3}run_event\0\u{3}run_commit\0\u{3}ack_control_seq\0\u{3}update_report\0\u{3}workspace_action_result\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}hello\0\u{1}heartbeat\0\u{3}run_event\0\u{3}run_commit\0\u{3}ack_control_seq\0\u{3}update_report\0\u{3}workspace_action_result\0\u{3}browser_stream\0\u{1}refresh\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1522,6 +1739,32 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
           self.frame = .workspaceActionResult(v)
         }
       }()
+      case 8: try {
+        var v: HV1BrowserStreamEvent?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .browserStream(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .browserStream(v)
+        }
+      }()
+      case 9: try {
+        var v: HV1TokenRefreshRequest?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .refresh(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .refresh(v)
+        }
+      }()
       default: break
       }
     }
@@ -1561,6 +1804,14 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
       guard case .workspaceActionResult(let v)? = self.frame else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
     }()
+    case .browserStream?: try {
+      guard case .browserStream(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    }()
+    case .refresh?: try {
+      guard case .refresh(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -1575,7 +1826,7 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ControlToWorkerFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0\u{3}run_ack\0\u{3}revoke_grant\0\u{3}retry_mcp\0\u{3}workspace_action\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0\u{3}run_ack\0\u{3}revoke_grant\0\u{3}retry_mcp\0\u{3}workspace_action\0\u{3}browser_command\0\u{1}refreshed\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1704,6 +1955,32 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
           self.frame = .workspaceAction(v)
         }
       }()
+      case 12: try {
+        var v: HV1BrowserCommand?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .browserCommand(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .browserCommand(v)
+        }
+      }()
+      case 13: try {
+        var v: HV1TokenRefreshResponse?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .refreshed(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .refreshed(v)
+        }
+      }()
       default: break
       }
     }
@@ -1758,6 +2035,14 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
       guard case .workspaceAction(let v)? = self.frame else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
     }()
+    case .browserCommand?: try {
+      guard case .browserCommand(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+    }()
+    case .refreshed?: try {
+      guard case .refreshed(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -1766,6 +2051,86 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
   public static func ==(lhs: HV1ControlToWorkerFrame, rhs: HV1ControlToWorkerFrame) -> Bool {
     if lhs.controlSeq != rhs.controlSeq {return false}
     if lhs.frame != rhs.frame {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1TokenRefreshRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TokenRefreshRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}profile_id\0\u{3}request_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.profileID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 1)
+    }
+    if !self.profileID.isEmpty {
+      try visitor.visitSingularStringField(value: self.profileID, fieldNumber: 2)
+    }
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1TokenRefreshRequest, rhs: HV1TokenRefreshRequest) -> Bool {
+    if lhs.runID != rhs.runID {return false}
+    if lhs.profileID != rhs.profileID {return false}
+    if lhs.requestID != rhs.requestID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1TokenRefreshResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TokenRefreshResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}request_id\0\u{3}access_token\0\u{1}error\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.accessToken) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.error) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 1)
+    }
+    if !self.accessToken.isEmpty {
+      try visitor.visitSingularStringField(value: self.accessToken, fieldNumber: 2)
+    }
+    if !self.error.isEmpty {
+      try visitor.visitSingularStringField(value: self.error, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1TokenRefreshResponse, rhs: HV1TokenRefreshResponse) -> Bool {
+    if lhs.requestID != rhs.requestID {return false}
+    if lhs.accessToken != rhs.accessToken {return false}
+    if lhs.error != rhs.error {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -4,7 +4,18 @@ import Foundation
 struct ClientKitTestRunner {
     static func main() async throws {
         try await testArtifactDownload()
+        try testDesktopFeatures()
+        var policy = ExecutionPolicyDTO(goalBlockLimit: 3, goalPaused: false)
+        policy.toolFeatures = ToolFeaturePolicyDTO(mcpEnabled: false, subagentEnabled: false)
+        assert(policy.explicitZeroFields?.contains("goal_paused") == true)
+        let submission = SubmitTurnRequestDTO(projectId: "p", sessionId: "s", evaluatorModelProfileId: "judge", auxiliaryModelProfileId: "aux", policyOverride: policy)
+        let payload = try JSONEncoder().encode(submission)
+        let decodedSubmission = try JSONDecoder().decode(SubmitTurnRequestDTO.self, from: payload)
+        assert(decodedSubmission.auxiliaryModelProfileId == "aux" && decodedSubmission.policyOverride == policy)
+        let reviewed = try JSONDecoder().decode(SessionDetailDTO.self, from: Data(#"{"goalReviews":["met"]}"#.utf8))
+        assert(reviewed.goalReviews == ["met"])
         try testF01ToF05ModelsAndVision()
+        try testX03X04BrowserAndToolFeatures()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
         {"runId":"run-42","sessionId":"sess-7","seq":"12","timestampUnixMs":"1734500000000","streamDelta":{"messageId":"msg-1","text":"Hello HarnessGroup"}}
@@ -949,5 +960,165 @@ extension ClientKitTestRunner {
         assert(cpEv.checkpointCreated?.id == "cp_ev1")
         assert(cpEv.checkpointCreated?.kind == .tool)
         print("F01-F05 ClientKit DTO & vision tests passed!")
+    }
+
+    static func testX03X04BrowserAndToolFeatures() throws {
+        // 1. M07 explicitZeroFields includes tool_features.* leaf paths.
+        let policy = ExecutionPolicyDTO(
+            toolFeatures: ToolFeaturePolicyDTO(
+                browserEnabled: false,
+                teamToolsEnabled: false,
+                taskGraphToolsEnabled: true
+            )
+        )
+        let zeroFields = policy.explicitZeroFields ?? []
+        assert(zeroFields.contains("tool_features.browser_enabled"))
+        assert(zeroFields.contains("tool_features.team_tools_enabled"))
+        assert(!zeroFields.contains("tool_features.task_graph_tools_enabled"))
+
+        // 2. BrowserPiP overlay state transitions & centered floating geometry.
+        assert(BrowserPiP.state(userControls: false, handoffPending: false, loginPage: false, paymentPrompt: false) == .compact)
+        assert(BrowserPiP.state(userControls: true, handoffPending: false, loginPage: false, paymentPrompt: false) == .intervention)
+        assert(BrowserPiP.state(userControls: false, handoffPending: true, loginPage: false, paymentPrompt: false) == .intervention)
+        assert(BrowserPiP.state(userControls: false, handoffPending: false, loginPage: true, paymentPrompt: false) == .intervention)
+        assert(BrowserPiP.state(userControls: false, handoffPending: false, loginPage: false, paymentPrompt: true) == .intervention)
+
+        let clampedSmall = BrowserPiP.clampSize(CGSize(width: 100, height: 80))
+        assert(clampedSmall == BrowserPiP.minSize)
+        let centered = BrowserPiP.centeredFrame(
+            size: CGSize(width: 800, height: 520),
+            around: CGRect(x: 100, y: 100, width: 1200, height: 800),
+            visible: CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        )
+        assert(centered.midX == 700 && centered.midY == 500)
+        assert(!BrowserPiP.shouldHideOnRunEnd(otherRunActive: false, userControls: true, handoffPending: false, openedManually: false))
+        assert(BrowserPiP.shouldHideOnRunEnd(otherRunActive: false, userControls: false, handoffPending: false, openedManually: false))
+
+        // 3. BrowserGeometry coordinate mapping (view point -> page CSS pixels).
+        let fitted = BrowserGeometry.fit(page: CGSize(width: 1280, height: 860), in: CGSize(width: 640, height: 500))
+        assert(abs(fitted.width - 640) < 0.01 && abs(fitted.height - 430) < 0.01 && fitted.minX == 0 && fitted.minY == 0)
+        let mapped = BrowserGeometry.pagePoint(CGPoint(x: 320, y: 215), page: CGSize(width: 1280, height: 860), in: CGSize(width: 640, height: 500))
+        assert(mapped != nil && abs((mapped?.x ?? 0) - 640) < 0.5 && abs((mapped?.y ?? 0) - 430) < 0.5)
+        assert(BrowserGeometry.pagePoint(CGPoint(x: 320, y: 490), page: CGSize(width: 1280, height: 860), in: CGSize(width: 640, height: 500)) == nil)
+
+        // 4. BrowserStreamEventDTO, BrowserPageStateDTO, WorkerNodeInfoDTO.browserCapabilities, InterruptRequestDTO
+        let streamJSON = """
+        {
+          "sessionId": "s-br",
+          "state": {
+            "sessionId": "s-br",
+            "workerId": "w1",
+            "active": true,
+            "url": "https://passport.example.com/login",
+            "title": "欢迎登录",
+            "controller": "BROWSER_CONTROLLER_USER",
+            "handoffReason": "请完成登录",
+            "loginPage": true,
+            "paymentPromptPending": false,
+            "viewportWidth": 1280,
+            "viewportHeight": 860
+          },
+          "jpegFrame": "/9j/4A==",
+          "frameWidth": 1280,
+          "frameHeight": 860,
+          "frameSeq": "7"
+        }
+        """
+        let streamEv = try JSONDecoder().decode(BrowserStreamEventDTO.self, from: Data(streamJSON.utf8))
+        assert(streamEv.sessionId == "s-br")
+        assert(streamEv.state?.active == true)
+        assert(streamEv.state?.controller == .user)
+        assert(streamEv.state?.loginPage == true)
+        assert(streamEv.state?.handoffReason == "请完成登录")
+        assert(streamEv.frameSeq == 7)
+        assert(streamEv.jpegFrame?.count == 4)
+
+        let workerJSON = """
+        {"workerId":"w1","online":true,"browserCapabilities":{"available":true,"executableName":"Google Chrome","detail":"/Applications/Google Chrome.app"}}
+        """
+        let worker = try JSONDecoder().decode(WorkerNodeInfoDTO.self, from: Data(workerJSON.utf8))
+        assert(worker.browserCapabilities?.available == true)
+        assert(worker.browserCapabilities?.executableName == "Google Chrome")
+
+        let takeoverJSON = """
+        {"interruptId":"i1","runId":"r1","sessionId":"s-br","kind":"INTERRUPT_KIND_BROWSER_TAKEOVER","toolName":"browser_handoff","reason":"请登录"}
+        """
+        let takeover = try JSONDecoder().decode(InterruptRequestDTO.self, from: Data(takeoverJSON.utf8))
+        assert(takeover.isBrowserTakeover && !takeover.isBrowserPayment)
+
+        let paymentJSON = """
+        {"interruptId":"i2","runId":"r1","sessionId":"s-br","kind":"INTERRUPT_KIND_TOOL_APPROVAL","toolName":"browser_click","reason":"支付确认"}
+        """
+        let payment = try JSONDecoder().decode(InterruptRequestDTO.self, from: Data(paymentJSON.utf8))
+        assert(payment.isBrowserPayment && !payment.isBrowserTakeover)
+
+        print("X03-X04 browser & M07 tool feature ClientKit tests passed!")
+    }
+}
+
+extension ClientKitTestRunner {
+    static func testDesktopFeatures() throws {
+        var qwen = ModelProfileDTO()
+        qwen.id = "qwen"
+        qwen.baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        precondition(qwen.supportsModelBalance && qwen.billingVendor == .qwen)
+        precondition(VoiceInputSupport.profile(in: [qwen], selectedID: "") == nil)
+        qwen.hasApiKey = true
+        var other = qwen
+        other.id = "other"
+        other.baseUrl = "https://workspace.cn-beijing.maas.aliyuncs.com/v1"
+        precondition(VoiceInputSupport.profile(in: [qwen, other], selectedID: other.id) == other)
+        other.baseUrl = "https://api.x.ai/v1"
+        precondition(other.billingVendor == .xai)
+        precondition(VoiceInputSupport.profile(in: [other, qwen], selectedID: other.id) == qwen)
+        precondition(ProviderBalanceAmount(currency: "USD", value: "0.00").display == "$0.00")
+        for host in ["http://api.x.ai", "https://api.x.ai.invalid", "https://dashscope.aliyuncs.com.example", "https://user@dashscope.aliyuncs.com"] {
+            other.baseUrl = host
+            precondition(!other.supportsModelBalance)
+        }
+
+        var wav = Data("RIFF".utf8) + Data([38, 0, 0, 0]) + Data("WAVEfmt ".utf8)
+        wav += Data([16,0,0,0,1,0,1,0,128,62,0,0,0,125,0,0,2,0,16,0])
+        wav += Data("data".utf8) + Data([2,0,0,0,0,0])
+        precondition(VoiceInputSupport.isSilent(wav))
+        wav[44] = 31
+        precondition(VoiceInputSupport.isSilent(wav))
+        wav[45] = 128
+        precondition(!VoiceInputSupport.isSilent(wav))
+        precondition(VoiceInputSupport.isSilent(Data(wav.prefix(12))))
+        let hints = VoiceInputSupport.hints(workspace: "Project A", title: "运行 Go tests", draft: "运行  Go\ntests",
+                                            window: ["project a", "AXSecureTextField", "Xcode"])
+        precondition(hints.count == 4 && hints.contains("运行 Go tests") && hints.contains("Project A") && hints.contains("Xcode"))
+        precondition(hints.last?.contains("HarnessGroup") == true)
+        let long = VoiceInputSupport.hints(workspace: "My Repo", title: "语音测试", draft: String(repeating: "好", count: 500),
+                                           window: ["one", "two", "three"])
+        precondition(long.count == 5 && long.allSatisfy { $0.unicodeScalars.count <= 400 })
+        for field in ["AXSecureTextField", "Password", "验证码", "API_Key", "AccessKey Secret", "sk-abcdef123456"] {
+            precondition(VoiceInputSupport.sensitive(field))
+        }
+        let local = VoiceInputSupport.hints(workspace: "Repo", title: "翻译 README", draft: "保持 Markdown", window: [])
+        precondition(local.count == 4 && local.contains("保持 Markdown"))
+
+        let a = RunNotice(endpoint: "a", session: "sid", run: "run")
+        let b = RunNotice(endpoint: "b", session: "sid", run: "run")
+        precondition(RunNotice(payload: a.payload) == a && RunNotice(payload: ["session": "sid"]) == nil)
+        let sessions = try JSONDecoder().decode([SessionSummaryDTO].self, from: Data(#"[{"id":"other"},{"id":"sid","projectId":"project"}]"#.utf8))
+        precondition(a.target(in: sessions, endpointID: "a")?.projectId == "project")
+        precondition(a.target(in: sessions, endpointID: "b") == nil && a.target(in: [], endpointID: "a") == nil)
+        var history = RunNoticeHistory()
+        precondition(history.consume(a, status: .running, enabled: true, active: false) == nil)
+        precondition(history.consume(a, status: .completed, enabled: true, active: false) == "任务已完成")
+        precondition(history.consume(a, status: .completed, enabled: true, active: false) == nil)
+        precondition(history.consume(b, status: .failedWorkerLost, enabled: true, active: false) == "任务执行失败")
+        let stored = try JSONEncoder().encode(history.recent)
+        var restored = RunNoticeHistory(recent: try JSONDecoder().decode([RunNotice].self, from: stored))
+        precondition(restored.consume(b, status: .failed, enabled: true, active: false) == nil)
+        for (status, enabled, active) in [(RunStatusDTO.failed, true, true), (.completed, false, false),
+                                           (.paused, true, false), (.cancelled, true, false)] {
+            var silent = RunNoticeHistory()
+            precondition(silent.consume(a, status: status, enabled: enabled, active: active) == nil)
+            precondition(silent.consume(a, status: status, enabled: true, active: false) == nil)
+        }
+        print("U01–U03 desktop feature tests passed!")
     }
 }

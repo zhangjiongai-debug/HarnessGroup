@@ -351,6 +351,55 @@ func (PermissionMode) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_types_proto_rawDescGZIP(), []int{5}
 }
 
+type BrowserController int32
+
+const (
+	BrowserController_BROWSER_CONTROLLER_UNSPECIFIED BrowserController = 0
+	BrowserController_BROWSER_CONTROLLER_AI          BrowserController = 1
+	BrowserController_BROWSER_CONTROLLER_USER        BrowserController = 2
+)
+
+// Enum value maps for BrowserController.
+var (
+	BrowserController_name = map[int32]string{
+		0: "BROWSER_CONTROLLER_UNSPECIFIED",
+		1: "BROWSER_CONTROLLER_AI",
+		2: "BROWSER_CONTROLLER_USER",
+	}
+	BrowserController_value = map[string]int32{
+		"BROWSER_CONTROLLER_UNSPECIFIED": 0,
+		"BROWSER_CONTROLLER_AI":          1,
+		"BROWSER_CONTROLLER_USER":        2,
+	}
+)
+
+func (x BrowserController) Enum() *BrowserController {
+	p := new(BrowserController)
+	*p = x
+	return p
+}
+
+func (x BrowserController) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BrowserController) Descriptor() protoreflect.EnumDescriptor {
+	return file_harness_v1_types_proto_enumTypes[6].Descriptor()
+}
+
+func (BrowserController) Type() protoreflect.EnumType {
+	return &file_harness_v1_types_proto_enumTypes[6]
+}
+
+func (x BrowserController) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BrowserController.Descriptor instead.
+func (BrowserController) EnumDescriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{6}
+}
+
 type GrantKind int32
 
 const (
@@ -384,11 +433,11 @@ func (x GrantKind) String() string {
 }
 
 func (GrantKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[6].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[7].Descriptor()
 }
 
 func (GrantKind) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[6]
+	return &file_harness_v1_types_proto_enumTypes[7]
 }
 
 func (x GrantKind) Number() protoreflect.EnumNumber {
@@ -397,7 +446,7 @@ func (x GrantKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use GrantKind.Descriptor instead.
 func (GrantKind) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{6}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{7}
 }
 
 type HookStage int32
@@ -439,11 +488,11 @@ func (x HookStage) String() string {
 }
 
 func (HookStage) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[7].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[8].Descriptor()
 }
 
 func (HookStage) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[7]
+	return &file_harness_v1_types_proto_enumTypes[8]
 }
 
 func (x HookStage) Number() protoreflect.EnumNumber {
@@ -452,7 +501,7 @@ func (x HookStage) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use HookStage.Descriptor instead.
 func (HookStage) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{7}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{8}
 }
 
 type PauseReason int32
@@ -497,11 +546,11 @@ func (x PauseReason) String() string {
 }
 
 func (PauseReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[8].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[9].Descriptor()
 }
 
 func (PauseReason) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[8]
+	return &file_harness_v1_types_proto_enumTypes[9]
 }
 
 func (x PauseReason) Number() protoreflect.EnumNumber {
@@ -510,7 +559,7 @@ func (x PauseReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PauseReason.Descriptor instead.
 func (PauseReason) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{8}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{9}
 }
 
 type CheckpointKind int32
@@ -549,11 +598,11 @@ func (x CheckpointKind) String() string {
 }
 
 func (CheckpointKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[9].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[10].Descriptor()
 }
 
 func (CheckpointKind) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[9]
+	return &file_harness_v1_types_proto_enumTypes[10]
 }
 
 func (x CheckpointKind) Number() protoreflect.EnumNumber {
@@ -562,7 +611,7 @@ func (x CheckpointKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CheckpointKind.Descriptor instead.
 func (CheckpointKind) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{9}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{10}
 }
 
 type GitDeliveryState int32
@@ -607,11 +656,11 @@ func (x GitDeliveryState) String() string {
 }
 
 func (GitDeliveryState) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[10].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[11].Descriptor()
 }
 
 func (GitDeliveryState) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[10]
+	return &file_harness_v1_types_proto_enumTypes[11]
 }
 
 func (x GitDeliveryState) Number() protoreflect.EnumNumber {
@@ -620,7 +669,7 @@ func (x GitDeliveryState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use GitDeliveryState.Descriptor instead.
 func (GitDeliveryState) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{10}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{11}
 }
 
 type UpdatePhase int32
@@ -671,11 +720,11 @@ func (x UpdatePhase) String() string {
 }
 
 func (UpdatePhase) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[11].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[12].Descriptor()
 }
 
 func (UpdatePhase) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[11]
+	return &file_harness_v1_types_proto_enumTypes[12]
 }
 
 func (x UpdatePhase) Number() protoreflect.EnumNumber {
@@ -684,7 +733,7 @@ func (x UpdatePhase) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UpdatePhase.Descriptor instead.
 func (UpdatePhase) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{11}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{12}
 }
 
 // Encrypted reasoning state preserved across stateless multi-turn OpenAI Responses calls.
@@ -2182,6 +2231,7 @@ type ModelRouting struct {
 	Main          *ModelEndpoint         `protobuf:"bytes,1,opt,name=main,proto3" json:"main,omitempty"`
 	Evaluator     *ModelEndpoint         `protobuf:"bytes,2,opt,name=evaluator,proto3" json:"evaluator,omitempty"`
 	Lightweight   *ModelEndpoint         `protobuf:"bytes,3,opt,name=lightweight,proto3" json:"lightweight,omitempty"`
+	Auxiliary     *ModelEndpoint         `protobuf:"bytes,4,opt,name=auxiliary,proto3" json:"auxiliary,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2233,6 +2283,13 @@ func (x *ModelRouting) GetEvaluator() *ModelEndpoint {
 func (x *ModelRouting) GetLightweight() *ModelEndpoint {
 	if x != nil {
 		return x.Lightweight
+	}
+	return nil
+}
+
+func (x *ModelRouting) GetAuxiliary() *ModelEndpoint {
+	if x != nil {
+		return x.Auxiliary
 	}
 	return nil
 }
@@ -2305,6 +2362,317 @@ func (x *SandboxPolicy) GetProtectedWritePaths() []string {
 	return nil
 }
 
+// Probed browser availability reported by a worker node (X03).
+type BrowserCapabilities struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Available      bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	ExecutableName string                 `protobuf:"bytes,2,opt,name=executable_name,json=executableName,proto3" json:"executable_name,omitempty"`
+	Detail         string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *BrowserCapabilities) Reset() {
+	*x = BrowserCapabilities{}
+	mi := &file_harness_v1_types_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BrowserCapabilities) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BrowserCapabilities) ProtoMessage() {}
+
+func (x *BrowserCapabilities) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_types_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BrowserCapabilities.ProtoReflect.Descriptor instead.
+func (*BrowserCapabilities) Descriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *BrowserCapabilities) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *BrowserCapabilities) GetExecutableName() string {
+	if x != nil {
+		return x.ExecutableName
+	}
+	return ""
+}
+
+func (x *BrowserCapabilities) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// Advanced optional tool groups (M07 forward-compatible interface).
+type ToolFeaturePolicy struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	BrowserEnabled        bool                   `protobuf:"varint,1,opt,name=browser_enabled,json=browserEnabled,proto3" json:"browser_enabled,omitempty"`
+	TeamToolsEnabled      bool                   `protobuf:"varint,2,opt,name=team_tools_enabled,json=teamToolsEnabled,proto3" json:"team_tools_enabled,omitempty"`
+	TaskGraphToolsEnabled bool                   `protobuf:"varint,3,opt,name=task_graph_tools_enabled,json=taskGraphToolsEnabled,proto3" json:"task_graph_tools_enabled,omitempty"`
+	ScheduleToolsEnabled  bool                   `protobuf:"varint,4,opt,name=schedule_tools_enabled,json=scheduleToolsEnabled,proto3" json:"schedule_tools_enabled,omitempty"`
+	WorkflowToolsEnabled  bool                   `protobuf:"varint,5,opt,name=workflow_tools_enabled,json=workflowToolsEnabled,proto3" json:"workflow_tools_enabled,omitempty"`
+	McpEnabled            *bool                  `protobuf:"varint,6,opt,name=mcp_enabled,json=mcpEnabled,proto3,oneof" json:"mcp_enabled,omitempty"`
+	SubagentEnabled       *bool                  `protobuf:"varint,7,opt,name=subagent_enabled,json=subagentEnabled,proto3,oneof" json:"subagent_enabled,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ToolFeaturePolicy) Reset() {
+	*x = ToolFeaturePolicy{}
+	mi := &file_harness_v1_types_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolFeaturePolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolFeaturePolicy) ProtoMessage() {}
+
+func (x *ToolFeaturePolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_types_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolFeaturePolicy.ProtoReflect.Descriptor instead.
+func (*ToolFeaturePolicy) Descriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ToolFeaturePolicy) GetBrowserEnabled() bool {
+	if x != nil {
+		return x.BrowserEnabled
+	}
+	return false
+}
+
+func (x *ToolFeaturePolicy) GetTeamToolsEnabled() bool {
+	if x != nil {
+		return x.TeamToolsEnabled
+	}
+	return false
+}
+
+func (x *ToolFeaturePolicy) GetTaskGraphToolsEnabled() bool {
+	if x != nil {
+		return x.TaskGraphToolsEnabled
+	}
+	return false
+}
+
+func (x *ToolFeaturePolicy) GetScheduleToolsEnabled() bool {
+	if x != nil {
+		return x.ScheduleToolsEnabled
+	}
+	return false
+}
+
+func (x *ToolFeaturePolicy) GetWorkflowToolsEnabled() bool {
+	if x != nil {
+		return x.WorkflowToolsEnabled
+	}
+	return false
+}
+
+func (x *ToolFeaturePolicy) GetMcpEnabled() bool {
+	if x != nil && x.McpEnabled != nil {
+		return *x.McpEnabled
+	}
+	return false
+}
+
+func (x *ToolFeaturePolicy) GetSubagentEnabled() bool {
+	if x != nil && x.SubagentEnabled != nil {
+		return *x.SubagentEnabled
+	}
+	return false
+}
+
+// Live state of a session's remote headless Chromium page (X03/X04).
+type BrowserPageState struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	SessionId            string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	WorkerId             string                 `protobuf:"bytes,2,opt,name=worker_id,json=workerId,proto3" json:"worker_id,omitempty"`
+	Active               bool                   `protobuf:"varint,3,opt,name=active,proto3" json:"active,omitempty"`
+	Url                  string                 `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
+	Title                string                 `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	Controller           BrowserController      `protobuf:"varint,6,opt,name=controller,proto3,enum=harness.v1.BrowserController" json:"controller,omitempty"`
+	HandoffReason        string                 `protobuf:"bytes,7,opt,name=handoff_reason,json=handoffReason,proto3" json:"handoff_reason,omitempty"`
+	LoginPage            bool                   `protobuf:"varint,8,opt,name=login_page,json=loginPage,proto3" json:"login_page,omitempty"`
+	PaymentPromptPending bool                   `protobuf:"varint,9,opt,name=payment_prompt_pending,json=paymentPromptPending,proto3" json:"payment_prompt_pending,omitempty"`
+	CanGoBack            bool                   `protobuf:"varint,10,opt,name=can_go_back,json=canGoBack,proto3" json:"can_go_back,omitempty"`
+	CanGoForward         bool                   `protobuf:"varint,11,opt,name=can_go_forward,json=canGoForward,proto3" json:"can_go_forward,omitempty"`
+	ViewportWidth        float64                `protobuf:"fixed64,12,opt,name=viewport_width,json=viewportWidth,proto3" json:"viewport_width,omitempty"`
+	ViewportHeight       float64                `protobuf:"fixed64,13,opt,name=viewport_height,json=viewportHeight,proto3" json:"viewport_height,omitempty"`
+	UpdatedAtUnixMs      int64                  `protobuf:"varint,14,opt,name=updated_at_unix_ms,json=updatedAtUnixMs,proto3" json:"updated_at_unix_ms,omitempty"`
+	ErrorMessage         string                 `protobuf:"bytes,15,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *BrowserPageState) Reset() {
+	*x = BrowserPageState{}
+	mi := &file_harness_v1_types_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BrowserPageState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BrowserPageState) ProtoMessage() {}
+
+func (x *BrowserPageState) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_types_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BrowserPageState.ProtoReflect.Descriptor instead.
+func (*BrowserPageState) Descriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *BrowserPageState) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *BrowserPageState) GetWorkerId() string {
+	if x != nil {
+		return x.WorkerId
+	}
+	return ""
+}
+
+func (x *BrowserPageState) GetActive() bool {
+	if x != nil {
+		return x.Active
+	}
+	return false
+}
+
+func (x *BrowserPageState) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *BrowserPageState) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *BrowserPageState) GetController() BrowserController {
+	if x != nil {
+		return x.Controller
+	}
+	return BrowserController_BROWSER_CONTROLLER_UNSPECIFIED
+}
+
+func (x *BrowserPageState) GetHandoffReason() string {
+	if x != nil {
+		return x.HandoffReason
+	}
+	return ""
+}
+
+func (x *BrowserPageState) GetLoginPage() bool {
+	if x != nil {
+		return x.LoginPage
+	}
+	return false
+}
+
+func (x *BrowserPageState) GetPaymentPromptPending() bool {
+	if x != nil {
+		return x.PaymentPromptPending
+	}
+	return false
+}
+
+func (x *BrowserPageState) GetCanGoBack() bool {
+	if x != nil {
+		return x.CanGoBack
+	}
+	return false
+}
+
+func (x *BrowserPageState) GetCanGoForward() bool {
+	if x != nil {
+		return x.CanGoForward
+	}
+	return false
+}
+
+func (x *BrowserPageState) GetViewportWidth() float64 {
+	if x != nil {
+		return x.ViewportWidth
+	}
+	return 0
+}
+
+func (x *BrowserPageState) GetViewportHeight() float64 {
+	if x != nil {
+		return x.ViewportHeight
+	}
+	return 0
+}
+
+func (x *BrowserPageState) GetUpdatedAtUnixMs() int64 {
+	if x != nil {
+		return x.UpdatedAtUnixMs
+	}
+	return 0
+}
+
+func (x *BrowserPageState) GetErrorMessage() string {
+	if x != nil {
+		return x.ErrorMessage
+	}
+	return ""
+}
+
 // Probed terminal sandbox capabilities reported by a worker node.
 type SandboxCapabilities struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
@@ -2321,7 +2689,7 @@ type SandboxCapabilities struct {
 
 func (x *SandboxCapabilities) Reset() {
 	*x = SandboxCapabilities{}
-	mi := &file_harness_v1_types_proto_msgTypes[20]
+	mi := &file_harness_v1_types_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2333,7 +2701,7 @@ func (x *SandboxCapabilities) String() string {
 func (*SandboxCapabilities) ProtoMessage() {}
 
 func (x *SandboxCapabilities) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[20]
+	mi := &file_harness_v1_types_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2346,7 +2714,7 @@ func (x *SandboxCapabilities) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SandboxCapabilities.ProtoReflect.Descriptor instead.
 func (*SandboxCapabilities) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{20}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SandboxCapabilities) GetBackend() string {
@@ -2413,7 +2781,7 @@ type SandboxStatus struct {
 
 func (x *SandboxStatus) Reset() {
 	*x = SandboxStatus{}
-	mi := &file_harness_v1_types_proto_msgTypes[21]
+	mi := &file_harness_v1_types_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2425,7 +2793,7 @@ func (x *SandboxStatus) String() string {
 func (*SandboxStatus) ProtoMessage() {}
 
 func (x *SandboxStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[21]
+	mi := &file_harness_v1_types_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2438,7 +2806,7 @@ func (x *SandboxStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SandboxStatus.ProtoReflect.Descriptor instead.
 func (*SandboxStatus) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{21}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SandboxStatus) GetBackend() string {
@@ -2498,7 +2866,7 @@ type SessionGrant struct {
 
 func (x *SessionGrant) Reset() {
 	*x = SessionGrant{}
-	mi := &file_harness_v1_types_proto_msgTypes[22]
+	mi := &file_harness_v1_types_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2510,7 +2878,7 @@ func (x *SessionGrant) String() string {
 func (*SessionGrant) ProtoMessage() {}
 
 func (x *SessionGrant) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[22]
+	mi := &file_harness_v1_types_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2523,7 +2891,7 @@ func (x *SessionGrant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionGrant.ProtoReflect.Descriptor instead.
 func (*SessionGrant) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{22}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SessionGrant) GetId() string {
@@ -2580,7 +2948,7 @@ type ShellHookSpec struct {
 
 func (x *ShellHookSpec) Reset() {
 	*x = ShellHookSpec{}
-	mi := &file_harness_v1_types_proto_msgTypes[23]
+	mi := &file_harness_v1_types_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2592,7 +2960,7 @@ func (x *ShellHookSpec) String() string {
 func (*ShellHookSpec) ProtoMessage() {}
 
 func (x *ShellHookSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[23]
+	mi := &file_harness_v1_types_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2605,7 +2973,7 @@ func (x *ShellHookSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShellHookSpec.ProtoReflect.Descriptor instead.
 func (*ShellHookSpec) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{23}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ShellHookSpec) GetStage() HookStage {
@@ -2672,13 +3040,17 @@ type ExecutionPolicy struct {
 	AutoWake *bool `protobuf:"varint,21,opt,name=auto_wake,json=autoWake,proto3,oneof" json:"auto_wake,omitempty"`
 	// Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
 	HeadlessBackground bool `protobuf:"varint,22,opt,name=headless_background,json=headlessBackground,proto3" json:"headless_background,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Advanced optional tool group switches (M07). Default all false.
+	ToolFeatures   *ToolFeaturePolicy `protobuf:"bytes,23,opt,name=tool_features,json=toolFeatures,proto3" json:"tool_features,omitempty"`
+	GoalBlockLimit int32              `protobuf:"varint,24,opt,name=goal_block_limit,json=goalBlockLimit,proto3" json:"goal_block_limit,omitempty"`
+	GoalPaused     bool               `protobuf:"varint,25,opt,name=goal_paused,json=goalPaused,proto3" json:"goal_paused,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ExecutionPolicy) Reset() {
 	*x = ExecutionPolicy{}
-	mi := &file_harness_v1_types_proto_msgTypes[24]
+	mi := &file_harness_v1_types_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2690,7 +3062,7 @@ func (x *ExecutionPolicy) String() string {
 func (*ExecutionPolicy) ProtoMessage() {}
 
 func (x *ExecutionPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[24]
+	mi := &file_harness_v1_types_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2703,7 +3075,7 @@ func (x *ExecutionPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionPolicy.ProtoReflect.Descriptor instead.
 func (*ExecutionPolicy) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{24}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ExecutionPolicy) GetPermissionMode() PermissionMode {
@@ -2860,6 +3232,27 @@ func (x *ExecutionPolicy) GetHeadlessBackground() bool {
 	return false
 }
 
+func (x *ExecutionPolicy) GetToolFeatures() *ToolFeaturePolicy {
+	if x != nil {
+		return x.ToolFeatures
+	}
+	return nil
+}
+
+func (x *ExecutionPolicy) GetGoalBlockLimit() int32 {
+	if x != nil {
+		return x.GoalBlockLimit
+	}
+	return 0
+}
+
+func (x *ExecutionPolicy) GetGoalPaused() bool {
+	if x != nil {
+		return x.GoalPaused
+	}
+	return false
+}
+
 type ArtifactMeta struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2876,7 +3269,7 @@ type ArtifactMeta struct {
 
 func (x *ArtifactMeta) Reset() {
 	*x = ArtifactMeta{}
-	mi := &file_harness_v1_types_proto_msgTypes[25]
+	mi := &file_harness_v1_types_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2888,7 +3281,7 @@ func (x *ArtifactMeta) String() string {
 func (*ArtifactMeta) ProtoMessage() {}
 
 func (x *ArtifactMeta) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[25]
+	mi := &file_harness_v1_types_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2901,7 +3294,7 @@ func (x *ArtifactMeta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactMeta.ProtoReflect.Descriptor instead.
 func (*ArtifactMeta) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{25}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ArtifactMeta) GetId() string {
@@ -2980,7 +3373,7 @@ type FileChangeDiff struct {
 
 func (x *FileChangeDiff) Reset() {
 	*x = FileChangeDiff{}
-	mi := &file_harness_v1_types_proto_msgTypes[26]
+	mi := &file_harness_v1_types_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2992,7 +3385,7 @@ func (x *FileChangeDiff) String() string {
 func (*FileChangeDiff) ProtoMessage() {}
 
 func (x *FileChangeDiff) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[26]
+	mi := &file_harness_v1_types_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3005,7 +3398,7 @@ func (x *FileChangeDiff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileChangeDiff.ProtoReflect.Descriptor instead.
 func (*FileChangeDiff) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{26}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *FileChangeDiff) GetPath() string {
@@ -3108,7 +3501,7 @@ type GitOutcome struct {
 
 func (x *GitOutcome) Reset() {
 	*x = GitOutcome{}
-	mi := &file_harness_v1_types_proto_msgTypes[27]
+	mi := &file_harness_v1_types_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3120,7 +3513,7 @@ func (x *GitOutcome) String() string {
 func (*GitOutcome) ProtoMessage() {}
 
 func (x *GitOutcome) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[27]
+	mi := &file_harness_v1_types_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3133,7 +3526,7 @@ func (x *GitOutcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitOutcome.ProtoReflect.Descriptor instead.
 func (*GitOutcome) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{27}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GitOutcome) GetHeadSha() string {
@@ -3203,7 +3596,7 @@ type FileSnapshot struct {
 
 func (x *FileSnapshot) Reset() {
 	*x = FileSnapshot{}
-	mi := &file_harness_v1_types_proto_msgTypes[28]
+	mi := &file_harness_v1_types_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3215,7 +3608,7 @@ func (x *FileSnapshot) String() string {
 func (*FileSnapshot) ProtoMessage() {}
 
 func (x *FileSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[28]
+	mi := &file_harness_v1_types_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3228,7 +3621,7 @@ func (x *FileSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileSnapshot.ProtoReflect.Descriptor instead.
 func (*FileSnapshot) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{28}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *FileSnapshot) GetSha256() string {
@@ -3266,7 +3659,7 @@ type CheckpointFileChange struct {
 
 func (x *CheckpointFileChange) Reset() {
 	*x = CheckpointFileChange{}
-	mi := &file_harness_v1_types_proto_msgTypes[29]
+	mi := &file_harness_v1_types_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3278,7 +3671,7 @@ func (x *CheckpointFileChange) String() string {
 func (*CheckpointFileChange) ProtoMessage() {}
 
 func (x *CheckpointFileChange) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[29]
+	mi := &file_harness_v1_types_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3291,7 +3684,7 @@ func (x *CheckpointFileChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckpointFileChange.ProtoReflect.Descriptor instead.
 func (*CheckpointFileChange) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{29}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CheckpointFileChange) GetRelativePath() string {
@@ -3356,7 +3749,7 @@ type CheckpointRecord struct {
 
 func (x *CheckpointRecord) Reset() {
 	*x = CheckpointRecord{}
-	mi := &file_harness_v1_types_proto_msgTypes[30]
+	mi := &file_harness_v1_types_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3368,7 +3761,7 @@ func (x *CheckpointRecord) String() string {
 func (*CheckpointRecord) ProtoMessage() {}
 
 func (x *CheckpointRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[30]
+	mi := &file_harness_v1_types_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3381,7 +3774,7 @@ func (x *CheckpointRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckpointRecord.ProtoReflect.Descriptor instead.
 func (*CheckpointRecord) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{30}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CheckpointRecord) GetId() string {
@@ -3478,7 +3871,7 @@ type CheckpointBlob struct {
 
 func (x *CheckpointBlob) Reset() {
 	*x = CheckpointBlob{}
-	mi := &file_harness_v1_types_proto_msgTypes[31]
+	mi := &file_harness_v1_types_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3490,7 +3883,7 @@ func (x *CheckpointBlob) String() string {
 func (*CheckpointBlob) ProtoMessage() {}
 
 func (x *CheckpointBlob) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[31]
+	mi := &file_harness_v1_types_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3503,7 +3896,7 @@ func (x *CheckpointBlob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckpointBlob.ProtoReflect.Descriptor instead.
 func (*CheckpointBlob) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{31}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CheckpointBlob) GetSha256() string {
@@ -3537,7 +3930,7 @@ type SessionFileChangeSummary struct {
 
 func (x *SessionFileChangeSummary) Reset() {
 	*x = SessionFileChangeSummary{}
-	mi := &file_harness_v1_types_proto_msgTypes[32]
+	mi := &file_harness_v1_types_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3549,7 +3942,7 @@ func (x *SessionFileChangeSummary) String() string {
 func (*SessionFileChangeSummary) ProtoMessage() {}
 
 func (x *SessionFileChangeSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[32]
+	mi := &file_harness_v1_types_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3562,7 +3955,7 @@ func (x *SessionFileChangeSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFileChangeSummary.ProtoReflect.Descriptor instead.
 func (*SessionFileChangeSummary) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{32}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SessionFileChangeSummary) GetRelativePath() string {
@@ -3644,7 +4037,7 @@ type FileUnifiedDiff struct {
 
 func (x *FileUnifiedDiff) Reset() {
 	*x = FileUnifiedDiff{}
-	mi := &file_harness_v1_types_proto_msgTypes[33]
+	mi := &file_harness_v1_types_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3656,7 +4049,7 @@ func (x *FileUnifiedDiff) String() string {
 func (*FileUnifiedDiff) ProtoMessage() {}
 
 func (x *FileUnifiedDiff) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[33]
+	mi := &file_harness_v1_types_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3669,7 +4062,7 @@ func (x *FileUnifiedDiff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileUnifiedDiff.ProtoReflect.Descriptor instead.
 func (*FileUnifiedDiff) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{33}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *FileUnifiedDiff) GetPath() string {
@@ -3742,7 +4135,7 @@ type GitFileItem struct {
 
 func (x *GitFileItem) Reset() {
 	*x = GitFileItem{}
-	mi := &file_harness_v1_types_proto_msgTypes[34]
+	mi := &file_harness_v1_types_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3754,7 +4147,7 @@ func (x *GitFileItem) String() string {
 func (*GitFileItem) ProtoMessage() {}
 
 func (x *GitFileItem) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[34]
+	mi := &file_harness_v1_types_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3767,7 +4160,7 @@ func (x *GitFileItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitFileItem.ProtoReflect.Descriptor instead.
 func (*GitFileItem) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{34}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GitFileItem) GetPath() string {
@@ -3826,7 +4219,7 @@ type GitCommitItem struct {
 
 func (x *GitCommitItem) Reset() {
 	*x = GitCommitItem{}
-	mi := &file_harness_v1_types_proto_msgTypes[35]
+	mi := &file_harness_v1_types_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3838,7 +4231,7 @@ func (x *GitCommitItem) String() string {
 func (*GitCommitItem) ProtoMessage() {}
 
 func (x *GitCommitItem) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[35]
+	mi := &file_harness_v1_types_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3851,7 +4244,7 @@ func (x *GitCommitItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitCommitItem.ProtoReflect.Descriptor instead.
 func (*GitCommitItem) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{35}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GitCommitItem) GetHash() string {
@@ -3917,7 +4310,7 @@ type GitWorkspaceStatus struct {
 
 func (x *GitWorkspaceStatus) Reset() {
 	*x = GitWorkspaceStatus{}
-	mi := &file_harness_v1_types_proto_msgTypes[36]
+	mi := &file_harness_v1_types_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3929,7 +4322,7 @@ func (x *GitWorkspaceStatus) String() string {
 func (*GitWorkspaceStatus) ProtoMessage() {}
 
 func (x *GitWorkspaceStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[36]
+	mi := &file_harness_v1_types_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3942,7 +4335,7 @@ func (x *GitWorkspaceStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitWorkspaceStatus.ProtoReflect.Descriptor instead.
 func (*GitWorkspaceStatus) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{36}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GitWorkspaceStatus) GetIsRepo() bool {
@@ -4056,7 +4449,7 @@ type UpdateStatus struct {
 
 func (x *UpdateStatus) Reset() {
 	*x = UpdateStatus{}
-	mi := &file_harness_v1_types_proto_msgTypes[37]
+	mi := &file_harness_v1_types_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4068,7 +4461,7 @@ func (x *UpdateStatus) String() string {
 func (*UpdateStatus) ProtoMessage() {}
 
 func (x *UpdateStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[37]
+	mi := &file_harness_v1_types_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4081,7 +4474,7 @@ func (x *UpdateStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateStatus.ProtoReflect.Descriptor instead.
 func (*UpdateStatus) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{37}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UpdateStatus) GetPhase() UpdatePhase {
@@ -4311,16 +4704,53 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x11ExtraHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0e\n" +
-	"\f_temperature\"\xb3\x01\n" +
+	"\f_temperature\"\xec\x01\n" +
 	"\fModelRouting\x12-\n" +
 	"\x04main\x18\x01 \x01(\v2\x19.harness.v1.ModelEndpointR\x04main\x127\n" +
 	"\tevaluator\x18\x02 \x01(\v2\x19.harness.v1.ModelEndpointR\tevaluator\x12;\n" +
-	"\vlightweight\x18\x03 \x01(\v2\x19.harness.v1.ModelEndpointR\vlightweight\"\xb4\x01\n" +
+	"\vlightweight\x18\x03 \x01(\v2\x19.harness.v1.ModelEndpointR\vlightweight\x127\n" +
+	"\tauxiliary\x18\x04 \x01(\v2\x19.harness.v1.ModelEndpointR\tauxiliary\"\xb4\x01\n" +
 	"\rSandboxPolicy\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12#\n" +
 	"\rallow_network\x18\x02 \x01(\bR\fallowNetwork\x120\n" +
 	"\x14extra_writable_paths\x18\x03 \x03(\tR\x12extraWritablePaths\x122\n" +
-	"\x15protected_write_paths\x18\x04 \x03(\tR\x13protectedWritePaths\"\x96\x02\n" +
+	"\x15protected_write_paths\x18\x04 \x03(\tR\x13protectedWritePaths\"t\n" +
+	"\x13BrowserCapabilities\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12'\n" +
+	"\x0fexecutable_name\x18\x02 \x01(\tR\x0eexecutableName\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x8a\x03\n" +
+	"\x11ToolFeaturePolicy\x12'\n" +
+	"\x0fbrowser_enabled\x18\x01 \x01(\bR\x0ebrowserEnabled\x12,\n" +
+	"\x12team_tools_enabled\x18\x02 \x01(\bR\x10teamToolsEnabled\x127\n" +
+	"\x18task_graph_tools_enabled\x18\x03 \x01(\bR\x15taskGraphToolsEnabled\x124\n" +
+	"\x16schedule_tools_enabled\x18\x04 \x01(\bR\x14scheduleToolsEnabled\x124\n" +
+	"\x16workflow_tools_enabled\x18\x05 \x01(\bR\x14workflowToolsEnabled\x12$\n" +
+	"\vmcp_enabled\x18\x06 \x01(\bH\x00R\n" +
+	"mcpEnabled\x88\x01\x01\x12.\n" +
+	"\x10subagent_enabled\x18\a \x01(\bH\x01R\x0fsubagentEnabled\x88\x01\x01B\x0e\n" +
+	"\f_mcp_enabledB\x13\n" +
+	"\x11_subagent_enabled\"\xb1\x04\n" +
+	"\x10BrowserPageState\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1b\n" +
+	"\tworker_id\x18\x02 \x01(\tR\bworkerId\x12\x16\n" +
+	"\x06active\x18\x03 \x01(\bR\x06active\x12\x10\n" +
+	"\x03url\x18\x04 \x01(\tR\x03url\x12\x14\n" +
+	"\x05title\x18\x05 \x01(\tR\x05title\x12=\n" +
+	"\n" +
+	"controller\x18\x06 \x01(\x0e2\x1d.harness.v1.BrowserControllerR\n" +
+	"controller\x12%\n" +
+	"\x0ehandoff_reason\x18\a \x01(\tR\rhandoffReason\x12\x1d\n" +
+	"\n" +
+	"login_page\x18\b \x01(\bR\tloginPage\x124\n" +
+	"\x16payment_prompt_pending\x18\t \x01(\bR\x14paymentPromptPending\x12\x1e\n" +
+	"\vcan_go_back\x18\n" +
+	" \x01(\bR\tcanGoBack\x12$\n" +
+	"\x0ecan_go_forward\x18\v \x01(\bR\fcanGoForward\x12%\n" +
+	"\x0eviewport_width\x18\f \x01(\x01R\rviewportWidth\x12'\n" +
+	"\x0fviewport_height\x18\r \x01(\x01R\x0eviewportHeight\x12+\n" +
+	"\x12updated_at_unix_ms\x18\x0e \x01(\x03R\x0fupdatedAtUnixMs\x12#\n" +
+	"\rerror_message\x18\x0f \x01(\tR\ferrorMessage\"\x96\x02\n" +
 	"\x13SandboxCapabilities\x12\x18\n" +
 	"\abackend\x18\x01 \x01(\tR\abackend\x121\n" +
 	"\x14filesystem_isolation\x18\x02 \x01(\bR\x13filesystemIsolation\x12+\n" +
@@ -4350,7 +4780,8 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\amatcher\x18\x02 \x01(\tR\amatcher\x12\x18\n" +
 	"\acommand\x18\x03 \x01(\tR\acommand\x12\x1f\n" +
 	"\vtimeout_sec\x18\x04 \x01(\x05R\n" +
-	"timeoutSec\"\x8f\t\n" +
+	"timeoutSec\"\x9e\n" +
+	"\n" +
 	"\x0fExecutionPolicy\x12C\n" +
 	"\x0fpermission_mode\x18\x01 \x01(\x0e2\x1a.harness.v1.PermissionModeR\x0epermissionMode\x123\n" +
 	"\asandbox\x18\x02 \x01(\v2\x19.harness.v1.SandboxPolicyR\asandbox\x128\n" +
@@ -4376,7 +4807,11 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x12context_char_limit\x18\x13 \x01(\x05R\x10contextCharLimit\x12:\n" +
 	"\x17context_soft_cap_tokens\x18\x14 \x01(\x05H\x02R\x14contextSoftCapTokens\x88\x01\x01\x12 \n" +
 	"\tauto_wake\x18\x15 \x01(\bH\x03R\bautoWake\x88\x01\x01\x12/\n" +
-	"\x13headless_background\x18\x16 \x01(\bR\x12headlessBackgroundB\x0e\n" +
+	"\x13headless_background\x18\x16 \x01(\bR\x12headlessBackground\x12B\n" +
+	"\rtool_features\x18\x17 \x01(\v2\x1d.harness.v1.ToolFeaturePolicyR\ftoolFeatures\x12(\n" +
+	"\x10goal_block_limit\x18\x18 \x01(\x05R\x0egoalBlockLimit\x12\x1f\n" +
+	"\vgoal_paused\x18\x19 \x01(\bR\n" +
+	"goalPausedB\x0e\n" +
 	"\f_limit_turnsB\x17\n" +
 	"\x15_doom_loop_protectionB\x1a\n" +
 	"\x18_context_soft_cap_tokensB\f\n" +
@@ -4566,7 +5001,11 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x1bPERMISSION_MODE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PERMISSION_MODE_ASK\x10\x01\x12 \n" +
 	"\x1cPERMISSION_MODE_AUTO_APPROVE\x10\x02\x12\x1d\n" +
-	"\x19PERMISSION_MODE_READ_ONLY\x10\x03*[\n" +
+	"\x19PERMISSION_MODE_READ_ONLY\x10\x03*o\n" +
+	"\x11BrowserController\x12\"\n" +
+	"\x1eBROWSER_CONTROLLER_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15BROWSER_CONTROLLER_AI\x10\x01\x12\x1b\n" +
+	"\x17BROWSER_CONTROLLER_USER\x10\x02*[\n" +
 	"\tGrantKind\x12\x1a\n" +
 	"\x16GRANT_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fGRANT_KIND_TOOL\x10\x01\x12\x1d\n" +
@@ -4620,8 +5059,8 @@ func file_harness_v1_types_proto_rawDescGZIP() []byte {
 	return file_harness_v1_types_proto_rawDescData
 }
 
-var file_harness_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
-var file_harness_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_harness_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
+var file_harness_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_harness_v1_types_proto_goTypes = []any{
 	(TodoStatus)(0),                  // 0: harness.v1.TodoStatus
 	(UsageCategory)(0),               // 1: harness.v1.UsageCategory
@@ -4629,104 +5068,111 @@ var file_harness_v1_types_proto_goTypes = []any{
 	(ProviderKind)(0),                // 3: harness.v1.ProviderKind
 	(ReasoningEffort)(0),             // 4: harness.v1.ReasoningEffort
 	(PermissionMode)(0),              // 5: harness.v1.PermissionMode
-	(GrantKind)(0),                   // 6: harness.v1.GrantKind
-	(HookStage)(0),                   // 7: harness.v1.HookStage
-	(PauseReason)(0),                 // 8: harness.v1.PauseReason
-	(CheckpointKind)(0),              // 9: harness.v1.CheckpointKind
-	(GitDeliveryState)(0),            // 10: harness.v1.GitDeliveryState
-	(UpdatePhase)(0),                 // 11: harness.v1.UpdatePhase
-	(*EncryptedReasoning)(nil),       // 12: harness.v1.EncryptedReasoning
-	(*ToolUse)(nil),                  // 13: harness.v1.ToolUse
-	(*ToolResult)(nil),               // 14: harness.v1.ToolResult
-	(*ImageRef)(nil),                 // 15: harness.v1.ImageRef
-	(*ContentBlock)(nil),             // 16: harness.v1.ContentBlock
-	(*ChatMessage)(nil),              // 17: harness.v1.ChatMessage
-	(*TodoItem)(nil),                 // 18: harness.v1.TodoItem
-	(*TokenUsage)(nil),               // 19: harness.v1.TokenUsage
-	(*UsageRecord)(nil),              // 20: harness.v1.UsageRecord
-	(*MemoryItem)(nil),               // 21: harness.v1.MemoryItem
-	(*MemoryMutation)(nil),           // 22: harness.v1.MemoryMutation
-	(*SkillFile)(nil),                // 23: harness.v1.SkillFile
-	(*SkillBundle)(nil),              // 24: harness.v1.SkillBundle
-	(*StdioMcp)(nil),                 // 25: harness.v1.StdioMcp
-	(*HttpMcp)(nil),                  // 26: harness.v1.HttpMcp
-	(*McpServerSpec)(nil),            // 27: harness.v1.McpServerSpec
-	(*AcpAgentSpec)(nil),             // 28: harness.v1.AcpAgentSpec
-	(*ModelEndpoint)(nil),            // 29: harness.v1.ModelEndpoint
-	(*ModelRouting)(nil),             // 30: harness.v1.ModelRouting
-	(*SandboxPolicy)(nil),            // 31: harness.v1.SandboxPolicy
-	(*SandboxCapabilities)(nil),      // 32: harness.v1.SandboxCapabilities
-	(*SandboxStatus)(nil),            // 33: harness.v1.SandboxStatus
-	(*SessionGrant)(nil),             // 34: harness.v1.SessionGrant
-	(*ShellHookSpec)(nil),            // 35: harness.v1.ShellHookSpec
-	(*ExecutionPolicy)(nil),          // 36: harness.v1.ExecutionPolicy
-	(*ArtifactMeta)(nil),             // 37: harness.v1.ArtifactMeta
-	(*FileChangeDiff)(nil),           // 38: harness.v1.FileChangeDiff
-	(*GitOutcome)(nil),               // 39: harness.v1.GitOutcome
-	(*FileSnapshot)(nil),             // 40: harness.v1.FileSnapshot
-	(*CheckpointFileChange)(nil),     // 41: harness.v1.CheckpointFileChange
-	(*CheckpointRecord)(nil),         // 42: harness.v1.CheckpointRecord
-	(*CheckpointBlob)(nil),           // 43: harness.v1.CheckpointBlob
-	(*SessionFileChangeSummary)(nil), // 44: harness.v1.SessionFileChangeSummary
-	(*FileUnifiedDiff)(nil),          // 45: harness.v1.FileUnifiedDiff
-	(*GitFileItem)(nil),              // 46: harness.v1.GitFileItem
-	(*GitCommitItem)(nil),            // 47: harness.v1.GitCommitItem
-	(*GitWorkspaceStatus)(nil),       // 48: harness.v1.GitWorkspaceStatus
-	(*UpdateStatus)(nil),             // 49: harness.v1.UpdateStatus
-	nil,                              // 50: harness.v1.StdioMcp.EnvEntry
-	nil,                              // 51: harness.v1.HttpMcp.HeadersEntry
-	nil,                              // 52: harness.v1.AcpAgentSpec.EnvEntry
-	nil,                              // 53: harness.v1.ModelEndpoint.ExtraHeadersEntry
-	nil,                              // 54: harness.v1.CheckpointRecord.WorkspaceSnapshotEntry
+	(BrowserController)(0),           // 6: harness.v1.BrowserController
+	(GrantKind)(0),                   // 7: harness.v1.GrantKind
+	(HookStage)(0),                   // 8: harness.v1.HookStage
+	(PauseReason)(0),                 // 9: harness.v1.PauseReason
+	(CheckpointKind)(0),              // 10: harness.v1.CheckpointKind
+	(GitDeliveryState)(0),            // 11: harness.v1.GitDeliveryState
+	(UpdatePhase)(0),                 // 12: harness.v1.UpdatePhase
+	(*EncryptedReasoning)(nil),       // 13: harness.v1.EncryptedReasoning
+	(*ToolUse)(nil),                  // 14: harness.v1.ToolUse
+	(*ToolResult)(nil),               // 15: harness.v1.ToolResult
+	(*ImageRef)(nil),                 // 16: harness.v1.ImageRef
+	(*ContentBlock)(nil),             // 17: harness.v1.ContentBlock
+	(*ChatMessage)(nil),              // 18: harness.v1.ChatMessage
+	(*TodoItem)(nil),                 // 19: harness.v1.TodoItem
+	(*TokenUsage)(nil),               // 20: harness.v1.TokenUsage
+	(*UsageRecord)(nil),              // 21: harness.v1.UsageRecord
+	(*MemoryItem)(nil),               // 22: harness.v1.MemoryItem
+	(*MemoryMutation)(nil),           // 23: harness.v1.MemoryMutation
+	(*SkillFile)(nil),                // 24: harness.v1.SkillFile
+	(*SkillBundle)(nil),              // 25: harness.v1.SkillBundle
+	(*StdioMcp)(nil),                 // 26: harness.v1.StdioMcp
+	(*HttpMcp)(nil),                  // 27: harness.v1.HttpMcp
+	(*McpServerSpec)(nil),            // 28: harness.v1.McpServerSpec
+	(*AcpAgentSpec)(nil),             // 29: harness.v1.AcpAgentSpec
+	(*ModelEndpoint)(nil),            // 30: harness.v1.ModelEndpoint
+	(*ModelRouting)(nil),             // 31: harness.v1.ModelRouting
+	(*SandboxPolicy)(nil),            // 32: harness.v1.SandboxPolicy
+	(*BrowserCapabilities)(nil),      // 33: harness.v1.BrowserCapabilities
+	(*ToolFeaturePolicy)(nil),        // 34: harness.v1.ToolFeaturePolicy
+	(*BrowserPageState)(nil),         // 35: harness.v1.BrowserPageState
+	(*SandboxCapabilities)(nil),      // 36: harness.v1.SandboxCapabilities
+	(*SandboxStatus)(nil),            // 37: harness.v1.SandboxStatus
+	(*SessionGrant)(nil),             // 38: harness.v1.SessionGrant
+	(*ShellHookSpec)(nil),            // 39: harness.v1.ShellHookSpec
+	(*ExecutionPolicy)(nil),          // 40: harness.v1.ExecutionPolicy
+	(*ArtifactMeta)(nil),             // 41: harness.v1.ArtifactMeta
+	(*FileChangeDiff)(nil),           // 42: harness.v1.FileChangeDiff
+	(*GitOutcome)(nil),               // 43: harness.v1.GitOutcome
+	(*FileSnapshot)(nil),             // 44: harness.v1.FileSnapshot
+	(*CheckpointFileChange)(nil),     // 45: harness.v1.CheckpointFileChange
+	(*CheckpointRecord)(nil),         // 46: harness.v1.CheckpointRecord
+	(*CheckpointBlob)(nil),           // 47: harness.v1.CheckpointBlob
+	(*SessionFileChangeSummary)(nil), // 48: harness.v1.SessionFileChangeSummary
+	(*FileUnifiedDiff)(nil),          // 49: harness.v1.FileUnifiedDiff
+	(*GitFileItem)(nil),              // 50: harness.v1.GitFileItem
+	(*GitCommitItem)(nil),            // 51: harness.v1.GitCommitItem
+	(*GitWorkspaceStatus)(nil),       // 52: harness.v1.GitWorkspaceStatus
+	(*UpdateStatus)(nil),             // 53: harness.v1.UpdateStatus
+	nil,                              // 54: harness.v1.StdioMcp.EnvEntry
+	nil,                              // 55: harness.v1.HttpMcp.HeadersEntry
+	nil,                              // 56: harness.v1.AcpAgentSpec.EnvEntry
+	nil,                              // 57: harness.v1.ModelEndpoint.ExtraHeadersEntry
+	nil,                              // 58: harness.v1.CheckpointRecord.WorkspaceSnapshotEntry
 }
 var file_harness_v1_types_proto_depIdxs = []int32{
-	15, // 0: harness.v1.ToolResult.images:type_name -> harness.v1.ImageRef
-	12, // 1: harness.v1.ContentBlock.reasoning:type_name -> harness.v1.EncryptedReasoning
-	13, // 2: harness.v1.ContentBlock.tool_use:type_name -> harness.v1.ToolUse
-	14, // 3: harness.v1.ContentBlock.tool_result:type_name -> harness.v1.ToolResult
-	15, // 4: harness.v1.ContentBlock.image:type_name -> harness.v1.ImageRef
-	16, // 5: harness.v1.ChatMessage.blocks:type_name -> harness.v1.ContentBlock
-	15, // 6: harness.v1.ChatMessage.compacted_images:type_name -> harness.v1.ImageRef
+	16, // 0: harness.v1.ToolResult.images:type_name -> harness.v1.ImageRef
+	13, // 1: harness.v1.ContentBlock.reasoning:type_name -> harness.v1.EncryptedReasoning
+	14, // 2: harness.v1.ContentBlock.tool_use:type_name -> harness.v1.ToolUse
+	15, // 3: harness.v1.ContentBlock.tool_result:type_name -> harness.v1.ToolResult
+	16, // 4: harness.v1.ContentBlock.image:type_name -> harness.v1.ImageRef
+	17, // 5: harness.v1.ChatMessage.blocks:type_name -> harness.v1.ContentBlock
+	16, // 6: harness.v1.ChatMessage.compacted_images:type_name -> harness.v1.ImageRef
 	0,  // 7: harness.v1.TodoItem.status:type_name -> harness.v1.TodoStatus
 	1,  // 8: harness.v1.UsageRecord.category:type_name -> harness.v1.UsageCategory
-	19, // 9: harness.v1.UsageRecord.usage:type_name -> harness.v1.TokenUsage
+	20, // 9: harness.v1.UsageRecord.usage:type_name -> harness.v1.TokenUsage
 	2,  // 10: harness.v1.MemoryMutation.op:type_name -> harness.v1.MemoryMutationOp
-	21, // 11: harness.v1.MemoryMutation.item:type_name -> harness.v1.MemoryItem
-	23, // 12: harness.v1.SkillBundle.bundled_files:type_name -> harness.v1.SkillFile
-	50, // 13: harness.v1.StdioMcp.env:type_name -> harness.v1.StdioMcp.EnvEntry
-	51, // 14: harness.v1.HttpMcp.headers:type_name -> harness.v1.HttpMcp.HeadersEntry
-	25, // 15: harness.v1.McpServerSpec.stdio:type_name -> harness.v1.StdioMcp
-	26, // 16: harness.v1.McpServerSpec.http:type_name -> harness.v1.HttpMcp
-	52, // 17: harness.v1.AcpAgentSpec.env:type_name -> harness.v1.AcpAgentSpec.EnvEntry
+	22, // 11: harness.v1.MemoryMutation.item:type_name -> harness.v1.MemoryItem
+	24, // 12: harness.v1.SkillBundle.bundled_files:type_name -> harness.v1.SkillFile
+	54, // 13: harness.v1.StdioMcp.env:type_name -> harness.v1.StdioMcp.EnvEntry
+	55, // 14: harness.v1.HttpMcp.headers:type_name -> harness.v1.HttpMcp.HeadersEntry
+	26, // 15: harness.v1.McpServerSpec.stdio:type_name -> harness.v1.StdioMcp
+	27, // 16: harness.v1.McpServerSpec.http:type_name -> harness.v1.HttpMcp
+	56, // 17: harness.v1.AcpAgentSpec.env:type_name -> harness.v1.AcpAgentSpec.EnvEntry
 	3,  // 18: harness.v1.ModelEndpoint.kind:type_name -> harness.v1.ProviderKind
-	53, // 19: harness.v1.ModelEndpoint.extra_headers:type_name -> harness.v1.ModelEndpoint.ExtraHeadersEntry
+	57, // 19: harness.v1.ModelEndpoint.extra_headers:type_name -> harness.v1.ModelEndpoint.ExtraHeadersEntry
 	4,  // 20: harness.v1.ModelEndpoint.reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	29, // 21: harness.v1.ModelRouting.main:type_name -> harness.v1.ModelEndpoint
-	29, // 22: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
-	29, // 23: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
-	6,  // 24: harness.v1.SessionGrant.kind:type_name -> harness.v1.GrantKind
-	7,  // 25: harness.v1.ShellHookSpec.stage:type_name -> harness.v1.HookStage
-	5,  // 26: harness.v1.ExecutionPolicy.permission_mode:type_name -> harness.v1.PermissionMode
-	31, // 27: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
-	35, // 28: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
-	40, // 29: harness.v1.CheckpointFileChange.before:type_name -> harness.v1.FileSnapshot
-	40, // 30: harness.v1.CheckpointFileChange.after:type_name -> harness.v1.FileSnapshot
-	9,  // 31: harness.v1.CheckpointRecord.kind:type_name -> harness.v1.CheckpointKind
-	41, // 32: harness.v1.CheckpointRecord.changes:type_name -> harness.v1.CheckpointFileChange
-	54, // 33: harness.v1.CheckpointRecord.workspace_snapshot:type_name -> harness.v1.CheckpointRecord.WorkspaceSnapshotEntry
-	40, // 34: harness.v1.SessionFileChangeSummary.baseline:type_name -> harness.v1.FileSnapshot
-	40, // 35: harness.v1.SessionFileChangeSummary.current:type_name -> harness.v1.FileSnapshot
-	10, // 36: harness.v1.GitWorkspaceStatus.delivery_state:type_name -> harness.v1.GitDeliveryState
-	46, // 37: harness.v1.GitWorkspaceStatus.staged:type_name -> harness.v1.GitFileItem
-	46, // 38: harness.v1.GitWorkspaceStatus.unstaged:type_name -> harness.v1.GitFileItem
-	47, // 39: harness.v1.GitWorkspaceStatus.recent_commits:type_name -> harness.v1.GitCommitItem
-	11, // 40: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
-	40, // 41: harness.v1.CheckpointRecord.WorkspaceSnapshotEntry.value:type_name -> harness.v1.FileSnapshot
-	42, // [42:42] is the sub-list for method output_type
-	42, // [42:42] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	30, // 21: harness.v1.ModelRouting.main:type_name -> harness.v1.ModelEndpoint
+	30, // 22: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
+	30, // 23: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
+	30, // 24: harness.v1.ModelRouting.auxiliary:type_name -> harness.v1.ModelEndpoint
+	6,  // 25: harness.v1.BrowserPageState.controller:type_name -> harness.v1.BrowserController
+	7,  // 26: harness.v1.SessionGrant.kind:type_name -> harness.v1.GrantKind
+	8,  // 27: harness.v1.ShellHookSpec.stage:type_name -> harness.v1.HookStage
+	5,  // 28: harness.v1.ExecutionPolicy.permission_mode:type_name -> harness.v1.PermissionMode
+	32, // 29: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
+	39, // 30: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
+	34, // 31: harness.v1.ExecutionPolicy.tool_features:type_name -> harness.v1.ToolFeaturePolicy
+	44, // 32: harness.v1.CheckpointFileChange.before:type_name -> harness.v1.FileSnapshot
+	44, // 33: harness.v1.CheckpointFileChange.after:type_name -> harness.v1.FileSnapshot
+	10, // 34: harness.v1.CheckpointRecord.kind:type_name -> harness.v1.CheckpointKind
+	45, // 35: harness.v1.CheckpointRecord.changes:type_name -> harness.v1.CheckpointFileChange
+	58, // 36: harness.v1.CheckpointRecord.workspace_snapshot:type_name -> harness.v1.CheckpointRecord.WorkspaceSnapshotEntry
+	44, // 37: harness.v1.SessionFileChangeSummary.baseline:type_name -> harness.v1.FileSnapshot
+	44, // 38: harness.v1.SessionFileChangeSummary.current:type_name -> harness.v1.FileSnapshot
+	11, // 39: harness.v1.GitWorkspaceStatus.delivery_state:type_name -> harness.v1.GitDeliveryState
+	50, // 40: harness.v1.GitWorkspaceStatus.staged:type_name -> harness.v1.GitFileItem
+	50, // 41: harness.v1.GitWorkspaceStatus.unstaged:type_name -> harness.v1.GitFileItem
+	51, // 42: harness.v1.GitWorkspaceStatus.recent_commits:type_name -> harness.v1.GitCommitItem
+	12, // 43: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
+	44, // 44: harness.v1.CheckpointRecord.WorkspaceSnapshotEntry.value:type_name -> harness.v1.FileSnapshot
+	45, // [45:45] is the sub-list for method output_type
+	45, // [45:45] is the sub-list for method input_type
+	45, // [45:45] is the sub-list for extension type_name
+	45, // [45:45] is the sub-list for extension extendee
+	0,  // [0:45] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_types_proto_init() }
@@ -4747,16 +5193,17 @@ func file_harness_v1_types_proto_init() {
 		(*McpServerSpec_Http)(nil),
 	}
 	file_harness_v1_types_proto_msgTypes[17].OneofWrappers = []any{}
-	file_harness_v1_types_proto_msgTypes[24].OneofWrappers = []any{}
-	file_harness_v1_types_proto_msgTypes[26].OneofWrappers = []any{}
-	file_harness_v1_types_proto_msgTypes[30].OneofWrappers = []any{}
+	file_harness_v1_types_proto_msgTypes[21].OneofWrappers = []any{}
+	file_harness_v1_types_proto_msgTypes[27].OneofWrappers = []any{}
+	file_harness_v1_types_proto_msgTypes[29].OneofWrappers = []any{}
+	file_harness_v1_types_proto_msgTypes[33].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_types_proto_rawDesc), len(file_harness_v1_types_proto_rawDesc)),
-			NumEnums:      12,
-			NumMessages:   43,
+			NumEnums:      13,
+			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

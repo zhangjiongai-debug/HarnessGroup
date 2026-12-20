@@ -77,6 +77,18 @@ const (
 	// ExecutionServiceRunGitActionProcedure is the fully-qualified name of the ExecutionService's
 	// RunGitAction RPC.
 	ExecutionServiceRunGitActionProcedure = "/harness.v1.ExecutionService/RunGitAction"
+	// ExecutionServiceSubscribeBrowserProcedure is the fully-qualified name of the ExecutionService's
+	// SubscribeBrowser RPC.
+	ExecutionServiceSubscribeBrowserProcedure = "/harness.v1.ExecutionService/SubscribeBrowser"
+	// ExecutionServiceSetBrowserControllerProcedure is the fully-qualified name of the
+	// ExecutionService's SetBrowserController RPC.
+	ExecutionServiceSetBrowserControllerProcedure = "/harness.v1.ExecutionService/SetBrowserController"
+	// ExecutionServiceSendBrowserInputProcedure is the fully-qualified name of the ExecutionService's
+	// SendBrowserInput RPC.
+	ExecutionServiceSendBrowserInputProcedure = "/harness.v1.ExecutionService/SendBrowserInput"
+	// ExecutionServiceGetBrowserStateProcedure is the fully-qualified name of the ExecutionService's
+	// GetBrowserState RPC.
+	ExecutionServiceGetBrowserStateProcedure = "/harness.v1.ExecutionService/GetBrowserState"
 )
 
 // ExecutionServiceClient is a client for the harness.v1.ExecutionService service.
@@ -96,6 +108,10 @@ type ExecutionServiceClient interface {
 	RestoreCheckpoint(context.Context, *connect.Request[v1.RestoreCheckpointRequest]) (*connect.Response[v1.RestoreCheckpointResponse], error)
 	RevertSessionFiles(context.Context, *connect.Request[v1.RevertSessionFilesRequest]) (*connect.Response[v1.RevertSessionFilesResponse], error)
 	RunGitAction(context.Context, *connect.Request[v1.RunGitActionRequest]) (*connect.Response[v1.RunGitActionResponse], error)
+	SubscribeBrowser(context.Context, *connect.Request[v1.SubscribeBrowserRequest]) (*connect.ServerStreamForClient[v1.BrowserStreamEvent], error)
+	SetBrowserController(context.Context, *connect.Request[v1.SetBrowserControllerRequest]) (*connect.Response[v1.SetBrowserControllerResponse], error)
+	SendBrowserInput(context.Context, *connect.Request[v1.SendBrowserInputRequest]) (*connect.Response[v1.SendBrowserInputResponse], error)
+	GetBrowserState(context.Context, *connect.Request[v1.GetBrowserStateRequest]) (*connect.Response[v1.GetBrowserStateResponse], error)
 }
 
 // NewExecutionServiceClient constructs a client for the harness.v1.ExecutionService service. By
@@ -199,6 +215,30 @@ func NewExecutionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(executionServiceMethods.ByName("RunGitAction")),
 			connect.WithClientOptions(opts...),
 		),
+		subscribeBrowser: connect.NewClient[v1.SubscribeBrowserRequest, v1.BrowserStreamEvent](
+			httpClient,
+			baseURL+ExecutionServiceSubscribeBrowserProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("SubscribeBrowser")),
+			connect.WithClientOptions(opts...),
+		),
+		setBrowserController: connect.NewClient[v1.SetBrowserControllerRequest, v1.SetBrowserControllerResponse](
+			httpClient,
+			baseURL+ExecutionServiceSetBrowserControllerProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("SetBrowserController")),
+			connect.WithClientOptions(opts...),
+		),
+		sendBrowserInput: connect.NewClient[v1.SendBrowserInputRequest, v1.SendBrowserInputResponse](
+			httpClient,
+			baseURL+ExecutionServiceSendBrowserInputProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("SendBrowserInput")),
+			connect.WithClientOptions(opts...),
+		),
+		getBrowserState: connect.NewClient[v1.GetBrowserStateRequest, v1.GetBrowserStateResponse](
+			httpClient,
+			baseURL+ExecutionServiceGetBrowserStateProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("GetBrowserState")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -219,6 +259,10 @@ type executionServiceClient struct {
 	restoreCheckpoint      *connect.Client[v1.RestoreCheckpointRequest, v1.RestoreCheckpointResponse]
 	revertSessionFiles     *connect.Client[v1.RevertSessionFilesRequest, v1.RevertSessionFilesResponse]
 	runGitAction           *connect.Client[v1.RunGitActionRequest, v1.RunGitActionResponse]
+	subscribeBrowser       *connect.Client[v1.SubscribeBrowserRequest, v1.BrowserStreamEvent]
+	setBrowserController   *connect.Client[v1.SetBrowserControllerRequest, v1.SetBrowserControllerResponse]
+	sendBrowserInput       *connect.Client[v1.SendBrowserInputRequest, v1.SendBrowserInputResponse]
+	getBrowserState        *connect.Client[v1.GetBrowserStateRequest, v1.GetBrowserStateResponse]
 }
 
 // SubmitTurn calls harness.v1.ExecutionService.SubmitTurn.
@@ -296,6 +340,26 @@ func (c *executionServiceClient) RunGitAction(ctx context.Context, req *connect.
 	return c.runGitAction.CallUnary(ctx, req)
 }
 
+// SubscribeBrowser calls harness.v1.ExecutionService.SubscribeBrowser.
+func (c *executionServiceClient) SubscribeBrowser(ctx context.Context, req *connect.Request[v1.SubscribeBrowserRequest]) (*connect.ServerStreamForClient[v1.BrowserStreamEvent], error) {
+	return c.subscribeBrowser.CallServerStream(ctx, req)
+}
+
+// SetBrowserController calls harness.v1.ExecutionService.SetBrowserController.
+func (c *executionServiceClient) SetBrowserController(ctx context.Context, req *connect.Request[v1.SetBrowserControllerRequest]) (*connect.Response[v1.SetBrowserControllerResponse], error) {
+	return c.setBrowserController.CallUnary(ctx, req)
+}
+
+// SendBrowserInput calls harness.v1.ExecutionService.SendBrowserInput.
+func (c *executionServiceClient) SendBrowserInput(ctx context.Context, req *connect.Request[v1.SendBrowserInputRequest]) (*connect.Response[v1.SendBrowserInputResponse], error) {
+	return c.sendBrowserInput.CallUnary(ctx, req)
+}
+
+// GetBrowserState calls harness.v1.ExecutionService.GetBrowserState.
+func (c *executionServiceClient) GetBrowserState(ctx context.Context, req *connect.Request[v1.GetBrowserStateRequest]) (*connect.Response[v1.GetBrowserStateResponse], error) {
+	return c.getBrowserState.CallUnary(ctx, req)
+}
+
 // ExecutionServiceHandler is an implementation of the harness.v1.ExecutionService service.
 type ExecutionServiceHandler interface {
 	SubmitTurn(context.Context, *connect.Request[v1.SubmitTurnRequest]) (*connect.Response[v1.SubmitTurnResponse], error)
@@ -313,6 +377,10 @@ type ExecutionServiceHandler interface {
 	RestoreCheckpoint(context.Context, *connect.Request[v1.RestoreCheckpointRequest]) (*connect.Response[v1.RestoreCheckpointResponse], error)
 	RevertSessionFiles(context.Context, *connect.Request[v1.RevertSessionFilesRequest]) (*connect.Response[v1.RevertSessionFilesResponse], error)
 	RunGitAction(context.Context, *connect.Request[v1.RunGitActionRequest]) (*connect.Response[v1.RunGitActionResponse], error)
+	SubscribeBrowser(context.Context, *connect.Request[v1.SubscribeBrowserRequest], *connect.ServerStream[v1.BrowserStreamEvent]) error
+	SetBrowserController(context.Context, *connect.Request[v1.SetBrowserControllerRequest]) (*connect.Response[v1.SetBrowserControllerResponse], error)
+	SendBrowserInput(context.Context, *connect.Request[v1.SendBrowserInputRequest]) (*connect.Response[v1.SendBrowserInputResponse], error)
+	GetBrowserState(context.Context, *connect.Request[v1.GetBrowserStateRequest]) (*connect.Response[v1.GetBrowserStateResponse], error)
 }
 
 // NewExecutionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -412,6 +480,30 @@ func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.Han
 		connect.WithSchema(executionServiceMethods.ByName("RunGitAction")),
 		connect.WithHandlerOptions(opts...),
 	)
+	executionServiceSubscribeBrowserHandler := connect.NewServerStreamHandler(
+		ExecutionServiceSubscribeBrowserProcedure,
+		svc.SubscribeBrowser,
+		connect.WithSchema(executionServiceMethods.ByName("SubscribeBrowser")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceSetBrowserControllerHandler := connect.NewUnaryHandler(
+		ExecutionServiceSetBrowserControllerProcedure,
+		svc.SetBrowserController,
+		connect.WithSchema(executionServiceMethods.ByName("SetBrowserController")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceSendBrowserInputHandler := connect.NewUnaryHandler(
+		ExecutionServiceSendBrowserInputProcedure,
+		svc.SendBrowserInput,
+		connect.WithSchema(executionServiceMethods.ByName("SendBrowserInput")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceGetBrowserStateHandler := connect.NewUnaryHandler(
+		ExecutionServiceGetBrowserStateProcedure,
+		svc.GetBrowserState,
+		connect.WithSchema(executionServiceMethods.ByName("GetBrowserState")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.v1.ExecutionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ExecutionServiceSubmitTurnProcedure:
@@ -444,6 +536,14 @@ func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.Han
 			executionServiceRevertSessionFilesHandler.ServeHTTP(w, r)
 		case ExecutionServiceRunGitActionProcedure:
 			executionServiceRunGitActionHandler.ServeHTTP(w, r)
+		case ExecutionServiceSubscribeBrowserProcedure:
+			executionServiceSubscribeBrowserHandler.ServeHTTP(w, r)
+		case ExecutionServiceSetBrowserControllerProcedure:
+			executionServiceSetBrowserControllerHandler.ServeHTTP(w, r)
+		case ExecutionServiceSendBrowserInputProcedure:
+			executionServiceSendBrowserInputHandler.ServeHTTP(w, r)
+		case ExecutionServiceGetBrowserStateProcedure:
+			executionServiceGetBrowserStateHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -511,4 +611,20 @@ func (UnimplementedExecutionServiceHandler) RevertSessionFiles(context.Context, 
 
 func (UnimplementedExecutionServiceHandler) RunGitAction(context.Context, *connect.Request[v1.RunGitActionRequest]) (*connect.Response[v1.RunGitActionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.RunGitAction is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) SubscribeBrowser(context.Context, *connect.Request[v1.SubscribeBrowserRequest], *connect.ServerStream[v1.BrowserStreamEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.SubscribeBrowser is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) SetBrowserController(context.Context, *connect.Request[v1.SetBrowserControllerRequest]) (*connect.Response[v1.SetBrowserControllerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.SetBrowserController is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) SendBrowserInput(context.Context, *connect.Request[v1.SendBrowserInputRequest]) (*connect.Response[v1.SendBrowserInputResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.SendBrowserInput is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) GetBrowserState(context.Context, *connect.Request[v1.GetBrowserStateRequest]) (*connect.Response[v1.GetBrowserStateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.GetBrowserState is not implemented"))
 }

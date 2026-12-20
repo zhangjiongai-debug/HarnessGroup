@@ -304,4 +304,43 @@ public interface ExecutionPolicyOrBuilder extends
    * @return The headlessBackground.
    */
   boolean getHeadlessBackground();
+
+  /**
+   * <pre>
+   * Advanced optional tool group switches (M07). Default all false.
+   * </pre>
+   *
+   * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+   * @return Whether the toolFeatures field is set.
+   */
+  boolean hasToolFeatures();
+  /**
+   * <pre>
+   * Advanced optional tool group switches (M07). Default all false.
+   * </pre>
+   *
+   * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+   * @return The toolFeatures.
+   */
+  com.harnessgroup.v1.ToolFeaturePolicy getToolFeatures();
+  /**
+   * <pre>
+   * Advanced optional tool group switches (M07). Default all false.
+   * </pre>
+   *
+   * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+   */
+  com.harnessgroup.v1.ToolFeaturePolicyOrBuilder getToolFeaturesOrBuilder();
+
+  /**
+   * <code>int32 goal_block_limit = 24 [json_name = "goalBlockLimit"];</code>
+   * @return The goalBlockLimit.
+   */
+  int getGoalBlockLimit();
+
+  /**
+   * <code>bool goal_paused = 25 [json_name = "goalPaused"];</code>
+   * @return The goalPaused.
+   */
+  boolean getGoalPaused();
 }

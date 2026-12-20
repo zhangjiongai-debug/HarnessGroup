@@ -151,7 +151,7 @@ public enum UpdatePhase
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(11);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(12);
   }
 
   private static final UpdatePhase[] VALUES = values();

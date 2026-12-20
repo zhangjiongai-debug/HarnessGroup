@@ -218,6 +218,55 @@ public interface SessionDetailOrBuilder extends
   int getCheckpointCount();
 
   /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.ChatMessage> 
+      getArchiveList();
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  com.harnessgroup.v1.ChatMessage getArchive(int index);
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  int getArchiveCount();
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+      getArchiveOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  com.harnessgroup.v1.ChatMessageOrBuilder getArchiveOrBuilder(
+      int index);
+
+  /**
+   * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+   * @return A list containing the goalReviews.
+   */
+  java.util.List<java.lang.String>
+      getGoalReviewsList();
+  /**
+   * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+   * @return The count of goalReviews.
+   */
+  int getGoalReviewsCount();
+  /**
+   * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+   * @param index The index of the element to return.
+   * @return The goalReviews at the given index.
+   */
+  java.lang.String getGoalReviews(int index);
+  /**
+   * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the goalReviews at the given index.
+   */
+  com.google.protobuf.ByteString
+      getGoalReviewsBytes(int index);
+
+  /**
    * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
    * @return The lastPushError.
    */

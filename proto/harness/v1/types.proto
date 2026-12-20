@@ -216,6 +216,7 @@ message ModelRouting {
   ModelEndpoint main = 1;
   ModelEndpoint evaluator = 2;
   ModelEndpoint lightweight = 3;
+  ModelEndpoint auxiliary = 4;
 }
 
 enum PermissionMode {
@@ -230,6 +231,49 @@ message SandboxPolicy {
   bool allow_network = 2;
   repeated string extra_writable_paths = 3;
   repeated string protected_write_paths = 4;
+}
+
+// Probed browser availability reported by a worker node (X03).
+message BrowserCapabilities {
+  bool available = 1;
+  string executable_name = 2;
+  string detail = 3;
+}
+
+// Advanced optional tool groups (M07 forward-compatible interface).
+message ToolFeaturePolicy {
+  bool browser_enabled = 1;
+  bool team_tools_enabled = 2;
+  bool task_graph_tools_enabled = 3;
+  bool schedule_tools_enabled = 4;
+  bool workflow_tools_enabled = 5;
+  optional bool mcp_enabled = 6;
+  optional bool subagent_enabled = 7;
+}
+
+enum BrowserController {
+  BROWSER_CONTROLLER_UNSPECIFIED = 0;
+  BROWSER_CONTROLLER_AI = 1;
+  BROWSER_CONTROLLER_USER = 2;
+}
+
+// Live state of a session's remote headless Chromium page (X03/X04).
+message BrowserPageState {
+  string session_id = 1;
+  string worker_id = 2;
+  bool active = 3;
+  string url = 4;
+  string title = 5;
+  BrowserController controller = 6;
+  string handoff_reason = 7;
+  bool login_page = 8;
+  bool payment_prompt_pending = 9;
+  bool can_go_back = 10;
+  bool can_go_forward = 11;
+  double viewport_width = 12;
+  double viewport_height = 13;
+  int64 updated_at_unix_ms = 14;
+  string error_message = 15;
 }
 
 // Probed terminal sandbox capabilities reported by a worker node.
@@ -319,6 +363,10 @@ message ExecutionPolicy {
   optional bool auto_wake = 21;
   // Marks an unattended background/scheduled run so background_max_turns and non-interactive loop guards apply.
   bool headless_background = 22;
+  // Advanced optional tool group switches (M07). Default all false.
+  ToolFeaturePolicy tool_features = 23;
+  int32 goal_block_limit = 24;
+  bool goal_paused = 25;
 }
 
 enum PauseReason {

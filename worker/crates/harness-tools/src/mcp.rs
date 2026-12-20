@@ -97,6 +97,7 @@ struct ServerEntry {
 }
 
 struct HubInner {
+    revision: u64,
     servers: Vec<ServerEntry>,
     tools: HashMap<String, RegisteredMcpTool>,
 }
@@ -114,6 +115,7 @@ impl Default for McpHub {
         Self {
             proc_registry: ProcessRegistry::new(),
             inner: RwLock::new(HubInner {
+                revision: 0,
                 servers: Vec::new(),
                 tools: HashMap::new(),
             }),
@@ -181,7 +183,8 @@ fn collect_secret_values(specs: &[McpServerSpec]) -> Vec<String> {
     for spec in specs {
         match &spec.transport {
             Some(mcp_server_spec::Transport::Stdio(cfg)) => {
-                let explicit: HashSet<&str> = cfg.secret_env_keys.iter().map(String::as_str).collect();
+                let explicit: HashSet<&str> =
+                    cfg.secret_env_keys.iter().map(String::as_str).collect();
                 for (k, v) in &cfg.env {
                     if v.len() >= 6 && (explicit.contains(k.as_str()) || is_sensitive_key(k)) {
                         vals.push(v.clone());
@@ -210,7 +213,8 @@ impl McpHub {
         for spec in specs {
             let safe_prefix = sanitize_mcp_ident(&spec.name);
             let canonical_key = safe_prefix.to_ascii_lowercase();
-            let (state, error) = if safe_prefix.is_empty() || safe_prefix.chars().all(|c| c == '_') {
+            let (state, error) = if safe_prefix.is_empty() || safe_prefix.chars().all(|c| c == '_')
+            {
                 (
                     McpConnectionState::Failed,
                     "服务名称为空或无有效前缀字符".to_string(),
@@ -235,6 +239,7 @@ impl McpHub {
         Self {
             proc_registry: Arc::clone(proc_registry),
             inner: RwLock::new(HubInner {
+                revision: 0,
                 servers,
                 tools: HashMap::new(),
             }),
@@ -272,7 +277,9 @@ impl McpHub {
             .is_empty()
     }
 
-    pub fn configured_servers_summary(&self) -> Vec<(String, String, McpConnectionState, usize, String)> {
+    pub fn configured_servers_summary(
+        &self,
+    ) -> Vec<(String, String, McpConnectionState, usize, String)> {
         let guard = self.inner.read().unwrap_or_else(|e| e.into_inner());
         guard
             .servers
@@ -334,7 +341,15 @@ impl McpHub {
         let target_norm = sanitize_mcp_ident(trimmed).to_ascii_lowercase();
 
         // Find matching authorized server.
-        let (idx, spec, safe_prefix, existing_client, existing_tools, existing_error, existing_state) = {
+        let (
+            idx,
+            spec,
+            safe_prefix,
+            existing_client,
+            existing_tools,
+            existing_error,
+            existing_state,
+        ) = {
             let inner = self.inner.read().unwrap_or_else(|e| e.into_inner());
             let found = inner.servers.iter().position(|s| {
                 s.spec.id == trimmed
@@ -437,7 +452,9 @@ impl McpHub {
             Some(mcp_server_spec::Transport::Stdio(cfg)) => {
                 connect_stdio_server(cfg, &self.proc_registry)
                     .await
-                    .map(|(sess, tools)| (McpTransportClient::Stdio(Arc::new(Mutex::new(sess))), tools))
+                    .map(|(sess, tools)| {
+                        (McpTransportClient::Stdio(Arc::new(Mutex::new(sess))), tools)
+                    })
                     .map_err(|e| format!("stdio 连接失败：{}", self.sanitize_error(&e)))
             }
             Some(mcp_server_spec::Transport::Http(cfg)) => connect_http_server(cfg)
@@ -478,6 +495,7 @@ impl McpHub {
                 let mut tool_names: Vec<String> = entries.keys().cloned().collect();
                 tool_names.sort();
                 inner.tools.extend(entries);
+                inner.revision += 1;
                 inner.servers[idx].client = Some(client);
                 inner.servers[idx].tools = tool_names.clone();
                 inner.servers[idx].error.clear();
@@ -517,6 +535,13 @@ impl McpHub {
         } else {
             trimmed.to_string()
         }
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.inner
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .revision
     }
 
     pub fn tool_definitions(&self) -> Vec<ToolDefinition> {
@@ -570,9 +595,11 @@ impl McpHub {
                     .await
                     .map_err(|e| format!("MCP protocol error: {}", self.sanitize_error(&e)))?
             }
-            McpTransportClient::Http(http) => http_rpc(&http, "tools/call", params, MCP_TOOL_CALL_TIMEOUT)
-                .await
-                .map_err(|e| format!("MCP protocol error: {}", self.sanitize_error(&e)))?,
+            McpTransportClient::Http(http) => {
+                http_rpc(&http, "tools/call", params, MCP_TOOL_CALL_TIMEOUT)
+                    .await
+                    .map_err(|e| format!("MCP protocol error: {}", self.sanitize_error(&e)))?
+            }
         };
 
         let mut outcome = parse_mcp_call_result(&result);
@@ -618,7 +645,10 @@ async fn connect_stdio_server(
     }
 
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    let pgid = child.id().and_then(|id| i32::try_from(id).ok()).unwrap_or(0);
+    let pgid = child
+        .id()
+        .and_then(|id| i32::try_from(id).ok())
+        .unwrap_or(0);
     proc_registry.register(pgid);
     let stdin = child
         .stdin
@@ -730,10 +760,14 @@ async fn stdio_rpc(
             continue;
         };
         // Handle server-initiated JSON-RPC requests (e.g. ping, roots/list) without deadlocking.
-        if let (Some(req_id), Some(req_method)) = (v.get("id"), v.get("method").and_then(Value::as_str)) {
+        if let (Some(req_id), Some(req_method)) =
+            (v.get("id"), v.get("method").and_then(Value::as_str))
+        {
             let reply = match req_method {
                 "ping" => json!({ "jsonrpc": "2.0", "id": req_id, "result": {} }),
-                "roots/list" => json!({ "jsonrpc": "2.0", "id": req_id, "result": { "roots": [] } }),
+                "roots/list" => {
+                    json!({ "jsonrpc": "2.0", "id": req_id, "result": { "roots": [] } })
+                }
                 _ => json!({
                     "jsonrpc": "2.0",
                     "id": req_id,
@@ -947,7 +981,9 @@ fn format_jsonrpc_error(err: &Value) -> String {
     }
 }
 
-fn parse_mcp_tools_page(res: &Value) -> Result<(Vec<(String, String, Value)>, Option<String>), String> {
+fn parse_mcp_tools_page(
+    res: &Value,
+) -> Result<(Vec<(String, String, Value)>, Option<String>), String> {
     let mut out = Vec::new();
     if let Some(arr) = res.get("tools").and_then(Value::as_array) {
         for item in arr {
@@ -985,10 +1021,7 @@ fn parse_mcp_tools_page(res: &Value) -> Result<(Vec<(String, String, Value)>, Op
 /// Parses an MCP `tools/call` JSON-RPC result preserving `isError`, text, base64 images,
 /// embedded resources, and `structuredContent` / raw JSON fallbacks.
 pub fn parse_mcp_call_result(res: &Value) -> McpCallOutcome {
-    let is_error = res
-        .get("isError")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
+    let is_error = res.get("isError").and_then(Value::as_bool).unwrap_or(false);
 
     let mut parts: Vec<String> = Vec::new();
     let mut images: Vec<ImageRef> = Vec::new();
@@ -1029,7 +1062,10 @@ pub fn parse_mcp_call_result(res: &Value) -> McpCallOutcome {
                 "resource" => {
                     if let Some(resource) = item.get("resource") {
                         let uri = resource.get("uri").and_then(Value::as_str).unwrap_or("");
-                        let mime = resource.get("mimeType").and_then(Value::as_str).unwrap_or("");
+                        let mime = resource
+                            .get("mimeType")
+                            .and_then(Value::as_str)
+                            .unwrap_or("");
                         if let Some(text) = resource.get("text").and_then(Value::as_str) {
                             if uri.is_empty() {
                                 parts.push(text.to_string());
@@ -1177,7 +1213,9 @@ mod tests {
         assert!(!out.is_error);
         assert!(out.content.contains("screenshot captured"));
         assert!(out.content.contains("[image image/png 1x1]"));
-        assert!(out.content.contains("[resource file:///doc.txt]\nembedded body"));
+        assert!(out
+            .content
+            .contains("[resource file:///doc.txt]\nembedded body"));
         assert_eq!(out.images.len(), 1);
         assert_eq!(out.images[0].mime_type, "image/png");
         assert_eq!(out.images[0].width, 1);
@@ -1309,7 +1347,10 @@ mod tests {
         );
         assert_eq!(
             discovery.servers[0].tools,
-            vec!["mcp__demo-http__page_one_tool", "mcp__demo-http__page_two_tool"]
+            vec![
+                "mcp__demo-http__page_one_tool",
+                "mcp__demo-http__page_two_tool"
+            ]
         );
 
         // Tool error (isError=true)
@@ -1415,7 +1456,10 @@ for line in sys.stdin:
             vec!["mcp__my_stdio__t1", "mcp__my_stdio__t2"]
         );
 
-        let call_res = hub.call_tool("mcp__my_stdio__t2", &json!({})).await.unwrap();
+        let call_res = hub
+            .call_tool("mcp__my_stdio__t2", &json!({}))
+            .await
+            .unwrap();
         assert!(!call_res.is_error);
         assert_eq!(call_res.content, "ok:t2");
     }

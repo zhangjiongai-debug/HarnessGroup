@@ -18,23 +18,24 @@ import (
 var ErrNoWorkerAvailable = errors.New("no matching online worker available")
 
 type WorkerConn struct {
-	ConnID       uint64
-	WorkerID     string
-	Hostname     string
-	OS           string
-	Arch         string
-	Labels       map[string]string
-	MaxConc      int32
-	BuildVersion string
-	BuildCommit  string
+	ConnID              uint64
+	WorkerID            string
+	Hostname            string
+	OS                  string
+	Arch                string
+	Labels              map[string]string
+	MaxConc             int32
+	BuildVersion        string
+	BuildCommit         string
 	OneshotRunID        string
 	InstanceID          string
 	SandboxCapabilities *v1.SandboxCapabilities
+	BrowserCapabilities *v1.BrowserCapabilities
 
 	SendCh chan *v1.ControlToWorkerFrame
 
 	mu            sync.Mutex
-	activeRuns    map[string]struct{}
+	activeRuns    map[string]map[string]bool
 	cpuPercent    float64
 	memoryBytes   uint64
 	lastHeartbeat time.Time
@@ -46,6 +47,17 @@ type WorkerConn struct {
 
 func (w *WorkerConn) NextSeq() uint64 {
 	return atomic.AddUint64(&w.controlSeq, 1)
+}
+
+// ClaimRefresh consumes a single run/profile grant, including across reconnects.
+func (w *WorkerConn) ClaimRefresh(run, profile string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed || !w.activeRuns[run][profile] {
+		return false
+	}
+	delete(w.activeRuns[run], profile)
+	return true
 }
 
 func (w *WorkerConn) Send(frame *v1.ControlToWorkerFrame) bool {
@@ -93,6 +105,12 @@ func (w *WorkerConn) Snapshot(instanceID string) *v1.WorkerNodeInfo {
 			}
 			return proto.Clone(w.SandboxCapabilities).(*v1.SandboxCapabilities)
 		}(),
+		BrowserCapabilities: func() *v1.BrowserCapabilities {
+			if w.BrowserCapabilities == nil {
+				return nil
+			}
+			return proto.Clone(w.BrowserCapabilities).(*v1.BrowserCapabilities)
+		}(),
 		UpdateStatus: func() *v1.UpdateStatus {
 			if w.updateStatus == nil {
 				return nil
@@ -121,6 +139,7 @@ type Hub struct {
 	turnHandler      func(*store.ReadyTurn)
 	workerUpdates    map[string]*workerUpdateRecord
 	workspaceWaiters map[string]chan *v1.WorkspaceActionResponse
+	browser          *BrowserBroker
 }
 
 func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
@@ -132,6 +151,7 @@ func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
 		runToWork:        make(map[string]string),
 		workerUpdates:    make(map[string]*workerUpdateRecord),
 		workspaceWaiters: make(map[string]chan *v1.WorkspaceActionResponse),
+		browser:          NewBrowserBroker(),
 	}
 }
 
@@ -182,32 +202,38 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 	h.mu.Lock()
 	h.nextConnID++
 	conn := &WorkerConn{
-		ConnID:        h.nextConnID,
-		WorkerID:      hello.WorkerId,
-		Hostname:      hello.Hostname,
-		OS:            hello.Os,
-		Arch:          hello.Arch,
-		Labels:        labels,
-		MaxConc:       maxConc,
-		BuildVersion:  hello.BuildVersion,
-		BuildCommit:   hello.BuildCommit,
-		OneshotRunID:        hello.OneshotRunId,
-		InstanceID:          h.instanceID,
+		ConnID:       h.nextConnID,
+		WorkerID:     hello.WorkerId,
+		Hostname:     hello.Hostname,
+		OS:           hello.Os,
+		Arch:         hello.Arch,
+		Labels:       labels,
+		MaxConc:      maxConc,
+		BuildVersion: hello.BuildVersion,
+		BuildCommit:  hello.BuildCommit,
+		OneshotRunID: hello.OneshotRunId,
+		InstanceID:   h.instanceID,
 		SandboxCapabilities: func() *v1.SandboxCapabilities {
 			if hello.SandboxCapabilities == nil {
 				return nil
 			}
 			return proto.Clone(hello.SandboxCapabilities).(*v1.SandboxCapabilities)
 		}(),
+		BrowserCapabilities: func() *v1.BrowserCapabilities {
+			if hello.BrowserCapabilities == nil {
+				return nil
+			}
+			return proto.Clone(hello.BrowserCapabilities).(*v1.BrowserCapabilities)
+		}(),
 		SendCh:        make(chan *v1.ControlToWorkerFrame, 256),
-		activeRuns:    make(map[string]struct{}),
+		activeRuns:    make(map[string]map[string]bool),
 		lastHeartbeat: time.Now(),
 	}
 	if prev, ok := h.workers[hello.WorkerId]; ok {
 		prev.mu.Lock()
 		prev.closed = true
 		for r := range prev.activeRuns {
-			conn.activeRuns[r] = struct{}{}
+			conn.activeRuns[r] = prev.activeRuns[r]
 		}
 		prev.mu.Unlock()
 	}
@@ -248,6 +274,7 @@ func (h *Hub) Unregister(conn *WorkerConn, gracePeriod time.Duration) {
 		for _, runID := range orphaned {
 			h.failOrphanedRun(runID, conn.WorkerID)
 		}
+		h.onBrowserWorkerDisconnected(conn.WorkerID)
 	}
 
 	if gracePeriod <= 0 {
@@ -526,7 +553,14 @@ func (h *Hub) assignToWorkerLocked(w *WorkerConn, bundle *v1.TaskDispatchBundle)
 		w.mu.Unlock()
 		return false
 	}
-	w.activeRuns[bundle.RunId] = struct{}{}
+	profiles := map[string]bool{}
+	m := bundle.Models
+	for _, ep := range []*v1.ModelEndpoint{m.GetMain(), m.GetEvaluator(), m.GetLightweight(), m.GetAuxiliary()} {
+		if ep.GetKind() == v1.ProviderKind_PROVIDER_KIND_CHATGPT && ep.ProfileId != "" {
+			profiles[ep.ProfileId] = true
+		}
+	}
+	w.activeRuns[bundle.RunId] = profiles
 	w.mu.Unlock()
 
 	if !w.Send(&v1.ControlToWorkerFrame{

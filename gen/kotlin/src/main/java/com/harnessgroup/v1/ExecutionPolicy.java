@@ -570,6 +570,74 @@ private static final long serialVersionUID = 0L;
     return headlessBackground_;
   }
 
+  public static final int TOOL_FEATURES_FIELD_NUMBER = 23;
+  private com.harnessgroup.v1.ToolFeaturePolicy toolFeatures_;
+  /**
+   * <pre>
+   * Advanced optional tool group switches (M07). Default all false.
+   * </pre>
+   *
+   * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+   * @return Whether the toolFeatures field is set.
+   */
+  @java.lang.Override
+  public boolean hasToolFeatures() {
+    return ((bitField0_ & 0x00000020) != 0);
+  }
+  /**
+   * <pre>
+   * Advanced optional tool group switches (M07). Default all false.
+   * </pre>
+   *
+   * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+   * @return The toolFeatures.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ToolFeaturePolicy getToolFeatures() {
+    return toolFeatures_ == null ? com.harnessgroup.v1.ToolFeaturePolicy.getDefaultInstance() : toolFeatures_;
+  }
+  /**
+   * <pre>
+   * Advanced optional tool group switches (M07). Default all false.
+   * </pre>
+   *
+   * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ToolFeaturePolicyOrBuilder getToolFeaturesOrBuilder() {
+    return toolFeatures_ == null ? com.harnessgroup.v1.ToolFeaturePolicy.getDefaultInstance() : toolFeatures_;
+  }
+  private void writeToolFeaturesField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.ToolFeaturePolicy tmp = getToolFeatures();
+    output.writeUInt32NoTag(186);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
+  public static final int GOAL_BLOCK_LIMIT_FIELD_NUMBER = 24;
+  private int goalBlockLimit_ = 0;
+  /**
+   * <code>int32 goal_block_limit = 24 [json_name = "goalBlockLimit"];</code>
+   * @return The goalBlockLimit.
+   */
+  @java.lang.Override
+  public int getGoalBlockLimit() {
+    return goalBlockLimit_;
+  }
+
+  public static final int GOAL_PAUSED_FIELD_NUMBER = 25;
+  private boolean goalPaused_ = false;
+  /**
+   * <code>bool goal_paused = 25 [json_name = "goalPaused"];</code>
+   * @return The goalPaused.
+   */
+  @java.lang.Override
+  public boolean getGoalPaused() {
+    return goalPaused_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -647,6 +715,15 @@ private static final long serialVersionUID = 0L;
     }
     if (headlessBackground_ != false) {
       output.writeBool(22, headlessBackground_);
+    }
+    if (((bitField0_ & 0x00000020) != 0)) {
+      writeToolFeaturesField(output);
+    }
+    if (goalBlockLimit_ != 0) {
+      output.writeInt32(24, goalBlockLimit_);
+    }
+    if (goalPaused_ != false) {
+      output.writeBool(25, goalPaused_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -751,6 +828,18 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(22, headlessBackground_);
     }
+    if (((bitField0_ & 0x00000020) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(23, getToolFeatures());
+    }
+    if (goalBlockLimit_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(24, goalBlockLimit_);
+    }
+    if (goalPaused_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(25, goalPaused_);
+    }
     return size;
   }
   @java.lang.Override
@@ -833,6 +922,15 @@ private static final long serialVersionUID = 0L;
     }
     if (getHeadlessBackground()
         != other.getHeadlessBackground()) return false;
+    if (hasToolFeatures() != other.hasToolFeatures()) return false;
+    if (hasToolFeatures()) {
+      if (!getToolFeatures()
+          .equals(other.getToolFeatures())) return false;
+    }
+    if (getGoalBlockLimit()
+        != other.getGoalBlockLimit()) return false;
+    if (getGoalPaused()
+        != other.getGoalPaused()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -912,6 +1010,15 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + HEADLESS_BACKGROUND_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getHeadlessBackground());
+    if (hasToolFeatures()) {
+      hash = (37 * hash) + TOOL_FEATURES_FIELD_NUMBER;
+      hash = (53 * hash) + getToolFeatures().hashCode();
+    }
+    hash = (37 * hash) + GOAL_BLOCK_LIMIT_FIELD_NUMBER;
+    hash = (53 * hash) + getGoalBlockLimit();
+    hash = (37 * hash) + GOAL_PAUSED_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getGoalPaused());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1044,6 +1151,7 @@ private static final long serialVersionUID = 0L;
               .alwaysUseFieldBuilders) {
         internalGetSandboxFieldBuilder();
         internalGetHooksFieldBuilder();
+        internalGetToolFeaturesFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1071,7 +1179,7 @@ private static final long serialVersionUID = 0L;
         hooks_ = null;
         hooksBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00002000);;
+      bitField0_ = (bitField0_ & ~0x00004000);;
       customSystemPrompt_ = "";
       planMode_ = false;
       limitTurns_ = false;
@@ -1084,6 +1192,13 @@ private static final long serialVersionUID = 0L;
       contextSoftCapTokens_ = 0;
       autoWake_ = false;
       headlessBackground_ = false;
+      toolFeatures_ = null;
+      if (toolFeaturesBuilder_ != null) {
+        toolFeaturesBuilder_.dispose();
+        toolFeaturesBuilder_ = null;
+      }
+      goalBlockLimit_ = 0;
+      goalPaused_ = false;
       return this;
     }
 
@@ -1141,38 +1256,44 @@ private static final long serialVersionUID = 0L;
         to_bitField0_ |= 0x00000010;
       }
       if (((from_bitField0_ & 0x00000020) != 0)) {
+        result.toolFeatures_ = toolFeaturesBuilder_ == null
+            ? toolFeatures_
+            : toolFeaturesBuilder_.build();
+        to_bitField0_ |= 0x00000020;
+      }
+      if (((from_bitField0_ & 0x00000040) != 0)) {
         result.permissionMode_ = permissionMode_;
         ;
       }
-      if (((from_bitField0_ & 0x00000040) != 0)) {
+      if (((from_bitField0_ & 0x00000080) != 0)) {
         allowedCommandPrefixes_.makeImmutable();
         result.allowedCommandPrefixes_ = allowedCommandPrefixes_;
       }
-      if (((from_bitField0_ & 0x00000080) != 0)) {
+      if (((from_bitField0_ & 0x00000100) != 0)) {
         deniedCommandPrefixes_.makeImmutable();
         result.deniedCommandPrefixes_ = deniedCommandPrefixes_;
       }
-      if (((from_bitField0_ & 0x00000100) != 0)) {
+      if (((from_bitField0_ & 0x00000200) != 0)) {
         result.maxRounds_ = maxRounds_;
         
       }
-      if (((from_bitField0_ & 0x00000200) != 0)) {
+      if (((from_bitField0_ & 0x00000400) != 0)) {
         result.interruptTimeoutSec_ = interruptTimeoutSec_;
         
       }
-      if (((from_bitField0_ & 0x00000400) != 0)) {
+      if (((from_bitField0_ & 0x00000800) != 0)) {
         result.maxArtifactBytes_ = maxArtifactBytes_;
         
       }
-      if (((from_bitField0_ & 0x00000800) != 0)) {
+      if (((from_bitField0_ & 0x00001000) != 0)) {
         result.goalCondition_ = goalCondition_;
         ;
       }
-      if (((from_bitField0_ & 0x00001000) != 0)) {
+      if (((from_bitField0_ & 0x00002000) != 0)) {
         result.checkpointsEnabled_ = checkpointsEnabled_;
         
       }
-      if (((from_bitField0_ & 0x00002000) != 0)) {
+      if (((from_bitField0_ & 0x00004000) != 0)) {
       if (hooksBuilder_ == null) {
         hooks_.makeImmutable();
         result.hooks_ = hooks_;
@@ -1180,36 +1301,44 @@ private static final long serialVersionUID = 0L;
         result.hooks_ = hooksBuilder_.buildProtobufList();
       }
       }
-      if (((from_bitField0_ & 0x00004000) != 0)) {
+      if (((from_bitField0_ & 0x00008000) != 0)) {
         result.customSystemPrompt_ = customSystemPrompt_;
         ;
       }
-      if (((from_bitField0_ & 0x00008000) != 0)) {
+      if (((from_bitField0_ & 0x00010000) != 0)) {
         result.planMode_ = planMode_;
         
       }
-      if (((from_bitField0_ & 0x00010000) != 0)) {
+      if (((from_bitField0_ & 0x00020000) != 0)) {
         result.backgroundMaxTurns_ = backgroundMaxTurns_;
         
       }
-      if (((from_bitField0_ & 0x00020000) != 0)) {
+      if (((from_bitField0_ & 0x00040000) != 0)) {
         result.subagentMaxTurns_ = subagentMaxTurns_;
         
       }
-      if (((from_bitField0_ & 0x00040000) != 0)) {
+      if (((from_bitField0_ & 0x00080000) != 0)) {
         result.subagentTimeoutSeconds_ = subagentTimeoutSeconds_;
         
       }
-      if (((from_bitField0_ & 0x00080000) != 0)) {
+      if (((from_bitField0_ & 0x00100000) != 0)) {
         result.customContextLimit_ = customContextLimit_;
         
       }
-      if (((from_bitField0_ & 0x00100000) != 0)) {
+      if (((from_bitField0_ & 0x00200000) != 0)) {
         result.contextCharLimit_ = contextCharLimit_;
         
       }
-      if (((from_bitField0_ & 0x00200000) != 0)) {
+      if (((from_bitField0_ & 0x00400000) != 0)) {
         result.headlessBackground_ = headlessBackground_;
+        
+      }
+      if (((from_bitField0_ & 0x00800000) != 0)) {
+        result.goalBlockLimit_ = goalBlockLimit_;
+        
+      }
+      if (((from_bitField0_ & 0x01000000) != 0)) {
+        result.goalPaused_ = goalPaused_;
         
       }
       result.bitField0_ |= to_bitField0_;
@@ -1236,7 +1365,7 @@ private static final long serialVersionUID = 0L;
       if (!other.allowedCommandPrefixes_.isEmpty()) {
         if (allowedCommandPrefixes_.isEmpty()) {
           allowedCommandPrefixes_ = other.allowedCommandPrefixes_;
-          bitField0_ |= 0x00000040;
+          bitField0_ |= 0x00000080;
         } else {
           ensureAllowedCommandPrefixesIsMutable();
           allowedCommandPrefixes_.addAll(other.allowedCommandPrefixes_);
@@ -1246,7 +1375,7 @@ private static final long serialVersionUID = 0L;
       if (!other.deniedCommandPrefixes_.isEmpty()) {
         if (deniedCommandPrefixes_.isEmpty()) {
           deniedCommandPrefixes_ = other.deniedCommandPrefixes_;
-          bitField0_ |= 0x00000080;
+          bitField0_ |= 0x00000100;
         } else {
           ensureDeniedCommandPrefixesIsMutable();
           deniedCommandPrefixes_.addAll(other.deniedCommandPrefixes_);
@@ -1264,7 +1393,7 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getGoalCondition().isEmpty()) {
         goalCondition_ = other.goalCondition_;
-        bitField0_ |= 0x00000800;
+        bitField0_ |= 0x00001000;
         onChanged();
       }
       if (other.getCheckpointsEnabled() != false) {
@@ -1274,7 +1403,7 @@ private static final long serialVersionUID = 0L;
         if (!other.hooks_.isEmpty()) {
           if (hooks_.isEmpty()) {
             hooks_ = other.hooks_;
-            bitField0_ |= 0x00002000;
+            bitField0_ |= 0x00004000;
           } else {
             ensureHooksIsMutable();
             hooks_.addAll(other.hooks_);
@@ -1287,20 +1416,20 @@ private static final long serialVersionUID = 0L;
             hooksBuilder_.dispose();
             hooksBuilder_ = null;
             hooks_ = other.hooks_;
-            bitField0_ |= 0x00002000;
+            bitField0_ |= 0x00004000;
             hooksBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetHooksFieldBuilder() : null;
           } else {
             hooksBuilder_.addAllMessages(other.hooks_);
-            bitField0_ |= 0x00002000;
+            bitField0_ |= 0x00004000;
           }
           onChanged();
         }
       }
       if (!other.getCustomSystemPrompt().isEmpty()) {
         customSystemPrompt_ = other.customSystemPrompt_;
-        bitField0_ |= 0x00004000;
+        bitField0_ |= 0x00008000;
         onChanged();
       }
       if (other.getPlanMode() != false) {
@@ -1336,6 +1465,15 @@ private static final long serialVersionUID = 0L;
       if (other.getHeadlessBackground() != false) {
         setHeadlessBackground(other.getHeadlessBackground());
       }
+      if (other.hasToolFeatures()) {
+        mergeToolFeatures(other.getToolFeatures());
+      }
+      if (other.getGoalBlockLimit() != 0) {
+        setGoalBlockLimit(other.getGoalBlockLimit());
+      }
+      if (other.getGoalPaused() != false) {
+        setGoalPaused(other.getGoalPaused());
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1362,7 +1500,7 @@ private static final long serialVersionUID = 0L;
               break;
             case 8: {
               permissionMode_ = input.readEnum();
-              bitField0_ |= 0x00000020;
+              bitField0_ |= 0x00000040;
               break;
             } // case 8
             case 18: {
@@ -1381,27 +1519,27 @@ private static final long serialVersionUID = 0L;
             } // case 34
             case 40: {
               maxRounds_ = input.readInt32();
-              bitField0_ |= 0x00000100;
+              bitField0_ |= 0x00000200;
               break;
             } // case 40
             case 48: {
               interruptTimeoutSec_ = input.readInt32();
-              bitField0_ |= 0x00000200;
+              bitField0_ |= 0x00000400;
               break;
             } // case 48
             case 56: {
               maxArtifactBytes_ = input.readInt64();
-              bitField0_ |= 0x00000400;
+              bitField0_ |= 0x00000800;
               break;
             } // case 56
             case 66: {
               goalCondition_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000800;
+              bitField0_ |= 0x00001000;
               break;
             } // case 66
             case 72: {
               checkpointsEnabled_ = input.readBool();
-              bitField0_ |= 0x00001000;
+              bitField0_ |= 0x00002000;
               break;
             } // case 72
             case 82: {
@@ -1413,19 +1551,19 @@ private static final long serialVersionUID = 0L;
                 hooks_.add(m);
               } else {
                 hooksBuilder_.addMessage(m);
-                bitField0_ |= 0x00002000;
+                bitField0_ |= 0x00004000;
                 onChanged();
               }
               break;
             } // case 82
             case 90: {
               customSystemPrompt_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00004000;
+              bitField0_ |= 0x00008000;
               break;
             } // case 90
             case 96: {
               planMode_ = input.readBool();
-              bitField0_ |= 0x00008000;
+              bitField0_ |= 0x00010000;
               break;
             } // case 96
             case 104: {
@@ -1440,27 +1578,27 @@ private static final long serialVersionUID = 0L;
             } // case 112
             case 120: {
               backgroundMaxTurns_ = input.readInt32();
-              bitField0_ |= 0x00010000;
+              bitField0_ |= 0x00020000;
               break;
             } // case 120
             case 128: {
               subagentMaxTurns_ = input.readInt32();
-              bitField0_ |= 0x00020000;
+              bitField0_ |= 0x00040000;
               break;
             } // case 128
             case 136: {
               subagentTimeoutSeconds_ = input.readInt32();
-              bitField0_ |= 0x00040000;
+              bitField0_ |= 0x00080000;
               break;
             } // case 136
             case 144: {
               customContextLimit_ = input.readBool();
-              bitField0_ |= 0x00080000;
+              bitField0_ |= 0x00100000;
               break;
             } // case 144
             case 152: {
               contextCharLimit_ = input.readInt32();
-              bitField0_ |= 0x00100000;
+              bitField0_ |= 0x00200000;
               break;
             } // case 152
             case 160: {
@@ -1475,9 +1613,23 @@ private static final long serialVersionUID = 0L;
             } // case 168
             case 176: {
               headlessBackground_ = input.readBool();
-              bitField0_ |= 0x00200000;
+              bitField0_ |= 0x00400000;
               break;
             } // case 176
+            case 186: {
+              parseToolFeaturesField(input, extensionRegistry);
+              break;
+            } // case 186
+            case 192: {
+              goalBlockLimit_ = input.readInt32();
+              bitField0_ |= 0x00800000;
+              break;
+            } // case 192
+            case 200: {
+              goalPaused_ = input.readBool();
+              bitField0_ |= 0x01000000;
+              break;
+            } // case 200
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1510,7 +1662,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder setPermissionModeValue(int value) {
       permissionMode_ = value;
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1531,7 +1683,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder setPermissionMode(com.harnessgroup.v1.PermissionMode value) {
       java.util.Objects.requireNonNull(value);
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       permissionMode_ = value.getNumber();
       onChanged();
       return this;
@@ -1541,7 +1693,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearPermissionMode() {
-      bitField0_ = (bitField0_ & ~0x00000020);
+      bitField0_ = (bitField0_ & ~0x00000040);
       permissionMode_ = 0;
       onChanged();
       return this;
@@ -1681,7 +1833,7 @@ private static final long serialVersionUID = 0L;
       if (!allowedCommandPrefixes_.isModifiable()) {
         allowedCommandPrefixes_ = new com.google.protobuf.LazyStringArrayList(allowedCommandPrefixes_);
       }
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
     }
     /**
      * <code>repeated string allowed_command_prefixes = 3 [json_name = "allowedCommandPrefixes"];</code>
@@ -1727,7 +1879,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.set(index, value);
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1741,7 +1893,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1755,7 +1907,7 @@ private static final long serialVersionUID = 0L;
       ensureAllowedCommandPrefixesIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, allowedCommandPrefixes_);
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1766,7 +1918,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearAllowedCommandPrefixes() {
       allowedCommandPrefixes_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000040);;
+      bitField0_ = (bitField0_ & ~0x00000080);;
       onChanged();
       return this;
     }
@@ -1781,7 +1933,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1792,7 +1944,7 @@ private static final long serialVersionUID = 0L;
       if (!deniedCommandPrefixes_.isModifiable()) {
         deniedCommandPrefixes_ = new com.google.protobuf.LazyStringArrayList(deniedCommandPrefixes_);
       }
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
     }
     /**
      * <code>repeated string denied_command_prefixes = 4 [json_name = "deniedCommandPrefixes"];</code>
@@ -1838,7 +1990,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.set(index, value);
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1852,7 +2004,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1866,7 +2018,7 @@ private static final long serialVersionUID = 0L;
       ensureDeniedCommandPrefixesIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, deniedCommandPrefixes_);
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1877,7 +2029,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearDeniedCommandPrefixes() {
       deniedCommandPrefixes_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000080);;
+      bitField0_ = (bitField0_ & ~0x00000100);;
       onChanged();
       return this;
     }
@@ -1892,7 +2044,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1914,7 +2066,7 @@ private static final long serialVersionUID = 0L;
     public Builder setMaxRounds(int value) {
 
       maxRounds_ = value;
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1923,7 +2075,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearMaxRounds() {
-      bitField0_ = (bitField0_ & ~0x00000100);
+      bitField0_ = (bitField0_ & ~0x00000200);
       maxRounds_ = 0;
       onChanged();
       return this;
@@ -1946,7 +2098,7 @@ private static final long serialVersionUID = 0L;
     public Builder setInterruptTimeoutSec(int value) {
 
       interruptTimeoutSec_ = value;
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -1955,7 +2107,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearInterruptTimeoutSec() {
-      bitField0_ = (bitField0_ & ~0x00000200);
+      bitField0_ = (bitField0_ & ~0x00000400);
       interruptTimeoutSec_ = 0;
       onChanged();
       return this;
@@ -1978,7 +2130,7 @@ private static final long serialVersionUID = 0L;
     public Builder setMaxArtifactBytes(long value) {
 
       maxArtifactBytes_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -1987,7 +2139,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearMaxArtifactBytes() {
-      bitField0_ = (bitField0_ & ~0x00000400);
+      bitField0_ = (bitField0_ & ~0x00000800);
       maxArtifactBytes_ = 0L;
       onChanged();
       return this;
@@ -2036,7 +2188,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       goalCondition_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -2046,7 +2198,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearGoalCondition() {
       goalCondition_ = getDefaultInstance().getGoalCondition();
-      bitField0_ = (bitField0_ & ~0x00000800);
+      bitField0_ = (bitField0_ & ~0x00001000);
       onChanged();
       return this;
     }
@@ -2060,7 +2212,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       goalCondition_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -2082,7 +2234,7 @@ private static final long serialVersionUID = 0L;
     public Builder setCheckpointsEnabled(boolean value) {
 
       checkpointsEnabled_ = value;
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00002000;
       onChanged();
       return this;
     }
@@ -2091,7 +2243,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearCheckpointsEnabled() {
-      bitField0_ = (bitField0_ & ~0x00001000);
+      bitField0_ = (bitField0_ & ~0x00002000);
       checkpointsEnabled_ = false;
       onChanged();
       return this;
@@ -2103,7 +2255,7 @@ private static final long serialVersionUID = 0L;
       if (!hooks_.isModifiable()) {
         hooks_ = makeMutableCopy(hooks_);
       }
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.ShellHookSpec, com.harnessgroup.v1.ShellHookSpec.Builder, com.harnessgroup.v1.ShellHookSpecOrBuilder> hooksBuilder_;
@@ -2151,7 +2303,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00002000;
+        bitField0_ |= 0x00004000;
         onChanged();
       }
       return this;
@@ -2175,7 +2327,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.addMessage(value);
-        bitField0_ |= 0x00002000;
+        bitField0_ |= 0x00004000;
         onChanged();
       }
       return this;
@@ -2192,7 +2344,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00002000;
+        bitField0_ |= 0x00004000;
         onChanged();
       }
       return this;
@@ -2225,7 +2377,7 @@ private static final long serialVersionUID = 0L;
         hooksBuilder_.addAllMessages(values);
       }
       if (getHooksCount() > 0) {
-        bitField0_ |= 0x00002000;;
+        bitField0_ |= 0x00004000;;
       }
       onChanged();
       return this;
@@ -2239,7 +2391,7 @@ private static final long serialVersionUID = 0L;
       } else {
         hooksBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00002000);
+      bitField0_ = (bitField0_ & ~0x00004000);
       onChanged();
       return this;
     }
@@ -2254,7 +2406,7 @@ private static final long serialVersionUID = 0L;
         hooksBuilder_.remove(index);
       }
       if (getHooksCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00002000);;
+        bitField0_ = (bitField0_ & ~0x00004000);;
       }
       onChanged();
       return this;
@@ -2292,7 +2444,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.ShellHookSpec hooks = 10 [json_name = "hooks"];</code>
      */
     public com.harnessgroup.v1.ShellHookSpec.Builder addHooksBuilder() {
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return internalGetHooksFieldBuilder().addBuilder(
           com.harnessgroup.v1.ShellHookSpec.getDefaultInstance());
@@ -2302,7 +2454,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.ShellHookSpec.Builder addHooksBuilder(
         int index) {
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return internalGetHooksFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.ShellHookSpec.getDefaultInstance());
@@ -2326,7 +2478,7 @@ private static final long serialVersionUID = 0L;
                 isClean());
         hooks_ = null;
       }
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return hooksBuilder_;
     }
@@ -2374,7 +2526,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       customSystemPrompt_ = value;
-      bitField0_ |= 0x00004000;
+      bitField0_ |= 0x00008000;
       onChanged();
       return this;
     }
@@ -2384,7 +2536,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearCustomSystemPrompt() {
       customSystemPrompt_ = getDefaultInstance().getCustomSystemPrompt();
-      bitField0_ = (bitField0_ & ~0x00004000);
+      bitField0_ = (bitField0_ & ~0x00008000);
       onChanged();
       return this;
     }
@@ -2398,7 +2550,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       customSystemPrompt_ = value;
-      bitField0_ |= 0x00004000;
+      bitField0_ |= 0x00008000;
       onChanged();
       return this;
     }
@@ -2428,7 +2580,7 @@ private static final long serialVersionUID = 0L;
     public Builder setPlanMode(boolean value) {
 
       planMode_ = value;
-      bitField0_ |= 0x00008000;
+      bitField0_ |= 0x00010000;
       onChanged();
       return this;
     }
@@ -2441,7 +2593,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearPlanMode() {
-      bitField0_ = (bitField0_ & ~0x00008000);
+      bitField0_ = (bitField0_ & ~0x00010000);
       planMode_ = false;
       onChanged();
       return this;
@@ -2584,7 +2736,7 @@ private static final long serialVersionUID = 0L;
     public Builder setBackgroundMaxTurns(int value) {
 
       backgroundMaxTurns_ = value;
-      bitField0_ |= 0x00010000;
+      bitField0_ |= 0x00020000;
       onChanged();
       return this;
     }
@@ -2597,7 +2749,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearBackgroundMaxTurns() {
-      bitField0_ = (bitField0_ & ~0x00010000);
+      bitField0_ = (bitField0_ & ~0x00020000);
       backgroundMaxTurns_ = 0;
       onChanged();
       return this;
@@ -2628,7 +2780,7 @@ private static final long serialVersionUID = 0L;
     public Builder setSubagentMaxTurns(int value) {
 
       subagentMaxTurns_ = value;
-      bitField0_ |= 0x00020000;
+      bitField0_ |= 0x00040000;
       onChanged();
       return this;
     }
@@ -2641,7 +2793,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearSubagentMaxTurns() {
-      bitField0_ = (bitField0_ & ~0x00020000);
+      bitField0_ = (bitField0_ & ~0x00040000);
       subagentMaxTurns_ = 0;
       onChanged();
       return this;
@@ -2672,7 +2824,7 @@ private static final long serialVersionUID = 0L;
     public Builder setSubagentTimeoutSeconds(int value) {
 
       subagentTimeoutSeconds_ = value;
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
       onChanged();
       return this;
     }
@@ -2685,7 +2837,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearSubagentTimeoutSeconds() {
-      bitField0_ = (bitField0_ & ~0x00040000);
+      bitField0_ = (bitField0_ & ~0x00080000);
       subagentTimeoutSeconds_ = 0;
       onChanged();
       return this;
@@ -2718,7 +2870,7 @@ private static final long serialVersionUID = 0L;
     public Builder setCustomContextLimit(boolean value) {
 
       customContextLimit_ = value;
-      bitField0_ |= 0x00080000;
+      bitField0_ |= 0x00100000;
       onChanged();
       return this;
     }
@@ -2732,7 +2884,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearCustomContextLimit() {
-      bitField0_ = (bitField0_ & ~0x00080000);
+      bitField0_ = (bitField0_ & ~0x00100000);
       customContextLimit_ = false;
       onChanged();
       return this;
@@ -2763,7 +2915,7 @@ private static final long serialVersionUID = 0L;
     public Builder setContextCharLimit(int value) {
 
       contextCharLimit_ = value;
-      bitField0_ |= 0x00100000;
+      bitField0_ |= 0x00200000;
       onChanged();
       return this;
     }
@@ -2776,7 +2928,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearContextCharLimit() {
-      bitField0_ = (bitField0_ & ~0x00100000);
+      bitField0_ = (bitField0_ & ~0x00200000);
       contextCharLimit_ = 0;
       onChanged();
       return this;
@@ -2919,7 +3071,7 @@ private static final long serialVersionUID = 0L;
     public Builder setHeadlessBackground(boolean value) {
 
       headlessBackground_ = value;
-      bitField0_ |= 0x00200000;
+      bitField0_ |= 0x00400000;
       onChanged();
       return this;
     }
@@ -2932,8 +3084,236 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearHeadlessBackground() {
-      bitField0_ = (bitField0_ & ~0x00200000);
+      bitField0_ = (bitField0_ & ~0x00400000);
       headlessBackground_ = false;
+      onChanged();
+      return this;
+    }
+
+    private com.harnessgroup.v1.ToolFeaturePolicy toolFeatures_;
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.ToolFeaturePolicy, com.harnessgroup.v1.ToolFeaturePolicy.Builder, com.harnessgroup.v1.ToolFeaturePolicyOrBuilder> toolFeaturesBuilder_;
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     * @return Whether the toolFeatures field is set.
+     */
+    public boolean hasToolFeatures() {
+      return ((bitField0_ & 0x00000020) != 0);
+    }
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     * @return The toolFeatures.
+     */
+    public com.harnessgroup.v1.ToolFeaturePolicy getToolFeatures() {
+      if (toolFeaturesBuilder_ == null) {
+        return toolFeatures_ == null ? com.harnessgroup.v1.ToolFeaturePolicy.getDefaultInstance() : toolFeatures_;
+      } else {
+        return toolFeaturesBuilder_.getMessage();
+      }
+    }
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     */
+    public Builder setToolFeatures(com.harnessgroup.v1.ToolFeaturePolicy value) {
+      if (toolFeaturesBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        toolFeatures_ = value;
+      } else {
+        toolFeaturesBuilder_.setMessage(value);
+      }
+      bitField0_ |= 0x00000020;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     */
+    public Builder setToolFeatures(
+        com.harnessgroup.v1.ToolFeaturePolicy.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setToolFeatures(builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     */
+    public Builder mergeToolFeatures(com.harnessgroup.v1.ToolFeaturePolicy value) {
+      if (toolFeaturesBuilder_ == null) {
+        if (((bitField0_ & 0x00000020) != 0) &&
+          toolFeatures_ != null &&
+          toolFeatures_ != com.harnessgroup.v1.ToolFeaturePolicy.getDefaultInstance()) {
+          getToolFeaturesBuilder().mergeFrom(value);
+        } else {
+          toolFeatures_ = value;
+        }
+      } else {
+        toolFeaturesBuilder_.mergeFrom(value);
+      }
+      if (toolFeatures_ != null) {
+        bitField0_ |= 0x00000020;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     */
+    public Builder clearToolFeatures() {
+      bitField0_ = (bitField0_ & ~0x00000020);
+      toolFeatures_ = null;
+      if (toolFeaturesBuilder_ != null) {
+        toolFeaturesBuilder_.dispose();
+        toolFeaturesBuilder_ = null;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     */
+    public com.harnessgroup.v1.ToolFeaturePolicy.Builder getToolFeaturesBuilder() {
+      bitField0_ |= 0x00000020;
+      onChanged();
+      return internalGetToolFeaturesFieldBuilder().getBuilder();
+    }
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     */
+    public com.harnessgroup.v1.ToolFeaturePolicyOrBuilder getToolFeaturesOrBuilder() {
+      if (toolFeaturesBuilder_ != null) {
+        return toolFeaturesBuilder_.getMessageOrBuilder();
+      } else {
+        return toolFeatures_ == null ?
+            com.harnessgroup.v1.ToolFeaturePolicy.getDefaultInstance() : toolFeatures_;
+      }
+    }
+    /**
+     * <pre>
+     * Advanced optional tool group switches (M07). Default all false.
+     * </pre>
+     *
+     * <code>.harness.v1.ToolFeaturePolicy tool_features = 23 [json_name = "toolFeatures"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.ToolFeaturePolicy, com.harnessgroup.v1.ToolFeaturePolicy.Builder, com.harnessgroup.v1.ToolFeaturePolicyOrBuilder> 
+        internalGetToolFeaturesFieldBuilder() {
+      if (toolFeaturesBuilder_ == null) {
+        toolFeaturesBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.ToolFeaturePolicy, com.harnessgroup.v1.ToolFeaturePolicy.Builder, com.harnessgroup.v1.ToolFeaturePolicyOrBuilder>(
+                getToolFeatures(),
+                getParentForChildren(),
+                isClean());
+        toolFeatures_ = null;
+      }
+      bitField0_ |= 0x00000020;
+      return toolFeaturesBuilder_;
+    }
+    private void parseToolFeaturesField(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      final int oldLimit = input.pushLimitBeforeMessage();
+      if (toolFeatures_ != null || toolFeaturesBuilder_ != null) {
+        internalGetToolFeaturesFieldBuilder().getBuilder()
+            .mergeFrom(input, extensionRegistry);
+      } else {
+        toolFeatures_ = com.harnessgroup.v1.ToolFeaturePolicy.parser().parsePartialFrom(input, extensionRegistry);
+      }
+      input.popLimitAfterMessage(oldLimit);
+      bitField0_ |= 0x00000020;
+    }
+
+    private int goalBlockLimit_ ;
+    /**
+     * <code>int32 goal_block_limit = 24 [json_name = "goalBlockLimit"];</code>
+     * @return The goalBlockLimit.
+     */
+    @java.lang.Override
+    public int getGoalBlockLimit() {
+      return goalBlockLimit_;
+    }
+    /**
+     * <code>int32 goal_block_limit = 24 [json_name = "goalBlockLimit"];</code>
+     * @param value The goalBlockLimit to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalBlockLimit(int value) {
+
+      goalBlockLimit_ = value;
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int32 goal_block_limit = 24 [json_name = "goalBlockLimit"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalBlockLimit() {
+      bitField0_ = (bitField0_ & ~0x00800000);
+      goalBlockLimit_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean goalPaused_ ;
+    /**
+     * <code>bool goal_paused = 25 [json_name = "goalPaused"];</code>
+     * @return The goalPaused.
+     */
+    @java.lang.Override
+    public boolean getGoalPaused() {
+      return goalPaused_;
+    }
+    /**
+     * <code>bool goal_paused = 25 [json_name = "goalPaused"];</code>
+     * @param value The goalPaused to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalPaused(boolean value) {
+
+      goalPaused_ = value;
+      bitField0_ |= 0x01000000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool goal_paused = 25 [json_name = "goalPaused"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalPaused() {
+      bitField0_ = (bitField0_ & ~0x01000000);
+      goalPaused_ = false;
       onChanged();
       return this;
     }

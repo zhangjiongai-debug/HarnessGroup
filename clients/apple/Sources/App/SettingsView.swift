@@ -106,6 +106,7 @@ private struct GeneralSettingsView: View {
     var body: some View {
         Form {
             ClientUpdateSettingsSection()
+            DesktopFeatureSettings()
             Section("运行") {
                 HStack {
                     Text("当前工作区 · " + (store.currentProject?.name ?? "默认"))
@@ -174,7 +175,56 @@ private struct GeneralSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Section("目标评估") {
+            Section("高级工具集") {
+                Toggle("启用子智能体", isOn: store.toolSwitch(\.subagentEnabled, default: true))
+                Toggle("启用项目 MCP 工具", isOn: store.toolSwitch(\.mcpEnabled, default: true))
+                Toggle("启用团队工具", isOn: store.toolSwitch(\.teamToolsEnabled))
+                Toggle("启用任务图工具", isOn: store.toolSwitch(\.taskGraphToolsEnabled))
+                Toggle("启用定时工具", isOn: store.toolSwitch(\.scheduleToolsEnabled))
+                Toggle("启用工作流工具", isOn: store.toolSwitch(\.workflowToolsEnabled))
+                Text("功能开关仅影响工作端已提供的工具。").font(.caption).foregroundStyle(.secondary)
+                Toggle("启用 AI 浏览器（browser_* 工具，右栏/悬浮窗口实时查看和接管）", isOn: $store.browserEnabled)
+                if store.browserEnabled {
+                    HStack {
+                        Text("需要你介入时的悬浮窗尺寸")
+                        Spacer()
+                        Stepper("\(Int(store.browserFloatWidth)) px", value: $store.browserFloatWidth, in: 400...2400, step: 40)
+                            .monospacedDigit()
+                        Text("×").foregroundStyle(.secondary)
+                        Stepper("\(Int(store.browserFloatHeight)) px", value: $store.browserFloatHeight, in: 300...1600, step: 40)
+                            .monospacedDigit()
+                    }
+                    Text("AI 操作时浏览器显示在右栏；需要登录、支付确认、接管或交接时，会放大成置顶悬浮窗并居中于主窗口，处理完交还 AI 后回到右栏。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                let browserReadyCount = store.workers.filter { $0.online && ($0.browserCapabilities?.available == true) }.count
+                let onlineCount = store.workers.filter(\.online).count
+                if onlineCount > 0 {
+                    Label(
+                        browserReadyCount > 0
+                            ? "在线工作节点：\(browserReadyCount)/\(onlineCount) 个已检测到 Chromium/Chrome"
+                            : "在线工作节点均未检测到 Chrome / Chromium / Edge，浏览器工具调用时将提示安装",
+                        systemImage: browserReadyCount > 0 ? "checkmark.circle.fill" : "exclamationmark.triangle"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(browserReadyCount > 0 ? .green : .orange)
+                }
+                Text("普通编码会话默认隐藏高级工具以减少工具定义开销；单次运行内工具列表保持稳定以保护 Prompt Cache。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("辅助模型与目标评估") {
+                Picker("通用辅助模型", selection: $store.auxiliaryID) {
+                    Text("跟随主模型").tag("")
+                    ForEach(store.modelProfiles) { item in Text(item.name).tag(item.id) }
+                }
+                Picker("专用压缩模型", selection: $store.compressionID) {
+                    Text("自动选择").tag("")
+                    ForEach(store.modelProfiles) { item in Text(item.name).tag(item.id) }
+                }
+                Text("记忆筛选和轻量子任务使用通用辅助模型。压缩自动选择时，依次使用供应商压缩配置、通用辅助模型、主模型。").font(.caption).foregroundStyle(.secondary)
+                Stepper("连续阻止上限 \(store.goalBlockLimit) 次", value: $store.goalBlockLimit, in: 1...100)
                 Picker(
                     "评估器模型",
                     selection: Binding(

@@ -288,5 +288,20 @@ public interface RunEventOrBuilder extends
    */
   com.harnessgroup.v1.CheckpointRecordOrBuilder getCheckpointCreatedOrBuilder();
 
+  /**
+   * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+   * @return Whether the browserState field is set.
+   */
+  boolean hasBrowserState();
+  /**
+   * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+   * @return The browserState.
+   */
+  com.harnessgroup.v1.BrowserPageState getBrowserState();
+  /**
+   * <code>.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];</code>
+   */
+  com.harnessgroup.v1.BrowserPageStateOrBuilder getBrowserStateOrBuilder();
+
   com.harnessgroup.v1.RunEvent.PayloadCase getPayloadCase();
 }

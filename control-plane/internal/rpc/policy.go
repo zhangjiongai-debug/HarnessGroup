@@ -99,6 +99,9 @@ func validatePolicyFields(paths []string) error {
 		if tail, ok := strings.CutPrefix(path, "sandbox."); ok {
 			fields = desc.Fields().ByName("sandbox").Message().Fields()
 			name = tail
+		} else if tail, ok := strings.CutPrefix(path, "tool_features."); ok {
+			fields = desc.Fields().ByName("tool_features").Message().Fields()
+			name = tail
 		}
 		fd := fields.ByName(protoreflect.Name(name))
 		if fd == nil || (fd.Message() != nil && !fd.IsList()) {
@@ -125,6 +128,9 @@ func resolvePolicy(override *v1.ExecutionPolicy, proj *store.StoredProject, path
 	if base.Sandbox == nil && (patch.Sandbox != nil || hasSandboxField(paths)) {
 		base.Sandbox = &v1.SandboxPolicy{Enabled: true}
 	}
+	if base.ToolFeatures == nil && (patch.ToolFeatures != nil || hasToolFeaturesField(paths)) {
+		base.ToolFeatures = &v1.ToolFeaturePolicy{}
+	}
 	applyPolicyFields(base.ProtoReflect(), patch.ProtoReflect(), "", explicit)
 	return base
 }
@@ -132,6 +138,15 @@ func resolvePolicy(override *v1.ExecutionPolicy, proj *store.StoredProject, path
 func hasSandboxField(paths []string) bool {
 	for _, p := range paths {
 		if strings.HasPrefix(p, "sandbox.") {
+			return true
+		}
+	}
+	return false
+}
+
+func hasToolFeaturesField(paths []string) bool {
+	for _, p := range paths {
+		if strings.HasPrefix(p, "tool_features.") {
 			return true
 		}
 	}

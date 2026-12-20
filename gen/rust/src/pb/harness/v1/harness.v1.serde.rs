@@ -383,6 +383,1397 @@ impl<'de> serde::Deserialize<'de> for ArtifactMeta {
         deserializer.deserialize_struct("harness.v1.ArtifactMeta", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for BrowserCapabilities {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.available {
+            len += 1;
+        }
+        if !self.executable_name.is_empty() {
+            len += 1;
+        }
+        if !self.detail.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.BrowserCapabilities", len)?;
+        if self.available {
+            struct_ser.serialize_field("available", &self.available)?;
+        }
+        if !self.executable_name.is_empty() {
+            struct_ser.serialize_field("executableName", &self.executable_name)?;
+        }
+        if !self.detail.is_empty() {
+            struct_ser.serialize_field("detail", &self.detail)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserCapabilities {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "available",
+            "executable_name",
+            "executableName",
+            "detail",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Available,
+            ExecutableName,
+            Detail,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "available" => Ok(GeneratedField::Available),
+                            "executableName" | "executable_name" => Ok(GeneratedField::ExecutableName),
+                            "detail" => Ok(GeneratedField::Detail),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BrowserCapabilities;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.BrowserCapabilities")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<BrowserCapabilities, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut available__ = None;
+                let mut executable_name__ = None;
+                let mut detail__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Available => {
+                            if available__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("available"));
+                            }
+                            available__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ExecutableName => {
+                            if executable_name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("executableName"));
+                            }
+                            executable_name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Detail => {
+                            if detail__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("detail"));
+                            }
+                            detail__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(BrowserCapabilities {
+                    available: available__.unwrap_or_default(),
+                    executable_name: executable_name__.unwrap_or_default(),
+                    detail: detail__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.BrowserCapabilities", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for BrowserCommand {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if self.kind != 0 {
+            len += 1;
+        }
+        if self.streaming {
+            len += 1;
+        }
+        if self.controller != 0 {
+            len += 1;
+        }
+        if self.input.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.BrowserCommand", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if self.kind != 0 {
+            let v = BrowserCommandKind::try_from(self.kind)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.kind)))?;
+            struct_ser.serialize_field("kind", &v)?;
+        }
+        if self.streaming {
+            struct_ser.serialize_field("streaming", &self.streaming)?;
+        }
+        if self.controller != 0 {
+            let v = BrowserController::try_from(self.controller)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.controller)))?;
+            struct_ser.serialize_field("controller", &v)?;
+        }
+        if let Some(v) = self.input.as_ref() {
+            struct_ser.serialize_field("input", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserCommand {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "kind",
+            "streaming",
+            "controller",
+            "input",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            Kind,
+            Streaming,
+            Controller,
+            Input,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "kind" => Ok(GeneratedField::Kind),
+                            "streaming" => Ok(GeneratedField::Streaming),
+                            "controller" => Ok(GeneratedField::Controller),
+                            "input" => Ok(GeneratedField::Input),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BrowserCommand;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.BrowserCommand")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<BrowserCommand, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut kind__ = None;
+                let mut streaming__ = None;
+                let mut controller__ = None;
+                let mut input__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Kind => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("kind"));
+                            }
+                            kind__ = Some(map_.next_value::<BrowserCommandKind>()? as i32);
+                        }
+                        GeneratedField::Streaming => {
+                            if streaming__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("streaming"));
+                            }
+                            streaming__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Controller => {
+                            if controller__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("controller"));
+                            }
+                            controller__ = Some(map_.next_value::<BrowserController>()? as i32);
+                        }
+                        GeneratedField::Input => {
+                            if input__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("input"));
+                            }
+                            input__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(BrowserCommand {
+                    session_id: session_id__.unwrap_or_default(),
+                    kind: kind__.unwrap_or_default(),
+                    streaming: streaming__.unwrap_or_default(),
+                    controller: controller__.unwrap_or_default(),
+                    input: input__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.BrowserCommand", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for BrowserCommandKind {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "BROWSER_COMMAND_KIND_UNSPECIFIED",
+            Self::SetStreaming => "BROWSER_COMMAND_KIND_SET_STREAMING",
+            Self::SetController => "BROWSER_COMMAND_KIND_SET_CONTROLLER",
+            Self::Input => "BROWSER_COMMAND_KIND_INPUT",
+            Self::ClosePage => "BROWSER_COMMAND_KIND_CLOSE_PAGE",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserCommandKind {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "BROWSER_COMMAND_KIND_UNSPECIFIED",
+            "BROWSER_COMMAND_KIND_SET_STREAMING",
+            "BROWSER_COMMAND_KIND_SET_CONTROLLER",
+            "BROWSER_COMMAND_KIND_INPUT",
+            "BROWSER_COMMAND_KIND_CLOSE_PAGE",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BrowserCommandKind;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "BROWSER_COMMAND_KIND_UNSPECIFIED" => Ok(BrowserCommandKind::Unspecified),
+                    "BROWSER_COMMAND_KIND_SET_STREAMING" => Ok(BrowserCommandKind::SetStreaming),
+                    "BROWSER_COMMAND_KIND_SET_CONTROLLER" => Ok(BrowserCommandKind::SetController),
+                    "BROWSER_COMMAND_KIND_INPUT" => Ok(BrowserCommandKind::Input),
+                    "BROWSER_COMMAND_KIND_CLOSE_PAGE" => Ok(BrowserCommandKind::ClosePage),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for BrowserController {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "BROWSER_CONTROLLER_UNSPECIFIED",
+            Self::Ai => "BROWSER_CONTROLLER_AI",
+            Self::User => "BROWSER_CONTROLLER_USER",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserController {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "BROWSER_CONTROLLER_UNSPECIFIED",
+            "BROWSER_CONTROLLER_AI",
+            "BROWSER_CONTROLLER_USER",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BrowserController;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "BROWSER_CONTROLLER_UNSPECIFIED" => Ok(BrowserController::Unspecified),
+                    "BROWSER_CONTROLLER_AI" => Ok(BrowserController::Ai),
+                    "BROWSER_CONTROLLER_USER" => Ok(BrowserController::User),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for BrowserInputEvent {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.kind != 0 {
+            len += 1;
+        }
+        if self.x != 0. {
+            len += 1;
+        }
+        if self.y != 0. {
+            len += 1;
+        }
+        if !self.button.is_empty() {
+            len += 1;
+        }
+        if self.click_count != 0 {
+            len += 1;
+        }
+        if self.modifiers != 0 {
+            len += 1;
+        }
+        if self.delta_x != 0. {
+            len += 1;
+        }
+        if self.delta_y != 0. {
+            len += 1;
+        }
+        if !self.key.is_empty() {
+            len += 1;
+        }
+        if !self.text.is_empty() {
+            len += 1;
+        }
+        if !self.command.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.BrowserInputEvent", len)?;
+        if self.kind != 0 {
+            let v = BrowserInputKind::try_from(self.kind)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.kind)))?;
+            struct_ser.serialize_field("kind", &v)?;
+        }
+        if self.x != 0. {
+            struct_ser.serialize_field("x", &self.x)?;
+        }
+        if self.y != 0. {
+            struct_ser.serialize_field("y", &self.y)?;
+        }
+        if !self.button.is_empty() {
+            struct_ser.serialize_field("button", &self.button)?;
+        }
+        if self.click_count != 0 {
+            struct_ser.serialize_field("clickCount", &self.click_count)?;
+        }
+        if self.modifiers != 0 {
+            struct_ser.serialize_field("modifiers", &self.modifiers)?;
+        }
+        if self.delta_x != 0. {
+            struct_ser.serialize_field("deltaX", &self.delta_x)?;
+        }
+        if self.delta_y != 0. {
+            struct_ser.serialize_field("deltaY", &self.delta_y)?;
+        }
+        if !self.key.is_empty() {
+            struct_ser.serialize_field("key", &self.key)?;
+        }
+        if !self.text.is_empty() {
+            struct_ser.serialize_field("text", &self.text)?;
+        }
+        if !self.command.is_empty() {
+            struct_ser.serialize_field("command", &self.command)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserInputEvent {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "kind",
+            "x",
+            "y",
+            "button",
+            "click_count",
+            "clickCount",
+            "modifiers",
+            "delta_x",
+            "deltaX",
+            "delta_y",
+            "deltaY",
+            "key",
+            "text",
+            "command",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Kind,
+            X,
+            Y,
+            Button,
+            ClickCount,
+            Modifiers,
+            DeltaX,
+            DeltaY,
+            Key,
+            Text,
+            Command,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "kind" => Ok(GeneratedField::Kind),
+                            "x" => Ok(GeneratedField::X),
+                            "y" => Ok(GeneratedField::Y),
+                            "button" => Ok(GeneratedField::Button),
+                            "clickCount" | "click_count" => Ok(GeneratedField::ClickCount),
+                            "modifiers" => Ok(GeneratedField::Modifiers),
+                            "deltaX" | "delta_x" => Ok(GeneratedField::DeltaX),
+                            "deltaY" | "delta_y" => Ok(GeneratedField::DeltaY),
+                            "key" => Ok(GeneratedField::Key),
+                            "text" => Ok(GeneratedField::Text),
+                            "command" => Ok(GeneratedField::Command),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BrowserInputEvent;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.BrowserInputEvent")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<BrowserInputEvent, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut kind__ = None;
+                let mut x__ = None;
+                let mut y__ = None;
+                let mut button__ = None;
+                let mut click_count__ = None;
+                let mut modifiers__ = None;
+                let mut delta_x__ = None;
+                let mut delta_y__ = None;
+                let mut key__ = None;
+                let mut text__ = None;
+                let mut command__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Kind => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("kind"));
+                            }
+                            kind__ = Some(map_.next_value::<BrowserInputKind>()? as i32);
+                        }
+                        GeneratedField::X => {
+                            if x__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("x"));
+                            }
+                            x__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Y => {
+                            if y__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("y"));
+                            }
+                            y__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Button => {
+                            if button__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("button"));
+                            }
+                            button__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ClickCount => {
+                            if click_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("clickCount"));
+                            }
+                            click_count__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Modifiers => {
+                            if modifiers__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("modifiers"));
+                            }
+                            modifiers__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::DeltaX => {
+                            if delta_x__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("deltaX"));
+                            }
+                            delta_x__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::DeltaY => {
+                            if delta_y__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("deltaY"));
+                            }
+                            delta_y__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Key => {
+                            if key__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("key"));
+                            }
+                            key__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Text => {
+                            if text__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("text"));
+                            }
+                            text__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Command => {
+                            if command__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("command"));
+                            }
+                            command__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(BrowserInputEvent {
+                    kind: kind__.unwrap_or_default(),
+                    x: x__.unwrap_or_default(),
+                    y: y__.unwrap_or_default(),
+                    button: button__.unwrap_or_default(),
+                    click_count: click_count__.unwrap_or_default(),
+                    modifiers: modifiers__.unwrap_or_default(),
+                    delta_x: delta_x__.unwrap_or_default(),
+                    delta_y: delta_y__.unwrap_or_default(),
+                    key: key__.unwrap_or_default(),
+                    text: text__.unwrap_or_default(),
+                    command: command__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.BrowserInputEvent", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for BrowserInputKind {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "BROWSER_INPUT_KIND_UNSPECIFIED",
+            Self::MousePressed => "BROWSER_INPUT_KIND_MOUSE_PRESSED",
+            Self::MouseReleased => "BROWSER_INPUT_KIND_MOUSE_RELEASED",
+            Self::MouseMoved => "BROWSER_INPUT_KIND_MOUSE_MOVED",
+            Self::MouseWheel => "BROWSER_INPUT_KIND_MOUSE_WHEEL",
+            Self::Key => "BROWSER_INPUT_KIND_KEY",
+            Self::InsertText => "BROWSER_INPUT_KIND_INSERT_TEXT",
+            Self::EditCommand => "BROWSER_INPUT_KIND_EDIT_COMMAND",
+            Self::Navigate => "BROWSER_INPUT_KIND_NAVIGATE",
+            Self::Back => "BROWSER_INPUT_KIND_BACK",
+            Self::Forward => "BROWSER_INPUT_KIND_FORWARD",
+            Self::Reload => "BROWSER_INPUT_KIND_RELOAD",
+            Self::Close => "BROWSER_INPUT_KIND_CLOSE",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserInputKind {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "BROWSER_INPUT_KIND_UNSPECIFIED",
+            "BROWSER_INPUT_KIND_MOUSE_PRESSED",
+            "BROWSER_INPUT_KIND_MOUSE_RELEASED",
+            "BROWSER_INPUT_KIND_MOUSE_MOVED",
+            "BROWSER_INPUT_KIND_MOUSE_WHEEL",
+            "BROWSER_INPUT_KIND_KEY",
+            "BROWSER_INPUT_KIND_INSERT_TEXT",
+            "BROWSER_INPUT_KIND_EDIT_COMMAND",
+            "BROWSER_INPUT_KIND_NAVIGATE",
+            "BROWSER_INPUT_KIND_BACK",
+            "BROWSER_INPUT_KIND_FORWARD",
+            "BROWSER_INPUT_KIND_RELOAD",
+            "BROWSER_INPUT_KIND_CLOSE",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BrowserInputKind;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "BROWSER_INPUT_KIND_UNSPECIFIED" => Ok(BrowserInputKind::Unspecified),
+                    "BROWSER_INPUT_KIND_MOUSE_PRESSED" => Ok(BrowserInputKind::MousePressed),
+                    "BROWSER_INPUT_KIND_MOUSE_RELEASED" => Ok(BrowserInputKind::MouseReleased),
+                    "BROWSER_INPUT_KIND_MOUSE_MOVED" => Ok(BrowserInputKind::MouseMoved),
+                    "BROWSER_INPUT_KIND_MOUSE_WHEEL" => Ok(BrowserInputKind::MouseWheel),
+                    "BROWSER_INPUT_KIND_KEY" => Ok(BrowserInputKind::Key),
+                    "BROWSER_INPUT_KIND_INSERT_TEXT" => Ok(BrowserInputKind::InsertText),
+                    "BROWSER_INPUT_KIND_EDIT_COMMAND" => Ok(BrowserInputKind::EditCommand),
+                    "BROWSER_INPUT_KIND_NAVIGATE" => Ok(BrowserInputKind::Navigate),
+                    "BROWSER_INPUT_KIND_BACK" => Ok(BrowserInputKind::Back),
+                    "BROWSER_INPUT_KIND_FORWARD" => Ok(BrowserInputKind::Forward),
+                    "BROWSER_INPUT_KIND_RELOAD" => Ok(BrowserInputKind::Reload),
+                    "BROWSER_INPUT_KIND_CLOSE" => Ok(BrowserInputKind::Close),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for BrowserPageState {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if !self.worker_id.is_empty() {
+            len += 1;
+        }
+        if self.active {
+            len += 1;
+        }
+        if !self.url.is_empty() {
+            len += 1;
+        }
+        if !self.title.is_empty() {
+            len += 1;
+        }
+        if self.controller != 0 {
+            len += 1;
+        }
+        if !self.handoff_reason.is_empty() {
+            len += 1;
+        }
+        if self.login_page {
+            len += 1;
+        }
+        if self.payment_prompt_pending {
+            len += 1;
+        }
+        if self.can_go_back {
+            len += 1;
+        }
+        if self.can_go_forward {
+            len += 1;
+        }
+        if self.viewport_width != 0. {
+            len += 1;
+        }
+        if self.viewport_height != 0. {
+            len += 1;
+        }
+        if self.updated_at_unix_ms != 0 {
+            len += 1;
+        }
+        if !self.error_message.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.BrowserPageState", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if !self.worker_id.is_empty() {
+            struct_ser.serialize_field("workerId", &self.worker_id)?;
+        }
+        if self.active {
+            struct_ser.serialize_field("active", &self.active)?;
+        }
+        if !self.url.is_empty() {
+            struct_ser.serialize_field("url", &self.url)?;
+        }
+        if !self.title.is_empty() {
+            struct_ser.serialize_field("title", &self.title)?;
+        }
+        if self.controller != 0 {
+            let v = BrowserController::try_from(self.controller)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.controller)))?;
+            struct_ser.serialize_field("controller", &v)?;
+        }
+        if !self.handoff_reason.is_empty() {
+            struct_ser.serialize_field("handoffReason", &self.handoff_reason)?;
+        }
+        if self.login_page {
+            struct_ser.serialize_field("loginPage", &self.login_page)?;
+        }
+        if self.payment_prompt_pending {
+            struct_ser.serialize_field("paymentPromptPending", &self.payment_prompt_pending)?;
+        }
+        if self.can_go_back {
+            struct_ser.serialize_field("canGoBack", &self.can_go_back)?;
+        }
+        if self.can_go_forward {
+            struct_ser.serialize_field("canGoForward", &self.can_go_forward)?;
+        }
+        if self.viewport_width != 0. {
+            struct_ser.serialize_field("viewportWidth", &self.viewport_width)?;
+        }
+        if self.viewport_height != 0. {
+            struct_ser.serialize_field("viewportHeight", &self.viewport_height)?;
+        }
+        if self.updated_at_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("updatedAtUnixMs", ToString::to_string(&self.updated_at_unix_ms).as_str())?;
+        }
+        if !self.error_message.is_empty() {
+            struct_ser.serialize_field("errorMessage", &self.error_message)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserPageState {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "worker_id",
+            "workerId",
+            "active",
+            "url",
+            "title",
+            "controller",
+            "handoff_reason",
+            "handoffReason",
+            "login_page",
+            "loginPage",
+            "payment_prompt_pending",
+            "paymentPromptPending",
+            "can_go_back",
+            "canGoBack",
+            "can_go_forward",
+            "canGoForward",
+            "viewport_width",
+            "viewportWidth",
+            "viewport_height",
+            "viewportHeight",
+            "updated_at_unix_ms",
+            "updatedAtUnixMs",
+            "error_message",
+            "errorMessage",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            WorkerId,
+            Active,
+            Url,
+            Title,
+            Controller,
+            HandoffReason,
+            LoginPage,
+            PaymentPromptPending,
+            CanGoBack,
+            CanGoForward,
+            ViewportWidth,
+            ViewportHeight,
+            UpdatedAtUnixMs,
+            ErrorMessage,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "workerId" | "worker_id" => Ok(GeneratedField::WorkerId),
+                            "active" => Ok(GeneratedField::Active),
+                            "url" => Ok(GeneratedField::Url),
+                            "title" => Ok(GeneratedField::Title),
+                            "controller" => Ok(GeneratedField::Controller),
+                            "handoffReason" | "handoff_reason" => Ok(GeneratedField::HandoffReason),
+                            "loginPage" | "login_page" => Ok(GeneratedField::LoginPage),
+                            "paymentPromptPending" | "payment_prompt_pending" => Ok(GeneratedField::PaymentPromptPending),
+                            "canGoBack" | "can_go_back" => Ok(GeneratedField::CanGoBack),
+                            "canGoForward" | "can_go_forward" => Ok(GeneratedField::CanGoForward),
+                            "viewportWidth" | "viewport_width" => Ok(GeneratedField::ViewportWidth),
+                            "viewportHeight" | "viewport_height" => Ok(GeneratedField::ViewportHeight),
+                            "updatedAtUnixMs" | "updated_at_unix_ms" => Ok(GeneratedField::UpdatedAtUnixMs),
+                            "errorMessage" | "error_message" => Ok(GeneratedField::ErrorMessage),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BrowserPageState;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.BrowserPageState")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<BrowserPageState, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut worker_id__ = None;
+                let mut active__ = None;
+                let mut url__ = None;
+                let mut title__ = None;
+                let mut controller__ = None;
+                let mut handoff_reason__ = None;
+                let mut login_page__ = None;
+                let mut payment_prompt_pending__ = None;
+                let mut can_go_back__ = None;
+                let mut can_go_forward__ = None;
+                let mut viewport_width__ = None;
+                let mut viewport_height__ = None;
+                let mut updated_at_unix_ms__ = None;
+                let mut error_message__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::WorkerId => {
+                            if worker_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workerId"));
+                            }
+                            worker_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Active => {
+                            if active__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("active"));
+                            }
+                            active__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Url => {
+                            if url__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("url"));
+                            }
+                            url__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Title => {
+                            if title__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("title"));
+                            }
+                            title__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Controller => {
+                            if controller__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("controller"));
+                            }
+                            controller__ = Some(map_.next_value::<BrowserController>()? as i32);
+                        }
+                        GeneratedField::HandoffReason => {
+                            if handoff_reason__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("handoffReason"));
+                            }
+                            handoff_reason__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::LoginPage => {
+                            if login_page__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("loginPage"));
+                            }
+                            login_page__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::PaymentPromptPending => {
+                            if payment_prompt_pending__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("paymentPromptPending"));
+                            }
+                            payment_prompt_pending__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CanGoBack => {
+                            if can_go_back__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("canGoBack"));
+                            }
+                            can_go_back__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CanGoForward => {
+                            if can_go_forward__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("canGoForward"));
+                            }
+                            can_go_forward__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ViewportWidth => {
+                            if viewport_width__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("viewportWidth"));
+                            }
+                            viewport_width__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::ViewportHeight => {
+                            if viewport_height__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("viewportHeight"));
+                            }
+                            viewport_height__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::UpdatedAtUnixMs => {
+                            if updated_at_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("updatedAtUnixMs"));
+                            }
+                            updated_at_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::ErrorMessage => {
+                            if error_message__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("errorMessage"));
+                            }
+                            error_message__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(BrowserPageState {
+                    session_id: session_id__.unwrap_or_default(),
+                    worker_id: worker_id__.unwrap_or_default(),
+                    active: active__.unwrap_or_default(),
+                    url: url__.unwrap_or_default(),
+                    title: title__.unwrap_or_default(),
+                    controller: controller__.unwrap_or_default(),
+                    handoff_reason: handoff_reason__.unwrap_or_default(),
+                    login_page: login_page__.unwrap_or_default(),
+                    payment_prompt_pending: payment_prompt_pending__.unwrap_or_default(),
+                    can_go_back: can_go_back__.unwrap_or_default(),
+                    can_go_forward: can_go_forward__.unwrap_or_default(),
+                    viewport_width: viewport_width__.unwrap_or_default(),
+                    viewport_height: viewport_height__.unwrap_or_default(),
+                    updated_at_unix_ms: updated_at_unix_ms__.unwrap_or_default(),
+                    error_message: error_message__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.BrowserPageState", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for BrowserStreamEvent {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if self.state.is_some() {
+            len += 1;
+        }
+        if !self.jpeg_frame.is_empty() {
+            len += 1;
+        }
+        if self.frame_width != 0. {
+            len += 1;
+        }
+        if self.frame_height != 0. {
+            len += 1;
+        }
+        if self.frame_seq != 0 {
+            len += 1;
+        }
+        if self.timestamp_unix_ms != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.BrowserStreamEvent", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if let Some(v) = self.state.as_ref() {
+            struct_ser.serialize_field("state", v)?;
+        }
+        if !self.jpeg_frame.is_empty() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("jpegFrame", pbjson::private::base64::encode(&self.jpeg_frame).as_str())?;
+        }
+        if self.frame_width != 0. {
+            struct_ser.serialize_field("frameWidth", &self.frame_width)?;
+        }
+        if self.frame_height != 0. {
+            struct_ser.serialize_field("frameHeight", &self.frame_height)?;
+        }
+        if self.frame_seq != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("frameSeq", ToString::to_string(&self.frame_seq).as_str())?;
+        }
+        if self.timestamp_unix_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("timestampUnixMs", ToString::to_string(&self.timestamp_unix_ms).as_str())?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for BrowserStreamEvent {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "state",
+            "jpeg_frame",
+            "jpegFrame",
+            "frame_width",
+            "frameWidth",
+            "frame_height",
+            "frameHeight",
+            "frame_seq",
+            "frameSeq",
+            "timestamp_unix_ms",
+            "timestampUnixMs",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            State,
+            JpegFrame,
+            FrameWidth,
+            FrameHeight,
+            FrameSeq,
+            TimestampUnixMs,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "state" => Ok(GeneratedField::State),
+                            "jpegFrame" | "jpeg_frame" => Ok(GeneratedField::JpegFrame),
+                            "frameWidth" | "frame_width" => Ok(GeneratedField::FrameWidth),
+                            "frameHeight" | "frame_height" => Ok(GeneratedField::FrameHeight),
+                            "frameSeq" | "frame_seq" => Ok(GeneratedField::FrameSeq),
+                            "timestampUnixMs" | "timestamp_unix_ms" => Ok(GeneratedField::TimestampUnixMs),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = BrowserStreamEvent;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.BrowserStreamEvent")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<BrowserStreamEvent, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut state__ = None;
+                let mut jpeg_frame__ = None;
+                let mut frame_width__ = None;
+                let mut frame_height__ = None;
+                let mut frame_seq__ = None;
+                let mut timestamp_unix_ms__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = map_.next_value()?;
+                        }
+                        GeneratedField::JpegFrame => {
+                            if jpeg_frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("jpegFrame"));
+                            }
+                            jpeg_frame__ = 
+                                Some(map_.next_value::<::pbjson::private::BytesDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::FrameWidth => {
+                            if frame_width__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("frameWidth"));
+                            }
+                            frame_width__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::FrameHeight => {
+                            if frame_height__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("frameHeight"));
+                            }
+                            frame_height__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::FrameSeq => {
+                            if frame_seq__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("frameSeq"));
+                            }
+                            frame_seq__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::TimestampUnixMs => {
+                            if timestamp_unix_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("timestampUnixMs"));
+                            }
+                            timestamp_unix_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(BrowserStreamEvent {
+                    session_id: session_id__.unwrap_or_default(),
+                    state: state__,
+                    jpeg_frame: jpeg_frame__.unwrap_or_default(),
+                    frame_width: frame_width__.unwrap_or_default(),
+                    frame_height: frame_height__.unwrap_or_default(),
+                    frame_seq: frame_seq__.unwrap_or_default(),
+                    timestamp_unix_ms: timestamp_unix_ms__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.BrowserStreamEvent", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for CancelRunRequest {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -2717,6 +4108,12 @@ impl serde::Serialize for ControlToWorkerFrame {
                 control_to_worker_frame::Frame::WorkspaceAction(v) => {
                     struct_ser.serialize_field("workspaceAction", v)?;
                 }
+                control_to_worker_frame::Frame::BrowserCommand(v) => {
+                    struct_ser.serialize_field("browserCommand", v)?;
+                }
+                control_to_worker_frame::Frame::Refreshed(v) => {
+                    struct_ser.serialize_field("refreshed", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -2750,6 +4147,9 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
             "retryMcp",
             "workspace_action",
             "workspaceAction",
+            "browser_command",
+            "browserCommand",
+            "refreshed",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -2765,6 +4165,8 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
             RevokeGrant,
             RetryMcp,
             WorkspaceAction,
+            BrowserCommand,
+            Refreshed,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -2797,6 +4199,8 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
                             "revokeGrant" | "revoke_grant" => Ok(GeneratedField::RevokeGrant),
                             "retryMcp" | "retry_mcp" => Ok(GeneratedField::RetryMcp),
                             "workspaceAction" | "workspace_action" => Ok(GeneratedField::WorkspaceAction),
+                            "browserCommand" | "browser_command" => Ok(GeneratedField::BrowserCommand),
+                            "refreshed" => Ok(GeneratedField::Refreshed),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -2894,6 +4298,20 @@ impl<'de> serde::Deserialize<'de> for ControlToWorkerFrame {
                                 return Err(serde::de::Error::duplicate_field("workspaceAction"));
                             }
                             frame__ = map_.next_value::<::std::option::Option<_>>()?.map(control_to_worker_frame::Frame::WorkspaceAction)
+;
+                        }
+                        GeneratedField::BrowserCommand => {
+                            if frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("browserCommand"));
+                            }
+                            frame__ = map_.next_value::<::std::option::Option<_>>()?.map(control_to_worker_frame::Frame::BrowserCommand)
+;
+                        }
+                        GeneratedField::Refreshed => {
+                            if frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("refreshed"));
+                            }
+                            frame__ = map_.next_value::<::std::option::Option<_>>()?.map(control_to_worker_frame::Frame::Refreshed)
 ;
                         }
                     }
@@ -5859,6 +7277,15 @@ impl serde::Serialize for ExecutionPolicy {
         if self.headless_background {
             len += 1;
         }
+        if self.tool_features.is_some() {
+            len += 1;
+        }
+        if self.goal_block_limit != 0 {
+            len += 1;
+        }
+        if self.goal_paused {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ExecutionPolicy", len)?;
         if self.permission_mode != 0 {
             let v = PermissionMode::try_from(self.permission_mode)
@@ -5930,6 +7357,15 @@ impl serde::Serialize for ExecutionPolicy {
         if self.headless_background {
             struct_ser.serialize_field("headlessBackground", &self.headless_background)?;
         }
+        if let Some(v) = self.tool_features.as_ref() {
+            struct_ser.serialize_field("toolFeatures", v)?;
+        }
+        if self.goal_block_limit != 0 {
+            struct_ser.serialize_field("goalBlockLimit", &self.goal_block_limit)?;
+        }
+        if self.goal_paused {
+            struct_ser.serialize_field("goalPaused", &self.goal_paused)?;
+        }
         struct_ser.end()
     }
 }
@@ -5982,6 +7418,12 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
             "autoWake",
             "headless_background",
             "headlessBackground",
+            "tool_features",
+            "toolFeatures",
+            "goal_block_limit",
+            "goalBlockLimit",
+            "goal_paused",
+            "goalPaused",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -6008,6 +7450,9 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
             ContextSoftCapTokens,
             AutoWake,
             HeadlessBackground,
+            ToolFeatures,
+            GoalBlockLimit,
+            GoalPaused,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -6051,6 +7496,9 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                             "contextSoftCapTokens" | "context_soft_cap_tokens" => Ok(GeneratedField::ContextSoftCapTokens),
                             "autoWake" | "auto_wake" => Ok(GeneratedField::AutoWake),
                             "headlessBackground" | "headless_background" => Ok(GeneratedField::HeadlessBackground),
+                            "toolFeatures" | "tool_features" => Ok(GeneratedField::ToolFeatures),
+                            "goalBlockLimit" | "goal_block_limit" => Ok(GeneratedField::GoalBlockLimit),
+                            "goalPaused" | "goal_paused" => Ok(GeneratedField::GoalPaused),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -6092,6 +7540,9 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                 let mut context_soft_cap_tokens__ = None;
                 let mut auto_wake__ = None;
                 let mut headless_background__ = None;
+                let mut tool_features__ = None;
+                let mut goal_block_limit__ = None;
+                let mut goal_paused__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::PermissionMode => {
@@ -6242,6 +7693,26 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                             }
                             headless_background__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ToolFeatures => {
+                            if tool_features__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("toolFeatures"));
+                            }
+                            tool_features__ = map_.next_value()?;
+                        }
+                        GeneratedField::GoalBlockLimit => {
+                            if goal_block_limit__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("goalBlockLimit"));
+                            }
+                            goal_block_limit__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::GoalPaused => {
+                            if goal_paused__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("goalPaused"));
+                            }
+                            goal_paused__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(ExecutionPolicy {
@@ -6267,6 +7738,9 @@ impl<'de> serde::Deserialize<'de> for ExecutionPolicy {
                     context_soft_cap_tokens: context_soft_cap_tokens__,
                     auto_wake: auto_wake__,
                     headless_background: headless_background__.unwrap_or_default(),
+                    tool_features: tool_features__,
+                    goal_block_limit: goal_block_limit__.unwrap_or_default(),
+                    goal_paused: goal_paused__.unwrap_or_default(),
                 })
             }
         }
@@ -6921,6 +8395,189 @@ impl<'de> serde::Deserialize<'de> for FileUnifiedDiff {
             }
         }
         deserializer.deserialize_struct("harness.v1.FileUnifiedDiff", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GetBrowserStateRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GetBrowserStateRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetBrowserStateRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetBrowserStateRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GetBrowserStateRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GetBrowserStateRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(GetBrowserStateRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GetBrowserStateRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for GetBrowserStateResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.state.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.GetBrowserStateResponse", len)?;
+        if let Some(v) = self.state.as_ref() {
+            struct_ser.serialize_field("state", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for GetBrowserStateResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "state",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            State,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "state" => Ok(GeneratedField::State),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = GetBrowserStateResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.GetBrowserStateResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<GetBrowserStateResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut state__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(GetBrowserStateResponse {
+                    state: state__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.GetBrowserStateResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for GetCheckpointDiffRequest {
@@ -7699,9 +9356,15 @@ impl serde::Serialize for GetSessionRequest {
         if !self.session_id.is_empty() {
             len += 1;
         }
+        if self.archive_position.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.GetSessionRequest", len)?;
         if !self.session_id.is_empty() {
             struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if let Some(v) = self.archive_position.as_ref() {
+            struct_ser.serialize_field("archivePosition", v)?;
         }
         struct_ser.end()
     }
@@ -7715,11 +9378,14 @@ impl<'de> serde::Deserialize<'de> for GetSessionRequest {
         const FIELDS: &[&str] = &[
             "session_id",
             "sessionId",
+            "archive_position",
+            "archivePosition",
         ];
 
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             SessionId,
+            ArchivePosition,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -7742,6 +9408,7 @@ impl<'de> serde::Deserialize<'de> for GetSessionRequest {
                     {
                         match value {
                             "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "archivePosition" | "archive_position" => Ok(GeneratedField::ArchivePosition),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -7762,6 +9429,7 @@ impl<'de> serde::Deserialize<'de> for GetSessionRequest {
                     V: serde::de::MapAccess<'de>,
             {
                 let mut session_id__ = None;
+                let mut archive_position__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::SessionId => {
@@ -7770,10 +9438,19 @@ impl<'de> serde::Deserialize<'de> for GetSessionRequest {
                             }
                             session_id__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ArchivePosition => {
+                            if archive_position__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("archivePosition"));
+                            }
+                            archive_position__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
                     }
                 }
                 Ok(GetSessionRequest {
                     session_id: session_id__.unwrap_or_default(),
+                    archive_position: archive_position__,
                 })
             }
         }
@@ -15233,6 +16910,9 @@ impl serde::Serialize for ModelRouting {
         if self.lightweight.is_some() {
             len += 1;
         }
+        if self.auxiliary.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ModelRouting", len)?;
         if let Some(v) = self.main.as_ref() {
             struct_ser.serialize_field("main", v)?;
@@ -15242,6 +16922,9 @@ impl serde::Serialize for ModelRouting {
         }
         if let Some(v) = self.lightweight.as_ref() {
             struct_ser.serialize_field("lightweight", v)?;
+        }
+        if let Some(v) = self.auxiliary.as_ref() {
+            struct_ser.serialize_field("auxiliary", v)?;
         }
         struct_ser.end()
     }
@@ -15256,6 +16939,7 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
             "main",
             "evaluator",
             "lightweight",
+            "auxiliary",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -15263,6 +16947,7 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
             Main,
             Evaluator,
             Lightweight,
+            Auxiliary,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -15287,6 +16972,7 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
                             "main" => Ok(GeneratedField::Main),
                             "evaluator" => Ok(GeneratedField::Evaluator),
                             "lightweight" => Ok(GeneratedField::Lightweight),
+                            "auxiliary" => Ok(GeneratedField::Auxiliary),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -15309,6 +16995,7 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
                 let mut main__ = None;
                 let mut evaluator__ = None;
                 let mut lightweight__ = None;
+                let mut auxiliary__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Main => {
@@ -15329,12 +17016,19 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
                             }
                             lightweight__ = map_.next_value()?;
                         }
+                        GeneratedField::Auxiliary => {
+                            if auxiliary__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("auxiliary"));
+                            }
+                            auxiliary__ = map_.next_value()?;
+                        }
                     }
                 }
                 Ok(ModelRouting {
                     main: main__,
                     evaluator: evaluator__,
                     lightweight: lightweight__,
+                    auxiliary: auxiliary__,
                 })
             }
         }
@@ -18228,6 +19922,9 @@ impl serde::Serialize for RunEvent {
                 run_event::Payload::CheckpointCreated(v) => {
                     struct_ser.serialize_field("checkpointCreated", v)?;
                 }
+                run_event::Payload::BrowserState(v) => {
+                    struct_ser.serialize_field("browserState", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -18279,6 +19976,8 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
             "sandboxStatus",
             "checkpoint_created",
             "checkpointCreated",
+            "browser_state",
+            "browserState",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -18303,6 +20002,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
             McpDiscovery,
             SandboxStatus,
             CheckpointCreated,
+            BrowserState,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -18344,6 +20044,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
                             "mcpDiscovery" | "mcp_discovery" => Ok(GeneratedField::McpDiscovery),
                             "sandboxStatus" | "sandbox_status" => Ok(GeneratedField::SandboxStatus),
                             "checkpointCreated" | "checkpoint_created" => Ok(GeneratedField::CheckpointCreated),
+                            "browserState" | "browser_state" => Ok(GeneratedField::BrowserState),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -18507,6 +20208,13 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
                                 return Err(serde::de::Error::duplicate_field("checkpointCreated"));
                             }
                             payload__ = map_.next_value::<::std::option::Option<_>>()?.map(run_event::Payload::CheckpointCreated)
+;
+                        }
+                        GeneratedField::BrowserState => {
+                            if payload__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("browserState"));
+                            }
+                            payload__ = map_.next_value::<::std::option::Option<_>>()?.map(run_event::Payload::BrowserState)
 ;
                         }
                     }
@@ -20342,6 +22050,206 @@ impl<'de> serde::Deserialize<'de> for SandboxStatus {
         deserializer.deserialize_struct("harness.v1.SandboxStatus", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for SendBrowserInputRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if self.input.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SendBrowserInputRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if let Some(v) = self.input.as_ref() {
+            struct_ser.serialize_field("input", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SendBrowserInputRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "input",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            Input,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "input" => Ok(GeneratedField::Input),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SendBrowserInputRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SendBrowserInputRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SendBrowserInputRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut input__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Input => {
+                            if input__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("input"));
+                            }
+                            input__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(SendBrowserInputRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                    input: input__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SendBrowserInputRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SendBrowserInputResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.ok {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SendBrowserInputResponse", len)?;
+        if self.ok {
+            struct_ser.serialize_field("ok", &self.ok)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SendBrowserInputResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "ok",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Ok,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "ok" => Ok(GeneratedField::Ok),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SendBrowserInputResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SendBrowserInputResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SendBrowserInputResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut ok__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Ok => {
+                            if ok__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ok"));
+                            }
+                            ok__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(SendBrowserInputResponse {
+                    ok: ok__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SendBrowserInputResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for SessionDetail {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -20383,6 +22291,12 @@ impl serde::Serialize for SessionDetail {
         if self.checkpoint_count != 0 {
             len += 1;
         }
+        if !self.archive.is_empty() {
+            len += 1;
+        }
+        if !self.goal_reviews.is_empty() {
+            len += 1;
+        }
         if !self.last_push_error.is_empty() {
             len += 1;
         }
@@ -20420,6 +22334,12 @@ impl serde::Serialize for SessionDetail {
         if self.checkpoint_count != 0 {
             struct_ser.serialize_field("checkpointCount", &self.checkpoint_count)?;
         }
+        if !self.archive.is_empty() {
+            struct_ser.serialize_field("archive", &self.archive)?;
+        }
+        if !self.goal_reviews.is_empty() {
+            struct_ser.serialize_field("goalReviews", &self.goal_reviews)?;
+        }
         if !self.last_push_error.is_empty() {
             struct_ser.serialize_field("lastPushError", &self.last_push_error)?;
         }
@@ -20452,6 +22372,9 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
             "sandboxStatus",
             "checkpoint_count",
             "checkpointCount",
+            "archive",
+            "goal_reviews",
+            "goalReviews",
             "last_push_error",
             "lastPushError",
         ];
@@ -20469,6 +22392,8 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
             SessionGrants,
             SandboxStatus,
             CheckpointCount,
+            Archive,
+            GoalReviews,
             LastPushError,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
@@ -20502,6 +22427,8 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
                             "sessionGrants" | "session_grants" => Ok(GeneratedField::SessionGrants),
                             "sandboxStatus" | "sandbox_status" => Ok(GeneratedField::SandboxStatus),
                             "checkpointCount" | "checkpoint_count" => Ok(GeneratedField::CheckpointCount),
+                            "archive" => Ok(GeneratedField::Archive),
+                            "goalReviews" | "goal_reviews" => Ok(GeneratedField::GoalReviews),
                             "lastPushError" | "last_push_error" => Ok(GeneratedField::LastPushError),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
@@ -20533,6 +22460,8 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
                 let mut session_grants__ = None;
                 let mut sandbox_status__ = None;
                 let mut checkpoint_count__ = None;
+                let mut archive__ = None;
+                let mut goal_reviews__ = None;
                 let mut last_push_error__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
@@ -20604,6 +22533,18 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::Archive => {
+                            if archive__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("archive"));
+                            }
+                            archive__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GoalReviews => {
+                            if goal_reviews__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("goalReviews"));
+                            }
+                            goal_reviews__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::LastPushError => {
                             if last_push_error__.is_some() {
                                 return Err(serde::de::Error::duplicate_field("lastPushError"));
@@ -20624,6 +22565,8 @@ impl<'de> serde::Deserialize<'de> for SessionDetail {
                     session_grants: session_grants__.unwrap_or_default(),
                     sandbox_status: sandbox_status__,
                     checkpoint_count: checkpoint_count__.unwrap_or_default(),
+                    archive: archive__.unwrap_or_default(),
+                    goal_reviews: goal_reviews__.unwrap_or_default(),
                     last_push_error: last_push_error__.unwrap_or_default(),
                 })
             }
@@ -21380,6 +23323,208 @@ impl<'de> serde::Deserialize<'de> for SessionSummary {
             }
         }
         deserializer.deserialize_struct("harness.v1.SessionSummary", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SetBrowserControllerRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        if self.controller != 0 {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SetBrowserControllerRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        if self.controller != 0 {
+            let v = BrowserController::try_from(self.controller)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.controller)))?;
+            struct_ser.serialize_field("controller", &v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SetBrowserControllerRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+            "controller",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+            Controller,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "controller" => Ok(GeneratedField::Controller),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SetBrowserControllerRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SetBrowserControllerRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SetBrowserControllerRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                let mut controller__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Controller => {
+                            if controller__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("controller"));
+                            }
+                            controller__ = Some(map_.next_value::<BrowserController>()? as i32);
+                        }
+                    }
+                }
+                Ok(SetBrowserControllerRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                    controller: controller__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SetBrowserControllerRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SetBrowserControllerResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.state.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SetBrowserControllerResponse", len)?;
+        if let Some(v) = self.state.as_ref() {
+            struct_ser.serialize_field("state", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SetBrowserControllerResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "state",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            State,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "state" => Ok(GeneratedField::State),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SetBrowserControllerResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SetBrowserControllerResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SetBrowserControllerResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut state__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(SetBrowserControllerResponse {
+                    state: state__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SetBrowserControllerResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for ShellHookSpec {
@@ -23127,6 +25272,9 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.lightweight_reasoning_effort.is_some() {
             len += 1;
         }
+        if !self.auxiliary_model_profile_id.is_empty() {
+            len += 1;
+        }
         if self.continue_run {
             len += 1;
         }
@@ -23187,6 +25335,9 @@ impl serde::Serialize for SubmitTurnRequest {
                 .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", *v)))?;
             struct_ser.serialize_field("lightweightReasoningEffort", &v)?;
         }
+        if !self.auxiliary_model_profile_id.is_empty() {
+            struct_ser.serialize_field("auxiliaryModelProfileId", &self.auxiliary_model_profile_id)?;
+        }
         if self.continue_run {
             struct_ser.serialize_field("continueRun", &self.continue_run)?;
         }
@@ -23236,6 +25387,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             "compactContext",
             "lightweight_reasoning_effort",
             "lightweightReasoningEffort",
+            "auxiliary_model_profile_id",
+            "auxiliaryModelProfileId",
             "continue_run",
             "continueRun",
             "policy_override_fields",
@@ -23261,6 +25414,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             InlineDispatch,
             CompactContext,
             LightweightReasoningEffort,
+            AuxiliaryModelProfileId,
             ContinueRun,
             PolicyOverrideFields,
         }
@@ -23301,6 +25455,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             "inlineDispatch" | "inline_dispatch" => Ok(GeneratedField::InlineDispatch),
                             "compactContext" | "compact_context" => Ok(GeneratedField::CompactContext),
                             "lightweightReasoningEffort" | "lightweight_reasoning_effort" => Ok(GeneratedField::LightweightReasoningEffort),
+                            "auxiliaryModelProfileId" | "auxiliary_model_profile_id" => Ok(GeneratedField::AuxiliaryModelProfileId),
                             "continueRun" | "continue_run" => Ok(GeneratedField::ContinueRun),
                             "policyOverrideFields" | "policy_override_fields" => Ok(GeneratedField::PolicyOverrideFields),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
@@ -23339,6 +25494,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                 let mut inline_dispatch__ = None;
                 let mut compact_context__ = None;
                 let mut lightweight_reasoning_effort__ = None;
+                let mut auxiliary_model_profile_id__ = None;
                 let mut continue_run__ = None;
                 let mut policy_override_fields__ = None;
                 while let Some(k) = map_.next_key()? {
@@ -23445,6 +25601,12 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             }
                             lightweight_reasoning_effort__ = map_.next_value::<::std::option::Option<ReasoningEffort>>()?.map(|x| x as i32);
                         }
+                        GeneratedField::AuxiliaryModelProfileId => {
+                            if auxiliary_model_profile_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("auxiliaryModelProfileId"));
+                            }
+                            auxiliary_model_profile_id__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::ContinueRun => {
                             if continue_run__.is_some() {
                                 return Err(serde::de::Error::duplicate_field("continueRun"));
@@ -23477,6 +25639,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                     inline_dispatch: inline_dispatch__,
                     compact_context: compact_context__.unwrap_or_default(),
                     lightweight_reasoning_effort: lightweight_reasoning_effort__,
+                    auxiliary_model_profile_id: auxiliary_model_profile_id__.unwrap_or_default(),
                     continue_run: continue_run__.unwrap_or_default(),
                     policy_override_fields: policy_override_fields__.unwrap_or_default(),
                 })
@@ -23630,6 +25793,98 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnResponse {
             }
         }
         deserializer.deserialize_struct("harness.v1.SubmitTurnResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SubscribeBrowserRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.session_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SubscribeBrowserRequest", len)?;
+        if !self.session_id.is_empty() {
+            struct_ser.serialize_field("sessionId", &self.session_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SubscribeBrowserRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "session_id",
+            "sessionId",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            SessionId,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SubscribeBrowserRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SubscribeBrowserRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SubscribeBrowserRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut session_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::SessionId => {
+                            if session_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("sessionId"));
+                            }
+                            session_id__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(SubscribeBrowserRequest {
+                    session_id: session_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SubscribeBrowserRequest", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for SubscribeRunEventsRequest {
@@ -23808,6 +26063,12 @@ impl serde::Serialize for TaskCommitBundle {
         if !self.checkpoint_blobs.is_empty() {
             len += 1;
         }
+        if !self.archive_delta.is_empty() {
+            len += 1;
+        }
+        if !self.goal_reviews.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.TaskCommitBundle", len)?;
         if !self.run_id.is_empty() {
             struct_ser.serialize_field("runId", &self.run_id)?;
@@ -23867,6 +26128,12 @@ impl serde::Serialize for TaskCommitBundle {
         if !self.checkpoint_blobs.is_empty() {
             struct_ser.serialize_field("checkpointBlobs", &self.checkpoint_blobs)?;
         }
+        if !self.archive_delta.is_empty() {
+            struct_ser.serialize_field("archiveDelta", &self.archive_delta)?;
+        }
+        if !self.goal_reviews.is_empty() {
+            struct_ser.serialize_field("goalReviews", &self.goal_reviews)?;
+        }
         struct_ser.end()
     }
 }
@@ -23910,6 +26177,10 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
             "checkpoints",
             "checkpoint_blobs",
             "checkpointBlobs",
+            "archive_delta",
+            "archiveDelta",
+            "goal_reviews",
+            "goalReviews",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -23932,6 +26203,8 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
             CommitVersion,
             Checkpoints,
             CheckpointBlobs,
+            ArchiveDelta,
+            GoalReviews,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -23971,6 +26244,8 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
                             "commitVersion" | "commit_version" => Ok(GeneratedField::CommitVersion),
                             "checkpoints" => Ok(GeneratedField::Checkpoints),
                             "checkpointBlobs" | "checkpoint_blobs" => Ok(GeneratedField::CheckpointBlobs),
+                            "archiveDelta" | "archive_delta" => Ok(GeneratedField::ArchiveDelta),
+                            "goalReviews" | "goal_reviews" => Ok(GeneratedField::GoalReviews),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -24008,6 +26283,8 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
                 let mut commit_version__ = None;
                 let mut checkpoints__ = None;
                 let mut checkpoint_blobs__ = None;
+                let mut archive_delta__ = None;
+                let mut goal_reviews__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::RunId => {
@@ -24120,6 +26397,18 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
                             }
                             checkpoint_blobs__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ArchiveDelta => {
+                            if archive_delta__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("archiveDelta"));
+                            }
+                            archive_delta__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::GoalReviews => {
+                            if goal_reviews__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("goalReviews"));
+                            }
+                            goal_reviews__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(TaskCommitBundle {
@@ -24141,6 +26430,8 @@ impl<'de> serde::Deserialize<'de> for TaskCommitBundle {
                     commit_version: commit_version__.unwrap_or_default(),
                     checkpoints: checkpoints__.unwrap_or_default(),
                     checkpoint_blobs: checkpoint_blobs__.unwrap_or_default(),
+                    archive_delta: archive_delta__.unwrap_or_default(),
+                    goal_reviews: goal_reviews__.unwrap_or_default(),
                 })
             }
         }
@@ -24227,6 +26518,9 @@ impl serde::Serialize for TaskDispatchBundle {
         if !self.session_grants.is_empty() {
             len += 1;
         }
+        if !self.archive.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.TaskDispatchBundle", len)?;
         if !self.tenant_id.is_empty() {
             struct_ser.serialize_field("tenantId", &self.tenant_id)?;
@@ -24302,6 +26596,9 @@ impl serde::Serialize for TaskDispatchBundle {
         if !self.session_grants.is_empty() {
             struct_ser.serialize_field("sessionGrants", &self.session_grants)?;
         }
+        if !self.archive.is_empty() {
+            struct_ser.serialize_field("archive", &self.archive)?;
+        }
         struct_ser.end()
     }
 }
@@ -24353,6 +26650,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
             "continueRun",
             "session_grants",
             "sessionGrants",
+            "archive",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -24381,6 +26679,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
             GithubBotEmail,
             ContinueRun,
             SessionGrants,
+            Archive,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -24426,6 +26725,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                             "githubBotEmail" | "github_bot_email" => Ok(GeneratedField::GithubBotEmail),
                             "continueRun" | "continue_run" => Ok(GeneratedField::ContinueRun),
                             "sessionGrants" | "session_grants" => Ok(GeneratedField::SessionGrants),
+                            "archive" => Ok(GeneratedField::Archive),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -24469,6 +26769,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                 let mut github_bot_email__ = None;
                 let mut continue_run__ = None;
                 let mut session_grants__ = None;
+                let mut archive__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::TenantId => {
@@ -24617,6 +26918,12 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                             }
                             session_grants__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Archive => {
+                            if archive__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("archive"));
+                            }
+                            archive__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(TaskDispatchBundle {
@@ -24644,6 +26951,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                     github_bot_email: github_bot_email__.unwrap_or_default(),
                     continue_run: continue_run__.unwrap_or_default(),
                     session_grants: session_grants__.unwrap_or_default(),
+                    archive: archive__.unwrap_or_default(),
                 })
             }
         }
@@ -24810,6 +27118,189 @@ impl<'de> serde::Deserialize<'de> for TestGitHubAppConnectionResponse {
             }
         }
         deserializer.deserialize_struct("harness.v1.TestGitHubAppConnectionResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TestModelRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.profile_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TestModelRequest", len)?;
+        if !self.profile_id.is_empty() {
+            struct_ser.serialize_field("profileId", &self.profile_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TestModelRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "profile_id",
+            "profileId",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            ProfileId,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "profileId" | "profile_id" => Ok(GeneratedField::ProfileId),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TestModelRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TestModelRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TestModelRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut profile_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::ProfileId => {
+                            if profile_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("profileId"));
+                            }
+                            profile_id__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(TestModelRequest {
+                    profile_id: profile_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TestModelRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TestModelResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.ok {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TestModelResponse", len)?;
+        if self.ok {
+            struct_ser.serialize_field("ok", &self.ok)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TestModelResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "ok",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Ok,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "ok" => Ok(GeneratedField::Ok),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TestModelResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TestModelResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TestModelResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut ok__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Ok => {
+                            if ok__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("ok"));
+                            }
+                            ok__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(TestModelResponse {
+                    ok: ok__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TestModelResponse", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for TodoItem {
@@ -25125,6 +27616,261 @@ impl<'de> serde::Deserialize<'de> for TodosUpdated {
         deserializer.deserialize_struct("harness.v1.TodosUpdated", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for TokenRefreshRequest {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.run_id.is_empty() {
+            len += 1;
+        }
+        if !self.profile_id.is_empty() {
+            len += 1;
+        }
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TokenRefreshRequest", len)?;
+        if !self.run_id.is_empty() {
+            struct_ser.serialize_field("runId", &self.run_id)?;
+        }
+        if !self.profile_id.is_empty() {
+            struct_ser.serialize_field("profileId", &self.profile_id)?;
+        }
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TokenRefreshRequest {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "run_id",
+            "runId",
+            "profile_id",
+            "profileId",
+            "request_id",
+            "requestId",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            RunId,
+            ProfileId,
+            RequestId,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "runId" | "run_id" => Ok(GeneratedField::RunId),
+                            "profileId" | "profile_id" => Ok(GeneratedField::ProfileId),
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TokenRefreshRequest;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TokenRefreshRequest")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TokenRefreshRequest, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut run_id__ = None;
+                let mut profile_id__ = None;
+                let mut request_id__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::RunId => {
+                            if run_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("runId"));
+                            }
+                            run_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ProfileId => {
+                            if profile_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("profileId"));
+                            }
+                            profile_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(TokenRefreshRequest {
+                    run_id: run_id__.unwrap_or_default(),
+                    profile_id: profile_id__.unwrap_or_default(),
+                    request_id: request_id__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TokenRefreshRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TokenRefreshResponse {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.request_id.is_empty() {
+            len += 1;
+        }
+        if !self.access_token.is_empty() {
+            len += 1;
+        }
+        if !self.error.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.TokenRefreshResponse", len)?;
+        if !self.request_id.is_empty() {
+            struct_ser.serialize_field("requestId", &self.request_id)?;
+        }
+        if !self.access_token.is_empty() {
+            struct_ser.serialize_field("accessToken", &self.access_token)?;
+        }
+        if !self.error.is_empty() {
+            struct_ser.serialize_field("error", &self.error)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TokenRefreshResponse {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "request_id",
+            "requestId",
+            "access_token",
+            "accessToken",
+            "error",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            RequestId,
+            AccessToken,
+            Error,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "requestId" | "request_id" => Ok(GeneratedField::RequestId),
+                            "accessToken" | "access_token" => Ok(GeneratedField::AccessToken),
+                            "error" => Ok(GeneratedField::Error),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TokenRefreshResponse;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.TokenRefreshResponse")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TokenRefreshResponse, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut request_id__ = None;
+                let mut access_token__ = None;
+                let mut error__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::RequestId => {
+                            if request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("requestId"));
+                            }
+                            request_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::AccessToken => {
+                            if access_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("accessToken"));
+                            }
+                            access_token__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Error => {
+                            if error__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("error"));
+                            }
+                            error__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(TokenRefreshResponse {
+                    request_id: request_id__.unwrap_or_default(),
+                    access_token: access_token__.unwrap_or_default(),
+                    error: error__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.TokenRefreshResponse", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for TokenUsage {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -25285,6 +28031,206 @@ impl<'de> serde::Deserialize<'de> for TokenUsage {
             }
         }
         deserializer.deserialize_struct("harness.v1.TokenUsage", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for ToolFeaturePolicy {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.browser_enabled {
+            len += 1;
+        }
+        if self.team_tools_enabled {
+            len += 1;
+        }
+        if self.task_graph_tools_enabled {
+            len += 1;
+        }
+        if self.schedule_tools_enabled {
+            len += 1;
+        }
+        if self.workflow_tools_enabled {
+            len += 1;
+        }
+        if self.mcp_enabled.is_some() {
+            len += 1;
+        }
+        if self.subagent_enabled.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.ToolFeaturePolicy", len)?;
+        if self.browser_enabled {
+            struct_ser.serialize_field("browserEnabled", &self.browser_enabled)?;
+        }
+        if self.team_tools_enabled {
+            struct_ser.serialize_field("teamToolsEnabled", &self.team_tools_enabled)?;
+        }
+        if self.task_graph_tools_enabled {
+            struct_ser.serialize_field("taskGraphToolsEnabled", &self.task_graph_tools_enabled)?;
+        }
+        if self.schedule_tools_enabled {
+            struct_ser.serialize_field("scheduleToolsEnabled", &self.schedule_tools_enabled)?;
+        }
+        if self.workflow_tools_enabled {
+            struct_ser.serialize_field("workflowToolsEnabled", &self.workflow_tools_enabled)?;
+        }
+        if let Some(v) = self.mcp_enabled.as_ref() {
+            struct_ser.serialize_field("mcpEnabled", v)?;
+        }
+        if let Some(v) = self.subagent_enabled.as_ref() {
+            struct_ser.serialize_field("subagentEnabled", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ToolFeaturePolicy {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "browser_enabled",
+            "browserEnabled",
+            "team_tools_enabled",
+            "teamToolsEnabled",
+            "task_graph_tools_enabled",
+            "taskGraphToolsEnabled",
+            "schedule_tools_enabled",
+            "scheduleToolsEnabled",
+            "workflow_tools_enabled",
+            "workflowToolsEnabled",
+            "mcp_enabled",
+            "mcpEnabled",
+            "subagent_enabled",
+            "subagentEnabled",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            BrowserEnabled,
+            TeamToolsEnabled,
+            TaskGraphToolsEnabled,
+            ScheduleToolsEnabled,
+            WorkflowToolsEnabled,
+            McpEnabled,
+            SubagentEnabled,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "browserEnabled" | "browser_enabled" => Ok(GeneratedField::BrowserEnabled),
+                            "teamToolsEnabled" | "team_tools_enabled" => Ok(GeneratedField::TeamToolsEnabled),
+                            "taskGraphToolsEnabled" | "task_graph_tools_enabled" => Ok(GeneratedField::TaskGraphToolsEnabled),
+                            "scheduleToolsEnabled" | "schedule_tools_enabled" => Ok(GeneratedField::ScheduleToolsEnabled),
+                            "workflowToolsEnabled" | "workflow_tools_enabled" => Ok(GeneratedField::WorkflowToolsEnabled),
+                            "mcpEnabled" | "mcp_enabled" => Ok(GeneratedField::McpEnabled),
+                            "subagentEnabled" | "subagent_enabled" => Ok(GeneratedField::SubagentEnabled),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ToolFeaturePolicy;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.ToolFeaturePolicy")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<ToolFeaturePolicy, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut browser_enabled__ = None;
+                let mut team_tools_enabled__ = None;
+                let mut task_graph_tools_enabled__ = None;
+                let mut schedule_tools_enabled__ = None;
+                let mut workflow_tools_enabled__ = None;
+                let mut mcp_enabled__ = None;
+                let mut subagent_enabled__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::BrowserEnabled => {
+                            if browser_enabled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("browserEnabled"));
+                            }
+                            browser_enabled__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::TeamToolsEnabled => {
+                            if team_tools_enabled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("teamToolsEnabled"));
+                            }
+                            team_tools_enabled__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::TaskGraphToolsEnabled => {
+                            if task_graph_tools_enabled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("taskGraphToolsEnabled"));
+                            }
+                            task_graph_tools_enabled__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ScheduleToolsEnabled => {
+                            if schedule_tools_enabled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("scheduleToolsEnabled"));
+                            }
+                            schedule_tools_enabled__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::WorkflowToolsEnabled => {
+                            if workflow_tools_enabled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workflowToolsEnabled"));
+                            }
+                            workflow_tools_enabled__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::McpEnabled => {
+                            if mcp_enabled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("mcpEnabled"));
+                            }
+                            mcp_enabled__ = map_.next_value()?;
+                        }
+                        GeneratedField::SubagentEnabled => {
+                            if subagent_enabled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("subagentEnabled"));
+                            }
+                            subagent_enabled__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(ToolFeaturePolicy {
+                    browser_enabled: browser_enabled__.unwrap_or_default(),
+                    team_tools_enabled: team_tools_enabled__.unwrap_or_default(),
+                    task_graph_tools_enabled: task_graph_tools_enabled__.unwrap_or_default(),
+                    schedule_tools_enabled: schedule_tools_enabled__.unwrap_or_default(),
+                    workflow_tools_enabled: workflow_tools_enabled__.unwrap_or_default(),
+                    mcp_enabled: mcp_enabled__,
+                    subagent_enabled: subagent_enabled__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.ToolFeaturePolicy", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for ToolInputDelta {
@@ -29012,6 +31958,9 @@ impl serde::Serialize for WorkerHello {
         if self.sandbox_capabilities.is_some() {
             len += 1;
         }
+        if self.browser_capabilities.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.WorkerHello", len)?;
         if !self.worker_id.is_empty() {
             struct_ser.serialize_field("workerId", &self.worker_id)?;
@@ -29049,6 +31998,9 @@ impl serde::Serialize for WorkerHello {
         if let Some(v) = self.sandbox_capabilities.as_ref() {
             struct_ser.serialize_field("sandboxCapabilities", v)?;
         }
+        if let Some(v) = self.browser_capabilities.as_ref() {
+            struct_ser.serialize_field("browserCapabilities", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -29079,6 +32031,8 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
             "buildCommit",
             "sandbox_capabilities",
             "sandboxCapabilities",
+            "browser_capabilities",
+            "browserCapabilities",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -29095,6 +32049,7 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
             AuthToken,
             BuildCommit,
             SandboxCapabilities,
+            BrowserCapabilities,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -29128,6 +32083,7 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
                             "authToken" | "auth_token" => Ok(GeneratedField::AuthToken),
                             "buildCommit" | "build_commit" => Ok(GeneratedField::BuildCommit),
                             "sandboxCapabilities" | "sandbox_capabilities" => Ok(GeneratedField::SandboxCapabilities),
+                            "browserCapabilities" | "browser_capabilities" => Ok(GeneratedField::BrowserCapabilities),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -29159,6 +32115,7 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
                 let mut auth_token__ = None;
                 let mut build_commit__ = None;
                 let mut sandbox_capabilities__ = None;
+                let mut browser_capabilities__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::WorkerId => {
@@ -29237,6 +32194,12 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
                             }
                             sandbox_capabilities__ = map_.next_value()?;
                         }
+                        GeneratedField::BrowserCapabilities => {
+                            if browser_capabilities__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("browserCapabilities"));
+                            }
+                            browser_capabilities__ = map_.next_value()?;
+                        }
                     }
                 }
                 Ok(WorkerHello {
@@ -29252,6 +32215,7 @@ impl<'de> serde::Deserialize<'de> for WorkerHello {
                     auth_token: auth_token__.unwrap_or_default(),
                     build_commit: build_commit__.unwrap_or_default(),
                     sandbox_capabilities: sandbox_capabilities__,
+                    browser_capabilities: browser_capabilities__,
                 })
             }
         }
@@ -29314,6 +32278,9 @@ impl serde::Serialize for WorkerNodeInfo {
         if self.sandbox_capabilities.is_some() {
             len += 1;
         }
+        if self.browser_capabilities.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.WorkerNodeInfo", len)?;
         if !self.worker_id.is_empty() {
             struct_ser.serialize_field("workerId", &self.worker_id)?;
@@ -29367,6 +32334,9 @@ impl serde::Serialize for WorkerNodeInfo {
         if let Some(v) = self.sandbox_capabilities.as_ref() {
             struct_ser.serialize_field("sandboxCapabilities", v)?;
         }
+        if let Some(v) = self.browser_capabilities.as_ref() {
+            struct_ser.serialize_field("browserCapabilities", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -29403,6 +32373,8 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
             "buildCommit",
             "sandbox_capabilities",
             "sandboxCapabilities",
+            "browser_capabilities",
+            "browserCapabilities",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -29423,6 +32395,7 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
             UpdateStatus,
             BuildCommit,
             SandboxCapabilities,
+            BrowserCapabilities,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -29460,6 +32433,7 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
                             "updateStatus" | "update_status" => Ok(GeneratedField::UpdateStatus),
                             "buildCommit" | "build_commit" => Ok(GeneratedField::BuildCommit),
                             "sandboxCapabilities" | "sandbox_capabilities" => Ok(GeneratedField::SandboxCapabilities),
+                            "browserCapabilities" | "browser_capabilities" => Ok(GeneratedField::BrowserCapabilities),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -29495,6 +32469,7 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
                 let mut update_status__ = None;
                 let mut build_commit__ = None;
                 let mut sandbox_capabilities__ = None;
+                let mut browser_capabilities__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::WorkerId => {
@@ -29605,6 +32580,12 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
                             }
                             sandbox_capabilities__ = map_.next_value()?;
                         }
+                        GeneratedField::BrowserCapabilities => {
+                            if browser_capabilities__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("browserCapabilities"));
+                            }
+                            browser_capabilities__ = map_.next_value()?;
+                        }
                     }
                 }
                 Ok(WorkerNodeInfo {
@@ -29624,6 +32605,7 @@ impl<'de> serde::Deserialize<'de> for WorkerNodeInfo {
                     update_status: update_status__,
                     build_commit: build_commit__.unwrap_or_default(),
                     sandbox_capabilities: sandbox_capabilities__,
+                    browser_capabilities: browser_capabilities__,
                 })
             }
         }
@@ -29667,6 +32649,12 @@ impl serde::Serialize for WorkerToControlFrame {
                 worker_to_control_frame::Frame::WorkspaceActionResult(v) => {
                     struct_ser.serialize_field("workspaceActionResult", v)?;
                 }
+                worker_to_control_frame::Frame::BrowserStream(v) => {
+                    struct_ser.serialize_field("browserStream", v)?;
+                }
+                worker_to_control_frame::Frame::Refresh(v) => {
+                    struct_ser.serialize_field("refresh", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -29691,6 +32679,9 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
             "updateReport",
             "workspace_action_result",
             "workspaceActionResult",
+            "browser_stream",
+            "browserStream",
+            "refresh",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -29702,6 +32693,8 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
             AckControlSeq,
             UpdateReport,
             WorkspaceActionResult,
+            BrowserStream,
+            Refresh,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -29730,6 +32723,8 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
                             "ackControlSeq" | "ack_control_seq" => Ok(GeneratedField::AckControlSeq),
                             "updateReport" | "update_report" => Ok(GeneratedField::UpdateReport),
                             "workspaceActionResult" | "workspace_action_result" => Ok(GeneratedField::WorkspaceActionResult),
+                            "browserStream" | "browser_stream" => Ok(GeneratedField::BrowserStream),
+                            "refresh" => Ok(GeneratedField::Refresh),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -29798,6 +32793,20 @@ impl<'de> serde::Deserialize<'de> for WorkerToControlFrame {
                                 return Err(serde::de::Error::duplicate_field("workspaceActionResult"));
                             }
                             frame__ = map_.next_value::<::std::option::Option<_>>()?.map(worker_to_control_frame::Frame::WorkspaceActionResult)
+;
+                        }
+                        GeneratedField::BrowserStream => {
+                            if frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("browserStream"));
+                            }
+                            frame__ = map_.next_value::<::std::option::Option<_>>()?.map(worker_to_control_frame::Frame::BrowserStream)
+;
+                        }
+                        GeneratedField::Refresh => {
+                            if frame__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("refresh"));
+                            }
+                            frame__ = map_.next_value::<::std::option::Option<_>>()?.map(worker_to_control_frame::Frame::Refresh)
 ;
                         }
                     }

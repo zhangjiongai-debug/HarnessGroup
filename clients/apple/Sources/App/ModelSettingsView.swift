@@ -14,15 +14,22 @@ struct ModelSettingsView: View {
     @State private var options: [CatalogModel] = []
     @State private var showingModels = false
     @State private var showingCompactionModels = false
+    @State private var headerDraft = ""
+    @State private var testing = false
+    @State private var probeResult = ""
+    private var parsedHeaders: [String: String]? {
+        if headerDraft.trimmed.isEmpty { return [:] }
+        return try? JSONDecoder().decode([String: String].self, from: Data(headerDraft.utf8))
+    }
     @State private var fetchError: String?
     @State private var fetchTask: Task<Void, Never>?
     @State private var fetched = false
 
     private var current: ModelProfileDTO? { store.modelProfiles.first { $0.id == profile.id } }
-    private var changed: Bool { profile != original || !apiKey.isEmpty }
+    private var changed: Bool { profile != original || !apiKey.isEmpty || parsedHeaders == nil }
     private var canSave: Bool {
         !profile.name.trimmed.isEmpty && !profile.model.trimmed.isEmpty && profile.baseUrl.isServiceURL
-            && profile.maxTokens >= 0
+            && profile.maxTokens >= 0 && parsedHeaders != nil
     }
 
     var body: some View {
@@ -130,6 +137,8 @@ struct ModelSettingsView: View {
                     Button("DeepSeek Chat") {
                         add("DeepSeek Chat", .openAICompatible, "https://api.deepseek.com/v1", "deepseek-chat")
                     }
+                    Button("千问（百炼）") { add("千问", .openAICompatible, "https://dashscope.aliyuncs.com/compatible-mode/v1") }
+                    Button("xAI") { add("xAI", .openAICompatible, "https://api.x.ai/v1") }
                     Button("ChatGPT 登录（使用 ChatGPT 套餐）") {
                         add("ChatGPT", .chatGPT, ChatGPTOAuthClient.defaultAPIBase)
                     }
@@ -176,6 +185,24 @@ struct ModelSettingsView: View {
                     )
                 }
                 modelListField
+                HStack {
+                    Button(testing ? "推理中…" : "测试推理连接") {
+                        let id = profile.id
+                        testing = true
+                        probeResult = ""
+                        Task {
+                            defer { testing = false }
+                            do {
+                                try await store.testModel(id, endpointID: endpointID)
+                                if profile.id == id { probeResult = "已收到模型回复" }
+                            } catch {
+                                if profile.id == id { probeResult = error.localizedDescription }
+                            }
+                        }
+                    }.disabled(testing || changed || current == nil)
+                    Text(changed || current == nil ? "保存配置后可测试" : (probeResult.isEmpty ? "发送一次简短请求，可能产生费用" : probeResult))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if profile.kind.usesResponsesAPI {
                     Picker("任务思考级别", selection: $profile.reasoningLevel) {
                         ForEach(ReasoningLevel.allCases) { level in Text(level.title).tag(level) }
@@ -205,7 +232,30 @@ struct ModelSettingsView: View {
                     }
                 }
             }
+            if let vendor = profile.billingVendor {
+                if let current, current.baseUrl == profile.baseUrl, current.kind == profile.kind {
+                    BillingSection(profile: current, vendor: vendor).id([current.id, current.baseUrl])
+                } else {
+                    Text("保存模型后，可为它单独配置余额查询凭据。").foregroundStyle(.secondary)
+                }
+            }
             Section {
+                if profile.kind != .chatGPT {
+                    Toggle("自定义温度", isOn: Binding(get: { profile.temperature != nil },
+                        set: { profile.temperature = $0 ? 0.7 : nil }))
+                    if let temperature = profile.temperature {
+                        TextField("温度", value: Binding(get: { temperature }, set: { profile.temperature = $0 }), format: .number)
+                    }
+                }
+                TextField("额外请求头", text: $headerDraft, prompt: Text(#"{"X-Project":"demo"}"#), axis: .vertical)
+                    .font(.callout.monospaced())
+                    .onChange(of: headerDraft) { _, _ in
+                        if let headers = parsedHeaders, headers != (profile.extraHeaders ?? [:]) {
+                            profile.extraHeaders = headers.isEmpty ? nil : headers
+                        }
+                    }
+                if parsedHeaders == nil { Text("请输入键和值均为字符串的 JSON 对象。").foregroundStyle(.orange) }
+                Text("请求头随模型配置明文保存，请勿填写密钥。").font(.caption).foregroundStyle(.secondary)
                 Toggle("设为控制层默认模型", isOn: $profile.isDefault)
                 if profile.kind != .chatGPT {
                     Toggle("流式输出", isOn: $profile.stream)
@@ -257,7 +307,7 @@ struct ModelSettingsView: View {
 
     private var compactionModelField: some View {
         HStack(spacing: 8) {
-            TextField("压缩模型", text: $profile.compactionModel, prompt: Text("留空跟随任务模型")).font(.callout.monospaced())
+            TextField("压缩模型", text: $profile.compactionModel, prompt: Text("留空自动选择")).font(.callout.monospaced())
             if !profile.compactionModel.isEmpty {
                 Button {
                     profile.compactionModel = ""
@@ -266,7 +316,7 @@ struct ModelSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("清除，改为跟随任务模型")
+                .help("清除，改为自动选择")
             }
             Button {
                 showingCompactionModels = true
@@ -422,6 +472,11 @@ struct ModelSettingsView: View {
         saved = false
         original = item
         profile = item
+        headerDraft = ""
+        if let headers = item.extraHeaders, !headers.isEmpty, let data = try? JSONEncoder().encode(headers) {
+            headerDraft = String(decoding: data, as: UTF8.self)
+        }
+        probeResult = ""
         resetCatalog()
     }
 
@@ -491,5 +546,51 @@ private struct ModelOptionsView: View {
                 }
             }.frame(height: min(300, CGFloat(options.count) * 34))
         }.padding(12).frame(width: 380)
+    }
+}
+
+private struct BillingSection: View {
+    let profile: ModelProfileDTO
+    let vendor: BillingVendor
+    @EnvironmentObject private var store: EndpointStore
+    @State private var account = ""
+    @State private var secret = ""
+    @State private var configured: Bool?
+    @State private var busy = false
+    @State private var failed = false
+
+    var body: some View {
+        Section {
+            TextField(vendor == .qwen ? "AccessKey ID" : "Team ID", text: $account)
+            SecureField(vendor == .qwen ? "AccessKey Secret" : "Management Key", text: $secret)
+            HStack {
+                Text(failed ? "操作失败，请检查凭据格式和控制端版本" : configured.map { $0 ? "已配置" : "未配置" } ?? "正在读取…")
+                    .font(.caption).foregroundStyle(failed ? Color.orange : .secondary)
+                Spacer()
+                if configured == true {
+                    Button("清除", role: .destructive) { Task { await update("clear") } }
+                }
+                Button("保存余额凭据") { Task { await update("save") } }
+                    .disabled(account.trimmed.isEmpty || secret.trimmed.isEmpty)
+            }
+        } header: {
+            Text(vendor == .qwen ? "阿里云账户余额" : "xAI 预付余额")
+        } footer: {
+            Text("独立于模型密钥，单独保存到当前控制端并加密。请仅授予账单读取权限。更改服务地址或接口类型会清除余额凭据。")
+        }
+        .disabled(busy)
+        .task { await update("status") }
+    }
+
+    private func update(_ action: String) async {
+        guard let client = store.activeClient, !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            configured = try await client.billingSettings(profile, action: action,
+                account: action == "save" ? account.trimmed : "", secret: action == "save" ? secret.trimmed : "")
+            failed = false
+            if action != "status" { account = ""; secret = "" }
+        } catch { failed = true }
     }
 }

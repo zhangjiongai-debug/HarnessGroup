@@ -208,7 +208,7 @@ func persistApprovalGrantTx(ctx context.Context, tx *sql.Tx, sessionID, reqJSON 
 	switch res.Decision {
 	case v1.InterruptDecision_INTERRUPT_DECISION_ALLOW_FOR_SESSION:
 		tool := strings.TrimSpace(req.ToolName)
-		if tool == "" || tool == "bash" || tool == "doom_loop" {
+		if tool == "" || tool == "bash" || tool == "doom_loop" || tool == "browser_click" || tool == "browser_handoff" {
 			return nil
 		}
 		_, err := tx.ExecContext(ctx,

@@ -201,6 +201,16 @@ struct WorkerSettingsView: View {
                     Text(sb.detail).font(.caption2).foregroundStyle(.secondary)
                 }
             }
+            if let br = w?.browserCapabilities {
+                HStack(spacing: 6) {
+                    Label(
+                        br.available ? "浏览器就绪（\(br.executableName)）" : "未检测到浏览器",
+                        systemImage: br.available ? "globe" : "globe.badge.chevron.backward"
+                    )
+                    .foregroundStyle(br.available ? Color.secondary : Color.orange)
+                }
+                .font(.caption)
+            }
             if let status, status.phase != .idle && status.phase != .unspecified {
                 UpdateStatusProgressView(status: status)
             }

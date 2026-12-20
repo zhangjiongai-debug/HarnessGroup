@@ -151,6 +151,40 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int AUXILIARY_FIELD_NUMBER = 4;
+  private com.harnessgroup.v1.ModelEndpoint auxiliary_;
+  /**
+   * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+   * @return Whether the auxiliary field is set.
+   */
+  @java.lang.Override
+  public boolean hasAuxiliary() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+   * @return The auxiliary.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ModelEndpoint getAuxiliary() {
+    return auxiliary_ == null ? com.harnessgroup.v1.ModelEndpoint.getDefaultInstance() : auxiliary_;
+  }
+  /**
+   * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ModelEndpointOrBuilder getAuxiliaryOrBuilder() {
+    return auxiliary_ == null ? com.harnessgroup.v1.ModelEndpoint.getDefaultInstance() : auxiliary_;
+  }
+  private void writeAuxiliaryField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.ModelEndpoint tmp = getAuxiliary();
+    output.writeUInt32NoTag(34);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -174,6 +208,9 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000004) != 0)) {
       writeLightweightField(output);
     }
+    if (((bitField0_ & 0x00000008) != 0)) {
+      writeAuxiliaryField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -189,6 +226,10 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000004) != 0)) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(3, getLightweight());
+    }
+    if (((bitField0_ & 0x00000008) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(4, getAuxiliary());
     }
     return size;
   }
@@ -229,6 +270,11 @@ private static final long serialVersionUID = 0L;
       if (!getLightweight()
           .equals(other.getLightweight())) return false;
     }
+    if (hasAuxiliary() != other.hasAuxiliary()) return false;
+    if (hasAuxiliary()) {
+      if (!getAuxiliary()
+          .equals(other.getAuxiliary())) return false;
+    }
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -251,6 +297,10 @@ private static final long serialVersionUID = 0L;
     if (hasLightweight()) {
       hash = (37 * hash) + LIGHTWEIGHT_FIELD_NUMBER;
       hash = (53 * hash) + getLightweight().hashCode();
+    }
+    if (hasAuxiliary()) {
+      hash = (37 * hash) + AUXILIARY_FIELD_NUMBER;
+      hash = (53 * hash) + getAuxiliary().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -385,6 +435,7 @@ private static final long serialVersionUID = 0L;
         internalGetMainFieldBuilder();
         internalGetEvaluatorFieldBuilder();
         internalGetLightweightFieldBuilder();
+        internalGetAuxiliaryFieldBuilder();
       }
     }
     @java.lang.Override
@@ -405,6 +456,11 @@ private static final long serialVersionUID = 0L;
       if (lightweightBuilder_ != null) {
         lightweightBuilder_.dispose();
         lightweightBuilder_ = null;
+      }
+      auxiliary_ = null;
+      if (auxiliaryBuilder_ != null) {
+        auxiliaryBuilder_.dispose();
+        auxiliaryBuilder_ = null;
       }
       return this;
     }
@@ -458,6 +514,12 @@ private static final long serialVersionUID = 0L;
             : lightweightBuilder_.build();
         to_bitField0_ |= 0x00000004;
       }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
+        result.auxiliary_ = auxiliaryBuilder_ == null
+            ? auxiliary_
+            : auxiliaryBuilder_.build();
+        to_bitField0_ |= 0x00000008;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -481,6 +543,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.hasLightweight()) {
         mergeLightweight(other.getLightweight());
+      }
+      if (other.hasAuxiliary()) {
+        mergeAuxiliary(other.getAuxiliary());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -518,6 +583,10 @@ private static final long serialVersionUID = 0L;
               parseLightweightField(input, extensionRegistry);
               break;
             } // case 26
+            case 34: {
+              parseAuxiliaryField(input, extensionRegistry);
+              break;
+            } // case 34
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -917,6 +986,134 @@ private static final long serialVersionUID = 0L;
       }
       input.popLimitAfterMessage(oldLimit);
       bitField0_ |= 0x00000004;
+    }
+
+    private com.harnessgroup.v1.ModelEndpoint auxiliary_;
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.ModelEndpoint, com.harnessgroup.v1.ModelEndpoint.Builder, com.harnessgroup.v1.ModelEndpointOrBuilder> auxiliaryBuilder_;
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     * @return Whether the auxiliary field is set.
+     */
+    public boolean hasAuxiliary() {
+      return ((bitField0_ & 0x00000008) != 0);
+    }
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     * @return The auxiliary.
+     */
+    public com.harnessgroup.v1.ModelEndpoint getAuxiliary() {
+      if (auxiliaryBuilder_ == null) {
+        return auxiliary_ == null ? com.harnessgroup.v1.ModelEndpoint.getDefaultInstance() : auxiliary_;
+      } else {
+        return auxiliaryBuilder_.getMessage();
+      }
+    }
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     */
+    public Builder setAuxiliary(com.harnessgroup.v1.ModelEndpoint value) {
+      if (auxiliaryBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        auxiliary_ = value;
+      } else {
+        auxiliaryBuilder_.setMessage(value);
+      }
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     */
+    public Builder setAuxiliary(
+        com.harnessgroup.v1.ModelEndpoint.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setAuxiliary(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     */
+    public Builder mergeAuxiliary(com.harnessgroup.v1.ModelEndpoint value) {
+      if (auxiliaryBuilder_ == null) {
+        if (((bitField0_ & 0x00000008) != 0) &&
+          auxiliary_ != null &&
+          auxiliary_ != com.harnessgroup.v1.ModelEndpoint.getDefaultInstance()) {
+          getAuxiliaryBuilder().mergeFrom(value);
+        } else {
+          auxiliary_ = value;
+        }
+      } else {
+        auxiliaryBuilder_.mergeFrom(value);
+      }
+      if (auxiliary_ != null) {
+        bitField0_ |= 0x00000008;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     */
+    public Builder clearAuxiliary() {
+      bitField0_ = (bitField0_ & ~0x00000008);
+      auxiliary_ = null;
+      if (auxiliaryBuilder_ != null) {
+        auxiliaryBuilder_.dispose();
+        auxiliaryBuilder_ = null;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     */
+    public com.harnessgroup.v1.ModelEndpoint.Builder getAuxiliaryBuilder() {
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return internalGetAuxiliaryFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     */
+    public com.harnessgroup.v1.ModelEndpointOrBuilder getAuxiliaryOrBuilder() {
+      if (auxiliaryBuilder_ != null) {
+        return auxiliaryBuilder_.getMessageOrBuilder();
+      } else {
+        return auxiliary_ == null ?
+            com.harnessgroup.v1.ModelEndpoint.getDefaultInstance() : auxiliary_;
+      }
+    }
+    /**
+     * <code>.harness.v1.ModelEndpoint auxiliary = 4 [json_name = "auxiliary"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.ModelEndpoint, com.harnessgroup.v1.ModelEndpoint.Builder, com.harnessgroup.v1.ModelEndpointOrBuilder> 
+        internalGetAuxiliaryFieldBuilder() {
+      if (auxiliaryBuilder_ == null) {
+        auxiliaryBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.ModelEndpoint, com.harnessgroup.v1.ModelEndpoint.Builder, com.harnessgroup.v1.ModelEndpointOrBuilder>(
+                getAuxiliary(),
+                getParentForChildren(),
+                isClean());
+        auxiliary_ = null;
+      }
+      bitField0_ |= 0x00000008;
+      return auxiliaryBuilder_;
+    }
+    private void parseAuxiliaryField(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      final int oldLimit = input.pushLimitBeforeMessage();
+      if (auxiliary_ != null || auxiliaryBuilder_ != null) {
+        internalGetAuxiliaryFieldBuilder().getBuilder()
+            .mergeFrom(input, extensionRegistry);
+      } else {
+        auxiliary_ = com.harnessgroup.v1.ModelEndpoint.parser().parsePartialFrom(input, extensionRegistry);
+      }
+      input.popLimitAfterMessage(oldLimit);
+      bitField0_ |= 0x00000008;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.ModelRouting)

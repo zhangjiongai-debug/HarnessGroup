@@ -93,6 +93,10 @@ namespace Harness.V1 {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListModelProfilesResponse> __Marshaller_harness_v1_ListModelProfilesResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListModelProfilesResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.TestModelRequest> __Marshaller_harness_v1_TestModelRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.TestModelRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.TestModelResponse> __Marshaller_harness_v1_TestModelResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.TestModelResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListProviderModelsRequest> __Marshaller_harness_v1_ListProviderModelsRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListProviderModelsRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListProviderModelsResponse> __Marshaller_harness_v1_ListProviderModelsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListProviderModelsResponse.Parser));
@@ -260,6 +264,14 @@ namespace Harness.V1 {
         "ListModelProfiles",
         __Marshaller_harness_v1_ListModelProfilesRequest,
         __Marshaller_harness_v1_ListModelProfilesResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.TestModelRequest, global::Harness.V1.TestModelResponse> __Method_TestModel = new grpc::Method<global::Harness.V1.TestModelRequest, global::Harness.V1.TestModelResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "TestModel",
+        __Marshaller_harness_v1_TestModelRequest,
+        __Marshaller_harness_v1_TestModelResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.ListProviderModelsRequest, global::Harness.V1.ListProviderModelsResponse> __Method_ListProviderModels = new grpc::Method<global::Harness.V1.ListProviderModelsRequest, global::Harness.V1.ListProviderModelsResponse>(
@@ -493,6 +505,12 @@ namespace Harness.V1 {
 
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ListModelProfilesResponse> ListModelProfiles(global::Harness.V1.ListModelProfilesRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.TestModelResponse> TestModel(global::Harness.V1.TestModelRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -865,6 +883,26 @@ namespace Harness.V1 {
       public virtual grpc::AsyncUnaryCall<global::Harness.V1.ListModelProfilesResponse> ListModelProfilesAsync(global::Harness.V1.ListModelProfilesRequest request, grpc::CallOptions options)
       {
         return CallInvoker.AsyncUnaryCall(__Method_ListModelProfiles, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.TestModelResponse TestModel(global::Harness.V1.TestModelRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return TestModel(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.TestModelResponse TestModel(global::Harness.V1.TestModelRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_TestModel, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.TestModelResponse> TestModelAsync(global::Harness.V1.TestModelRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return TestModelAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.TestModelResponse> TestModelAsync(global::Harness.V1.TestModelRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_TestModel, null, options, request);
       }
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::Harness.V1.ListProviderModelsResponse ListProviderModels(global::Harness.V1.ListProviderModelsRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
@@ -1291,6 +1329,7 @@ namespace Harness.V1 {
           .AddMethod(__Method_DeleteSession, serviceImpl.DeleteSession)
           .AddMethod(__Method_UpsertModelProfile, serviceImpl.UpsertModelProfile)
           .AddMethod(__Method_ListModelProfiles, serviceImpl.ListModelProfiles)
+          .AddMethod(__Method_TestModel, serviceImpl.TestModel)
           .AddMethod(__Method_ListProviderModels, serviceImpl.ListProviderModels)
           .AddMethod(__Method_DeleteModelProfile, serviceImpl.DeleteModelProfile)
           .AddMethod(__Method_StartChatGptOAuth, serviceImpl.StartChatGptOAuth)
@@ -1331,6 +1370,7 @@ namespace Harness.V1 {
       serviceBinder.AddMethod(__Method_DeleteSession, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeleteSessionRequest, global::Harness.V1.DeleteSessionResponse>(serviceImpl.DeleteSession));
       serviceBinder.AddMethod(__Method_UpsertModelProfile, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.UpsertModelProfileRequest, global::Harness.V1.UpsertModelProfileResponse>(serviceImpl.UpsertModelProfile));
       serviceBinder.AddMethod(__Method_ListModelProfiles, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListModelProfilesRequest, global::Harness.V1.ListModelProfilesResponse>(serviceImpl.ListModelProfiles));
+      serviceBinder.AddMethod(__Method_TestModel, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.TestModelRequest, global::Harness.V1.TestModelResponse>(serviceImpl.TestModel));
       serviceBinder.AddMethod(__Method_ListProviderModels, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListProviderModelsRequest, global::Harness.V1.ListProviderModelsResponse>(serviceImpl.ListProviderModels));
       serviceBinder.AddMethod(__Method_DeleteModelProfile, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeleteModelProfileRequest, global::Harness.V1.DeleteModelProfileResponse>(serviceImpl.DeleteModelProfile));
       serviceBinder.AddMethod(__Method_StartChatGptOAuth, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.StartChatGptOAuthRequest, global::Harness.V1.StartChatGptOAuthResponse>(serviceImpl.StartChatGptOAuth));

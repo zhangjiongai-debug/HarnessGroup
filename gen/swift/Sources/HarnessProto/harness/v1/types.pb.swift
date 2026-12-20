@@ -301,6 +301,44 @@ public nonisolated enum HV1PermissionMode: SwiftProtobuf.Enum, Swift.CaseIterabl
 
 }
 
+public nonisolated enum HV1BrowserController: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case ai // = 1
+  case user // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .ai
+    case 2: self = .user
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .ai: return 1
+    case .user: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1BrowserController] = [
+    .unspecified,
+    .ai,
+    .user,
+  ]
+
+}
+
 public nonisolated enum HV1GrantKind: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -1093,6 +1131,15 @@ public nonisolated struct HV1ModelRouting: @unchecked Sendable {
   /// Clears the value of `lightweight`. Subsequent reads from it will return its default value.
   public mutating func clearLightweight() {_uniqueStorage()._lightweight = nil}
 
+  public var auxiliary: HV1ModelEndpoint {
+    get {_storage._auxiliary ?? HV1ModelEndpoint()}
+    set {_uniqueStorage()._auxiliary = newValue}
+  }
+  /// Returns true if `auxiliary` has been explicitly set.
+  public var hasAuxiliary: Bool {_storage._auxiliary != nil}
+  /// Clears the value of `auxiliary`. Subsequent reads from it will return its default value.
+  public mutating func clearAuxiliary() {_uniqueStorage()._auxiliary = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1112,6 +1159,106 @@ public nonisolated struct HV1SandboxPolicy: Sendable {
   public var extraWritablePaths: [String] = []
 
   public var protectedWritePaths: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Probed browser availability reported by a worker node (X03).
+public nonisolated struct HV1BrowserCapabilities: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var available: Bool = false
+
+  public var executableName: String = String()
+
+  public var detail: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Advanced optional tool groups (M07 forward-compatible interface).
+public nonisolated struct HV1ToolFeaturePolicy: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var browserEnabled: Bool = false
+
+  public var teamToolsEnabled: Bool = false
+
+  public var taskGraphToolsEnabled: Bool = false
+
+  public var scheduleToolsEnabled: Bool = false
+
+  public var workflowToolsEnabled: Bool = false
+
+  public var mcpEnabled: Bool {
+    get {_mcpEnabled ?? false}
+    set {_mcpEnabled = newValue}
+  }
+  /// Returns true if `mcpEnabled` has been explicitly set.
+  public var hasMcpEnabled: Bool {self._mcpEnabled != nil}
+  /// Clears the value of `mcpEnabled`. Subsequent reads from it will return its default value.
+  public mutating func clearMcpEnabled() {self._mcpEnabled = nil}
+
+  public var subagentEnabled: Bool {
+    get {_subagentEnabled ?? false}
+    set {_subagentEnabled = newValue}
+  }
+  /// Returns true if `subagentEnabled` has been explicitly set.
+  public var hasSubagentEnabled: Bool {self._subagentEnabled != nil}
+  /// Clears the value of `subagentEnabled`. Subsequent reads from it will return its default value.
+  public mutating func clearSubagentEnabled() {self._subagentEnabled = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _mcpEnabled: Bool? = nil
+  fileprivate var _subagentEnabled: Bool? = nil
+}
+
+/// Live state of a session's remote headless Chromium page (X03/X04).
+public nonisolated struct HV1BrowserPageState: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var workerID: String = String()
+
+  public var active: Bool = false
+
+  public var url: String = String()
+
+  public var title: String = String()
+
+  public var controller: HV1BrowserController = .unspecified
+
+  public var handoffReason: String = String()
+
+  public var loginPage: Bool = false
+
+  public var paymentPromptPending: Bool = false
+
+  public var canGoBack: Bool = false
+
+  public var canGoForward: Bool = false
+
+  public var viewportWidth: Double = 0
+
+  public var viewportHeight: Double = 0
+
+  public var updatedAtUnixMs: Int64 = 0
+
+  public var errorMessage: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1353,6 +1500,26 @@ public nonisolated struct HV1ExecutionPolicy: @unchecked Sendable {
   public var headlessBackground: Bool {
     get {_storage._headlessBackground}
     set {_uniqueStorage()._headlessBackground = newValue}
+  }
+
+  /// Advanced optional tool group switches (M07). Default all false.
+  public var toolFeatures: HV1ToolFeaturePolicy {
+    get {_storage._toolFeatures ?? HV1ToolFeaturePolicy()}
+    set {_uniqueStorage()._toolFeatures = newValue}
+  }
+  /// Returns true if `toolFeatures` has been explicitly set.
+  public var hasToolFeatures: Bool {_storage._toolFeatures != nil}
+  /// Clears the value of `toolFeatures`. Subsequent reads from it will return its default value.
+  public mutating func clearToolFeatures() {_uniqueStorage()._toolFeatures = nil}
+
+  public var goalBlockLimit: Int32 {
+    get {_storage._goalBlockLimit}
+    set {_uniqueStorage()._goalBlockLimit = newValue}
+  }
+
+  public var goalPaused: Bool {
+    get {_storage._goalPaused}
+    set {_uniqueStorage()._goalPaused = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -1784,6 +1951,10 @@ nonisolated extension HV1ReasoningEffort: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension HV1PermissionMode: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PERMISSION_MODE_UNSPECIFIED\0\u{1}PERMISSION_MODE_ASK\0\u{1}PERMISSION_MODE_AUTO_APPROVE\0\u{1}PERMISSION_MODE_READ_ONLY\0")
+}
+
+nonisolated extension HV1BrowserController: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0BROWSER_CONTROLLER_UNSPECIFIED\0\u{1}BROWSER_CONTROLLER_AI\0\u{1}BROWSER_CONTROLLER_USER\0")
 }
 
 nonisolated extension HV1GrantKind: SwiftProtobuf._ProtoNameProviding {
@@ -2836,12 +3007,13 @@ nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ModelRouting"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}main\0\u{1}evaluator\0\u{1}lightweight\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}main\0\u{1}evaluator\0\u{1}lightweight\0\u{1}auxiliary\0")
 
   fileprivate class _StorageClass {
     var _main: HV1ModelEndpoint? = nil
     var _evaluator: HV1ModelEndpoint? = nil
     var _lightweight: HV1ModelEndpoint? = nil
+    var _auxiliary: HV1ModelEndpoint? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2855,6 +3027,7 @@ nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._Mes
       _main = source._main
       _evaluator = source._evaluator
       _lightweight = source._lightweight
+      _auxiliary = source._auxiliary
     }
   }
 
@@ -2876,6 +3049,7 @@ nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._Mes
         case 1: try { try decoder.decodeSingularMessageField(value: &_storage._main) }()
         case 2: try { try decoder.decodeSingularMessageField(value: &_storage._evaluator) }()
         case 3: try { try decoder.decodeSingularMessageField(value: &_storage._lightweight) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._auxiliary) }()
         default: break
         }
       }
@@ -2897,6 +3071,9 @@ nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._Mes
       try { if let v = _storage._lightweight {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
       } }()
+      try { if let v = _storage._auxiliary {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2909,6 +3086,7 @@ nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._Mes
         if _storage._main != rhs_storage._main {return false}
         if _storage._evaluator != rhs_storage._evaluator {return false}
         if _storage._lightweight != rhs_storage._lightweight {return false}
+        if _storage._auxiliary != rhs_storage._auxiliary {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -2958,6 +3136,210 @@ nonisolated extension HV1SandboxPolicy: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.allowNetwork != rhs.allowNetwork {return false}
     if lhs.extraWritablePaths != rhs.extraWritablePaths {return false}
     if lhs.protectedWritePaths != rhs.protectedWritePaths {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1BrowserCapabilities: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".BrowserCapabilities"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}available\0\u{3}executable_name\0\u{1}detail\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.available) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.executableName) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.detail) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.available != false {
+      try visitor.visitSingularBoolField(value: self.available, fieldNumber: 1)
+    }
+    if !self.executableName.isEmpty {
+      try visitor.visitSingularStringField(value: self.executableName, fieldNumber: 2)
+    }
+    if !self.detail.isEmpty {
+      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1BrowserCapabilities, rhs: HV1BrowserCapabilities) -> Bool {
+    if lhs.available != rhs.available {return false}
+    if lhs.executableName != rhs.executableName {return false}
+    if lhs.detail != rhs.detail {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ToolFeaturePolicy: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ToolFeaturePolicy"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}browser_enabled\0\u{3}team_tools_enabled\0\u{3}task_graph_tools_enabled\0\u{3}schedule_tools_enabled\0\u{3}workflow_tools_enabled\0\u{3}mcp_enabled\0\u{3}subagent_enabled\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.browserEnabled) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.teamToolsEnabled) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.taskGraphToolsEnabled) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.scheduleToolsEnabled) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.workflowToolsEnabled) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self._mcpEnabled) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self._subagentEnabled) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.browserEnabled != false {
+      try visitor.visitSingularBoolField(value: self.browserEnabled, fieldNumber: 1)
+    }
+    if self.teamToolsEnabled != false {
+      try visitor.visitSingularBoolField(value: self.teamToolsEnabled, fieldNumber: 2)
+    }
+    if self.taskGraphToolsEnabled != false {
+      try visitor.visitSingularBoolField(value: self.taskGraphToolsEnabled, fieldNumber: 3)
+    }
+    if self.scheduleToolsEnabled != false {
+      try visitor.visitSingularBoolField(value: self.scheduleToolsEnabled, fieldNumber: 4)
+    }
+    if self.workflowToolsEnabled != false {
+      try visitor.visitSingularBoolField(value: self.workflowToolsEnabled, fieldNumber: 5)
+    }
+    try { if let v = self._mcpEnabled {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 6)
+    } }()
+    try { if let v = self._subagentEnabled {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 7)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ToolFeaturePolicy, rhs: HV1ToolFeaturePolicy) -> Bool {
+    if lhs.browserEnabled != rhs.browserEnabled {return false}
+    if lhs.teamToolsEnabled != rhs.teamToolsEnabled {return false}
+    if lhs.taskGraphToolsEnabled != rhs.taskGraphToolsEnabled {return false}
+    if lhs.scheduleToolsEnabled != rhs.scheduleToolsEnabled {return false}
+    if lhs.workflowToolsEnabled != rhs.workflowToolsEnabled {return false}
+    if lhs._mcpEnabled != rhs._mcpEnabled {return false}
+    if lhs._subagentEnabled != rhs._subagentEnabled {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1BrowserPageState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".BrowserPageState"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}worker_id\0\u{1}active\0\u{1}url\0\u{1}title\0\u{1}controller\0\u{3}handoff_reason\0\u{3}login_page\0\u{3}payment_prompt_pending\0\u{3}can_go_back\0\u{3}can_go_forward\0\u{3}viewport_width\0\u{3}viewport_height\0\u{3}updated_at_unix_ms\0\u{3}error_message\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.workerID) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.active) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.url) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 6: try { try decoder.decodeSingularEnumField(value: &self.controller) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.handoffReason) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.loginPage) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.paymentPromptPending) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self.canGoBack) }()
+      case 11: try { try decoder.decodeSingularBoolField(value: &self.canGoForward) }()
+      case 12: try { try decoder.decodeSingularDoubleField(value: &self.viewportWidth) }()
+      case 13: try { try decoder.decodeSingularDoubleField(value: &self.viewportHeight) }()
+      case 14: try { try decoder.decodeSingularInt64Field(value: &self.updatedAtUnixMs) }()
+      case 15: try { try decoder.decodeSingularStringField(value: &self.errorMessage) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.workerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.workerID, fieldNumber: 2)
+    }
+    if self.active != false {
+      try visitor.visitSingularBoolField(value: self.active, fieldNumber: 3)
+    }
+    if !self.url.isEmpty {
+      try visitor.visitSingularStringField(value: self.url, fieldNumber: 4)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 5)
+    }
+    if self.controller != .unspecified {
+      try visitor.visitSingularEnumField(value: self.controller, fieldNumber: 6)
+    }
+    if !self.handoffReason.isEmpty {
+      try visitor.visitSingularStringField(value: self.handoffReason, fieldNumber: 7)
+    }
+    if self.loginPage != false {
+      try visitor.visitSingularBoolField(value: self.loginPage, fieldNumber: 8)
+    }
+    if self.paymentPromptPending != false {
+      try visitor.visitSingularBoolField(value: self.paymentPromptPending, fieldNumber: 9)
+    }
+    if self.canGoBack != false {
+      try visitor.visitSingularBoolField(value: self.canGoBack, fieldNumber: 10)
+    }
+    if self.canGoForward != false {
+      try visitor.visitSingularBoolField(value: self.canGoForward, fieldNumber: 11)
+    }
+    if self.viewportWidth.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.viewportWidth, fieldNumber: 12)
+    }
+    if self.viewportHeight.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.viewportHeight, fieldNumber: 13)
+    }
+    if self.updatedAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.updatedAtUnixMs, fieldNumber: 14)
+    }
+    if !self.errorMessage.isEmpty {
+      try visitor.visitSingularStringField(value: self.errorMessage, fieldNumber: 15)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1BrowserPageState, rhs: HV1BrowserPageState) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.workerID != rhs.workerID {return false}
+    if lhs.active != rhs.active {return false}
+    if lhs.url != rhs.url {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.controller != rhs.controller {return false}
+    if lhs.handoffReason != rhs.handoffReason {return false}
+    if lhs.loginPage != rhs.loginPage {return false}
+    if lhs.paymentPromptPending != rhs.paymentPromptPending {return false}
+    if lhs.canGoBack != rhs.canGoBack {return false}
+    if lhs.canGoForward != rhs.canGoForward {return false}
+    if lhs.viewportWidth != rhs.viewportWidth {return false}
+    if lhs.viewportHeight != rhs.viewportHeight {return false}
+    if lhs.updatedAtUnixMs != rhs.updatedAtUnixMs {return false}
+    if lhs.errorMessage != rhs.errorMessage {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3180,7 +3562,7 @@ nonisolated extension HV1ShellHookSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ExecutionPolicy"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}permission_mode\0\u{1}sandbox\0\u{3}allowed_command_prefixes\0\u{3}denied_command_prefixes\0\u{3}max_rounds\0\u{3}interrupt_timeout_sec\0\u{3}max_artifact_bytes\0\u{3}goal_condition\0\u{3}checkpoints_enabled\0\u{1}hooks\0\u{3}custom_system_prompt\0\u{3}plan_mode\0\u{3}limit_turns\0\u{3}doom_loop_protection\0\u{3}background_max_turns\0\u{3}subagent_max_turns\0\u{3}subagent_timeout_seconds\0\u{3}custom_context_limit\0\u{3}context_char_limit\0\u{3}context_soft_cap_tokens\0\u{3}auto_wake\0\u{3}headless_background\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}permission_mode\0\u{1}sandbox\0\u{3}allowed_command_prefixes\0\u{3}denied_command_prefixes\0\u{3}max_rounds\0\u{3}interrupt_timeout_sec\0\u{3}max_artifact_bytes\0\u{3}goal_condition\0\u{3}checkpoints_enabled\0\u{1}hooks\0\u{3}custom_system_prompt\0\u{3}plan_mode\0\u{3}limit_turns\0\u{3}doom_loop_protection\0\u{3}background_max_turns\0\u{3}subagent_max_turns\0\u{3}subagent_timeout_seconds\0\u{3}custom_context_limit\0\u{3}context_char_limit\0\u{3}context_soft_cap_tokens\0\u{3}auto_wake\0\u{3}headless_background\0\u{3}tool_features\0\u{3}goal_block_limit\0\u{3}goal_paused\0")
 
   fileprivate class _StorageClass {
     var _permissionMode: HV1PermissionMode = .unspecified
@@ -3205,6 +3587,9 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
     var _contextSoftCapTokens: Int32? = nil
     var _autoWake: Bool? = nil
     var _headlessBackground: Bool = false
+    var _toolFeatures: HV1ToolFeaturePolicy? = nil
+    var _goalBlockLimit: Int32 = 0
+    var _goalPaused: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3237,6 +3622,9 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
       _contextSoftCapTokens = source._contextSoftCapTokens
       _autoWake = source._autoWake
       _headlessBackground = source._headlessBackground
+      _toolFeatures = source._toolFeatures
+      _goalBlockLimit = source._goalBlockLimit
+      _goalPaused = source._goalPaused
     }
   }
 
@@ -3277,6 +3665,9 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
         case 20: try { try decoder.decodeSingularInt32Field(value: &_storage._contextSoftCapTokens) }()
         case 21: try { try decoder.decodeSingularBoolField(value: &_storage._autoWake) }()
         case 22: try { try decoder.decodeSingularBoolField(value: &_storage._headlessBackground) }()
+        case 23: try { try decoder.decodeSingularMessageField(value: &_storage._toolFeatures) }()
+        case 24: try { try decoder.decodeSingularInt32Field(value: &_storage._goalBlockLimit) }()
+        case 25: try { try decoder.decodeSingularBoolField(value: &_storage._goalPaused) }()
         default: break
         }
       }
@@ -3355,6 +3746,15 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
       if _storage._headlessBackground != false {
         try visitor.visitSingularBoolField(value: _storage._headlessBackground, fieldNumber: 22)
       }
+      try { if let v = _storage._toolFeatures {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 23)
+      } }()
+      if _storage._goalBlockLimit != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._goalBlockLimit, fieldNumber: 24)
+      }
+      if _storage._goalPaused != false {
+        try visitor.visitSingularBoolField(value: _storage._goalPaused, fieldNumber: 25)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3386,6 +3786,9 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
         if _storage._contextSoftCapTokens != rhs_storage._contextSoftCapTokens {return false}
         if _storage._autoWake != rhs_storage._autoWake {return false}
         if _storage._headlessBackground != rhs_storage._headlessBackground {return false}
+        if _storage._toolFeatures != rhs_storage._toolFeatures {return false}
+        if _storage._goalBlockLimit != rhs_storage._goalBlockLimit {return false}
+        if _storage._goalPaused != rhs_storage._goalPaused {return false}
         return true
       }
       if !storagesAreEqual {return false}

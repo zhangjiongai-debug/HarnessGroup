@@ -76,6 +76,7 @@ struct ComposerBar: View {
                         ChatGPTQuotaBadge(account: account).id(account)
                     }
                     ComposerModelButton(isPresented: $showModelPicker)
+                    VoiceInputButton()
                     sendButton
                 }
                 .padding(.leading, 14).padding(.trailing, 9).padding(.vertical, 8)

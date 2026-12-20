@@ -480,6 +480,30 @@ public object RunEventKt {
     public fun hasCheckpointCreated(): kotlin.Boolean {
       return _builder.hasCheckpointCreated()
     }
+
+    /**
+     * `.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];`
+     */
+    public var browserState: com.harnessgroup.v1.BrowserPageState
+      @kotlin.jvm.JvmName("getBrowserState")
+        get() = _builder.browserState
+      @kotlin.jvm.JvmName("setBrowserState")
+        set(value) {
+        _builder.browserState = value
+      }
+    /**
+     * `.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];`
+     */
+    public fun clearBrowserState() {
+      _builder.clearBrowserState()
+    }
+    /**
+     * `.harness.v1.BrowserPageState browser_state = 21 [json_name = "browserState"];`
+     * @return Whether the browserState field is set.
+     */
+    public fun hasBrowserState(): kotlin.Boolean {
+      return _builder.hasBrowserState()
+    }
     public val payloadCase: com.harnessgroup.v1.RunEvent.PayloadCase
     @kotlin.jvm.JvmName("getPayloadCase")
       get() = _builder.getPayloadCase()
@@ -537,4 +561,7 @@ public val com.harnessgroup.v1.RunEventOrBuilder.sandboxStatusOrNull: com.harnes
 
 public val com.harnessgroup.v1.RunEventOrBuilder.checkpointCreatedOrNull: com.harnessgroup.v1.CheckpointRecord?
   get() = if (hasCheckpointCreated()) getCheckpointCreated() else null
+
+public val com.harnessgroup.v1.RunEventOrBuilder.browserStateOrNull: com.harnessgroup.v1.BrowserPageState?
+  get() = if (hasBrowserState()) getBrowserState() else null
 

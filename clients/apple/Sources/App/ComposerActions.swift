@@ -158,7 +158,14 @@ struct GoalBar: View {
                 Text("目标：").bold()
                 Text(goal).lineLimit(2)
                 Spacer()
-                Button("清除") { store.clearGoal() }
+                if let reviews = store.activeSessionDetail?.goalReviews, !reviews.isEmpty {
+                    Menu("评估记录") {
+                        ForEach(reviews.indices.reversed(), id: \.self) { index in Text(reviews[index]) }
+                    }.fixedSize()
+                }
+                Button(store.goalPaused ? "恢复评估" : "暂停评估") { store.goalPaused.toggle() }
+                    .help("从下次提交或继续起生效")
+                Button("清除") { store.clearGoal() }.help("清除目标，保留历史评估记录")
             }
             if !store.goalUnverifiedReason.isEmpty {
                 HStack(spacing: 6) {

@@ -65,6 +65,8 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 
 	catalog := NewCatalogService(st, vault, hub, oauthMgr, ghAppMgr)
 	mux.HandleFunc(balancePath, catalog.providerBalance)
+	mux.HandleFunc(billingPath, catalog.billingSettings)
+	mux.HandleFunc(voicePath, catalog.transcribe)
 	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog)
 	mux.Handle(catPath, catH)
 
@@ -78,7 +80,9 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	execPath, execH := harnessv1connect.NewExecutionServiceHandler(NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr))
 	mux.Handle(execPath, execH)
 
-	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(NewWorkerTunnelService(st, eb, hub))
+	tunnel := NewWorkerTunnelService(st, eb, hub)
+	tunnel.oauth = oauthMgr
+	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(tunnel)
 	mux.Handle(tunPath, tunH)
 
 	mux.Handle("/api/v1/artifacts", artHandler)
@@ -130,7 +134,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		if origin != "" {
-			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath {
+			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath || r.URL.Path == billingPath || r.URL.Path == voicePath {
 				u, err := url.Parse(origin)
 				if err != nil || !strings.EqualFold(u.Host, r.Host) {
 					http.Error(w, "cross-origin provider lookup denied", http.StatusForbidden)

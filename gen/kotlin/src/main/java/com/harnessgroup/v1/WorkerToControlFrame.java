@@ -62,6 +62,8 @@ private static final long serialVersionUID = 0L;
     ACK_CONTROL_SEQ(5),
     UPDATE_REPORT(6),
     WORKSPACE_ACTION_RESULT(7),
+    BROWSER_STREAM(8),
+    REFRESH(9),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -86,6 +88,8 @@ private static final long serialVersionUID = 0L;
         case 5: return ACK_CONTROL_SEQ;
         case 6: return UPDATE_REPORT;
         case 7: return WORKSPACE_ACTION_RESULT;
+        case 8: return BROWSER_STREAM;
+        case 9: return REFRESH;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -356,6 +360,84 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int BROWSER_STREAM_FIELD_NUMBER = 8;
+  /**
+   * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+   * @return Whether the browserStream field is set.
+   */
+  @java.lang.Override
+  public boolean hasBrowserStream() {
+    return frameCase_ == 8;
+  }
+  /**
+   * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+   * @return The browserStream.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.BrowserStreamEvent getBrowserStream() {
+    if (frameCase_ == 8) {
+       return (com.harnessgroup.v1.BrowserStreamEvent) frame_;
+    }
+    return com.harnessgroup.v1.BrowserStreamEvent.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.BrowserStreamEventOrBuilder getBrowserStreamOrBuilder() {
+    if (frameCase_ == 8) {
+       return (com.harnessgroup.v1.BrowserStreamEvent) frame_;
+    }
+    return com.harnessgroup.v1.BrowserStreamEvent.getDefaultInstance();
+  }
+  private void writeBrowserStreamField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.BrowserStreamEvent tmp = (com.harnessgroup.v1.BrowserStreamEvent) frame_;
+    output.writeUInt32NoTag(66);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
+  public static final int REFRESH_FIELD_NUMBER = 9;
+  /**
+   * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+   * @return Whether the refresh field is set.
+   */
+  @java.lang.Override
+  public boolean hasRefresh() {
+    return frameCase_ == 9;
+  }
+  /**
+   * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+   * @return The refresh.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.TokenRefreshRequest getRefresh() {
+    if (frameCase_ == 9) {
+       return (com.harnessgroup.v1.TokenRefreshRequest) frame_;
+    }
+    return com.harnessgroup.v1.TokenRefreshRequest.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.TokenRefreshRequestOrBuilder getRefreshOrBuilder() {
+    if (frameCase_ == 9) {
+       return (com.harnessgroup.v1.TokenRefreshRequest) frame_;
+    }
+    return com.harnessgroup.v1.TokenRefreshRequest.getDefaultInstance();
+  }
+  private void writeRefreshField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.TokenRefreshRequest tmp = (com.harnessgroup.v1.TokenRefreshRequest) frame_;
+    output.writeUInt32NoTag(74);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -392,6 +474,12 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 7) {
       writeWorkspaceActionResultField(output);
     }
+    if (frameCase_ == 8) {
+      writeBrowserStreamField(output);
+    }
+    if (frameCase_ == 9) {
+      writeRefreshField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -424,6 +512,14 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 7) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(7, (com.harnessgroup.v1.WorkspaceActionResponse) frame_);
+    }
+    if (frameCase_ == 8) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(8, (com.harnessgroup.v1.BrowserStreamEvent) frame_);
+    }
+    if (frameCase_ == 9) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(9, (com.harnessgroup.v1.TokenRefreshRequest) frame_);
     }
     return size;
   }
@@ -479,6 +575,14 @@ private static final long serialVersionUID = 0L;
         if (!getWorkspaceActionResult()
             .equals(other.getWorkspaceActionResult())) return false;
         break;
+      case 8:
+        if (!getBrowserStream()
+            .equals(other.getBrowserStream())) return false;
+        break;
+      case 9:
+        if (!getRefresh()
+            .equals(other.getRefresh())) return false;
+        break;
       case 0:
       default:
     }
@@ -522,6 +626,14 @@ private static final long serialVersionUID = 0L;
       case 7:
         hash = (37 * hash) + WORKSPACE_ACTION_RESULT_FIELD_NUMBER;
         hash = (53 * hash) + getWorkspaceActionResult().hashCode();
+        break;
+      case 8:
+        hash = (37 * hash) + BROWSER_STREAM_FIELD_NUMBER;
+        hash = (53 * hash) + getBrowserStream().hashCode();
+        break;
+      case 9:
+        hash = (37 * hash) + REFRESH_FIELD_NUMBER;
+        hash = (53 * hash) + getRefresh().hashCode();
         break;
       case 0:
       default:
@@ -675,9 +787,15 @@ private static final long serialVersionUID = 0L;
       if (workspaceActionResultBuilder_ != null) {
         workspaceActionResultBuilder_.clear();
       }
+      if (browserStreamBuilder_ != null) {
+        browserStreamBuilder_.clear();
+      }
+      if (refreshBuilder_ != null) {
+        refreshBuilder_.clear();
+      }
       frameCase_ = 0;
       frame_ = null;
-      bitField0_ = (bitField0_ & ~0x0000007f);
+      bitField0_ = (bitField0_ & ~0x000001ff);
       return this;
     }
 
@@ -754,6 +872,20 @@ private static final long serialVersionUID = 0L;
         result.frameCase_ = 7;
         ;
       }
+      if (((from_bitField0_ & 0x00000080) != 0)) {
+        result.frame_ = browserStreamBuilder_ == null
+            ? frame_
+            : browserStreamBuilder_.build();
+        result.frameCase_ = 8;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000100) != 0)) {
+        result.frame_ = refreshBuilder_ == null
+            ? frame_
+            : refreshBuilder_.build();
+        result.frameCase_ = 9;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00000010);
       if ((from_bitField0_ & 0x00000010) != 0) {
         result.frameCase_ = frameCase_;
@@ -801,6 +933,14 @@ private static final long serialVersionUID = 0L;
         }
         case WORKSPACE_ACTION_RESULT: {
           mergeWorkspaceActionResult(other.getWorkspaceActionResult());
+          break;
+        }
+        case BROWSER_STREAM: {
+          mergeBrowserStream(other.getBrowserStream());
+          break;
+        }
+        case REFRESH: {
+          mergeRefresh(other.getRefresh());
           break;
         }
         case FRAME_NOT_SET: {
@@ -859,6 +999,14 @@ private static final long serialVersionUID = 0L;
               parseWorkspaceActionResult(input, extensionRegistry);
               break;
             } // case 58
+            case 66: {
+              parseBrowserStream(input, extensionRegistry);
+              break;
+            } // case 66
+            case 74: {
+              parseRefresh(input, extensionRegistry);
+              break;
+            } // case 74
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -883,7 +1031,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearFrame() {
-      bitField0_ = (bitField0_ & ~0x0000007f);
+      bitField0_ = (bitField0_ & ~0x000001ff);
       frameCase_ = 0;
       frame_ = null;
       onChanged();
@@ -892,7 +1040,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearFrameHasBits() {
-      bitField0_ = (bitField0_ & ~0x0000007f);
+      bitField0_ = (bitField0_ & ~0x000001ff);
     }
 
     private int bitField0_;
@@ -2020,6 +2168,360 @@ private static final long serialVersionUID = 0L;
         frameCase_ = 7;
         bitField0_ |= 0x00000040; // fallthrough
       case 7:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.BrowserStreamEvent, com.harnessgroup.v1.BrowserStreamEvent.Builder, com.harnessgroup.v1.BrowserStreamEventOrBuilder> browserStreamBuilder_;
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     * @return Whether the browserStream field is set.
+     */
+    @java.lang.Override
+    public boolean hasBrowserStream() {
+      return frameCase_ == 8;
+    }
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     * @return The browserStream.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.BrowserStreamEvent getBrowserStream() {
+      if (browserStreamBuilder_ == null) {
+        if (frameCase_ == 8) {
+          return (com.harnessgroup.v1.BrowserStreamEvent) frame_;
+        }
+        return com.harnessgroup.v1.BrowserStreamEvent.getDefaultInstance();
+      } else {
+        if (frameCase_ == 8) {
+          return browserStreamBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.BrowserStreamEvent.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     */
+    public Builder setBrowserStream(com.harnessgroup.v1.BrowserStreamEvent value) {
+      if (browserStreamBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        browserStreamBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 8;
+        bitField0_ |= 0x00000080; // fallthrough
+      case 8:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     */
+    public Builder setBrowserStream(
+        com.harnessgroup.v1.BrowserStreamEvent.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setBrowserStream(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     */
+    public Builder mergeBrowserStream(com.harnessgroup.v1.BrowserStreamEvent value) {
+      if (browserStreamBuilder_ == null) {
+        if (frameCase_ == 8 &&
+            frame_ != com.harnessgroup.v1.BrowserStreamEvent.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.BrowserStreamEvent.newBuilder((com.harnessgroup.v1.BrowserStreamEvent) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 8) {
+          browserStreamBuilder_.mergeFrom(value);
+        } else {
+          browserStreamBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 8;
+        bitField0_ |= 0x00000080; // fallthrough
+      case 8:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     */
+    public Builder clearBrowserStream() {
+      if (browserStreamBuilder_ == null) {
+        if (frameCase_ == 8) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000080);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 8) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000080);
+          frame_ = null;
+        }
+        browserStreamBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     */
+    public com.harnessgroup.v1.BrowserStreamEvent.Builder getBrowserStreamBuilder() {
+      return internalGetBrowserStreamFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.BrowserStreamEventOrBuilder getBrowserStreamOrBuilder() {
+      if ((frameCase_ == 8) && (browserStreamBuilder_ != null)) {
+        return browserStreamBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 8) {
+          return (com.harnessgroup.v1.BrowserStreamEvent) frame_;
+        }
+        return com.harnessgroup.v1.BrowserStreamEvent.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.BrowserStreamEvent, com.harnessgroup.v1.BrowserStreamEvent.Builder, com.harnessgroup.v1.BrowserStreamEventOrBuilder> 
+        internalGetBrowserStreamFieldBuilder() {
+      if (browserStreamBuilder_ == null) {
+        if (!(frameCase_ == 8)) {
+          frame_ = com.harnessgroup.v1.BrowserStreamEvent.getDefaultInstance();
+        }
+        browserStreamBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.BrowserStreamEvent, com.harnessgroup.v1.BrowserStreamEvent.Builder, com.harnessgroup.v1.BrowserStreamEventOrBuilder>(
+                (com.harnessgroup.v1.BrowserStreamEvent) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 8;
+        bitField0_ |= 0x00000080; // fallthrough
+      case 8:
+        break;
+      }
+      onChanged();
+      return browserStreamBuilder_;
+    }
+    private void parseBrowserStream(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetBrowserStreamFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 8;
+        bitField0_ |= 0x00000080; // fallthrough
+      case 8:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.TokenRefreshRequest, com.harnessgroup.v1.TokenRefreshRequest.Builder, com.harnessgroup.v1.TokenRefreshRequestOrBuilder> refreshBuilder_;
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     * @return Whether the refresh field is set.
+     */
+    @java.lang.Override
+    public boolean hasRefresh() {
+      return frameCase_ == 9;
+    }
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     * @return The refresh.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.TokenRefreshRequest getRefresh() {
+      if (refreshBuilder_ == null) {
+        if (frameCase_ == 9) {
+          return (com.harnessgroup.v1.TokenRefreshRequest) frame_;
+        }
+        return com.harnessgroup.v1.TokenRefreshRequest.getDefaultInstance();
+      } else {
+        if (frameCase_ == 9) {
+          return refreshBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.TokenRefreshRequest.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     */
+    public Builder setRefresh(com.harnessgroup.v1.TokenRefreshRequest value) {
+      if (refreshBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        refreshBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 9;
+        bitField0_ |= 0x00000100; // fallthrough
+      case 9:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     */
+    public Builder setRefresh(
+        com.harnessgroup.v1.TokenRefreshRequest.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setRefresh(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     */
+    public Builder mergeRefresh(com.harnessgroup.v1.TokenRefreshRequest value) {
+      if (refreshBuilder_ == null) {
+        if (frameCase_ == 9 &&
+            frame_ != com.harnessgroup.v1.TokenRefreshRequest.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.TokenRefreshRequest.newBuilder((com.harnessgroup.v1.TokenRefreshRequest) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 9) {
+          refreshBuilder_.mergeFrom(value);
+        } else {
+          refreshBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 9;
+        bitField0_ |= 0x00000100; // fallthrough
+      case 9:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     */
+    public Builder clearRefresh() {
+      if (refreshBuilder_ == null) {
+        if (frameCase_ == 9) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000100);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 9) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000100);
+          frame_ = null;
+        }
+        refreshBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     */
+    public com.harnessgroup.v1.TokenRefreshRequest.Builder getRefreshBuilder() {
+      return internalGetRefreshFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.TokenRefreshRequestOrBuilder getRefreshOrBuilder() {
+      if ((frameCase_ == 9) && (refreshBuilder_ != null)) {
+        return refreshBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 9) {
+          return (com.harnessgroup.v1.TokenRefreshRequest) frame_;
+        }
+        return com.harnessgroup.v1.TokenRefreshRequest.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.TokenRefreshRequest, com.harnessgroup.v1.TokenRefreshRequest.Builder, com.harnessgroup.v1.TokenRefreshRequestOrBuilder> 
+        internalGetRefreshFieldBuilder() {
+      if (refreshBuilder_ == null) {
+        if (!(frameCase_ == 9)) {
+          frame_ = com.harnessgroup.v1.TokenRefreshRequest.getDefaultInstance();
+        }
+        refreshBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.TokenRefreshRequest, com.harnessgroup.v1.TokenRefreshRequest.Builder, com.harnessgroup.v1.TokenRefreshRequestOrBuilder>(
+                (com.harnessgroup.v1.TokenRefreshRequest) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 9;
+        bitField0_ |= 0x00000100; // fallthrough
+      case 9:
+        break;
+      }
+      onChanged();
+      return refreshBuilder_;
+    }
+    private void parseRefresh(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetRefreshFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 9;
+        bitField0_ |= 0x00000100; // fallthrough
+      case 9:
         break;
       }
     }

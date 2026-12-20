@@ -39,6 +39,7 @@ private static final long serialVersionUID = 0L;
         com.google.protobuf.LazyStringArrayList.emptyList();
     webhookUrl_ = "";
     lightweightReasoningEffort_ = 0;
+    auxiliaryModelProfileId_ = "";
     policyOverrideFields_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
   }
@@ -632,6 +633,45 @@ private static final long serialVersionUID = 0L;
     return result == null ? com.harnessgroup.v1.ReasoningEffort.UNRECOGNIZED : result;
   }
 
+  public static final int AUXILIARY_MODEL_PROFILE_ID_FIELD_NUMBER = 40;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object auxiliaryModelProfileId_ = "";
+  /**
+   * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+   * @return The auxiliaryModelProfileId.
+   */
+  @java.lang.Override
+  public java.lang.String getAuxiliaryModelProfileId() {
+    java.lang.Object ref = auxiliaryModelProfileId_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      auxiliaryModelProfileId_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+   * @return The bytes for auxiliaryModelProfileId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAuxiliaryModelProfileIdBytes() {
+    java.lang.Object ref = auxiliaryModelProfileId_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      auxiliaryModelProfileId_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   public static final int CONTINUE_RUN_FIELD_NUMBER = 18;
   private boolean continueRun_ = false;
   /**
@@ -779,6 +819,9 @@ private static final long serialVersionUID = 0L;
     for (int i = 0; i < policyOverrideFields_.size(); i++) {
       com.google.protobuf.GeneratedMessage.writeString(output, 19, policyOverrideFields_.getRaw(i));
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 40, auxiliaryModelProfileId_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -865,6 +908,9 @@ private static final long serialVersionUID = 0L;
       size += dataSize;
       size += 2 * getPolicyOverrideFieldsList().size();
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(40, auxiliaryModelProfileId_);
+    }
     return size;
   }
   @java.lang.Override
@@ -940,6 +986,8 @@ private static final long serialVersionUID = 0L;
     if (hasLightweightReasoningEffort()) {
       if (lightweightReasoningEffort_ != other.lightweightReasoningEffort_) return false;
     }
+    if (!getAuxiliaryModelProfileId()
+        .equals(other.getAuxiliaryModelProfileId())) return false;
     if (getContinueRun()
         != other.getContinueRun()) return false;
     if (!getPolicyOverrideFieldsList()
@@ -1008,6 +1056,8 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + LIGHTWEIGHT_REASONING_EFFORT_FIELD_NUMBER;
       hash = (53 * hash) + lightweightReasoningEffort_;
     }
+    hash = (37 * hash) + AUXILIARY_MODEL_PROFILE_ID_FIELD_NUMBER;
+    hash = (53 * hash) + getAuxiliaryModelProfileId().hashCode();
     hash = (37 * hash) + CONTINUE_RUN_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getContinueRun());
@@ -1195,6 +1245,7 @@ private static final long serialVersionUID = 0L;
       }
       compactContext_ = false;
       lightweightReasoningEffort_ = 0;
+      auxiliaryModelProfileId_ = "";
       continueRun_ = false;
       policyOverrideFields_ =
           com.google.protobuf.LazyStringArrayList.emptyList();
@@ -1311,10 +1362,14 @@ private static final long serialVersionUID = 0L;
         
       }
       if (((from_bitField0_ & 0x00020000) != 0)) {
+        result.auxiliaryModelProfileId_ = auxiliaryModelProfileId_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
         result.continueRun_ = continueRun_;
         
       }
-      if (((from_bitField0_ & 0x00040000) != 0)) {
+      if (((from_bitField0_ & 0x00080000) != 0)) {
         policyOverrideFields_.makeImmutable();
         result.policyOverrideFields_ = policyOverrideFields_;
       }
@@ -1410,13 +1465,18 @@ private static final long serialVersionUID = 0L;
       if (other.hasLightweightReasoningEffort()) {
         setLightweightReasoningEffortValue(other.getLightweightReasoningEffortValue());
       }
+      if (!other.getAuxiliaryModelProfileId().isEmpty()) {
+        auxiliaryModelProfileId_ = other.auxiliaryModelProfileId_;
+        bitField0_ |= 0x00020000;
+        onChanged();
+      }
       if (other.getContinueRun() != false) {
         setContinueRun(other.getContinueRun());
       }
       if (!other.policyOverrideFields_.isEmpty()) {
         if (policyOverrideFields_.isEmpty()) {
           policyOverrideFields_ = other.policyOverrideFields_;
-          bitField0_ |= 0x00040000;
+          bitField0_ |= 0x00080000;
         } else {
           ensurePolicyOverrideFieldsIsMutable();
           policyOverrideFields_.addAll(other.policyOverrideFields_);
@@ -1529,7 +1589,7 @@ private static final long serialVersionUID = 0L;
             } // case 136
             case 144: {
               continueRun_ = input.readBool();
-              bitField0_ |= 0x00020000;
+              bitField0_ |= 0x00040000;
               break;
             } // case 144
             case 154: {
@@ -1537,6 +1597,11 @@ private static final long serialVersionUID = 0L;
               policyOverrideFields_.add(input.readStringRequireUtf8());
               break;
             } // case 154
+            case 322: {
+              auxiliaryModelProfileId_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00020000;
+              break;
+            } // case 322
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -3087,6 +3152,78 @@ private static final long serialVersionUID = 0L;
       return this;
     }
 
+    private java.lang.Object auxiliaryModelProfileId_ = "";
+    /**
+     * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+     * @return The auxiliaryModelProfileId.
+     */
+    public java.lang.String getAuxiliaryModelProfileId() {
+      java.lang.Object ref = auxiliaryModelProfileId_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        auxiliaryModelProfileId_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+     * @return The bytes for auxiliaryModelProfileId.
+     */
+    public com.google.protobuf.ByteString
+        getAuxiliaryModelProfileIdBytes() {
+      java.lang.Object ref = auxiliaryModelProfileId_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        auxiliaryModelProfileId_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+     * @param value The auxiliaryModelProfileId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAuxiliaryModelProfileId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      auxiliaryModelProfileId_ = value;
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAuxiliaryModelProfileId() {
+      auxiliaryModelProfileId_ = getDefaultInstance().getAuxiliaryModelProfileId();
+      bitField0_ = (bitField0_ & ~0x00020000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];</code>
+     * @param value The bytes for auxiliaryModelProfileId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAuxiliaryModelProfileIdBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      auxiliaryModelProfileId_ = value;
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return this;
+    }
+
     private boolean continueRun_ ;
     /**
      * <pre>
@@ -3112,7 +3249,7 @@ private static final long serialVersionUID = 0L;
     public Builder setContinueRun(boolean value) {
 
       continueRun_ = value;
-      bitField0_ |= 0x00020000;
+      bitField0_ |= 0x00040000;
       onChanged();
       return this;
     }
@@ -3125,7 +3262,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearContinueRun() {
-      bitField0_ = (bitField0_ & ~0x00020000);
+      bitField0_ = (bitField0_ & ~0x00040000);
       continueRun_ = false;
       onChanged();
       return this;
@@ -3137,7 +3274,7 @@ private static final long serialVersionUID = 0L;
       if (!policyOverrideFields_.isModifiable()) {
         policyOverrideFields_ = new com.google.protobuf.LazyStringArrayList(policyOverrideFields_);
       }
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
     }
     /**
      * <pre>
@@ -3213,7 +3350,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensurePolicyOverrideFieldsIsMutable();
       policyOverrideFields_.set(index, value);
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
       onChanged();
       return this;
     }
@@ -3233,7 +3370,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensurePolicyOverrideFieldsIsMutable();
       policyOverrideFields_.add(value);
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
       onChanged();
       return this;
     }
@@ -3253,7 +3390,7 @@ private static final long serialVersionUID = 0L;
       ensurePolicyOverrideFieldsIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, policyOverrideFields_);
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
       onChanged();
       return this;
     }
@@ -3270,7 +3407,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearPolicyOverrideFields() {
       policyOverrideFields_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00040000);;
+      bitField0_ = (bitField0_ & ~0x00080000);;
       onChanged();
       return this;
     }
@@ -3291,7 +3428,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensurePolicyOverrideFieldsIsMutable();
       policyOverrideFields_.add(value);
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
       onChanged();
       return this;
     }

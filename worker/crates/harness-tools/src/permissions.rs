@@ -434,9 +434,19 @@ pub fn evaluate_permission(
     let readonly = policy.plan_mode || mode == PermissionMode::ReadOnly;
     let write = matches!(tool_name, "write_file" | "edit_file");
     let mcp = tool_name.starts_with("mcp__") || tool_name == "connect_mcp";
+    let browser = tool_name.starts_with("browser_");
+    let browser_mutating = matches!(
+        tool_name,
+        "browser_click" | "browser_type" | "browser_press_key"
+    );
     let auto_mode = mode == PermissionMode::AutoApprove;
     let auto = auto_mode || (tool_approved && tool_name != "bash");
-    if readonly && (write || mcp) {
+    if browser && !policy.tool_features.as_ref().is_some_and(|f| f.browser_enabled) {
+        return Deny(format!(
+            "工具 {tool_name} 未启用：请在设置中开启「启用 AI 浏览器」"
+        ));
+    }
+    if readonly && (write || mcp || browser_mutating) {
         return Deny(format!("只读模式下禁止调用 {tool_name}"));
     }
     if tool_name == "bash" {

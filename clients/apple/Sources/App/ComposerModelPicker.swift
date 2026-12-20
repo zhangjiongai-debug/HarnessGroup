@@ -94,11 +94,11 @@ struct ComposerModelPicker: View {
         balances = [:]
         guard let client = store.activeClient else { return }
         await withTaskGroup(of: (String, String).self) { group in
-            for profile in store.modelProfiles where profile.supportsModelBalance && profile.hasApiKey {
+            for profile in store.modelProfiles where profile.supportsModelBalance && (profile.hasApiKey || profile.billingVendor != nil) {
                 let id = profile.id
                 group.addTask {
                     let value = try? await client.providerBalance(profileID: id)
-                    return (id, value ?? "—")
+                    return (id, value ?? "不可用")
                 }
             }
             for await (id, value) in group {
@@ -110,7 +110,7 @@ struct ComposerModelPicker: View {
 
     private func balanceText(_ profile: ModelProfileDTO) -> String? {
         guard profile.supportsModelBalance else { return nil }
-        return profile.hasApiKey ? balances[profile.id] ?? "…" : "—"
+        return profile.hasApiKey || profile.billingVendor != nil ? balances[profile.id] ?? "…" : "未配置"
     }
 
     private let secondary = Color(white: 0.56)
@@ -235,7 +235,7 @@ struct ComposerModelPicker: View {
                 .buttonStyle(PickerRow(highlighted: active, height: rowHeight))
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("model-row-\(title)")
-                .help(([profile.name, profile.model, profile.kind.displayName] + [profile.credentialStatusHint, balanceText(profile).map { $0 == "—" ? "余额不可用" : "余额 " + $0 }].compactMap { $0 })
+                .help(([profile.name, profile.model, profile.kind.displayName] + [profile.credentialStatusHint, balanceText(profile).map { "余额 " + $0 }].compactMap { $0 })
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                 .anchorPreference(key: ModelButtonBounds.self, value: .bounds) { active ? $0 : nil }
                 .onHover { inside in

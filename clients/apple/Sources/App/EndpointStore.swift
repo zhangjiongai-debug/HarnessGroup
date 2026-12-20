@@ -73,6 +73,35 @@ final class EndpointStore: ObservableObject {
         (UserDefaults.standard.dictionary(forKey: "composer.planModes") as? [String: Bool]) ?? [:]
     private var goals: [String: String] =
         (UserDefaults.standard.dictionary(forKey: "composer.goals") as? [String: String]) ?? [:]
+    @Published private var auxiliaryIDs = UserDefaults.standard.dictionary(forKey: "settings.auxiliaryIDs") as? [String: String] ?? [:]
+    @Published private var pausedGoals = UserDefaults.standard.dictionary(forKey: "composer.pausedGoals") as? [String: Bool] ?? [:]
+    @Published private var compressionIDs = UserDefaults.standard.dictionary(forKey: "settings.compressionIDs") as? [String: String] ?? [:]
+    var compressionID: String {
+        get { compressionIDs[selectedEndpointID] ?? "" }
+        set {
+            compressionIDs[selectedEndpointID] = newValue
+            UserDefaults.standard.set(compressionIDs, forKey: "settings.compressionIDs")
+        }
+    }
+    var auxiliaryID: String {
+        get { auxiliaryIDs[selectedEndpointID] ?? "" }
+        set {
+            auxiliaryIDs[selectedEndpointID] = newValue
+            UserDefaults.standard.set(auxiliaryIDs, forKey: "settings.auxiliaryIDs")
+        }
+    }
+    var goalBlockLimit: Int {
+        get { Int(permissionOverrides.goalBlockLimit ?? currentProject?.defaultPolicy?.goalBlockLimit ?? 8) }
+        set { permissionOverrides.goalBlockLimit = Int32(newValue) }
+    }
+    var goalPaused: Bool {
+        get { pausedGoals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalPaused ?? false }
+        set {
+            pausedGoals[sessionStateKey] = newValue
+            UserDefaults.standard.set(pausedGoals, forKey: "composer.pausedGoals")
+        }
+    }
+
     private var evaluatorModels: [String: String] =
         (UserDefaults.standard.dictionary(forKey: "settings.evaluatorModelProfileIDs") as? [String: String]) ?? [:]
 
@@ -153,6 +182,36 @@ final class EndpointStore: ObservableObject {
         get { permissionOverrides.checkpointsEnabled ?? currentProject?.defaultPolicy?.checkpointsEnabled ?? true }
         set { permissionOverrides.checkpointsEnabled = newValue }
     }
+    func toolSwitch(_ key: WritableKeyPath<ToolFeaturePolicyDTO, Bool?>, default fallback: Bool = false) -> Binding<Bool> {
+        Binding(get: {
+            self.permissionOverrides.toolFeatures?[keyPath: key] ?? self.currentProject?.defaultPolicy?.toolFeatures?[keyPath: key] ?? fallback
+        }, set: { value in
+            var features = self.permissionOverrides.toolFeatures ?? ToolFeaturePolicyDTO()
+            features[keyPath: key] = value
+            self.permissionOverrides.toolFeatures = features
+        })
+    }
+
+    var browserEnabled: Bool {
+        get { permissionOverrides.toolFeatures?.browserEnabled ?? currentProject?.defaultPolicy?.toolFeatures?.browserEnabled ?? false }
+        set {
+            var tf = permissionOverrides.toolFeatures ?? ToolFeaturePolicyDTO()
+            tf.browserEnabled = newValue
+            permissionOverrides.toolFeatures = tf
+        }
+    }
+    @Published var browserFloatWidth: Double = {
+        let saved = UserDefaults.standard.double(forKey: "browser.floatWidth")
+        return saved >= Double(BrowserPiP.minSize.width) ? saved : Double(BrowserPiP.defaultFloatSize.width)
+    }() {
+        didSet { UserDefaults.standard.set(browserFloatWidth, forKey: "browser.floatWidth") }
+    }
+    @Published var browserFloatHeight: Double = {
+        let saved = UserDefaults.standard.double(forKey: "browser.floatHeight")
+        return saved >= Double(BrowserPiP.minSize.height) ? saved : Double(BrowserPiP.defaultFloatSize.height)
+    }() {
+        didSet { UserDefaults.standard.set(browserFloatHeight, forKey: "browser.floatHeight") }
+    }
     var hasLocalPermissionOverrides: Bool {
         permissions[projectKey] != nil && permissions[projectKey] != ExecutionPolicyDTO()
     }
@@ -174,6 +233,16 @@ final class EndpointStore: ObservableObject {
         merged.sandbox = sb
         merged.allowedCommandPrefixes = allowedCommandPrefixes
         merged.deniedCommandPrefixes = deniedCommandPrefixes
+        var tf = merged.toolFeatures ?? ToolFeaturePolicyDTO()
+        tf.browserEnabled = browserEnabled
+        tf.mcpEnabled = toolSwitch(\.mcpEnabled, default: true).wrappedValue
+        tf.subagentEnabled = toolSwitch(\.subagentEnabled, default: true).wrappedValue
+        tf.teamToolsEnabled = toolSwitch(\.teamToolsEnabled).wrappedValue
+        tf.taskGraphToolsEnabled = toolSwitch(\.taskGraphToolsEnabled).wrappedValue
+        tf.scheduleToolsEnabled = toolSwitch(\.scheduleToolsEnabled).wrappedValue
+        tf.workflowToolsEnabled = toolSwitch(\.workflowToolsEnabled).wrappedValue
+        merged.goalBlockLimit = Int32(goalBlockLimit)
+        merged.toolFeatures = tf
         project.defaultPolicy = merged
         let saved = try await client.upsertProject(
             project,
@@ -210,7 +279,35 @@ final class EndpointStore: ObservableObject {
 
     // UI state
     @Published var showInspector = UserDefaults.standard.object(forKey: "showInspector") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(showInspector, forKey: "showInspector") }
+        didSet {
+            UserDefaults.standard.set(showInspector, forKey: "showInspector")
+            syncBrowserStreaming()
+        }
+    }
+    @Published var selectedInspectorTab: InspectorTab = .overview {
+        didSet { syncBrowserStreaming() }
+    }
+    @Published var browserState: BrowserPageStateDTO?
+    @Published var browserFloating = false
+    @Published var browserFloatDismissed = false
+    @Published var browserHostActive = false
+    @Published var browserOpenedManually = false
+    let browserFrames = RemoteBrowserFrameModel()
+    let browserWindow = BrowserWindowController()
+    private var browserPrevInspector: (show: Bool, tab: InspectorTab)?
+    private var browserStreamTask: Task<Void, Never>?
+    private var browserStreamSessionID: String = ""
+    private var browserUsedInActiveRun = false
+    private var browserHideWhenReturned = false
+
+    var browserNeedsIntervention: Bool {
+        guard let st = browserState, st.active else { return false }
+        return BrowserPiP.state(
+            userControls: st.controller == .user,
+            handoffPending: !st.handoffReason.isEmpty,
+            loginPage: st.loginPage,
+            paymentPrompt: st.paymentPromptPending
+        ) == .intervention
     }
     @Published var newProject = false
     @Published private(set) var submitting = false
@@ -472,6 +569,7 @@ final class EndpointStore: ObservableObject {
     func startGoal(_ text: String) {
         let arg = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !arg.isEmpty else { return }
+        goalPaused = false
         goalCondition = arg
         goals[sessionStateKey] = arg
         persistComposerModes()
@@ -482,6 +580,8 @@ final class EndpointStore: ObservableObject {
     }
 
     func clearGoal() {
+        goalPaused = false
+        goalUnverifiedReason = ""
         goalCondition = nil
         goals[sessionStateKey] = ""
         persistComposerModes()
@@ -505,10 +605,14 @@ final class EndpointStore: ObservableObject {
             policyOverride: currentPolicy(),
             policyOverrideFields: currentPolicyFields
         )
+        req.auxiliaryModelProfileId = auxiliaryID.isEmpty ? nil : auxiliaryID
+        req.lightweightModelProfileId = compressionID.isEmpty ? nil : compressionID
         req.compactContext = true
+        let key = draftKey
         Task {
             do {
                 let res = try await client.submitTurn(req)
+                trackResult(RunNotice(endpoint: key.endpoint, session: key.session, run: res.runId), client: client)
                 guard selectionRevision == revision else { return }
                 submitting = false
                 compactRunID = res.runId
@@ -538,8 +642,11 @@ final class EndpointStore: ObservableObject {
             policy.allowedCommandPrefixes = permissionOverrides.allowedCommandPrefixes
             policy.deniedCommandPrefixes = permissionOverrides.deniedCommandPrefixes
             policy.checkpointsEnabled = permissionOverrides.checkpointsEnabled
+            policy.toolFeatures = permissionOverrides.toolFeatures
             policy.planMode = planModes[sessionStateKey]
             policy.goalCondition = goals[sessionStateKey]
+            policy.goalPaused = pausedGoals[sessionStateKey]
+            policy.goalBlockLimit = permissionOverrides.goalBlockLimit
             return policy == ExecutionPolicyDTO() ? nil : policy
         }
         // Legacy controllers replace the entire message.
@@ -565,7 +672,8 @@ final class EndpointStore: ObservableObject {
             customContextLimit: runtimeSettings.customContextLimit,
             contextCharLimit: Int32(runtimeSettings.contextCharLimit),
             contextSoftCapTokens: Int32(runtimeSettings.contextSoftCapTokens),
-            autoWake: runtimeSettings.autoWake
+            autoWake: runtimeSettings.autoWake,
+            toolFeatures: ToolFeaturePolicyDTO(browserEnabled: browserEnabled)
         )
     }
 
@@ -600,6 +708,7 @@ final class EndpointStore: ObservableObject {
     @Published var showProjectEditorSheet: Bool = false
 
     private(set) var activeClient: HarnessConnectClient?
+    private let notifications = DesktopNotifications()
     private var streamTask: Task<Void, Never>?
     private var lastSeenSeqByRun: [String: UInt64] = [:]
 
@@ -619,13 +728,20 @@ final class EndpointStore: ObservableObject {
         !activeRunID.isEmpty && !runStatus.isTerminal
     }
 
-    init() {
-        loadSavedEndpoints()
+    init(endpoints initial: [EndpointConfig]? = nil) {
+        if let initial, let first = initial.first {
+            endpoints = initial
+            selectedEndpointID = first.id
+        } else {
+            loadSavedEndpoints()
+        }
         evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
     }
 
     func bootstrap() {
+        let revision = connectionRevision
         Task {
+            guard revision == connectionRevision else { return }
             await connectToSelectedEndpoint()
         }
     }
@@ -676,6 +792,7 @@ final class EndpointStore: ObservableObject {
     }
 
     func removeRemoteEndpoint(_ id: String) {
+        notifications.removeEndpoint(id)
         endpoints.removeAll { $0.id == id }
         if endpoints.isEmpty {
             endpoints = [.defaultControlPlane]
@@ -718,10 +835,57 @@ final class EndpointStore: ObservableObject {
         composerNotice = nil
         planMode = planModes[sessionStateKey] ?? currentProject?.defaultPolicy?.planMode ?? false
         goalCondition = (goals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalCondition).flatMap { $0.isEmpty ? nil : $0 }
+        stopBrowserStream()
+        browserWindow.hide()
+        browserFloating = false
+        browserFloatDismissed = false
+        browserHostActive = false
+        browserOpenedManually = false
+        browserUsedInActiveRun = false
+        browserHideWhenReturned = false
+        browserState = nil
+        browserFrames.reset()
     }
 
-    func selectEndpoint(_ id: String) {
-        guard selectedEndpointID != id || activeClient == nil else { return }
+    func openNotification(_ notice: RunNotice) {
+        guard endpoints.contains(where: { $0.id == notice.endpoint }) else {
+            connectionError = "通知对应的控制层已移除。"
+            return
+        }
+        if selectedEndpointID == notice.endpoint, let client = activeClient, !isConnecting {
+            if selectedSessionID == notice.session && activeSessionDetail != nil { return }
+            let revision = selectionRevision
+            Task {
+                guard revision == selectionRevision, client === activeClient else { return }
+                await loadNotificationSession(notice, client: client)
+            }
+        } else {
+            selectEndpoint(notice.endpoint, notification: notice)
+        }
+    }
+
+    private func loadNotificationSession(_ notice: RunNotice, client: HarnessConnectClient) async {
+        let revision = selectionRevision
+        do {
+            let list = try await client.listSessions()
+            guard client === activeClient, revision == selectionRevision else { return }
+            guard let target = notice.target(in: list, endpointID: selectedEndpointID),
+                  projects.contains(where: { $0.id == target.projectId }) else {
+                connectionError = "通知对应的会话或工作区已移除。"
+                return
+            }
+            switchSession(to: "")
+            selectedProjectID = target.projectId
+            memories = []
+            skills = []
+            await reloadProjectScopedData(preferredSession: target.id, knownSessions: list)
+        } catch {
+            if client === activeClient, revision == selectionRevision { connectionError = error.localizedDescription }
+        }
+    }
+
+    func selectEndpoint(_ id: String, notification: RunNotice? = nil) {
+        guard selectedEndpointID != id || activeClient == nil || notification != nil else { return }
         connectionRevision += 1
         switchSession(to: "")
         lastSeenSeqByRun.removeAll()
@@ -739,12 +903,17 @@ final class EndpointStore: ObservableObject {
         skills = []
         sessions = []
         workers = []
-        Task { await connectToSelectedEndpoint() }
+        let revision = connectionRevision
+        isConnecting = true
+        Task {
+            guard revision == connectionRevision else { return }
+            await connectToSelectedEndpoint(notification: notification)
+        }
     }
 
     // MARK: - Endpoint Connection & Refresh
 
-    func connectToSelectedEndpoint() async {
+    func connectToSelectedEndpoint(notification: RunNotice? = nil) async {
         connectionRevision += 1
         let revision = connectionRevision
         isConnecting = true
@@ -758,7 +927,7 @@ final class EndpointStore: ObservableObject {
             guard revision == connectionRevision else { return }
             self.activeClient = client
             self.systemInfo = info
-            await reloadCatalogData()
+            await reloadCatalogData(notification: notification)
         } catch {
             guard revision == connectionRevision else { return }
             self.activeClient = nil
@@ -767,7 +936,7 @@ final class EndpointStore: ObservableObject {
         if revision == connectionRevision { isConnecting = false }
     }
 
-    func reloadCatalogData() async {
+    func reloadCatalogData(notification: RunNotice? = nil) async {
         guard let client = activeClient else { return }
         do {
             async let projsTask = client.listProjects()
@@ -789,7 +958,11 @@ final class EndpointStore: ObservableObject {
             self.mcpServers = mcps
             await refreshWorkers()
             guard client === activeClient else { return }
-            await reloadProjectScopedData()
+            if let notification {
+                await loadNotificationSession(notification, client: client)
+            } else {
+                await reloadProjectScopedData()
+            }
         } catch {
             if client === activeClient { connectionError = error.localizedDescription }
         }
@@ -809,8 +982,13 @@ final class EndpointStore: ObservableObject {
         }
     }
 
+    private func loadSessions(_ client: HarnessConnectClient, known: [SessionSummaryDTO]?) async throws -> [SessionSummaryDTO] {
+        if let known { return known }
+        return try await client.listSessions()
+    }
+
     // One catalog request supplies every workspace group in the sidebar.
-    func reloadProjectScopedData(preferredSession: String? = nil, create: Bool = false) async {
+    func reloadProjectScopedData(preferredSession: String? = nil, create: Bool = false, knownSessions: [SessionSummaryDTO]? = nil) async {
         guard let client = activeClient else { return }
         let pid = selectedProjectID
         let revision = selectionRevision
@@ -818,7 +996,7 @@ final class EndpointStore: ObservableObject {
             client === activeClient && pid == selectedProjectID && revision == selectionRevision
         }
         do {
-            async let sessTask = client.listSessions()
+            async let sessTask = loadSessions(client, known: knownSessions)
             async let memsTask = client.listMemories(projectID: pid)
             async let sksTask = client.listSkills(projectID: pid)
             var (list, memList, skList) = try await (sessTask, memsTask, sksTask)
@@ -897,6 +1075,10 @@ final class EndpointStore: ObservableObject {
             if let activeRun = detail.summary?.activeRunId, !activeRun.isEmpty {
                 followRun(activeRun, status: runStatus)
             }
+            if let st = try? await client.getBrowserState(sessionID: sessionID),
+               revision == selectionRevision, sessionID == selectedSessionID {
+                applyBrowserState(st, activateIfActive: st.active)
+            }
         } catch {
             if revision == selectionRevision { connectionError = error.localizedDescription }
         }
@@ -932,14 +1114,18 @@ final class EndpointStore: ObservableObject {
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
             evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
+            auxiliaryModelProfileId: auxiliaryID.isEmpty ? nil : auxiliaryID,
+            lightweightModelProfileId: compressionID.isEmpty ? nil : compressionID,
             policyOverride: currentPolicy(),
             policyOverrideFields: currentPolicyFields
         )
         req.continueRun = true
+        let key = draftKey
 
         Task {
             do {
                 let res = try await client.submitTurn(req)
+                trackResult(RunNotice(endpoint: key.endpoint, session: key.session, run: res.runId), client: client)
                 guard selectionRevision == revision else { return }
                 submitting = false
                 followRun(res.runId, status: res.status ?? .queued)
@@ -1017,6 +1203,8 @@ final class EndpointStore: ObservableObject {
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
             evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
+            auxiliaryModelProfileId: auxiliaryID.isEmpty ? nil : auxiliaryID,
+            lightweightModelProfileId: compressionID.isEmpty ? nil : compressionID,
             policyOverride: policy,
             policyOverrideFields: currentPolicyFields
         )
@@ -1024,6 +1212,7 @@ final class EndpointStore: ObservableObject {
         Task {
             do {
                 let res = try await client.submitTurn(req)
+                trackResult(RunNotice(endpoint: key.endpoint, session: key.session, run: res.runId), client: client)
                 // A queued response may be waiting for another turn or simply for
                 // a worker. Follow the owner so its stream and approvals stay live.
                 let sync = supportsSessionQueue && (res.status == .queued || !previousRun.isEmpty)
@@ -1083,11 +1272,22 @@ final class EndpointStore: ObservableObject {
         }
     }
 
+    private func trackResult(_ notice: RunNotice, client: HarnessConnectClient) {
+        guard endpoints.contains(where: { $0.id == notice.endpoint }) else { return }
+        notifications.track(notice, client: client) { [weak self] in
+            guard let self else { return false }
+            return selectedEndpointID == notice.endpoint && selectedSessionID == notice.session &&
+                activeRunID == notice.run && !runStatus.isTerminal && streamTask?.isCancelled == false
+        }
+    }
+
     private func startStreamingRun(runID: String) {
         guard let client = activeClient else { return }
         streamTask?.cancel()
         let revision = selectionRevision
         let sessionID = selectedSessionID
+        let notice = RunNotice(endpoint: selectedEndpointID, session: sessionID, run: runID)
+        trackResult(notice, client: client)
 
         streamTask = Task {
             var consecutiveFailures = 0
@@ -1103,7 +1303,10 @@ final class EndpointStore: ObservableObject {
                         if RunStreamSupport.isKeepalive(ev) { continue }
                         receivedRealEvent = true
                         applyRunEvent(ev)
-                        if RunStreamSupport.isTerminalEvent(ev) { sawTerminal = true }
+                        if RunStreamSupport.isTerminalEvent(ev) {
+                            sawTerminal = true
+                            notifications.finish(notice, status: runStatus)
+                        }
                     }
                 } catch {
                     streamError = error
@@ -1122,7 +1325,7 @@ final class EndpointStore: ObservableObject {
                     consecutiveFailures = 0
                     receivedRealEvent = false
                 }
-                let outcome = await checkRunOutcome(runID: runID, client: client, sessionID: sessionID)
+                let outcome = await checkRunOutcome(notice: notice, client: client)
                 if Task.isCancelled || selectionRevision != revision || activeRunID != runID { return }
                 if case .finished(let status) = outcome {
                     if !runStatus.isTerminal { runStatus = status }
@@ -1139,7 +1342,9 @@ final class EndpointStore: ObservableObject {
     }
 
     /// Reloads the session summary and decides whether runID is still active on the control plane.
-    private func checkRunOutcome(runID: String, client: HarnessConnectClient, sessionID: String) async -> RunStreamSupport.RunOutcome {
+    private func checkRunOutcome(notice: RunNotice, client: HarnessConnectClient) async -> RunStreamSupport.RunOutcome {
+        let runID = notice.run
+        let sessionID = notice.session
         var outcome: RunStreamSupport.RunOutcome = .unknown
         if !sessionID.isEmpty, let detail = try? await client.getSession(sessionID: sessionID) {
             if !Task.isCancelled, client === activeClient, sessionID == selectedSessionID,
@@ -1148,10 +1353,12 @@ final class EndpointStore: ObservableObject {
             }
             outcome = RunStreamSupport.outcome(runID: runID, summary: detail.summary)
         }
-        if case .finished = outcome { return outcome }
-        // The session may still list the run as active briefly (or the session lookup failed);
-        // the run record itself is authoritative about terminal status.
+        // A later queued turn can own the session summary. Only the specific run
+        // record can confirm a notification when we missed the terminal frame.
         if let rec = try? await client.getRun(runID: runID), rec.status.isTerminal {
+            if !Task.isCancelled, rec.runId == runID, rec.sessionId == sessionID {
+                notifications.finish(notice, status: rec.status)
+            }
             return .finished(rec.status)
         }
         return outcome
@@ -1194,6 +1401,7 @@ final class EndpointStore: ObservableObject {
             }
         }
         self.activeRunID = ""
+        handleBrowserOnRunEnded()
         if let summary = refreshed?.summary, !summary.activeRunId.isEmpty, summary.activeRunId != runID {
             followRun(summary.activeRunId, status: summary.lastRunStatus)
         } else {
@@ -1276,6 +1484,11 @@ final class EndpointStore: ObservableObject {
             }
         }
 
+        if let bs = ev.browserState {
+            browserUsedInActiveRun = true
+            applyBrowserState(bs, activateIfActive: true)
+        }
+
         if let usage = ev.usageRecorded {
             activeSessionDetail?.usageRecords.append(usage)
         }
@@ -1288,6 +1501,11 @@ final class EndpointStore: ObservableObject {
                 allPendingInterrupts.append(raised)
             }
             runStatus = .waitingApproval
+            if raised.isBrowserTakeover || raised.isBrowserPayment {
+                browserUsedInActiveRun = true
+                browserHostActive = true
+                refreshBrowserHost(animated: true)
+            }
         }
 
         if let resolved = ev.interruptResolved {
@@ -1435,6 +1653,12 @@ final class EndpointStore: ObservableObject {
             throw URLError(.notConnectedToInternet)
         }
         return client
+    }
+
+    func testModel(_ id: String, endpointID: String) async throws {
+        let client = try settingsClient(for: endpointID)
+        try await client.testModel(id)
+        guard client === activeClient else { throw CancellationError() }
     }
 
     func listProviderModels(_ source: ModelCatalog.Source, endpointID: String) async throws -> [CatalogModel] {
@@ -1614,6 +1838,215 @@ final class EndpointStore: ObservableObject {
 }
 
 extension EndpointStore {
+    // MARK: - Remote Browser Lifecycle, Live Stream & Floating Intervention (X03 / X04)
+
+    func applyBrowserState(_ st: BrowserPageStateDTO, activateIfActive: Bool) {
+        if !st.sessionId.isEmpty && st.sessionId != selectedSessionID { return }
+        browserState = st
+        if !st.active {
+            browserFrames.reset()
+            if browserFloating {
+                browserFloating = false
+                browserWindow.hide()
+            }
+            syncBrowserStreaming()
+            return
+        }
+        if activateIfActive {
+            browserHostActive = true
+        }
+        refreshBrowserHost(animated: true)
+        hideBrowserIfReturned()
+    }
+
+    func refreshBrowserHost(animated: Bool = true) {
+        guard browserHostActive else {
+            syncBrowserStreaming()
+            return
+        }
+        let st = browserState
+        let overlayState = BrowserPiP.state(
+            userControls: st?.controller == .user,
+            handoffPending: !(st?.handoffReason.isEmpty ?? true),
+            loginPage: st?.loginPage ?? false,
+            paymentPrompt: st?.paymentPromptPending ?? false
+        )
+        if overlayState == .compact {
+            browserFloatDismissed = false
+        }
+        if overlayState == .intervention && !browserFloatDismissed && (st?.active == true) {
+            if !browserFloating { browserFloating = true }
+            browserWindow.showFloating(store: self, animated: animated)
+            browserWindow.syncInput(userControls: st?.controller == .user)
+        } else {
+            if browserFloating { browserFloating = false }
+            browserWindow.hide()
+            if browserPrevInspector == nil && !(showInspector && selectedInspectorTab == .browser) {
+                browserPrevInspector = (showInspector, selectedInspectorTab)
+            }
+            if !showInspector { showInspector = true }
+            if selectedInspectorTab != .browser { selectedInspectorTab = .browser }
+        }
+        syncBrowserStreaming()
+    }
+
+    func openBrowserFloatManually() {
+        guard browserState?.active == true else { return }
+        browserHostActive = true
+        browserOpenedManually = true
+        browserFloatDismissed = false
+        browserFloating = true
+        browserWindow.showFloating(store: self, animated: true)
+        browserWindow.syncInput(userControls: browserState?.controller == .user)
+        syncBrowserStreaming()
+    }
+
+    func dismissBrowserFloat() {
+        browserFloatDismissed = true
+        browserFloating = false
+        browserWindow.hide()
+        if !showInspector { showInspector = true }
+        selectedInspectorTab = .browser
+        syncBrowserStreaming()
+    }
+
+    func showBrowserManually() {
+        browserOpenedManually = true
+        browserHostActive = true
+        if !showInspector { showInspector = true }
+        selectedInspectorTab = .browser
+        refreshBrowserHost(animated: false)
+    }
+
+    func endBrowserSession() {
+        browserHostActive = false
+        browserFloating = false
+        browserFloatDismissed = false
+        browserWindow.hide()
+        stopBrowserStream()
+        if let prev = browserPrevInspector {
+            if selectedInspectorTab == .browser {
+                showInspector = prev.show
+                selectedInspectorTab = prev.tab
+            }
+            browserPrevInspector = nil
+        }
+    }
+
+    func handleBrowserOnRunEnded() {
+        guard browserUsedInActiveRun, browserHostActive else {
+            browserUsedInActiveRun = false
+            return
+        }
+        browserUsedInActiveRun = false
+        let userControls = browserState?.controller == .user
+        let handoff = !(browserState?.handoffReason.isEmpty ?? true)
+        if BrowserPiP.shouldHideOnRunEnd(
+            otherRunActive: false,
+            userControls: userControls,
+            handoffPending: handoff,
+            openedManually: browserOpenedManually
+        ) {
+            endBrowserSession()
+            browserHideWhenReturned = false
+            browserOpenedManually = false
+        } else if !browserOpenedManually && (userControls || handoff) {
+            browserHideWhenReturned = true
+        }
+    }
+
+    private func hideBrowserIfReturned() {
+        guard browserHideWhenReturned else { return }
+        let userControls = browserState?.controller == .user
+        let handoff = !(browserState?.handoffReason.isEmpty ?? true)
+        if userControls || handoff { return }
+        browserHideWhenReturned = false
+        if !isRunningTurn {
+            endBrowserSession()
+        }
+    }
+
+    func syncBrowserStreaming() {
+        let shouldStream = isConnected && !selectedSessionID.isEmpty && (
+            browserFloating || (showInspector && selectedInspectorTab == .browser)
+        )
+        if shouldStream {
+            if browserStreamSessionID != selectedSessionID || browserStreamTask == nil {
+                startBrowserStream(sessionID: selectedSessionID)
+            }
+        } else {
+            stopBrowserStream()
+        }
+    }
+
+    private func startBrowserStream(sessionID: String) {
+        stopBrowserStream()
+        guard let client = activeClient, !sessionID.isEmpty else { return }
+        browserStreamSessionID = sessionID
+        let revision = selectionRevision
+        browserStreamTask = Task {
+            var failures = 0
+            while !Task.isCancelled {
+                guard selectionRevision == revision, selectedSessionID == sessionID, client === activeClient else { return }
+                do {
+                    for try await ev in client.subscribeBrowser(sessionID: sessionID) {
+                        if Task.isCancelled { return }
+                        failures = 0
+                        if let st = ev.state {
+                            applyBrowserState(st, activateIfActive: false)
+                        }
+                        if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
+                            let w = ev.frameWidth > 0 ? ev.frameWidth : (browserState?.viewportWidth ?? 1280)
+                            let h = ev.frameHeight > 0 ? ev.frameHeight : (browserState?.viewportHeight ?? 860)
+                            browserFrames.update(jpegData: jpeg, width: w, height: h, seq: ev.frameSeq)
+                        }
+                    }
+                } catch {
+                    if Task.isCancelled || RunStreamSupport.isCancellation(error) { return }
+                    failures += 1
+                }
+                let delay = RunStreamSupport.reconnectDelay(consecutiveFailures: failures)
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            }
+        }
+    }
+
+    private func stopBrowserStream() {
+        browserStreamTask?.cancel()
+        browserStreamTask = nil
+        browserStreamSessionID = ""
+    }
+
+    func setBrowserController(_ controller: BrowserControllerDTO) {
+        guard let client = activeClient, !selectedSessionID.isEmpty else { return }
+        let sid = selectedSessionID
+        if controller == .user {
+            browserFloatDismissed = false
+        }
+        Task {
+            do {
+                let updated = try await client.setBrowserController(sessionID: sid, controller: controller)
+                guard client === activeClient, sid == selectedSessionID else { return }
+                applyBrowserState(updated, activateIfActive: updated.active)
+                if controller == .user {
+                    browserWindow.syncInput(userControls: true)
+                }
+            } catch {
+                if client === activeClient && sid == selectedSessionID {
+                    connectionError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    func sendBrowserInput(_ input: BrowserInputEventDTO) {
+        guard let client = activeClient, !selectedSessionID.isEmpty else { return }
+        let sid = selectedSessionID
+        Task {
+            try? await client.sendBrowserInput(sessionID: sid, input: input)
+        }
+    }
+
     /// 压缩耗时的人类可读文本（同 HarnessStudio）。
     static func durationText(since start: Date, to end: Date = Date()) -> String {
         let seconds = max(0, Int(end.timeIntervalSince(start)))

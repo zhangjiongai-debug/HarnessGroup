@@ -17,6 +17,7 @@ import (
 const warmAffinityTTLms = 15 * 60 * 1000 // 15 minutes soft affinity cache hint
 
 type WorkerTunnelService struct {
+	oauth      *ChatGPTOAuthManager
 	store      store.Store
 	bus        *bus.EventBus
 	hub        *scheduler.Hub
@@ -137,6 +138,13 @@ func (s *WorkerTunnelService) OpenTunnel(
 			}
 			for _, ev := range fresh {
 				s.bus.Publish(ev)
+				if bs := ev.GetBrowserState(); bs != nil {
+					s.hub.PublishBrowserEvent(conn.WorkerID, &v1.BrowserStreamEvent{
+						SessionId:       ev.SessionId,
+						State:           bs,
+						TimestampUnixMs: ev.TimestampUnixMs,
+					})
+				}
 			}
 			if err := ack(&v1.RunAck{RunId: id, EventSeq: batch[len(batch)-1].Seq}); err != nil {
 				return err
@@ -171,6 +179,27 @@ func (s *WorkerTunnelService) OpenTunnel(
 				return err
 			}
 			switch f := in.Frame.(type) {
+			case *v1.WorkerToControlFrame_Refresh:
+				q := f.Refresh
+				if q == nil {
+					continue
+				}
+				if s.oauth == nil || !conn.ClaimRefresh(q.RunId, q.ProfileId) {
+					conn.Send(&v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_Refreshed{Refreshed: &v1.TokenRefreshResponse{RequestId: q.RequestId, Error: "无有效的运行刷新授权"}}})
+					continue
+				}
+				go func() {
+					refreshCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+					defer cancel()
+					result := &v1.TokenRefreshResponse{RequestId: q.RequestId}
+					token, err := s.oauth.AccessToken(refreshCtx, q.ProfileId, true)
+					if err != nil || token == "" {
+						result.Error = "请重新登录 ChatGPT"
+					} else {
+						result.AccessToken = token
+					}
+					conn.Send(&v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_Refreshed{Refreshed: result}})
+				}()
 			case *v1.WorkerToControlFrame_Heartbeat:
 				if f.Heartbeat != nil {
 					s.hub.UpdateHeartbeat(conn.WorkerID, f.Heartbeat)
@@ -182,6 +211,10 @@ func (s *WorkerTunnelService) OpenTunnel(
 			case *v1.WorkerToControlFrame_WorkspaceActionResult:
 				if f.WorkspaceActionResult != nil {
 					s.hub.CompleteWorkspaceAction(f.WorkspaceActionResult)
+				}
+			case *v1.WorkerToControlFrame_BrowserStream:
+				if f.BrowserStream != nil {
+					s.hub.PublishBrowserEvent(conn.WorkerID, f.BrowserStream)
 				}
 			case *v1.WorkerToControlFrame_RunEvent:
 				ev := f.RunEvent

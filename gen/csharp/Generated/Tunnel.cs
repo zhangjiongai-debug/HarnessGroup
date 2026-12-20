@@ -26,7 +26,7 @@ namespace Harness.V1 {
           string.Concat(
             "ChdoYXJuZXNzL3YxL3R1bm5lbC5wcm90bxIKaGFybmVzcy52MRoWaGFybmVz",
             "cy92MS90eXBlcy5wcm90bxoaaGFybmVzcy92MS9leGVjdXRpb24ucHJvdG8i",
-            "jQQKC1dvcmtlckhlbGxvEhsKCXdvcmtlcl9pZBgBIAEoCVIId29ya2VySWQS",
+            "4QQKC1dvcmtlckhlbGxvEhsKCXdvcmtlcl9pZBgBIAEoCVIId29ya2VySWQS",
             "GgoIaG9zdG5hbWUYAiABKAlSCGhvc3RuYW1lEg4KAm9zGAMgASgJUgJvcxIS",
             "CgRhcmNoGAQgASgJUgRhcmNoEjsKBmxhYmVscxgFIAMoCzIjLmhhcm5lc3Mu",
             "djEuV29ya2VySGVsbG8uTGFiZWxzRW50cnlSBmxhYmVscxInCg9tYXhfY29u",
@@ -36,96 +36,119 @@ namespace Harness.V1 {
             "bklkEh0KCmF1dGhfdG9rZW4YCiABKAlSCWF1dGhUb2tlbhIhCgxidWlsZF9j",
             "b21taXQYCyABKAlSC2J1aWxkQ29tbWl0ElIKFHNhbmRib3hfY2FwYWJpbGl0",
             "aWVzGAwgASgLMh8uaGFybmVzcy52MS5TYW5kYm94Q2FwYWJpbGl0aWVzUhNz",
-            "YW5kYm94Q2FwYWJpbGl0aWVzGjkKC0xhYmVsc0VudHJ5EhAKA2tleRgBIAEo",
-            "CVIDa2V5EhQKBXZhbHVlGAIgASgJUgV2YWx1ZToCOAEixAEKD1dvcmtlckhl",
-            "YXJ0YmVhdBIbCgl3b3JrZXJfaWQYASABKAlSCHdvcmtlcklkEiQKDmFjdGl2",
-            "ZV9ydW5faWRzGAIgAygJUgxhY3RpdmVSdW5JZHMSHwoLY3B1X3BlcmNlbnQY",
-            "AyABKAFSCmNwdVBlcmNlbnQSIQoMbWVtb3J5X2J5dGVzGAQgASgEUgttZW1v",
-            "cnlCeXRlcxIqChF0aW1lc3RhbXBfdW5peF9tcxgFIAEoA1IPdGltZXN0YW1w",
-            "VW5peE1zIq4BCgpXZWxjb21lQWNrEh8KC2FwaV92ZXJzaW9uGAEgASgJUgph",
-            "cGlWZXJzaW9uEh8KC2luc3RhbmNlX2lkGAIgASgJUgppbnN0YW5jZUlkEjQK",
-            "FmhlYXJ0YmVhdF9pbnRlcnZhbF9zZWMYAyABKAVSFGhlYXJ0YmVhdEludGVy",
-            "dmFsU2VjEigKEHN1cHBvcnRzX3J1bl9hY2sYBCABKAhSDnN1cHBvcnRzUnVu",
-            "QWNrIn8KBlJ1bkFjaxIVCgZydW5faWQYASABKAlSBXJ1bklkEhsKCWV2ZW50",
-            "X3NlcRgCIAEoBFIIZXZlbnRTZXESJQoOY29tbWl0X3ZlcnNpb24YAyABKARS",
-            "DWNvbW1pdFZlcnNpb24SGgoIcmVqZWN0ZWQYBCABKAhSCHJlamVjdGVkIjwK",
-            "E1dvcmtlclVwZGF0ZUNvbW1hbmQSJQoOdGFyZ2V0X3ZlcnNpb24YASABKAlS",
-            "DXRhcmdldFZlcnNpb24iYwoSV29ya2VyVXBkYXRlUmVwb3J0EhsKCXdvcmtl",
-            "cl9pZBgBIAEoCVIId29ya2VySWQSMAoGc3RhdHVzGAIgASgLMhguaGFybmVz",
-            "cy52MS5VcGRhdGVTdGF0dXNSBnN0YXR1cyKxAQoZUmV2b2tlU2Vzc2lvbkdy",
-            "YW50Q29tbWFuZBIVCgZydW5faWQYASABKAlSBXJ1bklkEh0KCnNlc3Npb25f",
-            "aWQYAiABKAlSCXNlc3Npb25JZBIpCgRraW5kGAMgASgOMhUuaGFybmVzcy52",
-            "MS5HcmFudEtpbmRSBGtpbmQSFAoFdmFsdWUYBCABKAlSBXZhbHVlEh0KCnJl",
-            "dm9rZV9hbGwYBSABKAhSCXJldm9rZUFsbCJLChVSZXRyeU1jcFNlcnZlckNv",
-            "bW1hbmQSFQoGcnVuX2lkGAEgASgJUgVydW5JZBIbCglzZXJ2ZXJfaWQYAiAB",
-            "KAlSCHNlcnZlcklkIpgBChFSZXN0b3JlRmlsZVRhcmdldBIjCg1yZWxhdGl2",
-            "ZV9wYXRoGAEgASgJUgxyZWxhdGl2ZVBhdGgSHwoLZGVsZXRlX2ZpbGUYAiAB",
-            "KAhSCmRlbGV0ZUZpbGUSGAoHY29udGVudBgDIAEoDFIHY29udGVudBIjCg1p",
-            "c19leGVjdXRhYmxlGAQgASgIUgxpc0V4ZWN1dGFibGUioAQKFldvcmtzcGFj",
-            "ZUFjdGlvblJlcXVlc3QSGwoJYWN0aW9uX2lkGAEgASgJUghhY3Rpb25JZBId",
-            "CgpzZXNzaW9uX2lkGAIgASgJUglzZXNzaW9uSWQSMwoEa2luZBgDIAEoDjIf",
-            "Lmhhcm5lc3MudjEuV29ya3NwYWNlQWN0aW9uS2luZFIEa2luZBI5Cgl3b3Jr",
-            "c3BhY2UYBCABKAsyGy5oYXJuZXNzLnYxLldvcmtzcGFjZVNvdXJjZVIJd29y",
-            "a3NwYWNlEi4KE2dpdGh1Yl9hY2Nlc3NfdG9rZW4YBSABKAlSEWdpdGh1YkFj",
-            "Y2Vzc1Rva2VuEiYKD2dpdGh1Yl9ib3RfbmFtZRgGIAEoCVINZ2l0aHViQm90",
-            "TmFtZRIoChBnaXRodWJfYm90X2VtYWlsGAcgASgJUg5naXRodWJCb3RFbWFp",
-            "bBJGCg9yZXN0b3JlX3RhcmdldHMYCCADKAsyHS5oYXJuZXNzLnYxLlJlc3Rv",
-            "cmVGaWxlVGFyZ2V0Ug5yZXN0b3JlVGFyZ2V0cxIlCg5jYXB0dXJlX2JhY2t1",
-            "cBgJIAEoCFINY2FwdHVyZUJhY2t1cBI+CgpnaXRfYWN0aW9uGAogASgLMh8u",
-            "aGFybmVzcy52MS5SdW5HaXRBY3Rpb25SZXF1ZXN0UglnaXRBY3Rpb24SKQoQ",
-            "Y2hlY2twb2ludF90aXRsZRgLIAEoCVIPY2hlY2twb2ludFRpdGxlIroEChdX",
-            "b3Jrc3BhY2VBY3Rpb25SZXNwb25zZRIbCglhY3Rpb25faWQYASABKAlSCGFj",
-            "dGlvbklkEg4KAm9rGAIgASgIUgJvaxIjCg1lcnJvcl9tZXNzYWdlGAMgASgJ",
-            "UgxlcnJvck1lc3NhZ2USJAoOaGFzX2dpdF91cGRhdGUYBCABKAhSDGhhc0dp",
-            "dFVwZGF0ZRI3CgtnaXRfb3V0Y29tZRgFIAEoCzIWLmhhcm5lc3MudjEuR2l0",
-            "T3V0Y29tZVIKZ2l0T3V0Y29tZRI8CgpjaGVja3BvaW50GAYgASgLMhwuaGFy",
-            "bmVzcy52MS5DaGVja3BvaW50UmVjb3JkUgpjaGVja3BvaW50EjAKBWJsb2Jz",
-            "GAcgAygLMhouaGFybmVzcy52MS5DaGVja3BvaW50QmxvYlIFYmxvYnMSJQoO",
-            "cmVzdG9yZWRfZmlsZXMYCCADKAlSDXJlc3RvcmVkRmlsZXMSIwoNZGVsZXRl",
-            "ZF9maWxlcxgJIAMoCVIMZGVsZXRlZEZpbGVzEj0KCmdpdF9zdGF0dXMYCiAB",
-            "KAsyHi5oYXJuZXNzLnYxLkdpdFdvcmtzcGFjZVN0YXR1c1IJZ2l0U3RhdHVz",
-            "Eh8KC2dpdF9tZXNzYWdlGAsgASgJUgpnaXRNZXNzYWdlEjEKBWRpZmZzGAwg",
-            "AygLMhsuaGFybmVzcy52MS5GaWxlVW5pZmllZERpZmZSBWRpZmZzEh8KC2Nv",
-            "bW1pdF9oYXNoGA0gASgJUgpjb21taXRIYXNoItEDChRXb3JrZXJUb0NvbnRy",
-            "b2xGcmFtZRIvCgVoZWxsbxgBIAEoCzIXLmhhcm5lc3MudjEuV29ya2VySGVs",
-            "bG9IAFIFaGVsbG8SOwoJaGVhcnRiZWF0GAIgASgLMhsuaGFybmVzcy52MS5X",
-            "b3JrZXJIZWFydGJlYXRIAFIJaGVhcnRiZWF0EjMKCXJ1bl9ldmVudBgDIAEo",
-            "CzIULmhhcm5lc3MudjEuUnVuRXZlbnRIAFIIcnVuRXZlbnQSPQoKcnVuX2Nv",
-            "bW1pdBgEIAEoCzIcLmhhcm5lc3MudjEuVGFza0NvbW1pdEJ1bmRsZUgAUgly",
-            "dW5Db21taXQSKAoPYWNrX2NvbnRyb2xfc2VxGAUgASgESABSDWFja0NvbnRy",
-            "b2xTZXESRQoNdXBkYXRlX3JlcG9ydBgGIAEoCzIeLmhhcm5lc3MudjEuV29y",
-            "a2VyVXBkYXRlUmVwb3J0SABSDHVwZGF0ZVJlcG9ydBJdChd3b3Jrc3BhY2Vf",
-            "YWN0aW9uX3Jlc3VsdBgHIAEoCzIjLmhhcm5lc3MudjEuV29ya3NwYWNlQWN0",
-            "aW9uUmVzcG9uc2VIAFIVd29ya3NwYWNlQWN0aW9uUmVzdWx0QgcKBWZyYW1l",
-            "IqsFChRDb250cm9sVG9Xb3JrZXJGcmFtZRIfCgtjb250cm9sX3NlcRgBIAEo",
-            "BFIKY29udHJvbFNlcRIyCgd3ZWxjb21lGAIgASgLMhYuaGFybmVzcy52MS5X",
-            "ZWxjb21lQWNrSABSB3dlbGNvbWUSQwoMZGlzcGF0Y2hfcnVuGAMgASgLMh4u",
-            "aGFybmVzcy52MS5UYXNrRGlzcGF0Y2hCdW5kbGVIAFILZGlzcGF0Y2hSdW4S",
-            "TgoRcmVzb2x2ZV9pbnRlcnJ1cHQYBCABKAsyHy5oYXJuZXNzLnYxLkludGVy",
-            "cnVwdFJlc29sdXRpb25IAFIQcmVzb2x2ZUludGVycnVwdBIkCg1jYW5jZWxf",
-            "cnVuX2lkGAUgASgJSABSC2NhbmNlbFJ1bklkEiQKDWFja19ldmVudF9zZXEY",
-            "BiABKARIAFILYWNrRXZlbnRTZXESRgoNdXBkYXRlX3dvcmtlchgHIAEoCzIf",
-            "Lmhhcm5lc3MudjEuV29ya2VyVXBkYXRlQ29tbWFuZEgAUgx1cGRhdGVXb3Jr",
-            "ZXISLQoHcnVuX2FjaxgIIAEoCzISLmhhcm5lc3MudjEuUnVuQWNrSABSBnJ1",
-            "bkFjaxJKCgxyZXZva2VfZ3JhbnQYCSABKAsyJS5oYXJuZXNzLnYxLlJldm9r",
-            "ZVNlc3Npb25HcmFudENvbW1hbmRIAFILcmV2b2tlR3JhbnQSQAoJcmV0cnlf",
-            "bWNwGAogASgLMiEuaGFybmVzcy52MS5SZXRyeU1jcFNlcnZlckNvbW1hbmRI",
-            "AFIIcmV0cnlNY3ASTwoQd29ya3NwYWNlX2FjdGlvbhgLIAEoCzIiLmhhcm5l",
-            "c3MudjEuV29ya3NwYWNlQWN0aW9uUmVxdWVzdEgAUg93b3Jrc3BhY2VBY3Rp",
-            "b25CBwoFZnJhbWUqsgEKE1dvcmtzcGFjZUFjdGlvbktpbmQSJQohV09SS1NQ",
-            "QUNFX0FDVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASLAooV09SS1NQQUNFX0FD",
-            "VElPTl9LSU5EX0NBUFRVUkVfQ0hFQ0tQT0lOVBABEicKI1dPUktTUEFDRV9B",
-            "Q1RJT05fS0lORF9SRVNUT1JFX0ZJTEVTEAISHQoZV09SS1NQQUNFX0FDVElP",
-            "Tl9LSU5EX0dJVBADMmsKE1dvcmtlclR1bm5lbFNlcnZpY2USVAoKT3BlblR1",
-            "bm5lbBIgLmhhcm5lc3MudjEuV29ya2VyVG9Db250cm9sRnJhbWUaIC5oYXJu",
-            "ZXNzLnYxLkNvbnRyb2xUb1dvcmtlckZyYW1lKAEwAUJyChNjb20uaGFybmVz",
-            "c2dyb3VwLnYxUAFaRmdpdGh1Yi5jb20vemhhbmdqaW9uZ2FpLWRlYnVnL0hh",
-            "cm5lc3NHcm91cC9nZW4vZ28vaGFybmVzcy92MTtoYXJuZXNzdjGqAgpIYXJu",
-            "ZXNzLlYxugIDSFYxYgZwcm90bzM="));
+            "YW5kYm94Q2FwYWJpbGl0aWVzElIKFGJyb3dzZXJfY2FwYWJpbGl0aWVzGA0g",
+            "ASgLMh8uaGFybmVzcy52MS5Ccm93c2VyQ2FwYWJpbGl0aWVzUhNicm93c2Vy",
+            "Q2FwYWJpbGl0aWVzGjkKC0xhYmVsc0VudHJ5EhAKA2tleRgBIAEoCVIDa2V5",
+            "EhQKBXZhbHVlGAIgASgJUgV2YWx1ZToCOAEixAEKD1dvcmtlckhlYXJ0YmVh",
+            "dBIbCgl3b3JrZXJfaWQYASABKAlSCHdvcmtlcklkEiQKDmFjdGl2ZV9ydW5f",
+            "aWRzGAIgAygJUgxhY3RpdmVSdW5JZHMSHwoLY3B1X3BlcmNlbnQYAyABKAFS",
+            "CmNwdVBlcmNlbnQSIQoMbWVtb3J5X2J5dGVzGAQgASgEUgttZW1vcnlCeXRl",
+            "cxIqChF0aW1lc3RhbXBfdW5peF9tcxgFIAEoA1IPdGltZXN0YW1wVW5peE1z",
+            "Iq4BCgpXZWxjb21lQWNrEh8KC2FwaV92ZXJzaW9uGAEgASgJUgphcGlWZXJz",
+            "aW9uEh8KC2luc3RhbmNlX2lkGAIgASgJUgppbnN0YW5jZUlkEjQKFmhlYXJ0",
+            "YmVhdF9pbnRlcnZhbF9zZWMYAyABKAVSFGhlYXJ0YmVhdEludGVydmFsU2Vj",
+            "EigKEHN1cHBvcnRzX3J1bl9hY2sYBCABKAhSDnN1cHBvcnRzUnVuQWNrIn8K",
+            "BlJ1bkFjaxIVCgZydW5faWQYASABKAlSBXJ1bklkEhsKCWV2ZW50X3NlcRgC",
+            "IAEoBFIIZXZlbnRTZXESJQoOY29tbWl0X3ZlcnNpb24YAyABKARSDWNvbW1p",
+            "dFZlcnNpb24SGgoIcmVqZWN0ZWQYBCABKAhSCHJlamVjdGVkIjwKE1dvcmtl",
+            "clVwZGF0ZUNvbW1hbmQSJQoOdGFyZ2V0X3ZlcnNpb24YASABKAlSDXRhcmdl",
+            "dFZlcnNpb24iYwoSV29ya2VyVXBkYXRlUmVwb3J0EhsKCXdvcmtlcl9pZBgB",
+            "IAEoCVIId29ya2VySWQSMAoGc3RhdHVzGAIgASgLMhguaGFybmVzcy52MS5V",
+            "cGRhdGVTdGF0dXNSBnN0YXR1cyKxAQoZUmV2b2tlU2Vzc2lvbkdyYW50Q29t",
+            "bWFuZBIVCgZydW5faWQYASABKAlSBXJ1bklkEh0KCnNlc3Npb25faWQYAiAB",
+            "KAlSCXNlc3Npb25JZBIpCgRraW5kGAMgASgOMhUuaGFybmVzcy52MS5HcmFu",
+            "dEtpbmRSBGtpbmQSFAoFdmFsdWUYBCABKAlSBXZhbHVlEh0KCnJldm9rZV9h",
+            "bGwYBSABKAhSCXJldm9rZUFsbCJLChVSZXRyeU1jcFNlcnZlckNvbW1hbmQS",
+            "FQoGcnVuX2lkGAEgASgJUgVydW5JZBIbCglzZXJ2ZXJfaWQYAiABKAlSCHNl",
+            "cnZlcklkIpgBChFSZXN0b3JlRmlsZVRhcmdldBIjCg1yZWxhdGl2ZV9wYXRo",
+            "GAEgASgJUgxyZWxhdGl2ZVBhdGgSHwoLZGVsZXRlX2ZpbGUYAiABKAhSCmRl",
+            "bGV0ZUZpbGUSGAoHY29udGVudBgDIAEoDFIHY29udGVudBIjCg1pc19leGVj",
+            "dXRhYmxlGAQgASgIUgxpc0V4ZWN1dGFibGUioAQKFldvcmtzcGFjZUFjdGlv",
+            "blJlcXVlc3QSGwoJYWN0aW9uX2lkGAEgASgJUghhY3Rpb25JZBIdCgpzZXNz",
+            "aW9uX2lkGAIgASgJUglzZXNzaW9uSWQSMwoEa2luZBgDIAEoDjIfLmhhcm5l",
+            "c3MudjEuV29ya3NwYWNlQWN0aW9uS2luZFIEa2luZBI5Cgl3b3Jrc3BhY2UY",
+            "BCABKAsyGy5oYXJuZXNzLnYxLldvcmtzcGFjZVNvdXJjZVIJd29ya3NwYWNl",
+            "Ei4KE2dpdGh1Yl9hY2Nlc3NfdG9rZW4YBSABKAlSEWdpdGh1YkFjY2Vzc1Rv",
+            "a2VuEiYKD2dpdGh1Yl9ib3RfbmFtZRgGIAEoCVINZ2l0aHViQm90TmFtZRIo",
+            "ChBnaXRodWJfYm90X2VtYWlsGAcgASgJUg5naXRodWJCb3RFbWFpbBJGCg9y",
+            "ZXN0b3JlX3RhcmdldHMYCCADKAsyHS5oYXJuZXNzLnYxLlJlc3RvcmVGaWxl",
+            "VGFyZ2V0Ug5yZXN0b3JlVGFyZ2V0cxIlCg5jYXB0dXJlX2JhY2t1cBgJIAEo",
+            "CFINY2FwdHVyZUJhY2t1cBI+CgpnaXRfYWN0aW9uGAogASgLMh8uaGFybmVz",
+            "cy52MS5SdW5HaXRBY3Rpb25SZXF1ZXN0UglnaXRBY3Rpb24SKQoQY2hlY2tw",
+            "b2ludF90aXRsZRgLIAEoCVIPY2hlY2twb2ludFRpdGxlIroEChdXb3Jrc3Bh",
+            "Y2VBY3Rpb25SZXNwb25zZRIbCglhY3Rpb25faWQYASABKAlSCGFjdGlvbklk",
+            "Eg4KAm9rGAIgASgIUgJvaxIjCg1lcnJvcl9tZXNzYWdlGAMgASgJUgxlcnJv",
+            "ck1lc3NhZ2USJAoOaGFzX2dpdF91cGRhdGUYBCABKAhSDGhhc0dpdFVwZGF0",
+            "ZRI3CgtnaXRfb3V0Y29tZRgFIAEoCzIWLmhhcm5lc3MudjEuR2l0T3V0Y29t",
+            "ZVIKZ2l0T3V0Y29tZRI8CgpjaGVja3BvaW50GAYgASgLMhwuaGFybmVzcy52",
+            "MS5DaGVja3BvaW50UmVjb3JkUgpjaGVja3BvaW50EjAKBWJsb2JzGAcgAygL",
+            "MhouaGFybmVzcy52MS5DaGVja3BvaW50QmxvYlIFYmxvYnMSJQoOcmVzdG9y",
+            "ZWRfZmlsZXMYCCADKAlSDXJlc3RvcmVkRmlsZXMSIwoNZGVsZXRlZF9maWxl",
+            "cxgJIAMoCVIMZGVsZXRlZEZpbGVzEj0KCmdpdF9zdGF0dXMYCiABKAsyHi5o",
+            "YXJuZXNzLnYxLkdpdFdvcmtzcGFjZVN0YXR1c1IJZ2l0U3RhdHVzEh8KC2dp",
+            "dF9tZXNzYWdlGAsgASgJUgpnaXRNZXNzYWdlEjEKBWRpZmZzGAwgAygLMhsu",
+            "aGFybmVzcy52MS5GaWxlVW5pZmllZERpZmZSBWRpZmZzEh8KC2NvbW1pdF9o",
+            "YXNoGA0gASgJUgpjb21taXRIYXNoIvUBCg5Ccm93c2VyQ29tbWFuZBIdCgpz",
+            "ZXNzaW9uX2lkGAEgASgJUglzZXNzaW9uSWQSMgoEa2luZBgCIAEoDjIeLmhh",
+            "cm5lc3MudjEuQnJvd3NlckNvbW1hbmRLaW5kUgRraW5kEhwKCXN0cmVhbWlu",
+            "ZxgDIAEoCFIJc3RyZWFtaW5nEj0KCmNvbnRyb2xsZXIYBCABKA4yHS5oYXJu",
+            "ZXNzLnYxLkJyb3dzZXJDb250cm9sbGVyUgpjb250cm9sbGVyEjMKBWlucHV0",
+            "GAUgASgLMh0uaGFybmVzcy52MS5Ccm93c2VySW5wdXRFdmVudFIFaW5wdXQi",
+            "1wQKFFdvcmtlclRvQ29udHJvbEZyYW1lEi8KBWhlbGxvGAEgASgLMhcuaGFy",
+            "bmVzcy52MS5Xb3JrZXJIZWxsb0gAUgVoZWxsbxI7CgloZWFydGJlYXQYAiAB",
+            "KAsyGy5oYXJuZXNzLnYxLldvcmtlckhlYXJ0YmVhdEgAUgloZWFydGJlYXQS",
+            "MwoJcnVuX2V2ZW50GAMgASgLMhQuaGFybmVzcy52MS5SdW5FdmVudEgAUghy",
+            "dW5FdmVudBI9CgpydW5fY29tbWl0GAQgASgLMhwuaGFybmVzcy52MS5UYXNr",
+            "Q29tbWl0QnVuZGxlSABSCXJ1bkNvbW1pdBIoCg9hY2tfY29udHJvbF9zZXEY",
+            "BSABKARIAFINYWNrQ29udHJvbFNlcRJFCg11cGRhdGVfcmVwb3J0GAYgASgL",
+            "Mh4uaGFybmVzcy52MS5Xb3JrZXJVcGRhdGVSZXBvcnRIAFIMdXBkYXRlUmVw",
+            "b3J0El0KF3dvcmtzcGFjZV9hY3Rpb25fcmVzdWx0GAcgASgLMiMuaGFybmVz",
+            "cy52MS5Xb3Jrc3BhY2VBY3Rpb25SZXNwb25zZUgAUhV3b3Jrc3BhY2VBY3Rp",
+            "b25SZXN1bHQSRwoOYnJvd3Nlcl9zdHJlYW0YCCABKAsyHi5oYXJuZXNzLnYx",
+            "LkJyb3dzZXJTdHJlYW1FdmVudEgAUg1icm93c2VyU3RyZWFtEjsKB3JlZnJl",
+            "c2gYCSABKAsyHy5oYXJuZXNzLnYxLlRva2VuUmVmcmVzaFJlcXVlc3RIAFIH",
+            "cmVmcmVzaEIHCgVmcmFtZSK0BgoUQ29udHJvbFRvV29ya2VyRnJhbWUSHwoL",
+            "Y29udHJvbF9zZXEYASABKARSCmNvbnRyb2xTZXESMgoHd2VsY29tZRgCIAEo",
+            "CzIWLmhhcm5lc3MudjEuV2VsY29tZUFja0gAUgd3ZWxjb21lEkMKDGRpc3Bh",
+            "dGNoX3J1bhgDIAEoCzIeLmhhcm5lc3MudjEuVGFza0Rpc3BhdGNoQnVuZGxl",
+            "SABSC2Rpc3BhdGNoUnVuEk4KEXJlc29sdmVfaW50ZXJydXB0GAQgASgLMh8u",
+            "aGFybmVzcy52MS5JbnRlcnJ1cHRSZXNvbHV0aW9uSABSEHJlc29sdmVJbnRl",
+            "cnJ1cHQSJAoNY2FuY2VsX3J1bl9pZBgFIAEoCUgAUgtjYW5jZWxSdW5JZBIk",
+            "Cg1hY2tfZXZlbnRfc2VxGAYgASgESABSC2Fja0V2ZW50U2VxEkYKDXVwZGF0",
+            "ZV93b3JrZXIYByABKAsyHy5oYXJuZXNzLnYxLldvcmtlclVwZGF0ZUNvbW1h",
+            "bmRIAFIMdXBkYXRlV29ya2VyEi0KB3J1bl9hY2sYCCABKAsyEi5oYXJuZXNz",
+            "LnYxLlJ1bkFja0gAUgZydW5BY2sSSgoMcmV2b2tlX2dyYW50GAkgASgLMiUu",
+            "aGFybmVzcy52MS5SZXZva2VTZXNzaW9uR3JhbnRDb21tYW5kSABSC3Jldm9r",
+            "ZUdyYW50EkAKCXJldHJ5X21jcBgKIAEoCzIhLmhhcm5lc3MudjEuUmV0cnlN",
+            "Y3BTZXJ2ZXJDb21tYW5kSABSCHJldHJ5TWNwEk8KEHdvcmtzcGFjZV9hY3Rp",
+            "b24YCyABKAsyIi5oYXJuZXNzLnYxLldvcmtzcGFjZUFjdGlvblJlcXVlc3RI",
+            "AFIPd29ya3NwYWNlQWN0aW9uEkUKD2Jyb3dzZXJfY29tbWFuZBgMIAEoCzIa",
+            "Lmhhcm5lc3MudjEuQnJvd3NlckNvbW1hbmRIAFIOYnJvd3NlckNvbW1hbmQS",
+            "QAoJcmVmcmVzaGVkGA0gASgLMiAuaGFybmVzcy52MS5Ub2tlblJlZnJlc2hS",
+            "ZXNwb25zZUgAUglyZWZyZXNoZWRCBwoFZnJhbWUiagoTVG9rZW5SZWZyZXNo",
+            "UmVxdWVzdBIVCgZydW5faWQYASABKAlSBXJ1bklkEh0KCnByb2ZpbGVfaWQY",
+            "AiABKAlSCXByb2ZpbGVJZBIdCgpyZXF1ZXN0X2lkGAMgASgJUglyZXF1ZXN0",
+            "SWQibgoUVG9rZW5SZWZyZXNoUmVzcG9uc2USHQoKcmVxdWVzdF9pZBgBIAEo",
+            "CVIJcmVxdWVzdElkEiEKDGFjY2Vzc190b2tlbhgCIAEoCVILYWNjZXNzVG9r",
+            "ZW4SFAoFZXJyb3IYAyABKAlSBWVycm9yKrIBChNXb3Jrc3BhY2VBY3Rpb25L",
+            "aW5kEiUKIVdPUktTUEFDRV9BQ1RJT05fS0lORF9VTlNQRUNJRklFRBAAEiwK",
+            "KFdPUktTUEFDRV9BQ1RJT05fS0lORF9DQVBUVVJFX0NIRUNLUE9JTlQQARIn",
+            "CiNXT1JLU1BBQ0VfQUNUSU9OX0tJTkRfUkVTVE9SRV9GSUxFUxACEh0KGVdP",
+            "UktTUEFDRV9BQ1RJT05fS0lORF9HSVQQAyrQAQoSQnJvd3NlckNvbW1hbmRL",
+            "aW5kEiQKIEJST1dTRVJfQ09NTUFORF9LSU5EX1VOU1BFQ0lGSUVEEAASJgoi",
+            "QlJPV1NFUl9DT01NQU5EX0tJTkRfU0VUX1NUUkVBTUlORxABEicKI0JST1dT",
+            "RVJfQ09NTUFORF9LSU5EX1NFVF9DT05UUk9MTEVSEAISHgoaQlJPV1NFUl9D",
+            "T01NQU5EX0tJTkRfSU5QVVQQAxIjCh9CUk9XU0VSX0NPTU1BTkRfS0lORF9D",
+            "TE9TRV9QQUdFEAQyawoTV29ya2VyVHVubmVsU2VydmljZRJUCgpPcGVuVHVu",
+            "bmVsEiAuaGFybmVzcy52MS5Xb3JrZXJUb0NvbnRyb2xGcmFtZRogLmhhcm5l",
+            "c3MudjEuQ29udHJvbFRvV29ya2VyRnJhbWUoATABQnIKE2NvbS5oYXJuZXNz",
+            "Z3JvdXAudjFQAVpGZ2l0aHViLmNvbS96aGFuZ2ppb25nYWktZGVidWcvSGFy",
+            "bmVzc0dyb3VwL2dlbi9nby9oYXJuZXNzL3YxO2hhcm5lc3N2MaoCCkhhcm5l",
+            "c3MuVjG6AgNIVjFiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Harness.V1.TypesReflection.Descriptor, global::Harness.V1.ExecutionReflection.Descriptor, },
-          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.WorkspaceActionKind), }, null, new pbr::GeneratedClrTypeInfo[] {
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerHello), global::Harness.V1.WorkerHello.Parser, new[]{ "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ApiVersion", "BuildVersion", "OneshotRunId", "AuthToken", "BuildCommit", "SandboxCapabilities" }, null, null, null, new pbr::GeneratedClrTypeInfo[] { null, }),
+          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.WorkspaceActionKind), typeof(global::Harness.V1.BrowserCommandKind), }, null, new pbr::GeneratedClrTypeInfo[] {
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerHello), global::Harness.V1.WorkerHello.Parser, new[]{ "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ApiVersion", "BuildVersion", "OneshotRunId", "AuthToken", "BuildCommit", "SandboxCapabilities", "BrowserCapabilities" }, null, null, null, new pbr::GeneratedClrTypeInfo[] { null, }),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerHeartbeat), global::Harness.V1.WorkerHeartbeat.Parser, new[]{ "WorkerId", "ActiveRunIds", "CpuPercent", "MemoryBytes", "TimestampUnixMs" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WelcomeAck), global::Harness.V1.WelcomeAck.Parser, new[]{ "ApiVersion", "InstanceId", "HeartbeatIntervalSec", "SupportsRunAck" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.RunAck), global::Harness.V1.RunAck.Parser, new[]{ "RunId", "EventSeq", "CommitVersion", "Rejected" }, null, null, null, null),
@@ -136,8 +159,11 @@ namespace Harness.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.RestoreFileTarget), global::Harness.V1.RestoreFileTarget.Parser, new[]{ "RelativePath", "DeleteFile", "Content", "IsExecutable" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkspaceActionRequest), global::Harness.V1.WorkspaceActionRequest.Parser, new[]{ "ActionId", "SessionId", "Kind", "Workspace", "GithubAccessToken", "GithubBotName", "GithubBotEmail", "RestoreTargets", "CaptureBackup", "GitAction", "CheckpointTitle" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkspaceActionResponse), global::Harness.V1.WorkspaceActionResponse.Parser, new[]{ "ActionId", "Ok", "ErrorMessage", "HasGitUpdate", "GitOutcome", "Checkpoint", "Blobs", "RestoredFiles", "DeletedFiles", "GitStatus", "GitMessage", "Diffs", "CommitHash" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerToControlFrame), global::Harness.V1.WorkerToControlFrame.Parser, new[]{ "Hello", "Heartbeat", "RunEvent", "RunCommit", "AckControlSeq", "UpdateReport", "WorkspaceActionResult" }, new[]{ "Frame" }, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ControlToWorkerFrame), global::Harness.V1.ControlToWorkerFrame.Parser, new[]{ "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction" }, new[]{ "Frame" }, null, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.BrowserCommand), global::Harness.V1.BrowserCommand.Parser, new[]{ "SessionId", "Kind", "Streaming", "Controller", "Input" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerToControlFrame), global::Harness.V1.WorkerToControlFrame.Parser, new[]{ "Hello", "Heartbeat", "RunEvent", "RunCommit", "AckControlSeq", "UpdateReport", "WorkspaceActionResult", "BrowserStream", "Refresh" }, new[]{ "Frame" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ControlToWorkerFrame), global::Harness.V1.ControlToWorkerFrame.Parser, new[]{ "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction", "BrowserCommand", "Refreshed" }, new[]{ "Frame" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.TokenRefreshRequest), global::Harness.V1.TokenRefreshRequest.Parser, new[]{ "RunId", "ProfileId", "RequestId" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.TokenRefreshResponse), global::Harness.V1.TokenRefreshResponse.Parser, new[]{ "RequestId", "AccessToken", "Error" }, null, null, null, null)
           }));
     }
     #endregion
@@ -149,6 +175,14 @@ namespace Harness.V1 {
     [pbr::OriginalName("WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT")] CaptureCheckpoint = 1,
     [pbr::OriginalName("WORKSPACE_ACTION_KIND_RESTORE_FILES")] RestoreFiles = 2,
     [pbr::OriginalName("WORKSPACE_ACTION_KIND_GIT")] Git = 3,
+  }
+
+  public enum BrowserCommandKind {
+    [pbr::OriginalName("BROWSER_COMMAND_KIND_UNSPECIFIED")] Unspecified = 0,
+    [pbr::OriginalName("BROWSER_COMMAND_KIND_SET_STREAMING")] SetStreaming = 1,
+    [pbr::OriginalName("BROWSER_COMMAND_KIND_SET_CONTROLLER")] SetController = 2,
+    [pbr::OriginalName("BROWSER_COMMAND_KIND_INPUT")] Input = 3,
+    [pbr::OriginalName("BROWSER_COMMAND_KIND_CLOSE_PAGE")] ClosePage = 4,
   }
 
   #endregion
@@ -201,6 +235,7 @@ namespace Harness.V1 {
       authToken_ = other.authToken_;
       buildCommit_ = other.buildCommit_;
       sandboxCapabilities_ = other.sandboxCapabilities_ != null ? other.sandboxCapabilities_.Clone() : null;
+      browserCapabilities_ = other.browserCapabilities_ != null ? other.browserCapabilities_.Clone() : null;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -353,6 +388,18 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "browser_capabilities" field.</summary>
+    public const int BrowserCapabilitiesFieldNumber = 13;
+    private global::Harness.V1.BrowserCapabilities browserCapabilities_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.BrowserCapabilities BrowserCapabilities {
+      get { return browserCapabilities_; }
+      set {
+        browserCapabilities_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -380,6 +427,7 @@ namespace Harness.V1 {
       if (AuthToken != other.AuthToken) return false;
       if (BuildCommit != other.BuildCommit) return false;
       if (!object.Equals(SandboxCapabilities, other.SandboxCapabilities)) return false;
+      if (!object.Equals(BrowserCapabilities, other.BrowserCapabilities)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -399,6 +447,7 @@ namespace Harness.V1 {
       if (AuthToken.Length != 0) hash ^= AuthToken.GetHashCode();
       if (BuildCommit.Length != 0) hash ^= BuildCommit.GetHashCode();
       if (sandboxCapabilities_ != null) hash ^= SandboxCapabilities.GetHashCode();
+      if (browserCapabilities_ != null) hash ^= BrowserCapabilities.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -462,6 +511,10 @@ namespace Harness.V1 {
         output.WriteRawTag(98);
         output.WriteMessage(SandboxCapabilities);
       }
+      if (browserCapabilities_ != null) {
+        output.WriteRawTag(106);
+        output.WriteMessage(BrowserCapabilities);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -517,6 +570,10 @@ namespace Harness.V1 {
         output.WriteRawTag(98);
         output.WriteMessage(SandboxCapabilities);
       }
+      if (browserCapabilities_ != null) {
+        output.WriteRawTag(106);
+        output.WriteMessage(BrowserCapabilities);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -560,6 +617,9 @@ namespace Harness.V1 {
       }
       if (sandboxCapabilities_ != null) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(SandboxCapabilities);
+      }
+      if (browserCapabilities_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(BrowserCapabilities);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -609,6 +669,12 @@ namespace Harness.V1 {
           SandboxCapabilities = new global::Harness.V1.SandboxCapabilities();
         }
         SandboxCapabilities.MergeFrom(other.SandboxCapabilities);
+      }
+      if (other.browserCapabilities_ != null) {
+        if (browserCapabilities_ == null) {
+          BrowserCapabilities = new global::Harness.V1.BrowserCapabilities();
+        }
+        BrowserCapabilities.MergeFrom(other.BrowserCapabilities);
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -680,6 +746,13 @@ namespace Harness.V1 {
             input.ReadMessage(SandboxCapabilities);
             break;
           }
+          case 106: {
+            if (browserCapabilities_ == null) {
+              BrowserCapabilities = new global::Harness.V1.BrowserCapabilities();
+            }
+            input.ReadMessage(BrowserCapabilities);
+            break;
+          }
         }
       }
     #endif
@@ -748,6 +821,13 @@ namespace Harness.V1 {
               SandboxCapabilities = new global::Harness.V1.SandboxCapabilities();
             }
             input.ReadMessage(SandboxCapabilities);
+            break;
+          }
+          case 106: {
+            if (browserCapabilities_ == null) {
+              BrowserCapabilities = new global::Harness.V1.BrowserCapabilities();
+            }
+            input.ReadMessage(BrowserCapabilities);
             break;
           }
         }
@@ -4248,6 +4328,361 @@ namespace Harness.V1 {
   }
 
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class BrowserCommand : pb::IMessage<BrowserCommand>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<BrowserCommand> _parser = new pb::MessageParser<BrowserCommand>(() => new BrowserCommand());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<BrowserCommand> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[11]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public BrowserCommand() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public BrowserCommand(BrowserCommand other) : this() {
+      sessionId_ = other.sessionId_;
+      kind_ = other.kind_;
+      streaming_ = other.streaming_;
+      controller_ = other.controller_;
+      input_ = other.input_ != null ? other.input_.Clone() : null;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public BrowserCommand Clone() {
+      return new BrowserCommand(this);
+    }
+
+    /// <summary>Field number for the "session_id" field.</summary>
+    public const int SessionIdFieldNumber = 1;
+    private string sessionId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string SessionId {
+      get { return sessionId_; }
+      set {
+        sessionId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "kind" field.</summary>
+    public const int KindFieldNumber = 2;
+    private global::Harness.V1.BrowserCommandKind kind_ = global::Harness.V1.BrowserCommandKind.Unspecified;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.BrowserCommandKind Kind {
+      get { return kind_; }
+      set {
+        kind_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "streaming" field.</summary>
+    public const int StreamingFieldNumber = 3;
+    private bool streaming_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Streaming {
+      get { return streaming_; }
+      set {
+        streaming_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "controller" field.</summary>
+    public const int ControllerFieldNumber = 4;
+    private global::Harness.V1.BrowserController controller_ = global::Harness.V1.BrowserController.Unspecified;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.BrowserController Controller {
+      get { return controller_; }
+      set {
+        controller_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "input" field.</summary>
+    public const int InputFieldNumber = 5;
+    private global::Harness.V1.BrowserInputEvent input_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.BrowserInputEvent Input {
+      get { return input_; }
+      set {
+        input_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as BrowserCommand);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(BrowserCommand other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (SessionId != other.SessionId) return false;
+      if (Kind != other.Kind) return false;
+      if (Streaming != other.Streaming) return false;
+      if (Controller != other.Controller) return false;
+      if (!object.Equals(Input, other.Input)) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (SessionId.Length != 0) hash ^= SessionId.GetHashCode();
+      if (Kind != global::Harness.V1.BrowserCommandKind.Unspecified) hash ^= Kind.GetHashCode();
+      if (Streaming != false) hash ^= Streaming.GetHashCode();
+      if (Controller != global::Harness.V1.BrowserController.Unspecified) hash ^= Controller.GetHashCode();
+      if (input_ != null) hash ^= Input.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (SessionId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(SessionId);
+      }
+      if (Kind != global::Harness.V1.BrowserCommandKind.Unspecified) {
+        output.WriteRawTag(16);
+        output.WriteEnum((int) Kind);
+      }
+      if (Streaming != false) {
+        output.WriteRawTag(24);
+        output.WriteBool(Streaming);
+      }
+      if (Controller != global::Harness.V1.BrowserController.Unspecified) {
+        output.WriteRawTag(32);
+        output.WriteEnum((int) Controller);
+      }
+      if (input_ != null) {
+        output.WriteRawTag(42);
+        output.WriteMessage(Input);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (SessionId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(SessionId);
+      }
+      if (Kind != global::Harness.V1.BrowserCommandKind.Unspecified) {
+        output.WriteRawTag(16);
+        output.WriteEnum((int) Kind);
+      }
+      if (Streaming != false) {
+        output.WriteRawTag(24);
+        output.WriteBool(Streaming);
+      }
+      if (Controller != global::Harness.V1.BrowserController.Unspecified) {
+        output.WriteRawTag(32);
+        output.WriteEnum((int) Controller);
+      }
+      if (input_ != null) {
+        output.WriteRawTag(42);
+        output.WriteMessage(Input);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (SessionId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(SessionId);
+      }
+      if (Kind != global::Harness.V1.BrowserCommandKind.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Kind);
+      }
+      if (Streaming != false) {
+        size += 1 + 1;
+      }
+      if (Controller != global::Harness.V1.BrowserController.Unspecified) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Controller);
+      }
+      if (input_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Input);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(BrowserCommand other) {
+      if (other == null) {
+        return;
+      }
+      if (other.SessionId.Length != 0) {
+        SessionId = other.SessionId;
+      }
+      if (other.Kind != global::Harness.V1.BrowserCommandKind.Unspecified) {
+        Kind = other.Kind;
+      }
+      if (other.Streaming != false) {
+        Streaming = other.Streaming;
+      }
+      if (other.Controller != global::Harness.V1.BrowserController.Unspecified) {
+        Controller = other.Controller;
+      }
+      if (other.input_ != null) {
+        if (input_ == null) {
+          Input = new global::Harness.V1.BrowserInputEvent();
+        }
+        Input.MergeFrom(other.Input);
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            SessionId = input.ReadString();
+            break;
+          }
+          case 16: {
+            Kind = (global::Harness.V1.BrowserCommandKind) input.ReadEnum();
+            break;
+          }
+          case 24: {
+            Streaming = input.ReadBool();
+            break;
+          }
+          case 32: {
+            Controller = (global::Harness.V1.BrowserController) input.ReadEnum();
+            break;
+          }
+          case 42: {
+            if (input_ == null) {
+              Input = new global::Harness.V1.BrowserInputEvent();
+            }
+            input.ReadMessage(Input);
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            SessionId = input.ReadString();
+            break;
+          }
+          case 16: {
+            Kind = (global::Harness.V1.BrowserCommandKind) input.ReadEnum();
+            break;
+          }
+          case 24: {
+            Streaming = input.ReadBool();
+            break;
+          }
+          case 32: {
+            Controller = (global::Harness.V1.BrowserController) input.ReadEnum();
+            break;
+          }
+          case 42: {
+            if (input_ == null) {
+              Input = new global::Harness.V1.BrowserInputEvent();
+            }
+            input.ReadMessage(Input);
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class WorkerToControlFrame : pb::IMessage<WorkerToControlFrame>
   #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
       , pb::IBufferMessage
@@ -4262,7 +4697,7 @@ namespace Harness.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[11]; }
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[12]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4303,6 +4738,12 @@ namespace Harness.V1 {
           break;
         case FrameOneofCase.WorkspaceActionResult:
           WorkspaceActionResult = other.WorkspaceActionResult.Clone();
+          break;
+        case FrameOneofCase.BrowserStream:
+          BrowserStream = other.BrowserStream.Clone();
+          break;
+        case FrameOneofCase.Refresh:
+          Refresh = other.Refresh.Clone();
           break;
       }
 
@@ -4413,6 +4854,30 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "browser_stream" field.</summary>
+    public const int BrowserStreamFieldNumber = 8;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.BrowserStreamEvent BrowserStream {
+      get { return frameCase_ == FrameOneofCase.BrowserStream ? (global::Harness.V1.BrowserStreamEvent) frame_ : null; }
+      set {
+        frame_ = value;
+        frameCase_ = value == null ? FrameOneofCase.None : FrameOneofCase.BrowserStream;
+      }
+    }
+
+    /// <summary>Field number for the "refresh" field.</summary>
+    public const int RefreshFieldNumber = 9;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.TokenRefreshRequest Refresh {
+      get { return frameCase_ == FrameOneofCase.Refresh ? (global::Harness.V1.TokenRefreshRequest) frame_ : null; }
+      set {
+        frame_ = value;
+        frameCase_ = value == null ? FrameOneofCase.None : FrameOneofCase.Refresh;
+      }
+    }
+
     private object frame_;
     /// <summary>Enum of possible cases for the "frame" oneof.</summary>
     public enum FrameOneofCase {
@@ -4424,6 +4889,8 @@ namespace Harness.V1 {
       AckControlSeq = 5,
       UpdateReport = 6,
       WorkspaceActionResult = 7,
+      BrowserStream = 8,
+      Refresh = 9,
     }
     private FrameOneofCase frameCase_ = FrameOneofCase.None;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4461,6 +4928,8 @@ namespace Harness.V1 {
       if (AckControlSeq != other.AckControlSeq) return false;
       if (!object.Equals(UpdateReport, other.UpdateReport)) return false;
       if (!object.Equals(WorkspaceActionResult, other.WorkspaceActionResult)) return false;
+      if (!object.Equals(BrowserStream, other.BrowserStream)) return false;
+      if (!object.Equals(Refresh, other.Refresh)) return false;
       if (FrameCase != other.FrameCase) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -4476,6 +4945,8 @@ namespace Harness.V1 {
       if (HasAckControlSeq) hash ^= AckControlSeq.GetHashCode();
       if (frameCase_ == FrameOneofCase.UpdateReport) hash ^= UpdateReport.GetHashCode();
       if (frameCase_ == FrameOneofCase.WorkspaceActionResult) hash ^= WorkspaceActionResult.GetHashCode();
+      if (frameCase_ == FrameOneofCase.BrowserStream) hash ^= BrowserStream.GetHashCode();
+      if (frameCase_ == FrameOneofCase.Refresh) hash ^= Refresh.GetHashCode();
       hash ^= (int) frameCase_;
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -4523,6 +4994,14 @@ namespace Harness.V1 {
         output.WriteRawTag(58);
         output.WriteMessage(WorkspaceActionResult);
       }
+      if (frameCase_ == FrameOneofCase.BrowserStream) {
+        output.WriteRawTag(66);
+        output.WriteMessage(BrowserStream);
+      }
+      if (frameCase_ == FrameOneofCase.Refresh) {
+        output.WriteRawTag(74);
+        output.WriteMessage(Refresh);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -4561,6 +5040,14 @@ namespace Harness.V1 {
         output.WriteRawTag(58);
         output.WriteMessage(WorkspaceActionResult);
       }
+      if (frameCase_ == FrameOneofCase.BrowserStream) {
+        output.WriteRawTag(66);
+        output.WriteMessage(BrowserStream);
+      }
+      if (frameCase_ == FrameOneofCase.Refresh) {
+        output.WriteRawTag(74);
+        output.WriteMessage(Refresh);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -4591,6 +5078,12 @@ namespace Harness.V1 {
       }
       if (frameCase_ == FrameOneofCase.WorkspaceActionResult) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(WorkspaceActionResult);
+      }
+      if (frameCase_ == FrameOneofCase.BrowserStream) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(BrowserStream);
+      }
+      if (frameCase_ == FrameOneofCase.Refresh) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Refresh);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -4643,6 +5136,18 @@ namespace Harness.V1 {
             WorkspaceActionResult = new global::Harness.V1.WorkspaceActionResponse();
           }
           WorkspaceActionResult.MergeFrom(other.WorkspaceActionResult);
+          break;
+        case FrameOneofCase.BrowserStream:
+          if (BrowserStream == null) {
+            BrowserStream = new global::Harness.V1.BrowserStreamEvent();
+          }
+          BrowserStream.MergeFrom(other.BrowserStream);
+          break;
+        case FrameOneofCase.Refresh:
+          if (Refresh == null) {
+            Refresh = new global::Harness.V1.TokenRefreshRequest();
+          }
+          Refresh.MergeFrom(other.Refresh);
           break;
       }
 
@@ -4723,6 +5228,24 @@ namespace Harness.V1 {
             WorkspaceActionResult = subBuilder;
             break;
           }
+          case 66: {
+            global::Harness.V1.BrowserStreamEvent subBuilder = new global::Harness.V1.BrowserStreamEvent();
+            if (frameCase_ == FrameOneofCase.BrowserStream) {
+              subBuilder.MergeFrom(BrowserStream);
+            }
+            input.ReadMessage(subBuilder);
+            BrowserStream = subBuilder;
+            break;
+          }
+          case 74: {
+            global::Harness.V1.TokenRefreshRequest subBuilder = new global::Harness.V1.TokenRefreshRequest();
+            if (frameCase_ == FrameOneofCase.Refresh) {
+              subBuilder.MergeFrom(Refresh);
+            }
+            input.ReadMessage(subBuilder);
+            Refresh = subBuilder;
+            break;
+          }
         }
       }
     #endif
@@ -4800,6 +5323,24 @@ namespace Harness.V1 {
             WorkspaceActionResult = subBuilder;
             break;
           }
+          case 66: {
+            global::Harness.V1.BrowserStreamEvent subBuilder = new global::Harness.V1.BrowserStreamEvent();
+            if (frameCase_ == FrameOneofCase.BrowserStream) {
+              subBuilder.MergeFrom(BrowserStream);
+            }
+            input.ReadMessage(subBuilder);
+            BrowserStream = subBuilder;
+            break;
+          }
+          case 74: {
+            global::Harness.V1.TokenRefreshRequest subBuilder = new global::Harness.V1.TokenRefreshRequest();
+            if (frameCase_ == FrameOneofCase.Refresh) {
+              subBuilder.MergeFrom(Refresh);
+            }
+            input.ReadMessage(subBuilder);
+            Refresh = subBuilder;
+            break;
+          }
         }
       }
     }
@@ -4822,7 +5363,7 @@ namespace Harness.V1 {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[12]; }
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[13]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4873,6 +5414,12 @@ namespace Harness.V1 {
           break;
         case FrameOneofCase.WorkspaceAction:
           WorkspaceAction = other.WorkspaceAction.Clone();
+          break;
+        case FrameOneofCase.BrowserCommand:
+          BrowserCommand = other.BrowserCommand.Clone();
+          break;
+        case FrameOneofCase.Refreshed:
+          Refreshed = other.Refreshed.Clone();
           break;
       }
 
@@ -5045,6 +5592,30 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "browser_command" field.</summary>
+    public const int BrowserCommandFieldNumber = 12;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.BrowserCommand BrowserCommand {
+      get { return frameCase_ == FrameOneofCase.BrowserCommand ? (global::Harness.V1.BrowserCommand) frame_ : null; }
+      set {
+        frame_ = value;
+        frameCase_ = value == null ? FrameOneofCase.None : FrameOneofCase.BrowserCommand;
+      }
+    }
+
+    /// <summary>Field number for the "refreshed" field.</summary>
+    public const int RefreshedFieldNumber = 13;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.TokenRefreshResponse Refreshed {
+      get { return frameCase_ == FrameOneofCase.Refreshed ? (global::Harness.V1.TokenRefreshResponse) frame_ : null; }
+      set {
+        frame_ = value;
+        frameCase_ = value == null ? FrameOneofCase.None : FrameOneofCase.Refreshed;
+      }
+    }
+
     private object frame_;
     /// <summary>Enum of possible cases for the "frame" oneof.</summary>
     public enum FrameOneofCase {
@@ -5059,6 +5630,8 @@ namespace Harness.V1 {
       RevokeGrant = 9,
       RetryMcp = 10,
       WorkspaceAction = 11,
+      BrowserCommand = 12,
+      Refreshed = 13,
     }
     private FrameOneofCase frameCase_ = FrameOneofCase.None;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5100,6 +5673,8 @@ namespace Harness.V1 {
       if (!object.Equals(RevokeGrant, other.RevokeGrant)) return false;
       if (!object.Equals(RetryMcp, other.RetryMcp)) return false;
       if (!object.Equals(WorkspaceAction, other.WorkspaceAction)) return false;
+      if (!object.Equals(BrowserCommand, other.BrowserCommand)) return false;
+      if (!object.Equals(Refreshed, other.Refreshed)) return false;
       if (FrameCase != other.FrameCase) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -5119,6 +5694,8 @@ namespace Harness.V1 {
       if (frameCase_ == FrameOneofCase.RevokeGrant) hash ^= RevokeGrant.GetHashCode();
       if (frameCase_ == FrameOneofCase.RetryMcp) hash ^= RetryMcp.GetHashCode();
       if (frameCase_ == FrameOneofCase.WorkspaceAction) hash ^= WorkspaceAction.GetHashCode();
+      if (frameCase_ == FrameOneofCase.BrowserCommand) hash ^= BrowserCommand.GetHashCode();
+      if (frameCase_ == FrameOneofCase.Refreshed) hash ^= Refreshed.GetHashCode();
       hash ^= (int) frameCase_;
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -5182,6 +5759,14 @@ namespace Harness.V1 {
         output.WriteRawTag(90);
         output.WriteMessage(WorkspaceAction);
       }
+      if (frameCase_ == FrameOneofCase.BrowserCommand) {
+        output.WriteRawTag(98);
+        output.WriteMessage(BrowserCommand);
+      }
+      if (frameCase_ == FrameOneofCase.Refreshed) {
+        output.WriteRawTag(106);
+        output.WriteMessage(Refreshed);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -5236,6 +5821,14 @@ namespace Harness.V1 {
         output.WriteRawTag(90);
         output.WriteMessage(WorkspaceAction);
       }
+      if (frameCase_ == FrameOneofCase.BrowserCommand) {
+        output.WriteRawTag(98);
+        output.WriteMessage(BrowserCommand);
+      }
+      if (frameCase_ == FrameOneofCase.Refreshed) {
+        output.WriteRawTag(106);
+        output.WriteMessage(Refreshed);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -5278,6 +5871,12 @@ namespace Harness.V1 {
       }
       if (frameCase_ == FrameOneofCase.WorkspaceAction) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(WorkspaceAction);
+      }
+      if (frameCase_ == FrameOneofCase.BrowserCommand) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(BrowserCommand);
+      }
+      if (frameCase_ == FrameOneofCase.Refreshed) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Refreshed);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -5348,6 +5947,18 @@ namespace Harness.V1 {
             WorkspaceAction = new global::Harness.V1.WorkspaceActionRequest();
           }
           WorkspaceAction.MergeFrom(other.WorkspaceAction);
+          break;
+        case FrameOneofCase.BrowserCommand:
+          if (BrowserCommand == null) {
+            BrowserCommand = new global::Harness.V1.BrowserCommand();
+          }
+          BrowserCommand.MergeFrom(other.BrowserCommand);
+          break;
+        case FrameOneofCase.Refreshed:
+          if (Refreshed == null) {
+            Refreshed = new global::Harness.V1.TokenRefreshResponse();
+          }
+          Refreshed.MergeFrom(other.Refreshed);
           break;
       }
 
@@ -5454,6 +6065,24 @@ namespace Harness.V1 {
             WorkspaceAction = subBuilder;
             break;
           }
+          case 98: {
+            global::Harness.V1.BrowserCommand subBuilder = new global::Harness.V1.BrowserCommand();
+            if (frameCase_ == FrameOneofCase.BrowserCommand) {
+              subBuilder.MergeFrom(BrowserCommand);
+            }
+            input.ReadMessage(subBuilder);
+            BrowserCommand = subBuilder;
+            break;
+          }
+          case 106: {
+            global::Harness.V1.TokenRefreshResponse subBuilder = new global::Harness.V1.TokenRefreshResponse();
+            if (frameCase_ == FrameOneofCase.Refreshed) {
+              subBuilder.MergeFrom(Refreshed);
+            }
+            input.ReadMessage(subBuilder);
+            Refreshed = subBuilder;
+            break;
+          }
         }
       }
     #endif
@@ -5555,6 +6184,568 @@ namespace Harness.V1 {
             }
             input.ReadMessage(subBuilder);
             WorkspaceAction = subBuilder;
+            break;
+          }
+          case 98: {
+            global::Harness.V1.BrowserCommand subBuilder = new global::Harness.V1.BrowserCommand();
+            if (frameCase_ == FrameOneofCase.BrowserCommand) {
+              subBuilder.MergeFrom(BrowserCommand);
+            }
+            input.ReadMessage(subBuilder);
+            BrowserCommand = subBuilder;
+            break;
+          }
+          case 106: {
+            global::Harness.V1.TokenRefreshResponse subBuilder = new global::Harness.V1.TokenRefreshResponse();
+            if (frameCase_ == FrameOneofCase.Refreshed) {
+              subBuilder.MergeFrom(Refreshed);
+            }
+            input.ReadMessage(subBuilder);
+            Refreshed = subBuilder;
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class TokenRefreshRequest : pb::IMessage<TokenRefreshRequest>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<TokenRefreshRequest> _parser = new pb::MessageParser<TokenRefreshRequest>(() => new TokenRefreshRequest());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<TokenRefreshRequest> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[14]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public TokenRefreshRequest() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public TokenRefreshRequest(TokenRefreshRequest other) : this() {
+      runId_ = other.runId_;
+      profileId_ = other.profileId_;
+      requestId_ = other.requestId_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public TokenRefreshRequest Clone() {
+      return new TokenRefreshRequest(this);
+    }
+
+    /// <summary>Field number for the "run_id" field.</summary>
+    public const int RunIdFieldNumber = 1;
+    private string runId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string RunId {
+      get { return runId_; }
+      set {
+        runId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "profile_id" field.</summary>
+    public const int ProfileIdFieldNumber = 2;
+    private string profileId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string ProfileId {
+      get { return profileId_; }
+      set {
+        profileId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "request_id" field.</summary>
+    public const int RequestIdFieldNumber = 3;
+    private string requestId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string RequestId {
+      get { return requestId_; }
+      set {
+        requestId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as TokenRefreshRequest);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(TokenRefreshRequest other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (RunId != other.RunId) return false;
+      if (ProfileId != other.ProfileId) return false;
+      if (RequestId != other.RequestId) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (RunId.Length != 0) hash ^= RunId.GetHashCode();
+      if (ProfileId.Length != 0) hash ^= ProfileId.GetHashCode();
+      if (RequestId.Length != 0) hash ^= RequestId.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (RunId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(RunId);
+      }
+      if (ProfileId.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(ProfileId);
+      }
+      if (RequestId.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(RequestId);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (RunId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(RunId);
+      }
+      if (ProfileId.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(ProfileId);
+      }
+      if (RequestId.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(RequestId);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (RunId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(RunId);
+      }
+      if (ProfileId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(ProfileId);
+      }
+      if (RequestId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(RequestId);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(TokenRefreshRequest other) {
+      if (other == null) {
+        return;
+      }
+      if (other.RunId.Length != 0) {
+        RunId = other.RunId;
+      }
+      if (other.ProfileId.Length != 0) {
+        ProfileId = other.ProfileId;
+      }
+      if (other.RequestId.Length != 0) {
+        RequestId = other.RequestId;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            RunId = input.ReadString();
+            break;
+          }
+          case 18: {
+            ProfileId = input.ReadString();
+            break;
+          }
+          case 26: {
+            RequestId = input.ReadString();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            RunId = input.ReadString();
+            break;
+          }
+          case 18: {
+            ProfileId = input.ReadString();
+            break;
+          }
+          case 26: {
+            RequestId = input.ReadString();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class TokenRefreshResponse : pb::IMessage<TokenRefreshResponse>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<TokenRefreshResponse> _parser = new pb::MessageParser<TokenRefreshResponse>(() => new TokenRefreshResponse());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<TokenRefreshResponse> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Harness.V1.TunnelReflection.Descriptor.MessageTypes[15]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public TokenRefreshResponse() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public TokenRefreshResponse(TokenRefreshResponse other) : this() {
+      requestId_ = other.requestId_;
+      accessToken_ = other.accessToken_;
+      error_ = other.error_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public TokenRefreshResponse Clone() {
+      return new TokenRefreshResponse(this);
+    }
+
+    /// <summary>Field number for the "request_id" field.</summary>
+    public const int RequestIdFieldNumber = 1;
+    private string requestId_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string RequestId {
+      get { return requestId_; }
+      set {
+        requestId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "access_token" field.</summary>
+    public const int AccessTokenFieldNumber = 2;
+    private string accessToken_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string AccessToken {
+      get { return accessToken_; }
+      set {
+        accessToken_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "error" field.</summary>
+    public const int ErrorFieldNumber = 3;
+    private string error_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Error {
+      get { return error_; }
+      set {
+        error_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as TokenRefreshResponse);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(TokenRefreshResponse other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (RequestId != other.RequestId) return false;
+      if (AccessToken != other.AccessToken) return false;
+      if (Error != other.Error) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (RequestId.Length != 0) hash ^= RequestId.GetHashCode();
+      if (AccessToken.Length != 0) hash ^= AccessToken.GetHashCode();
+      if (Error.Length != 0) hash ^= Error.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (RequestId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(RequestId);
+      }
+      if (AccessToken.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(AccessToken);
+      }
+      if (Error.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(Error);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (RequestId.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(RequestId);
+      }
+      if (AccessToken.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(AccessToken);
+      }
+      if (Error.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(Error);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (RequestId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(RequestId);
+      }
+      if (AccessToken.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(AccessToken);
+      }
+      if (Error.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Error);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(TokenRefreshResponse other) {
+      if (other == null) {
+        return;
+      }
+      if (other.RequestId.Length != 0) {
+        RequestId = other.RequestId;
+      }
+      if (other.AccessToken.Length != 0) {
+        AccessToken = other.AccessToken;
+      }
+      if (other.Error.Length != 0) {
+        Error = other.Error;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            RequestId = input.ReadString();
+            break;
+          }
+          case 18: {
+            AccessToken = input.ReadString();
+            break;
+          }
+          case 26: {
+            Error = input.ReadString();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            RequestId = input.ReadString();
+            break;
+          }
+          case 18: {
+            AccessToken = input.ReadString();
+            break;
+          }
+          case 26: {
+            Error = input.ReadString();
             break;
           }
         }

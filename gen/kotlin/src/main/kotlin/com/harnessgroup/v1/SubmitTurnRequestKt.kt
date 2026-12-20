@@ -527,6 +527,23 @@ public object SubmitTurnRequestKt {
     }
 
     /**
+     * `string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];`
+     */
+    public var auxiliaryModelProfileId: kotlin.String
+      @kotlin.jvm.JvmName("getAuxiliaryModelProfileId")
+        get() = _builder.auxiliaryModelProfileId
+      @kotlin.jvm.JvmName("setAuxiliaryModelProfileId")
+        set(value) {
+        _builder.auxiliaryModelProfileId = value
+      }
+    /**
+     * `string auxiliary_model_profile_id = 40 [json_name = "auxiliaryModelProfileId"];`
+     */
+    public fun clearAuxiliaryModelProfileId() {
+      _builder.clearAuxiliaryModelProfileId()
+    }
+
+    /**
      * ```
      * Resume a paused or interrupted session without appending a new user message.
      * ```

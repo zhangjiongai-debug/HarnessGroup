@@ -258,6 +258,7 @@ CREATE TABLE IF NOT EXISTS checkpoint_blobs (
 		return err
 	}
 	for _, alter := range []string{
+		`ALTER TABLE model_profiles ADD COLUMN encrypted_billing TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE runs ADD COLUMN pause_reason INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE runs ADD COLUMN pause_detail TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE runs ADD COLUMN goal_unverified_reason TEXT NOT NULL DEFAULT ''`,
@@ -764,7 +765,10 @@ func (s *SQLiteStore) UpsertModelProfile(ctx context.Context, p *v1.ModelProfile
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO model_profiles(id, proto_json, encrypted_api_key, is_default)
 		 VALUES(?, ?, ?, ?)
-		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_api_key=excluded.encrypted_api_key, is_default=excluded.is_default`,
+		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_api_key=excluded.encrypted_api_key, is_default=excluded.is_default,
+           encrypted_billing=CASE WHEN json_extract(model_profiles.proto_json,'$.base_url') = json_extract(excluded.proto_json,'$.base_url')
+           AND json_extract(model_profiles.proto_json,'$.kind') IS json_extract(excluded.proto_json,'$.kind')
+           THEN model_profiles.encrypted_billing ELSE '' END`,
 		clone.Id, raw, encKey, defInt,
 	); err != nil {
 		return nil, err
@@ -775,9 +779,24 @@ func (s *SQLiteStore) UpsertModelProfile(ctx context.Context, p *v1.ModelProfile
 	return clone, nil
 }
 
+func (s *SQLiteStore) SetProfileBilling(ctx context.Context, profileID, baseURL, encrypted string) error {
+	result, err := s.db.ExecContext(ctx, `UPDATE model_profiles SET encrypted_billing = ? WHERE id = ? AND json_extract(proto_json,'$.base_url') = ?`, encrypted, profileID, baseURL)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *SQLiteStore) GetModelProfile(ctx context.Context, profileID string) (*StoredModelProfile, error) {
-	var raw, enc string
-	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_api_key FROM model_profiles WHERE id = ?`, profileID).Scan(&raw, &enc)
+	var raw, enc, billing string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_api_key, encrypted_billing FROM model_profiles WHERE id = ?`, profileID).Scan(&raw, &enc, &billing)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -789,7 +808,7 @@ func (s *SQLiteStore) GetModelProfile(ctx context.Context, profileID string) (*S
 		return nil, err
 	}
 	p.HasApiKey = enc != ""
-	return &StoredModelProfile{Profile: &p, EncryptedApiKey: enc}, nil
+	return &StoredModelProfile{Profile: &p, EncryptedApiKey: enc, EncryptedBilling: billing}, nil
 }
 
 func (s *SQLiteStore) GetDefaultModelProfile(ctx context.Context) (*StoredModelProfile, error) {
@@ -1549,7 +1568,11 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	staleBase := finalStatus == v1.RunStatus_RUN_STATUS_FAILED && len(detail.Messages) == n+1 &&
 		detail.Messages[n].GetRole() == "user" && sameHistory(detail.Messages[:n], commit.FinalMessages)
 	if n > 0 && !staleBase {
+		detail.Archive = append(detail.Archive, commit.ArchiveDelta...)
 		detail.Messages = commit.FinalMessages
+	}
+	if len(commit.GoalReviews) > 0 {
+		detail.GoalReviews = append(detail.GoalReviews, commit.GoalReviews...)
 	}
 	if commit.ReplaceTodos || len(commit.FinalTodos) != 0 {
 		detail.Todos = commit.FinalTodos

@@ -414,4 +414,48 @@ public interface TaskDispatchBundleOrBuilder extends
    */
   com.harnessgroup.v1.SessionGrantOrBuilder getSessionGrantsOrBuilder(
       int index);
+
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.ChatMessage> 
+      getArchiveList();
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  com.harnessgroup.v1.ChatMessage getArchive(int index);
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  int getArchiveCount();
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+      getArchiveOrBuilderList();
+  /**
+   * <pre>
+   * Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.ChatMessage archive = 25 [json_name = "archive"];</code>
+   */
+  com.harnessgroup.v1.ChatMessageOrBuilder getArchiveOrBuilder(
+      int index);
 }

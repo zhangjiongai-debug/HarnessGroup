@@ -29,6 +29,10 @@ func balanceURL(base string) string {
 	host := strings.ToLower(u.Hostname())
 	on := func(domain string) bool { return host == domain || strings.HasSuffix(host, "."+domain) }
 	switch {
+	case qwenHost(host):
+		return qwenBalance
+	case on("x.ai"):
+		return xaiBilling
 	case on("deepseek.com"):
 		return deepSeekBalance
 	case on("minimax.cn"), on("minimaxi.com"):
@@ -60,6 +64,26 @@ func (s *CatalogService) providerBalance(w http.ResponseWriter, r *http.Request)
 		w.WriteHeader(404)
 		return
 	}
+	if dest == qwenBalance || dest == xaiBilling {
+		if stored.EncryptedBilling == "" {
+			w.WriteHeader(http.StatusPreconditionRequired)
+			return
+		}
+		raw, err := s.vault.Decrypt(stored.EncryptedBilling)
+		var keys billingKeys
+		if err != nil || json.Unmarshal([]byte(raw), &keys) != nil || !keys.valid(dest) {
+			w.WriteHeader(502)
+			return
+		}
+		amount, ok := queryBilling(ctx, s.providerClient, keys)
+		if !ok {
+			w.WriteHeader(502)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode([]balanceAmount{amount})
+		return
+	}
 	key, err := s.vault.Decrypt(stored.EncryptedApiKey)
 	if err != nil || strings.TrimSpace(key) == "" {
 		w.WriteHeader(400)
@@ -72,9 +96,7 @@ func (s *CatalogService) providerBalance(w http.ResponseWriter, r *http.Request)
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(key))
 	req.Header.Set("Content-Type", "application/json")
-	client := catalogHTTPClient("")
-	defer client.CloseIdleConnections()
-	res, err := client.Do(req)
+	res, err := s.providerClient.Do(req)
 	if err != nil {
 		w.WriteHeader(502)
 		return

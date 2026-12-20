@@ -35,6 +35,9 @@ private static final long serialVersionUID = 0L;
     fileChanges_ = emptyList(com.harnessgroup.v1.FileChangeDiff.class);
     pendingInterrupts_ = emptyList(com.harnessgroup.v1.InterruptRequest.class);
     sessionGrants_ = emptyList(com.harnessgroup.v1.SessionGrant.class);
+    archive_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+    goalReviews_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
     lastPushError_ = "";
   }
 
@@ -515,6 +518,94 @@ private static final long serialVersionUID = 0L;
     return checkpointCount_;
   }
 
+  public static final int ARCHIVE_FIELD_NUMBER = 13;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.ChatMessage> archive_ =
+      emptyList(com.harnessgroup.v1.ChatMessage.class);
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.ChatMessage> getArchiveList() {
+    return archive_;
+  }
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+      getArchiveOrBuilderList() {
+    return archive_;
+  }
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public int getArchiveCount() {
+    return archive_.size();
+  }
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ChatMessage getArchive(int index) {
+    return archive_.get(index);
+  }
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ChatMessageOrBuilder getArchiveOrBuilder(
+      int index) {
+    return archive_.get(index);
+  }
+  private void writeArchiveField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < archive_.size(); i++) {
+      com.harnessgroup.v1.ChatMessage tmp = archive_.get(i);
+      output.writeUInt32NoTag(106);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
+  public static final int GOAL_REVIEWS_FIELD_NUMBER = 14;
+  @SuppressWarnings("serial")
+  private com.google.protobuf.LazyStringArrayList goalReviews_ =
+      com.google.protobuf.LazyStringArrayList.emptyList();
+  /**
+   * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+   * @return A list containing the goalReviews.
+   */
+  public com.google.protobuf.ProtocolStringList
+      getGoalReviewsList() {
+    return goalReviews_;
+  }
+  /**
+   * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+   * @return The count of goalReviews.
+   */
+  public int getGoalReviewsCount() {
+    return goalReviews_.size();
+  }
+  /**
+   * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+   * @param index The index of the element to return.
+   * @return The goalReviews at the given index.
+   */
+  public java.lang.String getGoalReviews(int index) {
+    return goalReviews_.get(index);
+  }
+  /**
+   * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the goalReviews at the given index.
+   */
+  public com.google.protobuf.ByteString
+      getGoalReviewsBytes(int index) {
+    return goalReviews_.getByteString(index);
+  }
+
   public static final int LAST_PUSH_ERROR_FIELD_NUMBER = 12;
   @SuppressWarnings("serial")
   private volatile java.lang.Object lastPushError_ = "";
@@ -591,6 +682,10 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lastPushError_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 12, lastPushError_);
+    }
+    writeArchiveField(output);
+    for (int i = 0; i < goalReviews_.size(); i++) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 14, goalReviews_.getRaw(i));
     }
     getUnknownFields().writeTo(output);
   }
@@ -672,6 +767,23 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lastPushError_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(12, lastPushError_);
     }
+
+        {
+          final int count = archive_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(archive_.get(i));
+          }
+          size += 1 * count;
+        }
+    {
+      int dataSize = 0;
+      for (int i = 0; i < goalReviews_.size(); i++) {
+        dataSize += computeStringSizeNoTag(goalReviews_.getRaw(i));
+      }
+      size += dataSize;
+      size += 1 * getGoalReviewsList().size();
+    }
     return size;
   }
   @java.lang.Override
@@ -727,6 +839,10 @@ private static final long serialVersionUID = 0L;
     }
     if (getCheckpointCount()
         != other.getCheckpointCount()) return false;
+    if (!getArchiveList()
+        .equals(other.getArchiveList())) return false;
+    if (!getGoalReviewsList()
+        .equals(other.getGoalReviewsList())) return false;
     if (!getLastPushError()
         .equals(other.getLastPushError())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
@@ -780,6 +896,14 @@ private static final long serialVersionUID = 0L;
     }
     hash = (37 * hash) + CHECKPOINT_COUNT_FIELD_NUMBER;
     hash = (53 * hash) + getCheckpointCount();
+    if (getArchiveCount() > 0) {
+      hash = (37 * hash) + ARCHIVE_FIELD_NUMBER;
+      hash = (53 * hash) + getArchiveList().hashCode();
+    }
+    if (getGoalReviewsCount() > 0) {
+      hash = (37 * hash) + GOAL_REVIEWS_FIELD_NUMBER;
+      hash = (53 * hash) + getGoalReviewsList().hashCode();
+    }
     hash = (37 * hash) + LAST_PUSH_ERROR_FIELD_NUMBER;
     hash = (53 * hash) + getLastPushError().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
@@ -921,6 +1045,7 @@ private static final long serialVersionUID = 0L;
         internalGetMcpDiscoveryFieldBuilder();
         internalGetSessionGrantsFieldBuilder();
         internalGetSandboxStatusFieldBuilder();
+        internalGetArchiveFieldBuilder();
       }
     }
     @java.lang.Override
@@ -986,6 +1111,15 @@ private static final long serialVersionUID = 0L;
         sandboxStatusBuilder_ = null;
       }
       checkpointCount_ = 0;
+      if (archiveBuilder_ == null) {
+        archive_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+      } else {
+        archive_ = null;
+        archiveBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00000800);;
+      goalReviews_ =
+          com.google.protobuf.LazyStringArrayList.emptyList();
       lastPushError_ = "";
       return this;
     }
@@ -1096,6 +1230,18 @@ private static final long serialVersionUID = 0L;
         
       }
       if (((from_bitField0_ & 0x00000800) != 0)) {
+      if (archiveBuilder_ == null) {
+        archive_.makeImmutable();
+        result.archive_ = archive_;
+      } else {
+        result.archive_ = archiveBuilder_.buildProtobufList();
+      }
+      }
+      if (((from_bitField0_ & 0x00001000) != 0)) {
+        goalReviews_.makeImmutable();
+        result.goalReviews_ = goalReviews_;
+      }
+      if (((from_bitField0_ & 0x00002000) != 0)) {
         result.lastPushError_ = lastPushError_;
         ;
       }
@@ -1299,9 +1445,47 @@ private static final long serialVersionUID = 0L;
       if (other.getCheckpointCount() != 0) {
         setCheckpointCount(other.getCheckpointCount());
       }
+      if (archiveBuilder_ == null) {
+        if (!other.archive_.isEmpty()) {
+          if (archive_.isEmpty()) {
+            archive_ = other.archive_;
+            bitField0_ |= 0x00000800;
+          } else {
+            ensureArchiveIsMutable();
+            archive_.addAll(other.archive_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.archive_.isEmpty()) {
+          if (archiveBuilder_.isEmpty()) {
+            archiveBuilder_.dispose();
+            archiveBuilder_ = null;
+            archive_ = other.archive_;
+            bitField0_ |= 0x00000800;
+            archiveBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetArchiveFieldBuilder() : null;
+          } else {
+            archiveBuilder_.addAllMessages(other.archive_);
+            bitField0_ |= 0x00000800;
+          }
+          onChanged();
+        }
+      }
+      if (!other.goalReviews_.isEmpty()) {
+        if (goalReviews_.isEmpty()) {
+          goalReviews_ = other.goalReviews_;
+          bitField0_ |= 0x00001000;
+        } else {
+          ensureGoalReviewsIsMutable();
+          goalReviews_.addAll(other.goalReviews_);
+        }
+        onChanged();
+      }
       if (!other.getLastPushError().isEmpty()) {
         lastPushError_ = other.lastPushError_;
-        bitField0_ |= 0x00000800;
+        bitField0_ |= 0x00002000;
         onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
@@ -1436,9 +1620,28 @@ private static final long serialVersionUID = 0L;
             } // case 88
             case 98: {
               lastPushError_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000800;
+              bitField0_ |= 0x00002000;
               break;
             } // case 98
+            case 106: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.ChatMessage m = com.harnessgroup.v1.ChatMessage.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (archiveBuilder_ == null) {
+                ensureArchiveIsMutable();
+                archive_.add(m);
+              } else {
+                archiveBuilder_.addMessage(m);
+                bitField0_ |= 0x00000800;
+                onChanged();
+              }
+              break;
+            } // case 106
+            case 114: {
+              ensureGoalReviewsIsMutable();
+              goalReviews_.add(input.readStringRequireUtf8());
+              break;
+            } // case 114
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -3348,6 +3551,351 @@ private static final long serialVersionUID = 0L;
       return this;
     }
 
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.ChatMessage> archive_ =
+        emptyList(com.harnessgroup.v1.ChatMessage.class);
+    private void ensureArchiveIsMutable() {
+      if (!archive_.isModifiable()) {
+        archive_ = makeMutableCopy(archive_);
+      }
+      bitField0_ |= 0x00000800;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder> archiveBuilder_;
+
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.ChatMessage> getArchiveList() {
+      if (archiveBuilder_ == null) {
+        archive_.makeImmutable();
+        return archive_;
+      } else {
+        return archiveBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public int getArchiveCount() {
+      if (archiveBuilder_ == null) {
+        return archive_.size();
+      } else {
+        return archiveBuilder_.getCount();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage getArchive(int index) {
+      if (archiveBuilder_ == null) {
+        return archive_.get(index);
+      } else {
+        return archiveBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder setArchive(
+        int index, com.harnessgroup.v1.ChatMessage value) {
+      if (archiveBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveIsMutable();
+        archive_.set(index, value);
+        onChanged();
+      } else {
+        archiveBuilder_.setMessage(index, value);
+        bitField0_ |= 0x00000800;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder setArchive(
+        int index, com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setArchive(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder addArchive(com.harnessgroup.v1.ChatMessage value) {
+      if (archiveBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveIsMutable();
+        archive_.add(value);
+        onChanged();
+      } else {
+        archiveBuilder_.addMessage(value);
+        bitField0_ |= 0x00000800;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder addArchive(
+        int index, com.harnessgroup.v1.ChatMessage value) {
+      if (archiveBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureArchiveIsMutable();
+        archive_.add(index, value);
+        onChanged();
+      } else {
+        archiveBuilder_.addMessage(index, value);
+        bitField0_ |= 0x00000800;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder addArchive(
+        com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addArchive(builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder addArchive(
+        int index, com.harnessgroup.v1.ChatMessage.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addArchive(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder addAllArchive(
+        java.lang.Iterable<? extends com.harnessgroup.v1.ChatMessage> values) {
+      if (archiveBuilder_ == null) {
+        archive_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            archive_, values);
+      } else {
+        archiveBuilder_.addAllMessages(values);
+      }
+      if (getArchiveCount() > 0) {
+        bitField0_ |= 0x00000800;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder clearArchive() {
+      if (archiveBuilder_ == null) {
+        archive_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+      } else {
+        archiveBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00000800);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public Builder removeArchive(int index) {
+      if (archiveBuilder_ == null) {
+        ensureArchiveIsMutable();
+        archive_.remove(index);
+      } else {
+        archiveBuilder_.remove(index);
+      }
+      if (getArchiveCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x00000800);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder getArchiveBuilder(
+        int index) {
+      return internalGetArchiveFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessageOrBuilder getArchiveOrBuilder(
+        int index) {
+      if (archiveBuilder_ == null) {
+        return archive_.get(index);  } else {
+        return archiveBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+         getArchiveOrBuilderList() {
+      if (archiveBuilder_ != null) {
+        return archiveBuilder_.getMessageOrBuilderList();
+      } else {
+        archive_.makeImmutable();
+        return archive_;
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder addArchiveBuilder() {
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return internalGetArchiveFieldBuilder().addBuilder(
+          com.harnessgroup.v1.ChatMessage.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public com.harnessgroup.v1.ChatMessage.Builder addArchiveBuilder(
+        int index) {
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return internalGetArchiveFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.ChatMessage.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.ChatMessage archive = 13 [json_name = "archive"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.ChatMessage.Builder> 
+         getArchiveBuilderList() {
+      return internalGetArchiveFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder> 
+        internalGetArchiveFieldBuilder() {
+      if (archiveBuilder_ == null) {
+        archiveBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder>(
+                archive_,
+                archive_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        archive_ = null;
+      }
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return archiveBuilder_;
+    }
+
+    private com.google.protobuf.LazyStringArrayList goalReviews_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+    private void ensureGoalReviewsIsMutable() {
+      if (!goalReviews_.isModifiable()) {
+        goalReviews_ = new com.google.protobuf.LazyStringArrayList(goalReviews_);
+      }
+      bitField0_ |= 0x00001000;
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @return A list containing the goalReviews.
+     */
+    public com.google.protobuf.ProtocolStringList
+        getGoalReviewsList() {
+      goalReviews_.makeImmutable();
+      return goalReviews_;
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @return The count of goalReviews.
+     */
+    public int getGoalReviewsCount() {
+      return goalReviews_.size();
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @param index The index of the element to return.
+     * @return The goalReviews at the given index.
+     */
+    public java.lang.String getGoalReviews(int index) {
+      return goalReviews_.get(index);
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the goalReviews at the given index.
+     */
+    public com.google.protobuf.ByteString
+        getGoalReviewsBytes(int index) {
+      return goalReviews_.getByteString(index);
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @param index The index to set the value at.
+     * @param value The goalReviews to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalReviews(
+        int index, java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureGoalReviewsIsMutable();
+      goalReviews_.set(index, value);
+      bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @param value The goalReviews to add.
+     * @return This builder for chaining.
+     */
+    public Builder addGoalReviews(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureGoalReviewsIsMutable();
+      goalReviews_.add(value);
+      bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @param values The goalReviews to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllGoalReviews(
+        java.lang.Iterable<java.lang.String> values) {
+      ensureGoalReviewsIsMutable();
+      com.google.protobuf.AbstractMessageLite.Builder.addAll(
+          values, goalReviews_);
+      bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalReviews() {
+      goalReviews_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+      bitField0_ = (bitField0_ & ~0x00001000);;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string goal_reviews = 14 [json_name = "goalReviews"];</code>
+     * @param value The bytes of the goalReviews to add.
+     * @return This builder for chaining.
+     */
+    public Builder addGoalReviewsBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      ensureGoalReviewsIsMutable();
+      goalReviews_.add(value);
+      bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+
     private java.lang.Object lastPushError_ = "";
     /**
      * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
@@ -3391,7 +3939,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       lastPushError_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00002000;
       onChanged();
       return this;
     }
@@ -3401,7 +3949,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearLastPushError() {
       lastPushError_ = getDefaultInstance().getLastPushError();
-      bitField0_ = (bitField0_ & ~0x00000800);
+      bitField0_ = (bitField0_ & ~0x00002000);
       onChanged();
       return this;
     }
@@ -3415,7 +3963,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       lastPushError_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00002000;
       onChanged();
       return this;
     }

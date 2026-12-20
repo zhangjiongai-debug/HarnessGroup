@@ -1,3 +1,4 @@
+mod gateway;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -47,6 +48,7 @@ pub enum LlmError {
     ApiStatus {
         status: u16,
         body: String,
+        retry_after: Option<std::time::Duration>,
         context_exceeded: bool,
     },
     #[error("invalid JSON response from provider: {0}")]
@@ -425,6 +427,7 @@ pub fn resolve_endpoint_url(endpoint: &ModelEndpoint) -> Result<String, LlmError
 
 #[derive(Clone)]
 pub struct LlmClient {
+    credentials: std::sync::Arc<gateway::Credentials>,
     http: reqwest::Client,
 }
 
@@ -440,7 +443,10 @@ impl LlmClient {
             .connect_timeout(std::time::Duration::from_secs(20))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
-        Self { http }
+        Self {
+            http,
+            credentials: Default::default(),
+        }
     }
 
     pub async fn complete_streaming<F>(
@@ -538,16 +544,7 @@ impl LlmClient {
             builder = builder.header(k, v);
         }
 
-        let resp = tokio::select! {
-            _ = cancel.cancelled() => return Err(LlmError::Cancelled),
-            r = builder.json(&body).send() => r?,
-        };
-        let status = resp.status();
-        if !status.is_success() {
-            let text = resp.text().await.unwrap_or_default();
-            return Err(make_status_err(status.as_u16(), text));
-        }
-
+        let resp = self.send_json(builder, body, endpoint, cancel).await?;
         let meta = ResponseMeta::from_response(&resp);
 
         let mut text_buf = String::new();
@@ -767,21 +764,7 @@ impl LlmClient {
             builder = builder.header(k, v);
         }
 
-        let resp = tokio::select! {
-            _ = cancel.cancelled() => return Err(LlmError::Cancelled),
-            r = builder.json(&body).send() => r?,
-        };
-        let status = resp.status();
-        if !status.is_success() {
-            let text = resp.text().await.unwrap_or_default();
-            if is_chatgpt {
-                if let Some(hint) = chatgpt_plan_error_hint(&text) {
-                    return Err(make_status_err(status.as_u16(), hint));
-                }
-            }
-            return Err(make_status_err(status.as_u16(), text));
-        }
-
+        let resp = self.send_json(builder, body, endpoint, cancel).await?;
         let meta = ResponseMeta::from_response(&resp);
 
         let mut final_resp: Option<LlmResponse> = None;
@@ -1025,16 +1008,7 @@ impl LlmClient {
             builder = builder.header(k, v);
         }
 
-        let resp = tokio::select! {
-            _ = cancel.cancelled() => return Err(LlmError::Cancelled),
-            r = builder.json(&body).send() => r?,
-        };
-        let status = resp.status();
-        if !status.is_success() {
-            let text = resp.text().await.unwrap_or_default();
-            return Err(make_status_err(status.as_u16(), text));
-        }
-
+        let resp = self.send_json(builder, body, endpoint, cancel).await?;
         let meta = ResponseMeta::from_response(&resp);
 
         enum AnthBlock {
@@ -1742,6 +1716,7 @@ fn make_status_err(status: u16, body: String) -> LlmError {
         status,
         body,
         context_exceeded,
+        retry_after: None,
     }
 }
 
@@ -1866,7 +1841,8 @@ fn encode_openai_chat_messages(
                     }
                     Some(content_block::Kind::Image(img)) => {
                         if !accepts_images {
-                            user_parts.push(json!({ "type": "text", "text": image_placeholder(img) }));
+                            user_parts
+                                .push(json!({ "type": "text", "text": image_placeholder(img) }));
                         } else if let Some(data_url) = encode_image_data_url(img) {
                             user_parts.push(json!({
                                 "type": "image_url",
@@ -2135,7 +2111,9 @@ fn encode_responses_input(
                     }
                     Some(content_block::Kind::Image(img)) => {
                         if !accepts_images {
-                            content.push(json!({ "type": "input_text", "text": image_placeholder(img) }));
+                            content.push(
+                                json!({ "type": "input_text", "text": image_placeholder(img) }),
+                            );
                         } else if let Some(url) = encode_image_data_url(img) {
                             content.push(json!({ "type": "input_image", "image_url": url }));
                         }
@@ -2196,7 +2174,8 @@ fn encode_anthropic_messages(messages: &[ChatMessage], accepts_images: bool) -> 
                         } else {
                             &img.mime_type
                         };
-                        let b64 = base64::engine::general_purpose::STANDARD.encode(&img.inline_bytes);
+                        let b64 =
+                            base64::engine::general_purpose::STANDARD.encode(&img.inline_bytes);
                         blocks.push(json!({
                             "type": "image",
                             "source": {
@@ -3332,19 +3311,20 @@ mod tests {
     fn context_exceeded_error_classification() {
         assert!(make_status_err(413, "Payload Too Large".into()).is_context_exceeded());
         assert!(!make_status_err(400, "tool name too long".into()).is_context_exceeded());
-        assert!(LlmError::ApiStatus {
+        assert!(LlmError::ApiStatus {retry_after:None,
             status: 400,
             body: r#"{"error":{"code":"context_length_exceeded","message":"This model's maximum context length is 128000 tokens."}}"#.to_string(),
             context_exceeded: false,
         }
         .is_context_exceeded());
-        assert!(LlmError::ApiStatus {
+        assert!(LlmError::ApiStatus {retry_after:None,
             status: 400,
             body: r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 215000 tokens > 200000 maximum"}}"#.to_string(),
             context_exceeded: false,
         }
         .is_context_exceeded());
         assert!(LlmError::ApiStatus {
+            retry_after: None,
             status: 413,
             body: "Payload Too Large".to_string(),
             context_exceeded: true,
@@ -3361,12 +3341,14 @@ mod tests {
         .is_context_exceeded());
 
         assert!(!LlmError::ApiStatus {
+            retry_after: None,
             status: 400,
             body: r#"{"error":{"message":"invalid temperature value"}}"#.to_string(),
             context_exceeded: false,
         }
         .is_context_exceeded());
         assert!(!LlmError::ApiStatus {
+            retry_after: None,
             status: 401,
             body: "Invalid API key".to_string(),
             context_exceeded: false,

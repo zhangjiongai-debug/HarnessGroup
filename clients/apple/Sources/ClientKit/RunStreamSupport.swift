@@ -29,6 +29,7 @@ enum RunStreamSupport {
             && ev.todosUpdated == nil && ev.interruptRaised == nil && ev.interruptResolved == nil
             && ev.fileChanged == nil && ev.usageRecorded == nil && ev.imageBuildLog == nil
             && ev.runCompleted == nil && ev.runFailed == nil && ev.runPaused == nil && ev.mcpDiscovery == nil
+            && ev.sandboxStatus == nil && ev.checkpointCreated == nil && ev.browserState == nil
     }
 
     /// Advances the per-run cursor; keepalive frames (seq 0) never change it.

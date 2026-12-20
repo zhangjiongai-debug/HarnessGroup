@@ -4,6 +4,7 @@ Run with make e2e, or pass --control and --worker to verify downloaded releases.
 Add --slow to include the real 60-second goal evaluator timeout.
 """
 import argparse
+import base64
 import http.server
 import json
 import os
@@ -110,15 +111,16 @@ def check(args, root, server, log):
         server.release = threading.Event()
 
     def turn(label, steps, expected="COMPLETED", reason=None, policy=None, sid="", evaluator="",
-             resume=False, image=False, cancel=False):
+             resume=False, image=False, cancel=False, auxiliary=""):
         script(steps)
         options = {"permissionMode": "PERMISSION_MODE_AUTO_APPROVE", **(policy or {})}
         blocks = [{"text": label}]
         if image:
-            blocks.append({"image": {"mimeType": "image/png", "inlineBytes": "iVBORw=="}})
+            encoded = base64.b64encode(b"x" * 530000).decode() if image == "large" else "iVBORw=="
+            blocks.append({"image": {"mimeType": "image/png", "inlineBytes": encoded}})
         request = {"continueRun": True} if resume else {"userInput": {"role": "user", "blocks": blocks}}
         res = rpc("SubmitTurn", sessionId=sid, projectId="default", policyOverride=options,
-                  evaluatorModelProfileId=evaluator, **request)
+                  evaluatorModelProfileId=evaluator, auxiliaryModelProfileId=auxiliary, **request)
         rid = res["runId"]
         if cancel:
             assert server.held.wait(8)
@@ -155,6 +157,16 @@ def check(args, root, server, log):
                            kind="PROVIDER_KIND_OPENAI_COMPATIBLE", baseUrl=f"http://127.0.0.1:{server.server_port}/v1")
             rpc("UpsertModelProfile", profile=profile, apiKey="fake-" + name)
 
+        script(["OK"])
+        probe = connect_unary(url, "/harness.v1.CatalogService/TestModel", {"profileId": "main"})
+        assert probe["ok"] and len(server.calls) == 1 and server.calls[0][1]
+        print("M04 saved model inference passed")
+        archived, _ = turn("M02-original-marker", ["first"], image="large")
+        archive_sid = archived["sessionId"]
+        _, compacted = turn("M01 compact", [tool("compact"), "working state", "done"],
+                            sid=archive_sid, auxiliary="eval")
+        assert [m for m, _, _ in server.calls] == ["main", "eval", "main"]
+        assert "archive" not in compacted and compacted["messages"][0]["compactedRequest"] == "M01 compact"
         write = tool("write_file", path="proof.txt", content="once")
         limit = dict(limitTurns=True, maxRounds=1)
         paused, detail = turn("R09 write", [write, "handoff"], "PAUSED", "TURN_LIMIT", limit)
@@ -164,6 +176,10 @@ def check(args, root, server, log):
              int(connect_stream_events(url, paused["runId"])[-1]["seq"]))
         stop()
         start("second")
+        migrated, _ = turn("M02 migration", [tool("read_archive", position=1), "recovered"], sid=archive_sid)
+        assert migrated["workerId"] == "second"
+        readback = str(server.calls[-1][2]["messages"])
+        assert "M02-original-marker" in readback and base64.b64encode(b"x" * 300).decode() in readback
         sid = paused["sessionId"]
         if args.swift:
             script(["resumed"])

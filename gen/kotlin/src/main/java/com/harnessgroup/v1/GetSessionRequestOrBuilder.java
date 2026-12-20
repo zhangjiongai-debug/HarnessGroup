@@ -21,4 +21,23 @@ public interface GetSessionRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getSessionIdBytes();
+
+  /**
+   * <pre>
+   * When set, return only this one-based archived message.
+   * </pre>
+   *
+   * <code>optional uint32 archive_position = 2 [json_name = "archivePosition"];</code>
+   * @return Whether the archivePosition field is set.
+   */
+  boolean hasArchivePosition();
+  /**
+   * <pre>
+   * When set, return only this one-based archived message.
+   * </pre>
+   *
+   * <code>optional uint32 archive_position = 2 [json_name = "archivePosition"];</code>
+   * @return The archivePosition.
+   */
+  int getArchivePosition();
 }

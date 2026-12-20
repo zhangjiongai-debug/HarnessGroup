@@ -196,6 +196,54 @@ public object WorkerToControlFrameKt {
     public fun hasWorkspaceActionResult(): kotlin.Boolean {
       return _builder.hasWorkspaceActionResult()
     }
+
+    /**
+     * `.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];`
+     */
+    public var browserStream: com.harnessgroup.v1.BrowserStreamEvent
+      @kotlin.jvm.JvmName("getBrowserStream")
+        get() = _builder.browserStream
+      @kotlin.jvm.JvmName("setBrowserStream")
+        set(value) {
+        _builder.browserStream = value
+      }
+    /**
+     * `.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];`
+     */
+    public fun clearBrowserStream() {
+      _builder.clearBrowserStream()
+    }
+    /**
+     * `.harness.v1.BrowserStreamEvent browser_stream = 8 [json_name = "browserStream"];`
+     * @return Whether the browserStream field is set.
+     */
+    public fun hasBrowserStream(): kotlin.Boolean {
+      return _builder.hasBrowserStream()
+    }
+
+    /**
+     * `.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];`
+     */
+    public var refresh: com.harnessgroup.v1.TokenRefreshRequest
+      @kotlin.jvm.JvmName("getRefresh")
+        get() = _builder.refresh
+      @kotlin.jvm.JvmName("setRefresh")
+        set(value) {
+        _builder.refresh = value
+      }
+    /**
+     * `.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];`
+     */
+    public fun clearRefresh() {
+      _builder.clearRefresh()
+    }
+    /**
+     * `.harness.v1.TokenRefreshRequest refresh = 9 [json_name = "refresh"];`
+     * @return Whether the refresh field is set.
+     */
+    public fun hasRefresh(): kotlin.Boolean {
+      return _builder.hasRefresh()
+    }
     public val frameCase: com.harnessgroup.v1.WorkerToControlFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -226,4 +274,10 @@ public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.updateReportOrNull:
 
 public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.workspaceActionResultOrNull: com.harnessgroup.v1.WorkspaceActionResponse?
   get() = if (hasWorkspaceActionResult()) getWorkspaceActionResult() else null
+
+public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.browserStreamOrNull: com.harnessgroup.v1.BrowserStreamEvent?
+  get() = if (hasBrowserStream()) getBrowserStream() else null
+
+public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.refreshOrNull: com.harnessgroup.v1.TokenRefreshRequest?
+  get() = if (hasRefresh()) getRefresh() else null
 

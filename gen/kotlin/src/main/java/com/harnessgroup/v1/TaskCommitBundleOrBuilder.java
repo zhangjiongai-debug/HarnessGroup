@@ -333,4 +333,53 @@ public interface TaskCommitBundleOrBuilder extends
    */
   com.harnessgroup.v1.CheckpointBlobOrBuilder getCheckpointBlobsOrBuilder(
       int index);
+
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.ChatMessage> 
+      getArchiveDeltaList();
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  com.harnessgroup.v1.ChatMessage getArchiveDelta(int index);
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  int getArchiveDeltaCount();
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.ChatMessageOrBuilder> 
+      getArchiveDeltaOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.ChatMessage archive_delta = 19 [json_name = "archiveDelta"];</code>
+   */
+  com.harnessgroup.v1.ChatMessageOrBuilder getArchiveDeltaOrBuilder(
+      int index);
+
+  /**
+   * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+   * @return A list containing the goalReviews.
+   */
+  java.util.List<java.lang.String>
+      getGoalReviewsList();
+  /**
+   * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+   * @return The count of goalReviews.
+   */
+  int getGoalReviewsCount();
+  /**
+   * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+   * @param index The index of the element to return.
+   * @return The goalReviews at the given index.
+   */
+  java.lang.String getGoalReviews(int index);
+  /**
+   * <code>repeated string goal_reviews = 20 [json_name = "goalReviews"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the goalReviews at the given index.
+   */
+  com.google.protobuf.ByteString
+      getGoalReviewsBytes(int index);
 }
