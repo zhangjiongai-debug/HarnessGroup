@@ -20,7 +20,7 @@ use prost::Message;
 use tokio::sync::{mpsc, Mutex};
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_util::sync::CancellationToken;
-use tonic::transport::Endpoint;
+use tonic::transport::{ClientTlsConfig, Endpoint};
 use uuid::Uuid;
 
 const MAX_RING_BUFFER_BYTES: usize = 64 * 1024 * 1024; // 64 MiB lossless reconnect buffer
@@ -223,10 +223,15 @@ async fn run_worker_tunnel_loop(
 
     while !shutdown.is_cancelled() {
         let connect_res = async {
-            let ep = Endpoint::from_shared(control_url.clone())
+            let mut ep = Endpoint::from_shared(control_url.clone())
                 .map_err(|e| e.to_string())?
                 .tcp_keepalive(Some(Duration::from_secs(15)))
                 .http2_keep_alive_interval(Duration::from_secs(15));
+            if control_url.starts_with("https://") {
+                ep = ep
+                    .tls_config(ClientTlsConfig::new().with_webpki_roots())
+                    .map_err(|e| e.to_string())?;
+            }
             let channel = ep.connect().await.map_err(|e| e.to_string())?;
             Ok::<_, String>(
                 WorkerTunnelServiceClient::new(channel)
