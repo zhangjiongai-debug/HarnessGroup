@@ -55,7 +55,30 @@ func saveSession(ctx context.Context, tx *sql.Tx, detail *v1.SessionDetail) erro
 	return err
 }
 
+func sameHistory(a, b []*v1.ChatMessage) bool {
+	return proto.Equal(&v1.SessionDetail{Messages: a}, &v1.SessionDetail{Messages: b})
+}
+
+// A resend can carry a new ID and timestamp. Match only the unanswered tail
+// after failure, including every content block (in particular, image bytes).
+func retriesLastInput(detail *v1.SessionDetail, input *v1.ChatMessage) bool {
+	if detail.Summary.LastRunStatus != v1.RunStatus_RUN_STATUS_FAILED ||
+		len(detail.Messages) == 0 || input.GetRole() != "user" || input.Synthetic || len(input.Blocks) == 0 {
+		return false
+	}
+	last := detail.Messages[len(detail.Messages)-1]
+	return proto.Equal(last, &v1.ChatMessage{
+		Id:               last.Id,
+		CreatedAtUnixMs:  last.CreatedAtUnixMs,
+		Role:             input.Role,
+		Blocks:           input.Blocks,
+		CompactedRequest: input.CompactedRequest,
+		CompactedImages:  input.CompactedImages,
+	})
+}
+
 func activateTurn(detail *v1.SessionDetail, runID string, input *v1.ChatMessage) *ReadyTurn {
+	retry := retriesLastInput(detail, input)
 	summary := detail.Summary
 	summary.ActiveRunId = runID
 	summary.LastRunStatus = v1.RunStatus_RUN_STATUS_QUEUED
@@ -63,7 +86,11 @@ func activateTurn(detail *v1.SessionDetail, runID string, input *v1.ChatMessage)
 	// Keep a snapshot of the previous history while persisting the current input
 	// for clients reconnecting or following the next run from another device.
 	history := detail.Messages
-	if input != nil {
+	if retry {
+		n := len(history) - 1
+		input = history[n]
+		history = history[:n:n]
+	} else if input != nil {
 		detail.Messages = append(detail.Messages, input)
 		if summary.Title == "新会话" {
 			for _, b := range input.Blocks {
@@ -122,16 +149,24 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 		}
 		return nil, tx.Commit()
 	}
+	previous := detail.Messages
 	if inline := req.InlineDispatch; inline != nil {
-		// Inline callers own their base snapshot. Never let an outdated base
-		// replace a completed turn, even if the session is now idle.
-		if len(detail.Messages) > 0 && !proto.Equal(&v1.SessionDetail{Messages: detail.Messages}, &v1.SessionDetail{Messages: inline.HistoryMessages}) {
-			return nil, ErrStaleHistory
+		if len(previous) == 0 {
+			detail.Messages = inline.HistoryMessages
+		}
+		if !inline.CompactContext {
+			input = inline.UserInput
 		}
 	} else if req.CompactContext && len(detail.Messages) == 0 {
 		return nil, ErrEmptySession
 	}
 	ready := activateTurn(detail, rec.RunId, input)
+	// An inline retry may supply either the refreshed snapshot or the original
+	// base without the failed input. All other stale snapshots still conflict.
+	if inline := req.InlineDispatch; inline != nil && len(previous) > 0 &&
+		!sameHistory(previous, inline.HistoryMessages) && !sameHistory(ready.Session.Messages, inline.HistoryMessages) {
+		return nil, ErrStaleHistory
+	}
 	if err := saveSession(ctx, tx, detail); err != nil {
 		return nil, err
 	}

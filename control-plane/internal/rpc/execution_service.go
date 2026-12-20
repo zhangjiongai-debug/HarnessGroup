@@ -93,13 +93,14 @@ func (s *ExecutionService) SubmitTurn(
 	projectID, sessionID, title := msg.ProjectId, msg.SessionId, "新会话"
 	now := time.Now().UnixMilli()
 	var options string
+	input := msg.UserInput
 	if inline := msg.InlineDispatch; inline != nil {
 		projectID, sessionID, title = inline.ProjectId, inline.SessionId, "API 会话"
-	} else if !msg.CompactContext {
-		input := msg.UserInput
-		if input == nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_input is required"))
-		}
+		input = inline.UserInput
+	} else if !msg.CompactContext && input == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_input is required"))
+	}
+	if input != nil {
 		if input.Id == "" {
 			input.Id = uuid.NewString()
 		}
@@ -109,7 +110,8 @@ func (s *ExecutionService) SubmitTurn(
 		if input.CreatedAtUnixMs == 0 {
 			input.CreatedAtUnixMs = now
 		}
-
+	}
+	if msg.InlineDispatch == nil && !msg.CompactContext {
 		// Queue only request options, never a resolved bundle with decrypted keys
 		// or a snapshot of history. Workspace overrides may contain credentials.
 		opts := proto.Clone(msg).(*v1.SubmitTurnRequest)
@@ -189,6 +191,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 	bundle := msg.InlineDispatch
 	if bundle != nil {
 		bundle.ProjectId, bundle.SessionId, bundle.RunId = projectID, sessionID, turn.RunID
+		bundle.HistoryMessages, bundle.UserInput = sess.Messages, turn.Input
 	} else {
 		proj, err := s.store.GetProject(ctx, projectID)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {

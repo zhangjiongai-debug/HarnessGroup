@@ -109,6 +109,21 @@ where
         return compact_context_run(bundle, worker_id, llm, cancel, seq).await;
     }
 
+    // The commit is a complete snapshot, including when setup fails before the first model call.
+    let mut messages = bundle.history_messages;
+    if let Some(mut user_in) = bundle.user_input {
+        if user_in.id.is_empty() {
+            user_in.id = Uuid::new_v4().to_string();
+        }
+        if user_in.role.is_empty() {
+            user_in.role = "user".to_string();
+        }
+        if user_in.created_at_unix_ms == 0 {
+            user_in.created_at_unix_ms = now_ms();
+        }
+        messages.push(user_in);
+    }
+
     let policy = bundle.policy.clone().unwrap_or_else(default_policy);
     let max_rounds = effective_max_rounds(&policy);
     let doom_loop_on = doom_loop_enabled(&policy);
@@ -144,7 +159,7 @@ where
                 session_id: bundle.session_id,
                 cancelled: false,
                 error_message: msg,
-                final_messages: bundle.history_messages,
+                final_messages: messages,
                 final_todos: bundle.todos,
                 ..Default::default()
             };
@@ -191,7 +206,7 @@ where
             run_id: bundle.run_id,
             session_id: bundle.session_id,
             error_message: msg,
-            final_messages: bundle.history_messages,
+            final_messages: messages,
             final_todos: bundle.todos,
             ..Default::default()
         };
@@ -224,20 +239,6 @@ where
         Arc::clone(&proc_registry),
     )
     .with_github_auth(github_auth);
-
-    let mut messages = bundle.history_messages.clone();
-    if let Some(mut user_in) = bundle.user_input.clone() {
-        if user_in.id.is_empty() {
-            user_in.id = Uuid::new_v4().to_string();
-        }
-        if user_in.role.is_empty() {
-            user_in.role = "user".to_string();
-        }
-        if user_in.created_at_unix_ms == 0 {
-            user_in.created_at_unix_ms = now_ms();
-        }
-        messages.push(user_in);
-    }
 
     let system_prompt = build_system_prompt(
         &prepared.workspace_dir,
@@ -2763,10 +2764,14 @@ mod stream_failure_tests {
     }
 
     async fn run(base_url: String) -> (TaskCommitBundle, Vec<RunEvent>) {
+        run_bundle(bundle(base_url)).await
+    }
+
+    async fn run_bundle(input: TaskDispatchBundle) -> (TaskCommitBundle, Vec<RunEvent>) {
         let events = StdArc::new(std::sync::Mutex::new(Vec::new()));
         let sink_events = events.clone();
         let commit = execute_stateless_run(
-            bundle(base_url),
+            input,
             "worker-test".to_string(),
             LlmClient::new(),
             InterruptBridge::new(),
@@ -2776,6 +2781,72 @@ mod stream_failure_tests {
         .await;
         let evs = events.lock().unwrap().clone();
         (commit, evs)
+    }
+
+    #[tokio::test]
+    async fn setup_failure_commits_input_and_image_once() {
+        use harness_proto::harness::v1::{workspace_source, GitWorkspace, WorkspaceSource};
+
+        for with_history in [false, true] {
+            for code in ["WORKSPACE_ERROR", "MISSING_MODEL"] {
+                let mut b = bundle(String::new());
+                if with_history {
+                    b.history_messages.push(ChatMessage {
+                        id: "previous".into(),
+                        role: "assistant".into(),
+                        ..Default::default()
+                    });
+                }
+                if code == "WORKSPACE_ERROR" {
+                    let missing = std::env::temp_dir().join(Uuid::new_v4().to_string());
+                    b.workspace = Some(WorkspaceSource {
+                        kind: Some(workspace_source::Kind::Git(GitWorkspace {
+                            repo_url: missing.to_string_lossy().into_owned(),
+                            ..Default::default()
+                        })),
+                    });
+                } else {
+                    b.models = None;
+                }
+                let Some(input) = b.user_input.as_mut() else {
+                    panic!("missing test input");
+                };
+                input.id = "question".into();
+                input.created_at_unix_ms = 123;
+                input.blocks.push(ContentBlock {
+                    kind: Some(content_block::Kind::Image(ImageRef {
+                        inline_bytes: vec![0, 255, 1],
+                        ..Default::default()
+                    })),
+                });
+                let mut expected = b.history_messages.clone();
+                expected.push(input.clone());
+                let (commit, events) = run_bundle(b).await;
+                assert_eq!(commit.final_messages, expected);
+                assert!(commit.usage_records.is_empty());
+                assert!(!commit.error_message.is_empty());
+                assert!(matches!(
+                    events.last().and_then(|e| e.payload.as_ref()),
+                    Some(run_event::Payload::RunFailed(f))
+                        if f.code == code && f.message == commit.error_message
+                ));
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn failed_manual_compaction_does_not_append_input() {
+        let mut b = bundle(String::new());
+        b.compact_context = true;
+        b.models = None;
+        b.history_messages.push(ChatMessage {
+            id: "original".into(),
+            ..Default::default()
+        });
+        let history = b.history_messages.clone();
+        let (commit, events) = run_bundle(b).await;
+        assert!(has_failed(&events));
+        assert_eq!(commit.final_messages, history);
     }
 
     fn has_completed(events: &[RunEvent]) -> bool {

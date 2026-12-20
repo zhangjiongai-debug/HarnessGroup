@@ -1214,7 +1214,13 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 		return nil, err
 	}
 
-	if len(commit.FinalMessages) > 0 {
+	// Older workers return exactly the pre-input history on setup failure.
+	// Preserve the admitted input in that case, but allow real compactions
+	// and partial progress to replace the snapshot.
+	n := len(commit.FinalMessages)
+	staleBase := finalStatus == v1.RunStatus_RUN_STATUS_FAILED && len(detail.Messages) == n+1 &&
+		detail.Messages[n].GetRole() == "user" && sameHistory(detail.Messages[:n], commit.FinalMessages)
+	if n > 0 && !staleBase {
 		detail.Messages = commit.FinalMessages
 	}
 	if commit.FinalTodos != nil {
