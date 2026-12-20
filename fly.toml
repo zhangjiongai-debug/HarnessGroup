@@ -1,0 +1,31 @@
+# 通用开源部署模板：应用名请在 Fly.io 网页向导中填写，或通过 `fly deploy --app <你的应用名>` 指定
+# 机房区域：美国西海岸可选 sjc（圣何塞）/ lax（洛杉矶），亚洲可选 nrt（东京）/ sin（新加坡）
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[deploy]
+  strategy = "immediate"
+
+[env]
+  HARNESS_MANAGED_RESTART = "1"
+
+[mounts]
+  source = "harness_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.http_options]
+    h2_backend = true
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
