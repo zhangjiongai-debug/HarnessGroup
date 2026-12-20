@@ -250,6 +250,76 @@ public nonisolated enum HV1McpConnectionState: SwiftProtobuf.Enum, Swift.CaseIte
 
 }
 
+public nonisolated enum HV1GitActionKind: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case status // = 1
+  case init_ // = 2
+  case stage // = 3
+  case unstage // = 4
+  case discard // = 5
+  case commit // = 6
+  case diff // = 7
+  case commitDiff // = 8
+  case pull // = 9
+  case push // = 10
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .status
+    case 2: self = .init_
+    case 3: self = .stage
+    case 4: self = .unstage
+    case 5: self = .discard
+    case 6: self = .commit
+    case 7: self = .diff
+    case 8: self = .commitDiff
+    case 9: self = .pull
+    case 10: self = .push
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .status: return 1
+    case .init_: return 2
+    case .stage: return 3
+    case .unstage: return 4
+    case .discard: return 5
+    case .commit: return 6
+    case .diff: return 7
+    case .commitDiff: return 8
+    case .pull: return 9
+    case .push: return 10
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1GitActionKind] = [
+    .unspecified,
+    .status,
+    .init_,
+    .stage,
+    .unstage,
+    .discard,
+    .commit,
+    .diff,
+    .commitDiff,
+    .pull,
+    .push,
+  ]
+
+}
+
 public nonisolated struct HV1ComputeTarget: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -596,6 +666,17 @@ public nonisolated struct HV1TaskCommitBundle: @unchecked Sendable {
   public var commitVersion: UInt64 {
     get {_storage._commitVersion}
     set {_uniqueStorage()._commitVersion = newValue}
+  }
+
+  /// Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+  public var checkpoints: [HV1CheckpointRecord] {
+    get {_storage._checkpoints}
+    set {_uniqueStorage()._checkpoints = newValue}
+  }
+
+  public var checkpointBlobs: [HV1CheckpointBlob] {
+    get {_storage._checkpointBlobs}
+    set {_uniqueStorage()._checkpointBlobs = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -1041,6 +1122,14 @@ public nonisolated struct HV1RunEvent: @unchecked Sendable {
     set {_uniqueStorage()._payload = .sandboxStatus(newValue)}
   }
 
+  public var checkpointCreated: HV1CheckpointRecord {
+    get {
+      if case .checkpointCreated(let v)? = _storage._payload {return v}
+      return HV1CheckpointRecord()
+    }
+    set {_uniqueStorage()._payload = .checkpointCreated(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Payload: Equatable, Sendable {
@@ -1059,6 +1148,7 @@ public nonisolated struct HV1RunEvent: @unchecked Sendable {
     case runPaused(HV1RunPaused)
     case mcpDiscovery(HV1McpDiscovery)
     case sandboxStatus(HV1SandboxStatus)
+    case checkpointCreated(HV1CheckpointRecord)
 
   }
 
@@ -1469,6 +1559,284 @@ public nonisolated struct HV1RetryMcpServerResponse: Sendable {
   public init() {}
 }
 
+public nonisolated struct HV1ListCheckpointsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1ListCheckpointsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var checkpoints: [HV1CheckpointRecord] = []
+
+  public var sessionChanges: [HV1SessionFileChangeSummary] = []
+
+  public var maxTrackedFileBytes: Int64 = 0
+
+  public var maxWorkspaceScanFiles: Int32 = 0
+
+  public var excludedDirectories: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1CreateManualCheckpointRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var title: String = String()
+
+  public var target: HV1ComputeTarget {
+    get {_target ?? HV1ComputeTarget()}
+    set {_target = newValue}
+  }
+  /// Returns true if `target` has been explicitly set.
+  public var hasTarget: Bool {self._target != nil}
+  /// Clears the value of `target`. Subsequent reads from it will return its default value.
+  public mutating func clearTarget() {self._target = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _target: HV1ComputeTarget? = nil
+}
+
+public nonisolated struct HV1CreateManualCheckpointResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var checkpoint: HV1CheckpointRecord {
+    get {_checkpoint ?? HV1CheckpointRecord()}
+    set {_checkpoint = newValue}
+  }
+  /// Returns true if `checkpoint` has been explicitly set.
+  public var hasCheckpoint: Bool {self._checkpoint != nil}
+  /// Clears the value of `checkpoint`. Subsequent reads from it will return its default value.
+  public mutating func clearCheckpoint() {self._checkpoint = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _checkpoint: HV1CheckpointRecord? = nil
+}
+
+public nonisolated struct HV1GetCheckpointDiffRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var checkpointID: String = String()
+
+  public var compareToCheckpointID: String = String()
+
+  public var relativePath: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1GetCheckpointDiffResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var diffs: [HV1FileUnifiedDiff] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1RestoreCheckpointRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var checkpointID: String = String()
+
+  public var rewindMessages: Bool = false
+
+  public var target: HV1ComputeTarget {
+    get {_target ?? HV1ComputeTarget()}
+    set {_target = newValue}
+  }
+  /// Returns true if `target` has been explicitly set.
+  public var hasTarget: Bool {self._target != nil}
+  /// Clears the value of `target`. Subsequent reads from it will return its default value.
+  public mutating func clearTarget() {self._target = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _target: HV1ComputeTarget? = nil
+}
+
+public nonisolated struct HV1RestoreCheckpointResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var restoredFiles: [String] = []
+
+  public var deletedFiles: [String] = []
+
+  public var backupCheckpointID: String = String()
+
+  public var messagesRewound: Bool = false
+
+  public var messageCount: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1RevertSessionFilesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var relativePaths: [String] = []
+
+  public var revertAll: Bool = false
+
+  public var target: HV1ComputeTarget {
+    get {_target ?? HV1ComputeTarget()}
+    set {_target = newValue}
+  }
+  /// Returns true if `target` has been explicitly set.
+  public var hasTarget: Bool {self._target != nil}
+  /// Clears the value of `target`. Subsequent reads from it will return its default value.
+  public mutating func clearTarget() {self._target = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _target: HV1ComputeTarget? = nil
+}
+
+public nonisolated struct HV1RevertSessionFilesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var restoredFiles: [String] = []
+
+  public var deletedFiles: [String] = []
+
+  public var backupCheckpointID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1RunGitActionRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var action: HV1GitActionKind = .unspecified
+
+  public var paths: [String] = []
+
+  public var all: Bool = false
+
+  public var commitMessage: String = String()
+
+  public var stageAllIfEmpty: Bool = false
+
+  public var staged: Bool = false
+
+  public var commitHash: String = String()
+
+  public var targetBranch: String = String()
+
+  public var target: HV1ComputeTarget {
+    get {_target ?? HV1ComputeTarget()}
+    set {_target = newValue}
+  }
+  /// Returns true if `target` has been explicitly set.
+  public var hasTarget: Bool {self._target != nil}
+  /// Clears the value of `target`. Subsequent reads from it will return its default value.
+  public mutating func clearTarget() {self._target = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _target: HV1ComputeTarget? = nil
+}
+
+public nonisolated struct HV1RunGitActionResponse: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var status: HV1GitWorkspaceStatus {
+    get {_storage._status ?? HV1GitWorkspaceStatus()}
+    set {_uniqueStorage()._status = newValue}
+  }
+  /// Returns true if `status` has been explicitly set.
+  public var hasStatus: Bool {_storage._status != nil}
+  /// Clears the value of `status`. Subsequent reads from it will return its default value.
+  public mutating func clearStatus() {_uniqueStorage()._status = nil}
+
+  public var message: String {
+    get {_storage._message}
+    set {_uniqueStorage()._message = newValue}
+  }
+
+  public var backupCheckpointID: String {
+    get {_storage._backupCheckpointID}
+    set {_uniqueStorage()._backupCheckpointID = newValue}
+  }
+
+  public var diffs: [HV1FileUnifiedDiff] {
+    get {_storage._diffs}
+    set {_uniqueStorage()._diffs = newValue}
+  }
+
+  public var commitHash: String {
+    get {_storage._commitHash}
+    set {_uniqueStorage()._commitHash = newValue}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "harness.v1"
@@ -1487,6 +1855,10 @@ nonisolated extension HV1InterruptDecision: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension HV1McpConnectionState: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MCP_CONNECTION_STATE_UNSPECIFIED\0\u{1}MCP_CONNECTION_STATE_DISCONNECTED\0\u{1}MCP_CONNECTION_STATE_CONNECTING\0\u{1}MCP_CONNECTION_STATE_CONNECTED\0\u{1}MCP_CONNECTION_STATE_FAILED\0")
+}
+
+nonisolated extension HV1GitActionKind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0GIT_ACTION_KIND_UNSPECIFIED\0\u{1}GIT_ACTION_KIND_STATUS\0\u{1}GIT_ACTION_KIND_INIT\0\u{1}GIT_ACTION_KIND_STAGE\0\u{1}GIT_ACTION_KIND_UNSTAGE\0\u{1}GIT_ACTION_KIND_DISCARD\0\u{1}GIT_ACTION_KIND_COMMIT\0\u{1}GIT_ACTION_KIND_DIFF\0\u{1}GIT_ACTION_KIND_COMMIT_DIFF\0\u{1}GIT_ACTION_KIND_PULL\0\u{1}GIT_ACTION_KIND_PUSH\0")
 }
 
 nonisolated extension HV1ComputeTarget: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -1908,7 +2280,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskCommitBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}cancelled\0\u{3}error_message\0\u{3}final_messages\0\u{3}final_todos\0\u{3}memory_mutations\0\u{3}git_outcome\0\u{1}artifacts\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pause_reason\0\u{3}pause_detail\0\u{3}goal_unverified_reason\0\u{3}replace_todos\0\u{3}commit_version\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}cancelled\0\u{3}error_message\0\u{3}final_messages\0\u{3}final_todos\0\u{3}memory_mutations\0\u{3}git_outcome\0\u{1}artifacts\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pause_reason\0\u{3}pause_detail\0\u{3}goal_unverified_reason\0\u{3}replace_todos\0\u{3}commit_version\0\u{1}checkpoints\0\u{3}checkpoint_blobs\0")
 
   fileprivate class _StorageClass {
     var _runID: String = String()
@@ -1927,6 +2299,8 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
     var _goalUnverifiedReason: String = String()
     var _replaceTodos: Bool = false
     var _commitVersion: UInt64 = 0
+    var _checkpoints: [HV1CheckpointRecord] = []
+    var _checkpointBlobs: [HV1CheckpointBlob] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1953,6 +2327,8 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
       _goalUnverifiedReason = source._goalUnverifiedReason
       _replaceTodos = source._replaceTodos
       _commitVersion = source._commitVersion
+      _checkpoints = source._checkpoints
+      _checkpointBlobs = source._checkpointBlobs
     }
   }
 
@@ -1987,6 +2363,8 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
         case 14: try { try decoder.decodeSingularStringField(value: &_storage._goalUnverifiedReason) }()
         case 15: try { try decoder.decodeSingularBoolField(value: &_storage._replaceTodos) }()
         case 16: try { try decoder.decodeSingularUInt64Field(value: &_storage._commitVersion) }()
+        case 17: try { try decoder.decodeRepeatedMessageField(value: &_storage._checkpoints) }()
+        case 18: try { try decoder.decodeRepeatedMessageField(value: &_storage._checkpointBlobs) }()
         default: break
         }
       }
@@ -2047,6 +2425,12 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
       if _storage._commitVersion != 0 {
         try visitor.visitSingularUInt64Field(value: _storage._commitVersion, fieldNumber: 16)
       }
+      if !_storage._checkpoints.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._checkpoints, fieldNumber: 17)
+      }
+      if !_storage._checkpointBlobs.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._checkpointBlobs, fieldNumber: 18)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2072,6 +2456,8 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
         if _storage._goalUnverifiedReason != rhs_storage._goalUnverifiedReason {return false}
         if _storage._replaceTodos != rhs_storage._replaceTodos {return false}
         if _storage._commitVersion != rhs_storage._commitVersion {return false}
+        if _storage._checkpoints != rhs_storage._checkpoints {return false}
+        if _storage._checkpointBlobs != rhs_storage._checkpointBlobs {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -2682,7 +3068,7 @@ nonisolated extension HV1McpDiscovery: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RunEvent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0\u{3}mcp_discovery\0\u{3}sandbox_status\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0\u{3}mcp_discovery\0\u{3}sandbox_status\0\u{3}checkpoint_created\0")
 
   fileprivate class _StorageClass {
     var _runID: String = String()
@@ -2917,6 +3303,19 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
             _storage._payload = .sandboxStatus(v)
           }
         }()
+        case 20: try {
+          var v: HV1CheckpointRecord?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .checkpointCreated(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .checkpointCreated(v)
+          }
+        }()
         default: break
         }
       }
@@ -3001,6 +3400,10 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
       case .sandboxStatus?: try {
         guard case .sandboxStatus(let v)? = _storage._payload else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 19)
+      }()
+      case .checkpointCreated?: try {
+        guard case .checkpointCreated(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 20)
       }()
       case nil: break
       }
@@ -3836,6 +4239,604 @@ nonisolated extension HV1RetryMcpServerResponse: SwiftProtobuf.Message, SwiftPro
 
   public static func ==(lhs: HV1RetryMcpServerResponse, rhs: HV1RetryMcpServerResponse) -> Bool {
     if lhs.ok != rhs.ok {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ListCheckpointsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListCheckpointsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ListCheckpointsRequest, rhs: HV1ListCheckpointsRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ListCheckpointsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListCheckpointsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}checkpoints\0\u{3}session_changes\0\u{3}max_tracked_file_bytes\0\u{3}max_workspace_scan_files\0\u{3}excluded_directories\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.checkpoints) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.sessionChanges) }()
+      case 3: try { try decoder.decodeSingularInt64Field(value: &self.maxTrackedFileBytes) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.maxWorkspaceScanFiles) }()
+      case 5: try { try decoder.decodeRepeatedStringField(value: &self.excludedDirectories) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.checkpoints.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.checkpoints, fieldNumber: 1)
+    }
+    if !self.sessionChanges.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.sessionChanges, fieldNumber: 2)
+    }
+    if self.maxTrackedFileBytes != 0 {
+      try visitor.visitSingularInt64Field(value: self.maxTrackedFileBytes, fieldNumber: 3)
+    }
+    if self.maxWorkspaceScanFiles != 0 {
+      try visitor.visitSingularInt32Field(value: self.maxWorkspaceScanFiles, fieldNumber: 4)
+    }
+    if !self.excludedDirectories.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.excludedDirectories, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ListCheckpointsResponse, rhs: HV1ListCheckpointsResponse) -> Bool {
+    if lhs.checkpoints != rhs.checkpoints {return false}
+    if lhs.sessionChanges != rhs.sessionChanges {return false}
+    if lhs.maxTrackedFileBytes != rhs.maxTrackedFileBytes {return false}
+    if lhs.maxWorkspaceScanFiles != rhs.maxWorkspaceScanFiles {return false}
+    if lhs.excludedDirectories != rhs.excludedDirectories {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CreateManualCheckpointRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CreateManualCheckpointRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{1}title\0\u{1}target\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._target) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 2)
+    }
+    try { if let v = self._target {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CreateManualCheckpointRequest, rhs: HV1CreateManualCheckpointRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs._target != rhs._target {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CreateManualCheckpointResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CreateManualCheckpointResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}checkpoint\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._checkpoint) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._checkpoint {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CreateManualCheckpointResponse, rhs: HV1CreateManualCheckpointResponse) -> Bool {
+    if lhs._checkpoint != rhs._checkpoint {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1GetCheckpointDiffRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetCheckpointDiffRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}checkpoint_id\0\u{3}compare_to_checkpoint_id\0\u{3}relative_path\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.checkpointID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.compareToCheckpointID) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.relativePath) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.checkpointID.isEmpty {
+      try visitor.visitSingularStringField(value: self.checkpointID, fieldNumber: 2)
+    }
+    if !self.compareToCheckpointID.isEmpty {
+      try visitor.visitSingularStringField(value: self.compareToCheckpointID, fieldNumber: 3)
+    }
+    if !self.relativePath.isEmpty {
+      try visitor.visitSingularStringField(value: self.relativePath, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1GetCheckpointDiffRequest, rhs: HV1GetCheckpointDiffRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.checkpointID != rhs.checkpointID {return false}
+    if lhs.compareToCheckpointID != rhs.compareToCheckpointID {return false}
+    if lhs.relativePath != rhs.relativePath {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1GetCheckpointDiffResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetCheckpointDiffResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}diffs\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.diffs) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.diffs.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.diffs, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1GetCheckpointDiffResponse, rhs: HV1GetCheckpointDiffResponse) -> Bool {
+    if lhs.diffs != rhs.diffs {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RestoreCheckpointRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RestoreCheckpointRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}checkpoint_id\0\u{3}rewind_messages\0\u{1}target\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.checkpointID) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.rewindMessages) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._target) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.checkpointID.isEmpty {
+      try visitor.visitSingularStringField(value: self.checkpointID, fieldNumber: 2)
+    }
+    if self.rewindMessages != false {
+      try visitor.visitSingularBoolField(value: self.rewindMessages, fieldNumber: 3)
+    }
+    try { if let v = self._target {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RestoreCheckpointRequest, rhs: HV1RestoreCheckpointRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.checkpointID != rhs.checkpointID {return false}
+    if lhs.rewindMessages != rhs.rewindMessages {return false}
+    if lhs._target != rhs._target {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RestoreCheckpointResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RestoreCheckpointResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}restored_files\0\u{3}deleted_files\0\u{3}backup_checkpoint_id\0\u{3}messages_rewound\0\u{3}message_count\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.restoredFiles) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.deletedFiles) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.backupCheckpointID) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.messagesRewound) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.messageCount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.restoredFiles.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.restoredFiles, fieldNumber: 1)
+    }
+    if !self.deletedFiles.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.deletedFiles, fieldNumber: 2)
+    }
+    if !self.backupCheckpointID.isEmpty {
+      try visitor.visitSingularStringField(value: self.backupCheckpointID, fieldNumber: 3)
+    }
+    if self.messagesRewound != false {
+      try visitor.visitSingularBoolField(value: self.messagesRewound, fieldNumber: 4)
+    }
+    if self.messageCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.messageCount, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RestoreCheckpointResponse, rhs: HV1RestoreCheckpointResponse) -> Bool {
+    if lhs.restoredFiles != rhs.restoredFiles {return false}
+    if lhs.deletedFiles != rhs.deletedFiles {return false}
+    if lhs.backupCheckpointID != rhs.backupCheckpointID {return false}
+    if lhs.messagesRewound != rhs.messagesRewound {return false}
+    if lhs.messageCount != rhs.messageCount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RevertSessionFilesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RevertSessionFilesRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}relative_paths\0\u{3}revert_all\0\u{1}target\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.relativePaths) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.revertAll) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._target) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.relativePaths.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.relativePaths, fieldNumber: 2)
+    }
+    if self.revertAll != false {
+      try visitor.visitSingularBoolField(value: self.revertAll, fieldNumber: 3)
+    }
+    try { if let v = self._target {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RevertSessionFilesRequest, rhs: HV1RevertSessionFilesRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.relativePaths != rhs.relativePaths {return false}
+    if lhs.revertAll != rhs.revertAll {return false}
+    if lhs._target != rhs._target {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RevertSessionFilesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RevertSessionFilesResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}restored_files\0\u{3}deleted_files\0\u{3}backup_checkpoint_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.restoredFiles) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.deletedFiles) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.backupCheckpointID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.restoredFiles.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.restoredFiles, fieldNumber: 1)
+    }
+    if !self.deletedFiles.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.deletedFiles, fieldNumber: 2)
+    }
+    if !self.backupCheckpointID.isEmpty {
+      try visitor.visitSingularStringField(value: self.backupCheckpointID, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RevertSessionFilesResponse, rhs: HV1RevertSessionFilesResponse) -> Bool {
+    if lhs.restoredFiles != rhs.restoredFiles {return false}
+    if lhs.deletedFiles != rhs.deletedFiles {return false}
+    if lhs.backupCheckpointID != rhs.backupCheckpointID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RunGitActionRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RunGitActionRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{1}action\0\u{1}paths\0\u{1}all\0\u{3}commit_message\0\u{3}stage_all_if_empty\0\u{1}staged\0\u{3}commit_hash\0\u{3}target_branch\0\u{1}target\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.action) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.paths) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.all) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.commitMessage) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.stageAllIfEmpty) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.staged) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.commitHash) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.targetBranch) }()
+      case 10: try { try decoder.decodeSingularMessageField(value: &self._target) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if self.action != .unspecified {
+      try visitor.visitSingularEnumField(value: self.action, fieldNumber: 2)
+    }
+    if !self.paths.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.paths, fieldNumber: 3)
+    }
+    if self.all != false {
+      try visitor.visitSingularBoolField(value: self.all, fieldNumber: 4)
+    }
+    if !self.commitMessage.isEmpty {
+      try visitor.visitSingularStringField(value: self.commitMessage, fieldNumber: 5)
+    }
+    if self.stageAllIfEmpty != false {
+      try visitor.visitSingularBoolField(value: self.stageAllIfEmpty, fieldNumber: 6)
+    }
+    if self.staged != false {
+      try visitor.visitSingularBoolField(value: self.staged, fieldNumber: 7)
+    }
+    if !self.commitHash.isEmpty {
+      try visitor.visitSingularStringField(value: self.commitHash, fieldNumber: 8)
+    }
+    if !self.targetBranch.isEmpty {
+      try visitor.visitSingularStringField(value: self.targetBranch, fieldNumber: 9)
+    }
+    try { if let v = self._target {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RunGitActionRequest, rhs: HV1RunGitActionRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.action != rhs.action {return false}
+    if lhs.paths != rhs.paths {return false}
+    if lhs.all != rhs.all {return false}
+    if lhs.commitMessage != rhs.commitMessage {return false}
+    if lhs.stageAllIfEmpty != rhs.stageAllIfEmpty {return false}
+    if lhs.staged != rhs.staged {return false}
+    if lhs.commitHash != rhs.commitHash {return false}
+    if lhs.targetBranch != rhs.targetBranch {return false}
+    if lhs._target != rhs._target {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RunGitActionResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RunGitActionResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}status\0\u{1}message\0\u{3}backup_checkpoint_id\0\u{1}diffs\0\u{3}commit_hash\0")
+
+  fileprivate class _StorageClass {
+    var _status: HV1GitWorkspaceStatus? = nil
+    var _message: String = String()
+    var _backupCheckpointID: String = String()
+    var _diffs: [HV1FileUnifiedDiff] = []
+    var _commitHash: String = String()
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _status = source._status
+      _message = source._message
+      _backupCheckpointID = source._backupCheckpointID
+      _diffs = source._diffs
+      _commitHash = source._commitHash
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularMessageField(value: &_storage._status) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._message) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._backupCheckpointID) }()
+        case 4: try { try decoder.decodeRepeatedMessageField(value: &_storage._diffs) }()
+        case 5: try { try decoder.decodeSingularStringField(value: &_storage._commitHash) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      try { if let v = _storage._status {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+      } }()
+      if !_storage._message.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._message, fieldNumber: 2)
+      }
+      if !_storage._backupCheckpointID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._backupCheckpointID, fieldNumber: 3)
+      }
+      if !_storage._diffs.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._diffs, fieldNumber: 4)
+      }
+      if !_storage._commitHash.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._commitHash, fieldNumber: 5)
+      }
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RunGitActionResponse, rhs: HV1RunGitActionResponse) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._status != rhs_storage._status {return false}
+        if _storage._message != rhs_storage._message {return false}
+        if _storage._backupCheckpointID != rhs_storage._backupCheckpointID {return false}
+        if _storage._diffs != rhs_storage._diffs {return false}
+        if _storage._commitHash != rhs_storage._commitHash {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

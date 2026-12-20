@@ -1,32 +1,36 @@
 pub mod artifacts;
+pub mod checkpoints;
+pub mod images;
 pub mod mcp;
 pub mod permissions;
 
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use dashmap::DashMap;
 use harness_llm::ToolDefinition;
 use harness_proto::harness::v1::{
-    FileChangeDiff, ImageRef, McpDiscovery, SandboxPolicy, SkillBundle, TodoItem, TodoStatus,
+    CheckpointRecord, FileChangeDiff, ImageRef, McpDiscovery, SandboxPolicy, SkillBundle, TodoItem,
+    TodoStatus,
 };
 use harness_sandbox::{run_shell_command, ProcessRegistry, SandboxConfig};
 use ignore::WalkBuilder;
 use regex::Regex;
 use serde_json::{json, Value};
-use similar::TextDiff;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::checkpoints::CheckpointTracker;
 use crate::mcp::McpHub;
 
 #[derive(Debug, Clone)]
 pub struct ToolExecutionOutput {
     pub content: String,
     pub is_error: bool,
-    pub file_diff: Option<FileChangeDiff>,
+    pub file_diffs: Vec<FileChangeDiff>,
+    pub checkpoint: Option<CheckpointRecord>,
     pub updated_todos: Option<Vec<TodoItem>>,
     pub images: Vec<ImageRef>,
     pub updated_mcp_discovery: Option<McpDiscovery>,
@@ -37,7 +41,8 @@ impl ToolExecutionOutput {
         Self {
             content: content.into(),
             is_error: false,
-            file_diff: None,
+            file_diffs: Vec::new(),
+            checkpoint: None,
             updated_todos: None,
             images: Vec::new(),
             updated_mcp_discovery: None,
@@ -48,7 +53,8 @@ impl ToolExecutionOutput {
         Self {
             content: format!("Error: {}", msg.into()),
             is_error: true,
-            file_diff: None,
+            file_diffs: Vec::new(),
+            checkpoint: None,
             updated_todos: None,
             images: Vec::new(),
             updated_mcp_discovery: None,
@@ -219,6 +225,9 @@ pub struct ToolSuite {
     pub artifacts: Option<artifacts::ArtifactClient>,
     github_auth: Option<Arc<EphemeralGitHubAuth>>,
     mcp_status_sink: Option<Arc<dyn Fn(McpDiscovery) + Send + Sync>>,
+    pub checkpoints: CheckpointTracker,
+    model_name: String,
+    model_accepts_images: bool,
 }
 
 impl ToolSuite {
@@ -231,6 +240,14 @@ impl ToolSuite {
         mcp_hub: McpHub,
         proc_registry: Arc<ProcessRegistry>,
     ) -> Self {
+        let checkpoints = CheckpointTracker::new(
+            workspace.clone(),
+            &runtime_dir,
+            String::new(),
+            String::new(),
+            "main".to_string(),
+            false,
+        );
         Self {
             workspace,
             runtime_dir,
@@ -246,7 +263,21 @@ impl ToolSuite {
             artifacts: None,
             github_auth: None,
             mcp_status_sink: None,
+            checkpoints,
+            model_name: String::new(),
+            model_accepts_images: true,
         }
+    }
+
+    pub fn with_checkpoints(mut self, tracker: CheckpointTracker) -> Self {
+        self.checkpoints = tracker;
+        self
+    }
+
+    pub fn with_model_vision(mut self, model_name: String, accepts_images: bool) -> Self {
+        self.model_name = model_name;
+        self.model_accepts_images = accepts_images;
+        self
     }
 
     pub fn with_github_auth(mut self, auth: Option<Arc<EphemeralGitHubAuth>>) -> Self {
@@ -284,6 +315,9 @@ impl ToolSuite {
             artifacts: self.artifacts.clone(),
             github_auth: self.github_auth.clone(),
             mcp_status_sink: self.mcp_status_sink.clone(),
+            checkpoints: self.checkpoints.for_subagent("subagent"),
+            model_name: self.model_name.clone(),
+            model_accepts_images: self.model_accepts_images,
         }
     }
 
@@ -347,7 +381,7 @@ impl ToolSuite {
             },
             ToolDefinition {
                 name: "read_file".to_string(),
-                description: "Read UTF-8 text by path or artifact://ID (1-based offset and line limit).".to_string(),
+                description: "Read UTF-8 text by path or artifact://ID (1-based offset and line limit). For images, use read_image.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -355,6 +389,17 @@ impl ToolSuite {
                         "offset": { "type": "integer", "description": "1-based starting line" },
                         "byte_offset": { "type": "integer", "description": "For artifact:// only, read a binary slice as base64 from this zero-based byte offset" },
                         "limit": { "type": "integer", "description": "Maximum number of lines to return" }
+                    },
+                    "required": ["path"]
+                }),
+            },
+            ToolDefinition {
+                name: "read_image".to_string(),
+                description: "Read an image file (PNG, JPEG, WebP, GIF, HEIC, TIFF, BMP) by workspace path or artifact://ID and attach it for visual inspection.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string", "description": "Path to the image file or artifact://ID" }
                     },
                     "required": ["path"]
                 }),
@@ -539,6 +584,7 @@ impl ToolSuite {
                 artifacts::lookup(self.artifacts.as_ref(), id, input, cancel).await
             }
             "read_file" => self.exec_read_file(input),
+            "read_image" => self.exec_read_image(input, cancel).await,
             "write_file" => self.exec_write_file(input),
             "edit_file" => self.exec_edit_file(input),
             "glob" => self.exec_glob(input),
@@ -551,7 +597,8 @@ impl ToolSuite {
                     Ok(outcome) => ToolExecutionOutput {
                         content: outcome.content,
                         is_error: outcome.is_error,
-                        file_diff: None,
+                        file_diffs: Vec::new(),
+                        checkpoint: None,
                         updated_todos: None,
                         images: outcome.images,
                         updated_mcp_discovery: None,
@@ -718,7 +765,14 @@ impl ToolSuite {
             ));
         }
 
-        match run_shell_command(
+        let track_files = !permissions::is_read_only_shell(cmd);
+        let before_tree = if track_files {
+            Some(self.checkpoints.capture_workspace_tree().0)
+        } else {
+            None
+        };
+
+        let mut out = match run_shell_command(
             cmd,
             &sb_cfg,
             Duration::from_secs(timeout_secs),
@@ -759,6 +813,87 @@ impl ToolSuite {
                 out
             }
             Err(e) => ToolExecutionOutput::err(e.to_string()),
+        };
+
+        if let Some(ref before) = before_tree {
+            let (diffs, cp) = self.checkpoints.record_workspace_mutation(before, cmd);
+            out.file_diffs = diffs;
+            out.checkpoint = cp;
+        }
+        out
+    }
+
+    async fn exec_read_image(&self, input: &Value, cancel: &CancellationToken) -> ToolExecutionOutput {
+        let Some(raw_p) = input.get("path").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("path is required");
+        };
+        let raw_p = raw_p.trim();
+        if raw_p.is_empty() {
+            return ToolExecutionOutput::err("path is required");
+        }
+        if !self.model_accepts_images {
+            let label = if self.model_name.is_empty() {
+                "current model"
+            } else {
+                self.model_name.as_str()
+            };
+            return ToolExecutionOutput::err(format!(
+                "current model '{label}' does not support image input; switch to a vision-capable model before calling read_image"
+            ));
+        }
+
+        let (bytes, filename) = if let Some(id) = raw_p.strip_prefix("artifact://") {
+            let Some(ref client) = self.artifacts else {
+                return ToolExecutionOutput::err("Artifact service unavailable");
+            };
+            let fetched = tokio::select! {
+                _ = cancel.cancelled() => return ToolExecutionOutput::err("Cancelled"),
+                res = client.fetch_bytes(id, images::MAX_IMAGE_RAW_BYTES) => res,
+            };
+            match fetched {
+                Ok(pair) => pair,
+                Err(e) => return ToolExecutionOutput::err(format!("cannot read '{raw_p}': {e}")),
+            }
+        } else {
+            let path = self.resolve_path(raw_p);
+            if path.is_dir() {
+                return ToolExecutionOutput::err(format!("'{raw_p}' is a directory, not an image file"));
+            }
+            let meta = match std::fs::metadata(&path) {
+                Ok(m) => m,
+                Err(e) => return ToolExecutionOutput::err(format!("cannot read '{raw_p}': {e}")),
+            };
+            if meta.len() as usize > images::MAX_IMAGE_RAW_BYTES {
+                return ToolExecutionOutput::err(format!(
+                    "'{raw_p}' exceeds maximum image size ({} bytes)",
+                    meta.len()
+                ));
+            }
+            let data = match std::fs::read(&path) {
+                Ok(b) => b,
+                Err(e) => return ToolExecutionOutput::err(format!("cannot read '{raw_p}': {e}")),
+            };
+            let fname = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(raw_p)
+                .to_string();
+            (data, fname)
+        };
+
+        match images::ingest_image_bytes(&bytes, filename) {
+            Ok(img) => {
+                let mut out = ToolExecutionOutput::ok(format!(
+                    "Loaded image {raw_p} ({}, {}×{} px, {} bytes).",
+                    img.mime_type,
+                    img.width,
+                    img.height,
+                    img.inline_bytes.len()
+                ));
+                out.images.push(img);
+                out
+            }
+            Err(e) => ToolExecutionOutput::err(format!("cannot decode image '{raw_p}': {e}")),
         }
     }
 
@@ -774,6 +909,12 @@ impl ToolSuite {
             Ok(b) => b,
             Err(e) => return ToolExecutionOutput::err(format!("cannot read '{raw_p}': {e}")),
         };
+        if images::is_image_path(&path) || images::is_image_magic(&bytes) {
+            return ToolExecutionOutput::err(format!(
+                "'{raw_p}' is a binary image file ({} bytes). Use read_image to inspect images.",
+                bytes.len()
+            ));
+        }
         let probe_len = bytes.len().min(8192);
         if bytes[..probe_len].contains(&0) {
             return ToolExecutionOutput::err(format!(
@@ -832,6 +973,7 @@ impl ToolSuite {
         if let Some(conflict) = self.check_external_conflict(&path, raw_p, before.as_deref()) {
             return ToolExecutionOutput::err(conflict);
         }
+        let before_snap = self.checkpoints.capture_file(&path);
         if let Some(parent) = path.parent() {
             if let Err(e) = std::fs::create_dir_all(parent) {
                 return ToolExecutionOutput::err(format!("create parent dir: {e}"));
@@ -842,22 +984,14 @@ impl ToolSuite {
         }
         self.record_observed(&path, content);
 
-        let change_kind = if before.is_some() {
-            "modified"
-        } else {
-            "created"
-        };
-        let rel = self.relative_display(&path, raw_p);
-        let diff = build_unified_diff(&rel, before.as_deref().unwrap_or(""), content);
-
+        let (diff_opt, cp_opt) =
+            self.checkpoints
+                .record_single_file_mutation(&path, before_snap, "write_file");
         let mut out = ToolExecutionOutput::ok(format!("Wrote {} bytes to {raw_p}", content.len()));
-        out.file_diff = Some(FileChangeDiff {
-            path: rel,
-            unified_diff: diff,
-            change_kind: change_kind.to_string(),
-            tool_name: "write_file".to_string(),
-            timestamp_unix_ms: now_ms(),
-        });
+        if let Some(diff) = diff_opt {
+            out.file_diffs.push(diff);
+        }
+        out.checkpoint = cp_opt;
         out
     }
 
@@ -933,22 +1067,21 @@ impl ToolSuite {
             }
         }
 
+        let before_snap = self.checkpoints.capture_file(&path);
         if let Err(e) = std::fs::write(&path, &updated) {
             return ToolExecutionOutput::err(format!("write '{raw_p}': {e}"));
         }
         self.record_observed(&path, &updated);
 
-        let rel = self.relative_display(&path, raw_p);
-        let diff = build_unified_diff(&rel, &before, &updated);
+        let (diff_opt, cp_opt) =
+            self.checkpoints
+                .record_single_file_mutation(&path, before_snap, "edit_file");
         let mut out =
             ToolExecutionOutput::ok(format!("Applied {} edit(s) to {raw_p}", pairs.len()));
-        out.file_diff = Some(FileChangeDiff {
-            path: rel,
-            unified_diff: diff,
-            change_kind: "modified".to_string(),
-            tool_name: "edit_file".to_string(),
-            timestamp_unix_ms: now_ms(),
-        });
+        if let Some(diff) = diff_opt {
+            out.file_diffs.push(diff);
+        }
+        out.checkpoint = cp_opt;
         out
     }
 
@@ -1129,20 +1262,6 @@ impl ToolSuite {
         ToolExecutionOutput::ok(out)
     }
 
-    fn relative_display(&self, path: &Path, fallback: &str) -> String {
-        path.strip_prefix(&self.workspace)
-            .ok()
-            .and_then(|p| p.to_str().map(ToOwned::to_owned))
-            .unwrap_or_else(|| fallback.to_string())
-    }
-}
-
-fn build_unified_diff(rel_path: &str, before: &str, after: &str) -> String {
-    let diff = TextDiff::from_lines(before, after);
-    diff.unified_diff()
-        .context_radius(3)
-        .header(&format!("a/{rel_path}"), &format!("b/{rel_path}"))
-        .to_string()
 }
 
 fn glob_to_regex(pat: &str) -> String {
@@ -1173,14 +1292,6 @@ fn glob_to_regex(pat: &str) -> String {
     } else {
         re
     }
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|d| i64::try_from(d.as_millis()).ok())
-        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -1327,6 +1438,126 @@ mod isolation_tests {
         assert!(!parent.exec_read_file(&json!({"path":"dir/../a"})).is_error);
         assert!(!parent.exec_edit_file(&edit).is_error);
         assert_eq!(std::fs::read_to_string(root.join("a"))?, "done");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn f01_f02_foreground_bash_tracks_created_modified_deleted_and_checkpoints() -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let rt = tempfile::tempdir()?;
+        std::fs::write(root.join("keep.txt"), "original\n")?;
+        std::fs::write(root.join("drop.txt"), "goodbye\n")?;
+
+        let tracker = CheckpointTracker::new(
+            root.to_path_buf(),
+            rt.path(),
+            "sess-f01".into(),
+            "run-f01".into(),
+            "main".into(),
+            true,
+        );
+        tracker.set_anchor_message_count(2);
+        let tools = ToolSuite::new(
+            root.into(),
+            rt.path().into(),
+            SandboxPolicy {
+                enabled: false,
+                ..Default::default()
+            },
+            vec![],
+            vec![],
+            McpHub::default(),
+            ProcessRegistry::new(),
+        )
+        .with_checkpoints(tracker);
+        let cancel = CancellationToken::new();
+
+        // Read-only command should not emit diffs or checkpoints.
+        let ro = tools
+            .exec_bash(&json!({"command": "ls"}), &cancel)
+            .await;
+        assert!(!ro.is_error);
+        assert!(ro.file_diffs.is_empty());
+        assert!(ro.checkpoint.is_none());
+
+        // Mutating foreground command creates, modifies, and deletes files.
+        let mut_out = tools
+            .exec_bash(
+                &json!({"command": "printf 'updated\\n' > keep.txt && printf 'fresh\\n' > added.txt && rm drop.txt"}),
+                &cancel,
+            )
+            .await;
+        assert!(!mut_out.is_error);
+        assert_eq!(mut_out.file_diffs.len(), 3);
+        let kinds: std::collections::HashMap<_, _> = mut_out
+            .file_diffs
+            .iter()
+            .map(|d| (d.path.as_str(), d.change_kind.as_str()))
+            .collect();
+        assert_eq!(kinds.get("added.txt"), Some(&"created"));
+        assert_eq!(kinds.get("keep.txt"), Some(&"modified"));
+        assert_eq!(kinds.get("drop.txt"), Some(&"deleted"));
+        for d in &mut_out.file_diffs {
+            assert_eq!(d.tool_name, "bash");
+            assert_eq!(d.session_id, "sess-f01");
+            assert_eq!(d.agent_name, "main");
+            assert_eq!(d.anchor_message_count, Some(2));
+            assert!(!d.checkpoint_id.is_empty());
+        }
+        let cp = mut_out.checkpoint.expect("checkpoint created");
+        assert_eq!(cp.changes.len(), 3);
+        let (cps, blobs) = tools.checkpoints.snapshot_for_commit();
+        assert_eq!(cps.len(), 1);
+        assert!(blobs.len() >= 3);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn f05_read_image_and_text_only_guard() -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let rt = tempfile::tempdir()?;
+        // Valid 1x1 red PNG
+        let png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+        let png_bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, png_b64)?;
+        std::fs::write(root.join("sample.png"), &png_bytes)?;
+
+        let cancel = CancellationToken::new();
+        let vision_tools = suite(root).with_model_vision("gpt-4o".into(), true);
+
+        // read_file on PNG directs model to read_image.
+        let rf = vision_tools.exec_read_file(&json!({"path": "sample.png"}));
+        assert!(rf.is_error);
+        assert!(rf.content.contains("read_image"));
+
+        // read_image succeeds and attaches actual image bytes.
+        let ri = vision_tools
+            .execute("read_image", &json!({"path": "sample.png"}), &cancel)
+            .await;
+        assert!(!ri.is_error, "unexpected error: {}", ri.content);
+        assert_eq!(ri.images.len(), 1);
+        assert_eq!(ri.images[0].mime_type, "image/png");
+        assert_eq!(ri.images[0].width, 1);
+        assert_eq!(ri.images[0].height, 1);
+
+        // Known text-only model rejects read_image before loading.
+        let text_only = ToolSuite::new(
+            root.into(),
+            rt.path().into(),
+            SandboxPolicy::default(),
+            vec![],
+            vec![],
+            McpHub::default(),
+            ProcessRegistry::new(),
+        )
+        .with_model_vision("deepseek-chat".into(), false);
+        let denied = text_only
+            .execute("read_image", &json!({"path": "sample.png"}), &cancel)
+            .await;
+        assert!(denied.is_error);
+        assert!(denied.images.is_empty());
+        assert!(denied.content.contains("does not support image input"));
         Ok(())
     }
 }

@@ -1123,7 +1123,13 @@ fn decode_mcp_image(b64: &str, mime: &str, filename: String) -> Option<ImageRef>
     if decoded.is_empty() || decoded.len() > MAX_MCP_IMAGE_BYTES {
         return None;
     }
-    let (width, height) = sniff_image_dimensions(&decoded).unwrap_or((0, 0));
+    if let Ok(normalized) = crate::images::ingest_image_bytes(&decoded, filename.clone()) {
+        return Some(normalized);
+    }
+    // Fallback for synthetic/minimal test payloads or unknown raster formats within size limit.
+    let (width, height) = crate::images::sniff_dimensions(&decoded)
+        .map(|(w, h)| (w as i32, h as i32))
+        .unwrap_or((0, 0));
     Some(ImageRef {
         artifact_id: String::new(),
         mime_type: mime.to_string(),
@@ -1133,22 +1139,6 @@ fn decode_mcp_image(b64: &str, mime: &str, filename: String) -> Option<ImageRef>
         height,
         filename,
     })
-}
-
-fn sniff_image_dimensions(bytes: &[u8]) -> Option<(i32, i32)> {
-    // PNG: 8-byte signature + IHDR chunk (width at 16..20, height at 20..24)
-    if bytes.len() >= 24 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        let w = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
-        let h = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
-        return Some((w as i32, h as i32));
-    }
-    // GIF: GIF87a / GIF89a, little-endian u16 at 6..10
-    if bytes.len() >= 10 && (bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")) {
-        let w = u16::from_le_bytes([bytes[6], bytes[7]]);
-        let h = u16::from_le_bytes([bytes[8], bytes[9]]);
-        return Some((i32::from(w), i32::from(h)));
-    }
-    None
 }
 
 #[cfg(test)]

@@ -498,7 +498,7 @@ pub fn evaluate_permission(
         }
     } else if write || matches!(tool_name, "read_file" | "read_image" | "grep" | "glob") {
         if let Some(raw) = input["path"].as_str() {
-            if tool_name == "read_file" && raw.starts_with("artifact://") {
+            if matches!(tool_name, "read_file" | "read_image") && raw.starts_with("artifact://") {
                 return Allow;
             }
             let outcome = path_permission(raw, workspace, policy, write);

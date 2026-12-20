@@ -172,6 +172,30 @@ public object WorkerToControlFrameKt {
     public fun hasUpdateReport(): kotlin.Boolean {
       return _builder.hasUpdateReport()
     }
+
+    /**
+     * `.harness.v1.WorkspaceActionResponse workspace_action_result = 7 [json_name = "workspaceActionResult"];`
+     */
+    public var workspaceActionResult: com.harnessgroup.v1.WorkspaceActionResponse
+      @kotlin.jvm.JvmName("getWorkspaceActionResult")
+        get() = _builder.workspaceActionResult
+      @kotlin.jvm.JvmName("setWorkspaceActionResult")
+        set(value) {
+        _builder.workspaceActionResult = value
+      }
+    /**
+     * `.harness.v1.WorkspaceActionResponse workspace_action_result = 7 [json_name = "workspaceActionResult"];`
+     */
+    public fun clearWorkspaceActionResult() {
+      _builder.clearWorkspaceActionResult()
+    }
+    /**
+     * `.harness.v1.WorkspaceActionResponse workspace_action_result = 7 [json_name = "workspaceActionResult"];`
+     * @return Whether the workspaceActionResult field is set.
+     */
+    public fun hasWorkspaceActionResult(): kotlin.Boolean {
+      return _builder.hasWorkspaceActionResult()
+    }
     public val frameCase: com.harnessgroup.v1.WorkerToControlFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -199,4 +223,7 @@ public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.runCommitOrNull: co
 
 public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.updateReportOrNull: com.harnessgroup.v1.WorkerUpdateReport?
   get() = if (hasUpdateReport()) getUpdateReport() else null
+
+public val com.harnessgroup.v1.WorkerToControlFrameOrBuilder.workspaceActionResultOrNull: com.harnessgroup.v1.WorkspaceActionResponse?
+  get() = if (hasWorkspaceActionResult()) getWorkspaceActionResult() else null
 

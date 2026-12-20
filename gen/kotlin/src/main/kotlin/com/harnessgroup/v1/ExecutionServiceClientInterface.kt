@@ -29,4 +29,16 @@ public interface ExecutionServiceClientInterface {
   public suspend fun revokeSessionGrant(request: RevokeSessionGrantRequest, headers: Headers = emptyMap()): ResponseMessage<RevokeSessionGrantResponse>
 
   public suspend fun retryMcpServer(request: RetryMcpServerRequest, headers: Headers = emptyMap()): ResponseMessage<RetryMcpServerResponse>
+
+  public suspend fun listCheckpoints(request: ListCheckpointsRequest, headers: Headers = emptyMap()): ResponseMessage<ListCheckpointsResponse>
+
+  public suspend fun createManualCheckpoint(request: CreateManualCheckpointRequest, headers: Headers = emptyMap()): ResponseMessage<CreateManualCheckpointResponse>
+
+  public suspend fun getCheckpointDiff(request: GetCheckpointDiffRequest, headers: Headers = emptyMap()): ResponseMessage<GetCheckpointDiffResponse>
+
+  public suspend fun restoreCheckpoint(request: RestoreCheckpointRequest, headers: Headers = emptyMap()): ResponseMessage<RestoreCheckpointResponse>
+
+  public suspend fun revertSessionFiles(request: RevertSessionFilesRequest, headers: Headers = emptyMap()): ResponseMessage<RevertSessionFilesResponse>
+
+  public suspend fun runGitAction(request: RunGitActionRequest, headers: Headers = emptyMap()): ResponseMessage<RunGitActionResponse>
 }

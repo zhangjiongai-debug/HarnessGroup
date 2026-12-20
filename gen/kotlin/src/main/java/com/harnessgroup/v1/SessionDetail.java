@@ -35,6 +35,7 @@ private static final long serialVersionUID = 0L;
     fileChanges_ = emptyList(com.harnessgroup.v1.FileChangeDiff.class);
     pendingInterrupts_ = emptyList(com.harnessgroup.v1.InterruptRequest.class);
     sessionGrants_ = emptyList(com.harnessgroup.v1.SessionGrant.class);
+    lastPushError_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -503,6 +504,56 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int CHECKPOINT_COUNT_FIELD_NUMBER = 11;
+  private int checkpointCount_ = 0;
+  /**
+   * <code>int32 checkpoint_count = 11 [json_name = "checkpointCount"];</code>
+   * @return The checkpointCount.
+   */
+  @java.lang.Override
+  public int getCheckpointCount() {
+    return checkpointCount_;
+  }
+
+  public static final int LAST_PUSH_ERROR_FIELD_NUMBER = 12;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object lastPushError_ = "";
+  /**
+   * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+   * @return The lastPushError.
+   */
+  @java.lang.Override
+  public java.lang.String getLastPushError() {
+    java.lang.Object ref = lastPushError_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      lastPushError_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+   * @return The bytes for lastPushError.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLastPushErrorBytes() {
+    java.lang.Object ref = lastPushError_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      lastPushError_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -534,6 +585,12 @@ private static final long serialVersionUID = 0L;
     writeSessionGrantsField(output);
     if (((bitField0_ & 0x00000004) != 0)) {
       writeSandboxStatusField(output);
+    }
+    if (checkpointCount_ != 0) {
+      output.writeInt32(11, checkpointCount_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lastPushError_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 12, lastPushError_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -608,6 +665,13 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(10, getSandboxStatus());
     }
+    if (checkpointCount_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(11, checkpointCount_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lastPushError_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(12, lastPushError_);
+    }
     return size;
   }
   @java.lang.Override
@@ -661,6 +725,10 @@ private static final long serialVersionUID = 0L;
       if (!getSandboxStatus()
           .equals(other.getSandboxStatus())) return false;
     }
+    if (getCheckpointCount()
+        != other.getCheckpointCount()) return false;
+    if (!getLastPushError()
+        .equals(other.getLastPushError())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -710,6 +778,10 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + SANDBOX_STATUS_FIELD_NUMBER;
       hash = (53 * hash) + getSandboxStatus().hashCode();
     }
+    hash = (37 * hash) + CHECKPOINT_COUNT_FIELD_NUMBER;
+    hash = (53 * hash) + getCheckpointCount();
+    hash = (37 * hash) + LAST_PUSH_ERROR_FIELD_NUMBER;
+    hash = (53 * hash) + getLastPushError().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -913,6 +985,8 @@ private static final long serialVersionUID = 0L;
         sandboxStatusBuilder_.dispose();
         sandboxStatusBuilder_ = null;
       }
+      checkpointCount_ = 0;
+      lastPushError_ = "";
       return this;
     }
 
@@ -1016,6 +1090,14 @@ private static final long serialVersionUID = 0L;
       } else {
         result.sessionGrants_ = sessionGrantsBuilder_.buildProtobufList();
       }
+      }
+      if (((from_bitField0_ & 0x00000400) != 0)) {
+        result.checkpointCount_ = checkpointCount_;
+        
+      }
+      if (((from_bitField0_ & 0x00000800) != 0)) {
+        result.lastPushError_ = lastPushError_;
+        ;
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1214,6 +1296,14 @@ private static final long serialVersionUID = 0L;
       if (other.hasSandboxStatus()) {
         mergeSandboxStatus(other.getSandboxStatus());
       }
+      if (other.getCheckpointCount() != 0) {
+        setCheckpointCount(other.getCheckpointCount());
+      }
+      if (!other.getLastPushError().isEmpty()) {
+        lastPushError_ = other.lastPushError_;
+        bitField0_ |= 0x00000800;
+        onChanged();
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1339,6 +1429,16 @@ private static final long serialVersionUID = 0L;
               parseSandboxStatusField(input, extensionRegistry);
               break;
             } // case 82
+            case 88: {
+              checkpointCount_ = input.readInt32();
+              bitField0_ |= 0x00000400;
+              break;
+            } // case 88
+            case 98: {
+              lastPushError_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000800;
+              break;
+            } // case 98
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -3214,6 +3314,110 @@ private static final long serialVersionUID = 0L;
       }
       input.popLimitAfterMessage(oldLimit);
       bitField0_ |= 0x00000004;
+    }
+
+    private int checkpointCount_ ;
+    /**
+     * <code>int32 checkpoint_count = 11 [json_name = "checkpointCount"];</code>
+     * @return The checkpointCount.
+     */
+    @java.lang.Override
+    public int getCheckpointCount() {
+      return checkpointCount_;
+    }
+    /**
+     * <code>int32 checkpoint_count = 11 [json_name = "checkpointCount"];</code>
+     * @param value The checkpointCount to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCheckpointCount(int value) {
+
+      checkpointCount_ = value;
+      bitField0_ |= 0x00000400;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int32 checkpoint_count = 11 [json_name = "checkpointCount"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCheckpointCount() {
+      bitField0_ = (bitField0_ & ~0x00000400);
+      checkpointCount_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object lastPushError_ = "";
+    /**
+     * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+     * @return The lastPushError.
+     */
+    public java.lang.String getLastPushError() {
+      java.lang.Object ref = lastPushError_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        lastPushError_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+     * @return The bytes for lastPushError.
+     */
+    public com.google.protobuf.ByteString
+        getLastPushErrorBytes() {
+      java.lang.Object ref = lastPushError_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        lastPushError_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+     * @param value The lastPushError to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLastPushError(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      lastPushError_ = value;
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLastPushError() {
+      lastPushError_ = getDefaultInstance().getLastPushError();
+      bitField0_ = (bitField0_ & ~0x00000800);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string last_push_error = 12 [json_name = "lastPushError"];</code>
+     * @param value The bytes for lastPushError to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLastPushErrorBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      lastPushError_ = value;
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.SessionDetail)

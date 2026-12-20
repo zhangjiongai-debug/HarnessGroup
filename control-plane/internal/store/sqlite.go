@@ -235,6 +235,24 @@ CREATE TABLE IF NOT EXISTS env_templates (
 	cluster_id TEXT NOT NULL DEFAULT '',
 	proto_json TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS session_checkpoints (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+	run_id TEXT NOT NULL DEFAULT '',
+	seq INTEGER NOT NULL,
+	kind INTEGER NOT NULL,
+	created_at_ms INTEGER NOT NULL,
+	proto_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_session_checkpoints_session ON session_checkpoints(session_id, seq ASC);
+
+CREATE TABLE IF NOT EXISTS checkpoint_blobs (
+	sha256 TEXT PRIMARY KEY,
+	content BLOB NOT NULL,
+	size_bytes INTEGER NOT NULL,
+	created_at_ms INTEGER NOT NULL
+);
 `
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return err
@@ -557,6 +575,10 @@ func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (*v1.Ses
 		return nil, err
 	}
 	detail.SessionGrants = grants
+	var cpCount int32
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM session_checkpoints WHERE session_id = ?`, sessionID).Scan(&cpCount); err == nil {
+		detail.CheckpointCount = cpCount
+	}
 	if detail.Summary != nil {
 		detail.Summary.PendingInterruptCount = int32(len(detail.PendingInterrupts))
 	}
@@ -1541,6 +1563,14 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 			return nil, err
 		}
 		detail.LatestDiffPatch = git.UncommittedDiffPatch
+		detail.LastPushError = git.PushError
+	} else if git := commit.GitOutcome; git != nil && git.PushError != "" {
+		detail.LastPushError = git.PushError
+	}
+	if len(commit.Checkpoints) > 0 || len(commit.CheckpointBlobs) > 0 {
+		if err := saveCheckpointsTx(ctx, tx, sessionID, commit.RunId, commit.Checkpoints, commit.CheckpointBlobs, now); err != nil {
+			return nil, err
+		}
 	}
 	detail.UsageRecords = append(detail.UsageRecords, commit.UsageRecords...)
 	detail.FileChanges = append(detail.FileChanges, commit.FileChanges...)

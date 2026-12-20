@@ -84,6 +84,30 @@ namespace Harness.V1 {
     static readonly grpc::Marshaller<global::Harness.V1.RetryMcpServerRequest> __Marshaller_harness_v1_RetryMcpServerRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RetryMcpServerRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.RetryMcpServerResponse> __Marshaller_harness_v1_RetryMcpServerResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RetryMcpServerResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ListCheckpointsRequest> __Marshaller_harness_v1_ListCheckpointsRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListCheckpointsRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ListCheckpointsResponse> __Marshaller_harness_v1_ListCheckpointsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListCheckpointsResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CreateManualCheckpointRequest> __Marshaller_harness_v1_CreateManualCheckpointRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CreateManualCheckpointRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CreateManualCheckpointResponse> __Marshaller_harness_v1_CreateManualCheckpointResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CreateManualCheckpointResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GetCheckpointDiffRequest> __Marshaller_harness_v1_GetCheckpointDiffRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetCheckpointDiffRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GetCheckpointDiffResponse> __Marshaller_harness_v1_GetCheckpointDiffResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetCheckpointDiffResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RestoreCheckpointRequest> __Marshaller_harness_v1_RestoreCheckpointRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RestoreCheckpointRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RestoreCheckpointResponse> __Marshaller_harness_v1_RestoreCheckpointResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RestoreCheckpointResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RevertSessionFilesRequest> __Marshaller_harness_v1_RevertSessionFilesRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RevertSessionFilesRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RevertSessionFilesResponse> __Marshaller_harness_v1_RevertSessionFilesResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RevertSessionFilesResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RunGitActionRequest> __Marshaller_harness_v1_RunGitActionRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RunGitActionRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RunGitActionResponse> __Marshaller_harness_v1_RunGitActionResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RunGitActionResponse.Parser));
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse> __Method_SubmitTurn = new grpc::Method<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse>(
@@ -157,6 +181,54 @@ namespace Harness.V1 {
         __Marshaller_harness_v1_RetryMcpServerRequest,
         __Marshaller_harness_v1_RetryMcpServerResponse);
 
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.ListCheckpointsRequest, global::Harness.V1.ListCheckpointsResponse> __Method_ListCheckpoints = new grpc::Method<global::Harness.V1.ListCheckpointsRequest, global::Harness.V1.ListCheckpointsResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "ListCheckpoints",
+        __Marshaller_harness_v1_ListCheckpointsRequest,
+        __Marshaller_harness_v1_ListCheckpointsResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.CreateManualCheckpointRequest, global::Harness.V1.CreateManualCheckpointResponse> __Method_CreateManualCheckpoint = new grpc::Method<global::Harness.V1.CreateManualCheckpointRequest, global::Harness.V1.CreateManualCheckpointResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "CreateManualCheckpoint",
+        __Marshaller_harness_v1_CreateManualCheckpointRequest,
+        __Marshaller_harness_v1_CreateManualCheckpointResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.GetCheckpointDiffRequest, global::Harness.V1.GetCheckpointDiffResponse> __Method_GetCheckpointDiff = new grpc::Method<global::Harness.V1.GetCheckpointDiffRequest, global::Harness.V1.GetCheckpointDiffResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "GetCheckpointDiff",
+        __Marshaller_harness_v1_GetCheckpointDiffRequest,
+        __Marshaller_harness_v1_GetCheckpointDiffResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.RestoreCheckpointRequest, global::Harness.V1.RestoreCheckpointResponse> __Method_RestoreCheckpoint = new grpc::Method<global::Harness.V1.RestoreCheckpointRequest, global::Harness.V1.RestoreCheckpointResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "RestoreCheckpoint",
+        __Marshaller_harness_v1_RestoreCheckpointRequest,
+        __Marshaller_harness_v1_RestoreCheckpointResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.RevertSessionFilesRequest, global::Harness.V1.RevertSessionFilesResponse> __Method_RevertSessionFiles = new grpc::Method<global::Harness.V1.RevertSessionFilesRequest, global::Harness.V1.RevertSessionFilesResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "RevertSessionFiles",
+        __Marshaller_harness_v1_RevertSessionFilesRequest,
+        __Marshaller_harness_v1_RevertSessionFilesResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.RunGitActionRequest, global::Harness.V1.RunGitActionResponse> __Method_RunGitAction = new grpc::Method<global::Harness.V1.RunGitActionRequest, global::Harness.V1.RunGitActionResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "RunGitAction",
+        __Marshaller_harness_v1_RunGitActionRequest,
+        __Marshaller_harness_v1_RunGitActionResponse);
+
     /// <summary>Service descriptor</summary>
     public static global::Google.Protobuf.Reflection.ServiceDescriptor Descriptor
     {
@@ -217,6 +289,42 @@ namespace Harness.V1 {
 
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.RetryMcpServerResponse> RetryMcpServer(global::Harness.V1.RetryMcpServerRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ListCheckpointsResponse> ListCheckpoints(global::Harness.V1.ListCheckpointsRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.CreateManualCheckpointResponse> CreateManualCheckpoint(global::Harness.V1.CreateManualCheckpointRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.GetCheckpointDiffResponse> GetCheckpointDiff(global::Harness.V1.GetCheckpointDiffRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.RestoreCheckpointResponse> RestoreCheckpoint(global::Harness.V1.RestoreCheckpointRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.RevertSessionFilesResponse> RevertSessionFiles(global::Harness.V1.RevertSessionFilesRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.RunGitActionResponse> RunGitAction(global::Harness.V1.RunGitActionRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -420,6 +528,126 @@ namespace Harness.V1 {
       {
         return CallInvoker.AsyncUnaryCall(__Method_RetryMcpServer, null, options, request);
       }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ListCheckpointsResponse ListCheckpoints(global::Harness.V1.ListCheckpointsRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ListCheckpoints(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ListCheckpointsResponse ListCheckpoints(global::Harness.V1.ListCheckpointsRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_ListCheckpoints, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ListCheckpointsResponse> ListCheckpointsAsync(global::Harness.V1.ListCheckpointsRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ListCheckpointsAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ListCheckpointsResponse> ListCheckpointsAsync(global::Harness.V1.ListCheckpointsRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_ListCheckpoints, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CreateManualCheckpointResponse CreateManualCheckpoint(global::Harness.V1.CreateManualCheckpointRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CreateManualCheckpoint(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CreateManualCheckpointResponse CreateManualCheckpoint(global::Harness.V1.CreateManualCheckpointRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_CreateManualCheckpoint, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CreateManualCheckpointResponse> CreateManualCheckpointAsync(global::Harness.V1.CreateManualCheckpointRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CreateManualCheckpointAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CreateManualCheckpointResponse> CreateManualCheckpointAsync(global::Harness.V1.CreateManualCheckpointRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_CreateManualCheckpoint, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GetCheckpointDiffResponse GetCheckpointDiff(global::Harness.V1.GetCheckpointDiffRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetCheckpointDiff(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GetCheckpointDiffResponse GetCheckpointDiff(global::Harness.V1.GetCheckpointDiffRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_GetCheckpointDiff, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GetCheckpointDiffResponse> GetCheckpointDiffAsync(global::Harness.V1.GetCheckpointDiffRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetCheckpointDiffAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GetCheckpointDiffResponse> GetCheckpointDiffAsync(global::Harness.V1.GetCheckpointDiffRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_GetCheckpointDiff, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RestoreCheckpointResponse RestoreCheckpoint(global::Harness.V1.RestoreCheckpointRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RestoreCheckpoint(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RestoreCheckpointResponse RestoreCheckpoint(global::Harness.V1.RestoreCheckpointRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_RestoreCheckpoint, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RestoreCheckpointResponse> RestoreCheckpointAsync(global::Harness.V1.RestoreCheckpointRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RestoreCheckpointAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RestoreCheckpointResponse> RestoreCheckpointAsync(global::Harness.V1.RestoreCheckpointRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_RestoreCheckpoint, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RevertSessionFilesResponse RevertSessionFiles(global::Harness.V1.RevertSessionFilesRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RevertSessionFiles(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RevertSessionFilesResponse RevertSessionFiles(global::Harness.V1.RevertSessionFilesRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_RevertSessionFiles, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RevertSessionFilesResponse> RevertSessionFilesAsync(global::Harness.V1.RevertSessionFilesRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RevertSessionFilesAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RevertSessionFilesResponse> RevertSessionFilesAsync(global::Harness.V1.RevertSessionFilesRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_RevertSessionFiles, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RunGitActionResponse RunGitAction(global::Harness.V1.RunGitActionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RunGitAction(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RunGitActionResponse RunGitAction(global::Harness.V1.RunGitActionRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_RunGitAction, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RunGitActionResponse> RunGitActionAsync(global::Harness.V1.RunGitActionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RunGitActionAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RunGitActionResponse> RunGitActionAsync(global::Harness.V1.RunGitActionRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_RunGitAction, null, options, request);
+      }
       /// <summary>Creates a new instance of client from given <c>ClientBaseConfiguration</c>.</summary>
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       protected override ExecutionServiceClient NewInstance(ClientBaseConfiguration configuration)
@@ -442,7 +670,13 @@ namespace Harness.V1 {
           .AddMethod(__Method_ListRuns, serviceImpl.ListRuns)
           .AddMethod(__Method_ListPendingInterrupts, serviceImpl.ListPendingInterrupts)
           .AddMethod(__Method_RevokeSessionGrant, serviceImpl.RevokeSessionGrant)
-          .AddMethod(__Method_RetryMcpServer, serviceImpl.RetryMcpServer).Build();
+          .AddMethod(__Method_RetryMcpServer, serviceImpl.RetryMcpServer)
+          .AddMethod(__Method_ListCheckpoints, serviceImpl.ListCheckpoints)
+          .AddMethod(__Method_CreateManualCheckpoint, serviceImpl.CreateManualCheckpoint)
+          .AddMethod(__Method_GetCheckpointDiff, serviceImpl.GetCheckpointDiff)
+          .AddMethod(__Method_RestoreCheckpoint, serviceImpl.RestoreCheckpoint)
+          .AddMethod(__Method_RevertSessionFiles, serviceImpl.RevertSessionFiles)
+          .AddMethod(__Method_RunGitAction, serviceImpl.RunGitAction).Build();
     }
 
     /// <summary>Register service method with a service binder with or without implementation. Useful when customizing the service binding logic.
@@ -461,6 +695,12 @@ namespace Harness.V1 {
       serviceBinder.AddMethod(__Method_ListPendingInterrupts, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListPendingInterruptsRequest, global::Harness.V1.ListPendingInterruptsResponse>(serviceImpl.ListPendingInterrupts));
       serviceBinder.AddMethod(__Method_RevokeSessionGrant, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RevokeSessionGrantRequest, global::Harness.V1.RevokeSessionGrantResponse>(serviceImpl.RevokeSessionGrant));
       serviceBinder.AddMethod(__Method_RetryMcpServer, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RetryMcpServerRequest, global::Harness.V1.RetryMcpServerResponse>(serviceImpl.RetryMcpServer));
+      serviceBinder.AddMethod(__Method_ListCheckpoints, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListCheckpointsRequest, global::Harness.V1.ListCheckpointsResponse>(serviceImpl.ListCheckpoints));
+      serviceBinder.AddMethod(__Method_CreateManualCheckpoint, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.CreateManualCheckpointRequest, global::Harness.V1.CreateManualCheckpointResponse>(serviceImpl.CreateManualCheckpoint));
+      serviceBinder.AddMethod(__Method_GetCheckpointDiff, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.GetCheckpointDiffRequest, global::Harness.V1.GetCheckpointDiffResponse>(serviceImpl.GetCheckpointDiff));
+      serviceBinder.AddMethod(__Method_RestoreCheckpoint, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RestoreCheckpointRequest, global::Harness.V1.RestoreCheckpointResponse>(serviceImpl.RestoreCheckpoint));
+      serviceBinder.AddMethod(__Method_RevertSessionFiles, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RevertSessionFilesRequest, global::Harness.V1.RevertSessionFilesResponse>(serviceImpl.RevertSessionFiles));
+      serviceBinder.AddMethod(__Method_RunGitAction, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RunGitActionRequest, global::Harness.V1.RunGitActionResponse>(serviceImpl.RunGitAction));
     }
 
   }

@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::{Args, Parser, Subcommand};
 use dashmap::DashMap;
-use harness_engine::{execute_stateless_run, InterruptBridge};
+use harness_engine::{execute_stateless_run, execute_workspace_action, InterruptBridge};
 use harness_llm::LlmClient;
 use harness_proto::harness::v1::worker_tunnel_service_client::WorkerTunnelServiceClient;
 use harness_proto::harness::v1::{
@@ -526,6 +526,19 @@ async fn run_worker_tunnel_loop(
                                     }
                                 });
                             }
+                        }
+                        Some(control_to_worker_frame::Frame::WorkspaceAction(req)) => {
+                            let live_tx = Arc::clone(&live_tunnel_tx);
+                            tokio::spawn(async move {
+                                let resp = execute_workspace_action(req).await;
+                                let frame = WorkerToControlFrame {
+                                    frame: Some(worker_to_control_frame::Frame::WorkspaceActionResult(resp)),
+                                };
+                                let tx_opt = live_tx.lock().await.clone();
+                                if let Some(tx) = tx_opt {
+                                    let _ = tx.send(frame).await;
+                                }
+                            });
                         }
                         Some(control_to_worker_frame::Frame::DispatchRun(mut bundle)) => {
                             // Use the actual tunnel origin, including when the advertised

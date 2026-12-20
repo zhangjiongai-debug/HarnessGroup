@@ -76,4 +76,28 @@ public interface GitOutcomeOrBuilder extends
    */
   com.google.protobuf.ByteString
       getChangedFilesBytes(int index);
+
+  /**
+   * <code>string push_error = 6 [json_name = "pushError"];</code>
+   * @return The pushError.
+   */
+  java.lang.String getPushError();
+  /**
+   * <code>string push_error = 6 [json_name = "pushError"];</code>
+   * @return The bytes for pushError.
+   */
+  com.google.protobuf.ByteString
+      getPushErrorBytes();
+
+  /**
+   * <code>int32 ahead_count = 7 [json_name = "aheadCount"];</code>
+   * @return The aheadCount.
+   */
+  int getAheadCount();
+
+  /**
+   * <code>bool has_uncommitted_changes = 8 [json_name = "hasUncommittedChanges"];</code>
+   * @return The hasUncommittedChanges.
+   */
+  boolean getHasUncommittedChanges();
 }

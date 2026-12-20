@@ -33,6 +33,7 @@ private static final long serialVersionUID = 0L;
     uncommittedDiffPatch_ = "";
     changedFiles_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
+    pushError_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -219,6 +220,67 @@ private static final long serialVersionUID = 0L;
     return changedFiles_.getByteString(index);
   }
 
+  public static final int PUSH_ERROR_FIELD_NUMBER = 6;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object pushError_ = "";
+  /**
+   * <code>string push_error = 6 [json_name = "pushError"];</code>
+   * @return The pushError.
+   */
+  @java.lang.Override
+  public java.lang.String getPushError() {
+    java.lang.Object ref = pushError_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      pushError_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string push_error = 6 [json_name = "pushError"];</code>
+   * @return The bytes for pushError.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPushErrorBytes() {
+    java.lang.Object ref = pushError_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      pushError_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int AHEAD_COUNT_FIELD_NUMBER = 7;
+  private int aheadCount_ = 0;
+  /**
+   * <code>int32 ahead_count = 7 [json_name = "aheadCount"];</code>
+   * @return The aheadCount.
+   */
+  @java.lang.Override
+  public int getAheadCount() {
+    return aheadCount_;
+  }
+
+  public static final int HAS_UNCOMMITTED_CHANGES_FIELD_NUMBER = 8;
+  private boolean hasUncommittedChanges_ = false;
+  /**
+   * <code>bool has_uncommitted_changes = 8 [json_name = "hasUncommittedChanges"];</code>
+   * @return The hasUncommittedChanges.
+   */
+  @java.lang.Override
+  public boolean getHasUncommittedChanges() {
+    return hasUncommittedChanges_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -248,6 +310,15 @@ private static final long serialVersionUID = 0L;
     for (int i = 0; i < changedFiles_.size(); i++) {
       com.google.protobuf.GeneratedMessage.writeString(output, 5, changedFiles_.getRaw(i));
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(pushError_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 6, pushError_);
+    }
+    if (aheadCount_ != 0) {
+      output.writeInt32(7, aheadCount_);
+    }
+    if (hasUncommittedChanges_ != false) {
+      output.writeBool(8, hasUncommittedChanges_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -272,6 +343,17 @@ private static final long serialVersionUID = 0L;
       }
       size += dataSize;
       size += 1 * getChangedFilesList().size();
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(pushError_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(6, pushError_);
+    }
+    if (aheadCount_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(7, aheadCount_);
+    }
+    if (hasUncommittedChanges_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(8, hasUncommittedChanges_);
     }
     return size;
   }
@@ -307,6 +389,12 @@ private static final long serialVersionUID = 0L;
         .equals(other.getUncommittedDiffPatch())) return false;
     if (!getChangedFilesList()
         .equals(other.getChangedFilesList())) return false;
+    if (!getPushError()
+        .equals(other.getPushError())) return false;
+    if (getAheadCount()
+        != other.getAheadCount()) return false;
+    if (getHasUncommittedChanges()
+        != other.getHasUncommittedChanges()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -331,6 +419,13 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + CHANGED_FILES_FIELD_NUMBER;
       hash = (53 * hash) + getChangedFilesList().hashCode();
     }
+    hash = (37 * hash) + PUSH_ERROR_FIELD_NUMBER;
+    hash = (53 * hash) + getPushError().hashCode();
+    hash = (37 * hash) + AHEAD_COUNT_FIELD_NUMBER;
+    hash = (53 * hash) + getAheadCount();
+    hash = (37 * hash) + HAS_UNCOMMITTED_CHANGES_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getHasUncommittedChanges());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -468,6 +563,9 @@ private static final long serialVersionUID = 0L;
       uncommittedDiffPatch_ = "";
       changedFiles_ =
           com.google.protobuf.LazyStringArrayList.emptyList();
+      pushError_ = "";
+      aheadCount_ = 0;
+      hasUncommittedChanges_ = false;
       return this;
     }
 
@@ -522,6 +620,18 @@ private static final long serialVersionUID = 0L;
         changedFiles_.makeImmutable();
         result.changedFiles_ = changedFiles_;
       }
+      if (((from_bitField0_ & 0x00000020) != 0)) {
+        result.pushError_ = pushError_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000040) != 0)) {
+        result.aheadCount_ = aheadCount_;
+        
+      }
+      if (((from_bitField0_ & 0x00000080) != 0)) {
+        result.hasUncommittedChanges_ = hasUncommittedChanges_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -564,6 +674,17 @@ private static final long serialVersionUID = 0L;
           changedFiles_.addAll(other.changedFiles_);
         }
         onChanged();
+      }
+      if (!other.getPushError().isEmpty()) {
+        pushError_ = other.pushError_;
+        bitField0_ |= 0x00000020;
+        onChanged();
+      }
+      if (other.getAheadCount() != 0) {
+        setAheadCount(other.getAheadCount());
+      }
+      if (other.getHasUncommittedChanges() != false) {
+        setHasUncommittedChanges(other.getHasUncommittedChanges());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -614,6 +735,21 @@ private static final long serialVersionUID = 0L;
               changedFiles_.add(input.readStringRequireUtf8());
               break;
             } // case 42
+            case 50: {
+              pushError_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000020;
+              break;
+            } // case 50
+            case 56: {
+              aheadCount_ = input.readInt32();
+              bitField0_ |= 0x00000040;
+              break;
+            } // case 56
+            case 64: {
+              hasUncommittedChanges_ = input.readBool();
+              bitField0_ |= 0x00000080;
+              break;
+            } // case 64
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -986,6 +1122,142 @@ private static final long serialVersionUID = 0L;
       ensureChangedFilesIsMutable();
       changedFiles_.add(value);
       bitField0_ |= 0x00000010;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object pushError_ = "";
+    /**
+     * <code>string push_error = 6 [json_name = "pushError"];</code>
+     * @return The pushError.
+     */
+    public java.lang.String getPushError() {
+      java.lang.Object ref = pushError_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        pushError_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string push_error = 6 [json_name = "pushError"];</code>
+     * @return The bytes for pushError.
+     */
+    public com.google.protobuf.ByteString
+        getPushErrorBytes() {
+      java.lang.Object ref = pushError_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        pushError_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string push_error = 6 [json_name = "pushError"];</code>
+     * @param value The pushError to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPushError(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      pushError_ = value;
+      bitField0_ |= 0x00000020;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string push_error = 6 [json_name = "pushError"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPushError() {
+      pushError_ = getDefaultInstance().getPushError();
+      bitField0_ = (bitField0_ & ~0x00000020);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string push_error = 6 [json_name = "pushError"];</code>
+     * @param value The bytes for pushError to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPushErrorBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      pushError_ = value;
+      bitField0_ |= 0x00000020;
+      onChanged();
+      return this;
+    }
+
+    private int aheadCount_ ;
+    /**
+     * <code>int32 ahead_count = 7 [json_name = "aheadCount"];</code>
+     * @return The aheadCount.
+     */
+    @java.lang.Override
+    public int getAheadCount() {
+      return aheadCount_;
+    }
+    /**
+     * <code>int32 ahead_count = 7 [json_name = "aheadCount"];</code>
+     * @param value The aheadCount to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAheadCount(int value) {
+
+      aheadCount_ = value;
+      bitField0_ |= 0x00000040;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int32 ahead_count = 7 [json_name = "aheadCount"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAheadCount() {
+      bitField0_ = (bitField0_ & ~0x00000040);
+      aheadCount_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean hasUncommittedChanges_ ;
+    /**
+     * <code>bool has_uncommitted_changes = 8 [json_name = "hasUncommittedChanges"];</code>
+     * @return The hasUncommittedChanges.
+     */
+    @java.lang.Override
+    public boolean getHasUncommittedChanges() {
+      return hasUncommittedChanges_;
+    }
+    /**
+     * <code>bool has_uncommitted_changes = 8 [json_name = "hasUncommittedChanges"];</code>
+     * @param value The hasUncommittedChanges to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHasUncommittedChanges(boolean value) {
+
+      hasUncommittedChanges_ = value;
+      bitField0_ |= 0x00000080;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool has_uncommitted_changes = 8 [json_name = "hasUncommittedChanges"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHasUncommittedChanges() {
+      bitField0_ = (bitField0_ & ~0x00000080);
+      hasUncommittedChanges_ = false;
       onChanged();
       return this;
     }

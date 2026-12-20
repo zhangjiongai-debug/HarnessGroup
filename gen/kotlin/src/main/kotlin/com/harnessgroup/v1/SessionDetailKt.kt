@@ -552,6 +552,40 @@ public object SessionDetailKt {
 
     public val SessionDetailKt.Dsl.sandboxStatusOrNull: com.harnessgroup.v1.SandboxStatus?
       get() = _builder.sandboxStatusOrNull
+
+    /**
+     * `int32 checkpoint_count = 11 [json_name = "checkpointCount"];`
+     */
+    public var checkpointCount: kotlin.Int
+      @kotlin.jvm.JvmName("getCheckpointCount")
+        get() = _builder.checkpointCount
+      @kotlin.jvm.JvmName("setCheckpointCount")
+        set(value) {
+        _builder.checkpointCount = value
+      }
+    /**
+     * `int32 checkpoint_count = 11 [json_name = "checkpointCount"];`
+     */
+    public fun clearCheckpointCount() {
+      _builder.clearCheckpointCount()
+    }
+
+    /**
+     * `string last_push_error = 12 [json_name = "lastPushError"];`
+     */
+    public var lastPushError: kotlin.String
+      @kotlin.jvm.JvmName("getLastPushError")
+        get() = _builder.lastPushError
+      @kotlin.jvm.JvmName("setLastPushError")
+        set(value) {
+        _builder.lastPushError = value
+      }
+    /**
+     * `string last_push_error = 12 [json_name = "lastPushError"];`
+     */
+    public fun clearLastPushError() {
+      _builder.clearLastPushError()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

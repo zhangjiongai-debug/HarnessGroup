@@ -121,6 +121,132 @@ public object FileChangeDiffKt {
     public fun clearTimestampUnixMs() {
       _builder.clearTimestampUnixMs()
     }
+
+    /**
+     * `string session_id = 6 [json_name = "sessionId"];`
+     */
+    public var sessionId: kotlin.String
+      @kotlin.jvm.JvmName("getSessionId")
+        get() = _builder.sessionId
+      @kotlin.jvm.JvmName("setSessionId")
+        set(value) {
+        _builder.sessionId = value
+      }
+    /**
+     * `string session_id = 6 [json_name = "sessionId"];`
+     */
+    public fun clearSessionId() {
+      _builder.clearSessionId()
+    }
+
+    /**
+     * `string agent_name = 7 [json_name = "agentName"];`
+     */
+    public var agentName: kotlin.String
+      @kotlin.jvm.JvmName("getAgentName")
+        get() = _builder.agentName
+      @kotlin.jvm.JvmName("setAgentName")
+        set(value) {
+        _builder.agentName = value
+      }
+    /**
+     * `string agent_name = 7 [json_name = "agentName"];`
+     */
+    public fun clearAgentName() {
+      _builder.clearAgentName()
+    }
+
+    /**
+     * `optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];`
+     */
+    public var anchorMessageCount: kotlin.Int
+      @kotlin.jvm.JvmName("getAnchorMessageCount")
+        get() = _builder.anchorMessageCount
+      @kotlin.jvm.JvmName("setAnchorMessageCount")
+        set(value) {
+        _builder.anchorMessageCount = value
+      }
+    /**
+     * `optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];`
+     */
+    public fun clearAnchorMessageCount() {
+      _builder.clearAnchorMessageCount()
+    }
+    /**
+     * `optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];`
+     * @return Whether the anchorMessageCount field is set.
+     */
+    public fun hasAnchorMessageCount(): kotlin.Boolean {
+      return _builder.hasAnchorMessageCount()
+    }
+
+    /**
+     * `int32 added_lines = 9 [json_name = "addedLines"];`
+     */
+    public var addedLines: kotlin.Int
+      @kotlin.jvm.JvmName("getAddedLines")
+        get() = _builder.addedLines
+      @kotlin.jvm.JvmName("setAddedLines")
+        set(value) {
+        _builder.addedLines = value
+      }
+    /**
+     * `int32 added_lines = 9 [json_name = "addedLines"];`
+     */
+    public fun clearAddedLines() {
+      _builder.clearAddedLines()
+    }
+
+    /**
+     * `int32 removed_lines = 10 [json_name = "removedLines"];`
+     */
+    public var removedLines: kotlin.Int
+      @kotlin.jvm.JvmName("getRemovedLines")
+        get() = _builder.removedLines
+      @kotlin.jvm.JvmName("setRemovedLines")
+        set(value) {
+        _builder.removedLines = value
+      }
+    /**
+     * `int32 removed_lines = 10 [json_name = "removedLines"];`
+     */
+    public fun clearRemovedLines() {
+      _builder.clearRemovedLines()
+    }
+
+    /**
+     * `bool is_binary = 11 [json_name = "isBinary"];`
+     */
+    public var isBinary: kotlin.Boolean
+      @kotlin.jvm.JvmName("getIsBinary")
+        get() = _builder.isBinary
+      @kotlin.jvm.JvmName("setIsBinary")
+        set(value) {
+        _builder.isBinary = value
+      }
+    /**
+     * `bool is_binary = 11 [json_name = "isBinary"];`
+     */
+    public fun clearIsBinary() {
+      _builder.clearIsBinary()
+    }
+
+    /**
+     * `string checkpoint_id = 12 [json_name = "checkpointId"];`
+     */
+    public var checkpointId: kotlin.String
+      @kotlin.jvm.JvmName("getCheckpointId")
+        get() = _builder.checkpointId
+      @kotlin.jvm.JvmName("setCheckpointId")
+        set(value) {
+        _builder.checkpointId = value
+      }
+    /**
+     * `string checkpoint_id = 12 [json_name = "checkpointId"];`
+     */
+    public fun clearCheckpointId() {
+      _builder.clearCheckpointId()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

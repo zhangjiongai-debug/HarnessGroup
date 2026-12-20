@@ -261,6 +261,30 @@ public object ControlToWorkerFrameKt {
     public fun hasRetryMcp(): kotlin.Boolean {
       return _builder.hasRetryMcp()
     }
+
+    /**
+     * `.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];`
+     */
+    public var workspaceAction: com.harnessgroup.v1.WorkspaceActionRequest
+      @kotlin.jvm.JvmName("getWorkspaceAction")
+        get() = _builder.workspaceAction
+      @kotlin.jvm.JvmName("setWorkspaceAction")
+        set(value) {
+        _builder.workspaceAction = value
+      }
+    /**
+     * `.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];`
+     */
+    public fun clearWorkspaceAction() {
+      _builder.clearWorkspaceAction()
+    }
+    /**
+     * `.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];`
+     * @return Whether the workspaceAction field is set.
+     */
+    public fun hasWorkspaceAction(): kotlin.Boolean {
+      return _builder.hasWorkspaceAction()
+    }
     public val frameCase: com.harnessgroup.v1.ControlToWorkerFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -294,4 +318,7 @@ public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.revokeGrantOrNull: 
 
 public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.retryMcpOrNull: com.harnessgroup.v1.RetryMcpServerCommand?
   get() = if (hasRetryMcp()) getRetryMcp() else null
+
+public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.workspaceActionOrNull: com.harnessgroup.v1.WorkspaceActionRequest?
+  get() = if (hasWorkspaceAction()) getWorkspaceAction() else null
 

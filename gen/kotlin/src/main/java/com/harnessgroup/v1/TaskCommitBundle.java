@@ -44,6 +44,8 @@ private static final long serialVersionUID = 0L;
     pauseReason_ = 0;
     pauseDetail_ = "";
     goalUnverifiedReason_ = "";
+    checkpoints_ = emptyList(com.harnessgroup.v1.CheckpointRecord.class);
+    checkpointBlobs_ = emptyList(com.harnessgroup.v1.CheckpointBlob.class);
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -659,6 +661,128 @@ private static final long serialVersionUID = 0L;
     return commitVersion_;
   }
 
+  public static final int CHECKPOINTS_FIELD_NUMBER = 17;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.CheckpointRecord> checkpoints_ =
+      emptyList(com.harnessgroup.v1.CheckpointRecord.class);
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.CheckpointRecord> getCheckpointsList() {
+    return checkpoints_;
+  }
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.CheckpointRecordOrBuilder> 
+      getCheckpointsOrBuilderList() {
+    return checkpoints_;
+  }
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  @java.lang.Override
+  public int getCheckpointsCount() {
+    return checkpoints_.size();
+  }
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.CheckpointRecord getCheckpoints(int index) {
+    return checkpoints_.get(index);
+  }
+  /**
+   * <pre>
+   * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+   * </pre>
+   *
+   * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.CheckpointRecordOrBuilder getCheckpointsOrBuilder(
+      int index) {
+    return checkpoints_.get(index);
+  }
+  private void writeCheckpointsField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < checkpoints_.size(); i++) {
+      com.harnessgroup.v1.CheckpointRecord tmp = checkpoints_.get(i);
+      output.writeUInt32NoTag(138);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
+  public static final int CHECKPOINT_BLOBS_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.CheckpointBlob> checkpointBlobs_ =
+      emptyList(com.harnessgroup.v1.CheckpointBlob.class);
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.CheckpointBlob> getCheckpointBlobsList() {
+    return checkpointBlobs_;
+  }
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.CheckpointBlobOrBuilder> 
+      getCheckpointBlobsOrBuilderList() {
+    return checkpointBlobs_;
+  }
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  @java.lang.Override
+  public int getCheckpointBlobsCount() {
+    return checkpointBlobs_.size();
+  }
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.CheckpointBlob getCheckpointBlobs(int index) {
+    return checkpointBlobs_.get(index);
+  }
+  /**
+   * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.CheckpointBlobOrBuilder getCheckpointBlobsOrBuilder(
+      int index) {
+    return checkpointBlobs_.get(index);
+  }
+  private void writeCheckpointBlobsField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < checkpointBlobs_.size(); i++) {
+      com.harnessgroup.v1.CheckpointBlob tmp = checkpointBlobs_.get(i);
+      output.writeUInt32NoTag(146);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -709,6 +833,8 @@ private static final long serialVersionUID = 0L;
     if (commitVersion_ != 0L) {
       output.writeUInt64(16, commitVersion_);
     }
+    writeCheckpointsField(output);
+    writeCheckpointBlobsField(output);
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -802,6 +928,24 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeUInt64Size(16, commitVersion_);
     }
+
+        {
+          final int count = checkpoints_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(checkpoints_.get(i));
+          }
+          size += 2 * count;
+        }
+
+        {
+          final int count = checkpointBlobs_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(checkpointBlobs_.get(i));
+          }
+          size += 2 * count;
+        }
     return size;
   }
   @java.lang.Override
@@ -860,6 +1004,10 @@ private static final long serialVersionUID = 0L;
         != other.getReplaceTodos()) return false;
     if (getCommitVersion()
         != other.getCommitVersion()) return false;
+    if (!getCheckpointsList()
+        .equals(other.getCheckpointsList())) return false;
+    if (!getCheckpointBlobsList()
+        .equals(other.getCheckpointBlobsList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -920,6 +1068,14 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + COMMIT_VERSION_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
         getCommitVersion());
+    if (getCheckpointsCount() > 0) {
+      hash = (37 * hash) + CHECKPOINTS_FIELD_NUMBER;
+      hash = (53 * hash) + getCheckpointsList().hashCode();
+    }
+    if (getCheckpointBlobsCount() > 0) {
+      hash = (37 * hash) + CHECKPOINT_BLOBS_FIELD_NUMBER;
+      hash = (53 * hash) + getCheckpointBlobsList().hashCode();
+    }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1061,6 +1217,8 @@ private static final long serialVersionUID = 0L;
         internalGetArtifactsFieldBuilder();
         internalGetUsageRecordsFieldBuilder();
         internalGetFileChangesFieldBuilder();
+        internalGetCheckpointsFieldBuilder();
+        internalGetCheckpointBlobsFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1123,6 +1281,20 @@ private static final long serialVersionUID = 0L;
       goalUnverifiedReason_ = "";
       replaceTodos_ = false;
       commitVersion_ = 0L;
+      if (checkpointsBuilder_ == null) {
+        checkpoints_ = emptyList(com.harnessgroup.v1.CheckpointRecord.class);
+      } else {
+        checkpoints_ = null;
+        checkpointsBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00010000);;
+      if (checkpointBlobsBuilder_ == null) {
+        checkpointBlobs_ = emptyList(com.harnessgroup.v1.CheckpointBlob.class);
+      } else {
+        checkpointBlobs_ = null;
+        checkpointBlobsBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00020000);;
       return this;
     }
 
@@ -1246,6 +1418,22 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x00008000) != 0)) {
         result.commitVersion_ = commitVersion_;
         
+      }
+      if (((from_bitField0_ & 0x00010000) != 0)) {
+      if (checkpointsBuilder_ == null) {
+        checkpoints_.makeImmutable();
+        result.checkpoints_ = checkpoints_;
+      } else {
+        result.checkpoints_ = checkpointsBuilder_.buildProtobufList();
+      }
+      }
+      if (((from_bitField0_ & 0x00020000) != 0)) {
+      if (checkpointBlobsBuilder_ == null) {
+        checkpointBlobs_.makeImmutable();
+        result.checkpointBlobs_ = checkpointBlobs_;
+      } else {
+        result.checkpointBlobs_ = checkpointBlobsBuilder_.buildProtobufList();
+      }
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1470,6 +1658,62 @@ private static final long serialVersionUID = 0L;
       if (other.getCommitVersion() != 0L) {
         setCommitVersion(other.getCommitVersion());
       }
+      if (checkpointsBuilder_ == null) {
+        if (!other.checkpoints_.isEmpty()) {
+          if (checkpoints_.isEmpty()) {
+            checkpoints_ = other.checkpoints_;
+            bitField0_ |= 0x00010000;
+          } else {
+            ensureCheckpointsIsMutable();
+            checkpoints_.addAll(other.checkpoints_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.checkpoints_.isEmpty()) {
+          if (checkpointsBuilder_.isEmpty()) {
+            checkpointsBuilder_.dispose();
+            checkpointsBuilder_ = null;
+            checkpoints_ = other.checkpoints_;
+            bitField0_ |= 0x00010000;
+            checkpointsBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetCheckpointsFieldBuilder() : null;
+          } else {
+            checkpointsBuilder_.addAllMessages(other.checkpoints_);
+            bitField0_ |= 0x00010000;
+          }
+          onChanged();
+        }
+      }
+      if (checkpointBlobsBuilder_ == null) {
+        if (!other.checkpointBlobs_.isEmpty()) {
+          if (checkpointBlobs_.isEmpty()) {
+            checkpointBlobs_ = other.checkpointBlobs_;
+            bitField0_ |= 0x00020000;
+          } else {
+            ensureCheckpointBlobsIsMutable();
+            checkpointBlobs_.addAll(other.checkpointBlobs_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.checkpointBlobs_.isEmpty()) {
+          if (checkpointBlobsBuilder_.isEmpty()) {
+            checkpointBlobsBuilder_.dispose();
+            checkpointBlobsBuilder_ = null;
+            checkpointBlobs_ = other.checkpointBlobs_;
+            bitField0_ |= 0x00020000;
+            checkpointBlobsBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetCheckpointBlobsFieldBuilder() : null;
+          } else {
+            checkpointBlobsBuilder_.addAllMessages(other.checkpointBlobs_);
+            bitField0_ |= 0x00020000;
+          }
+          onChanged();
+        }
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1627,6 +1871,34 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00008000;
               break;
             } // case 128
+            case 138: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.CheckpointRecord m = com.harnessgroup.v1.CheckpointRecord.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (checkpointsBuilder_ == null) {
+                ensureCheckpointsIsMutable();
+                checkpoints_.add(m);
+              } else {
+                checkpointsBuilder_.addMessage(m);
+                bitField0_ |= 0x00010000;
+                onChanged();
+              }
+              break;
+            } // case 138
+            case 146: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.CheckpointBlob m = com.harnessgroup.v1.CheckpointBlob.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (checkpointBlobsBuilder_ == null) {
+                ensureCheckpointBlobsIsMutable();
+                checkpointBlobs_.add(m);
+              } else {
+                checkpointBlobsBuilder_.addMessage(m);
+                bitField0_ |= 0x00020000;
+                onChanged();
+              }
+              break;
+            } // case 146
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -3706,6 +3978,546 @@ private static final long serialVersionUID = 0L;
       commitVersion_ = 0L;
       onChanged();
       return this;
+    }
+
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.CheckpointRecord> checkpoints_ =
+        emptyList(com.harnessgroup.v1.CheckpointRecord.class);
+    private void ensureCheckpointsIsMutable() {
+      if (!checkpoints_.isModifiable()) {
+        checkpoints_ = makeMutableCopy(checkpoints_);
+      }
+      bitField0_ |= 0x00010000;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.CheckpointRecord, com.harnessgroup.v1.CheckpointRecord.Builder, com.harnessgroup.v1.CheckpointRecordOrBuilder> checkpointsBuilder_;
+
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.CheckpointRecord> getCheckpointsList() {
+      if (checkpointsBuilder_ == null) {
+        checkpoints_.makeImmutable();
+        return checkpoints_;
+      } else {
+        return checkpointsBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public int getCheckpointsCount() {
+      if (checkpointsBuilder_ == null) {
+        return checkpoints_.size();
+      } else {
+        return checkpointsBuilder_.getCount();
+      }
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointRecord getCheckpoints(int index) {
+      if (checkpointsBuilder_ == null) {
+        return checkpoints_.get(index);
+      } else {
+        return checkpointsBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder setCheckpoints(
+        int index, com.harnessgroup.v1.CheckpointRecord value) {
+      if (checkpointsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureCheckpointsIsMutable();
+        checkpoints_.set(index, value);
+        onChanged();
+      } else {
+        checkpointsBuilder_.setMessage(index, value);
+        bitField0_ |= 0x00010000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder setCheckpoints(
+        int index, com.harnessgroup.v1.CheckpointRecord.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setCheckpoints(index, builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder addCheckpoints(com.harnessgroup.v1.CheckpointRecord value) {
+      if (checkpointsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureCheckpointsIsMutable();
+        checkpoints_.add(value);
+        onChanged();
+      } else {
+        checkpointsBuilder_.addMessage(value);
+        bitField0_ |= 0x00010000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder addCheckpoints(
+        int index, com.harnessgroup.v1.CheckpointRecord value) {
+      if (checkpointsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureCheckpointsIsMutable();
+        checkpoints_.add(index, value);
+        onChanged();
+      } else {
+        checkpointsBuilder_.addMessage(index, value);
+        bitField0_ |= 0x00010000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder addCheckpoints(
+        com.harnessgroup.v1.CheckpointRecord.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addCheckpoints(builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder addCheckpoints(
+        int index, com.harnessgroup.v1.CheckpointRecord.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addCheckpoints(index, builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder addAllCheckpoints(
+        java.lang.Iterable<? extends com.harnessgroup.v1.CheckpointRecord> values) {
+      if (checkpointsBuilder_ == null) {
+        checkpoints_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            checkpoints_, values);
+      } else {
+        checkpointsBuilder_.addAllMessages(values);
+      }
+      if (getCheckpointsCount() > 0) {
+        bitField0_ |= 0x00010000;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder clearCheckpoints() {
+      if (checkpointsBuilder_ == null) {
+        checkpoints_ = emptyList(com.harnessgroup.v1.CheckpointRecord.class);
+      } else {
+        checkpointsBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00010000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public Builder removeCheckpoints(int index) {
+      if (checkpointsBuilder_ == null) {
+        ensureCheckpointsIsMutable();
+        checkpoints_.remove(index);
+      } else {
+        checkpointsBuilder_.remove(index);
+      }
+      if (getCheckpointsCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x00010000);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointRecord.Builder getCheckpointsBuilder(
+        int index) {
+      return internalGetCheckpointsFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointRecordOrBuilder getCheckpointsOrBuilder(
+        int index) {
+      if (checkpointsBuilder_ == null) {
+        return checkpoints_.get(index);  } else {
+        return checkpointsBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.CheckpointRecordOrBuilder> 
+         getCheckpointsOrBuilderList() {
+      if (checkpointsBuilder_ != null) {
+        return checkpointsBuilder_.getMessageOrBuilderList();
+      } else {
+        checkpoints_.makeImmutable();
+        return checkpoints_;
+      }
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointRecord.Builder addCheckpointsBuilder() {
+      bitField0_ |= 0x00010000;
+      onChanged();
+      return internalGetCheckpointsFieldBuilder().addBuilder(
+          com.harnessgroup.v1.CheckpointRecord.getDefaultInstance());
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointRecord.Builder addCheckpointsBuilder(
+        int index) {
+      bitField0_ |= 0x00010000;
+      onChanged();
+      return internalGetCheckpointsFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.CheckpointRecord.getDefaultInstance());
+    }
+    /**
+     * <pre>
+     * Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
+     * </pre>
+     *
+     * <code>repeated .harness.v1.CheckpointRecord checkpoints = 17 [json_name = "checkpoints"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.CheckpointRecord.Builder> 
+         getCheckpointsBuilderList() {
+      return internalGetCheckpointsFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.CheckpointRecord, com.harnessgroup.v1.CheckpointRecord.Builder, com.harnessgroup.v1.CheckpointRecordOrBuilder> 
+        internalGetCheckpointsFieldBuilder() {
+      if (checkpointsBuilder_ == null) {
+        checkpointsBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.CheckpointRecord, com.harnessgroup.v1.CheckpointRecord.Builder, com.harnessgroup.v1.CheckpointRecordOrBuilder>(
+                checkpoints_,
+                checkpoints_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        checkpoints_ = null;
+      }
+      bitField0_ |= 0x00010000;
+      onChanged();
+      return checkpointsBuilder_;
+    }
+
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.CheckpointBlob> checkpointBlobs_ =
+        emptyList(com.harnessgroup.v1.CheckpointBlob.class);
+    private void ensureCheckpointBlobsIsMutable() {
+      if (!checkpointBlobs_.isModifiable()) {
+        checkpointBlobs_ = makeMutableCopy(checkpointBlobs_);
+      }
+      bitField0_ |= 0x00020000;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.CheckpointBlob, com.harnessgroup.v1.CheckpointBlob.Builder, com.harnessgroup.v1.CheckpointBlobOrBuilder> checkpointBlobsBuilder_;
+
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.CheckpointBlob> getCheckpointBlobsList() {
+      if (checkpointBlobsBuilder_ == null) {
+        checkpointBlobs_.makeImmutable();
+        return checkpointBlobs_;
+      } else {
+        return checkpointBlobsBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public int getCheckpointBlobsCount() {
+      if (checkpointBlobsBuilder_ == null) {
+        return checkpointBlobs_.size();
+      } else {
+        return checkpointBlobsBuilder_.getCount();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointBlob getCheckpointBlobs(int index) {
+      if (checkpointBlobsBuilder_ == null) {
+        return checkpointBlobs_.get(index);
+      } else {
+        return checkpointBlobsBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder setCheckpointBlobs(
+        int index, com.harnessgroup.v1.CheckpointBlob value) {
+      if (checkpointBlobsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureCheckpointBlobsIsMutable();
+        checkpointBlobs_.set(index, value);
+        onChanged();
+      } else {
+        checkpointBlobsBuilder_.setMessage(index, value);
+        bitField0_ |= 0x00020000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder setCheckpointBlobs(
+        int index, com.harnessgroup.v1.CheckpointBlob.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setCheckpointBlobs(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder addCheckpointBlobs(com.harnessgroup.v1.CheckpointBlob value) {
+      if (checkpointBlobsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureCheckpointBlobsIsMutable();
+        checkpointBlobs_.add(value);
+        onChanged();
+      } else {
+        checkpointBlobsBuilder_.addMessage(value);
+        bitField0_ |= 0x00020000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder addCheckpointBlobs(
+        int index, com.harnessgroup.v1.CheckpointBlob value) {
+      if (checkpointBlobsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureCheckpointBlobsIsMutable();
+        checkpointBlobs_.add(index, value);
+        onChanged();
+      } else {
+        checkpointBlobsBuilder_.addMessage(index, value);
+        bitField0_ |= 0x00020000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder addCheckpointBlobs(
+        com.harnessgroup.v1.CheckpointBlob.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addCheckpointBlobs(builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder addCheckpointBlobs(
+        int index, com.harnessgroup.v1.CheckpointBlob.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addCheckpointBlobs(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder addAllCheckpointBlobs(
+        java.lang.Iterable<? extends com.harnessgroup.v1.CheckpointBlob> values) {
+      if (checkpointBlobsBuilder_ == null) {
+        checkpointBlobs_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            checkpointBlobs_, values);
+      } else {
+        checkpointBlobsBuilder_.addAllMessages(values);
+      }
+      if (getCheckpointBlobsCount() > 0) {
+        bitField0_ |= 0x00020000;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder clearCheckpointBlobs() {
+      if (checkpointBlobsBuilder_ == null) {
+        checkpointBlobs_ = emptyList(com.harnessgroup.v1.CheckpointBlob.class);
+      } else {
+        checkpointBlobsBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00020000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public Builder removeCheckpointBlobs(int index) {
+      if (checkpointBlobsBuilder_ == null) {
+        ensureCheckpointBlobsIsMutable();
+        checkpointBlobs_.remove(index);
+      } else {
+        checkpointBlobsBuilder_.remove(index);
+      }
+      if (getCheckpointBlobsCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x00020000);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointBlob.Builder getCheckpointBlobsBuilder(
+        int index) {
+      return internalGetCheckpointBlobsFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointBlobOrBuilder getCheckpointBlobsOrBuilder(
+        int index) {
+      if (checkpointBlobsBuilder_ == null) {
+        return checkpointBlobs_.get(index);  } else {
+        return checkpointBlobsBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.CheckpointBlobOrBuilder> 
+         getCheckpointBlobsOrBuilderList() {
+      if (checkpointBlobsBuilder_ != null) {
+        return checkpointBlobsBuilder_.getMessageOrBuilderList();
+      } else {
+        checkpointBlobs_.makeImmutable();
+        return checkpointBlobs_;
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointBlob.Builder addCheckpointBlobsBuilder() {
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return internalGetCheckpointBlobsFieldBuilder().addBuilder(
+          com.harnessgroup.v1.CheckpointBlob.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public com.harnessgroup.v1.CheckpointBlob.Builder addCheckpointBlobsBuilder(
+        int index) {
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return internalGetCheckpointBlobsFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.CheckpointBlob.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.CheckpointBlob checkpoint_blobs = 18 [json_name = "checkpointBlobs"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.CheckpointBlob.Builder> 
+         getCheckpointBlobsBuilderList() {
+      return internalGetCheckpointBlobsFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.CheckpointBlob, com.harnessgroup.v1.CheckpointBlob.Builder, com.harnessgroup.v1.CheckpointBlobOrBuilder> 
+        internalGetCheckpointBlobsFieldBuilder() {
+      if (checkpointBlobsBuilder_ == null) {
+        checkpointBlobsBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.CheckpointBlob, com.harnessgroup.v1.CheckpointBlob.Builder, com.harnessgroup.v1.CheckpointBlobOrBuilder>(
+                checkpointBlobs_,
+                checkpointBlobs_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        checkpointBlobs_ = null;
+      }
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return checkpointBlobsBuilder_;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.TaskCommitBundle)

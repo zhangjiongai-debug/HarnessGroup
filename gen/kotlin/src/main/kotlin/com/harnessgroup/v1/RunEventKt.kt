@@ -456,6 +456,30 @@ public object RunEventKt {
     public fun hasSandboxStatus(): kotlin.Boolean {
       return _builder.hasSandboxStatus()
     }
+
+    /**
+     * `.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];`
+     */
+    public var checkpointCreated: com.harnessgroup.v1.CheckpointRecord
+      @kotlin.jvm.JvmName("getCheckpointCreated")
+        get() = _builder.checkpointCreated
+      @kotlin.jvm.JvmName("setCheckpointCreated")
+        set(value) {
+        _builder.checkpointCreated = value
+      }
+    /**
+     * `.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];`
+     */
+    public fun clearCheckpointCreated() {
+      _builder.clearCheckpointCreated()
+    }
+    /**
+     * `.harness.v1.CheckpointRecord checkpoint_created = 20 [json_name = "checkpointCreated"];`
+     * @return Whether the checkpointCreated field is set.
+     */
+    public fun hasCheckpointCreated(): kotlin.Boolean {
+      return _builder.hasCheckpointCreated()
+    }
     public val payloadCase: com.harnessgroup.v1.RunEvent.PayloadCase
     @kotlin.jvm.JvmName("getPayloadCase")
       get() = _builder.getPayloadCase()
@@ -510,4 +534,7 @@ public val com.harnessgroup.v1.RunEventOrBuilder.mcpDiscoveryOrNull: com.harness
 
 public val com.harnessgroup.v1.RunEventOrBuilder.sandboxStatusOrNull: com.harnessgroup.v1.SandboxStatus?
   get() = if (hasSandboxStatus()) getSandboxStatus() else null
+
+public val com.harnessgroup.v1.RunEventOrBuilder.checkpointCreatedOrNull: com.harnessgroup.v1.CheckpointRecord?
+  get() = if (hasCheckpointCreated()) getCheckpointCreated() else null
 

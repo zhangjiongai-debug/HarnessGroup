@@ -71,4 +71,69 @@ public interface FileChangeDiffOrBuilder extends
    * @return The timestampUnixMs.
    */
   long getTimestampUnixMs();
+
+  /**
+   * <code>string session_id = 6 [json_name = "sessionId"];</code>
+   * @return The sessionId.
+   */
+  java.lang.String getSessionId();
+  /**
+   * <code>string session_id = 6 [json_name = "sessionId"];</code>
+   * @return The bytes for sessionId.
+   */
+  com.google.protobuf.ByteString
+      getSessionIdBytes();
+
+  /**
+   * <code>string agent_name = 7 [json_name = "agentName"];</code>
+   * @return The agentName.
+   */
+  java.lang.String getAgentName();
+  /**
+   * <code>string agent_name = 7 [json_name = "agentName"];</code>
+   * @return The bytes for agentName.
+   */
+  com.google.protobuf.ByteString
+      getAgentNameBytes();
+
+  /**
+   * <code>optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];</code>
+   * @return Whether the anchorMessageCount field is set.
+   */
+  boolean hasAnchorMessageCount();
+  /**
+   * <code>optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];</code>
+   * @return The anchorMessageCount.
+   */
+  int getAnchorMessageCount();
+
+  /**
+   * <code>int32 added_lines = 9 [json_name = "addedLines"];</code>
+   * @return The addedLines.
+   */
+  int getAddedLines();
+
+  /**
+   * <code>int32 removed_lines = 10 [json_name = "removedLines"];</code>
+   * @return The removedLines.
+   */
+  int getRemovedLines();
+
+  /**
+   * <code>bool is_binary = 11 [json_name = "isBinary"];</code>
+   * @return The isBinary.
+   */
+  boolean getIsBinary();
+
+  /**
+   * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+   * @return The checkpointId.
+   */
+  java.lang.String getCheckpointId();
+  /**
+   * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+   * @return The bytes for checkpointId.
+   */
+  com.google.protobuf.ByteString
+      getCheckpointIdBytes();
 }

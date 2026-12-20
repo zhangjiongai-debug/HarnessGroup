@@ -32,6 +32,9 @@ private static final long serialVersionUID = 0L;
     unifiedDiff_ = "";
     changeKind_ = "";
     toolName_ = "";
+    sessionId_ = "";
+    agentName_ = "";
+    checkpointId_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -228,6 +231,175 @@ private static final long serialVersionUID = 0L;
     return timestampUnixMs_;
   }
 
+  public static final int SESSION_ID_FIELD_NUMBER = 6;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object sessionId_ = "";
+  /**
+   * <code>string session_id = 6 [json_name = "sessionId"];</code>
+   * @return The sessionId.
+   */
+  @java.lang.Override
+  public java.lang.String getSessionId() {
+    java.lang.Object ref = sessionId_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      sessionId_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string session_id = 6 [json_name = "sessionId"];</code>
+   * @return The bytes for sessionId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSessionIdBytes() {
+    java.lang.Object ref = sessionId_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      sessionId_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int AGENT_NAME_FIELD_NUMBER = 7;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object agentName_ = "";
+  /**
+   * <code>string agent_name = 7 [json_name = "agentName"];</code>
+   * @return The agentName.
+   */
+  @java.lang.Override
+  public java.lang.String getAgentName() {
+    java.lang.Object ref = agentName_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      agentName_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string agent_name = 7 [json_name = "agentName"];</code>
+   * @return The bytes for agentName.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAgentNameBytes() {
+    java.lang.Object ref = agentName_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      agentName_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int ANCHOR_MESSAGE_COUNT_FIELD_NUMBER = 8;
+  private int anchorMessageCount_ = 0;
+  /**
+   * <code>optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];</code>
+   * @return Whether the anchorMessageCount field is set.
+   */
+  @java.lang.Override
+  public boolean hasAnchorMessageCount() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <code>optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];</code>
+   * @return The anchorMessageCount.
+   */
+  @java.lang.Override
+  public int getAnchorMessageCount() {
+    return anchorMessageCount_;
+  }
+
+  public static final int ADDED_LINES_FIELD_NUMBER = 9;
+  private int addedLines_ = 0;
+  /**
+   * <code>int32 added_lines = 9 [json_name = "addedLines"];</code>
+   * @return The addedLines.
+   */
+  @java.lang.Override
+  public int getAddedLines() {
+    return addedLines_;
+  }
+
+  public static final int REMOVED_LINES_FIELD_NUMBER = 10;
+  private int removedLines_ = 0;
+  /**
+   * <code>int32 removed_lines = 10 [json_name = "removedLines"];</code>
+   * @return The removedLines.
+   */
+  @java.lang.Override
+  public int getRemovedLines() {
+    return removedLines_;
+  }
+
+  public static final int IS_BINARY_FIELD_NUMBER = 11;
+  private boolean isBinary_ = false;
+  /**
+   * <code>bool is_binary = 11 [json_name = "isBinary"];</code>
+   * @return The isBinary.
+   */
+  @java.lang.Override
+  public boolean getIsBinary() {
+    return isBinary_;
+  }
+
+  public static final int CHECKPOINT_ID_FIELD_NUMBER = 12;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object checkpointId_ = "";
+  /**
+   * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+   * @return The checkpointId.
+   */
+  @java.lang.Override
+  public java.lang.String getCheckpointId() {
+    java.lang.Object ref = checkpointId_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      checkpointId_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+   * @return The bytes for checkpointId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getCheckpointIdBytes() {
+    java.lang.Object ref = checkpointId_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      checkpointId_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -257,6 +429,27 @@ private static final long serialVersionUID = 0L;
     if (timestampUnixMs_ != 0L) {
       output.writeInt64(5, timestampUnixMs_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(sessionId_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 6, sessionId_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(agentName_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 7, agentName_);
+    }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      output.writeInt32(8, anchorMessageCount_);
+    }
+    if (addedLines_ != 0) {
+      output.writeInt32(9, addedLines_);
+    }
+    if (removedLines_ != 0) {
+      output.writeInt32(10, removedLines_);
+    }
+    if (isBinary_ != false) {
+      output.writeBool(11, isBinary_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(checkpointId_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 12, checkpointId_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -276,6 +469,31 @@ private static final long serialVersionUID = 0L;
     if (timestampUnixMs_ != 0L) {
       size += com.google.protobuf.CodedOutputStream
         .computeInt64Size(5, timestampUnixMs_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(sessionId_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(6, sessionId_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(agentName_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(7, agentName_);
+    }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(8, anchorMessageCount_);
+    }
+    if (addedLines_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(9, addedLines_);
+    }
+    if (removedLines_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(10, removedLines_);
+    }
+    if (isBinary_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(11, isBinary_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(checkpointId_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(12, checkpointId_);
     }
     return size;
   }
@@ -311,6 +529,23 @@ private static final long serialVersionUID = 0L;
         .equals(other.getToolName())) return false;
     if (getTimestampUnixMs()
         != other.getTimestampUnixMs()) return false;
+    if (!getSessionId()
+        .equals(other.getSessionId())) return false;
+    if (!getAgentName()
+        .equals(other.getAgentName())) return false;
+    if (hasAnchorMessageCount() != other.hasAnchorMessageCount()) return false;
+    if (hasAnchorMessageCount()) {
+      if (getAnchorMessageCount()
+          != other.getAnchorMessageCount()) return false;
+    }
+    if (getAddedLines()
+        != other.getAddedLines()) return false;
+    if (getRemovedLines()
+        != other.getRemovedLines()) return false;
+    if (getIsBinary()
+        != other.getIsBinary()) return false;
+    if (!getCheckpointId()
+        .equals(other.getCheckpointId())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -333,6 +568,23 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + TIMESTAMP_UNIX_MS_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
         getTimestampUnixMs());
+    hash = (37 * hash) + SESSION_ID_FIELD_NUMBER;
+    hash = (53 * hash) + getSessionId().hashCode();
+    hash = (37 * hash) + AGENT_NAME_FIELD_NUMBER;
+    hash = (53 * hash) + getAgentName().hashCode();
+    if (hasAnchorMessageCount()) {
+      hash = (37 * hash) + ANCHOR_MESSAGE_COUNT_FIELD_NUMBER;
+      hash = (53 * hash) + getAnchorMessageCount();
+    }
+    hash = (37 * hash) + ADDED_LINES_FIELD_NUMBER;
+    hash = (53 * hash) + getAddedLines();
+    hash = (37 * hash) + REMOVED_LINES_FIELD_NUMBER;
+    hash = (53 * hash) + getRemovedLines();
+    hash = (37 * hash) + IS_BINARY_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getIsBinary());
+    hash = (37 * hash) + CHECKPOINT_ID_FIELD_NUMBER;
+    hash = (53 * hash) + getCheckpointId().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -469,6 +721,13 @@ private static final long serialVersionUID = 0L;
       changeKind_ = "";
       toolName_ = "";
       timestampUnixMs_ = 0L;
+      sessionId_ = "";
+      agentName_ = "";
+      anchorMessageCount_ = 0;
+      addedLines_ = 0;
+      removedLines_ = 0;
+      isBinary_ = false;
+      checkpointId_ = "";
       return this;
     }
 
@@ -504,24 +763,52 @@ private static final long serialVersionUID = 0L;
       int from_bitField0_ = bitField0_;
       int to_bitField0_ = 0;
       if (((from_bitField0_ & 0x00000001) != 0)) {
+        result.anchorMessageCount_ = anchorMessageCount_;
+        to_bitField0_ |= 0x00000001;
+      }
+      if (((from_bitField0_ & 0x00000002) != 0)) {
         result.path_ = path_;
         ;
       }
-      if (((from_bitField0_ & 0x00000002) != 0)) {
+      if (((from_bitField0_ & 0x00000004) != 0)) {
         result.unifiedDiff_ = unifiedDiff_;
         ;
       }
-      if (((from_bitField0_ & 0x00000004) != 0)) {
+      if (((from_bitField0_ & 0x00000008) != 0)) {
         result.changeKind_ = changeKind_;
         ;
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000010) != 0)) {
         result.toolName_ = toolName_;
         ;
       }
-      if (((from_bitField0_ & 0x00000010) != 0)) {
+      if (((from_bitField0_ & 0x00000020) != 0)) {
         result.timestampUnixMs_ = timestampUnixMs_;
         
+      }
+      if (((from_bitField0_ & 0x00000040) != 0)) {
+        result.sessionId_ = sessionId_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000080) != 0)) {
+        result.agentName_ = agentName_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000100) != 0)) {
+        result.addedLines_ = addedLines_;
+        
+      }
+      if (((from_bitField0_ & 0x00000200) != 0)) {
+        result.removedLines_ = removedLines_;
+        
+      }
+      if (((from_bitField0_ & 0x00000400) != 0)) {
+        result.isBinary_ = isBinary_;
+        
+      }
+      if (((from_bitField0_ & 0x00000800) != 0)) {
+        result.checkpointId_ = checkpointId_;
+        ;
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -540,26 +827,53 @@ private static final long serialVersionUID = 0L;
       if (other == com.harnessgroup.v1.FileChangeDiff.getDefaultInstance()) return this;
       if (!other.getPath().isEmpty()) {
         path_ = other.path_;
-        bitField0_ |= 0x00000001;
+        bitField0_ |= 0x00000002;
         onChanged();
       }
       if (!other.getUnifiedDiff().isEmpty()) {
         unifiedDiff_ = other.unifiedDiff_;
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       if (!other.getChangeKind().isEmpty()) {
         changeKind_ = other.changeKind_;
-        bitField0_ |= 0x00000004;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       if (!other.getToolName().isEmpty()) {
         toolName_ = other.toolName_;
-        bitField0_ |= 0x00000008;
+        bitField0_ |= 0x00000010;
         onChanged();
       }
       if (other.getTimestampUnixMs() != 0L) {
         setTimestampUnixMs(other.getTimestampUnixMs());
+      }
+      if (!other.getSessionId().isEmpty()) {
+        sessionId_ = other.sessionId_;
+        bitField0_ |= 0x00000040;
+        onChanged();
+      }
+      if (!other.getAgentName().isEmpty()) {
+        agentName_ = other.agentName_;
+        bitField0_ |= 0x00000080;
+        onChanged();
+      }
+      if (other.hasAnchorMessageCount()) {
+        setAnchorMessageCount(other.getAnchorMessageCount());
+      }
+      if (other.getAddedLines() != 0) {
+        setAddedLines(other.getAddedLines());
+      }
+      if (other.getRemovedLines() != 0) {
+        setRemovedLines(other.getRemovedLines());
+      }
+      if (other.getIsBinary() != false) {
+        setIsBinary(other.getIsBinary());
+      }
+      if (!other.getCheckpointId().isEmpty()) {
+        checkpointId_ = other.checkpointId_;
+        bitField0_ |= 0x00000800;
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -587,29 +901,64 @@ private static final long serialVersionUID = 0L;
               break;
             case 10: {
               path_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000001;
+              bitField0_ |= 0x00000002;
               break;
             } // case 10
             case 18: {
               unifiedDiff_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000002;
+              bitField0_ |= 0x00000004;
               break;
             } // case 18
             case 26: {
               changeKind_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000004;
+              bitField0_ |= 0x00000008;
               break;
             } // case 26
             case 34: {
               toolName_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000008;
+              bitField0_ |= 0x00000010;
               break;
             } // case 34
             case 40: {
               timestampUnixMs_ = input.readInt64();
-              bitField0_ |= 0x00000010;
+              bitField0_ |= 0x00000020;
               break;
             } // case 40
+            case 50: {
+              sessionId_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000040;
+              break;
+            } // case 50
+            case 58: {
+              agentName_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000080;
+              break;
+            } // case 58
+            case 64: {
+              anchorMessageCount_ = input.readInt32();
+              bitField0_ |= 0x00000001;
+              break;
+            } // case 64
+            case 72: {
+              addedLines_ = input.readInt32();
+              bitField0_ |= 0x00000100;
+              break;
+            } // case 72
+            case 80: {
+              removedLines_ = input.readInt32();
+              bitField0_ |= 0x00000200;
+              break;
+            } // case 80
+            case 88: {
+              isBinary_ = input.readBool();
+              bitField0_ |= 0x00000400;
+              break;
+            } // case 88
+            case 98: {
+              checkpointId_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000800;
+              break;
+            } // case 98
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -670,7 +1019,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       path_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -680,7 +1029,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearPath() {
       path_ = getDefaultInstance().getPath();
-      bitField0_ = (bitField0_ & ~0x00000001);
+      bitField0_ = (bitField0_ & ~0x00000002);
       onChanged();
       return this;
     }
@@ -694,7 +1043,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       path_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -742,7 +1091,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       unifiedDiff_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -752,7 +1101,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearUnifiedDiff() {
       unifiedDiff_ = getDefaultInstance().getUnifiedDiff();
-      bitField0_ = (bitField0_ & ~0x00000002);
+      bitField0_ = (bitField0_ & ~0x00000004);
       onChanged();
       return this;
     }
@@ -766,7 +1115,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       unifiedDiff_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -826,7 +1175,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       changeKind_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -840,7 +1189,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearChangeKind() {
       changeKind_ = getDefaultInstance().getChangeKind();
-      bitField0_ = (bitField0_ & ~0x00000004);
+      bitField0_ = (bitField0_ & ~0x00000008);
       onChanged();
       return this;
     }
@@ -858,7 +1207,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       changeKind_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -906,7 +1255,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       toolName_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -916,7 +1265,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearToolName() {
       toolName_ = getDefaultInstance().getToolName();
-      bitField0_ = (bitField0_ & ~0x00000008);
+      bitField0_ = (bitField0_ & ~0x00000010);
       onChanged();
       return this;
     }
@@ -930,7 +1279,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       toolName_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -952,7 +1301,7 @@ private static final long serialVersionUID = 0L;
     public Builder setTimestampUnixMs(long value) {
 
       timestampUnixMs_ = value;
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return this;
     }
@@ -961,8 +1310,360 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearTimestampUnixMs() {
-      bitField0_ = (bitField0_ & ~0x00000010);
+      bitField0_ = (bitField0_ & ~0x00000020);
       timestampUnixMs_ = 0L;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object sessionId_ = "";
+    /**
+     * <code>string session_id = 6 [json_name = "sessionId"];</code>
+     * @return The sessionId.
+     */
+    public java.lang.String getSessionId() {
+      java.lang.Object ref = sessionId_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        sessionId_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string session_id = 6 [json_name = "sessionId"];</code>
+     * @return The bytes for sessionId.
+     */
+    public com.google.protobuf.ByteString
+        getSessionIdBytes() {
+      java.lang.Object ref = sessionId_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        sessionId_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string session_id = 6 [json_name = "sessionId"];</code>
+     * @param value The sessionId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSessionId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      sessionId_ = value;
+      bitField0_ |= 0x00000040;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string session_id = 6 [json_name = "sessionId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSessionId() {
+      sessionId_ = getDefaultInstance().getSessionId();
+      bitField0_ = (bitField0_ & ~0x00000040);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string session_id = 6 [json_name = "sessionId"];</code>
+     * @param value The bytes for sessionId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSessionIdBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      sessionId_ = value;
+      bitField0_ |= 0x00000040;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object agentName_ = "";
+    /**
+     * <code>string agent_name = 7 [json_name = "agentName"];</code>
+     * @return The agentName.
+     */
+    public java.lang.String getAgentName() {
+      java.lang.Object ref = agentName_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        agentName_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string agent_name = 7 [json_name = "agentName"];</code>
+     * @return The bytes for agentName.
+     */
+    public com.google.protobuf.ByteString
+        getAgentNameBytes() {
+      java.lang.Object ref = agentName_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        agentName_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string agent_name = 7 [json_name = "agentName"];</code>
+     * @param value The agentName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAgentName(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      agentName_ = value;
+      bitField0_ |= 0x00000080;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string agent_name = 7 [json_name = "agentName"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAgentName() {
+      agentName_ = getDefaultInstance().getAgentName();
+      bitField0_ = (bitField0_ & ~0x00000080);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string agent_name = 7 [json_name = "agentName"];</code>
+     * @param value The bytes for agentName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAgentNameBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      agentName_ = value;
+      bitField0_ |= 0x00000080;
+      onChanged();
+      return this;
+    }
+
+    private int anchorMessageCount_ ;
+    /**
+     * <code>optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];</code>
+     * @return Whether the anchorMessageCount field is set.
+     */
+    @java.lang.Override
+    public boolean hasAnchorMessageCount() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <code>optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];</code>
+     * @return The anchorMessageCount.
+     */
+    @java.lang.Override
+    public int getAnchorMessageCount() {
+      return anchorMessageCount_;
+    }
+    /**
+     * <code>optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];</code>
+     * @param value The anchorMessageCount to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAnchorMessageCount(int value) {
+
+      anchorMessageCount_ = value;
+      bitField0_ |= 0x00000001;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>optional int32 anchor_message_count = 8 [json_name = "anchorMessageCount"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAnchorMessageCount() {
+      bitField0_ = (bitField0_ & ~0x00000001);
+      anchorMessageCount_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private int addedLines_ ;
+    /**
+     * <code>int32 added_lines = 9 [json_name = "addedLines"];</code>
+     * @return The addedLines.
+     */
+    @java.lang.Override
+    public int getAddedLines() {
+      return addedLines_;
+    }
+    /**
+     * <code>int32 added_lines = 9 [json_name = "addedLines"];</code>
+     * @param value The addedLines to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAddedLines(int value) {
+
+      addedLines_ = value;
+      bitField0_ |= 0x00000100;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int32 added_lines = 9 [json_name = "addedLines"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAddedLines() {
+      bitField0_ = (bitField0_ & ~0x00000100);
+      addedLines_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private int removedLines_ ;
+    /**
+     * <code>int32 removed_lines = 10 [json_name = "removedLines"];</code>
+     * @return The removedLines.
+     */
+    @java.lang.Override
+    public int getRemovedLines() {
+      return removedLines_;
+    }
+    /**
+     * <code>int32 removed_lines = 10 [json_name = "removedLines"];</code>
+     * @param value The removedLines to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRemovedLines(int value) {
+
+      removedLines_ = value;
+      bitField0_ |= 0x00000200;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int32 removed_lines = 10 [json_name = "removedLines"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRemovedLines() {
+      bitField0_ = (bitField0_ & ~0x00000200);
+      removedLines_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean isBinary_ ;
+    /**
+     * <code>bool is_binary = 11 [json_name = "isBinary"];</code>
+     * @return The isBinary.
+     */
+    @java.lang.Override
+    public boolean getIsBinary() {
+      return isBinary_;
+    }
+    /**
+     * <code>bool is_binary = 11 [json_name = "isBinary"];</code>
+     * @param value The isBinary to set.
+     * @return This builder for chaining.
+     */
+    public Builder setIsBinary(boolean value) {
+
+      isBinary_ = value;
+      bitField0_ |= 0x00000400;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool is_binary = 11 [json_name = "isBinary"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearIsBinary() {
+      bitField0_ = (bitField0_ & ~0x00000400);
+      isBinary_ = false;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object checkpointId_ = "";
+    /**
+     * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+     * @return The checkpointId.
+     */
+    public java.lang.String getCheckpointId() {
+      java.lang.Object ref = checkpointId_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        checkpointId_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+     * @return The bytes for checkpointId.
+     */
+    public com.google.protobuf.ByteString
+        getCheckpointIdBytes() {
+      java.lang.Object ref = checkpointId_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        checkpointId_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+     * @param value The checkpointId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCheckpointId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      checkpointId_ = value;
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCheckpointId() {
+      checkpointId_ = getDefaultInstance().getCheckpointId();
+      bitField0_ = (bitField0_ & ~0x00000800);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string checkpoint_id = 12 [json_name = "checkpointId"];</code>
+     * @param value The bytes for checkpointId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCheckpointIdBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      checkpointId_ = value;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }

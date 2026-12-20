@@ -153,6 +153,52 @@ impl ArtifactClient {
         }
         Ok(text)
     }
+    pub async fn fetch_bytes(
+        &self,
+        id: &str,
+        max_bytes: usize,
+    ) -> Result<(Vec<u8>, String), Box<dyn std::error::Error + Send + Sync>> {
+        let list: Vec<Receipt> = self
+            .http
+            .get(&self.base)
+            .query(&[("session_id", &self.session)])
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        let meta = list
+            .iter()
+            .find(|m| m.id == id)
+            .ok_or("Artifact not in this session or expired")?;
+        if uuid::Uuid::parse_str(id).is_err() {
+            return Err("Invalid artifact ID".into());
+        }
+        if meta.size_bytes < 0 || (meta.size_bytes as usize) > max_bytes {
+            return Err(format!("Artifact exceeds maximum size of {max_bytes} bytes").into());
+        }
+        let mut resp = self
+            .http
+            .get(format!("{}/{id}", self.base))
+            .send()
+            .await?
+            .error_for_status()?;
+        let mut digest = Sha256::new();
+        let mut buf = Vec::with_capacity(meta.size_bytes as usize);
+        while let Some(chunk) = resp.chunk().await? {
+            if buf.len() + chunk.len() > max_bytes {
+                return Err(format!("Artifact exceeds maximum size of {max_bytes} bytes").into());
+            }
+            digest.update(&chunk);
+            buf.extend_from_slice(&chunk);
+        }
+        if (buf.len() as i64) != meta.size_bytes
+            || format!("{:x}", digest.finalize()) != meta.sha256
+        {
+            return Err("Artifact checksum mismatch".into());
+        }
+        Ok((buf, meta.filename.clone()))
+    }
 }
 
 pub async fn lookup(

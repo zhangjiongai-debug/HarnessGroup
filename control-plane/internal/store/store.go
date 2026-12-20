@@ -122,6 +122,16 @@ type Store interface {
 	RevokeSessionGrant(ctx context.Context, sessionID, grantID string, revokeAll bool) ([]*v1.SessionGrant, *v1.SessionGrant, error)
 	ListPendingInterrupts(ctx context.Context, projectID string) ([]*v1.InterruptRequest, error)
 
+	// Checkpoints & Git State (F02–F04)
+	ListCheckpoints(ctx context.Context, sessionID string) ([]*v1.CheckpointRecord, error)
+	GetCheckpoint(ctx context.Context, sessionID, checkpointID string) (*v1.CheckpointRecord, error)
+	GetCheckpointBlobs(ctx context.Context, hashes []string) (map[string][]byte, error)
+	SaveCheckpoint(ctx context.Context, sessionID string, cp *v1.CheckpointRecord, blobs []*v1.CheckpointBlob) error
+	IsSessionIdle(ctx context.Context, sessionID string) (bool, error)
+	ComputeSessionChanges(ctx context.Context, sessionID string) ([]*v1.SessionFileChangeSummary, error)
+	ApplyCheckpointRestore(ctx context.Context, m CheckpointRestoreMutation) (*CheckpointRestoreMutationResult, error)
+	ApplyGitMutation(ctx context.Context, sessionID string, hasGitUpdate bool, newDiffPatch string, pushError *string, backupCp *v1.CheckpointRecord, backupBlobs []*v1.CheckpointBlob) error
+
 	// Runs, Events & Interrupts
 	UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) (*ReadyTurn, error)
 	GetRun(ctx context.Context, runID string) (*v1.RunRecord, error)

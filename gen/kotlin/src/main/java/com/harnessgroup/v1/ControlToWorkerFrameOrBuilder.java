@@ -149,5 +149,20 @@ public interface ControlToWorkerFrameOrBuilder extends
    */
   com.harnessgroup.v1.RetryMcpServerCommandOrBuilder getRetryMcpOrBuilder();
 
+  /**
+   * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+   * @return Whether the workspaceAction field is set.
+   */
+  boolean hasWorkspaceAction();
+  /**
+   * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+   * @return The workspaceAction.
+   */
+  com.harnessgroup.v1.WorkspaceActionRequest getWorkspaceAction();
+  /**
+   * <code>.harness.v1.WorkspaceActionRequest workspace_action = 11 [json_name = "workspaceAction"];</code>
+   */
+  com.harnessgroup.v1.WorkspaceActionRequestOrBuilder getWorkspaceActionOrBuilder();
+
   com.harnessgroup.v1.ControlToWorkerFrame.FrameCase getFrameCase();
 }

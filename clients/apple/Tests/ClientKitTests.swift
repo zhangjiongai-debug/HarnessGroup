@@ -4,6 +4,7 @@ import Foundation
 struct ClientKitTestRunner {
     static func main() async throws {
         try await testArtifactDownload()
+        try testF01ToF05ModelsAndVision()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
         {"runId":"run-42","sessionId":"sess-7","seq":"12","timestampUnixMs":"1734500000000","streamDelta":{"messageId":"msg-1","text":"Hello HarnessGroup"}}
@@ -865,5 +866,88 @@ extension ClientKitTestRunner {
         )
         assert(!evalUsage.isMain && !evalUsage.isCompaction && evalUsage.category == "USAGE_CATEGORY_EVALUATOR")
         print("Pause / continue & goal evaluator DTO tests passed!")
+    }
+
+    static func testF01ToF05ModelsAndVision() throws {
+        // F05: Vision model capability inference
+        assert(!ModelCatalog.guessVision(model: "deepseek-chat"))
+        assert(!ModelCatalog.guessVision(model: "deepseek-reasoner"))
+        assert(!ModelCatalog.guessVision(model: "gpt-3.5-turbo"))
+        assert(!ModelCatalog.guessVision(model: "o1-mini"))
+        assert(!ModelCatalog.guessVision(model: "o3-mini"))
+        assert(ModelCatalog.guessVision(model: "gpt-4o"))
+        assert(ModelCatalog.guessVision(model: "claude-sonnet-4-5"))
+        assert(ModelCatalog.guessVision(model: "deepseek-vl"))
+        assert(ModelCatalog.guessVision(model: "qwen-vl-max"))
+        assert(ModelCatalog.guessVision(model: "gemini-2.5-pro"))
+
+        // F01–F04: Decode Checkpoint, SessionFileChangeSummary, GitWorkspaceStatus, RunEvent.checkpointCreated
+        let listJSON = """
+        {
+          "checkpoints": [{
+            "id": "cp_1234abcd",
+            "sessionId": "s1",
+            "createdAtUnixMs": "1760000000000",
+            "anchorMessageCount": 2,
+            "agentName": "main",
+            "toolName": "bash",
+            "title": "bash: echo hi > a.txt",
+            "kind": "CHECKPOINT_KIND_TOOL",
+            "changes": [{
+              "relativePath": "a.txt",
+              "after": {"sha256": "deadbeef", "sizeBytes": "3", "isExecutable": false},
+              "addedLines": 1,
+              "removedLines": 0
+            }]
+          }],
+          "sessionChanges": [{
+            "relativePath": "a.txt",
+            "changeKind": "created",
+            "addedLines": 1,
+            "removedLines": 0,
+            "touchCount": 1
+          }],
+          "maxTrackedFileBytes": "2097152",
+          "maxWorkspaceScanFiles": 2500,
+          "excludedDirectories": [".git", "node_modules"]
+        }
+        """
+        let list = try JSONDecoder().decode(ListCheckpointsResponseDTO.self, from: Data(listJSON.utf8))
+        assert(list.checkpoints.count == 1)
+        assert(list.checkpoints[0].kind == .tool)
+        assert(list.checkpoints[0].anchorMessageCount == 2)
+        assert(list.sessionChanges.count == 1 && list.sessionChanges[0].changeKind == "created")
+        assert(list.maxTrackedFileBytes == 2_097_152)
+
+        let gitJSON = """
+        {
+          "status": {
+            "isRepo": true,
+            "branch": "main",
+            "upstream": "origin/main",
+            "ahead": 2,
+            "behind": 0,
+            "deliveryState": "GIT_DELIVERY_STATE_COMMITTED_UNPUSHED",
+            "hasUncommittedChanges": false,
+            "staged": [],
+            "unstaged": [],
+            "recentCommits": [{"hash":"abcdef123456","shortHash":"abcdef1","author":"Alice","relativeDate":"1 minute ago","subject":"feat: add feature","unpushed":true}]
+          },
+          "commitHash": "abcdef123456"
+        }
+        """
+        let gitRes = try JSONDecoder().decode(RunGitActionResponseDTO.self, from: Data(gitJSON.utf8))
+        assert(gitRes.status?.isRepo == true)
+        assert(gitRes.status?.deliveryState == .committedUnpushed)
+        assert(gitRes.status?.ahead == 2)
+        assert(gitRes.status?.recentCommits.first?.unpushed == true)
+
+        let cpEv = try JSONDecoder().decode(
+            RunEventDTO.self,
+            from: Data(#"{"runId":"r1","seq":"7","checkpointCreated":{"id":"cp_ev1","kind":1,"title":"write_file x.txt"}}"#.utf8)
+        )
+        assert(cpEv.checkpointCreated?.id == "cp_ev1")
+        assert(cpEv.checkpointCreated?.kind == .tool)
+        print("F01-F05 ClientKit DTO & vision tests passed!")
     }
 }

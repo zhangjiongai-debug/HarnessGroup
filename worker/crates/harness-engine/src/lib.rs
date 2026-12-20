@@ -1,5 +1,8 @@
 mod artifacts;
 pub mod workspace;
+pub mod workspace_actions;
+
+pub use workspace_actions::execute_workspace_action;
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -395,6 +398,7 @@ where
     // The commit is a complete snapshot, including when setup fails before the first model call.
     let mut messages = bundle.history_messages;
     repair_dangling_tool_uses(&mut messages);
+    let anchor_message_count = messages.len() as i32;
 
     let is_continue = bundle.continue_run && bundle.user_input.is_none();
     if let Some(mut user_in) = bundle.user_input {
@@ -491,6 +495,32 @@ where
         };
     };
 
+    if !harness_llm::model_accepts_images(&main_model.0.model)
+        && (messages.len() as i32) > anchor_message_count
+        && messages
+            .last()
+            .is_some_and(|m| m.role == "user" && !message_images(m).is_empty())
+    {
+        let msg = format!(
+            "当前模型 {} 不支持图片输入：请切换到支持图片的模型",
+            main_model.0.model
+        );
+        seq.emit(run_event::Payload::RunFailed(RunFailed {
+            code: "IMAGE_NOT_SUPPORTED".to_string(),
+            message: msg.clone(),
+            retryable: false,
+        }));
+        return TaskCommitBundle {
+            run_id: bundle.run_id,
+            session_id: bundle.session_id,
+            error_message: msg,
+            final_messages: messages,
+            commit_version: 1,
+            final_todos: bundle.todos,
+            ..Default::default()
+        };
+    }
+
     // 2. Connect MCP servers inside a Run-scoped ProcessRegistry (auto-reaped on Drop!).
     let proc_registry = ProcessRegistry::new();
     let readonly = policy.plan_mode || policy.permission_mode == PermissionMode::ReadOnly as i32;
@@ -528,6 +558,16 @@ where
     )
     .map(Arc::new);
 
+    let checkpoint_tracker = harness_tools::checkpoints::CheckpointTracker::new(
+        prepared.workspace_dir.clone(),
+        &prepared.runtime_dir,
+        bundle.session_id.clone(),
+        bundle.run_id.clone(),
+        "main".to_string(),
+        policy.checkpoints_enabled,
+    );
+    checkpoint_tracker.set_anchor_message_count(anchor_message_count);
+
     let seq_for_mcp = Arc::clone(&seq);
     let mut tools = ToolSuite::new(
         prepared.workspace_dir.clone(),
@@ -537,6 +577,11 @@ where
         bundle.todos.clone(),
         mcp_hub,
         Arc::clone(&proc_registry),
+    )
+    .with_checkpoints(checkpoint_tracker)
+    .with_model_vision(
+        main_model.0.model.clone(),
+        harness_llm::model_accepts_images(&main_model.0.model),
     )
     .with_github_auth(github_auth)
     .with_mcp_status_sink(move |snap| {
@@ -1191,9 +1236,12 @@ where
                         )
                     } else {
                         let out = tools.execute(&tu.name, &parsed_input, &cancel).await;
-                        if let Some(diff) = out.file_diff {
+                        for diff in out.file_diffs {
                             seq.emit(run_event::Payload::FileChanged(diff.clone()));
                             file_changes.push(diff);
+                        }
+                        if let Some(cp) = out.checkpoint {
+                            seq.emit(run_event::Payload::CheckpointCreated(cp));
                         }
                         if let Some(todos) = out.updated_todos {
                             seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos }));
@@ -1540,6 +1588,8 @@ where
         (PauseReason::Unspecified as i32, String::new())
     };
 
+    let (checkpoints, checkpoint_blobs) = tools.checkpoints.snapshot_for_commit();
+
     TaskCommitBundle {
         run_id: bundle.run_id,
         session_id: bundle.session_id,
@@ -1557,6 +1607,8 @@ where
         pause_reason: commit_pause_reason,
         pause_detail: commit_pause_detail,
         goal_unverified_reason,
+        checkpoints,
+        checkpoint_blobs,
     }
 }
 
@@ -2895,9 +2947,12 @@ where
                 {
                     Ok(()) => {
                         let out = tools.execute(&tu.name, &parsed, cancel).await;
-                        if let Some(diff) = out.file_diff.clone() {
+                        for diff in &out.file_diffs {
                             seq.emit(run_event::Payload::FileChanged(diff.clone()));
-                            file_changes.push(diff);
+                            file_changes.push(diff.clone());
+                        }
+                        if let Some(cp) = out.checkpoint.clone() {
+                            seq.emit(run_event::Payload::CheckpointCreated(cp));
                         }
                         if let Some(discovery) = out.updated_mcp_discovery.clone() {
                             seq.emit(run_event::Payload::McpDiscovery(discovery));
@@ -3089,7 +3144,10 @@ impl InvestigationStallTracker {
         let mut saw_investigation = false;
         let mut duplicate_labels: Vec<String> = Vec::new();
         for (name, input, is_error) in calls {
-            let is_readonly = matches!(name.as_str(), "read_file" | "glob" | "grep" | "load_skill")
+            let is_readonly = matches!(
+                name.as_str(),
+                "read_file" | "read_image" | "glob" | "grep" | "load_skill"
+            )
                 || (name == "bash"
                     && is_read_only_shell(
                         input.get("command").and_then(Value::as_str).unwrap_or(""),

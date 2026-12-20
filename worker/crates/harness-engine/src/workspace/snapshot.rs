@@ -2,6 +2,10 @@
 //! mark index (S) and worktree (W) lines so a pre-snapshot worker's plain
 //! "git apply" fails closed instead of bypassing the base check. Lowercase
 //! markers carry base64 for patch lines that aren't UTF-8.
+//!
+//! For F04 (user-facing Git commit/push/init across stateless workers), optional
+//! `head` and `bundle` fields preserve local unpushed commits (base..HEAD) without
+//! altering the wire format when no unpushed local commits exist.
 use super::{git_text, run_git_with_envs, EphemeralFilesGuard, GitWorkspace, WorkspaceError};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
@@ -9,7 +13,9 @@ use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, path::Path};
 use uuid::Uuid;
 
-const PREFIX: &str = "HarnessGroup-Git-v1 ";
+pub(crate) const PREFIX: &str = "HarnessGroup-Git-v1 ";
+// Empty Git tree hash used when a newly initialized scratch repo has no commits yet.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 // Leave room for history, images and tool output in the 64 MiB tunnel frame.
 const MAX_PATCH_BYTES: usize = 32 * 1024 * 1024;
 
@@ -19,13 +25,23 @@ struct Header {
     repo: String,
     index: String,
     worktree: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    head: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    bundle: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    branch: String,
 }
 
 fn repo_id(git: &GitWorkspace) -> String {
-    format!("{:x}", Sha256::digest(git.repo_url.trim().as_bytes()))
+    let url = git.repo_url.trim();
+    if url.is_empty() {
+        return String::new();
+    }
+    format!("{:x}", Sha256::digest(url.as_bytes()))
 }
 
-pub(super) async fn rev_parse(dir: &Path, rev: &str) -> Result<String, WorkspaceError> {
+pub(crate) async fn rev_parse(dir: &Path, rev: &str) -> Result<String, WorkspaceError> {
     git_text(dir, &["rev-parse", "--verify", rev], &[]).await
 }
 
@@ -42,23 +58,74 @@ async fn trees(dir: &Path, runtime: &Path) -> Result<(String, String), Workspace
     Ok((index, worktree))
 }
 
-pub(super) async fn capture(
+pub(crate) async fn capture(
     dir: &Path,
     runtime: &Path,
     git: &GitWorkspace,
     base: &str,
 ) -> Result<(String, Vec<String>), WorkspaceError> {
     let (index, worktree) = trees(dir, runtime).await?;
+    let current_head = rev_parse(dir, "HEAD").await.ok().unwrap_or_default();
+    let is_scratch_repo = git.repo_url.trim().is_empty();
+
+    let mut head_field = String::new();
+    let mut bundle_b64 = String::new();
+    let mut branch_field = String::new();
+
+    // When local unpushed commits exist (HEAD != base), bundle base..HEAD so commit
+    // history, hashes, messages, and ahead-count survive across stateless worker hops.
+    let has_unpushed_commits = !current_head.is_empty() && current_head != base;
+    if has_unpushed_commits {
+        let bundle_path = runtime.join(format!("bundle-{}.bundle", Uuid::new_v4().simple()));
+        let _guard = EphemeralFilesGuard(vec![bundle_path.clone()]);
+        let range = if base.is_empty() {
+            "HEAD".to_string()
+        } else {
+            format!("{base}..HEAD")
+        };
+        let bundle_arg = bundle_path.to_string_lossy().into_owned();
+        if run_git_with_envs(dir, &["bundle", "create", &bundle_arg, &range], &[])
+            .await
+            .is_ok()
+        {
+            let raw = tokio::fs::read(&bundle_path).await?;
+            let encoded = STANDARD.encode(&raw);
+            if encoded.len() > MAX_PATCH_BYTES / 2 {
+                return Err(invalid("未推送提交包超过上限，请先推送或缩小变更范围"));
+            }
+            head_field = current_head.clone();
+            bundle_b64 = encoded;
+            if let Ok(b) = git_text(dir, &["symbolic-ref", "--short", "HEAD"], &[]).await {
+                branch_field = b;
+            }
+        }
+    }
+
+    let compare_tree = if !head_field.is_empty() {
+        rev_parse(dir, &format!("{head_field}^{{tree}}")).await?
+    } else if !base.is_empty() {
+        rev_parse(dir, &format!("{base}^{{tree}}")).await?
+    } else {
+        EMPTY_TREE.to_string()
+    };
+
+    if !is_scratch_repo
+        && head_field.is_empty()
+        && compare_tree == index
+        && index == worktree
+    {
+        return Ok((String::new(), Vec::new()));
+    }
+
     let header = Header {
         base: base.to_owned(),
         repo: repo_id(git),
         index,
         worktree,
+        head: head_field,
+        bundle: bundle_b64,
+        branch: branch_field,
     };
-    let base_tree = rev_parse(dir, &format!("{base}^{{tree}}")).await?;
-    if base_tree == header.index && header.index == header.worktree {
-        return Ok((String::new(), Vec::new()));
-    }
 
     let mut patch = format!(
         "{PREFIX}{}\n",
@@ -66,7 +133,7 @@ pub(super) async fn capture(
     );
     let mut files = BTreeSet::new();
     for (mark, from, to) in [
-        ('S', &base_tree, &header.index),
+        ('S', &compare_tree, &header.index),
         ('W', &header.index, &header.worktree),
     ] {
         if from == to {
@@ -137,7 +204,7 @@ fn invalid(reason: impl ToString) -> WorkspaceError {
     WorkspaceError::InvalidSnapshot(reason.to_string())
 }
 
-pub(super) async fn restore(
+pub(crate) async fn restore(
     dir: &Path,
     runtime: &Path,
     git: &GitWorkspace,
@@ -169,8 +236,32 @@ pub(super) async fn restore(
             header.base
         )));
     }
+
+    // Restore unpushed local commits from bundle before applying staged & worktree patches.
+    if !header.bundle.is_empty() {
+        let raw_bundle = STANDARD.decode(header.bundle.trim()).map_err(invalid)?;
+        let bundle_path = runtime.join(format!("restore-{}.bundle", Uuid::new_v4().simple()));
+        let _guard = EphemeralFilesGuard(vec![bundle_path.clone()]);
+        tokio::fs::write(&bundle_path, &raw_bundle).await?;
+        let bundle_arg = bundle_path.to_string_lossy().into_owned();
+        run_git_with_envs(dir, &["fetch", &bundle_arg, "HEAD"], &[]).await?;
+        if !header.branch.is_empty() {
+            let _ = run_git_with_envs(dir, &["checkout", "-B", &header.branch, "FETCH_HEAD"], &[])
+                .await;
+        } else {
+            run_git_with_envs(dir, &["reset", "--hard", "FETCH_HEAD"], &[]).await?;
+        }
+        let restored_head = rev_parse(dir, "HEAD").await?;
+        if !header.head.is_empty() && restored_head != header.head {
+            return Err(invalid("恢复后的本地提交与保存的 HEAD 不一致"));
+        }
+    }
+
     let (mut staged, mut worktree) = (Vec::new(), Vec::new());
     for line in body.split_inclusive('\n') {
+        if line.trim().is_empty() {
+            continue;
+        }
         let (mark, content) = line
             .split_once(' ')
             .ok_or_else(|| invalid("缺少变更类型"))?;

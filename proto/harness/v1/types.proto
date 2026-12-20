@@ -347,6 +347,13 @@ message FileChangeDiff {
   string change_kind = 3; // "created" | "modified" | "deleted"
   string tool_name = 4;
   int64 timestamp_unix_ms = 5;
+  string session_id = 6;
+  string agent_name = 7;
+  optional int32 anchor_message_count = 8;
+  int32 added_lines = 9;
+  int32 removed_lines = 10;
+  bool is_binary = 11;
+  string checkpoint_id = 12;
 }
 
 message GitOutcome {
@@ -355,6 +362,117 @@ message GitOutcome {
   bool pushed = 3;
   string uncommitted_diff_patch = 4;
   repeated string changed_files = 5;
+  string push_error = 6;
+  int32 ahead_count = 7;
+  bool has_uncommitted_changes = 8;
+}
+
+enum CheckpointKind {
+  CHECKPOINT_KIND_UNSPECIFIED = 0;
+  CHECKPOINT_KIND_TOOL = 1;
+  CHECKPOINT_KIND_MANUAL = 2;
+  CHECKPOINT_KIND_AUTO_BACKUP = 3;
+}
+
+message FileSnapshot {
+  string sha256 = 1;
+  int64 size_bytes = 2;
+  bool is_executable = 3;
+}
+
+message CheckpointFileChange {
+  string relative_path = 1;
+  FileSnapshot before = 2;
+  FileSnapshot after = 3;
+  int32 added_lines = 4;
+  int32 removed_lines = 5;
+  bool is_binary = 6;
+}
+
+message CheckpointRecord {
+  string id = 1;
+  string session_id = 2;
+  string run_id = 3;
+  int64 created_at_unix_ms = 4;
+  optional int32 anchor_message_count = 5;
+  string agent_name = 6;
+  string tool_name = 7;
+  string title = 8;
+  CheckpointKind kind = 9;
+  repeated CheckpointFileChange changes = 10;
+  map<string, FileSnapshot> workspace_snapshot = 11;
+  int32 skipped_files_count = 12;
+}
+
+message CheckpointBlob {
+  string sha256 = 1;
+  bytes content = 2;
+}
+
+message SessionFileChangeSummary {
+  string relative_path = 1;
+  string change_kind = 2; // "created" | "modified" | "deleted"
+  FileSnapshot baseline = 3;
+  FileSnapshot current = 4;
+  int32 added_lines = 5;
+  int32 removed_lines = 6;
+  int32 touch_count = 7;
+  int64 last_updated_at_unix_ms = 8;
+  bool is_binary = 9;
+}
+
+message FileUnifiedDiff {
+  string path = 1;
+  string old_path = 2;
+  string change_kind = 3; // "created" | "modified" | "deleted" | "renamed"
+  bool is_binary = 4;
+  int32 added_lines = 5;
+  int32 removed_lines = 6;
+  string unified_diff = 7;
+  bool truncated = 8;
+}
+
+enum GitDeliveryState {
+  GIT_DELIVERY_STATE_UNSPECIFIED = 0;
+  GIT_DELIVERY_STATE_NOT_A_REPO = 1;
+  GIT_DELIVERY_STATE_CLEAN = 2;
+  GIT_DELIVERY_STATE_UNCOMMITTED = 3;
+  GIT_DELIVERY_STATE_COMMITTED_UNPUSHED = 4;
+  GIT_DELIVERY_STATE_PUSHED = 5;
+}
+
+message GitFileItem {
+  string path = 1;
+  string orig_path = 2;
+  string status_code = 3; // "M" | "A" | "D" | "R" | "?"
+  bool staged = 4;
+  int32 added_lines = 5;
+  int32 removed_lines = 6;
+}
+
+message GitCommitItem {
+  string hash = 1;
+  string short_hash = 2;
+  string author = 3;
+  string relative_date = 4;
+  string subject = 5;
+  bool unpushed = 6;
+}
+
+message GitWorkspaceStatus {
+  bool is_repo = 1;
+  string branch = 2;
+  string upstream = 3;
+  string head_sha = 4;
+  string base_sha = 5;
+  int32 ahead = 6;
+  int32 behind = 7;
+  GitDeliveryState delivery_state = 8;
+  bool has_uncommitted_changes = 9;
+  string last_push_error = 10;
+  repeated GitFileItem staged = 11;
+  repeated GitFileItem unstaged = 12;
+  repeated GitCommitItem recent_commits = 13;
 }
 
 enum UpdatePhase {

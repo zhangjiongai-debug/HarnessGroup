@@ -113,23 +113,25 @@ type Hub struct {
 	store      store.Store
 	bus        *bus.EventBus
 
-	mu            sync.Mutex
-	nextConnID    uint64
-	workers       map[string]*WorkerConn
-	runToWork     map[string]string
-	pending       []*queuedTask
-	turnHandler   func(*store.ReadyTurn)
-	workerUpdates map[string]*workerUpdateRecord
+	mu               sync.Mutex
+	nextConnID       uint64
+	workers          map[string]*WorkerConn
+	runToWork        map[string]string
+	pending          []*queuedTask
+	turnHandler      func(*store.ReadyTurn)
+	workerUpdates    map[string]*workerUpdateRecord
+	workspaceWaiters map[string]chan *v1.WorkspaceActionResponse
 }
 
 func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
 	return &Hub{
-		instanceID:    instanceID,
-		store:         st,
-		bus:           eb,
-		workers:       make(map[string]*WorkerConn),
-		runToWork:     make(map[string]string),
-		workerUpdates: make(map[string]*workerUpdateRecord),
+		instanceID:       instanceID,
+		store:            st,
+		bus:              eb,
+		workers:          make(map[string]*WorkerConn),
+		runToWork:        make(map[string]string),
+		workerUpdates:    make(map[string]*workerUpdateRecord),
+		workspaceWaiters: make(map[string]chan *v1.WorkspaceActionResponse),
 	}
 }
 
@@ -594,6 +596,106 @@ func (h *Hub) workerHasSlot(w *WorkerConn) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return !w.closed && !w.draining && int32(len(w.activeRuns)) < w.MaxConc
+}
+
+func (h *Hub) workerOnline(w *WorkerConn) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return !w.closed && !w.draining
+}
+
+func (h *Hub) pickWorkerForWorkspaceActionLocked(target *v1.ComputeTarget, warmWorkerID string) *WorkerConn {
+	var explicitID, selector string
+	if target != nil {
+		switch t := target.Kind.(type) {
+		case *v1.ComputeTarget_WorkerId:
+			explicitID = strings.TrimSpace(t.WorkerId)
+		case *v1.ComputeTarget_LabelSelector:
+			selector = strings.TrimSpace(t.LabelSelector)
+		}
+	}
+	if explicitID != "" {
+		if w, ok := h.workers[explicitID]; ok && h.workerOnline(w) {
+			return w
+		}
+		return nil
+	}
+	if warmWorkerID != "" {
+		if w, ok := h.workers[warmWorkerID]; ok && w.OneshotRunID == "" && h.workerOnline(w) && matchesSelector(w.Labels, selector) {
+			return w
+		}
+	}
+	var best *WorkerConn
+	bestRatio := 2.0
+	for _, w := range h.workers {
+		if w.OneshotRunID != "" || !h.workerOnline(w) || !matchesSelector(w.Labels, selector) {
+			continue
+		}
+		w.mu.Lock()
+		ratio := float64(len(w.activeRuns)) / float64(w.MaxConc)
+		w.mu.Unlock()
+		if best == nil || ratio < bestRatio {
+			best = w
+			bestRatio = ratio
+		}
+	}
+	return best
+}
+
+// ExecuteWorkspaceAction sends a synchronous workspace operation (checkpoint capture,
+// restore/revert, or Git command) to an online worker over the reverse tunnel and awaits its result.
+func (h *Hub) ExecuteWorkspaceAction(
+	ctx context.Context,
+	req *v1.WorkspaceActionRequest,
+	target *v1.ComputeTarget,
+	warmWorkerID string,
+) (*v1.WorkspaceActionResponse, error) {
+	if req == nil || req.ActionId == "" {
+		return nil, errors.New("workspace action requires action_id")
+	}
+	ch := make(chan *v1.WorkspaceActionResponse, 1)
+	h.mu.Lock()
+	w := h.pickWorkerForWorkspaceActionLocked(target, warmWorkerID)
+	if w == nil {
+		h.mu.Unlock()
+		return nil, ErrNoWorkerAvailable
+	}
+	h.workspaceWaiters[req.ActionId] = ch
+	h.mu.Unlock()
+
+	defer func() {
+		h.mu.Lock()
+		delete(h.workspaceWaiters, req.ActionId)
+		h.mu.Unlock()
+	}()
+
+	if !w.Send(&v1.ControlToWorkerFrame{
+		Frame: &v1.ControlToWorkerFrame_WorkspaceAction{WorkspaceAction: req},
+	}) {
+		return nil, errors.New("failed to enqueue workspace action to worker tunnel")
+	}
+
+	select {
+	case resp := <-ch:
+		return resp, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (h *Hub) CompleteWorkspaceAction(resp *v1.WorkspaceActionResponse) {
+	if resp == nil || resp.ActionId == "" {
+		return
+	}
+	h.mu.Lock()
+	ch := h.workspaceWaiters[resp.ActionId]
+	h.mu.Unlock()
+	if ch != nil {
+		select {
+		case ch <- resp:
+		default:
+		}
+	}
 }
 
 func matchesSelector(labels map[string]string, selector string) bool {

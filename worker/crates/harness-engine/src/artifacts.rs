@@ -201,6 +201,7 @@ pub async fn deliver(
             paths.extend(
                 changes
                     .iter()
+                    .filter(|d| d.tool_name != "bash")
                     .map(|d| PathBuf::from(&d.path))
                     .filter(|p| eligible(p)),
             );

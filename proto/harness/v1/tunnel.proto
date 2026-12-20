@@ -70,6 +70,50 @@ message RetryMcpServerCommand {
   string server_id = 2;
 }
 
+message RestoreFileTarget {
+  string relative_path = 1;
+  bool delete_file = 2;
+  bytes content = 3;
+  bool is_executable = 4;
+}
+
+enum WorkspaceActionKind {
+  WORKSPACE_ACTION_KIND_UNSPECIFIED = 0;
+  WORKSPACE_ACTION_KIND_CAPTURE_CHECKPOINT = 1;
+  WORKSPACE_ACTION_KIND_RESTORE_FILES = 2;
+  WORKSPACE_ACTION_KIND_GIT = 3;
+}
+
+message WorkspaceActionRequest {
+  string action_id = 1;
+  string session_id = 2;
+  WorkspaceActionKind kind = 3;
+  WorkspaceSource workspace = 4;
+  string github_access_token = 5;
+  string github_bot_name = 6;
+  string github_bot_email = 7;
+  repeated RestoreFileTarget restore_targets = 8;
+  bool capture_backup = 9;
+  RunGitActionRequest git_action = 10;
+  string checkpoint_title = 11;
+}
+
+message WorkspaceActionResponse {
+  string action_id = 1;
+  bool ok = 2;
+  string error_message = 3;
+  bool has_git_update = 4;
+  GitOutcome git_outcome = 5;
+  CheckpointRecord checkpoint = 6;
+  repeated CheckpointBlob blobs = 7;
+  repeated string restored_files = 8;
+  repeated string deleted_files = 9;
+  GitWorkspaceStatus git_status = 10;
+  string git_message = 11;
+  repeated FileUnifiedDiff diffs = 12;
+  string commit_hash = 13;
+}
+
 message WorkerToControlFrame {
   oneof frame {
     WorkerHello hello = 1;
@@ -78,6 +122,7 @@ message WorkerToControlFrame {
     TaskCommitBundle run_commit = 4;
     uint64 ack_control_seq = 5;
     WorkerUpdateReport update_report = 6;
+    WorkspaceActionResponse workspace_action_result = 7;
   }
 }
 
@@ -93,6 +138,7 @@ message ControlToWorkerFrame {
     RunAck run_ack = 8;
     RevokeSessionGrantCommand revoke_grant = 9;
     RetryMcpServerCommand retry_mcp = 10;
+    WorkspaceActionRequest workspace_action = 11;
   }
 }
 
