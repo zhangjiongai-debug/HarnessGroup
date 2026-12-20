@@ -2,6 +2,7 @@ import SwiftUI
 
 enum InspectorTab: String, CaseIterable {
     case overview = "工作区"
+    case approvals = "审批"
     case tasks = "待办"
     case changes = "变更"
     case artifacts = "产物"
@@ -11,6 +12,7 @@ enum InspectorTab: String, CaseIterable {
     var icon: String {
         switch self {
         case .overview: "square.grid.2x2"
+        case .approvals: "hand.raised"
         case .tasks: "checklist"
         case .changes: "arrow.triangle.branch"
         case .artifacts: "arrow.down.doc"
@@ -40,7 +42,17 @@ struct InspectorColumnView: View {
                         tab = item
                     } label: {
                         VStack(spacing: 4) {
-                            Image(systemName: item.icon).font(.system(size: 14)).frame(height: 18)
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: item.icon).font(.system(size: 14)).frame(height: 18)
+                                if item == .approvals && !store.allPendingInterrupts.isEmpty {
+                                    Text("\(store.allPendingInterrupts.count)")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4)
+                                        .background(Color.orange, in: Capsule())
+                                        .offset(x: 10, y: -4)
+                                }
+                            }
                             Text(item.rawValue).font(.system(size: 11, weight: .medium))
                         }
                         .frame(maxWidth: .infinity, minHeight: 46)
@@ -61,6 +73,7 @@ struct InspectorColumnView: View {
                     } else {
                         switch tab {
                         case .overview: overview
+                        case .approvals: approvalsSection
                         case .tasks: todosSection
                         case .changes: changesSection
                         case .artifacts:
@@ -108,9 +121,36 @@ struct InspectorColumnView: View {
         let detail = store.activeSessionDetail
         let completed = detail?.todos.filter { $0.status == .completed }.count ?? 0
         VStack(spacing: 2) {
+            let pendingCount = store.pendingInterrupts.count + store.otherSessionPendingInterrupts.count
+            let grantsCount = detail?.sessionGrants.count ?? 0
+            link(.approvals, pendingCount > 0 ? "\(pendingCount) 待审 · \(grantsCount) 授权" : "\(grantsCount) 项授权")
             link(.artifacts, "下载与续用")
             link(.tasks, "\(completed) / \(detail?.todos.count ?? 0)")
             link(.changes, "\(Set(detail?.fileChanges.map(\.path) ?? []).count) 个文件")
+        }
+        if let sb = detail?.sandboxStatus {
+            Divider()
+            Text("终端沙箱状态").font(.headline)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Label(sb.backendDisplayName, systemImage: sb.filesystemRestricted ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(sb.filesystemRestricted ? .green : .orange)
+                    Spacer()
+                }
+                HStack(spacing: 12) {
+                    Text("文件限制：\(sb.filesystemRestricted ? "已生效" : "未生效")")
+                        .foregroundStyle(sb.filesystemRestricted ? Color.secondary : Color.orange)
+                    Text("网络限制：\(sb.networkRestricted ? "已阻断" : "未限制")")
+                        .foregroundStyle(sb.networkRestricted ? Color.secondary : Color.orange)
+                }
+                .font(.caption)
+                if !sb.detail.isEmpty {
+                    Text(sb.detail).font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .padding(9)
+            .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
         }
         Divider()
         Text("工作区配置").font(.headline)
@@ -126,19 +166,36 @@ struct InspectorColumnView: View {
                     } else if enabled.isEmpty {
                         Text("当前未启用服务").foregroundStyle(.secondary)
                     } else {
-                        Text("当前会话最近一次工具发现").font(.caption).foregroundStyle(.secondary)
+                        Text("当前会话工具发现与连接状态").font(.caption).foregroundStyle(.secondary)
                         ForEach(enabled) { server in
-                            Text(server.name).fontWeight(.medium)
-                            if let status = detail?.mcpDiscovery?.servers?.first(where: { $0.serverId == server.id }) {
-                                if let error = status.error, !error.isEmpty {
-                                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                            let status = detail?.mcpDiscovery?.servers?.first(where: { $0.serverId == server.id })
+                            HStack(spacing: 6) {
+                                Text(server.name).fontWeight(.medium)
+                                Spacer()
+                                mcpStateBadge(status)
+                                if !store.activeRunID.isEmpty,
+                                   status?.state == .failed || status?.state == .disconnected || (status?.error?.isEmpty == false) {
+                                    Button("重试") {
+                                        store.retryMcpServer(server.id)
+                                    }
+                                    .controlSize(.mini)
+                                }
+                            }
+                            if let status {
+                                if status.state == .connecting {
+                                    HStack(spacing: 6) {
+                                        ProgressView().controlSize(.mini)
+                                        Text("正在连接并发现工具…").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                } else if let error = status.error, !error.isEmpty {
+                                    Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                                 } else if let tools = status.tools, !tools.isEmpty {
                                     Text(tools.joined(separator: "\n")).font(.caption.monospaced()).textSelection(.enabled)
                                 } else {
-                                    Text("已连接，未发现工具").foregroundStyle(.secondary)
+                                    Text("已连接，未发现工具").font(.caption).foregroundStyle(.secondary)
                                 }
                             } else {
-                                Text("暂无发现记录").foregroundStyle(.secondary)
+                                Text("暂无发现记录").font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -146,6 +203,118 @@ struct InspectorColumnView: View {
             }
             .font(.callout).padding(9)
         }
+    }
+
+    @ViewBuilder
+    private func mcpStateBadge(_ status: McpServerStatusDTO?) -> some View {
+        let state = status?.state
+        if state == .connecting {
+            Text("连接中").font(.caption2).foregroundStyle(.blue)
+        } else if state == .failed || (status?.error?.isEmpty == false) {
+            Text("失败").font(.caption2).foregroundStyle(.orange)
+        } else if state == .connected || status != nil {
+            Text("已连接").font(.caption2).foregroundStyle(.green)
+        } else {
+            Text("未连接").font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var approvalsSection: some View {
+        HStack {
+            Text("待审批队列").font(.headline)
+            Spacer()
+            Button {
+                Task { await store.refreshPendingInterrupts() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.plain).help("刷新待审批列表")
+        }
+
+        if store.pendingInterrupts.isEmpty {
+            Text("当前会话暂无待审批项").font(.callout).foregroundStyle(.secondary)
+        } else {
+            ForEach(store.pendingInterrupts) { req in
+                ApprovalCardView(request: req)
+            }
+        }
+
+        if !store.otherSessionPendingInterrupts.isEmpty {
+            Divider()
+            Label("其他会话待审批（\(store.otherSessionPendingInterrupts.count)）", systemImage: "bell.badge.fill")
+                .font(.headline).foregroundStyle(.orange)
+            ForEach(store.otherSessionPendingInterrupts) { req in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        let sessTitle = store.sessions.first(where: { $0.id == req.sessionId })?.title ?? req.sessionId
+                        Text(sessTitle).font(.callout.weight(.medium)).lineLimit(1)
+                        Text("\(req.toolName) · \(req.reason)").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Spacer()
+                    Button("切换") {
+                        Task { await store.selectSession(req.sessionId) }
+                    }
+                    .controlSize(.small)
+                }
+                .padding(8)
+                .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+
+        Divider()
+        let grants = store.activeSessionDetail?.sessionGrants ?? []
+        HStack {
+            Text("本会话已授予（\(grants.count)）").font(.headline)
+            Spacer()
+            if !grants.isEmpty {
+                Button("全部撤销", role: .destructive) {
+                    store.revokeSessionGrant(revokeAll: true)
+                }
+                .controlSize(.small)
+            }
+        }
+        if grants.isEmpty {
+            Text("当前会话尚未授予持久化工具或命令前缀权限。").font(.caption).foregroundStyle(.secondary)
+        } else {
+            ForEach(grants) { g in
+                HStack(spacing: 8) {
+                    Image(systemName: g.kind == .commandPrefix ? "terminal" : "checkmark.seal")
+                        .foregroundStyle(.blue)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(g.value).font(.callout.monospaced())
+                        Text(g.kind == .commandPrefix ? "命令前缀授权（本会话）" : "工具授权（本会话）")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("撤销", role: .destructive) {
+                        store.revokeSessionGrant(g.id)
+                    }
+                    .controlSize(.small)
+                }
+                .padding(8)
+                .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+
+        Divider()
+        DisclosureGroup("生效的拒绝规则参考") {
+            VStack(alignment: .leading, spacing: 6) {
+                if !store.deniedCommandPrefixes.isEmpty {
+                    Text("自定义禁止命令前缀").font(.caption.weight(.semibold))
+                    ForEach(store.deniedCommandPrefixes, id: \.self) { p in
+                        Text("• \(p)").font(.caption.monospaced()).foregroundStyle(.red)
+                    }
+                    Divider()
+                }
+                Text("内置强制禁止命令").font(.caption.weight(.semibold))
+                ForEach(PermissionRuleValidator.builtinForbiddenCommands, id: \.self) { c in
+                    Text("• \(c)").font(.caption.monospaced()).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 4)
+        }
+        .font(.callout)
     }
 
     private func link(_ item: InspectorTab, _ value: String) -> some View {

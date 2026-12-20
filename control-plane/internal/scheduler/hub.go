@@ -27,8 +27,9 @@ type WorkerConn struct {
 	MaxConc      int32
 	BuildVersion string
 	BuildCommit  string
-	OneshotRunID string
-	InstanceID   string
+	OneshotRunID        string
+	InstanceID          string
+	SandboxCapabilities *v1.SandboxCapabilities
 
 	SendCh chan *v1.ControlToWorkerFrame
 
@@ -86,6 +87,12 @@ func (w *WorkerConn) Snapshot(instanceID string) *v1.WorkerNodeInfo {
 		ConnectedInstanceId: instanceID,
 		Version:             w.BuildVersion,
 		BuildCommit:         w.BuildCommit,
+		SandboxCapabilities: func() *v1.SandboxCapabilities {
+			if w.SandboxCapabilities == nil {
+				return nil
+			}
+			return proto.Clone(w.SandboxCapabilities).(*v1.SandboxCapabilities)
+		}(),
 		UpdateStatus: func() *v1.UpdateStatus {
 			if w.updateStatus == nil {
 				return nil
@@ -182,8 +189,14 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 		MaxConc:       maxConc,
 		BuildVersion:  hello.BuildVersion,
 		BuildCommit:   hello.BuildCommit,
-		OneshotRunID:  hello.OneshotRunId,
-		InstanceID:    h.instanceID,
+		OneshotRunID:        hello.OneshotRunId,
+		InstanceID:          h.instanceID,
+		SandboxCapabilities: func() *v1.SandboxCapabilities {
+			if hello.SandboxCapabilities == nil {
+				return nil
+			}
+			return proto.Clone(hello.SandboxCapabilities).(*v1.SandboxCapabilities)
+		}(),
 		SendCh:        make(chan *v1.ControlToWorkerFrame, 256),
 		activeRuns:    make(map[string]struct{}),
 		lastHeartbeat: time.Now(),
@@ -395,6 +408,71 @@ func (h *Hub) SendInterruptResolution(res *v1.InterruptResolution) error {
 		Frame: &v1.ControlToWorkerFrame_ResolveInterrupt{ResolveInterrupt: res},
 	}) {
 		return errors.New("failed to enqueue interrupt resolution to worker tunnel")
+	}
+	return nil
+}
+
+func (h *Hub) SendRevokeGrant(cmd *v1.RevokeSessionGrantCommand) {
+	if cmd == nil {
+		return
+	}
+	var targets []*WorkerConn
+	if cmd.RunId != "" {
+		h.mu.Lock()
+		wid := h.runToWork[cmd.RunId]
+		h.mu.Unlock()
+		if wid == "" {
+			if rec, err := h.store.GetRun(context.Background(), cmd.RunId); err == nil && rec.FinishedAtUnixMs == 0 {
+				wid = rec.WorkerId
+			}
+		}
+		if wid != "" {
+			h.mu.Lock()
+			if w := h.workers[wid]; w != nil {
+				targets = append(targets, w)
+			}
+			h.mu.Unlock()
+		}
+	} else {
+		h.mu.Lock()
+		for _, w := range h.workers {
+			targets = append(targets, w)
+		}
+		h.mu.Unlock()
+	}
+	for _, w := range targets {
+		w.Send(&v1.ControlToWorkerFrame{
+			Frame: &v1.ControlToWorkerFrame_RevokeGrant{RevokeGrant: proto.Clone(cmd).(*v1.RevokeSessionGrantCommand)},
+		})
+	}
+}
+
+func (h *Hub) SendRetryMcp(runID, serverID string) error {
+	h.mu.Lock()
+	wid := h.runToWork[runID]
+	h.mu.Unlock()
+	if wid == "" {
+		rec, err := h.store.GetRun(context.Background(), runID)
+		if err != nil || rec.FinishedAtUnixMs != 0 {
+			return ErrNoWorkerAvailable
+		}
+		wid = rec.WorkerId
+	}
+	h.mu.Lock()
+	w := h.workers[wid]
+	h.mu.Unlock()
+	if w == nil {
+		return ErrNoWorkerAvailable
+	}
+	if !w.Send(&v1.ControlToWorkerFrame{
+		Frame: &v1.ControlToWorkerFrame_RetryMcp{
+			RetryMcp: &v1.RetryMcpServerCommand{
+				RunId:    runID,
+				ServerId: serverID,
+			},
+		},
+	}) {
+		return errors.New("failed to enqueue retry_mcp command to worker tunnel")
 	}
 	return nil
 }

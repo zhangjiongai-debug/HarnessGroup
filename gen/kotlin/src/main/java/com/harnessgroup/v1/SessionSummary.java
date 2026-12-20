@@ -400,6 +400,17 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int PENDING_INTERRUPT_COUNT_FIELD_NUMBER = 13;
+  private int pendingInterruptCount_ = 0;
+  /**
+   * <code>int32 pending_interrupt_count = 13 [json_name = "pendingInterruptCount"];</code>
+   * @return The pendingInterruptCount.
+   */
+  @java.lang.Override
+  public int getPendingInterruptCount() {
+    return pendingInterruptCount_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -450,6 +461,9 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lastGoalUnverifiedReason_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 12, lastGoalUnverifiedReason_);
     }
+    if (pendingInterruptCount_ != 0) {
+      output.writeInt32(13, pendingInterruptCount_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -494,6 +508,10 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lastGoalUnverifiedReason_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(12, lastGoalUnverifiedReason_);
+    }
+    if (pendingInterruptCount_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt32Size(13, pendingInterruptCount_);
     }
     return size;
   }
@@ -541,6 +559,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getLastPauseDetail())) return false;
     if (!getLastGoalUnverifiedReason()
         .equals(other.getLastGoalUnverifiedReason())) return false;
+    if (getPendingInterruptCount()
+        != other.getPendingInterruptCount()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -578,6 +598,8 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getLastPauseDetail().hashCode();
     hash = (37 * hash) + LAST_GOAL_UNVERIFIED_REASON_FIELD_NUMBER;
     hash = (53 * hash) + getLastGoalUnverifiedReason().hashCode();
+    hash = (37 * hash) + PENDING_INTERRUPT_COUNT_FIELD_NUMBER;
+    hash = (53 * hash) + getPendingInterruptCount();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -721,6 +743,7 @@ private static final long serialVersionUID = 0L;
       lastPauseReason_ = 0;
       lastPauseDetail_ = "";
       lastGoalUnverifiedReason_ = "";
+      pendingInterruptCount_ = 0;
       return this;
     }
 
@@ -803,6 +826,10 @@ private static final long serialVersionUID = 0L;
         result.lastGoalUnverifiedReason_ = lastGoalUnverifiedReason_;
         ;
       }
+      if (((from_bitField0_ & 0x00001000) != 0)) {
+        result.pendingInterruptCount_ = pendingInterruptCount_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -867,6 +894,9 @@ private static final long serialVersionUID = 0L;
         lastGoalUnverifiedReason_ = other.lastGoalUnverifiedReason_;
         bitField0_ |= 0x00000800;
         onChanged();
+      }
+      if (other.getPendingInterruptCount() != 0) {
+        setPendingInterruptCount(other.getPendingInterruptCount());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -952,6 +982,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000800;
               break;
             } // case 98
+            case 104: {
+              pendingInterruptCount_ = input.readInt32();
+              bitField0_ |= 0x00001000;
+              break;
+            } // case 104
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1669,6 +1704,38 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       lastGoalUnverifiedReason_ = value;
       bitField0_ |= 0x00000800;
+      onChanged();
+      return this;
+    }
+
+    private int pendingInterruptCount_ ;
+    /**
+     * <code>int32 pending_interrupt_count = 13 [json_name = "pendingInterruptCount"];</code>
+     * @return The pendingInterruptCount.
+     */
+    @java.lang.Override
+    public int getPendingInterruptCount() {
+      return pendingInterruptCount_;
+    }
+    /**
+     * <code>int32 pending_interrupt_count = 13 [json_name = "pendingInterruptCount"];</code>
+     * @param value The pendingInterruptCount to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPendingInterruptCount(int value) {
+
+      pendingInterruptCount_ = value;
+      bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int32 pending_interrupt_count = 13 [json_name = "pendingInterruptCount"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPendingInterruptCount() {
+      bitField0_ = (bitField0_ & ~0x00001000);
+      pendingInterruptCount_ = 0;
       onChanged();
       return this;
     }

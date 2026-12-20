@@ -90,6 +90,7 @@ message SessionSummary {
   PauseReason last_pause_reason = 10;
   string last_pause_detail = 11;
   string last_goal_unverified_reason = 12;
+  int32 pending_interrupt_count = 13;
 }
 
 message SessionDetail {
@@ -101,6 +102,8 @@ message SessionDetail {
   repeated FileChangeDiff file_changes = 6;
   repeated InterruptRequest pending_interrupts = 7;
   McpDiscovery mcp_discovery = 8;
+  repeated SessionGrant session_grants = 9;
+  SandboxStatus sandbox_status = 10;
 }
 
 message CreateSessionRequest {
@@ -377,6 +380,8 @@ message ListMcpServersResponse {
 
 message UpsertMcpServerRequest {
   McpServerSpec mcp_server = 1;
+  // Env or header keys whose existing secret values should be preserved unchanged.
+  repeated string preserve_secret_keys = 2;
 }
 
 message UpsertMcpServerResponse {
@@ -450,6 +455,7 @@ message WorkerNodeInfo {
   string version = 13;
   UpdateStatus update_status = 14;
   string build_commit = 15;
+  SandboxCapabilities sandbox_capabilities = 16;
 }
 
 message ListWorkersRequest {}

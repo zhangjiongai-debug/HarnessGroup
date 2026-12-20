@@ -433,8 +433,9 @@ pub fn evaluate_permission(
     let mode = PermissionMode::try_from(policy.permission_mode).unwrap_or(PermissionMode::Ask);
     let readonly = policy.plan_mode || mode == PermissionMode::ReadOnly;
     let write = matches!(tool_name, "write_file" | "edit_file");
-    let mcp = tool_name.starts_with("mcp__");
-    let auto = mode == PermissionMode::AutoApprove || tool_approved;
+    let mcp = tool_name.starts_with("mcp__") || tool_name == "connect_mcp";
+    let auto_mode = mode == PermissionMode::AutoApprove;
+    let auto = auto_mode || (tool_approved && tool_name != "bash");
     if readonly && (write || mcp) {
         return Deny(format!("只读模式下禁止调用 {tool_name}"));
     }
@@ -456,7 +457,7 @@ pub fn evaluate_permission(
         {
             return Deny("只读模式仅允许前台检查命令".into());
         }
-        if auto {
+        if auto_mode {
             return Allow;
         }
         if risky_shell(cmd) {
@@ -506,8 +507,13 @@ pub fn evaluate_permission(
             }
         }
     } else if mcp && !auto {
+        let reason = if tool_name == "connect_mcp" {
+            "请求连接或重试外部 MCP 服务，需要授权"
+        } else {
+            "首次调用外部 MCP 工具，需要授权"
+        };
         return Ask {
-            reason: "首次调用外部 MCP 工具，需要授权".into(),
+            reason: reason.into(),
             suggested_prefix: String::new(),
         };
     }

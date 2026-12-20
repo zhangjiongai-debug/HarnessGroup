@@ -512,6 +512,40 @@ java.lang.String defaultValue) {
     }
   }
 
+  public static final int SANDBOX_CAPABILITIES_FIELD_NUMBER = 12;
+  private com.harnessgroup.v1.SandboxCapabilities sandboxCapabilities_;
+  /**
+   * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+   * @return Whether the sandboxCapabilities field is set.
+   */
+  @java.lang.Override
+  public boolean hasSandboxCapabilities() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+   * @return The sandboxCapabilities.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.SandboxCapabilities getSandboxCapabilities() {
+    return sandboxCapabilities_ == null ? com.harnessgroup.v1.SandboxCapabilities.getDefaultInstance() : sandboxCapabilities_;
+  }
+  /**
+   * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.SandboxCapabilitiesOrBuilder getSandboxCapabilitiesOrBuilder() {
+    return sandboxCapabilities_ == null ? com.harnessgroup.v1.SandboxCapabilities.getDefaultInstance() : sandboxCapabilities_;
+  }
+  private void writeSandboxCapabilitiesField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.SandboxCapabilities tmp = getSandboxCapabilities();
+    output.writeUInt32NoTag(98);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -564,6 +598,9 @@ java.lang.String defaultValue) {
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(buildCommit_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 11, buildCommit_);
     }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      writeSandboxCapabilitiesField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -611,6 +648,10 @@ java.lang.String defaultValue) {
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(buildCommit_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(11, buildCommit_);
     }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(12, getSandboxCapabilities());
+    }
     return size;
   }
   @java.lang.Override
@@ -657,6 +698,11 @@ java.lang.String defaultValue) {
         .equals(other.getAuthToken())) return false;
     if (!getBuildCommit()
         .equals(other.getBuildCommit())) return false;
+    if (hasSandboxCapabilities() != other.hasSandboxCapabilities()) return false;
+    if (hasSandboxCapabilities()) {
+      if (!getSandboxCapabilities()
+          .equals(other.getSandboxCapabilities())) return false;
+    }
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -692,6 +738,10 @@ java.lang.String defaultValue) {
     hash = (53 * hash) + getAuthToken().hashCode();
     hash = (37 * hash) + BUILD_COMMIT_FIELD_NUMBER;
     hash = (53 * hash) + getBuildCommit().hashCode();
+    if (hasSandboxCapabilities()) {
+      hash = (37 * hash) + SANDBOX_CAPABILITIES_FIELD_NUMBER;
+      hash = (53 * hash) + getSandboxCapabilities().hashCode();
+    }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -833,13 +883,19 @@ java.lang.String defaultValue) {
 
     // Construct using com.harnessgroup.v1.WorkerHello.newBuilder()
     private Builder() {
-
+      maybeForceBuilderInitialization();
     }
 
     private Builder(
         com.google.protobuf.GeneratedMessage.BuilderParent parent) {
       super(parent);
-
+      maybeForceBuilderInitialization();
+    }
+    private void maybeForceBuilderInitialization() {
+      if (com.google.protobuf.GeneratedMessage
+              .alwaysUseFieldBuilders) {
+        internalGetSandboxCapabilitiesFieldBuilder();
+      }
     }
     @java.lang.Override
     public Builder clear() {
@@ -856,6 +912,11 @@ java.lang.String defaultValue) {
       oneshotRunId_ = "";
       authToken_ = "";
       buildCommit_ = "";
+      sandboxCapabilities_ = null;
+      if (sandboxCapabilitiesBuilder_ != null) {
+        sandboxCapabilitiesBuilder_.dispose();
+        sandboxCapabilitiesBuilder_ = null;
+      }
       return this;
     }
 
@@ -891,46 +952,52 @@ java.lang.String defaultValue) {
       int from_bitField0_ = bitField0_;
       int to_bitField0_ = 0;
       if (((from_bitField0_ & 0x00000001) != 0)) {
+        result.sandboxCapabilities_ = sandboxCapabilitiesBuilder_ == null
+            ? sandboxCapabilities_
+            : sandboxCapabilitiesBuilder_.build();
+        to_bitField0_ |= 0x00000001;
+      }
+      if (((from_bitField0_ & 0x00000002) != 0)) {
         result.workerId_ = workerId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000002) != 0)) {
+      if (((from_bitField0_ & 0x00000004) != 0)) {
         result.hostname_ = hostname_;
         ;
       }
-      if (((from_bitField0_ & 0x00000004) != 0)) {
+      if (((from_bitField0_ & 0x00000008) != 0)) {
         result.os_ = os_;
         ;
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000010) != 0)) {
         result.arch_ = arch_;
         ;
       }
-      if (((from_bitField0_ & 0x00000010) != 0)) {
+      if (((from_bitField0_ & 0x00000020) != 0)) {
         result.labels_ = internalGetLabels();
         result.labels_.makeImmutable();
       }
-      if (((from_bitField0_ & 0x00000020) != 0)) {
+      if (((from_bitField0_ & 0x00000040) != 0)) {
         result.maxConcurrency_ = maxConcurrency_;
         
       }
-      if (((from_bitField0_ & 0x00000040) != 0)) {
+      if (((from_bitField0_ & 0x00000080) != 0)) {
         result.apiVersion_ = apiVersion_;
         ;
       }
-      if (((from_bitField0_ & 0x00000080) != 0)) {
+      if (((from_bitField0_ & 0x00000100) != 0)) {
         result.buildVersion_ = buildVersion_;
         ;
       }
-      if (((from_bitField0_ & 0x00000100) != 0)) {
+      if (((from_bitField0_ & 0x00000200) != 0)) {
         result.oneshotRunId_ = oneshotRunId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000200) != 0)) {
+      if (((from_bitField0_ & 0x00000400) != 0)) {
         result.authToken_ = authToken_;
         ;
       }
-      if (((from_bitField0_ & 0x00000400) != 0)) {
+      if (((from_bitField0_ & 0x00000800) != 0)) {
         result.buildCommit_ = buildCommit_;
         ;
       }
@@ -951,56 +1018,59 @@ java.lang.String defaultValue) {
       if (other == com.harnessgroup.v1.WorkerHello.getDefaultInstance()) return this;
       if (!other.getWorkerId().isEmpty()) {
         workerId_ = other.workerId_;
-        bitField0_ |= 0x00000001;
+        bitField0_ |= 0x00000002;
         onChanged();
       }
       if (!other.getHostname().isEmpty()) {
         hostname_ = other.hostname_;
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       if (!other.getOs().isEmpty()) {
         os_ = other.os_;
-        bitField0_ |= 0x00000004;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       if (!other.getArch().isEmpty()) {
         arch_ = other.arch_;
-        bitField0_ |= 0x00000008;
+        bitField0_ |= 0x00000010;
         onChanged();
       }
       if (other.getLabelsCount() > 0) {
         internalGetMutableLabels().mergeFrom(
             other.internalGetLabels());
-        bitField0_ |= 0x00000010;
+        bitField0_ |= 0x00000020;
       }
       if (other.getMaxConcurrency() != 0) {
         setMaxConcurrency(other.getMaxConcurrency());
       }
       if (!other.getApiVersion().isEmpty()) {
         apiVersion_ = other.apiVersion_;
-        bitField0_ |= 0x00000040;
+        bitField0_ |= 0x00000080;
         onChanged();
       }
       if (!other.getBuildVersion().isEmpty()) {
         buildVersion_ = other.buildVersion_;
-        bitField0_ |= 0x00000080;
+        bitField0_ |= 0x00000100;
         onChanged();
       }
       if (!other.getOneshotRunId().isEmpty()) {
         oneshotRunId_ = other.oneshotRunId_;
-        bitField0_ |= 0x00000100;
+        bitField0_ |= 0x00000200;
         onChanged();
       }
       if (!other.getAuthToken().isEmpty()) {
         authToken_ = other.authToken_;
-        bitField0_ |= 0x00000200;
+        bitField0_ |= 0x00000400;
         onChanged();
       }
       if (!other.getBuildCommit().isEmpty()) {
         buildCommit_ = other.buildCommit_;
-        bitField0_ |= 0x00000400;
+        bitField0_ |= 0x00000800;
         onChanged();
+      }
+      if (other.hasSandboxCapabilities()) {
+        mergeSandboxCapabilities(other.getSandboxCapabilities());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1028,22 +1098,22 @@ java.lang.String defaultValue) {
               break;
             case 10: {
               workerId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000001;
+              bitField0_ |= 0x00000002;
               break;
             } // case 10
             case 18: {
               hostname_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000002;
+              bitField0_ |= 0x00000004;
               break;
             } // case 18
             case 26: {
               os_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000004;
+              bitField0_ |= 0x00000008;
               break;
             } // case 26
             case 34: {
               arch_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000008;
+              bitField0_ |= 0x00000010;
               break;
             } // case 34
             case 42: {
@@ -1052,39 +1122,43 @@ java.lang.String defaultValue) {
                   LabelsDefaultEntryHolder.defaultEntry.getParserForType(), extensionRegistry);
               internalGetMutableLabels().getMutableMap().put(
                   labels__.getKey(), labels__.getValue());
-              bitField0_ |= 0x00000010;
+              bitField0_ |= 0x00000020;
               break;
             } // case 42
             case 48: {
               maxConcurrency_ = input.readInt32();
-              bitField0_ |= 0x00000020;
+              bitField0_ |= 0x00000040;
               break;
             } // case 48
             case 58: {
               apiVersion_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000040;
+              bitField0_ |= 0x00000080;
               break;
             } // case 58
             case 66: {
               buildVersion_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000080;
+              bitField0_ |= 0x00000100;
               break;
             } // case 66
             case 74: {
               oneshotRunId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000100;
+              bitField0_ |= 0x00000200;
               break;
             } // case 74
             case 82: {
               authToken_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000200;
+              bitField0_ |= 0x00000400;
               break;
             } // case 82
             case 90: {
               buildCommit_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000400;
+              bitField0_ |= 0x00000800;
               break;
             } // case 90
+            case 98: {
+              parseSandboxCapabilitiesField(input, extensionRegistry);
+              break;
+            } // case 98
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1145,7 +1219,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       workerId_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -1155,7 +1229,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearWorkerId() {
       workerId_ = getDefaultInstance().getWorkerId();
-      bitField0_ = (bitField0_ & ~0x00000001);
+      bitField0_ = (bitField0_ & ~0x00000002);
       onChanged();
       return this;
     }
@@ -1169,7 +1243,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       workerId_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -1217,7 +1291,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       hostname_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -1227,7 +1301,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearHostname() {
       hostname_ = getDefaultInstance().getHostname();
-      bitField0_ = (bitField0_ & ~0x00000002);
+      bitField0_ = (bitField0_ & ~0x00000004);
       onChanged();
       return this;
     }
@@ -1241,7 +1315,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       hostname_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -1289,7 +1363,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       os_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -1299,7 +1373,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearOs() {
       os_ = getDefaultInstance().getOs();
-      bitField0_ = (bitField0_ & ~0x00000004);
+      bitField0_ = (bitField0_ & ~0x00000008);
       onChanged();
       return this;
     }
@@ -1313,7 +1387,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       os_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -1361,7 +1435,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       arch_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1371,7 +1445,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearArch() {
       arch_ = getDefaultInstance().getArch();
-      bitField0_ = (bitField0_ & ~0x00000008);
+      bitField0_ = (bitField0_ & ~0x00000010);
       onChanged();
       return this;
     }
@@ -1385,7 +1459,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       arch_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1409,7 +1483,7 @@ java.lang.String defaultValue) {
       if (!labels_.isMutable()) {
         labels_ = labels_.copy();
       }
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return labels_;
     }
@@ -1470,7 +1544,7 @@ java.lang.String defaultValue) {
       return map.get(key);
     }
     public Builder clearLabels() {
-      bitField0_ = (bitField0_ & ~0x00000010);
+      bitField0_ = (bitField0_ & ~0x00000020);
       internalGetMutableLabels().getMutableMap()
           .clear();
       return this;
@@ -1491,7 +1565,7 @@ java.lang.String defaultValue) {
     @java.lang.Deprecated
     public java.util.Map<java.lang.String, java.lang.String>
         getMutableLabels() {
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       return internalGetMutableLabels().getMutableMap();
     }
     /**
@@ -1504,7 +1578,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value, "map value");
       internalGetMutableLabels().getMutableMap()
           .put(key, value);
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       return this;
     }
     /**
@@ -1514,7 +1588,7 @@ java.lang.String defaultValue) {
         java.util.Map<java.lang.String, java.lang.String> values) {
       internalGetMutableLabels().getMutableMap()
           .putAll(values);
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       return this;
     }
 
@@ -1535,7 +1609,7 @@ java.lang.String defaultValue) {
     public Builder setMaxConcurrency(int value) {
 
       maxConcurrency_ = value;
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1544,7 +1618,7 @@ java.lang.String defaultValue) {
      * @return This builder for chaining.
      */
     public Builder clearMaxConcurrency() {
-      bitField0_ = (bitField0_ & ~0x00000020);
+      bitField0_ = (bitField0_ & ~0x00000040);
       maxConcurrency_ = 0;
       onChanged();
       return this;
@@ -1593,7 +1667,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       apiVersion_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1603,7 +1677,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearApiVersion() {
       apiVersion_ = getDefaultInstance().getApiVersion();
-      bitField0_ = (bitField0_ & ~0x00000040);
+      bitField0_ = (bitField0_ & ~0x00000080);
       onChanged();
       return this;
     }
@@ -1617,7 +1691,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       apiVersion_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1665,7 +1739,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       buildVersion_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1675,7 +1749,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearBuildVersion() {
       buildVersion_ = getDefaultInstance().getBuildVersion();
-      bitField0_ = (bitField0_ & ~0x00000080);
+      bitField0_ = (bitField0_ & ~0x00000100);
       onChanged();
       return this;
     }
@@ -1689,7 +1763,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       buildVersion_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1737,7 +1811,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       oneshotRunId_ = value;
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1747,7 +1821,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearOneshotRunId() {
       oneshotRunId_ = getDefaultInstance().getOneshotRunId();
-      bitField0_ = (bitField0_ & ~0x00000100);
+      bitField0_ = (bitField0_ & ~0x00000200);
       onChanged();
       return this;
     }
@@ -1761,7 +1835,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       oneshotRunId_ = value;
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -1809,7 +1883,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       authToken_ = value;
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -1819,7 +1893,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearAuthToken() {
       authToken_ = getDefaultInstance().getAuthToken();
-      bitField0_ = (bitField0_ & ~0x00000200);
+      bitField0_ = (bitField0_ & ~0x00000400);
       onChanged();
       return this;
     }
@@ -1833,7 +1907,7 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       authToken_ = value;
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -1881,7 +1955,7 @@ java.lang.String defaultValue) {
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       buildCommit_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -1891,7 +1965,7 @@ java.lang.String defaultValue) {
      */
     public Builder clearBuildCommit() {
       buildCommit_ = getDefaultInstance().getBuildCommit();
-      bitField0_ = (bitField0_ & ~0x00000400);
+      bitField0_ = (bitField0_ & ~0x00000800);
       onChanged();
       return this;
     }
@@ -1905,9 +1979,137 @@ java.lang.String defaultValue) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       buildCommit_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
+    }
+
+    private com.harnessgroup.v1.SandboxCapabilities sandboxCapabilities_;
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.SandboxCapabilities, com.harnessgroup.v1.SandboxCapabilities.Builder, com.harnessgroup.v1.SandboxCapabilitiesOrBuilder> sandboxCapabilitiesBuilder_;
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     * @return Whether the sandboxCapabilities field is set.
+     */
+    public boolean hasSandboxCapabilities() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     * @return The sandboxCapabilities.
+     */
+    public com.harnessgroup.v1.SandboxCapabilities getSandboxCapabilities() {
+      if (sandboxCapabilitiesBuilder_ == null) {
+        return sandboxCapabilities_ == null ? com.harnessgroup.v1.SandboxCapabilities.getDefaultInstance() : sandboxCapabilities_;
+      } else {
+        return sandboxCapabilitiesBuilder_.getMessage();
+      }
+    }
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     */
+    public Builder setSandboxCapabilities(com.harnessgroup.v1.SandboxCapabilities value) {
+      if (sandboxCapabilitiesBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        sandboxCapabilities_ = value;
+      } else {
+        sandboxCapabilitiesBuilder_.setMessage(value);
+      }
+      bitField0_ |= 0x00000001;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     */
+    public Builder setSandboxCapabilities(
+        com.harnessgroup.v1.SandboxCapabilities.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setSandboxCapabilities(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     */
+    public Builder mergeSandboxCapabilities(com.harnessgroup.v1.SandboxCapabilities value) {
+      if (sandboxCapabilitiesBuilder_ == null) {
+        if (((bitField0_ & 0x00000001) != 0) &&
+          sandboxCapabilities_ != null &&
+          sandboxCapabilities_ != com.harnessgroup.v1.SandboxCapabilities.getDefaultInstance()) {
+          getSandboxCapabilitiesBuilder().mergeFrom(value);
+        } else {
+          sandboxCapabilities_ = value;
+        }
+      } else {
+        sandboxCapabilitiesBuilder_.mergeFrom(value);
+      }
+      if (sandboxCapabilities_ != null) {
+        bitField0_ |= 0x00000001;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     */
+    public Builder clearSandboxCapabilities() {
+      bitField0_ = (bitField0_ & ~0x00000001);
+      sandboxCapabilities_ = null;
+      if (sandboxCapabilitiesBuilder_ != null) {
+        sandboxCapabilitiesBuilder_.dispose();
+        sandboxCapabilitiesBuilder_ = null;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     */
+    public com.harnessgroup.v1.SandboxCapabilities.Builder getSandboxCapabilitiesBuilder() {
+      bitField0_ |= 0x00000001;
+      onChanged();
+      return internalGetSandboxCapabilitiesFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     */
+    public com.harnessgroup.v1.SandboxCapabilitiesOrBuilder getSandboxCapabilitiesOrBuilder() {
+      if (sandboxCapabilitiesBuilder_ != null) {
+        return sandboxCapabilitiesBuilder_.getMessageOrBuilder();
+      } else {
+        return sandboxCapabilities_ == null ?
+            com.harnessgroup.v1.SandboxCapabilities.getDefaultInstance() : sandboxCapabilities_;
+      }
+    }
+    /**
+     * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.SandboxCapabilities, com.harnessgroup.v1.SandboxCapabilities.Builder, com.harnessgroup.v1.SandboxCapabilitiesOrBuilder> 
+        internalGetSandboxCapabilitiesFieldBuilder() {
+      if (sandboxCapabilitiesBuilder_ == null) {
+        sandboxCapabilitiesBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.SandboxCapabilities, com.harnessgroup.v1.SandboxCapabilities.Builder, com.harnessgroup.v1.SandboxCapabilitiesOrBuilder>(
+                getSandboxCapabilities(),
+                getParentForChildren(),
+                isClean());
+        sandboxCapabilities_ = null;
+      }
+      bitField0_ |= 0x00000001;
+      return sandboxCapabilitiesBuilder_;
+    }
+    private void parseSandboxCapabilitiesField(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      final int oldLimit = input.pushLimitBeforeMessage();
+      if (sandboxCapabilities_ != null || sandboxCapabilitiesBuilder_ != null) {
+        internalGetSandboxCapabilitiesFieldBuilder().getBuilder()
+            .mergeFrom(input, extensionRegistry);
+      } else {
+        sandboxCapabilities_ = com.harnessgroup.v1.SandboxCapabilities.parser().parsePartialFrom(input, extensionRegistry);
+      }
+      input.popLimitAfterMessage(oldLimit);
+      bitField0_ |= 0x00000001;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.WorkerHello)

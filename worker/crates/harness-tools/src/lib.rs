@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use dashmap::DashMap;
 use harness_llm::ToolDefinition;
 use harness_proto::harness::v1::{
-    FileChangeDiff, SandboxPolicy, SkillBundle, TodoItem, TodoStatus,
+    FileChangeDiff, ImageRef, McpDiscovery, SandboxPolicy, SkillBundle, TodoItem, TodoStatus,
 };
 use harness_sandbox::{run_shell_command, ProcessRegistry, SandboxConfig};
 use ignore::WalkBuilder;
@@ -28,6 +28,8 @@ pub struct ToolExecutionOutput {
     pub is_error: bool,
     pub file_diff: Option<FileChangeDiff>,
     pub updated_todos: Option<Vec<TodoItem>>,
+    pub images: Vec<ImageRef>,
+    pub updated_mcp_discovery: Option<McpDiscovery>,
 }
 
 impl ToolExecutionOutput {
@@ -37,6 +39,8 @@ impl ToolExecutionOutput {
             is_error: false,
             file_diff: None,
             updated_todos: None,
+            images: Vec::new(),
+            updated_mcp_discovery: None,
         }
     }
 
@@ -46,6 +50,8 @@ impl ToolExecutionOutput {
             is_error: true,
             file_diff: None,
             updated_todos: None,
+            images: Vec::new(),
+            updated_mcp_discovery: None,
         }
     }
 }
@@ -212,6 +218,7 @@ pub struct ToolSuite {
     stop_jobs: CancellationToken,
     pub artifacts: Option<artifacts::ArtifactClient>,
     github_auth: Option<Arc<EphemeralGitHubAuth>>,
+    mcp_status_sink: Option<Arc<dyn Fn(McpDiscovery) + Send + Sync>>,
 }
 
 impl ToolSuite {
@@ -238,11 +245,20 @@ impl ToolSuite {
             stop_jobs: CancellationToken::new(),
             artifacts: None,
             github_auth: None,
+            mcp_status_sink: None,
         }
     }
 
     pub fn with_github_auth(mut self, auth: Option<Arc<EphemeralGitHubAuth>>) -> Self {
         self.github_auth = auth;
+        self
+    }
+
+    pub fn with_mcp_status_sink<F>(mut self, sink: F) -> Self
+    where
+        F: Fn(McpDiscovery) + Send + Sync + 'static,
+    {
+        self.mcp_status_sink = Some(Arc::new(sink));
         self
     }
 
@@ -267,6 +283,7 @@ impl ToolSuite {
             stop_jobs: self.stop_jobs.clone(),
             artifacts: self.artifacts.clone(),
             github_auth: self.github_auth.clone(),
+            mcp_status_sink: self.mcp_status_sink.clone(),
         }
     }
 
@@ -465,6 +482,19 @@ impl ToolSuite {
                 input_schema: json!({"type":"object","properties":{"start":{"type":"integer","description":"Zero-based result offset"}}}),
             });
         }
+        if !self.mcp_hub.is_empty() {
+            defs.push(ToolDefinition {
+                name: "connect_mcp".to_string(),
+                description: "Connect or retry an authorized MCP server configured for this workspace and refresh its mcp__* tools for subsequent rounds.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string", "description": "Name or ID of the authorized MCP server to connect or retry" }
+                    },
+                    "required": ["name"]
+                }),
+            });
+        }
         defs.extend(self.mcp_hub.tool_definitions());
         defs
     }
@@ -477,7 +507,7 @@ impl ToolSuite {
                     return false;
                 }
                 if readonly
-                    && (matches!(d.name.as_str(), "write_file" | "edit_file")
+                    && (matches!(d.name.as_str(), "write_file" | "edit_file" | "connect_mcp")
                         || d.name.starts_with("mcp__"))
                 {
                     return false;
@@ -515,9 +545,17 @@ impl ToolSuite {
             "grep" => self.exec_grep(input),
             "todo_write" => self.exec_todo_write(input),
             "load_skill" => self.exec_load_skill(input),
+            "connect_mcp" => self.exec_connect_mcp(input).await,
             other if self.mcp_hub.has_tool(other) => {
                 match self.mcp_hub.call_tool(other, input).await {
-                    Ok(out) => ToolExecutionOutput::ok(out),
+                    Ok(outcome) => ToolExecutionOutput {
+                        content: outcome.content,
+                        is_error: outcome.is_error,
+                        file_diff: None,
+                        updated_todos: None,
+                        images: outcome.images,
+                        updated_mcp_discovery: None,
+                    },
                     Err(e) => ToolExecutionOutput::err(e),
                 }
             }
@@ -526,8 +564,36 @@ impl ToolSuite {
         if let Some(ref gh) = self.github_auth {
             out.content = gh.redact(&out.content);
         }
+        out.content = self.mcp_hub.redact(&out.content);
         out.content = persist_large_output(&self.runtime_dir, tool_name, &out.content);
         out
+    }
+
+    async fn exec_connect_mcp(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(name) = input.get("name").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("name is required");
+        };
+        let sink = self.mcp_status_sink.clone();
+        let res = self
+            .mcp_hub
+            .connect_server(name, move |snap| {
+                if let Some(ref f) = sink {
+                    f(snap);
+                }
+            })
+            .await;
+        match res {
+            Ok((msg, discovery)) => {
+                let mut out = ToolExecutionOutput::ok(msg);
+                out.updated_mcp_discovery = Some(discovery);
+                out
+            }
+            Err((err, discovery)) => {
+                let mut out = ToolExecutionOutput::err(err);
+                out.updated_mcp_discovery = Some(discovery);
+                out
+            }
+        }
     }
 
     fn resolve_path(&self, raw: &str) -> PathBuf {
@@ -682,9 +748,11 @@ impl ToolSuite {
                     formatted.push_str(&format!("\n[exit code: {}]", res.exit_code));
                 }
                 if res.likely_sandbox_violation {
-                    formatted.push_str(
-                        "\n[sandbox hint: command may have hit macOS Seatbelt network or filesystem restrictions; if needed, retry with bypass_sandbox=true]",
-                    );
+                    formatted.push_str(&format!(
+                        "\n[sandbox hint: command may have hit {} network or filesystem restrictions ({}); if needed, retry with bypass_sandbox=true]",
+                        res.backend.display_name(),
+                        res.detail
+                    ));
                 }
                 let mut out = ToolExecutionOutput::ok(formatted);
                 out.is_error = res.exit_code != 0;

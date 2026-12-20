@@ -246,6 +246,23 @@ public object SessionSummaryKt {
     public fun clearLastGoalUnverifiedReason() {
       _builder.clearLastGoalUnverifiedReason()
     }
+
+    /**
+     * `int32 pending_interrupt_count = 13 [json_name = "pendingInterruptCount"];`
+     */
+    public var pendingInterruptCount: kotlin.Int
+      @kotlin.jvm.JvmName("getPendingInterruptCount")
+        get() = _builder.pendingInterruptCount
+      @kotlin.jvm.JvmName("setPendingInterruptCount")
+        set(value) {
+        _builder.pendingInterruptCount = value
+      }
+    /**
+     * `int32 pending_interrupt_count = 13 [json_name = "pendingInterruptCount"];`
+     */
+    public fun clearPendingInterruptCount() {
+      _builder.clearPendingInterruptCount()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

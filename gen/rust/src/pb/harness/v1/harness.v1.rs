@@ -194,6 +194,9 @@ pub struct StdioMcp {
     pub args: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(map="string, string", tag="3")]
     pub env: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+    /// Env keys treated as secrets (never echoed in plaintext by catalog responses).
+    #[prost(string, repeated, tag="4")]
+    pub secret_env_keys: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct HttpMcp {
@@ -201,6 +204,9 @@ pub struct HttpMcp {
     pub url: ::prost::alloc::string::String,
     #[prost(map="string, string", tag="2")]
     pub headers: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+    /// Header keys treated as secrets (never echoed in plaintext by catalog responses).
+    #[prost(string, repeated, tag="3")]
+    pub secret_header_keys: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct McpServerSpec {
@@ -284,6 +290,57 @@ pub struct SandboxPolicy {
     pub extra_writable_paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, repeated, tag="4")]
     pub protected_write_paths: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// Probed terminal sandbox capabilities reported by a worker node.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SandboxCapabilities {
+    /// "seatbelt" | "bwrap" | "landlock" | "container_passthrough" | "outer_seatbelt" | "none"
+    #[prost(string, tag="1")]
+    pub backend: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub filesystem_isolation: bool,
+    #[prost(bool, tag="3")]
+    pub network_isolation: bool,
+    #[prost(bool, tag="4")]
+    pub in_container: bool,
+    #[prost(string, tag="5")]
+    pub detail: ::prost::alloc::string::String,
+    #[prost(int32, tag="6")]
+    pub landlock_abi: i32,
+    #[prost(bool, tag="7")]
+    pub bwrap_available: bool,
+}
+/// Effective terminal sandbox enforcement status for a specific run.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SandboxStatus {
+    #[prost(string, tag="1")]
+    pub backend: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub enabled: bool,
+    #[prost(bool, tag="3")]
+    pub filesystem_restricted: bool,
+    #[prost(bool, tag="4")]
+    pub network_restricted: bool,
+    #[prost(bool, tag="5")]
+    pub in_container: bool,
+    #[prost(string, tag="6")]
+    pub detail: ::prost::alloc::string::String,
+}
+/// Session-scoped permission grant persisted by the Control Plane and revocable by the user.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SessionGrant {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(enumeration="GrantKind", tag="3")]
+    pub kind: i32,
+    #[prost(string, tag="4")]
+    pub value: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub agent_scope: ::prost::alloc::string::String,
+    #[prost(int64, tag="6")]
+    pub created_at_unix_ms: i64,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ShellHookSpec {
@@ -640,6 +697,35 @@ impl PermissionMode {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
+pub enum GrantKind {
+    Unspecified = 0,
+    Tool = 1,
+    CommandPrefix = 2,
+}
+impl GrantKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "GRANT_KIND_UNSPECIFIED",
+            Self::Tool => "GRANT_KIND_TOOL",
+            Self::CommandPrefix => "GRANT_KIND_COMMAND_PREFIX",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "GRANT_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "GRANT_KIND_TOOL" => Some(Self::Tool),
+            "GRANT_KIND_COMMAND_PREFIX" => Some(Self::CommandPrefix),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
 pub enum HookStage {
     Unspecified = 0,
     UserPromptSubmit = 1,
@@ -854,6 +940,9 @@ pub struct TaskDispatchBundle {
     /// When true the worker resumes from history_messages without appending a new user_input.
     #[prost(bool, tag="23")]
     pub continue_run: bool,
+    /// Active session-scoped grants persisted by the Control Plane.
+    #[prost(message, repeated, tag="24")]
+    pub session_grants: ::prost::alloc::vec::Vec<SessionGrant>,
 }
 /// Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1025,6 +1114,10 @@ pub struct McpServerStatus {
     pub tools: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, tag="3")]
     pub error: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub server_name: ::prost::alloc::string::String,
+    #[prost(enumeration="McpConnectionState", tag="5")]
+    pub state: i32,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct McpDiscovery {
@@ -1041,7 +1134,7 @@ pub struct RunEvent {
     pub seq: u64,
     #[prost(int64, tag="4")]
     pub timestamp_unix_ms: i64,
-    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18")]
+    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19")]
     pub payload: ::core::option::Option<run_event::Payload>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -1076,6 +1169,8 @@ pub mod run_event {
         RunPaused(super::RunPaused),
         #[prost(message, tag="18")]
         McpDiscovery(super::McpDiscovery),
+        #[prost(message, tag="19")]
+        SandboxStatus(super::SandboxStatus),
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1217,6 +1312,42 @@ pub struct ListRunsResponse {
     #[prost(message, repeated, tag="1")]
     pub runs: ::prost::alloc::vec::Vec<RunRecord>,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListPendingInterruptsRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListPendingInterruptsResponse {
+    #[prost(message, repeated, tag="1")]
+    pub interrupts: ::prost::alloc::vec::Vec<InterruptRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeSessionGrantRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub grant_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub revoke_all: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RevokeSessionGrantResponse {
+    #[prost(message, repeated, tag="1")]
+    pub grants: ::prost::alloc::vec::Vec<SessionGrant>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RetryMcpServerRequest {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub server_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RetryMcpServerResponse {
+    #[prost(bool, tag="1")]
+    pub ok: bool,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum RunStatus {
@@ -1316,6 +1447,11 @@ pub enum InterruptDecision {
     AllowAlways = 2,
     AllowPrefix = 3,
     Deny = 4,
+    /// Explicit scope decisions (S08). Legacy ALLOW_ALWAYS / ALLOW_PREFIX remain run-scoped.
+    AllowForRun = 5,
+    AllowForSession = 6,
+    AllowPrefixSession = 7,
+    AllowPrefixRule = 8,
 }
 impl InterruptDecision {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -1329,6 +1465,10 @@ impl InterruptDecision {
             Self::AllowAlways => "INTERRUPT_DECISION_ALLOW_ALWAYS",
             Self::AllowPrefix => "INTERRUPT_DECISION_ALLOW_PREFIX",
             Self::Deny => "INTERRUPT_DECISION_DENY",
+            Self::AllowForRun => "INTERRUPT_DECISION_ALLOW_FOR_RUN",
+            Self::AllowForSession => "INTERRUPT_DECISION_ALLOW_FOR_SESSION",
+            Self::AllowPrefixSession => "INTERRUPT_DECISION_ALLOW_PREFIX_SESSION",
+            Self::AllowPrefixRule => "INTERRUPT_DECISION_ALLOW_PREFIX_RULE",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -1339,6 +1479,45 @@ impl InterruptDecision {
             "INTERRUPT_DECISION_ALLOW_ALWAYS" => Some(Self::AllowAlways),
             "INTERRUPT_DECISION_ALLOW_PREFIX" => Some(Self::AllowPrefix),
             "INTERRUPT_DECISION_DENY" => Some(Self::Deny),
+            "INTERRUPT_DECISION_ALLOW_FOR_RUN" => Some(Self::AllowForRun),
+            "INTERRUPT_DECISION_ALLOW_FOR_SESSION" => Some(Self::AllowForSession),
+            "INTERRUPT_DECISION_ALLOW_PREFIX_SESSION" => Some(Self::AllowPrefixSession),
+            "INTERRUPT_DECISION_ALLOW_PREFIX_RULE" => Some(Self::AllowPrefixRule),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum McpConnectionState {
+    Unspecified = 0,
+    Disconnected = 1,
+    Connecting = 2,
+    Connected = 3,
+    Failed = 4,
+}
+impl McpConnectionState {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "MCP_CONNECTION_STATE_UNSPECIFIED",
+            Self::Disconnected => "MCP_CONNECTION_STATE_DISCONNECTED",
+            Self::Connecting => "MCP_CONNECTION_STATE_CONNECTING",
+            Self::Connected => "MCP_CONNECTION_STATE_CONNECTED",
+            Self::Failed => "MCP_CONNECTION_STATE_FAILED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "MCP_CONNECTION_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+            "MCP_CONNECTION_STATE_DISCONNECTED" => Some(Self::Disconnected),
+            "MCP_CONNECTION_STATE_CONNECTING" => Some(Self::Connecting),
+            "MCP_CONNECTION_STATE_CONNECTED" => Some(Self::Connected),
+            "MCP_CONNECTION_STATE_FAILED" => Some(Self::Failed),
             _ => None,
         }
     }
@@ -1460,6 +1639,8 @@ pub struct SessionSummary {
     pub last_pause_detail: ::prost::alloc::string::String,
     #[prost(string, tag="12")]
     pub last_goal_unverified_reason: ::prost::alloc::string::String,
+    #[prost(int32, tag="13")]
+    pub pending_interrupt_count: i32,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SessionDetail {
@@ -1479,6 +1660,10 @@ pub struct SessionDetail {
     pub pending_interrupts: ::prost::alloc::vec::Vec<InterruptRequest>,
     #[prost(message, optional, tag="8")]
     pub mcp_discovery: ::core::option::Option<McpDiscovery>,
+    #[prost(message, repeated, tag="9")]
+    pub session_grants: ::prost::alloc::vec::Vec<SessionGrant>,
+    #[prost(message, optional, tag="10")]
+    pub sandbox_status: ::core::option::Option<SandboxStatus>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateSessionRequest {
@@ -1870,6 +2055,9 @@ pub struct ListMcpServersResponse {
 pub struct UpsertMcpServerRequest {
     #[prost(message, optional, tag="1")]
     pub mcp_server: ::core::option::Option<McpServerSpec>,
+    /// Env or header keys whose existing secret values should be preserved unchanged.
+    #[prost(string, repeated, tag="2")]
+    pub preserve_secret_keys: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpsertMcpServerResponse {
@@ -1919,6 +2107,8 @@ pub struct WorkerNodeInfo {
     pub update_status: ::core::option::Option<UpdateStatus>,
     #[prost(string, tag="15")]
     pub build_commit: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="16")]
+    pub sandbox_capabilities: ::core::option::Option<SandboxCapabilities>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListWorkersRequest {
@@ -2212,6 +2402,8 @@ pub struct WorkerHello {
     pub auth_token: ::prost::alloc::string::String,
     #[prost(string, tag="11")]
     pub build_commit: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="12")]
+    pub sandbox_capabilities: ::core::option::Option<SandboxCapabilities>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct WorkerHeartbeat {
@@ -2261,6 +2453,26 @@ pub struct WorkerUpdateReport {
     #[prost(message, optional, tag="2")]
     pub status: ::core::option::Option<UpdateStatus>,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RevokeSessionGrantCommand {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(enumeration="GrantKind", tag="3")]
+    pub kind: i32,
+    #[prost(string, tag="4")]
+    pub value: ::prost::alloc::string::String,
+    #[prost(bool, tag="5")]
+    pub revoke_all: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RetryMcpServerCommand {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub server_id: ::prost::alloc::string::String,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct WorkerToControlFrame {
     #[prost(oneof="worker_to_control_frame::Frame", tags="1, 2, 3, 4, 5, 6")]
@@ -2288,7 +2500,7 @@ pub mod worker_to_control_frame {
 pub struct ControlToWorkerFrame {
     #[prost(uint64, tag="1")]
     pub control_seq: u64,
-    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8")]
+    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8, 9, 10")]
     pub frame: ::core::option::Option<control_to_worker_frame::Frame>,
 }
 /// Nested message and enum types in `ControlToWorkerFrame`.
@@ -2309,6 +2521,10 @@ pub mod control_to_worker_frame {
         UpdateWorker(super::WorkerUpdateCommand),
         #[prost(message, tag="8")]
         RunAck(super::RunAck),
+        #[prost(message, tag="9")]
+        RevokeGrant(super::RevokeSessionGrantCommand),
+        #[prost(message, tag="10")]
+        RetryMcp(super::RetryMcpServerCommand),
     }
 }
 include!("harness.v1.serde.rs");

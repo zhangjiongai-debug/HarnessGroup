@@ -29,6 +29,8 @@ private static final long serialVersionUID = 0L;
   }
   private HttpMcp() {
     url_ = "";
+    secretHeaderKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -181,6 +183,59 @@ java.lang.String defaultValue) {
     return map.get(key);
   }
 
+  public static final int SECRET_HEADER_KEYS_FIELD_NUMBER = 3;
+  @SuppressWarnings("serial")
+  private com.google.protobuf.LazyStringArrayList secretHeaderKeys_ =
+      com.google.protobuf.LazyStringArrayList.emptyList();
+  /**
+   * <pre>
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+   * @return A list containing the secretHeaderKeys.
+   */
+  public com.google.protobuf.ProtocolStringList
+      getSecretHeaderKeysList() {
+    return secretHeaderKeys_;
+  }
+  /**
+   * <pre>
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+   * @return The count of secretHeaderKeys.
+   */
+  public int getSecretHeaderKeysCount() {
+    return secretHeaderKeys_.size();
+  }
+  /**
+   * <pre>
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+   * @param index The index of the element to return.
+   * @return The secretHeaderKeys at the given index.
+   */
+  public java.lang.String getSecretHeaderKeys(int index) {
+    return secretHeaderKeys_.get(index);
+  }
+  /**
+   * <pre>
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the secretHeaderKeys at the given index.
+   */
+  public com.google.protobuf.ByteString
+      getSecretHeaderKeysBytes(int index) {
+    return secretHeaderKeys_.getByteString(index);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -206,6 +261,9 @@ java.lang.String defaultValue) {
           HeadersDefaultEntryHolder.defaultEntry,
           2);
     }
+    for (int i = 0; i < secretHeaderKeys_.size(); i++) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 3, secretHeaderKeys_.getRaw(i));
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -224,6 +282,14 @@ java.lang.String defaultValue) {
         size += com.google.protobuf.CodedOutputStream
             .computeMessageSize(2, headers__);
       }
+    }
+    {
+      int dataSize = 0;
+      for (int i = 0; i < secretHeaderKeys_.size(); i++) {
+        dataSize += computeStringSizeNoTag(secretHeaderKeys_.getRaw(i));
+      }
+      size += dataSize;
+      size += 1 * getSecretHeaderKeysList().size();
     }
     return size;
   }
@@ -253,6 +319,8 @@ java.lang.String defaultValue) {
         .equals(other.getUrl())) return false;
     if (!internalGetHeaders().equals(
         other.internalGetHeaders())) return false;
+    if (!getSecretHeaderKeysList()
+        .equals(other.getSecretHeaderKeysList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -269,6 +337,10 @@ java.lang.String defaultValue) {
     if (getHeadersCount() > 0) {
       hash = (37 * hash) + HEADERS_FIELD_NUMBER;
       hash = (53 * hash) + internalGetHeaders().hashCode();
+    }
+    if (getSecretHeaderKeysCount() > 0) {
+      hash = (37 * hash) + SECRET_HEADER_KEYS_FIELD_NUMBER;
+      hash = (53 * hash) + getSecretHeaderKeysList().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -425,6 +497,8 @@ java.lang.String defaultValue) {
       bitField0_ = 0;
       url_ = "";
       internalGetMutableHeaders().clear();
+      secretHeaderKeys_ =
+          com.google.protobuf.LazyStringArrayList.emptyList();
       return this;
     }
 
@@ -467,6 +541,10 @@ java.lang.String defaultValue) {
         result.headers_ = internalGetHeaders();
         result.headers_.makeImmutable();
       }
+      if (((from_bitField0_ & 0x00000004) != 0)) {
+        secretHeaderKeys_.makeImmutable();
+        result.secretHeaderKeys_ = secretHeaderKeys_;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -491,6 +569,16 @@ java.lang.String defaultValue) {
         internalGetMutableHeaders().mergeFrom(
             other.internalGetHeaders());
         bitField0_ |= 0x00000002;
+      }
+      if (!other.secretHeaderKeys_.isEmpty()) {
+        if (secretHeaderKeys_.isEmpty()) {
+          secretHeaderKeys_ = other.secretHeaderKeys_;
+          bitField0_ |= 0x00000004;
+        } else {
+          ensureSecretHeaderKeysIsMutable();
+          secretHeaderKeys_.addAll(other.secretHeaderKeys_);
+        }
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -530,6 +618,11 @@ java.lang.String defaultValue) {
               bitField0_ |= 0x00000002;
               break;
             } // case 18
+            case 26: {
+              ensureSecretHeaderKeysIsMutable();
+              secretHeaderKeys_.add(input.readStringRequireUtf8());
+              break;
+            } // case 26
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -744,6 +837,153 @@ java.lang.String defaultValue) {
       internalGetMutableHeaders().getMutableMap()
           .putAll(values);
       bitField0_ |= 0x00000002;
+      return this;
+    }
+
+    private com.google.protobuf.LazyStringArrayList secretHeaderKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+    private void ensureSecretHeaderKeysIsMutable() {
+      if (!secretHeaderKeys_.isModifiable()) {
+        secretHeaderKeys_ = new com.google.protobuf.LazyStringArrayList(secretHeaderKeys_);
+      }
+      bitField0_ |= 0x00000004;
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @return A list containing the secretHeaderKeys.
+     */
+    public com.google.protobuf.ProtocolStringList
+        getSecretHeaderKeysList() {
+      secretHeaderKeys_.makeImmutable();
+      return secretHeaderKeys_;
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @return The count of secretHeaderKeys.
+     */
+    public int getSecretHeaderKeysCount() {
+      return secretHeaderKeys_.size();
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @param index The index of the element to return.
+     * @return The secretHeaderKeys at the given index.
+     */
+    public java.lang.String getSecretHeaderKeys(int index) {
+      return secretHeaderKeys_.get(index);
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the secretHeaderKeys at the given index.
+     */
+    public com.google.protobuf.ByteString
+        getSecretHeaderKeysBytes(int index) {
+      return secretHeaderKeys_.getByteString(index);
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @param index The index to set the value at.
+     * @param value The secretHeaderKeys to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSecretHeaderKeys(
+        int index, java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureSecretHeaderKeysIsMutable();
+      secretHeaderKeys_.set(index, value);
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @param value The secretHeaderKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addSecretHeaderKeys(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureSecretHeaderKeysIsMutable();
+      secretHeaderKeys_.add(value);
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @param values The secretHeaderKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllSecretHeaderKeys(
+        java.lang.Iterable<java.lang.String> values) {
+      ensureSecretHeaderKeysIsMutable();
+      com.google.protobuf.AbstractMessageLite.Builder.addAll(
+          values, secretHeaderKeys_);
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSecretHeaderKeys() {
+      secretHeaderKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+      bitField0_ = (bitField0_ & ~0x00000004);;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+     * @param value The bytes of the secretHeaderKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addSecretHeaderKeysBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      ensureSecretHeaderKeysIsMutable();
+      secretHeaderKeys_.add(value);
+      bitField0_ |= 0x00000004;
+      onChanged();
       return this;
     }
 

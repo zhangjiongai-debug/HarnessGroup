@@ -31,6 +31,8 @@ private static final long serialVersionUID = 0L;
     command_ = "";
     args_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
+    secretEnvKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -220,6 +222,59 @@ java.lang.String defaultValue) {
     return map.get(key);
   }
 
+  public static final int SECRET_ENV_KEYS_FIELD_NUMBER = 4;
+  @SuppressWarnings("serial")
+  private com.google.protobuf.LazyStringArrayList secretEnvKeys_ =
+      com.google.protobuf.LazyStringArrayList.emptyList();
+  /**
+   * <pre>
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+   * @return A list containing the secretEnvKeys.
+   */
+  public com.google.protobuf.ProtocolStringList
+      getSecretEnvKeysList() {
+    return secretEnvKeys_;
+  }
+  /**
+   * <pre>
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+   * @return The count of secretEnvKeys.
+   */
+  public int getSecretEnvKeysCount() {
+    return secretEnvKeys_.size();
+  }
+  /**
+   * <pre>
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+   * @param index The index of the element to return.
+   * @return The secretEnvKeys at the given index.
+   */
+  public java.lang.String getSecretEnvKeys(int index) {
+    return secretEnvKeys_.get(index);
+  }
+  /**
+   * <pre>
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the secretEnvKeys at the given index.
+   */
+  public com.google.protobuf.ByteString
+      getSecretEnvKeysBytes(int index) {
+    return secretEnvKeys_.getByteString(index);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -248,6 +303,9 @@ java.lang.String defaultValue) {
           EnvDefaultEntryHolder.defaultEntry,
           3);
     }
+    for (int i = 0; i < secretEnvKeys_.size(); i++) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 4, secretEnvKeys_.getRaw(i));
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -274,6 +332,14 @@ java.lang.String defaultValue) {
         size += com.google.protobuf.CodedOutputStream
             .computeMessageSize(3, env__);
       }
+    }
+    {
+      int dataSize = 0;
+      for (int i = 0; i < secretEnvKeys_.size(); i++) {
+        dataSize += computeStringSizeNoTag(secretEnvKeys_.getRaw(i));
+      }
+      size += dataSize;
+      size += 1 * getSecretEnvKeysList().size();
     }
     return size;
   }
@@ -305,6 +371,8 @@ java.lang.String defaultValue) {
         .equals(other.getArgsList())) return false;
     if (!internalGetEnv().equals(
         other.internalGetEnv())) return false;
+    if (!getSecretEnvKeysList()
+        .equals(other.getSecretEnvKeysList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -325,6 +393,10 @@ java.lang.String defaultValue) {
     if (getEnvCount() > 0) {
       hash = (37 * hash) + ENV_FIELD_NUMBER;
       hash = (53 * hash) + internalGetEnv().hashCode();
+    }
+    if (getSecretEnvKeysCount() > 0) {
+      hash = (37 * hash) + SECRET_ENV_KEYS_FIELD_NUMBER;
+      hash = (53 * hash) + getSecretEnvKeysList().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -483,6 +555,8 @@ java.lang.String defaultValue) {
       args_ =
           com.google.protobuf.LazyStringArrayList.emptyList();
       internalGetMutableEnv().clear();
+      secretEnvKeys_ =
+          com.google.protobuf.LazyStringArrayList.emptyList();
       return this;
     }
 
@@ -529,6 +603,10 @@ java.lang.String defaultValue) {
         result.env_ = internalGetEnv();
         result.env_.makeImmutable();
       }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
+        secretEnvKeys_.makeImmutable();
+        result.secretEnvKeys_ = secretEnvKeys_;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -563,6 +641,16 @@ java.lang.String defaultValue) {
         internalGetMutableEnv().mergeFrom(
             other.internalGetEnv());
         bitField0_ |= 0x00000004;
+      }
+      if (!other.secretEnvKeys_.isEmpty()) {
+        if (secretEnvKeys_.isEmpty()) {
+          secretEnvKeys_ = other.secretEnvKeys_;
+          bitField0_ |= 0x00000008;
+        } else {
+          ensureSecretEnvKeysIsMutable();
+          secretEnvKeys_.addAll(other.secretEnvKeys_);
+        }
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -607,6 +695,11 @@ java.lang.String defaultValue) {
               bitField0_ |= 0x00000004;
               break;
             } // case 26
+            case 34: {
+              ensureSecretEnvKeysIsMutable();
+              secretEnvKeys_.add(input.readStringRequireUtf8());
+              break;
+            } // case 34
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -932,6 +1025,153 @@ java.lang.String defaultValue) {
       internalGetMutableEnv().getMutableMap()
           .putAll(values);
       bitField0_ |= 0x00000004;
+      return this;
+    }
+
+    private com.google.protobuf.LazyStringArrayList secretEnvKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+    private void ensureSecretEnvKeysIsMutable() {
+      if (!secretEnvKeys_.isModifiable()) {
+        secretEnvKeys_ = new com.google.protobuf.LazyStringArrayList(secretEnvKeys_);
+      }
+      bitField0_ |= 0x00000008;
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @return A list containing the secretEnvKeys.
+     */
+    public com.google.protobuf.ProtocolStringList
+        getSecretEnvKeysList() {
+      secretEnvKeys_.makeImmutable();
+      return secretEnvKeys_;
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @return The count of secretEnvKeys.
+     */
+    public int getSecretEnvKeysCount() {
+      return secretEnvKeys_.size();
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @param index The index of the element to return.
+     * @return The secretEnvKeys at the given index.
+     */
+    public java.lang.String getSecretEnvKeys(int index) {
+      return secretEnvKeys_.get(index);
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the secretEnvKeys at the given index.
+     */
+    public com.google.protobuf.ByteString
+        getSecretEnvKeysBytes(int index) {
+      return secretEnvKeys_.getByteString(index);
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @param index The index to set the value at.
+     * @param value The secretEnvKeys to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSecretEnvKeys(
+        int index, java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureSecretEnvKeysIsMutable();
+      secretEnvKeys_.set(index, value);
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @param value The secretEnvKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addSecretEnvKeys(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureSecretEnvKeysIsMutable();
+      secretEnvKeys_.add(value);
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @param values The secretEnvKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllSecretEnvKeys(
+        java.lang.Iterable<java.lang.String> values) {
+      ensureSecretEnvKeysIsMutable();
+      com.google.protobuf.AbstractMessageLite.Builder.addAll(
+          values, secretEnvKeys_);
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSecretEnvKeys() {
+      secretEnvKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+      bitField0_ = (bitField0_ & ~0x00000008);;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * </pre>
+     *
+     * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+     * @param value The bytes of the secretEnvKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addSecretEnvKeysBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      ensureSecretEnvKeysIsMutable();
+      secretEnvKeys_.add(value);
+      bitField0_ |= 0x00000008;
+      onChanged();
       return this;
     }
 

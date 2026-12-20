@@ -432,6 +432,30 @@ public object RunEventKt {
     public fun hasMcpDiscovery(): kotlin.Boolean {
       return _builder.hasMcpDiscovery()
     }
+
+    /**
+     * `.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];`
+     */
+    public var sandboxStatus: com.harnessgroup.v1.SandboxStatus
+      @kotlin.jvm.JvmName("getSandboxStatus")
+        get() = _builder.sandboxStatus
+      @kotlin.jvm.JvmName("setSandboxStatus")
+        set(value) {
+        _builder.sandboxStatus = value
+      }
+    /**
+     * `.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];`
+     */
+    public fun clearSandboxStatus() {
+      _builder.clearSandboxStatus()
+    }
+    /**
+     * `.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];`
+     * @return Whether the sandboxStatus field is set.
+     */
+    public fun hasSandboxStatus(): kotlin.Boolean {
+      return _builder.hasSandboxStatus()
+    }
     public val payloadCase: com.harnessgroup.v1.RunEvent.PayloadCase
     @kotlin.jvm.JvmName("getPayloadCase")
       get() = _builder.getPayloadCase()
@@ -483,4 +507,7 @@ public val com.harnessgroup.v1.RunEventOrBuilder.runPausedOrNull: com.harnessgro
 
 public val com.harnessgroup.v1.RunEventOrBuilder.mcpDiscoveryOrNull: com.harnessgroup.v1.McpDiscovery?
   get() = if (hasMcpDiscovery()) getMcpDiscovery() else null
+
+public val com.harnessgroup.v1.RunEventOrBuilder.sandboxStatusOrNull: com.harnessgroup.v1.SandboxStatus?
+  get() = if (hasSandboxStatus()) getSandboxStatus() else null
 

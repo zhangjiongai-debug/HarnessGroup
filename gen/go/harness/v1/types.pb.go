@@ -351,6 +351,55 @@ func (PermissionMode) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_types_proto_rawDescGZIP(), []int{5}
 }
 
+type GrantKind int32
+
+const (
+	GrantKind_GRANT_KIND_UNSPECIFIED    GrantKind = 0
+	GrantKind_GRANT_KIND_TOOL           GrantKind = 1
+	GrantKind_GRANT_KIND_COMMAND_PREFIX GrantKind = 2
+)
+
+// Enum value maps for GrantKind.
+var (
+	GrantKind_name = map[int32]string{
+		0: "GRANT_KIND_UNSPECIFIED",
+		1: "GRANT_KIND_TOOL",
+		2: "GRANT_KIND_COMMAND_PREFIX",
+	}
+	GrantKind_value = map[string]int32{
+		"GRANT_KIND_UNSPECIFIED":    0,
+		"GRANT_KIND_TOOL":           1,
+		"GRANT_KIND_COMMAND_PREFIX": 2,
+	}
+)
+
+func (x GrantKind) Enum() *GrantKind {
+	p := new(GrantKind)
+	*p = x
+	return p
+}
+
+func (x GrantKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (GrantKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_harness_v1_types_proto_enumTypes[6].Descriptor()
+}
+
+func (GrantKind) Type() protoreflect.EnumType {
+	return &file_harness_v1_types_proto_enumTypes[6]
+}
+
+func (x GrantKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use GrantKind.Descriptor instead.
+func (GrantKind) EnumDescriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{6}
+}
+
 type HookStage int32
 
 const (
@@ -390,11 +439,11 @@ func (x HookStage) String() string {
 }
 
 func (HookStage) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[6].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[7].Descriptor()
 }
 
 func (HookStage) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[6]
+	return &file_harness_v1_types_proto_enumTypes[7]
 }
 
 func (x HookStage) Number() protoreflect.EnumNumber {
@@ -403,7 +452,7 @@ func (x HookStage) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use HookStage.Descriptor instead.
 func (HookStage) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{6}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{7}
 }
 
 type PauseReason int32
@@ -448,11 +497,11 @@ func (x PauseReason) String() string {
 }
 
 func (PauseReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[7].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[8].Descriptor()
 }
 
 func (PauseReason) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[7]
+	return &file_harness_v1_types_proto_enumTypes[8]
 }
 
 func (x PauseReason) Number() protoreflect.EnumNumber {
@@ -461,7 +510,7 @@ func (x PauseReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PauseReason.Descriptor instead.
 func (PauseReason) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{7}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{8}
 }
 
 type UpdatePhase int32
@@ -512,11 +561,11 @@ func (x UpdatePhase) String() string {
 }
 
 func (UpdatePhase) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[8].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[9].Descriptor()
 }
 
 func (UpdatePhase) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[8]
+	return &file_harness_v1_types_proto_enumTypes[9]
 }
 
 func (x UpdatePhase) Number() protoreflect.EnumNumber {
@@ -525,7 +574,7 @@ func (x UpdatePhase) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UpdatePhase.Descriptor instead.
 func (UpdatePhase) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{8}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{9}
 }
 
 // Encrypted reasoning state preserved across stateless multi-turn OpenAI Responses calls.
@@ -1573,10 +1622,12 @@ func (x *SkillBundle) GetBundledFiles() []*SkillFile {
 }
 
 type StdioMcp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Command       string                 `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
-	Args          []string               `protobuf:"bytes,2,rep,name=args,proto3" json:"args,omitempty"`
-	Env           map[string]string      `protobuf:"bytes,3,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Command string                 `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
+	Args    []string               `protobuf:"bytes,2,rep,name=args,proto3" json:"args,omitempty"`
+	Env     map[string]string      `protobuf:"bytes,3,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Env keys treated as secrets (never echoed in plaintext by catalog responses).
+	SecretEnvKeys []string `protobuf:"bytes,4,rep,name=secret_env_keys,json=secretEnvKeys,proto3" json:"secret_env_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1632,12 +1683,21 @@ func (x *StdioMcp) GetEnv() map[string]string {
 	return nil
 }
 
+func (x *StdioMcp) GetSecretEnvKeys() []string {
+	if x != nil {
+		return x.SecretEnvKeys
+	}
+	return nil
+}
+
 type HttpMcp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	Headers       map[string]string      `protobuf:"bytes,2,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Url     string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Headers map[string]string      `protobuf:"bytes,2,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Header keys treated as secrets (never echoed in plaintext by catalog responses).
+	SecretHeaderKeys []string `protobuf:"bytes,3,rep,name=secret_header_keys,json=secretHeaderKeys,proto3" json:"secret_header_keys,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *HttpMcp) Reset() {
@@ -1680,6 +1740,13 @@ func (x *HttpMcp) GetUrl() string {
 func (x *HttpMcp) GetHeaders() map[string]string {
 	if x != nil {
 		return x.Headers
+	}
+	return nil
+}
+
+func (x *HttpMcp) GetSecretHeaderKeys() []string {
+	if x != nil {
+		return x.SecretHeaderKeys
 	}
 	return nil
 }
@@ -2128,6 +2195,269 @@ func (x *SandboxPolicy) GetProtectedWritePaths() []string {
 	return nil
 }
 
+// Probed terminal sandbox capabilities reported by a worker node.
+type SandboxCapabilities struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Backend             string                 `protobuf:"bytes,1,opt,name=backend,proto3" json:"backend,omitempty"` // "seatbelt" | "bwrap" | "landlock" | "container_passthrough" | "outer_seatbelt" | "none"
+	FilesystemIsolation bool                   `protobuf:"varint,2,opt,name=filesystem_isolation,json=filesystemIsolation,proto3" json:"filesystem_isolation,omitempty"`
+	NetworkIsolation    bool                   `protobuf:"varint,3,opt,name=network_isolation,json=networkIsolation,proto3" json:"network_isolation,omitempty"`
+	InContainer         bool                   `protobuf:"varint,4,opt,name=in_container,json=inContainer,proto3" json:"in_container,omitempty"`
+	Detail              string                 `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
+	LandlockAbi         int32                  `protobuf:"varint,6,opt,name=landlock_abi,json=landlockAbi,proto3" json:"landlock_abi,omitempty"`
+	BwrapAvailable      bool                   `protobuf:"varint,7,opt,name=bwrap_available,json=bwrapAvailable,proto3" json:"bwrap_available,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *SandboxCapabilities) Reset() {
+	*x = SandboxCapabilities{}
+	mi := &file_harness_v1_types_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SandboxCapabilities) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SandboxCapabilities) ProtoMessage() {}
+
+func (x *SandboxCapabilities) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_types_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SandboxCapabilities.ProtoReflect.Descriptor instead.
+func (*SandboxCapabilities) Descriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *SandboxCapabilities) GetBackend() string {
+	if x != nil {
+		return x.Backend
+	}
+	return ""
+}
+
+func (x *SandboxCapabilities) GetFilesystemIsolation() bool {
+	if x != nil {
+		return x.FilesystemIsolation
+	}
+	return false
+}
+
+func (x *SandboxCapabilities) GetNetworkIsolation() bool {
+	if x != nil {
+		return x.NetworkIsolation
+	}
+	return false
+}
+
+func (x *SandboxCapabilities) GetInContainer() bool {
+	if x != nil {
+		return x.InContainer
+	}
+	return false
+}
+
+func (x *SandboxCapabilities) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *SandboxCapabilities) GetLandlockAbi() int32 {
+	if x != nil {
+		return x.LandlockAbi
+	}
+	return 0
+}
+
+func (x *SandboxCapabilities) GetBwrapAvailable() bool {
+	if x != nil {
+		return x.BwrapAvailable
+	}
+	return false
+}
+
+// Effective terminal sandbox enforcement status for a specific run.
+type SandboxStatus struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Backend              string                 `protobuf:"bytes,1,opt,name=backend,proto3" json:"backend,omitempty"`
+	Enabled              bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	FilesystemRestricted bool                   `protobuf:"varint,3,opt,name=filesystem_restricted,json=filesystemRestricted,proto3" json:"filesystem_restricted,omitempty"`
+	NetworkRestricted    bool                   `protobuf:"varint,4,opt,name=network_restricted,json=networkRestricted,proto3" json:"network_restricted,omitempty"`
+	InContainer          bool                   `protobuf:"varint,5,opt,name=in_container,json=inContainer,proto3" json:"in_container,omitempty"`
+	Detail               string                 `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *SandboxStatus) Reset() {
+	*x = SandboxStatus{}
+	mi := &file_harness_v1_types_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SandboxStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SandboxStatus) ProtoMessage() {}
+
+func (x *SandboxStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_types_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SandboxStatus.ProtoReflect.Descriptor instead.
+func (*SandboxStatus) Descriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SandboxStatus) GetBackend() string {
+	if x != nil {
+		return x.Backend
+	}
+	return ""
+}
+
+func (x *SandboxStatus) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *SandboxStatus) GetFilesystemRestricted() bool {
+	if x != nil {
+		return x.FilesystemRestricted
+	}
+	return false
+}
+
+func (x *SandboxStatus) GetNetworkRestricted() bool {
+	if x != nil {
+		return x.NetworkRestricted
+	}
+	return false
+}
+
+func (x *SandboxStatus) GetInContainer() bool {
+	if x != nil {
+		return x.InContainer
+	}
+	return false
+}
+
+func (x *SandboxStatus) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// Session-scoped permission grant persisted by the Control Plane and revocable by the user.
+type SessionGrant struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SessionId       string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Kind            GrantKind              `protobuf:"varint,3,opt,name=kind,proto3,enum=harness.v1.GrantKind" json:"kind,omitempty"`
+	Value           string                 `protobuf:"bytes,4,opt,name=value,proto3" json:"value,omitempty"`
+	AgentScope      string                 `protobuf:"bytes,5,opt,name=agent_scope,json=agentScope,proto3" json:"agent_scope,omitempty"`
+	CreatedAtUnixMs int64                  `protobuf:"varint,6,opt,name=created_at_unix_ms,json=createdAtUnixMs,proto3" json:"created_at_unix_ms,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SessionGrant) Reset() {
+	*x = SessionGrant{}
+	mi := &file_harness_v1_types_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionGrant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionGrant) ProtoMessage() {}
+
+func (x *SessionGrant) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_types_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionGrant.ProtoReflect.Descriptor instead.
+func (*SessionGrant) Descriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SessionGrant) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SessionGrant) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SessionGrant) GetKind() GrantKind {
+	if x != nil {
+		return x.Kind
+	}
+	return GrantKind_GRANT_KIND_UNSPECIFIED
+}
+
+func (x *SessionGrant) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *SessionGrant) GetAgentScope() string {
+	if x != nil {
+		return x.AgentScope
+	}
+	return ""
+}
+
+func (x *SessionGrant) GetCreatedAtUnixMs() int64 {
+	if x != nil {
+		return x.CreatedAtUnixMs
+	}
+	return 0
+}
+
 type ShellHookSpec struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Stage         HookStage              `protobuf:"varint,1,opt,name=stage,proto3,enum=harness.v1.HookStage" json:"stage,omitempty"`
@@ -2140,7 +2470,7 @@ type ShellHookSpec struct {
 
 func (x *ShellHookSpec) Reset() {
 	*x = ShellHookSpec{}
-	mi := &file_harness_v1_types_proto_msgTypes[20]
+	mi := &file_harness_v1_types_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2482,7 @@ func (x *ShellHookSpec) String() string {
 func (*ShellHookSpec) ProtoMessage() {}
 
 func (x *ShellHookSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[20]
+	mi := &file_harness_v1_types_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2495,7 @@ func (x *ShellHookSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShellHookSpec.ProtoReflect.Descriptor instead.
 func (*ShellHookSpec) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{20}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ShellHookSpec) GetStage() HookStage {
@@ -2238,7 +2568,7 @@ type ExecutionPolicy struct {
 
 func (x *ExecutionPolicy) Reset() {
 	*x = ExecutionPolicy{}
-	mi := &file_harness_v1_types_proto_msgTypes[21]
+	mi := &file_harness_v1_types_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2250,7 +2580,7 @@ func (x *ExecutionPolicy) String() string {
 func (*ExecutionPolicy) ProtoMessage() {}
 
 func (x *ExecutionPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[21]
+	mi := &file_harness_v1_types_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2263,7 +2593,7 @@ func (x *ExecutionPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionPolicy.ProtoReflect.Descriptor instead.
 func (*ExecutionPolicy) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{21}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ExecutionPolicy) GetPermissionMode() PermissionMode {
@@ -2436,7 +2766,7 @@ type ArtifactMeta struct {
 
 func (x *ArtifactMeta) Reset() {
 	*x = ArtifactMeta{}
-	mi := &file_harness_v1_types_proto_msgTypes[22]
+	mi := &file_harness_v1_types_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2448,7 +2778,7 @@ func (x *ArtifactMeta) String() string {
 func (*ArtifactMeta) ProtoMessage() {}
 
 func (x *ArtifactMeta) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[22]
+	mi := &file_harness_v1_types_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2461,7 +2791,7 @@ func (x *ArtifactMeta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactMeta.ProtoReflect.Descriptor instead.
 func (*ArtifactMeta) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{22}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ArtifactMeta) GetId() string {
@@ -2533,7 +2863,7 @@ type FileChangeDiff struct {
 
 func (x *FileChangeDiff) Reset() {
 	*x = FileChangeDiff{}
-	mi := &file_harness_v1_types_proto_msgTypes[23]
+	mi := &file_harness_v1_types_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2545,7 +2875,7 @@ func (x *FileChangeDiff) String() string {
 func (*FileChangeDiff) ProtoMessage() {}
 
 func (x *FileChangeDiff) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[23]
+	mi := &file_harness_v1_types_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2558,7 +2888,7 @@ func (x *FileChangeDiff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileChangeDiff.ProtoReflect.Descriptor instead.
 func (*FileChangeDiff) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{23}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *FileChangeDiff) GetPath() string {
@@ -2609,7 +2939,7 @@ type GitOutcome struct {
 
 func (x *GitOutcome) Reset() {
 	*x = GitOutcome{}
-	mi := &file_harness_v1_types_proto_msgTypes[24]
+	mi := &file_harness_v1_types_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2621,7 +2951,7 @@ func (x *GitOutcome) String() string {
 func (*GitOutcome) ProtoMessage() {}
 
 func (x *GitOutcome) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[24]
+	mi := &file_harness_v1_types_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2634,7 +2964,7 @@ func (x *GitOutcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitOutcome.ProtoReflect.Descriptor instead.
 func (*GitOutcome) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{24}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GitOutcome) GetHeadSha() string {
@@ -2692,7 +3022,7 @@ type UpdateStatus struct {
 
 func (x *UpdateStatus) Reset() {
 	*x = UpdateStatus{}
-	mi := &file_harness_v1_types_proto_msgTypes[25]
+	mi := &file_harness_v1_types_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2704,7 +3034,7 @@ func (x *UpdateStatus) String() string {
 func (*UpdateStatus) ProtoMessage() {}
 
 func (x *UpdateStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_types_proto_msgTypes[25]
+	mi := &file_harness_v1_types_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2717,7 +3047,7 @@ func (x *UpdateStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateStatus.ProtoReflect.Descriptor instead.
 func (*UpdateStatus) Descriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{25}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UpdateStatus) GetPhase() UpdatePhase {
@@ -2896,17 +3226,19 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x19\n" +
 	"\bskill_md\x18\x05 \x01(\tR\askillMd\x12:\n" +
-	"\rbundled_files\x18\x06 \x03(\v2\x15.harness.v1.SkillFileR\fbundledFiles\"\xa1\x01\n" +
+	"\rbundled_files\x18\x06 \x03(\v2\x15.harness.v1.SkillFileR\fbundledFiles\"\xc9\x01\n" +
 	"\bStdioMcp\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x12\n" +
 	"\x04args\x18\x02 \x03(\tR\x04args\x12/\n" +
-	"\x03env\x18\x03 \x03(\v2\x1d.harness.v1.StdioMcp.EnvEntryR\x03env\x1a6\n" +
+	"\x03env\x18\x03 \x03(\v2\x1d.harness.v1.StdioMcp.EnvEntryR\x03env\x12&\n" +
+	"\x0fsecret_env_keys\x18\x04 \x03(\tR\rsecretEnvKeys\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x93\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc1\x01\n" +
 	"\aHttpMcp\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12:\n" +
-	"\aheaders\x18\x02 \x03(\v2 .harness.v1.HttpMcp.HeadersEntryR\aheaders\x1a:\n" +
+	"\aheaders\x18\x02 \x03(\v2 .harness.v1.HttpMcp.HeadersEntryR\aheaders\x12,\n" +
+	"\x12secret_header_keys\x18\x03 \x03(\tR\x10secretHeaderKeys\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc7\x01\n" +
@@ -2954,7 +3286,31 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12#\n" +
 	"\rallow_network\x18\x02 \x01(\bR\fallowNetwork\x120\n" +
 	"\x14extra_writable_paths\x18\x03 \x03(\tR\x12extraWritablePaths\x122\n" +
-	"\x15protected_write_paths\x18\x04 \x03(\tR\x13protectedWritePaths\"\x91\x01\n" +
+	"\x15protected_write_paths\x18\x04 \x03(\tR\x13protectedWritePaths\"\x96\x02\n" +
+	"\x13SandboxCapabilities\x12\x18\n" +
+	"\abackend\x18\x01 \x01(\tR\abackend\x121\n" +
+	"\x14filesystem_isolation\x18\x02 \x01(\bR\x13filesystemIsolation\x12+\n" +
+	"\x11network_isolation\x18\x03 \x01(\bR\x10networkIsolation\x12!\n" +
+	"\fin_container\x18\x04 \x01(\bR\vinContainer\x12\x16\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\x12!\n" +
+	"\flandlock_abi\x18\x06 \x01(\x05R\vlandlockAbi\x12'\n" +
+	"\x0fbwrap_available\x18\a \x01(\bR\x0ebwrapAvailable\"\xe2\x01\n" +
+	"\rSandboxStatus\x12\x18\n" +
+	"\abackend\x18\x01 \x01(\tR\abackend\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x123\n" +
+	"\x15filesystem_restricted\x18\x03 \x01(\bR\x14filesystemRestricted\x12-\n" +
+	"\x12network_restricted\x18\x04 \x01(\bR\x11networkRestricted\x12!\n" +
+	"\fin_container\x18\x05 \x01(\bR\vinContainer\x12\x16\n" +
+	"\x06detail\x18\x06 \x01(\tR\x06detail\"\xcc\x01\n" +
+	"\fSessionGrant\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x02 \x01(\tR\tsessionId\x12)\n" +
+	"\x04kind\x18\x03 \x01(\x0e2\x15.harness.v1.GrantKindR\x04kind\x12\x14\n" +
+	"\x05value\x18\x04 \x01(\tR\x05value\x12\x1f\n" +
+	"\vagent_scope\x18\x05 \x01(\tR\n" +
+	"agentScope\x12+\n" +
+	"\x12created_at_unix_ms\x18\x06 \x01(\x03R\x0fcreatedAtUnixMs\"\x91\x01\n" +
 	"\rShellHookSpec\x12+\n" +
 	"\x05stage\x18\x01 \x01(\x0e2\x15.harness.v1.HookStageR\x05stage\x12\x18\n" +
 	"\amatcher\x18\x02 \x01(\tR\amatcher\x12\x18\n" +
@@ -3067,7 +3423,11 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x1bPERMISSION_MODE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PERMISSION_MODE_ASK\x10\x01\x12 \n" +
 	"\x1cPERMISSION_MODE_AUTO_APPROVE\x10\x02\x12\x1d\n" +
-	"\x19PERMISSION_MODE_READ_ONLY\x10\x03*\x9a\x01\n" +
+	"\x19PERMISSION_MODE_READ_ONLY\x10\x03*[\n" +
+	"\tGrantKind\x12\x1a\n" +
+	"\x16GRANT_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fGRANT_KIND_TOOL\x10\x01\x12\x1d\n" +
+	"\x19GRANT_KIND_COMMAND_PREFIX\x10\x02*\x9a\x01\n" +
 	"\tHookStage\x12\x1a\n" +
 	"\x16HOOK_STAGE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dHOOK_STAGE_USER_PROMPT_SUBMIT\x10\x01\x12\x1b\n" +
@@ -3105,84 +3465,89 @@ func file_harness_v1_types_proto_rawDescGZIP() []byte {
 	return file_harness_v1_types_proto_rawDescData
 }
 
-var file_harness_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_harness_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_harness_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_harness_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_harness_v1_types_proto_goTypes = []any{
-	(TodoStatus)(0),            // 0: harness.v1.TodoStatus
-	(UsageCategory)(0),         // 1: harness.v1.UsageCategory
-	(MemoryMutationOp)(0),      // 2: harness.v1.MemoryMutationOp
-	(ProviderKind)(0),          // 3: harness.v1.ProviderKind
-	(ReasoningEffort)(0),       // 4: harness.v1.ReasoningEffort
-	(PermissionMode)(0),        // 5: harness.v1.PermissionMode
-	(HookStage)(0),             // 6: harness.v1.HookStage
-	(PauseReason)(0),           // 7: harness.v1.PauseReason
-	(UpdatePhase)(0),           // 8: harness.v1.UpdatePhase
-	(*EncryptedReasoning)(nil), // 9: harness.v1.EncryptedReasoning
-	(*ToolUse)(nil),            // 10: harness.v1.ToolUse
-	(*ToolResult)(nil),         // 11: harness.v1.ToolResult
-	(*ImageRef)(nil),           // 12: harness.v1.ImageRef
-	(*ContentBlock)(nil),       // 13: harness.v1.ContentBlock
-	(*ChatMessage)(nil),        // 14: harness.v1.ChatMessage
-	(*TodoItem)(nil),           // 15: harness.v1.TodoItem
-	(*TokenUsage)(nil),         // 16: harness.v1.TokenUsage
-	(*UsageRecord)(nil),        // 17: harness.v1.UsageRecord
-	(*MemoryItem)(nil),         // 18: harness.v1.MemoryItem
-	(*MemoryMutation)(nil),     // 19: harness.v1.MemoryMutation
-	(*SkillFile)(nil),          // 20: harness.v1.SkillFile
-	(*SkillBundle)(nil),        // 21: harness.v1.SkillBundle
-	(*StdioMcp)(nil),           // 22: harness.v1.StdioMcp
-	(*HttpMcp)(nil),            // 23: harness.v1.HttpMcp
-	(*McpServerSpec)(nil),      // 24: harness.v1.McpServerSpec
-	(*AcpAgentSpec)(nil),       // 25: harness.v1.AcpAgentSpec
-	(*ModelEndpoint)(nil),      // 26: harness.v1.ModelEndpoint
-	(*ModelRouting)(nil),       // 27: harness.v1.ModelRouting
-	(*SandboxPolicy)(nil),      // 28: harness.v1.SandboxPolicy
-	(*ShellHookSpec)(nil),      // 29: harness.v1.ShellHookSpec
-	(*ExecutionPolicy)(nil),    // 30: harness.v1.ExecutionPolicy
-	(*ArtifactMeta)(nil),       // 31: harness.v1.ArtifactMeta
-	(*FileChangeDiff)(nil),     // 32: harness.v1.FileChangeDiff
-	(*GitOutcome)(nil),         // 33: harness.v1.GitOutcome
-	(*UpdateStatus)(nil),       // 34: harness.v1.UpdateStatus
-	nil,                        // 35: harness.v1.StdioMcp.EnvEntry
-	nil,                        // 36: harness.v1.HttpMcp.HeadersEntry
-	nil,                        // 37: harness.v1.AcpAgentSpec.EnvEntry
-	nil,                        // 38: harness.v1.ModelEndpoint.ExtraHeadersEntry
+	(TodoStatus)(0),             // 0: harness.v1.TodoStatus
+	(UsageCategory)(0),          // 1: harness.v1.UsageCategory
+	(MemoryMutationOp)(0),       // 2: harness.v1.MemoryMutationOp
+	(ProviderKind)(0),           // 3: harness.v1.ProviderKind
+	(ReasoningEffort)(0),        // 4: harness.v1.ReasoningEffort
+	(PermissionMode)(0),         // 5: harness.v1.PermissionMode
+	(GrantKind)(0),              // 6: harness.v1.GrantKind
+	(HookStage)(0),              // 7: harness.v1.HookStage
+	(PauseReason)(0),            // 8: harness.v1.PauseReason
+	(UpdatePhase)(0),            // 9: harness.v1.UpdatePhase
+	(*EncryptedReasoning)(nil),  // 10: harness.v1.EncryptedReasoning
+	(*ToolUse)(nil),             // 11: harness.v1.ToolUse
+	(*ToolResult)(nil),          // 12: harness.v1.ToolResult
+	(*ImageRef)(nil),            // 13: harness.v1.ImageRef
+	(*ContentBlock)(nil),        // 14: harness.v1.ContentBlock
+	(*ChatMessage)(nil),         // 15: harness.v1.ChatMessage
+	(*TodoItem)(nil),            // 16: harness.v1.TodoItem
+	(*TokenUsage)(nil),          // 17: harness.v1.TokenUsage
+	(*UsageRecord)(nil),         // 18: harness.v1.UsageRecord
+	(*MemoryItem)(nil),          // 19: harness.v1.MemoryItem
+	(*MemoryMutation)(nil),      // 20: harness.v1.MemoryMutation
+	(*SkillFile)(nil),           // 21: harness.v1.SkillFile
+	(*SkillBundle)(nil),         // 22: harness.v1.SkillBundle
+	(*StdioMcp)(nil),            // 23: harness.v1.StdioMcp
+	(*HttpMcp)(nil),             // 24: harness.v1.HttpMcp
+	(*McpServerSpec)(nil),       // 25: harness.v1.McpServerSpec
+	(*AcpAgentSpec)(nil),        // 26: harness.v1.AcpAgentSpec
+	(*ModelEndpoint)(nil),       // 27: harness.v1.ModelEndpoint
+	(*ModelRouting)(nil),        // 28: harness.v1.ModelRouting
+	(*SandboxPolicy)(nil),       // 29: harness.v1.SandboxPolicy
+	(*SandboxCapabilities)(nil), // 30: harness.v1.SandboxCapabilities
+	(*SandboxStatus)(nil),       // 31: harness.v1.SandboxStatus
+	(*SessionGrant)(nil),        // 32: harness.v1.SessionGrant
+	(*ShellHookSpec)(nil),       // 33: harness.v1.ShellHookSpec
+	(*ExecutionPolicy)(nil),     // 34: harness.v1.ExecutionPolicy
+	(*ArtifactMeta)(nil),        // 35: harness.v1.ArtifactMeta
+	(*FileChangeDiff)(nil),      // 36: harness.v1.FileChangeDiff
+	(*GitOutcome)(nil),          // 37: harness.v1.GitOutcome
+	(*UpdateStatus)(nil),        // 38: harness.v1.UpdateStatus
+	nil,                         // 39: harness.v1.StdioMcp.EnvEntry
+	nil,                         // 40: harness.v1.HttpMcp.HeadersEntry
+	nil,                         // 41: harness.v1.AcpAgentSpec.EnvEntry
+	nil,                         // 42: harness.v1.ModelEndpoint.ExtraHeadersEntry
 }
 var file_harness_v1_types_proto_depIdxs = []int32{
-	12, // 0: harness.v1.ToolResult.images:type_name -> harness.v1.ImageRef
-	9,  // 1: harness.v1.ContentBlock.reasoning:type_name -> harness.v1.EncryptedReasoning
-	10, // 2: harness.v1.ContentBlock.tool_use:type_name -> harness.v1.ToolUse
-	11, // 3: harness.v1.ContentBlock.tool_result:type_name -> harness.v1.ToolResult
-	12, // 4: harness.v1.ContentBlock.image:type_name -> harness.v1.ImageRef
-	13, // 5: harness.v1.ChatMessage.blocks:type_name -> harness.v1.ContentBlock
-	12, // 6: harness.v1.ChatMessage.compacted_images:type_name -> harness.v1.ImageRef
+	13, // 0: harness.v1.ToolResult.images:type_name -> harness.v1.ImageRef
+	10, // 1: harness.v1.ContentBlock.reasoning:type_name -> harness.v1.EncryptedReasoning
+	11, // 2: harness.v1.ContentBlock.tool_use:type_name -> harness.v1.ToolUse
+	12, // 3: harness.v1.ContentBlock.tool_result:type_name -> harness.v1.ToolResult
+	13, // 4: harness.v1.ContentBlock.image:type_name -> harness.v1.ImageRef
+	14, // 5: harness.v1.ChatMessage.blocks:type_name -> harness.v1.ContentBlock
+	13, // 6: harness.v1.ChatMessage.compacted_images:type_name -> harness.v1.ImageRef
 	0,  // 7: harness.v1.TodoItem.status:type_name -> harness.v1.TodoStatus
 	1,  // 8: harness.v1.UsageRecord.category:type_name -> harness.v1.UsageCategory
-	16, // 9: harness.v1.UsageRecord.usage:type_name -> harness.v1.TokenUsage
+	17, // 9: harness.v1.UsageRecord.usage:type_name -> harness.v1.TokenUsage
 	2,  // 10: harness.v1.MemoryMutation.op:type_name -> harness.v1.MemoryMutationOp
-	18, // 11: harness.v1.MemoryMutation.item:type_name -> harness.v1.MemoryItem
-	20, // 12: harness.v1.SkillBundle.bundled_files:type_name -> harness.v1.SkillFile
-	35, // 13: harness.v1.StdioMcp.env:type_name -> harness.v1.StdioMcp.EnvEntry
-	36, // 14: harness.v1.HttpMcp.headers:type_name -> harness.v1.HttpMcp.HeadersEntry
-	22, // 15: harness.v1.McpServerSpec.stdio:type_name -> harness.v1.StdioMcp
-	23, // 16: harness.v1.McpServerSpec.http:type_name -> harness.v1.HttpMcp
-	37, // 17: harness.v1.AcpAgentSpec.env:type_name -> harness.v1.AcpAgentSpec.EnvEntry
+	19, // 11: harness.v1.MemoryMutation.item:type_name -> harness.v1.MemoryItem
+	21, // 12: harness.v1.SkillBundle.bundled_files:type_name -> harness.v1.SkillFile
+	39, // 13: harness.v1.StdioMcp.env:type_name -> harness.v1.StdioMcp.EnvEntry
+	40, // 14: harness.v1.HttpMcp.headers:type_name -> harness.v1.HttpMcp.HeadersEntry
+	23, // 15: harness.v1.McpServerSpec.stdio:type_name -> harness.v1.StdioMcp
+	24, // 16: harness.v1.McpServerSpec.http:type_name -> harness.v1.HttpMcp
+	41, // 17: harness.v1.AcpAgentSpec.env:type_name -> harness.v1.AcpAgentSpec.EnvEntry
 	3,  // 18: harness.v1.ModelEndpoint.kind:type_name -> harness.v1.ProviderKind
-	38, // 19: harness.v1.ModelEndpoint.extra_headers:type_name -> harness.v1.ModelEndpoint.ExtraHeadersEntry
+	42, // 19: harness.v1.ModelEndpoint.extra_headers:type_name -> harness.v1.ModelEndpoint.ExtraHeadersEntry
 	4,  // 20: harness.v1.ModelEndpoint.reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	26, // 21: harness.v1.ModelRouting.main:type_name -> harness.v1.ModelEndpoint
-	26, // 22: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
-	26, // 23: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
-	6,  // 24: harness.v1.ShellHookSpec.stage:type_name -> harness.v1.HookStage
-	5,  // 25: harness.v1.ExecutionPolicy.permission_mode:type_name -> harness.v1.PermissionMode
-	28, // 26: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
-	29, // 27: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
-	8,  // 28: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	27, // 21: harness.v1.ModelRouting.main:type_name -> harness.v1.ModelEndpoint
+	27, // 22: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
+	27, // 23: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
+	6,  // 24: harness.v1.SessionGrant.kind:type_name -> harness.v1.GrantKind
+	7,  // 25: harness.v1.ShellHookSpec.stage:type_name -> harness.v1.HookStage
+	5,  // 26: harness.v1.ExecutionPolicy.permission_mode:type_name -> harness.v1.PermissionMode
+	29, // 27: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
+	33, // 28: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
+	9,  // 29: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_types_proto_init() }
@@ -3203,14 +3568,14 @@ func file_harness_v1_types_proto_init() {
 		(*McpServerSpec_Http)(nil),
 	}
 	file_harness_v1_types_proto_msgTypes[17].OneofWrappers = []any{}
-	file_harness_v1_types_proto_msgTypes[21].OneofWrappers = []any{}
+	file_harness_v1_types_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_types_proto_rawDesc), len(file_harness_v1_types_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   30,
+			NumEnums:      10,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

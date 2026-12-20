@@ -28,6 +28,8 @@ private static final long serialVersionUID = 0L;
     super(builder);
   }
   private UpsertMcpServerRequest() {
+    preserveSecretKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -83,6 +85,59 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int PRESERVE_SECRET_KEYS_FIELD_NUMBER = 2;
+  @SuppressWarnings("serial")
+  private com.google.protobuf.LazyStringArrayList preserveSecretKeys_ =
+      com.google.protobuf.LazyStringArrayList.emptyList();
+  /**
+   * <pre>
+   * Env or header keys whose existing secret values should be preserved unchanged.
+   * </pre>
+   *
+   * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+   * @return A list containing the preserveSecretKeys.
+   */
+  public com.google.protobuf.ProtocolStringList
+      getPreserveSecretKeysList() {
+    return preserveSecretKeys_;
+  }
+  /**
+   * <pre>
+   * Env or header keys whose existing secret values should be preserved unchanged.
+   * </pre>
+   *
+   * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+   * @return The count of preserveSecretKeys.
+   */
+  public int getPreserveSecretKeysCount() {
+    return preserveSecretKeys_.size();
+  }
+  /**
+   * <pre>
+   * Env or header keys whose existing secret values should be preserved unchanged.
+   * </pre>
+   *
+   * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+   * @param index The index of the element to return.
+   * @return The preserveSecretKeys at the given index.
+   */
+  public java.lang.String getPreserveSecretKeys(int index) {
+    return preserveSecretKeys_.get(index);
+  }
+  /**
+   * <pre>
+   * Env or header keys whose existing secret values should be preserved unchanged.
+   * </pre>
+   *
+   * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the preserveSecretKeys at the given index.
+   */
+  public com.google.protobuf.ByteString
+      getPreserveSecretKeysBytes(int index) {
+    return preserveSecretKeys_.getByteString(index);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -100,6 +155,9 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000001) != 0)) {
       writeMcpServerField(output);
     }
+    for (int i = 0; i < preserveSecretKeys_.size(); i++) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 2, preserveSecretKeys_.getRaw(i));
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -107,6 +165,14 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000001) != 0)) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(1, getMcpServer());
+    }
+    {
+      int dataSize = 0;
+      for (int i = 0; i < preserveSecretKeys_.size(); i++) {
+        dataSize += computeStringSizeNoTag(preserveSecretKeys_.getRaw(i));
+      }
+      size += dataSize;
+      size += 1 * getPreserveSecretKeysList().size();
     }
     return size;
   }
@@ -137,6 +203,8 @@ private static final long serialVersionUID = 0L;
       if (!getMcpServer()
           .equals(other.getMcpServer())) return false;
     }
+    if (!getPreserveSecretKeysList()
+        .equals(other.getPreserveSecretKeysList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -151,6 +219,10 @@ private static final long serialVersionUID = 0L;
     if (hasMcpServer()) {
       hash = (37 * hash) + MCP_SERVER_FIELD_NUMBER;
       hash = (53 * hash) + getMcpServer().hashCode();
+    }
+    if (getPreserveSecretKeysCount() > 0) {
+      hash = (37 * hash) + PRESERVE_SECRET_KEYS_FIELD_NUMBER;
+      hash = (53 * hash) + getPreserveSecretKeysList().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -294,6 +366,8 @@ private static final long serialVersionUID = 0L;
         mcpServerBuilder_.dispose();
         mcpServerBuilder_ = null;
       }
+      preserveSecretKeys_ =
+          com.google.protobuf.LazyStringArrayList.emptyList();
       return this;
     }
 
@@ -334,6 +408,10 @@ private static final long serialVersionUID = 0L;
             : mcpServerBuilder_.build();
         to_bitField0_ |= 0x00000001;
       }
+      if (((from_bitField0_ & 0x00000002) != 0)) {
+        preserveSecretKeys_.makeImmutable();
+        result.preserveSecretKeys_ = preserveSecretKeys_;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -351,6 +429,16 @@ private static final long serialVersionUID = 0L;
       if (other == com.harnessgroup.v1.UpsertMcpServerRequest.getDefaultInstance()) return this;
       if (other.hasMcpServer()) {
         mergeMcpServer(other.getMcpServer());
+      }
+      if (!other.preserveSecretKeys_.isEmpty()) {
+        if (preserveSecretKeys_.isEmpty()) {
+          preserveSecretKeys_ = other.preserveSecretKeys_;
+          bitField0_ |= 0x00000002;
+        } else {
+          ensurePreserveSecretKeysIsMutable();
+          preserveSecretKeys_.addAll(other.preserveSecretKeys_);
+        }
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -380,6 +468,11 @@ private static final long serialVersionUID = 0L;
               parseMcpServerField(input, extensionRegistry);
               break;
             } // case 10
+            case 18: {
+              ensurePreserveSecretKeysIsMutable();
+              preserveSecretKeys_.add(input.readStringRequireUtf8());
+              break;
+            } // case 18
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -523,6 +616,153 @@ private static final long serialVersionUID = 0L;
       }
       input.popLimitAfterMessage(oldLimit);
       bitField0_ |= 0x00000001;
+    }
+
+    private com.google.protobuf.LazyStringArrayList preserveSecretKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+    private void ensurePreserveSecretKeysIsMutable() {
+      if (!preserveSecretKeys_.isModifiable()) {
+        preserveSecretKeys_ = new com.google.protobuf.LazyStringArrayList(preserveSecretKeys_);
+      }
+      bitField0_ |= 0x00000002;
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @return A list containing the preserveSecretKeys.
+     */
+    public com.google.protobuf.ProtocolStringList
+        getPreserveSecretKeysList() {
+      preserveSecretKeys_.makeImmutable();
+      return preserveSecretKeys_;
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @return The count of preserveSecretKeys.
+     */
+    public int getPreserveSecretKeysCount() {
+      return preserveSecretKeys_.size();
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @param index The index of the element to return.
+     * @return The preserveSecretKeys at the given index.
+     */
+    public java.lang.String getPreserveSecretKeys(int index) {
+      return preserveSecretKeys_.get(index);
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the preserveSecretKeys at the given index.
+     */
+    public com.google.protobuf.ByteString
+        getPreserveSecretKeysBytes(int index) {
+      return preserveSecretKeys_.getByteString(index);
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @param index The index to set the value at.
+     * @param value The preserveSecretKeys to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPreserveSecretKeys(
+        int index, java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensurePreserveSecretKeysIsMutable();
+      preserveSecretKeys_.set(index, value);
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @param value The preserveSecretKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPreserveSecretKeys(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensurePreserveSecretKeysIsMutable();
+      preserveSecretKeys_.add(value);
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @param values The preserveSecretKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllPreserveSecretKeys(
+        java.lang.Iterable<java.lang.String> values) {
+      ensurePreserveSecretKeysIsMutable();
+      com.google.protobuf.AbstractMessageLite.Builder.addAll(
+          values, preserveSecretKeys_);
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPreserveSecretKeys() {
+      preserveSecretKeys_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+      bitField0_ = (bitField0_ & ~0x00000002);;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * </pre>
+     *
+     * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+     * @param value The bytes of the preserveSecretKeys to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPreserveSecretKeysBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      ensurePreserveSecretKeysIsMutable();
+      preserveSecretKeys_.add(value);
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.UpsertMcpServerRequest)

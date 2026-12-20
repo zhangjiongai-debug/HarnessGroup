@@ -62,6 +62,8 @@ private static final long serialVersionUID = 0L;
     ACK_EVENT_SEQ(6),
     UPDATE_WORKER(7),
     RUN_ACK(8),
+    REVOKE_GRANT(9),
+    RETRY_MCP(10),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -86,6 +88,8 @@ private static final long serialVersionUID = 0L;
         case 6: return ACK_EVENT_SEQ;
         case 7: return UPDATE_WORKER;
         case 8: return RUN_ACK;
+        case 9: return REVOKE_GRANT;
+        case 10: return RETRY_MCP;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -376,6 +380,84 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int REVOKE_GRANT_FIELD_NUMBER = 9;
+  /**
+   * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+   * @return Whether the revokeGrant field is set.
+   */
+  @java.lang.Override
+  public boolean hasRevokeGrant() {
+    return frameCase_ == 9;
+  }
+  /**
+   * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+   * @return The revokeGrant.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.RevokeSessionGrantCommand getRevokeGrant() {
+    if (frameCase_ == 9) {
+       return (com.harnessgroup.v1.RevokeSessionGrantCommand) frame_;
+    }
+    return com.harnessgroup.v1.RevokeSessionGrantCommand.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.RevokeSessionGrantCommandOrBuilder getRevokeGrantOrBuilder() {
+    if (frameCase_ == 9) {
+       return (com.harnessgroup.v1.RevokeSessionGrantCommand) frame_;
+    }
+    return com.harnessgroup.v1.RevokeSessionGrantCommand.getDefaultInstance();
+  }
+  private void writeRevokeGrantField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.RevokeSessionGrantCommand tmp = (com.harnessgroup.v1.RevokeSessionGrantCommand) frame_;
+    output.writeUInt32NoTag(74);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
+  public static final int RETRY_MCP_FIELD_NUMBER = 10;
+  /**
+   * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+   * @return Whether the retryMcp field is set.
+   */
+  @java.lang.Override
+  public boolean hasRetryMcp() {
+    return frameCase_ == 10;
+  }
+  /**
+   * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+   * @return The retryMcp.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.RetryMcpServerCommand getRetryMcp() {
+    if (frameCase_ == 10) {
+       return (com.harnessgroup.v1.RetryMcpServerCommand) frame_;
+    }
+    return com.harnessgroup.v1.RetryMcpServerCommand.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.RetryMcpServerCommandOrBuilder getRetryMcpOrBuilder() {
+    if (frameCase_ == 10) {
+       return (com.harnessgroup.v1.RetryMcpServerCommand) frame_;
+    }
+    return com.harnessgroup.v1.RetryMcpServerCommand.getDefaultInstance();
+  }
+  private void writeRetryMcpField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.RetryMcpServerCommand tmp = (com.harnessgroup.v1.RetryMcpServerCommand) frame_;
+    output.writeUInt32NoTag(82);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -415,6 +497,12 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 8) {
       writeRunAckField(output);
     }
+    if (frameCase_ == 9) {
+      writeRevokeGrantField(output);
+    }
+    if (frameCase_ == 10) {
+      writeRetryMcpField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -450,6 +538,14 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 8) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(8, (com.harnessgroup.v1.RunAck) frame_);
+    }
+    if (frameCase_ == 9) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(9, (com.harnessgroup.v1.RevokeSessionGrantCommand) frame_);
+    }
+    if (frameCase_ == 10) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(10, (com.harnessgroup.v1.RetryMcpServerCommand) frame_);
     }
     return size;
   }
@@ -507,6 +603,14 @@ private static final long serialVersionUID = 0L;
         if (!getRunAck()
             .equals(other.getRunAck())) return false;
         break;
+      case 9:
+        if (!getRevokeGrant()
+            .equals(other.getRevokeGrant())) return false;
+        break;
+      case 10:
+        if (!getRetryMcp()
+            .equals(other.getRetryMcp())) return false;
+        break;
       case 0:
       default:
     }
@@ -553,6 +657,14 @@ private static final long serialVersionUID = 0L;
       case 8:
         hash = (37 * hash) + RUN_ACK_FIELD_NUMBER;
         hash = (53 * hash) + getRunAck().hashCode();
+        break;
+      case 9:
+        hash = (37 * hash) + REVOKE_GRANT_FIELD_NUMBER;
+        hash = (53 * hash) + getRevokeGrant().hashCode();
+        break;
+      case 10:
+        hash = (37 * hash) + RETRY_MCP_FIELD_NUMBER;
+        hash = (53 * hash) + getRetryMcp().hashCode();
         break;
       case 0:
       default:
@@ -704,9 +816,15 @@ private static final long serialVersionUID = 0L;
       if (runAckBuilder_ != null) {
         runAckBuilder_.clear();
       }
+      if (revokeGrantBuilder_ != null) {
+        revokeGrantBuilder_.clear();
+      }
+      if (retryMcpBuilder_ != null) {
+        retryMcpBuilder_.clear();
+      }
       frameCase_ = 0;
       frame_ = null;
-      bitField0_ = (bitField0_ & ~0x000000fe);
+      bitField0_ = (bitField0_ & ~0x000003fe);
       return this;
     }
 
@@ -780,6 +898,20 @@ private static final long serialVersionUID = 0L;
         result.frameCase_ = 8;
         ;
       }
+      if (((from_bitField0_ & 0x00000100) != 0)) {
+        result.frame_ = revokeGrantBuilder_ == null
+            ? frame_
+            : revokeGrantBuilder_.build();
+        result.frameCase_ = 9;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000200) != 0)) {
+        result.frame_ = retryMcpBuilder_ == null
+            ? frame_
+            : retryMcpBuilder_.build();
+        result.frameCase_ = 10;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00000030);
       if ((from_bitField0_ & 0x00000030) != 0) {
         result.frameCase_ = frameCase_;
@@ -840,6 +972,14 @@ private static final long serialVersionUID = 0L;
         }
         case RUN_ACK: {
           mergeRunAck(other.getRunAck());
+          break;
+        }
+        case REVOKE_GRANT: {
+          mergeRevokeGrant(other.getRevokeGrant());
+          break;
+        }
+        case RETRY_MCP: {
+          mergeRetryMcp(other.getRetryMcp());
           break;
         }
         case FRAME_NOT_SET: {
@@ -903,6 +1043,14 @@ private static final long serialVersionUID = 0L;
               parseRunAck(input, extensionRegistry);
               break;
             } // case 66
+            case 74: {
+              parseRevokeGrant(input, extensionRegistry);
+              break;
+            } // case 74
+            case 82: {
+              parseRetryMcp(input, extensionRegistry);
+              break;
+            } // case 82
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -927,7 +1075,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearFrame() {
-      bitField0_ = (bitField0_ & ~0x000000fe);
+      bitField0_ = (bitField0_ & ~0x000003fe);
       frameCase_ = 0;
       frame_ = null;
       onChanged();
@@ -936,7 +1084,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearFrameHasBits() {
-      bitField0_ = (bitField0_ & ~0x000000fe);
+      bitField0_ = (bitField0_ & ~0x000003fe);
     }
 
     private int bitField0_;
@@ -2039,6 +2187,360 @@ private static final long serialVersionUID = 0L;
         frameCase_ = 8;
         bitField0_ |= 0x00000080; // fallthrough
       case 8:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.RevokeSessionGrantCommand, com.harnessgroup.v1.RevokeSessionGrantCommand.Builder, com.harnessgroup.v1.RevokeSessionGrantCommandOrBuilder> revokeGrantBuilder_;
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     * @return Whether the revokeGrant field is set.
+     */
+    @java.lang.Override
+    public boolean hasRevokeGrant() {
+      return frameCase_ == 9;
+    }
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     * @return The revokeGrant.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.RevokeSessionGrantCommand getRevokeGrant() {
+      if (revokeGrantBuilder_ == null) {
+        if (frameCase_ == 9) {
+          return (com.harnessgroup.v1.RevokeSessionGrantCommand) frame_;
+        }
+        return com.harnessgroup.v1.RevokeSessionGrantCommand.getDefaultInstance();
+      } else {
+        if (frameCase_ == 9) {
+          return revokeGrantBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.RevokeSessionGrantCommand.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     */
+    public Builder setRevokeGrant(com.harnessgroup.v1.RevokeSessionGrantCommand value) {
+      if (revokeGrantBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        revokeGrantBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 9;
+        bitField0_ |= 0x00000100; // fallthrough
+      case 9:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     */
+    public Builder setRevokeGrant(
+        com.harnessgroup.v1.RevokeSessionGrantCommand.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setRevokeGrant(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     */
+    public Builder mergeRevokeGrant(com.harnessgroup.v1.RevokeSessionGrantCommand value) {
+      if (revokeGrantBuilder_ == null) {
+        if (frameCase_ == 9 &&
+            frame_ != com.harnessgroup.v1.RevokeSessionGrantCommand.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.RevokeSessionGrantCommand.newBuilder((com.harnessgroup.v1.RevokeSessionGrantCommand) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 9) {
+          revokeGrantBuilder_.mergeFrom(value);
+        } else {
+          revokeGrantBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 9;
+        bitField0_ |= 0x00000100; // fallthrough
+      case 9:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     */
+    public Builder clearRevokeGrant() {
+      if (revokeGrantBuilder_ == null) {
+        if (frameCase_ == 9) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000100);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 9) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000100);
+          frame_ = null;
+        }
+        revokeGrantBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     */
+    public com.harnessgroup.v1.RevokeSessionGrantCommand.Builder getRevokeGrantBuilder() {
+      return internalGetRevokeGrantFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.RevokeSessionGrantCommandOrBuilder getRevokeGrantOrBuilder() {
+      if ((frameCase_ == 9) && (revokeGrantBuilder_ != null)) {
+        return revokeGrantBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 9) {
+          return (com.harnessgroup.v1.RevokeSessionGrantCommand) frame_;
+        }
+        return com.harnessgroup.v1.RevokeSessionGrantCommand.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.RevokeSessionGrantCommand, com.harnessgroup.v1.RevokeSessionGrantCommand.Builder, com.harnessgroup.v1.RevokeSessionGrantCommandOrBuilder> 
+        internalGetRevokeGrantFieldBuilder() {
+      if (revokeGrantBuilder_ == null) {
+        if (!(frameCase_ == 9)) {
+          frame_ = com.harnessgroup.v1.RevokeSessionGrantCommand.getDefaultInstance();
+        }
+        revokeGrantBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.RevokeSessionGrantCommand, com.harnessgroup.v1.RevokeSessionGrantCommand.Builder, com.harnessgroup.v1.RevokeSessionGrantCommandOrBuilder>(
+                (com.harnessgroup.v1.RevokeSessionGrantCommand) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 9;
+        bitField0_ |= 0x00000100; // fallthrough
+      case 9:
+        break;
+      }
+      onChanged();
+      return revokeGrantBuilder_;
+    }
+    private void parseRevokeGrant(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetRevokeGrantFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 9;
+        bitField0_ |= 0x00000100; // fallthrough
+      case 9:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.RetryMcpServerCommand, com.harnessgroup.v1.RetryMcpServerCommand.Builder, com.harnessgroup.v1.RetryMcpServerCommandOrBuilder> retryMcpBuilder_;
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     * @return Whether the retryMcp field is set.
+     */
+    @java.lang.Override
+    public boolean hasRetryMcp() {
+      return frameCase_ == 10;
+    }
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     * @return The retryMcp.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.RetryMcpServerCommand getRetryMcp() {
+      if (retryMcpBuilder_ == null) {
+        if (frameCase_ == 10) {
+          return (com.harnessgroup.v1.RetryMcpServerCommand) frame_;
+        }
+        return com.harnessgroup.v1.RetryMcpServerCommand.getDefaultInstance();
+      } else {
+        if (frameCase_ == 10) {
+          return retryMcpBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.RetryMcpServerCommand.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     */
+    public Builder setRetryMcp(com.harnessgroup.v1.RetryMcpServerCommand value) {
+      if (retryMcpBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        retryMcpBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 10;
+        bitField0_ |= 0x00000200; // fallthrough
+      case 10:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     */
+    public Builder setRetryMcp(
+        com.harnessgroup.v1.RetryMcpServerCommand.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setRetryMcp(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     */
+    public Builder mergeRetryMcp(com.harnessgroup.v1.RetryMcpServerCommand value) {
+      if (retryMcpBuilder_ == null) {
+        if (frameCase_ == 10 &&
+            frame_ != com.harnessgroup.v1.RetryMcpServerCommand.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.RetryMcpServerCommand.newBuilder((com.harnessgroup.v1.RetryMcpServerCommand) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 10) {
+          retryMcpBuilder_.mergeFrom(value);
+        } else {
+          retryMcpBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 10;
+        bitField0_ |= 0x00000200; // fallthrough
+      case 10:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     */
+    public Builder clearRetryMcp() {
+      if (retryMcpBuilder_ == null) {
+        if (frameCase_ == 10) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000200);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 10) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000200);
+          frame_ = null;
+        }
+        retryMcpBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     */
+    public com.harnessgroup.v1.RetryMcpServerCommand.Builder getRetryMcpBuilder() {
+      return internalGetRetryMcpFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.RetryMcpServerCommandOrBuilder getRetryMcpOrBuilder() {
+      if ((frameCase_ == 10) && (retryMcpBuilder_ != null)) {
+        return retryMcpBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 10) {
+          return (com.harnessgroup.v1.RetryMcpServerCommand) frame_;
+        }
+        return com.harnessgroup.v1.RetryMcpServerCommand.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.RetryMcpServerCommand, com.harnessgroup.v1.RetryMcpServerCommand.Builder, com.harnessgroup.v1.RetryMcpServerCommandOrBuilder> 
+        internalGetRetryMcpFieldBuilder() {
+      if (retryMcpBuilder_ == null) {
+        if (!(frameCase_ == 10)) {
+          frame_ = com.harnessgroup.v1.RetryMcpServerCommand.getDefaultInstance();
+        }
+        retryMcpBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.RetryMcpServerCommand, com.harnessgroup.v1.RetryMcpServerCommand.Builder, com.harnessgroup.v1.RetryMcpServerCommandOrBuilder>(
+                (com.harnessgroup.v1.RetryMcpServerCommand) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 10;
+        bitField0_ |= 0x00000200; // fallthrough
+      case 10:
+        break;
+      }
+      onChanged();
+      return retryMcpBuilder_;
+    }
+    private void parseRetryMcp(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetRetryMcpFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 10;
+        bitField0_ |= 0x00000200; // fallthrough
+      case 10:
         break;
       }
     }

@@ -72,6 +72,18 @@ namespace Harness.V1 {
     static readonly grpc::Marshaller<global::Harness.V1.ListRunsRequest> __Marshaller_harness_v1_ListRunsRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListRunsRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListRunsResponse> __Marshaller_harness_v1_ListRunsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListRunsResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ListPendingInterruptsRequest> __Marshaller_harness_v1_ListPendingInterruptsRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListPendingInterruptsRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ListPendingInterruptsResponse> __Marshaller_harness_v1_ListPendingInterruptsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListPendingInterruptsResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RevokeSessionGrantRequest> __Marshaller_harness_v1_RevokeSessionGrantRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RevokeSessionGrantRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RevokeSessionGrantResponse> __Marshaller_harness_v1_RevokeSessionGrantResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RevokeSessionGrantResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RetryMcpServerRequest> __Marshaller_harness_v1_RetryMcpServerRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RetryMcpServerRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RetryMcpServerResponse> __Marshaller_harness_v1_RetryMcpServerResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RetryMcpServerResponse.Parser));
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse> __Method_SubmitTurn = new grpc::Method<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse>(
@@ -121,6 +133,30 @@ namespace Harness.V1 {
         __Marshaller_harness_v1_ListRunsRequest,
         __Marshaller_harness_v1_ListRunsResponse);
 
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.ListPendingInterruptsRequest, global::Harness.V1.ListPendingInterruptsResponse> __Method_ListPendingInterrupts = new grpc::Method<global::Harness.V1.ListPendingInterruptsRequest, global::Harness.V1.ListPendingInterruptsResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "ListPendingInterrupts",
+        __Marshaller_harness_v1_ListPendingInterruptsRequest,
+        __Marshaller_harness_v1_ListPendingInterruptsResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.RevokeSessionGrantRequest, global::Harness.V1.RevokeSessionGrantResponse> __Method_RevokeSessionGrant = new grpc::Method<global::Harness.V1.RevokeSessionGrantRequest, global::Harness.V1.RevokeSessionGrantResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "RevokeSessionGrant",
+        __Marshaller_harness_v1_RevokeSessionGrantRequest,
+        __Marshaller_harness_v1_RevokeSessionGrantResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.RetryMcpServerRequest, global::Harness.V1.RetryMcpServerResponse> __Method_RetryMcpServer = new grpc::Method<global::Harness.V1.RetryMcpServerRequest, global::Harness.V1.RetryMcpServerResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "RetryMcpServer",
+        __Marshaller_harness_v1_RetryMcpServerRequest,
+        __Marshaller_harness_v1_RetryMcpServerResponse);
+
     /// <summary>Service descriptor</summary>
     public static global::Google.Protobuf.Reflection.ServiceDescriptor Descriptor
     {
@@ -163,6 +199,24 @@ namespace Harness.V1 {
 
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ListRunsResponse> ListRuns(global::Harness.V1.ListRunsRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ListPendingInterruptsResponse> ListPendingInterrupts(global::Harness.V1.ListPendingInterruptsRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.RevokeSessionGrantResponse> RevokeSessionGrant(global::Harness.V1.RevokeSessionGrantRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.RetryMcpServerResponse> RetryMcpServer(global::Harness.V1.RetryMcpServerRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -306,6 +360,66 @@ namespace Harness.V1 {
       {
         return CallInvoker.AsyncUnaryCall(__Method_ListRuns, null, options, request);
       }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ListPendingInterruptsResponse ListPendingInterrupts(global::Harness.V1.ListPendingInterruptsRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ListPendingInterrupts(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ListPendingInterruptsResponse ListPendingInterrupts(global::Harness.V1.ListPendingInterruptsRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_ListPendingInterrupts, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ListPendingInterruptsResponse> ListPendingInterruptsAsync(global::Harness.V1.ListPendingInterruptsRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ListPendingInterruptsAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ListPendingInterruptsResponse> ListPendingInterruptsAsync(global::Harness.V1.ListPendingInterruptsRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_ListPendingInterrupts, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RevokeSessionGrantResponse RevokeSessionGrant(global::Harness.V1.RevokeSessionGrantRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RevokeSessionGrant(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RevokeSessionGrantResponse RevokeSessionGrant(global::Harness.V1.RevokeSessionGrantRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_RevokeSessionGrant, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RevokeSessionGrantResponse> RevokeSessionGrantAsync(global::Harness.V1.RevokeSessionGrantRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RevokeSessionGrantAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RevokeSessionGrantResponse> RevokeSessionGrantAsync(global::Harness.V1.RevokeSessionGrantRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_RevokeSessionGrant, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RetryMcpServerResponse RetryMcpServer(global::Harness.V1.RetryMcpServerRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RetryMcpServer(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RetryMcpServerResponse RetryMcpServer(global::Harness.V1.RetryMcpServerRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_RetryMcpServer, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RetryMcpServerResponse> RetryMcpServerAsync(global::Harness.V1.RetryMcpServerRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RetryMcpServerAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RetryMcpServerResponse> RetryMcpServerAsync(global::Harness.V1.RetryMcpServerRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_RetryMcpServer, null, options, request);
+      }
       /// <summary>Creates a new instance of client from given <c>ClientBaseConfiguration</c>.</summary>
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       protected override ExecutionServiceClient NewInstance(ClientBaseConfiguration configuration)
@@ -325,7 +439,10 @@ namespace Harness.V1 {
           .AddMethod(__Method_ResolveInterrupt, serviceImpl.ResolveInterrupt)
           .AddMethod(__Method_CancelRun, serviceImpl.CancelRun)
           .AddMethod(__Method_GetRun, serviceImpl.GetRun)
-          .AddMethod(__Method_ListRuns, serviceImpl.ListRuns).Build();
+          .AddMethod(__Method_ListRuns, serviceImpl.ListRuns)
+          .AddMethod(__Method_ListPendingInterrupts, serviceImpl.ListPendingInterrupts)
+          .AddMethod(__Method_RevokeSessionGrant, serviceImpl.RevokeSessionGrant)
+          .AddMethod(__Method_RetryMcpServer, serviceImpl.RetryMcpServer).Build();
     }
 
     /// <summary>Register service method with a service binder with or without implementation. Useful when customizing the service binding logic.
@@ -341,6 +458,9 @@ namespace Harness.V1 {
       serviceBinder.AddMethod(__Method_CancelRun, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.CancelRunRequest, global::Harness.V1.CancelRunResponse>(serviceImpl.CancelRun));
       serviceBinder.AddMethod(__Method_GetRun, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.GetRunRequest, global::Harness.V1.GetRunResponse>(serviceImpl.GetRun));
       serviceBinder.AddMethod(__Method_ListRuns, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListRunsRequest, global::Harness.V1.ListRunsResponse>(serviceImpl.ListRuns));
+      serviceBinder.AddMethod(__Method_ListPendingInterrupts, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListPendingInterruptsRequest, global::Harness.V1.ListPendingInterruptsResponse>(serviceImpl.ListPendingInterrupts));
+      serviceBinder.AddMethod(__Method_RevokeSessionGrant, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RevokeSessionGrantRequest, global::Harness.V1.RevokeSessionGrantResponse>(serviceImpl.RevokeSessionGrant));
+      serviceBinder.AddMethod(__Method_RetryMcpServer, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RetryMcpServerRequest, global::Harness.V1.RetryMcpServerResponse>(serviceImpl.RetryMcpServer));
     }
 
   }

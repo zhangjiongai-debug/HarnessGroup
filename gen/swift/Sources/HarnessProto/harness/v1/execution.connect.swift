@@ -29,6 +29,15 @@ public protocol HV1ExecutionServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `listRuns`(request: HV1ListRunsRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListRunsResponse>
+
+    @available(iOS 13, *)
+    func `listPendingInterrupts`(request: HV1ListPendingInterruptsRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListPendingInterruptsResponse>
+
+    @available(iOS 13, *)
+    func `revokeSessionGrant`(request: HV1RevokeSessionGrantRequest, headers: Connect.Headers) async -> ResponseMessage<HV1RevokeSessionGrantResponse>
+
+    @available(iOS 13, *)
+    func `retryMcpServer`(request: HV1RetryMcpServerRequest, headers: Connect.Headers) async -> ResponseMessage<HV1RetryMcpServerResponse>
 }
 
 /// Concrete implementation of `HV1ExecutionServiceClientInterface`.
@@ -69,6 +78,21 @@ public final class HV1ExecutionServiceClient: HV1ExecutionServiceClientInterface
         return await self.client.unary(path: "/harness.v1.ExecutionService/ListRuns", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `listPendingInterrupts`(request: HV1ListPendingInterruptsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ListPendingInterruptsResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/ListPendingInterrupts", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `revokeSessionGrant`(request: HV1RevokeSessionGrantRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1RevokeSessionGrantResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/RevokeSessionGrant", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `retryMcpServer`(request: HV1RetryMcpServerRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1RetryMcpServerResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/RetryMcpServer", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let submitTurn = Connect.MethodSpec(name: "SubmitTurn", service: "harness.v1.ExecutionService", type: .unary)
@@ -77,6 +101,9 @@ public final class HV1ExecutionServiceClient: HV1ExecutionServiceClientInterface
             public static let cancelRun = Connect.MethodSpec(name: "CancelRun", service: "harness.v1.ExecutionService", type: .unary)
             public static let getRun = Connect.MethodSpec(name: "GetRun", service: "harness.v1.ExecutionService", type: .unary)
             public static let listRuns = Connect.MethodSpec(name: "ListRuns", service: "harness.v1.ExecutionService", type: .unary)
+            public static let listPendingInterrupts = Connect.MethodSpec(name: "ListPendingInterrupts", service: "harness.v1.ExecutionService", type: .unary)
+            public static let revokeSessionGrant = Connect.MethodSpec(name: "RevokeSessionGrant", service: "harness.v1.ExecutionService", type: .unary)
+            public static let retryMcpServer = Connect.MethodSpec(name: "RetryMcpServer", service: "harness.v1.ExecutionService", type: .unary)
         }
     }
 }

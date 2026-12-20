@@ -243,6 +243,90 @@ pub mod execution_service_client {
                 .insert(GrpcMethod::new("harness.v1.ExecutionService", "ListRuns"));
             self.inner.unary(req, path, codec).await
         }
+        ///
+        pub async fn list_pending_interrupts(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListPendingInterruptsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListPendingInterruptsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/ListPendingInterrupts",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.ExecutionService",
+                        "ListPendingInterrupts",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
+        pub async fn revoke_session_grant(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RevokeSessionGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RevokeSessionGrantResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/RevokeSessionGrant",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.ExecutionService", "RevokeSessionGrant"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
+        pub async fn retry_mcp_server(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RetryMcpServerRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RetryMcpServerResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/RetryMcpServer",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.ExecutionService", "RetryMcpServer"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
     }
 }
 /// Generated server implementations.
@@ -307,6 +391,30 @@ pub mod execution_service_server {
             request: tonic::Request<super::ListRunsRequest>,
         ) -> std::result::Result<
             tonic::Response<super::ListRunsResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn list_pending_interrupts(
+            &self,
+            request: tonic::Request<super::ListPendingInterruptsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListPendingInterruptsResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn revoke_session_grant(
+            &self,
+            request: tonic::Request<super::RevokeSessionGrantRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RevokeSessionGrantResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn retry_mcp_server(
+            &self,
+            request: tonic::Request<super::RetryMcpServerRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RetryMcpServerResponse>,
             tonic::Status,
         >;
     }
@@ -650,6 +758,150 @@ pub mod execution_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = ListRunsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ExecutionService/ListPendingInterrupts" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListPendingInterruptsSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::UnaryService<super::ListPendingInterruptsRequest>
+                    for ListPendingInterruptsSvc<T> {
+                        type Response = super::ListPendingInterruptsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListPendingInterruptsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::list_pending_interrupts(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListPendingInterruptsSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ExecutionService/RevokeSessionGrant" => {
+                    #[allow(non_camel_case_types)]
+                    struct RevokeSessionGrantSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::UnaryService<super::RevokeSessionGrantRequest>
+                    for RevokeSessionGrantSvc<T> {
+                        type Response = super::RevokeSessionGrantResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::RevokeSessionGrantRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::revoke_session_grant(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RevokeSessionGrantSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ExecutionService/RetryMcpServer" => {
+                    #[allow(non_camel_case_types)]
+                    struct RetryMcpServerSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::UnaryService<super::RetryMcpServerRequest>
+                    for RetryMcpServerSvc<T> {
+                        type Response = super::RetryMcpServerResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::RetryMcpServerRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::retry_mcp_server(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RetryMcpServerSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

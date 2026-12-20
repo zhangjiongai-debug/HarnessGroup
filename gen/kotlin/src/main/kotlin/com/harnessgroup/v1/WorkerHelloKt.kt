@@ -259,9 +259,39 @@ public object WorkerHelloKt {
     public fun clearBuildCommit() {
       _builder.clearBuildCommit()
     }
+
+    /**
+     * `.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];`
+     */
+    public var sandboxCapabilities: com.harnessgroup.v1.SandboxCapabilities
+      @kotlin.jvm.JvmName("getSandboxCapabilities")
+        get() = _builder.sandboxCapabilities
+      @kotlin.jvm.JvmName("setSandboxCapabilities")
+        set(value) {
+        _builder.sandboxCapabilities = value
+      }
+    /**
+     * `.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];`
+     */
+    public fun clearSandboxCapabilities() {
+      _builder.clearSandboxCapabilities()
+    }
+    /**
+     * `.harness.v1.SandboxCapabilities sandbox_capabilities = 12 [json_name = "sandboxCapabilities"];`
+     * @return Whether the sandboxCapabilities field is set.
+     */
+    public fun hasSandboxCapabilities(): kotlin.Boolean {
+      return _builder.hasSandboxCapabilities()
+    }
+
+    public val WorkerHelloKt.Dsl.sandboxCapabilitiesOrNull: com.harnessgroup.v1.SandboxCapabilities?
+      get() = _builder.sandboxCapabilitiesOrNull
   }
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.WorkerHello.copy(block: `com.harnessgroup.v1`.WorkerHelloKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.WorkerHello =
   `com.harnessgroup.v1`.WorkerHelloKt.Dsl._create(this.toBuilder()).apply { block() }._build()
+
+public val com.harnessgroup.v1.WorkerHelloOrBuilder.sandboxCapabilitiesOrNull: com.harnessgroup.v1.SandboxCapabilities?
+  get() = if (hasSandboxCapabilities()) getSandboxCapabilities() else null
 

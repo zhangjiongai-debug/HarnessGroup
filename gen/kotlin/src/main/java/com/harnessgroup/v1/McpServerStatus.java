@@ -32,6 +32,8 @@ private static final long serialVersionUID = 0L;
     tools_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
     error_ = "";
+    serverName_ = "";
+    state_ = 0;
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -168,6 +170,63 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int SERVER_NAME_FIELD_NUMBER = 4;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object serverName_ = "";
+  /**
+   * <code>string server_name = 4 [json_name = "serverName"];</code>
+   * @return The serverName.
+   */
+  @java.lang.Override
+  public java.lang.String getServerName() {
+    java.lang.Object ref = serverName_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      serverName_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string server_name = 4 [json_name = "serverName"];</code>
+   * @return The bytes for serverName.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getServerNameBytes() {
+    java.lang.Object ref = serverName_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      serverName_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int STATE_FIELD_NUMBER = 5;
+  private int state_ = 0;
+  /**
+   * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+   * @return The enum numeric value on the wire for state.
+   */
+  @java.lang.Override public int getStateValue() {
+    return state_;
+  }
+  /**
+   * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+   * @return The state.
+   */
+  @java.lang.Override public com.harnessgroup.v1.McpConnectionState getState() {
+    com.harnessgroup.v1.McpConnectionState result = com.harnessgroup.v1.McpConnectionState.forNumber(state_);
+    return result == null ? com.harnessgroup.v1.McpConnectionState.UNRECOGNIZED : result;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -191,6 +250,12 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(error_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 3, error_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(serverName_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 4, serverName_);
+    }
+    if (state_ != com.harnessgroup.v1.McpConnectionState.MCP_CONNECTION_STATE_UNSPECIFIED.getNumber()) {
+      output.writeEnum(5, state_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -208,6 +273,13 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(error_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(3, error_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(serverName_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(4, serverName_);
+    }
+    if (state_ != com.harnessgroup.v1.McpConnectionState.MCP_CONNECTION_STATE_UNSPECIFIED.getNumber()) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeEnumSize(5, state_);
     }
     return size;
   }
@@ -239,6 +311,9 @@ private static final long serialVersionUID = 0L;
         .equals(other.getToolsList())) return false;
     if (!getError()
         .equals(other.getError())) return false;
+    if (!getServerName()
+        .equals(other.getServerName())) return false;
+    if (state_ != other.state_) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -258,6 +333,10 @@ private static final long serialVersionUID = 0L;
     }
     hash = (37 * hash) + ERROR_FIELD_NUMBER;
     hash = (53 * hash) + getError().hashCode();
+    hash = (37 * hash) + SERVER_NAME_FIELD_NUMBER;
+    hash = (53 * hash) + getServerName().hashCode();
+    hash = (37 * hash) + STATE_FIELD_NUMBER;
+    hash = (53 * hash) + state_;
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -393,6 +472,8 @@ private static final long serialVersionUID = 0L;
       tools_ =
           com.google.protobuf.LazyStringArrayList.emptyList();
       error_ = "";
+      serverName_ = "";
+      state_ = 0;
       return this;
     }
 
@@ -439,6 +520,14 @@ private static final long serialVersionUID = 0L;
         result.error_ = error_;
         ;
       }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
+        result.serverName_ = serverName_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000010) != 0)) {
+        result.state_ = state_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -473,6 +562,14 @@ private static final long serialVersionUID = 0L;
         error_ = other.error_;
         bitField0_ |= 0x00000004;
         onChanged();
+      }
+      if (!other.getServerName().isEmpty()) {
+        serverName_ = other.serverName_;
+        bitField0_ |= 0x00000008;
+        onChanged();
+      }
+      if (other.state_ != 0) {
+        setStateValue(other.getStateValue());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -513,6 +610,16 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000004;
               break;
             } // case 26
+            case 34: {
+              serverName_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000008;
+              break;
+            } // case 34
+            case 40: {
+              state_ = input.readEnum();
+              bitField0_ |= 0x00000010;
+              break;
+            } // case 40
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -781,6 +888,130 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       error_ = value;
       bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object serverName_ = "";
+    /**
+     * <code>string server_name = 4 [json_name = "serverName"];</code>
+     * @return The serverName.
+     */
+    public java.lang.String getServerName() {
+      java.lang.Object ref = serverName_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        serverName_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string server_name = 4 [json_name = "serverName"];</code>
+     * @return The bytes for serverName.
+     */
+    public com.google.protobuf.ByteString
+        getServerNameBytes() {
+      java.lang.Object ref = serverName_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        serverName_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string server_name = 4 [json_name = "serverName"];</code>
+     * @param value The serverName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setServerName(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      serverName_ = value;
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string server_name = 4 [json_name = "serverName"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearServerName() {
+      serverName_ = getDefaultInstance().getServerName();
+      bitField0_ = (bitField0_ & ~0x00000008);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string server_name = 4 [json_name = "serverName"];</code>
+     * @param value The bytes for serverName to set.
+     * @return This builder for chaining.
+     */
+    public Builder setServerNameBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      serverName_ = value;
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+
+    private int state_ = 0;
+    /**
+     * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+     * @return The enum numeric value on the wire for state.
+     */
+    @java.lang.Override public int getStateValue() {
+      return state_;
+    }
+    /**
+     * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+     * @param value The enum numeric value on the wire for state to set.
+     * @return This builder for chaining.
+     */
+    public Builder setStateValue(int value) {
+      state_ = value;
+      bitField0_ |= 0x00000010;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+     * @return The state.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.McpConnectionState getState() {
+      com.harnessgroup.v1.McpConnectionState result = com.harnessgroup.v1.McpConnectionState.forNumber(state_);
+      return result == null ? com.harnessgroup.v1.McpConnectionState.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+     * @param value The state to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setState(com.harnessgroup.v1.McpConnectionState value) {
+      java.util.Objects.requireNonNull(value);
+      bitField0_ |= 0x00000010;
+      state_ = value.getNumber();
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearState() {
+      bitField0_ = (bitField0_ & ~0x00000010);
+      state_ = 0;
       onChanged();
       return this;
     }

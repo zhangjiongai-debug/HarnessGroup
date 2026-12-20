@@ -80,4 +80,45 @@ java.lang.String defaultValue);
    */
   java.lang.String getEnvOrThrow(
       java.lang.String key);
+
+  /**
+   * <pre>
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+   * @return A list containing the secretEnvKeys.
+   */
+  java.util.List<java.lang.String>
+      getSecretEnvKeysList();
+  /**
+   * <pre>
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+   * @return The count of secretEnvKeys.
+   */
+  int getSecretEnvKeysCount();
+  /**
+   * <pre>
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+   * @param index The index of the element to return.
+   * @return The secretEnvKeys at the given index.
+   */
+  java.lang.String getSecretEnvKeys(int index);
+  /**
+   * <pre>
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the secretEnvKeys at the given index.
+   */
+  com.google.protobuf.ByteString
+      getSecretEnvKeysBytes(int index);
 }

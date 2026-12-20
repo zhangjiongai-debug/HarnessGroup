@@ -12,8 +12,8 @@ use harness_engine::{execute_stateless_run, InterruptBridge};
 use harness_llm::LlmClient;
 use harness_proto::harness::v1::worker_tunnel_service_client::WorkerTunnelServiceClient;
 use harness_proto::harness::v1::{
-    control_to_worker_frame, worker_to_control_frame, UpdatePhase, WorkerHeartbeat, WorkerHello,
-    WorkerToControlFrame, WorkerUpdateReport,
+    control_to_worker_frame, worker_to_control_frame, SandboxCapabilities, UpdatePhase,
+    WorkerHeartbeat, WorkerHello, WorkerToControlFrame, WorkerUpdateReport,
 };
 use harness_proto::API_VERSION;
 use prost::Message;
@@ -249,6 +249,7 @@ async fn run_worker_tunnel_loop(
         };
 
         let (stream_tx, stream_rx) = mpsc::channel::<WorkerToControlFrame>(512);
+        let probed_sandbox = harness_sandbox::probe_sandbox_capabilities();
         let hello = WorkerToControlFrame {
             frame: Some(worker_to_control_frame::Frame::Hello(WorkerHello {
                 worker_id: worker_id.clone(),
@@ -262,6 +263,15 @@ async fn run_worker_tunnel_loop(
                 oneshot_run_id: oneshot_run_id.clone(),
                 auth_token: String::new(),
                 build_commit: updater::BUILD_COMMIT.to_string(),
+                sandbox_capabilities: Some(SandboxCapabilities {
+                    backend: probed_sandbox.backend.as_str().to_string(),
+                    filesystem_isolation: probed_sandbox.filesystem_isolation,
+                    network_isolation: probed_sandbox.network_isolation,
+                    in_container: probed_sandbox.in_container,
+                    detail: probed_sandbox.detail,
+                    landlock_abi: probed_sandbox.landlock_abi,
+                    bwrap_available: probed_sandbox.bwrap_available,
+                }),
             })),
         };
         if stream_tx.send(hello).await.is_err() {
@@ -374,6 +384,12 @@ async fn run_worker_tunnel_loop(
                         }
                         Some(control_to_worker_frame::Frame::ResolveInterrupt(res)) => {
                             let _ = interrupts.resolve(res);
+                        }
+                        Some(control_to_worker_frame::Frame::RevokeGrant(cmd)) => {
+                            interrupts.revoke_grant(cmd);
+                        }
+                        Some(control_to_worker_frame::Frame::RetryMcp(cmd)) => {
+                            let _ = interrupts.retry_mcp(&cmd.run_id, cmd.server_id);
                         }
                         Some(control_to_worker_frame::Frame::CancelRunId(run_id)) => {
                             if let Some(tok) = active_runs.get(&run_id) {

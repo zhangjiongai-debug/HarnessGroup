@@ -17,6 +17,7 @@ from pathlib import Path
 
 from e2e_policy import check_policy
 from e2e_delivery import check_delivery
+from e2e_s07_k08 import check_s07_k08
 from e2e_verify import BIN_CONTROL, BIN_WORKER, REPO_ROOT, connect_stream_events, connect_unary, pick_free_port
 
 
@@ -231,6 +232,7 @@ def check(args, root, server, log):
                 subprocess.run([args.swift, url, rec["runId"], "goal"], check=True, timeout=20)
         check_delivery(args, root, url, server, script, rpc, wait, tool, turn, log)
         check_policy(url, root, server, script, rpc, wait, tool, args.swift)
+        check_s07_k08(url, root, server, script, rpc, wait, tool)
     finally:
         stop()
 

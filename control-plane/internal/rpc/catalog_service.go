@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	APIVersion           = "v1.3.0"
+	APIVersion           = "v1.4.0"
 	MinCompatibleVersion = "v1.0.0"
 )
 
@@ -64,6 +64,9 @@ func (s *CatalogService) UpsertProject(
 ) (*connect.Response[v1.UpsertProjectResponse], error) {
 	if req.Msg.Project == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("project is required"))
+	}
+	if err := normalizeAndValidatePolicy(req.Msg.Project.DefaultPolicy); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	var encSecret *string
 	if req.Msg.GitSecret != nil {
@@ -361,9 +364,19 @@ func (s *CatalogService) ListMcpServers(
 	ctx context.Context,
 	_ *connect.Request[v1.ListMcpServersRequest],
 ) (*connect.Response[v1.ListMcpServersResponse], error) {
-	list, err := s.store.ListMcpServers(ctx)
+	stored, err := s.store.ListStoredMcpServers(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	list := make([]*v1.McpServerSpec, 0, len(stored))
+	for _, item := range stored {
+		masked, err := maskMcpForCatalog(s.vault, item)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		if masked != nil {
+			list = append(list, masked)
+		}
 	}
 	return connect.NewResponse(&v1.ListMcpServersResponse{McpServers: list}), nil
 }
@@ -375,7 +388,31 @@ func (s *CatalogService) UpsertMcpServer(
 	if req.Msg.McpServer == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("mcp_server is required"))
 	}
-	saved, err := s.store.UpsertMcpServer(ctx, req.Msg.McpServer)
+	allStored, err := s.store.ListStoredMcpServers(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if err := validateMcpSpecAndCollision(req.Msg.McpServer, allStored); err != nil {
+		code := connect.CodeInvalidArgument
+		if strings.Contains(err.Error(), "冲突") {
+			code = connect.CodeAlreadyExists
+		}
+		return nil, connect.NewError(code, err)
+	}
+	var existing *store.StoredMcpServer
+	if req.Msg.McpServer.Id != "" {
+		for _, item := range allStored {
+			if item.Spec != nil && item.Spec.Id == req.Msg.McpServer.Id {
+				existing = item
+				break
+			}
+		}
+	}
+	sanitized, encSecrets, err := prepareMcpForStorage(s.vault, existing, req.Msg.McpServer, req.Msg.PreserveSecretKeys)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	saved, err := s.store.UpsertStoredMcpServer(ctx, sanitized, encSecrets)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

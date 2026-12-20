@@ -133,4 +133,10 @@ public interface SessionSummaryOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLastGoalUnverifiedReasonBytes();
+
+  /**
+   * <code>int32 pending_interrupt_count = 13 [json_name = "pendingInterruptCount"];</code>
+   * @return The pendingInterruptCount.
+   */
+  int getPendingInterruptCount();
 }

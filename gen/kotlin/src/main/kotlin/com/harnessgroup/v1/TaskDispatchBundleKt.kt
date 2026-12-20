@@ -821,6 +821,105 @@ public object TaskDispatchBundleKt {
     public fun clearContinueRun() {
       _builder.clearContinueRun()
     }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class SessionGrantsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Active session-scoped grants persisted by the Control Plane.
+     * ```
+     *
+     * `repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];`
+     */
+     public val sessionGrants: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.sessionGrantsList
+      )
+    /**
+     * ```
+     * Active session-scoped grants persisted by the Control Plane.
+     * ```
+     *
+     * `repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];`
+     * @param value The sessionGrants to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addSessionGrants")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.add(value: com.harnessgroup.v1.SessionGrant) {
+      _builder.addSessionGrants(value)
+    }
+    /**
+     * ```
+     * Active session-scoped grants persisted by the Control Plane.
+     * ```
+     *
+     * `repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];`
+     * @param value The sessionGrants to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignSessionGrants")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.plusAssign(value: com.harnessgroup.v1.SessionGrant) {
+      add(value)
+    }
+    /**
+     * ```
+     * Active session-scoped grants persisted by the Control Plane.
+     * ```
+     *
+     * `repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];`
+     * @param values The sessionGrants to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllSessionGrants")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.SessionGrant>) {
+      _builder.addAllSessionGrants(values)
+    }
+    /**
+     * ```
+     * Active session-scoped grants persisted by the Control Plane.
+     * ```
+     *
+     * `repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];`
+     * @param values The sessionGrants to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllSessionGrants")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.SessionGrant>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Active session-scoped grants persisted by the Control Plane.
+     * ```
+     *
+     * `repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];`
+     * @param index The index to set the value at.
+     * @param value The sessionGrants to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setSessionGrants")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.SessionGrant) {
+      _builder.setSessionGrants(index, value)
+    }
+    /**
+     * ```
+     * Active session-scoped grants persisted by the Control Plane.
+     * ```
+     *
+     * `repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearSessionGrants")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.clear() {
+      _builder.clearSessionGrants()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

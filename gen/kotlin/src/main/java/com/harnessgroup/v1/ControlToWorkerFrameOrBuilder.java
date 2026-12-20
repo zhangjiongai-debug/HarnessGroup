@@ -119,5 +119,35 @@ public interface ControlToWorkerFrameOrBuilder extends
    */
   com.harnessgroup.v1.RunAckOrBuilder getRunAckOrBuilder();
 
+  /**
+   * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+   * @return Whether the revokeGrant field is set.
+   */
+  boolean hasRevokeGrant();
+  /**
+   * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+   * @return The revokeGrant.
+   */
+  com.harnessgroup.v1.RevokeSessionGrantCommand getRevokeGrant();
+  /**
+   * <code>.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];</code>
+   */
+  com.harnessgroup.v1.RevokeSessionGrantCommandOrBuilder getRevokeGrantOrBuilder();
+
+  /**
+   * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+   * @return Whether the retryMcp field is set.
+   */
+  boolean hasRetryMcp();
+  /**
+   * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+   * @return The retryMcp.
+   */
+  com.harnessgroup.v1.RetryMcpServerCommand getRetryMcp();
+  /**
+   * <code>.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];</code>
+   */
+  com.harnessgroup.v1.RetryMcpServerCommandOrBuilder getRetryMcpOrBuilder();
+
   com.harnessgroup.v1.ControlToWorkerFrame.FrameCase getFrameCase();
 }

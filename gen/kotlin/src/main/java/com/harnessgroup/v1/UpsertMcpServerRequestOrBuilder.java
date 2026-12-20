@@ -24,4 +24,45 @@ public interface UpsertMcpServerRequestOrBuilder extends
    * <code>.harness.v1.McpServerSpec mcp_server = 1 [json_name = "mcpServer"];</code>
    */
   com.harnessgroup.v1.McpServerSpecOrBuilder getMcpServerOrBuilder();
+
+  /**
+   * <pre>
+   * Env or header keys whose existing secret values should be preserved unchanged.
+   * </pre>
+   *
+   * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+   * @return A list containing the preserveSecretKeys.
+   */
+  java.util.List<java.lang.String>
+      getPreserveSecretKeysList();
+  /**
+   * <pre>
+   * Env or header keys whose existing secret values should be preserved unchanged.
+   * </pre>
+   *
+   * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+   * @return The count of preserveSecretKeys.
+   */
+  int getPreserveSecretKeysCount();
+  /**
+   * <pre>
+   * Env or header keys whose existing secret values should be preserved unchanged.
+   * </pre>
+   *
+   * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+   * @param index The index of the element to return.
+   * @return The preserveSecretKeys at the given index.
+   */
+  java.lang.String getPreserveSecretKeys(int index);
+  /**
+   * <pre>
+   * Env or header keys whose existing secret values should be preserved unchanged.
+   * </pre>
+   *
+   * <code>repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the preserveSecretKeys at the given index.
+   */
+  com.google.protobuf.ByteString
+      getPreserveSecretKeysBytes(int index);
 }

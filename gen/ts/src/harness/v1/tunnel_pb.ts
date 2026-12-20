@@ -4,7 +4,7 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { UpdateStatus } from "./types_pb";
+import type { GrantKind, SandboxCapabilities, UpdateStatus } from "./types_pb";
 import { file_harness_v1_types } from "./types_pb";
 import type { InterruptResolution, RunEvent, TaskCommitBundle, TaskDispatchBundle } from "./execution_pb";
 import { file_harness_v1_execution } from "./execution_pb";
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/tunnel.proto.
  */
 export const file_harness_v1_tunnel: GenFile = /*@__PURE__*/
-  fileDesc("ChdoYXJuZXNzL3YxL3R1bm5lbC5wcm90bxIKaGFybmVzcy52MSK3AgoLV29ya2VySGVsbG8SEQoJd29ya2VyX2lkGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSMwoGbGFiZWxzGAUgAygLMiMuaGFybmVzcy52MS5Xb3JrZXJIZWxsby5MYWJlbHNFbnRyeRIXCg9tYXhfY29uY3VycmVuY3kYBiABKAUSEwoLYXBpX3ZlcnNpb24YByABKAkSFQoNYnVpbGRfdmVyc2lvbhgIIAEoCRIWCg5vbmVzaG90X3J1bl9pZBgJIAEoCRISCgphdXRoX3Rva2VuGAogASgJEhQKDGJ1aWxkX2NvbW1pdBgLIAEoCRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIoIBCg9Xb3JrZXJIZWFydGJlYXQSEQoJd29ya2VyX2lkGAEgASgJEhYKDmFjdGl2ZV9ydW5faWRzGAIgAygJEhMKC2NwdV9wZXJjZW50GAMgASgBEhQKDG1lbW9yeV9ieXRlcxgEIAEoBBIZChF0aW1lc3RhbXBfdW5peF9tcxgFIAEoAyJwCgpXZWxjb21lQWNrEhMKC2FwaV92ZXJzaW9uGAEgASgJEhMKC2luc3RhbmNlX2lkGAIgASgJEh4KFmhlYXJ0YmVhdF9pbnRlcnZhbF9zZWMYAyABKAUSGAoQc3VwcG9ydHNfcnVuX2FjaxgEIAEoCCJVCgZSdW5BY2sSDgoGcnVuX2lkGAEgASgJEhEKCWV2ZW50X3NlcRgCIAEoBBIWCg5jb21taXRfdmVyc2lvbhgDIAEoBBIQCghyZWplY3RlZBgEIAEoCCItChNXb3JrZXJVcGRhdGVDb21tYW5kEhYKDnRhcmdldF92ZXJzaW9uGAEgASgJIlEKEldvcmtlclVwZGF0ZVJlcG9ydBIRCgl3b3JrZXJfaWQYASABKAkSKAoGc3RhdHVzGAIgASgLMhguaGFybmVzcy52MS5VcGRhdGVTdGF0dXMirgIKFFdvcmtlclRvQ29udHJvbEZyYW1lEigKBWhlbGxvGAEgASgLMhcuaGFybmVzcy52MS5Xb3JrZXJIZWxsb0gAEjAKCWhlYXJ0YmVhdBgCIAEoCzIbLmhhcm5lc3MudjEuV29ya2VySGVhcnRiZWF0SAASKQoJcnVuX2V2ZW50GAMgASgLMhQuaGFybmVzcy52MS5SdW5FdmVudEgAEjIKCnJ1bl9jb21taXQYBCABKAsyHC5oYXJuZXNzLnYxLlRhc2tDb21taXRCdW5kbGVIABIZCg9hY2tfY29udHJvbF9zZXEYBSABKARIABI3Cg11cGRhdGVfcmVwb3J0GAYgASgLMh4uaGFybmVzcy52MS5Xb3JrZXJVcGRhdGVSZXBvcnRIAEIHCgVmcmFtZSLoAgoUQ29udHJvbFRvV29ya2VyRnJhbWUSEwoLY29udHJvbF9zZXEYASABKAQSKQoHd2VsY29tZRgCIAEoCzIWLmhhcm5lc3MudjEuV2VsY29tZUFja0gAEjYKDGRpc3BhdGNoX3J1bhgDIAEoCzIeLmhhcm5lc3MudjEuVGFza0Rpc3BhdGNoQnVuZGxlSAASPAoRcmVzb2x2ZV9pbnRlcnJ1cHQYBCABKAsyHy5oYXJuZXNzLnYxLkludGVycnVwdFJlc29sdXRpb25IABIXCg1jYW5jZWxfcnVuX2lkGAUgASgJSAASFwoNYWNrX2V2ZW50X3NlcRgGIAEoBEgAEjgKDXVwZGF0ZV93b3JrZXIYByABKAsyHy5oYXJuZXNzLnYxLldvcmtlclVwZGF0ZUNvbW1hbmRIABIlCgdydW5fYWNrGAggASgLMhIuaGFybmVzcy52MS5SdW5BY2tIAEIHCgVmcmFtZTJrChNXb3JrZXJUdW5uZWxTZXJ2aWNlElQKCk9wZW5UdW5uZWwSIC5oYXJuZXNzLnYxLldvcmtlclRvQ29udHJvbEZyYW1lGiAuaGFybmVzcy52MS5Db250cm9sVG9Xb3JrZXJGcmFtZSgBMAFCcgoTY29tLmhhcm5lc3Nncm91cC52MVABWkZnaXRodWIuY29tL3poYW5namlvbmdhaS1kZWJ1Zy9IYXJuZXNzR3JvdXAvZ2VuL2dvL2hhcm5lc3MvdjE7aGFybmVzc3YxqgIKSGFybmVzcy5WMboCA0hWMWIGcHJvdG8z", [file_harness_v1_types, file_harness_v1_execution]);
+  fileDesc("ChdoYXJuZXNzL3YxL3R1bm5lbC5wcm90bxIKaGFybmVzcy52MSL2AgoLV29ya2VySGVsbG8SEQoJd29ya2VyX2lkGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSMwoGbGFiZWxzGAUgAygLMiMuaGFybmVzcy52MS5Xb3JrZXJIZWxsby5MYWJlbHNFbnRyeRIXCg9tYXhfY29uY3VycmVuY3kYBiABKAUSEwoLYXBpX3ZlcnNpb24YByABKAkSFQoNYnVpbGRfdmVyc2lvbhgIIAEoCRIWCg5vbmVzaG90X3J1bl9pZBgJIAEoCRISCgphdXRoX3Rva2VuGAogASgJEhQKDGJ1aWxkX2NvbW1pdBgLIAEoCRI9ChRzYW5kYm94X2NhcGFiaWxpdGllcxgMIAEoCzIfLmhhcm5lc3MudjEuU2FuZGJveENhcGFiaWxpdGllcxotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIoIBCg9Xb3JrZXJIZWFydGJlYXQSEQoJd29ya2VyX2lkGAEgASgJEhYKDmFjdGl2ZV9ydW5faWRzGAIgAygJEhMKC2NwdV9wZXJjZW50GAMgASgBEhQKDG1lbW9yeV9ieXRlcxgEIAEoBBIZChF0aW1lc3RhbXBfdW5peF9tcxgFIAEoAyJwCgpXZWxjb21lQWNrEhMKC2FwaV92ZXJzaW9uGAEgASgJEhMKC2luc3RhbmNlX2lkGAIgASgJEh4KFmhlYXJ0YmVhdF9pbnRlcnZhbF9zZWMYAyABKAUSGAoQc3VwcG9ydHNfcnVuX2FjaxgEIAEoCCJVCgZSdW5BY2sSDgoGcnVuX2lkGAEgASgJEhEKCWV2ZW50X3NlcRgCIAEoBBIWCg5jb21taXRfdmVyc2lvbhgDIAEoBBIQCghyZWplY3RlZBgEIAEoCCItChNXb3JrZXJVcGRhdGVDb21tYW5kEhYKDnRhcmdldF92ZXJzaW9uGAEgASgJIlEKEldvcmtlclVwZGF0ZVJlcG9ydBIRCgl3b3JrZXJfaWQYASABKAkSKAoGc3RhdHVzGAIgASgLMhguaGFybmVzcy52MS5VcGRhdGVTdGF0dXMihwEKGVJldm9rZVNlc3Npb25HcmFudENvbW1hbmQSDgoGcnVuX2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSIwoEa2luZBgDIAEoDjIVLmhhcm5lc3MudjEuR3JhbnRLaW5kEg0KBXZhbHVlGAQgASgJEhIKCnJldm9rZV9hbGwYBSABKAgiOgoVUmV0cnlNY3BTZXJ2ZXJDb21tYW5kEg4KBnJ1bl9pZBgBIAEoCRIRCglzZXJ2ZXJfaWQYAiABKAkirgIKFFdvcmtlclRvQ29udHJvbEZyYW1lEigKBWhlbGxvGAEgASgLMhcuaGFybmVzcy52MS5Xb3JrZXJIZWxsb0gAEjAKCWhlYXJ0YmVhdBgCIAEoCzIbLmhhcm5lc3MudjEuV29ya2VySGVhcnRiZWF0SAASKQoJcnVuX2V2ZW50GAMgASgLMhQuaGFybmVzcy52MS5SdW5FdmVudEgAEjIKCnJ1bl9jb21taXQYBCABKAsyHC5oYXJuZXNzLnYxLlRhc2tDb21taXRCdW5kbGVIABIZCg9hY2tfY29udHJvbF9zZXEYBSABKARIABI3Cg11cGRhdGVfcmVwb3J0GAYgASgLMh4uaGFybmVzcy52MS5Xb3JrZXJVcGRhdGVSZXBvcnRIAEIHCgVmcmFtZSLfAwoUQ29udHJvbFRvV29ya2VyRnJhbWUSEwoLY29udHJvbF9zZXEYASABKAQSKQoHd2VsY29tZRgCIAEoCzIWLmhhcm5lc3MudjEuV2VsY29tZUFja0gAEjYKDGRpc3BhdGNoX3J1bhgDIAEoCzIeLmhhcm5lc3MudjEuVGFza0Rpc3BhdGNoQnVuZGxlSAASPAoRcmVzb2x2ZV9pbnRlcnJ1cHQYBCABKAsyHy5oYXJuZXNzLnYxLkludGVycnVwdFJlc29sdXRpb25IABIXCg1jYW5jZWxfcnVuX2lkGAUgASgJSAASFwoNYWNrX2V2ZW50X3NlcRgGIAEoBEgAEjgKDXVwZGF0ZV93b3JrZXIYByABKAsyHy5oYXJuZXNzLnYxLldvcmtlclVwZGF0ZUNvbW1hbmRIABIlCgdydW5fYWNrGAggASgLMhIuaGFybmVzcy52MS5SdW5BY2tIABI9CgxyZXZva2VfZ3JhbnQYCSABKAsyJS5oYXJuZXNzLnYxLlJldm9rZVNlc3Npb25HcmFudENvbW1hbmRIABI2CglyZXRyeV9tY3AYCiABKAsyIS5oYXJuZXNzLnYxLlJldHJ5TWNwU2VydmVyQ29tbWFuZEgAQgcKBWZyYW1lMmsKE1dvcmtlclR1bm5lbFNlcnZpY2USVAoKT3BlblR1bm5lbBIgLmhhcm5lc3MudjEuV29ya2VyVG9Db250cm9sRnJhbWUaIC5oYXJuZXNzLnYxLkNvbnRyb2xUb1dvcmtlckZyYW1lKAEwAUJyChNjb20uaGFybmVzc2dyb3VwLnYxUAFaRmdpdGh1Yi5jb20vemhhbmdqaW9uZ2FpLWRlYnVnL0hhcm5lc3NHcm91cC9nZW4vZ28vaGFybmVzcy92MTtoYXJuZXNzdjGqAgpIYXJuZXNzLlYxugIDSFYxYgZwcm90bzM", [file_harness_v1_types, file_harness_v1_execution]);
 
 /**
  * @generated from message harness.v1.WorkerHello
@@ -74,6 +74,11 @@ export type WorkerHello = Message<"harness.v1.WorkerHello"> & {
    * @generated from field: string build_commit = 11;
    */
   buildCommit: string;
+
+  /**
+   * @generated from field: harness.v1.SandboxCapabilities sandbox_capabilities = 12;
+   */
+  sandboxCapabilities?: SandboxCapabilities | undefined;
 };
 
 /**
@@ -226,6 +231,65 @@ export const WorkerUpdateReportSchema: GenMessage<WorkerUpdateReport> = /*@__PUR
   messageDesc(file_harness_v1_tunnel, 5);
 
 /**
+ * @generated from message harness.v1.RevokeSessionGrantCommand
+ */
+export type RevokeSessionGrantCommand = Message<"harness.v1.RevokeSessionGrantCommand"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: harness.v1.GrantKind kind = 3;
+   */
+  kind: GrantKind;
+
+  /**
+   * @generated from field: string value = 4;
+   */
+  value: string;
+
+  /**
+   * @generated from field: bool revoke_all = 5;
+   */
+  revokeAll: boolean;
+};
+
+/**
+ * Describes the message harness.v1.RevokeSessionGrantCommand.
+ * Use `create(RevokeSessionGrantCommandSchema)` to create a new message.
+ */
+export const RevokeSessionGrantCommandSchema: GenMessage<RevokeSessionGrantCommand> = /*@__PURE__*/
+  messageDesc(file_harness_v1_tunnel, 6);
+
+/**
+ * @generated from message harness.v1.RetryMcpServerCommand
+ */
+export type RetryMcpServerCommand = Message<"harness.v1.RetryMcpServerCommand"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string server_id = 2;
+   */
+  serverId: string;
+};
+
+/**
+ * Describes the message harness.v1.RetryMcpServerCommand.
+ * Use `create(RetryMcpServerCommandSchema)` to create a new message.
+ */
+export const RetryMcpServerCommandSchema: GenMessage<RetryMcpServerCommand> = /*@__PURE__*/
+  messageDesc(file_harness_v1_tunnel, 7);
+
+/**
  * @generated from message harness.v1.WorkerToControlFrame
  */
 export type WorkerToControlFrame = Message<"harness.v1.WorkerToControlFrame"> & {
@@ -276,7 +340,7 @@ export type WorkerToControlFrame = Message<"harness.v1.WorkerToControlFrame"> & 
  * Use `create(WorkerToControlFrameSchema)` to create a new message.
  */
 export const WorkerToControlFrameSchema: GenMessage<WorkerToControlFrame> = /*@__PURE__*/
-  messageDesc(file_harness_v1_tunnel, 6);
+  messageDesc(file_harness_v1_tunnel, 8);
 
 /**
  * @generated from message harness.v1.ControlToWorkerFrame
@@ -332,6 +396,18 @@ export type ControlToWorkerFrame = Message<"harness.v1.ControlToWorkerFrame"> & 
      */
     value: RunAck;
     case: "runAck";
+  } | {
+    /**
+     * @generated from field: harness.v1.RevokeSessionGrantCommand revoke_grant = 9;
+     */
+    value: RevokeSessionGrantCommand;
+    case: "revokeGrant";
+  } | {
+    /**
+     * @generated from field: harness.v1.RetryMcpServerCommand retry_mcp = 10;
+     */
+    value: RetryMcpServerCommand;
+    case: "retryMcp";
   } | { case: undefined; value?: undefined };
 };
 
@@ -340,7 +416,7 @@ export type ControlToWorkerFrame = Message<"harness.v1.ControlToWorkerFrame"> & 
  * Use `create(ControlToWorkerFrameSchema)` to create a new message.
  */
 export const ControlToWorkerFrameSchema: GenMessage<ControlToWorkerFrame> = /*@__PURE__*/
-  messageDesc(file_harness_v1_tunnel, 7);
+  messageDesc(file_harness_v1_tunnel, 9);
 
 /**
  * Reverse bidirectional gRPC tunnel established from stateless workers to the Control Plane.

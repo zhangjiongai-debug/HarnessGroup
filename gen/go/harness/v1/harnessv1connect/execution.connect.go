@@ -50,6 +50,15 @@ const (
 	// ExecutionServiceListRunsProcedure is the fully-qualified name of the ExecutionService's ListRuns
 	// RPC.
 	ExecutionServiceListRunsProcedure = "/harness.v1.ExecutionService/ListRuns"
+	// ExecutionServiceListPendingInterruptsProcedure is the fully-qualified name of the
+	// ExecutionService's ListPendingInterrupts RPC.
+	ExecutionServiceListPendingInterruptsProcedure = "/harness.v1.ExecutionService/ListPendingInterrupts"
+	// ExecutionServiceRevokeSessionGrantProcedure is the fully-qualified name of the ExecutionService's
+	// RevokeSessionGrant RPC.
+	ExecutionServiceRevokeSessionGrantProcedure = "/harness.v1.ExecutionService/RevokeSessionGrant"
+	// ExecutionServiceRetryMcpServerProcedure is the fully-qualified name of the ExecutionService's
+	// RetryMcpServer RPC.
+	ExecutionServiceRetryMcpServerProcedure = "/harness.v1.ExecutionService/RetryMcpServer"
 )
 
 // ExecutionServiceClient is a client for the harness.v1.ExecutionService service.
@@ -60,6 +69,9 @@ type ExecutionServiceClient interface {
 	CancelRun(context.Context, *connect.Request[v1.CancelRunRequest]) (*connect.Response[v1.CancelRunResponse], error)
 	GetRun(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.GetRunResponse], error)
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
+	ListPendingInterrupts(context.Context, *connect.Request[v1.ListPendingInterruptsRequest]) (*connect.Response[v1.ListPendingInterruptsResponse], error)
+	RevokeSessionGrant(context.Context, *connect.Request[v1.RevokeSessionGrantRequest]) (*connect.Response[v1.RevokeSessionGrantResponse], error)
+	RetryMcpServer(context.Context, *connect.Request[v1.RetryMcpServerRequest]) (*connect.Response[v1.RetryMcpServerResponse], error)
 }
 
 // NewExecutionServiceClient constructs a client for the harness.v1.ExecutionService service. By
@@ -109,17 +121,38 @@ func NewExecutionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(executionServiceMethods.ByName("ListRuns")),
 			connect.WithClientOptions(opts...),
 		),
+		listPendingInterrupts: connect.NewClient[v1.ListPendingInterruptsRequest, v1.ListPendingInterruptsResponse](
+			httpClient,
+			baseURL+ExecutionServiceListPendingInterruptsProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("ListPendingInterrupts")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeSessionGrant: connect.NewClient[v1.RevokeSessionGrantRequest, v1.RevokeSessionGrantResponse](
+			httpClient,
+			baseURL+ExecutionServiceRevokeSessionGrantProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("RevokeSessionGrant")),
+			connect.WithClientOptions(opts...),
+		),
+		retryMcpServer: connect.NewClient[v1.RetryMcpServerRequest, v1.RetryMcpServerResponse](
+			httpClient,
+			baseURL+ExecutionServiceRetryMcpServerProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("RetryMcpServer")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // executionServiceClient implements ExecutionServiceClient.
 type executionServiceClient struct {
-	submitTurn         *connect.Client[v1.SubmitTurnRequest, v1.SubmitTurnResponse]
-	subscribeRunEvents *connect.Client[v1.SubscribeRunEventsRequest, v1.RunEvent]
-	resolveInterrupt   *connect.Client[v1.ResolveInterruptRequest, v1.ResolveInterruptResponse]
-	cancelRun          *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
-	getRun             *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
-	listRuns           *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
+	submitTurn            *connect.Client[v1.SubmitTurnRequest, v1.SubmitTurnResponse]
+	subscribeRunEvents    *connect.Client[v1.SubscribeRunEventsRequest, v1.RunEvent]
+	resolveInterrupt      *connect.Client[v1.ResolveInterruptRequest, v1.ResolveInterruptResponse]
+	cancelRun             *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
+	getRun                *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
+	listRuns              *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
+	listPendingInterrupts *connect.Client[v1.ListPendingInterruptsRequest, v1.ListPendingInterruptsResponse]
+	revokeSessionGrant    *connect.Client[v1.RevokeSessionGrantRequest, v1.RevokeSessionGrantResponse]
+	retryMcpServer        *connect.Client[v1.RetryMcpServerRequest, v1.RetryMcpServerResponse]
 }
 
 // SubmitTurn calls harness.v1.ExecutionService.SubmitTurn.
@@ -152,6 +185,21 @@ func (c *executionServiceClient) ListRuns(ctx context.Context, req *connect.Requ
 	return c.listRuns.CallUnary(ctx, req)
 }
 
+// ListPendingInterrupts calls harness.v1.ExecutionService.ListPendingInterrupts.
+func (c *executionServiceClient) ListPendingInterrupts(ctx context.Context, req *connect.Request[v1.ListPendingInterruptsRequest]) (*connect.Response[v1.ListPendingInterruptsResponse], error) {
+	return c.listPendingInterrupts.CallUnary(ctx, req)
+}
+
+// RevokeSessionGrant calls harness.v1.ExecutionService.RevokeSessionGrant.
+func (c *executionServiceClient) RevokeSessionGrant(ctx context.Context, req *connect.Request[v1.RevokeSessionGrantRequest]) (*connect.Response[v1.RevokeSessionGrantResponse], error) {
+	return c.revokeSessionGrant.CallUnary(ctx, req)
+}
+
+// RetryMcpServer calls harness.v1.ExecutionService.RetryMcpServer.
+func (c *executionServiceClient) RetryMcpServer(ctx context.Context, req *connect.Request[v1.RetryMcpServerRequest]) (*connect.Response[v1.RetryMcpServerResponse], error) {
+	return c.retryMcpServer.CallUnary(ctx, req)
+}
+
 // ExecutionServiceHandler is an implementation of the harness.v1.ExecutionService service.
 type ExecutionServiceHandler interface {
 	SubmitTurn(context.Context, *connect.Request[v1.SubmitTurnRequest]) (*connect.Response[v1.SubmitTurnResponse], error)
@@ -160,6 +208,9 @@ type ExecutionServiceHandler interface {
 	CancelRun(context.Context, *connect.Request[v1.CancelRunRequest]) (*connect.Response[v1.CancelRunResponse], error)
 	GetRun(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.GetRunResponse], error)
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
+	ListPendingInterrupts(context.Context, *connect.Request[v1.ListPendingInterruptsRequest]) (*connect.Response[v1.ListPendingInterruptsResponse], error)
+	RevokeSessionGrant(context.Context, *connect.Request[v1.RevokeSessionGrantRequest]) (*connect.Response[v1.RevokeSessionGrantResponse], error)
+	RetryMcpServer(context.Context, *connect.Request[v1.RetryMcpServerRequest]) (*connect.Response[v1.RetryMcpServerResponse], error)
 }
 
 // NewExecutionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -205,6 +256,24 @@ func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.Han
 		connect.WithSchema(executionServiceMethods.ByName("ListRuns")),
 		connect.WithHandlerOptions(opts...),
 	)
+	executionServiceListPendingInterruptsHandler := connect.NewUnaryHandler(
+		ExecutionServiceListPendingInterruptsProcedure,
+		svc.ListPendingInterrupts,
+		connect.WithSchema(executionServiceMethods.ByName("ListPendingInterrupts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceRevokeSessionGrantHandler := connect.NewUnaryHandler(
+		ExecutionServiceRevokeSessionGrantProcedure,
+		svc.RevokeSessionGrant,
+		connect.WithSchema(executionServiceMethods.ByName("RevokeSessionGrant")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceRetryMcpServerHandler := connect.NewUnaryHandler(
+		ExecutionServiceRetryMcpServerProcedure,
+		svc.RetryMcpServer,
+		connect.WithSchema(executionServiceMethods.ByName("RetryMcpServer")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/harness.v1.ExecutionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ExecutionServiceSubmitTurnProcedure:
@@ -219,6 +288,12 @@ func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.Han
 			executionServiceGetRunHandler.ServeHTTP(w, r)
 		case ExecutionServiceListRunsProcedure:
 			executionServiceListRunsHandler.ServeHTTP(w, r)
+		case ExecutionServiceListPendingInterruptsProcedure:
+			executionServiceListPendingInterruptsHandler.ServeHTTP(w, r)
+		case ExecutionServiceRevokeSessionGrantProcedure:
+			executionServiceRevokeSessionGrantHandler.ServeHTTP(w, r)
+		case ExecutionServiceRetryMcpServerProcedure:
+			executionServiceRetryMcpServerHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -250,4 +325,16 @@ func (UnimplementedExecutionServiceHandler) GetRun(context.Context, *connect.Req
 
 func (UnimplementedExecutionServiceHandler) ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.ListRuns is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) ListPendingInterrupts(context.Context, *connect.Request[v1.ListPendingInterruptsRequest]) (*connect.Response[v1.ListPendingInterruptsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.ListPendingInterrupts is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) RevokeSessionGrant(context.Context, *connect.Request[v1.RevokeSessionGrantRequest]) (*connect.Response[v1.RevokeSessionGrantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.RevokeSessionGrant is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) RetryMcpServer(context.Context, *connect.Request[v1.RetryMcpServerRequest]) (*connect.Response[v1.RetryMcpServerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.RetryMcpServer is not implemented"))
 }

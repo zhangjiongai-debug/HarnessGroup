@@ -22,6 +22,7 @@ message WorkerHello {
   string oneshot_run_id = 9;
   string auth_token = 10;
   string build_commit = 11;
+  SandboxCapabilities sandbox_capabilities = 12;
 }
 
 message WorkerHeartbeat {
@@ -56,6 +57,19 @@ message WorkerUpdateReport {
   UpdateStatus status = 2;
 }
 
+message RevokeSessionGrantCommand {
+  string run_id = 1;
+  string session_id = 2;
+  GrantKind kind = 3;
+  string value = 4;
+  bool revoke_all = 5;
+}
+
+message RetryMcpServerCommand {
+  string run_id = 1;
+  string server_id = 2;
+}
+
 message WorkerToControlFrame {
   oneof frame {
     WorkerHello hello = 1;
@@ -77,6 +91,8 @@ message ControlToWorkerFrame {
     uint64 ack_event_seq = 6;
     WorkerUpdateCommand update_worker = 7;
     RunAck run_ack = 8;
+    RevokeSessionGrantCommand revoke_grant = 9;
+    RetryMcpServerCommand retry_mcp = 10;
   }
 }
 

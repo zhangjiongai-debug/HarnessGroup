@@ -272,6 +272,8 @@ public nonisolated struct HV1SessionSummary: Sendable {
 
   public var lastGoalUnverifiedReason: String = String()
 
+  public var pendingInterruptCount: Int32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -329,6 +331,20 @@ public nonisolated struct HV1SessionDetail: @unchecked Sendable {
   public var hasMcpDiscovery: Bool {_storage._mcpDiscovery != nil}
   /// Clears the value of `mcpDiscovery`. Subsequent reads from it will return its default value.
   public mutating func clearMcpDiscovery() {_uniqueStorage()._mcpDiscovery = nil}
+
+  public var sessionGrants: [HV1SessionGrant] {
+    get {_storage._sessionGrants}
+    set {_uniqueStorage()._sessionGrants = newValue}
+  }
+
+  public var sandboxStatus: HV1SandboxStatus {
+    get {_storage._sandboxStatus ?? HV1SandboxStatus()}
+    set {_uniqueStorage()._sandboxStatus = newValue}
+  }
+  /// Returns true if `sandboxStatus` has been explicitly set.
+  public var hasSandboxStatus: Bool {_storage._sandboxStatus != nil}
+  /// Clears the value of `sandboxStatus`. Subsequent reads from it will return its default value.
+  public mutating func clearSandboxStatus() {_uniqueStorage()._sandboxStatus = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1353,6 +1369,9 @@ public nonisolated struct HV1UpsertMcpServerRequest: Sendable {
   /// Clears the value of `mcpServer`. Subsequent reads from it will return its default value.
   public mutating func clearMcpServer() {self._mcpServer = nil}
 
+  /// Env or header keys whose existing secret values should be preserved unchanged.
+  public var preserveSecretKeys: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1489,6 +1508,15 @@ public nonisolated struct HV1WorkerNodeInfo: @unchecked Sendable {
     get {_storage._buildCommit}
     set {_uniqueStorage()._buildCommit = newValue}
   }
+
+  public var sandboxCapabilities: HV1SandboxCapabilities {
+    get {_storage._sandboxCapabilities ?? HV1SandboxCapabilities()}
+    set {_uniqueStorage()._sandboxCapabilities = newValue}
+  }
+  /// Returns true if `sandboxCapabilities` has been explicitly set.
+  public var hasSandboxCapabilities: Bool {_storage._sandboxCapabilities != nil}
+  /// Clears the value of `sandboxCapabilities`. Subsequent reads from it will return its default value.
+  public mutating func clearSandboxCapabilities() {_uniqueStorage()._sandboxCapabilities = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2502,7 +2530,7 @@ nonisolated extension HV1DeleteProjectResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionSummary"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}project_id\0\u{1}title\0\u{3}active_run_id\0\u{3}last_run_status\0\u{3}message_count\0\u{3}warm_worker_id\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{3}last_pause_reason\0\u{3}last_pause_detail\0\u{3}last_goal_unverified_reason\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}project_id\0\u{1}title\0\u{3}active_run_id\0\u{3}last_run_status\0\u{3}message_count\0\u{3}warm_worker_id\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{3}last_pause_reason\0\u{3}last_pause_detail\0\u{3}last_goal_unverified_reason\0\u{3}pending_interrupt_count\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2522,6 +2550,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
       case 10: try { try decoder.decodeSingularEnumField(value: &self.lastPauseReason) }()
       case 11: try { try decoder.decodeSingularStringField(value: &self.lastPauseDetail) }()
       case 12: try { try decoder.decodeSingularStringField(value: &self.lastGoalUnverifiedReason) }()
+      case 13: try { try decoder.decodeSingularInt32Field(value: &self.pendingInterruptCount) }()
       default: break
       }
     }
@@ -2564,6 +2593,9 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.lastGoalUnverifiedReason.isEmpty {
       try visitor.visitSingularStringField(value: self.lastGoalUnverifiedReason, fieldNumber: 12)
     }
+    if self.pendingInterruptCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.pendingInterruptCount, fieldNumber: 13)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2580,6 +2612,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.lastPauseReason != rhs.lastPauseReason {return false}
     if lhs.lastPauseDetail != rhs.lastPauseDetail {return false}
     if lhs.lastGoalUnverifiedReason != rhs.lastGoalUnverifiedReason {return false}
+    if lhs.pendingInterruptCount != rhs.pendingInterruptCount {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2587,7 +2620,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionDetail"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0\u{3}mcp_discovery\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0\u{3}mcp_discovery\0\u{3}session_grants\0\u{3}sandbox_status\0")
 
   fileprivate class _StorageClass {
     var _summary: HV1SessionSummary? = nil
@@ -2598,6 +2631,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
     var _fileChanges: [HV1FileChangeDiff] = []
     var _pendingInterrupts: [HV1InterruptRequest] = []
     var _mcpDiscovery: HV1McpDiscovery? = nil
+    var _sessionGrants: [HV1SessionGrant] = []
+    var _sandboxStatus: HV1SandboxStatus? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2616,6 +2651,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
       _fileChanges = source._fileChanges
       _pendingInterrupts = source._pendingInterrupts
       _mcpDiscovery = source._mcpDiscovery
+      _sessionGrants = source._sessionGrants
+      _sandboxStatus = source._sandboxStatus
     }
   }
 
@@ -2642,6 +2679,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
         case 6: try { try decoder.decodeRepeatedMessageField(value: &_storage._fileChanges) }()
         case 7: try { try decoder.decodeRepeatedMessageField(value: &_storage._pendingInterrupts) }()
         case 8: try { try decoder.decodeSingularMessageField(value: &_storage._mcpDiscovery) }()
+        case 9: try { try decoder.decodeRepeatedMessageField(value: &_storage._sessionGrants) }()
+        case 10: try { try decoder.decodeSingularMessageField(value: &_storage._sandboxStatus) }()
         default: break
         }
       }
@@ -2678,6 +2717,12 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
       try { if let v = _storage._mcpDiscovery {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
       } }()
+      if !_storage._sessionGrants.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._sessionGrants, fieldNumber: 9)
+      }
+      try { if let v = _storage._sandboxStatus {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2695,6 +2740,8 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
         if _storage._fileChanges != rhs_storage._fileChanges {return false}
         if _storage._pendingInterrupts != rhs_storage._pendingInterrupts {return false}
         if _storage._mcpDiscovery != rhs_storage._mcpDiscovery {return false}
+        if _storage._sessionGrants != rhs_storage._sessionGrants {return false}
+        if _storage._sandboxStatus != rhs_storage._sandboxStatus {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -4712,7 +4759,7 @@ nonisolated extension HV1ListMcpServersResponse: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension HV1UpsertMcpServerRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UpsertMcpServerRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}mcp_server\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}mcp_server\0\u{3}preserve_secret_keys\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4721,6 +4768,7 @@ nonisolated extension HV1UpsertMcpServerRequest: SwiftProtobuf.Message, SwiftPro
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._mcpServer) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.preserveSecretKeys) }()
       default: break
       }
     }
@@ -4734,11 +4782,15 @@ nonisolated extension HV1UpsertMcpServerRequest: SwiftProtobuf.Message, SwiftPro
     try { if let v = self._mcpServer {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
     } }()
+    if !self.preserveSecretKeys.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.preserveSecretKeys, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1UpsertMcpServerRequest, rhs: HV1UpsertMcpServerRequest) -> Bool {
     if lhs._mcpServer != rhs._mcpServer {return false}
+    if lhs.preserveSecretKeys != rhs.preserveSecretKeys {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4840,7 +4892,7 @@ nonisolated extension HV1DeleteMcpServerResponse: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkerNodeInfo"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}hostname\0\u{1}os\0\u{1}arch\0\u{1}labels\0\u{3}max_concurrency\0\u{3}active_runs\0\u{3}cpu_percent\0\u{3}memory_bytes\0\u{3}last_heartbeat_unix_ms\0\u{1}online\0\u{3}connected_instance_id\0\u{1}version\0\u{3}update_status\0\u{3}build_commit\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}worker_id\0\u{1}hostname\0\u{1}os\0\u{1}arch\0\u{1}labels\0\u{3}max_concurrency\0\u{3}active_runs\0\u{3}cpu_percent\0\u{3}memory_bytes\0\u{3}last_heartbeat_unix_ms\0\u{1}online\0\u{3}connected_instance_id\0\u{1}version\0\u{3}update_status\0\u{3}build_commit\0\u{3}sandbox_capabilities\0")
 
   fileprivate class _StorageClass {
     var _workerID: String = String()
@@ -4858,6 +4910,7 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
     var _version: String = String()
     var _updateStatus: HV1UpdateStatus? = nil
     var _buildCommit: String = String()
+    var _sandboxCapabilities: HV1SandboxCapabilities? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -4883,6 +4936,7 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
       _version = source._version
       _updateStatus = source._updateStatus
       _buildCommit = source._buildCommit
+      _sandboxCapabilities = source._sandboxCapabilities
     }
   }
 
@@ -4916,6 +4970,7 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
         case 13: try { try decoder.decodeSingularStringField(value: &_storage._version) }()
         case 14: try { try decoder.decodeSingularMessageField(value: &_storage._updateStatus) }()
         case 15: try { try decoder.decodeSingularStringField(value: &_storage._buildCommit) }()
+        case 16: try { try decoder.decodeSingularMessageField(value: &_storage._sandboxCapabilities) }()
         default: break
         }
       }
@@ -4973,6 +5028,9 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
       if !_storage._buildCommit.isEmpty {
         try visitor.visitSingularStringField(value: _storage._buildCommit, fieldNumber: 15)
       }
+      try { if let v = _storage._sandboxCapabilities {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4997,6 +5055,7 @@ nonisolated extension HV1WorkerNodeInfo: SwiftProtobuf.Message, SwiftProtobuf._M
         if _storage._version != rhs_storage._version {return false}
         if _storage._updateStatus != rhs_storage._updateStatus {return false}
         if _storage._buildCommit != rhs_storage._buildCommit {return false}
+        if _storage._sandboxCapabilities != rhs_storage._sandboxCapabilities {return false}
         return true
       }
       if !storagesAreEqual {return false}

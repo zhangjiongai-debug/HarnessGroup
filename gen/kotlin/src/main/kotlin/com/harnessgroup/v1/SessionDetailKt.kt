@@ -454,6 +454,104 @@ public object SessionDetailKt {
 
     public val SessionDetailKt.Dsl.mcpDiscoveryOrNull: com.harnessgroup.v1.McpDiscovery?
       get() = _builder.mcpDiscoveryOrNull
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class SessionGrantsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];`
+     */
+     public val sessionGrants: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.sessionGrantsList
+      )
+    /**
+     * `repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];`
+     * @param value The sessionGrants to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addSessionGrants")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.add(value: com.harnessgroup.v1.SessionGrant) {
+      _builder.addSessionGrants(value)
+    }
+    /**
+     * `repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];`
+     * @param value The sessionGrants to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignSessionGrants")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.plusAssign(value: com.harnessgroup.v1.SessionGrant) {
+      add(value)
+    }
+    /**
+     * `repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];`
+     * @param values The sessionGrants to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllSessionGrants")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.SessionGrant>) {
+      _builder.addAllSessionGrants(values)
+    }
+    /**
+     * `repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];`
+     * @param values The sessionGrants to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllSessionGrants")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.SessionGrant>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];`
+     * @param index The index to set the value at.
+     * @param value The sessionGrants to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setSessionGrants")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.SessionGrant) {
+      _builder.setSessionGrants(index, value)
+    }
+    /**
+     * `repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearSessionGrants")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SessionGrant, SessionGrantsProxy>.clear() {
+      _builder.clearSessionGrants()
+    }
+
+    /**
+     * `.harness.v1.SandboxStatus sandbox_status = 10 [json_name = "sandboxStatus"];`
+     */
+    public var sandboxStatus: com.harnessgroup.v1.SandboxStatus
+      @kotlin.jvm.JvmName("getSandboxStatus")
+        get() = _builder.sandboxStatus
+      @kotlin.jvm.JvmName("setSandboxStatus")
+        set(value) {
+        _builder.sandboxStatus = value
+      }
+    /**
+     * `.harness.v1.SandboxStatus sandbox_status = 10 [json_name = "sandboxStatus"];`
+     */
+    public fun clearSandboxStatus() {
+      _builder.clearSandboxStatus()
+    }
+    /**
+     * `.harness.v1.SandboxStatus sandbox_status = 10 [json_name = "sandboxStatus"];`
+     * @return Whether the sandboxStatus field is set.
+     */
+    public fun hasSandboxStatus(): kotlin.Boolean {
+      return _builder.hasSandboxStatus()
+    }
+
+    public val SessionDetailKt.Dsl.sandboxStatusOrNull: com.harnessgroup.v1.SandboxStatus?
+      get() = _builder.sandboxStatusOrNull
   }
 }
 @kotlin.jvm.JvmSynthetic
@@ -465,4 +563,7 @@ public val com.harnessgroup.v1.SessionDetailOrBuilder.summaryOrNull: com.harness
 
 public val com.harnessgroup.v1.SessionDetailOrBuilder.mcpDiscoveryOrNull: com.harnessgroup.v1.McpDiscovery?
   get() = if (hasMcpDiscovery()) getMcpDiscovery() else null
+
+public val com.harnessgroup.v1.SessionDetailOrBuilder.sandboxStatusOrNull: com.harnessgroup.v1.SandboxStatus?
+  get() = if (hasSandboxStatus()) getSandboxStatus() else null
 

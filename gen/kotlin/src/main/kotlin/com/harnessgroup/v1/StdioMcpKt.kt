@@ -176,7 +176,105 @@ public object StdioMcpKt {
       .clear() {
          _builder.clearEnv()
        }
-  }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class SecretEnvKeysProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];`
+     * @return A list containing the secretEnvKeys.
+     */
+    public val secretEnvKeys: com.google.protobuf.kotlin.DslList<kotlin.String, SecretEnvKeysProxy>
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.secretEnvKeysList
+      )
+    /**
+     * ```
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];`
+     * @param value The secretEnvKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addSecretEnvKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretEnvKeysProxy>.add(value: kotlin.String) {
+      _builder.addSecretEnvKeys(value)
+    }
+    /**
+     * ```
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];`
+     * @param value The secretEnvKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignSecretEnvKeys")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretEnvKeysProxy>.plusAssign(value: kotlin.String) {
+      add(value)
+    }
+    /**
+     * ```
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];`
+     * @param values The secretEnvKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllSecretEnvKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretEnvKeysProxy>.addAll(values: kotlin.collections.Iterable<kotlin.String>) {
+      _builder.addAllSecretEnvKeys(values)
+    }
+    /**
+     * ```
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];`
+     * @param values The secretEnvKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllSecretEnvKeys")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretEnvKeysProxy>.plusAssign(values: kotlin.collections.Iterable<kotlin.String>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];`
+     * @param index The index to set the value at.
+     * @param value The secretEnvKeys to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setSecretEnvKeys")
+    public operator fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretEnvKeysProxy>.set(index: kotlin.Int, value: kotlin.String) {
+      _builder.setSecretEnvKeys(index, value)
+    }/**
+     * ```
+     * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_env_keys = 4 [json_name = "secretEnvKeys"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setSecretEnvKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretEnvKeysProxy>.clear() {
+      _builder.clearSecretEnvKeys()
+    }}
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.StdioMcp.copy(block: `com.harnessgroup.v1`.StdioMcpKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.StdioMcp =

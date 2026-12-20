@@ -55,7 +55,105 @@ public object UpsertMcpServerRequestKt {
 
     public val UpsertMcpServerRequestKt.Dsl.mcpServerOrNull: com.harnessgroup.v1.McpServerSpec?
       get() = _builder.mcpServerOrNull
-  }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class PreserveSecretKeysProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * ```
+     *
+     * `repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];`
+     * @return A list containing the preserveSecretKeys.
+     */
+    public val preserveSecretKeys: com.google.protobuf.kotlin.DslList<kotlin.String, PreserveSecretKeysProxy>
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.preserveSecretKeysList
+      )
+    /**
+     * ```
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * ```
+     *
+     * `repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];`
+     * @param value The preserveSecretKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addPreserveSecretKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PreserveSecretKeysProxy>.add(value: kotlin.String) {
+      _builder.addPreserveSecretKeys(value)
+    }
+    /**
+     * ```
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * ```
+     *
+     * `repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];`
+     * @param value The preserveSecretKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignPreserveSecretKeys")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PreserveSecretKeysProxy>.plusAssign(value: kotlin.String) {
+      add(value)
+    }
+    /**
+     * ```
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * ```
+     *
+     * `repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];`
+     * @param values The preserveSecretKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllPreserveSecretKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PreserveSecretKeysProxy>.addAll(values: kotlin.collections.Iterable<kotlin.String>) {
+      _builder.addAllPreserveSecretKeys(values)
+    }
+    /**
+     * ```
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * ```
+     *
+     * `repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];`
+     * @param values The preserveSecretKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllPreserveSecretKeys")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PreserveSecretKeysProxy>.plusAssign(values: kotlin.collections.Iterable<kotlin.String>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * ```
+     *
+     * `repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];`
+     * @param index The index to set the value at.
+     * @param value The preserveSecretKeys to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setPreserveSecretKeys")
+    public operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PreserveSecretKeysProxy>.set(index: kotlin.Int, value: kotlin.String) {
+      _builder.setPreserveSecretKeys(index, value)
+    }/**
+     * ```
+     * Env or header keys whose existing secret values should be preserved unchanged.
+     * ```
+     *
+     * `repeated string preserve_secret_keys = 2 [json_name = "preserveSecretKeys"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setPreserveSecretKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PreserveSecretKeysProxy>.clear() {
+      _builder.clearPreserveSecretKeys()
+    }}
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.UpsertMcpServerRequest.copy(block: `com.harnessgroup.v1`.UpsertMcpServerRequestKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.UpsertMcpServerRequest =

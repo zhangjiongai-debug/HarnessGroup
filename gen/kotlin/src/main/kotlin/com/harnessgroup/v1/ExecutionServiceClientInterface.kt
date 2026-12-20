@@ -23,4 +23,10 @@ public interface ExecutionServiceClientInterface {
   public suspend fun getRun(request: GetRunRequest, headers: Headers = emptyMap()): ResponseMessage<GetRunResponse>
 
   public suspend fun listRuns(request: ListRunsRequest, headers: Headers = emptyMap()): ResponseMessage<ListRunsResponse>
+
+  public suspend fun listPendingInterrupts(request: ListPendingInterruptsRequest, headers: Headers = emptyMap()): ResponseMessage<ListPendingInterruptsResponse>
+
+  public suspend fun revokeSessionGrant(request: RevokeSessionGrantRequest, headers: Headers = emptyMap()): ResponseMessage<RevokeSessionGrantResponse>
+
+  public suspend fun retryMcpServer(request: RetryMcpServerRequest, headers: Headers = emptyMap()): ResponseMessage<RetryMcpServerResponse>
 }

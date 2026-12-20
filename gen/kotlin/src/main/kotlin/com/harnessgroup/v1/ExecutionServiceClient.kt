@@ -87,4 +87,40 @@ public class ExecutionServiceClient(
     ),
   )
 
+
+  override suspend fun listPendingInterrupts(request: ListPendingInterruptsRequest, headers: Headers): ResponseMessage<ListPendingInterruptsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/ListPendingInterrupts",
+      com.harnessgroup.v1.ListPendingInterruptsRequest::class,
+      com.harnessgroup.v1.ListPendingInterruptsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun revokeSessionGrant(request: RevokeSessionGrantRequest, headers: Headers): ResponseMessage<RevokeSessionGrantResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/RevokeSessionGrant",
+      com.harnessgroup.v1.RevokeSessionGrantRequest::class,
+      com.harnessgroup.v1.RevokeSessionGrantResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun retryMcpServer(request: RetryMcpServerRequest, headers: Headers): ResponseMessage<RetryMcpServerResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/RetryMcpServer",
+      com.harnessgroup.v1.RetryMcpServerRequest::class,
+      com.harnessgroup.v1.RetryMcpServerResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
 }

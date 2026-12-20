@@ -445,12 +445,15 @@ final class HarnessConnectClient: Sendable {
         return res.mcpServers ?? []
     }
 
-    func upsertMcpServer(_ spec: McpServerSpecDTO) async throws -> McpServerSpecDTO {
-        struct Req: Encodable { var mcpServer: McpServerSpecDTO }
+    func upsertMcpServer(_ spec: McpServerSpecDTO, preserveSecretKeys: [String] = []) async throws -> McpServerSpecDTO {
+        struct Req: Encodable {
+            var mcpServer: McpServerSpecDTO
+            var preserveSecretKeys: [String]?
+        }
         struct Res: Decodable { var mcpServer: McpServerSpecDTO }
         let res: Res = try await callUnary(
             procedure: "/harness.v1.CatalogService/UpsertMcpServer",
-            request: Req(mcpServer: spec)
+            request: Req(mcpServer: spec, preserveSecretKeys: preserveSecretKeys.isEmpty ? nil : preserveSecretKeys)
         )
         return res.mcpServer
     }
@@ -538,6 +541,42 @@ final class HarnessConnectClient: Sendable {
         let _: Res = try await callUnary(
             procedure: "/harness.v1.ExecutionService/ResolveInterrupt",
             request: Req(resolution: resolution)
+        )
+    }
+
+    func listPendingInterrupts(projectID: String = "") async throws -> [InterruptRequestDTO] {
+        struct Req: Encodable { var projectId: String }
+        struct Res: Decodable { var interrupts: [InterruptRequestDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/ListPendingInterrupts",
+            request: Req(projectId: projectID)
+        )
+        return res.interrupts ?? []
+    }
+
+    func revokeSessionGrant(sessionID: String, grantID: String = "", revokeAll: Bool = false) async throws -> [SessionGrantDTO] {
+        struct Req: Encodable {
+            var sessionId: String
+            var grantId: String
+            var revokeAll: Bool
+        }
+        struct Res: Decodable { var grants: [SessionGrantDTO]? }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/RevokeSessionGrant",
+            request: Req(sessionId: sessionID, grantId: grantID, revokeAll: revokeAll)
+        )
+        return res.grants ?? []
+    }
+
+    func retryMcpServer(runID: String, serverID: String) async throws {
+        struct Req: Encodable {
+            var runId: String
+            var serverId: String
+        }
+        struct Res: Decodable { var ok: Bool? }
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/RetryMcpServer",
+            request: Req(runId: runID, serverId: serverID)
         )
     }
 

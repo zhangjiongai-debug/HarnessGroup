@@ -87,10 +87,19 @@ final class EndpointStore: ObservableObject {
         UserDefaults.standard.set(evaluatorModels, forKey: "settings.evaluatorModelProfileIDs")
     }
     private var projectKey: String { "\(selectedEndpointID)/\(selectedProjectID)" }
-    @Published private var permissions: [String: ExecutionPolicyDTO] = [:]
+    @Published private var permissions: [String: ExecutionPolicyDTO] = {
+        guard let data = UserDefaults.standard.data(forKey: "permissions.projectOverrides") else { return [:] }
+        return (try? JSONDecoder().decode([String: ExecutionPolicyDTO].self, from: data)) ?? [:]
+    }()
+    private func persistPermissions() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(permissions), forKey: "permissions.projectOverrides")
+    }
     private var permissionOverrides: ExecutionPolicyDTO {
         get { permissions[projectKey] ?? ExecutionPolicyDTO() }
-        set { permissions[projectKey] = newValue }
+        set {
+            permissions[projectKey] = newValue
+            persistPermissions()
+        }
     }
     var permissionMode: PermissionModeDTO {
         get { permissionOverrides.permissionMode ?? currentProject?.defaultPolicy?.permissionMode ?? .ask }
@@ -116,7 +125,63 @@ final class EndpointStore: ObservableObject {
             permissionOverrides.sandbox = sandbox
         }
     }
-    func inheritPermissions() { permissions[projectKey] = nil }
+    var extraWritablePaths: [String] {
+        get { permissionOverrides.sandbox?.extraWritablePaths ?? currentProject?.defaultPolicy?.sandbox?.extraWritablePaths ?? [] }
+        set {
+            var sandbox = permissionOverrides.sandbox ?? SandboxPolicyDTO()
+            sandbox.extraWritablePaths = newValue
+            permissionOverrides.sandbox = sandbox
+        }
+    }
+    var protectedWritePaths: [String] {
+        get { permissionOverrides.sandbox?.protectedWritePaths ?? currentProject?.defaultPolicy?.sandbox?.protectedWritePaths ?? [] }
+        set {
+            var sandbox = permissionOverrides.sandbox ?? SandboxPolicyDTO()
+            sandbox.protectedWritePaths = newValue
+            permissionOverrides.sandbox = sandbox
+        }
+    }
+    var allowedCommandPrefixes: [String] {
+        get { permissionOverrides.allowedCommandPrefixes ?? currentProject?.defaultPolicy?.allowedCommandPrefixes ?? [] }
+        set { permissionOverrides.allowedCommandPrefixes = newValue }
+    }
+    var deniedCommandPrefixes: [String] {
+        get { permissionOverrides.deniedCommandPrefixes ?? currentProject?.defaultPolicy?.deniedCommandPrefixes ?? [] }
+        set { permissionOverrides.deniedCommandPrefixes = newValue }
+    }
+    var hasLocalPermissionOverrides: Bool {
+        permissions[projectKey] != nil && permissions[projectKey] != ExecutionPolicyDTO()
+    }
+    func inheritPermissions() {
+        permissions[projectKey] = nil
+        persistPermissions()
+    }
+    func savePermissionsToProjectDefault() async throws {
+        guard let client = activeClient, var project = currentProject else {
+            throw URLError(.notConnectedToInternet)
+        }
+        var merged = project.defaultPolicy ?? ExecutionPolicyDTO()
+        merged.permissionMode = permissionMode
+        var sb = merged.sandbox ?? SandboxPolicyDTO()
+        sb.enabled = sandboxEnabled
+        sb.allowNetwork = sandboxAllowNetwork
+        sb.extraWritablePaths = extraWritablePaths
+        sb.protectedWritePaths = protectedWritePaths
+        merged.sandbox = sb
+        merged.allowedCommandPrefixes = allowedCommandPrefixes
+        merged.deniedCommandPrefixes = deniedCommandPrefixes
+        project.defaultPolicy = merged
+        let saved = try await client.upsertProject(
+            project,
+            gitSecret: nil,
+            updateFields: supportsProjectPolicy ? ["default_policy"] : nil
+        )
+        guard client === activeClient else { throw CancellationError() }
+        if let idx = projects.firstIndex(where: { $0.id == saved.id }) {
+            projects[idx] = saved
+        }
+        inheritPermissions()
+    }
     var supportsProjectPolicy: Bool {
         RunStreamSupport.supportsProjectPolicy(apiVersion: systemInfo?.apiVersion ?? "")
     }
@@ -134,6 +199,10 @@ final class EndpointStore: ObservableObject {
     @Published var runEndedAt: Date?
     @Published var liveDraft: LiveStreamingDraft?
     @Published var pendingInterrupts: [InterruptRequestDTO] = []
+    @Published var allPendingInterrupts: [InterruptRequestDTO] = []
+    var otherSessionPendingInterrupts: [InterruptRequestDTO] {
+        allPendingInterrupts.filter { $0.sessionId != selectedSessionID }
+    }
 
     // UI state
     @Published var showInspector = UserDefaults.standard.object(forKey: "showInspector") as? Bool ?? true {
@@ -322,6 +391,8 @@ final class EndpointStore: ObservableObject {
             var policy = runtimePatch
             policy.permissionMode = permissionOverrides.permissionMode
             policy.sandbox = permissionOverrides.sandbox
+            policy.allowedCommandPrefixes = permissionOverrides.allowedCommandPrefixes
+            policy.deniedCommandPrefixes = permissionOverrides.deniedCommandPrefixes
             policy.planMode = planModes[sessionStateKey]
             policy.goalCondition = goals[sessionStateKey]
             return policy == ExecutionPolicyDTO() ? nil : policy
@@ -329,7 +400,14 @@ final class EndpointStore: ObservableObject {
         // Legacy controllers replace the entire message.
         return ExecutionPolicyDTO(
             permissionMode: permissionMode,
-            sandbox: SandboxPolicyDTO(enabled: sandboxEnabled, allowNetwork: sandboxAllowNetwork),
+            sandbox: SandboxPolicyDTO(
+                enabled: sandboxEnabled,
+                allowNetwork: sandboxAllowNetwork,
+                extraWritablePaths: extraWritablePaths,
+                protectedWritePaths: protectedWritePaths
+            ),
+            allowedCommandPrefixes: allowedCommandPrefixes,
+            deniedCommandPrefixes: deniedCommandPrefixes,
             maxRounds: Int32(runtimeSettings.effectiveInteractiveMaxTurns),
             goalCondition: goalCondition,
             checkpointsEnabled: true,
@@ -557,6 +635,7 @@ final class EndpointStore: ObservableObject {
             if !projs.contains(where: { $0.id == selectedProjectID }) {
                 selectedProjectID = projs.first?.id ?? "default"
             }
+            Task { await self.refreshPendingInterrupts() }
 
             self.modelProfiles = profs
             if !profs.contains(where: { $0.id == selectedModelProfileID }) {
@@ -981,6 +1060,7 @@ final class EndpointStore: ObservableObject {
         lastSeenSeqByRun[cursorKey] = RunStreamSupport.advanceSeq(lastSeenSeqByRun[cursorKey] ?? 0, with: ev)
 
         if let discovery = ev.mcpDiscovery { activeSessionDetail?.mcpDiscovery = discovery }
+        if let sb = ev.sandboxStatus { activeSessionDetail?.sandboxStatus = sb }
         if let sc = ev.statusChanged {
             runStatus = sc.status
             runStatusDetail = sc.detail ?? sc.status.badgeText
@@ -1048,11 +1128,18 @@ final class EndpointStore: ObservableObject {
             if !pendingInterrupts.contains(where: { $0.interruptId == raised.interruptId }) {
                 pendingInterrupts.append(raised)
             }
+            if !allPendingInterrupts.contains(where: { $0.interruptId == raised.interruptId }) {
+                allPendingInterrupts.append(raised)
+            }
             runStatus = .waitingApproval
         }
 
         if let resolved = ev.interruptResolved {
             pendingInterrupts.removeAll { $0.interruptId == resolved.interruptId }
+            allPendingInterrupts.removeAll { $0.interruptId == resolved.interruptId }
+            if [.allowForSession, .allowPrefixSession, .allowPrefixRule].contains(resolved.decision) {
+                Task { await refreshActiveSessionGrantsAndProject() }
+            }
         }
 
         if let failed = ev.runFailed {
@@ -1091,25 +1178,83 @@ final class EndpointStore: ObservableObject {
         }
     }
 
+    func refreshPendingInterrupts() async {
+        guard let client = activeClient else { return }
+        if let list = try? await client.listPendingInterrupts() {
+            guard client === activeClient else { return }
+            self.allPendingInterrupts = list
+        }
+    }
+
+    private func refreshActiveSessionGrantsAndProject() async {
+        guard let client = activeClient else { return }
+        let sid = selectedSessionID
+        if !sid.isEmpty, let detail = try? await client.getSession(sessionID: sid), client === activeClient, sid == selectedSessionID {
+            activeSessionDetail?.sessionGrants = detail.sessionGrants
+            if let sb = detail.sandboxStatus { activeSessionDetail?.sandboxStatus = sb }
+        }
+        if let projs = try? await client.listProjects(), client === activeClient {
+            projects = projs
+        }
+        await refreshPendingInterrupts()
+    }
+
     func resolveInterrupt(
         _ req: InterruptRequestDTO,
         decision: InterruptDecisionDTO,
-        prefix: String? = nil
+        prefix: String? = nil,
+        feedback: String? = nil
     ) {
         guard let client = activeClient else { return }
+        let trimmedFeedback = feedback?.trimmingCharacters(in: .whitespacesAndNewlines)
         let res = InterruptResolutionDTO(
             interruptId: req.interruptId,
             runId: req.runId,
             decision: decision,
             allowedPrefix: prefix,
-            feedback: nil
+            feedback: (trimmedFeedback?.isEmpty == false) ? trimmedFeedback : nil
         )
         // Keep the card until the worker confirms via interruptResolved.
         Task {
             do {
                 try await client.resolveInterrupt(res)
+                if [.allowForSession, .allowPrefixSession, .allowPrefixRule].contains(decision) {
+                    await refreshActiveSessionGrantsAndProject()
+                } else {
+                    await refreshPendingInterrupts()
+                }
             } catch {
                 if client === activeClient && req.runId == activeRunID { connectionError = error.localizedDescription }
+            }
+        }
+    }
+
+    func revokeSessionGrant(_ grantID: String? = nil, revokeAll: Bool = false) {
+        guard let client = activeClient, !selectedSessionID.isEmpty else { return }
+        let sid = selectedSessionID
+        Task {
+            do {
+                let remaining = try await client.revokeSessionGrant(
+                    sessionID: sid,
+                    grantID: grantID ?? "",
+                    revokeAll: revokeAll
+                )
+                guard client === activeClient, sid == selectedSessionID else { return }
+                activeSessionDetail?.sessionGrants = remaining
+            } catch {
+                if client === activeClient { connectionError = error.localizedDescription }
+            }
+        }
+    }
+
+    func retryMcpServer(_ serverID: String) {
+        guard let client = activeClient, !activeRunID.isEmpty else { return }
+        let rid = activeRunID
+        Task {
+            do {
+                try await client.retryMcpServer(runID: rid, serverID: serverID)
+            } catch {
+                if client === activeClient && rid == activeRunID { connectionError = error.localizedDescription }
             }
         }
     }
@@ -1246,9 +1391,9 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    func saveMcpServer(_ server: McpServerSpecDTO, endpointID: String) async throws {
+    func saveMcpServer(_ server: McpServerSpecDTO, preserveSecretKeys: [String] = [], endpointID: String) async throws {
         let client = try settingsClient(for: endpointID)
-        let saved = try await client.upsertMcpServer(server)
+        let saved = try await client.upsertMcpServer(server, preserveSecretKeys: preserveSecretKeys)
         guard activeClient === client else { throw CancellationError() }
         mcpServers.removeAll { $0.id == saved.id }
         mcpServers.append(saved)

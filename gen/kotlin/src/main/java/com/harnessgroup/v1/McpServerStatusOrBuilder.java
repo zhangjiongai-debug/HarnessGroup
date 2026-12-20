@@ -58,4 +58,27 @@ public interface McpServerStatusOrBuilder extends
    */
   com.google.protobuf.ByteString
       getErrorBytes();
+
+  /**
+   * <code>string server_name = 4 [json_name = "serverName"];</code>
+   * @return The serverName.
+   */
+  java.lang.String getServerName();
+  /**
+   * <code>string server_name = 4 [json_name = "serverName"];</code>
+   * @return The bytes for serverName.
+   */
+  com.google.protobuf.ByteString
+      getServerNameBytes();
+
+  /**
+   * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+   * @return The enum numeric value on the wire for state.
+   */
+  int getStateValue();
+  /**
+   * <code>.harness.v1.McpConnectionState state = 5 [json_name = "state"];</code>
+   * @return The state.
+   */
+  com.harnessgroup.v1.McpConnectionState getState();
 }

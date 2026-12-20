@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 	"google.golang.org/protobuf/proto"
 )
@@ -114,7 +116,7 @@ func appendEvents(ctx context.Context, tx *sql.Tx, workerID string, events []*v1
 				return nil, err
 			}
 		}
-		if status != 0 || ev.GetMcpDiscovery() != nil {
+		if status != 0 || ev.GetMcpDiscovery() != nil || ev.GetSandboxStatus() != nil {
 			detail, err := readSession(ctx, tx, run.session)
 			if err != nil {
 				return nil, err
@@ -131,6 +133,9 @@ func appendEvents(ctx context.Context, tx *sql.Tx, workerID string, events []*v1
 			}
 			if d := ev.GetMcpDiscovery(); d != nil {
 				detail.McpDiscovery = d
+			}
+			if sb := ev.GetSandboxStatus(); sb != nil {
+				detail.SandboxStatus = sb
 			}
 			if err := saveSession(ctx, tx, detail); err != nil {
 				return nil, err
@@ -153,10 +158,10 @@ func (s *SQLiteStore) QueueResolution(ctx context.Context, res *v1.InterruptReso
 		return err
 	}
 	defer tx.Rollback()
-	var run string
+	var run, sessionID, reqJSON string
 	var previous []byte
-	err = tx.QueryRowContext(ctx, `SELECT p.run_id,o.resolution FROM pending_interrupts p
-        LEFT JOIN interrupt_outbox o USING(interrupt_id) WHERE p.interrupt_id=?`, res.InterruptId).Scan(&run, &previous)
+	err = tx.QueryRowContext(ctx, `SELECT p.run_id,p.session_id,p.proto_json,o.resolution FROM pending_interrupts p
+        LEFT JOIN interrupt_outbox o USING(interrupt_id) WHERE p.interrupt_id=?`, res.InterruptId).Scan(&run, &sessionID, &reqJSON, &previous)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -184,7 +189,101 @@ func (s *SQLiteStore) QueueResolution(ctx context.Context, res *v1.InterruptReso
 	if _, err = tx.ExecContext(ctx, "INSERT INTO interrupt_outbox VALUES(?,?)", res.InterruptId, data); err != nil {
 		return err
 	}
+	if err := persistApprovalGrantTx(ctx, tx, sessionID, reqJSON, res); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+func normalizePrefixForGrant(raw string) string {
+	return strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
+}
+
+func persistApprovalGrantTx(ctx context.Context, tx *sql.Tx, sessionID, reqJSON string, res *v1.InterruptResolution) error {
+	var req v1.InterruptRequest
+	if err := pjsonUnmarshal.Unmarshal([]byte(reqJSON), &req); err != nil {
+		return nil
+	}
+	now := time.Now().UnixMilli()
+	switch res.Decision {
+	case v1.InterruptDecision_INTERRUPT_DECISION_ALLOW_FOR_SESSION:
+		tool := strings.TrimSpace(req.ToolName)
+		if tool == "" || tool == "bash" || tool == "doom_loop" {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO session_grants(id, session_id, kind, value, agent_scope, created_at_ms)
+			 VALUES(?, ?, ?, ?, '', ?)`,
+			uuid.NewString(), sessionID, int32(v1.GrantKind_GRANT_KIND_TOOL), tool, now,
+		)
+		return err
+	case v1.InterruptDecision_INTERRUPT_DECISION_ALLOW_PREFIX_SESSION:
+		prefix := normalizePrefixForGrant(res.AllowedPrefix)
+		if prefix == "" {
+			prefix = normalizePrefixForGrant(req.SuggestedPrefix)
+		}
+		if prefix == "" {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO session_grants(id, session_id, kind, value, agent_scope, created_at_ms)
+			 VALUES(?, ?, ?, ?, '', ?)`,
+			uuid.NewString(), sessionID, int32(v1.GrantKind_GRANT_KIND_COMMAND_PREFIX), prefix, now,
+		)
+		return err
+	case v1.InterruptDecision_INTERRUPT_DECISION_ALLOW_PREFIX_RULE:
+		prefix := normalizePrefixForGrant(res.AllowedPrefix)
+		if prefix == "" {
+			prefix = normalizePrefixForGrant(req.SuggestedPrefix)
+		}
+		if prefix == "" {
+			return nil
+		}
+		// Persist to project default_policy.allowed_command_prefixes when session belongs to a project.
+		var projectID string
+		if err := tx.QueryRowContext(ctx, `SELECT project_id FROM sessions WHERE id=?`, sessionID).Scan(&projectID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if projectID != "" {
+			var projJSON string
+			err := tx.QueryRowContext(ctx, `SELECT proto_json FROM projects WHERE id=?`, projectID).Scan(&projJSON)
+			if err == nil {
+				var proj v1.Project
+				if err := pjsonUnmarshal.Unmarshal([]byte(projJSON), &proj); err == nil {
+					if proj.DefaultPolicy == nil {
+						proj.DefaultPolicy = &v1.ExecutionPolicy{}
+					}
+					exists := false
+					for _, existing := range proj.DefaultPolicy.AllowedCommandPrefixes {
+						if normalizePrefixForGrant(existing) == prefix {
+							exists = true
+							break
+						}
+					}
+					if !exists {
+						proj.DefaultPolicy.AllowedCommandPrefixes = append(proj.DefaultPolicy.AllowedCommandPrefixes, prefix)
+						proj.UpdatedAtUnixMs = now
+						if updatedJSON, err := marshalJSON(&proj); err == nil {
+							if _, err := tx.ExecContext(ctx, `UPDATE projects SET proto_json=?, updated_at_ms=? WHERE id=?`, updatedJSON, now, projectID); err != nil {
+								return err
+							}
+						}
+					}
+				}
+			}
+		} else {
+			// Fallback to session grant if no project is bound.
+			_, err := tx.ExecContext(ctx,
+				`INSERT OR IGNORE INTO session_grants(id, session_id, kind, value, agent_scope, created_at_ms)
+				 VALUES(?, ?, ?, ?, '', ?)`,
+				uuid.NewString(), sessionID, int32(v1.GrantKind_GRANT_KIND_COMMAND_PREFIX), prefix, now,
+			)
+			return err
+		}
+		return nil
+	default:
+		return nil
+	}
 }
 
 func (s *SQLiteStore) PendingResolutions(ctx context.Context, workerID string) ([]*v1.InterruptResolution, error) {

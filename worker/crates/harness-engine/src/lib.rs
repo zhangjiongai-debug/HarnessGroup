@@ -12,9 +12,10 @@ use harness_llm::{
 };
 use harness_proto::harness::v1::{
     content_block, run_event, stream_delta, ChatMessage, ContentBlock, ExecutionPolicy,
-    FileChangeDiff, ImageRef, InterruptDecision, InterruptKind, InterruptRequest,
-    InterruptResolution, MemoryItem, ModelEndpoint, PauseReason, PermissionMode, RunCompleted,
-    RunEvent, RunFailed, RunPaused, RunStatus, RunStatusChanged, SandboxPolicy, SkillBundle,
+    FileChangeDiff, GrantKind, ImageRef, InterruptDecision, InterruptKind, InterruptRequest,
+    InterruptResolution, McpConnectionState, MemoryItem, ModelEndpoint, PauseReason,
+    PermissionMode, RevokeSessionGrantCommand, RunCompleted, RunEvent, RunFailed, RunPaused,
+    RunStatus, RunStatusChanged, SandboxPolicy, SandboxStatus, SessionGrant, SkillBundle,
     StreamDelta, TaskCommitBundle, TaskDispatchBundle, TodosUpdated, TokenUsage, ToolInputDelta,
     ToolResult, ToolStartDelta, ToolUse, UsageCategory, UsageRecord,
 };
@@ -29,11 +30,14 @@ use uuid::Uuid;
 
 use crate::workspace::PreparedWorkspace;
 
-/// Bridges asynchronous human approval resolutions from either the remote Control Plane tunnel
-/// or the local daemon RPC server into suspended Run executions.
+/// Bridges asynchronous human approval resolutions and live run controls (grant revocations,
+/// MCP retries) from the remote Control Plane tunnel into active Run executions.
 #[derive(Default, Clone)]
 pub struct InterruptBridge {
     waiters: Arc<DashMap<String, oneshot::Sender<InterruptResolution>>>,
+    grant_revocations:
+        Arc<DashMap<String, tokio::sync::mpsc::UnboundedSender<RevokeSessionGrantCommand>>>,
+    mcp_retries: Arc<DashMap<String, tokio::sync::mpsc::UnboundedSender<String>>>,
 }
 
 impl InterruptBridge {
@@ -53,6 +57,57 @@ impl InterruptBridge {
         } else {
             false
         }
+    }
+
+    pub fn register_run_controls(
+        &self,
+        run_id: String,
+    ) -> (
+        tokio::sync::mpsc::UnboundedReceiver<RevokeSessionGrantCommand>,
+        tokio::sync::mpsc::UnboundedReceiver<String>,
+    ) {
+        let (rev_tx, rev_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (mcp_tx, mcp_rx) = tokio::sync::mpsc::unbounded_channel();
+        self.grant_revocations.insert(run_id.clone(), rev_tx);
+        self.mcp_retries.insert(run_id, mcp_tx);
+        (rev_rx, mcp_rx)
+    }
+
+    pub fn unregister_run_controls(&self, run_id: &str) {
+        self.grant_revocations.remove(run_id);
+        self.mcp_retries.remove(run_id);
+    }
+
+    pub fn revoke_grant(&self, cmd: RevokeSessionGrantCommand) {
+        if !cmd.run_id.is_empty() {
+            if let Some(tx) = self.grant_revocations.get(&cmd.run_id) {
+                let _ = tx.send(cmd);
+            }
+            return;
+        }
+        // Broadcast to all active runs on this worker (runs filter by session_id).
+        for entry in self.grant_revocations.iter() {
+            let _ = entry.value().send(cmd.clone());
+        }
+    }
+
+    pub fn retry_mcp(&self, run_id: &str, server_id: String) -> bool {
+        if let Some(tx) = self.mcp_retries.get(run_id) {
+            tx.send(server_id).is_ok()
+        } else {
+            false
+        }
+    }
+}
+
+struct RunControlGuard {
+    bridge: InterruptBridge,
+    run_id: String,
+}
+
+impl Drop for RunControlGuard {
+    fn drop(&mut self) {
+        self.bridge.unregister_run_controls(&self.run_id);
     }
 }
 
@@ -112,8 +167,9 @@ fn append_background<F: Fn(RunEvent) + Send + Sync>(
     }
 }
 
-// Approval grants are scoped to one run and one tool. A child uses the same
-// gate and the parent's event stream, with its own stricter policy and deadline.
+// Approval grants combine session-scoped grants (persisted by Control Plane and revocable)
+// with run-scoped grants. A child uses the same gate and the parent's event stream, with its
+// own stricter policy and deadline.
 struct ApprovalGate<'a, F> {
     seq: &'a EventSequencer<F>,
     interrupts: &'a InterruptBridge,
@@ -123,11 +179,78 @@ struct ApprovalGate<'a, F> {
     mcp: &'a McpHub,
     round: i32,
     max_rounds: i32,
-    approved_tools: std::collections::HashSet<String>,
-    prefixes: Vec<String>,
+    run_approved_tools: std::collections::HashSet<String>,
+    session_approved_tools: std::collections::HashSet<(String, String)>, // (agent_scope, tool)
+    run_prefixes: Vec<String>,
+    session_prefixes: Vec<String>,
+    revoke_rx: tokio::sync::mpsc::UnboundedReceiver<RevokeSessionGrantCommand>,
 }
 
 impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
+    fn seed_session_grants(&mut self, grants: &[SessionGrant]) {
+        for g in grants {
+            let val = g.value.trim();
+            if val.is_empty() {
+                continue;
+            }
+            match GrantKind::try_from(g.kind) {
+                Ok(GrantKind::Tool) => {
+                    self.session_approved_tools
+                        .insert((g.agent_scope.clone(), val.to_string()));
+                }
+                Ok(GrantKind::CommandPrefix) => {
+                    if !self.session_prefixes.iter().any(|p| p == val) {
+                        self.session_prefixes.push(val.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn drain_revocations(&mut self) {
+        while let Ok(cmd) = self.revoke_rx.try_recv() {
+            if !cmd.session_id.is_empty() && cmd.session_id != self.seq.session_id {
+                continue;
+            }
+            if cmd.revoke_all {
+                self.session_approved_tools.clear();
+                self.session_prefixes.clear();
+                continue;
+            }
+            match GrantKind::try_from(cmd.kind) {
+                Ok(GrantKind::Tool) => {
+                    self.session_approved_tools
+                        .retain(|(_, tool)| tool != &cmd.value);
+                }
+                Ok(GrantKind::CommandPrefix) => {
+                    self.session_prefixes.retain(|p| p != &cmd.value);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn is_tool_approved(&self, agent: &str, tool_name: &str) -> bool {
+        self.run_approved_tools.contains(tool_name)
+            || self
+                .session_approved_tools
+                .contains(&(String::new(), tool_name.to_string()))
+            || self
+                .session_approved_tools
+                .contains(&(agent.to_string(), tool_name.to_string()))
+    }
+
+    fn effective_prefixes(&self) -> Vec<String> {
+        let mut out = self.run_prefixes.clone();
+        for p in &self.session_prefixes {
+            if !out.contains(p) {
+                out.push(p.clone());
+            }
+        }
+        out
+    }
+
     async fn authorize(
         &mut self,
         agent: &str,
@@ -136,16 +259,18 @@ impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
         policy: &ExecutionPolicy,
         deadline: Option<std::time::Instant>,
     ) -> Result<(), String> {
+        self.drain_revocations();
         if tool.name.starts_with("mcp__") && !self.mcp.has_tool(&tool.name) {
             return Err("MCP 工具未启用或未成功注册".into());
         }
+        let active_prefixes = self.effective_prefixes();
         let (reason, suggested_prefix) = match evaluate_permission(
             &tool.name,
             input,
             self.workspace,
             policy,
-            &self.prefixes,
-            self.approved_tools.contains(&tool.name),
+            &active_prefixes,
+            self.is_tool_approved(agent, &tool.name),
         ) {
             PermissionOutcome::Allow => return Ok(()),
             PermissionOutcome::Deny(reason) => return Err(reason),
@@ -210,19 +335,37 @@ impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
         status(RunStatus::Running, "审批已结束".into());
         match InterruptDecision::try_from(resolution.decision) {
             Ok(InterruptDecision::AllowOnce) => Ok(()),
-            Ok(InterruptDecision::AllowAlways) => {
-                self.approved_tools.insert(tool.name.clone());
+            Ok(InterruptDecision::AllowAlways | InterruptDecision::AllowForRun) => {
+                if tool.name != "bash" {
+                    self.run_approved_tools.insert(tool.name.clone());
+                }
                 Ok(())
             }
-            Ok(InterruptDecision::AllowPrefix)
-                if !suggested_prefix.is_empty()
-                    && (resolution.allowed_prefix.is_empty()
-                        || resolution.allowed_prefix.trim() == suggested_prefix) =>
+            Ok(InterruptDecision::AllowForSession) => {
+                if tool.name != "bash" {
+                    self.session_approved_tools
+                        .insert((String::new(), tool.name.clone()));
+                }
+                Ok(())
+            }
+            Ok(
+                dec @ (InterruptDecision::AllowPrefix
+                | InterruptDecision::AllowPrefixSession
+                | InterruptDecision::AllowPrefixRule),
+            ) if !suggested_prefix.is_empty()
+                && (resolution.allowed_prefix.is_empty()
+                    || resolution.allowed_prefix.trim() == suggested_prefix) =>
             {
-                self.prefixes.push(suggested_prefix);
+                if matches!(dec, InterruptDecision::AllowPrefix) {
+                    self.run_prefixes.push(suggested_prefix);
+                } else if !self.session_prefixes.contains(&suggested_prefix) {
+                    self.session_prefixes.push(suggested_prefix);
+                }
                 Ok(())
             }
-            _ if !resolution.feedback.is_empty() => Err(resolution.feedback),
+            _ if !resolution.feedback.trim().is_empty() => {
+                Err(format!("用户拒绝了该操作，反馈：{}", resolution.feedback.trim()))
+            }
             _ => Err("用户拒绝了该操作".into()),
         }
     }
@@ -363,6 +506,20 @@ where
         extra_writable_paths: Vec::new(),
         protected_write_paths: Vec::new(),
     });
+    let sandbox_caps = harness_sandbox::probe_sandbox_capabilities();
+    let effective_sandbox = harness_sandbox::effective_sandbox_status(
+        sandbox_policy.enabled,
+        sandbox_policy.allow_network,
+        &sandbox_caps,
+    );
+    seq.emit(run_event::Payload::SandboxStatus(SandboxStatus {
+        backend: effective_sandbox.backend.as_str().to_string(),
+        enabled: effective_sandbox.enabled,
+        filesystem_restricted: effective_sandbox.filesystem_restricted,
+        network_restricted: effective_sandbox.network_restricted,
+        in_container: effective_sandbox.in_container,
+        detail: effective_sandbox.detail.clone(),
+    }));
 
     let github_auth = EphemeralGitHubAuth::new(
         std::mem::take(&mut bundle.github_access_token),
@@ -371,6 +528,7 @@ where
     )
     .map(Arc::new);
 
+    let seq_for_mcp = Arc::clone(&seq);
     let mut tools = ToolSuite::new(
         prepared.workspace_dir.clone(),
         prepared.runtime_dir.clone(),
@@ -380,7 +538,10 @@ where
         mcp_hub,
         Arc::clone(&proc_registry),
     )
-    .with_github_auth(github_auth);
+    .with_github_auth(github_auth)
+    .with_mcp_status_sink(move |snap| {
+        seq_for_mcp.emit(run_event::Payload::McpDiscovery(snap));
+    });
 
     if !bundle.artifact_upload_base_url.is_empty() {
         tools.artifacts = harness_tools::artifacts::ArtifactClient::new(
@@ -394,6 +555,8 @@ where
         &policy,
         &bundle.memories,
         &bundle.skills,
+        &effective_sandbox,
+        &tools.mcp_hub,
     );
 
     if tools.artifacts.is_some() {
@@ -402,6 +565,35 @@ where
             system_prompt.push_str("\nThis scratch workspace is deleted after this run. Ordinary non-hidden files written with write_file/edit_file and files under outputs/ are automatically uploaded at finalization. Put shell-generated deliverables in outputs/. Do not put secrets there. Do not assume delivery until confirmed.");
         }
     }
+
+    let (revoke_rx, mut mcp_retry_rx) = interrupts.register_run_controls(bundle.run_id.clone());
+    let _control_guard = RunControlGuard {
+        bridge: interrupts.clone(),
+        run_id: bundle.run_id.clone(),
+    };
+
+    // Background listener for UI-triggered MCP retry commands during an active run.
+    let mcp_retry_hub = Arc::clone(&tools.mcp_hub);
+    let mcp_retry_seq = Arc::clone(&seq);
+    let mcp_retry_cancel = cancel.clone();
+    let mcp_retry_task = tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                _ = mcp_retry_cancel.cancelled() => break,
+                maybe_id = mcp_retry_rx.recv() => {
+                    let Some(server_id) = maybe_id else { break };
+                    let seq_connecting = Arc::clone(&mcp_retry_seq);
+                    let res = mcp_retry_hub.connect_server(&server_id, move |snap| {
+                        seq_connecting.emit(run_event::Payload::McpDiscovery(snap));
+                    }).await;
+                    let final_snap = match res {
+                        Ok((_, snap)) | Err((_, snap)) => snap,
+                    };
+                    mcp_retry_seq.emit(run_event::Payload::McpDiscovery(final_snap));
+                }
+            }
+        }
+    });
 
     let mut usage_records: Vec<UsageRecord> = Vec::new();
     let mut total_usage = TokenUsage::default();
@@ -415,9 +607,13 @@ where
         mcp: &tools.mcp_hub,
         round: 0,
         max_rounds,
-        approved_tools: Default::default(),
-        prefixes: Vec::new(),
+        run_approved_tools: Default::default(),
+        session_approved_tools: Default::default(),
+        run_prefixes: Vec::new(),
+        session_prefixes: Vec::new(),
+        revoke_rx,
     };
+    approvals.seed_session_grants(&bundle.session_grants);
     let mut error_message = String::new();
     let mut pause_state: Option<(PauseReason, String, String)> = None;
     let mut goal_unverified_reason = String::new();
@@ -435,7 +631,7 @@ where
     let mut pending_stall_warning: Option<String> = None;
     let mut doom_loop_bypassed = false;
 
-    let known_tool_names: Vec<String> = tools.definitions().into_iter().map(|d| d.name).collect();
+    let mut known_tool_names: Vec<String> = tools.definitions().into_iter().map(|d| d.name).collect();
 
     if is_continue {
         prepare_continue_history(&mut messages, &known_tool_names, &seq);
@@ -960,7 +1156,7 @@ where
                 .authorize("main", &tu, &parsed_input, &policy, None)
                 .await;
 
-            let tool_result = match allowed {
+            let (tool_result, attached_images) = match allowed {
                 Ok(()) => {
                     if tu.name == "subagent" {
                         let mut child_pause = None;
@@ -983,12 +1179,16 @@ where
                         if let Some((reason, detail)) = child_pause {
                             pause_state = Some((reason, detail.to_string(), out.content.clone()));
                         }
-                        ToolResult {
-                            tool_use_id: tu.id,
-                            content: out.content,
-                            is_error: out.is_error,
-                            images: Vec::new(),
-                        }
+                        let imgs = if out.is_error { Vec::new() } else { out.images.clone() };
+                        (
+                            ToolResult {
+                                tool_use_id: tu.id,
+                                content: out.content,
+                                is_error: out.is_error,
+                                images: out.images,
+                            },
+                            imgs,
+                        )
                     } else {
                         let out = tools.execute(&tu.name, &parsed_input, &cancel).await;
                         if let Some(diff) = out.file_diff {
@@ -998,26 +1198,42 @@ where
                         if let Some(todos) = out.updated_todos {
                             seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos }));
                         }
-                        ToolResult {
-                            tool_use_id: tu.id,
-                            content: out.content,
-                            is_error: out.is_error,
-                            images: Vec::new(),
+                        if let Some(discovery) = out.updated_mcp_discovery {
+                            seq.emit(run_event::Payload::McpDiscovery(discovery));
+                            known_tool_names = tools.definitions().into_iter().map(|d| d.name).collect();
                         }
+                        let imgs = if out.is_error { Vec::new() } else { out.images.clone() };
+                        (
+                            ToolResult {
+                                tool_use_id: tu.id,
+                                content: out.content,
+                                is_error: out.is_error,
+                                images: out.images,
+                            },
+                            imgs,
+                        )
                     }
                 }
-                Err(deny_msg) => ToolResult {
-                    tool_use_id: tu.id,
-                    content: format!("Permission denied: {deny_msg}"),
-                    is_error: true,
-                    images: Vec::new(),
-                },
+                Err(deny_msg) => (
+                    ToolResult {
+                        tool_use_id: tu.id,
+                        content: format!("Permission denied: {deny_msg}"),
+                        is_error: true,
+                        images: Vec::new(),
+                    },
+                    Vec::new(),
+                ),
             };
 
             round_calls.push((tu.name.clone(), parsed_input, tool_result.is_error));
             result_blocks.push(ContentBlock {
                 kind: Some(content_block::Kind::ToolResult(tool_result)),
             });
+            for img in attached_images {
+                result_blocks.push(ContentBlock {
+                    kind: Some(content_block::Kind::Image(img)),
+                });
+            }
             if pause_state.is_some() {
                 break;
             }
@@ -1106,7 +1322,9 @@ where
                                         false
                                     }
                                     InterruptDecision::AllowAlways
-                                    | InterruptDecision::AllowPrefix => {
+                                    | InterruptDecision::AllowPrefix
+                                    | InterruptDecision::AllowForRun
+                                    | InterruptDecision::AllowForSession => {
                                         doom_loop_bypassed = true;
                                         stall_tracker.acknowledge_escalation();
                                         false
@@ -1226,6 +1444,7 @@ where
         max_rounds,
     }));
 
+    mcp_retry_task.abort();
     let remaining = tools.finish_background().await;
     proc_registry.kill_all_now();
     let (git_outcome, capture_error) = match prepared.capture_git_outcome().await {
@@ -1517,6 +1736,8 @@ fn build_system_prompt(
     policy: &ExecutionPolicy,
     memories: &[MemoryItem],
     skills: &[SkillBundle],
+    sandbox_status: &harness_sandbox::EffectiveSandboxStatus,
+    mcp_hub: &McpHub,
 ) -> String {
     let mut parts = vec![format!(
         "You are HarnessGroup, a coding agent at {}. Environment: {} ({}). Use tools to solve tasks. Act, don't just explain. Reply in the user's language.",
@@ -1525,13 +1746,41 @@ fn build_system_prompt(
         std::env::consts::ARCH
     )];
 
+    let sandbox_line = format!(
+        "Shell & sandbox: {} (filesystem restricted: {}, network restricted: {}). Set bypass_sandbox=true only when network or paths outside workspace are genuinely required. For builds, tests, or git pushes whose result you need before continuing, run bash in the foreground with an appropriate timeout.",
+        sandbox_status.backend.display_name(),
+        if sandbox_status.filesystem_restricted { "yes" } else { "no" },
+        if sandbox_status.network_restricted { "yes" } else { "no" },
+    );
+
     let guidance = [
         "Planning: for multi-step work, track steps with todo_write in the user's language, ALWAYS batching todo_write in the same turn alongside real tool calls (e.g. load_skill, grep, glob, read_file, edit_file, bash) — never spend a standalone turn calling only todo_write. When all work is verified, reply directly with your final summary without an extra todo_write-only closing turn.",
         "Investigation: before calling tools, briefly state what you already confirmed and what specific gap the next call resolves. Do not re-read the same file range or re-run searches already confirmed; once you have enough facts to implement the change, edit the code and verify.",
         "Efficiency: batch independent read-only lookups (grep, glob, read_file) — and any todo_write update — in the same turn rather than one tool call per turn. Prefer the native grep tool over shell grep/rg, read complete relevant sections (200-400 lines) instead of tiny slices, and pass unique old_text to edit_file.",
-        "Shell & sandbox: bash runs inside a Seatbelt sandbox by default; set bypass_sandbox=true only when network or paths outside workspace are genuinely required. For builds, tests, or git pushes whose result you need before continuing, run bash in the foreground with an appropriate timeout.",
+        sandbox_line.as_str(),
     ];
     parts.push(guidance.join("\n"));
+
+    let mcp_summary = mcp_hub.configured_servers_summary();
+    if !mcp_summary.is_empty() {
+        let mut mcp_lines = vec!["Configured MCP servers (use connect_mcp to connect or retry disconnected/failed servers):".to_string()];
+        for (_id, name, state, count, err) in mcp_summary {
+            let status_txt = match state {
+                McpConnectionState::Connected => format!("connected ({count} tools)"),
+                McpConnectionState::Connecting => "connecting".to_string(),
+                McpConnectionState::Failed => {
+                    if err.is_empty() {
+                        "failed".to_string()
+                    } else {
+                        format!("failed: {err}")
+                    }
+                }
+                _ => "disconnected".to_string(),
+            };
+            mcp_lines.push(format!("- {name}: {status_txt}"));
+        }
+        parts.push(mcp_lines.join("\n"));
+    }
 
     if !policy.custom_system_prompt.trim().is_empty() {
         parts.push(format!(
@@ -2372,8 +2621,8 @@ where
         timeout_secs
     );
     let tools = tools.for_subagent();
-    let sub_tools = tools.definitions_for_subagent(readonly);
-    let sub_tool_names: Vec<String> = sub_tools.iter().map(|d| d.name.clone()).collect();
+    let mut sub_tools = tools.definitions_for_subagent(readonly);
+    let mut sub_tool_names: Vec<String> = sub_tools.iter().map(|d| d.name.clone()).collect();
     let mut sub_messages = vec![ChatMessage {
         id: Uuid::new_v4().to_string(),
         role: "user".to_string(),
@@ -2650,6 +2899,11 @@ where
                             seq.emit(run_event::Payload::FileChanged(diff.clone()));
                             file_changes.push(diff);
                         }
+                        if let Some(discovery) = out.updated_mcp_discovery.clone() {
+                            seq.emit(run_event::Payload::McpDiscovery(discovery));
+                            sub_tools = tools.definitions_for_subagent(readonly);
+                            sub_tool_names = sub_tools.iter().map(|d| d.name.clone()).collect();
+                        }
                         out
                     }
                     Err(reason) => harness_tools::ToolExecutionOutput::err(format!(
@@ -2657,14 +2911,24 @@ where
                     )),
                 }
             };
+            let attached_images = if outcome.is_error {
+                Vec::new()
+            } else {
+                outcome.images.clone()
+            };
             result_blocks.push(ContentBlock {
                 kind: Some(content_block::Kind::ToolResult(ToolResult {
                     tool_use_id: tu.id,
                     content: outcome.content,
                     is_error: outcome.is_error,
-                    images: Vec::new(),
+                    images: outcome.images,
                 })),
             });
+            for img in attached_images {
+                result_blocks.push(ContentBlock {
+                    kind: Some(content_block::Kind::Image(img)),
+                });
+            }
         }
         if !result_blocks.is_empty() {
             sub_messages.push(ChatMessage {

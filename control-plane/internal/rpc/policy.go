@@ -10,6 +10,85 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
+func normalizeCommandPrefix(raw string) string {
+	return strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
+}
+
+func normalizeAndValidatePolicy(p *v1.ExecutionPolicy) error {
+	if p == nil {
+		return nil
+	}
+	if len(p.AllowedCommandPrefixes) > 0 {
+		cleaned := make([]string, 0, len(p.AllowedCommandPrefixes))
+		seen := make(map[string]struct{}, len(p.AllowedCommandPrefixes))
+		for _, raw := range p.AllowedCommandPrefixes {
+			norm := normalizeCommandPrefix(raw)
+			if norm == "" {
+				return fmt.Errorf("允许的命令前缀不能为空")
+			}
+			if strings.ContainsAny(norm, ";|&`><\r\n") || strings.Contains(norm, "$(") {
+				return fmt.Errorf("允许的命令前缀 %q 不能包含管道、重定向或命令替换符号", norm)
+			}
+			if _, ok := seen[norm]; !ok {
+				seen[norm] = struct{}{}
+				cleaned = append(cleaned, norm)
+			}
+		}
+		p.AllowedCommandPrefixes = cleaned
+	}
+	if len(p.DeniedCommandPrefixes) > 0 {
+		cleaned := make([]string, 0, len(p.DeniedCommandPrefixes))
+		seen := make(map[string]struct{}, len(p.DeniedCommandPrefixes))
+		for _, raw := range p.DeniedCommandPrefixes {
+			norm := normalizeCommandPrefix(raw)
+			if norm == "" {
+				return fmt.Errorf("禁止的命令前缀不能为空")
+			}
+			if _, ok := seen[norm]; !ok {
+				seen[norm] = struct{}{}
+				cleaned = append(cleaned, norm)
+			}
+		}
+		p.DeniedCommandPrefixes = cleaned
+	}
+	if p.Sandbox != nil {
+		if len(p.Sandbox.ExtraWritablePaths) > 0 {
+			cleaned := make([]string, 0, len(p.Sandbox.ExtraWritablePaths))
+			seen := make(map[string]struct{}, len(p.Sandbox.ExtraWritablePaths))
+			for _, raw := range p.Sandbox.ExtraWritablePaths {
+				trimmed := strings.TrimSpace(raw)
+				if trimmed == "" {
+					return fmt.Errorf("额外可写目录不能为空")
+				}
+				if trimmed == "/" {
+					return fmt.Errorf("额外可写目录不能设置为根目录 '/'")
+				}
+				if _, ok := seen[trimmed]; !ok {
+					seen[trimmed] = struct{}{}
+					cleaned = append(cleaned, trimmed)
+				}
+			}
+			p.Sandbox.ExtraWritablePaths = cleaned
+		}
+		if len(p.Sandbox.ProtectedWritePaths) > 0 {
+			cleaned := make([]string, 0, len(p.Sandbox.ProtectedWritePaths))
+			seen := make(map[string]struct{}, len(p.Sandbox.ProtectedWritePaths))
+			for _, raw := range p.Sandbox.ProtectedWritePaths {
+				trimmed := strings.TrimSpace(raw)
+				if trimmed == "" {
+					return fmt.Errorf("受保护路径不能为空")
+				}
+				if _, ok := seen[trimmed]; !ok {
+					seen[trimmed] = struct{}{}
+					cleaned = append(cleaned, trimmed)
+				}
+			}
+			p.Sandbox.ProtectedWritePaths = cleaned
+		}
+	}
+	return nil
+}
+
 // Plain proto3 scalars at their zero value and empty lists have no presence on
 // the wire. Validate their explicit paths before admission, including queued turns.
 func validatePolicyFields(paths []string) error {

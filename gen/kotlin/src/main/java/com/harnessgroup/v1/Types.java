@@ -147,6 +147,21 @@ public final class Types extends com.google.protobuf.GeneratedFile {
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_SandboxPolicy_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_SandboxCapabilities_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_SandboxCapabilities_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_SandboxStatus_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_SandboxStatus_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_SessionGrant_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_SessionGrant_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_ShellHookSpec_descriptor;
   static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
@@ -247,151 +262,173 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "\022\022\n\004name\030\003 \001(\tR\004name\022 \n\013description\030\004 \001(" +
         "\tR\013description\022\031\n\010skill_md\030\005 \001(\tR\007skillM" +
         "d\022:\n\rbundled_files\030\006 \003(\0132\025.harness.v1.Sk" +
-        "illFileR\014bundledFiles\"\241\001\n\010StdioMcp\022\030\n\007co" +
+        "illFileR\014bundledFiles\"\311\001\n\010StdioMcp\022\030\n\007co" +
         "mmand\030\001 \001(\tR\007command\022\022\n\004args\030\002 \003(\tR\004args" +
         "\022/\n\003env\030\003 \003(\0132\035.harness.v1.StdioMcp.EnvE" +
-        "ntryR\003env\0326\n\010EnvEntry\022\020\n\003key\030\001 \001(\tR\003key\022" +
-        "\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\223\001\n\007HttpMcp\022\020\n" +
+        "ntryR\003env\022&\n\017secret_env_keys\030\004 \003(\tR\rsecr" +
+        "etEnvKeys\0326\n\010EnvEntry\022\020\n\003key\030\001 \001(\tR\003key\022" +
+        "\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\301\001\n\007HttpMcp\022\020\n" +
         "\003url\030\001 \001(\tR\003url\022:\n\007headers\030\002 \003(\0132 .harne" +
-        "ss.v1.HttpMcp.HeadersEntryR\007headers\032:\n\014H" +
-        "eadersEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002" +
-        " \001(\tR\005value:\0028\001\"\307\001\n\rMcpServerSpec\022\016\n\002id\030" +
-        "\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022,\n\005stdio\030\003" +
-        " \001(\0132\024.harness.v1.StdioMcpH\000R\005stdio\022)\n\004h" +
-        "ttp\030\004 \001(\0132\023.harness.v1.HttpMcpH\000R\004http\022," +
-        "\n\022enabled_by_default\030\005 \001(\010R\020enabledByDef" +
-        "aultB\013\n\ttransport\"\315\001\n\014AcpAgentSpec\022\016\n\002id" +
-        "\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022\030\n\007comman" +
-        "d\030\003 \001(\tR\007command\022\022\n\004args\030\004 \003(\tR\004args\0223\n\003" +
-        "env\030\005 \003(\0132!.harness.v1.AcpAgentSpec.EnvE" +
-        "ntryR\003env\0326\n\010EnvEntry\022\020\n\003key\030\001 \001(\tR\003key\022" +
-        "\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\276\004\n\rModelEndpo" +
-        "int\022\035\n\nprofile_id\030\001 \001(\tR\tprofileId\022\022\n\004na" +
-        "me\030\002 \001(\tR\004name\022,\n\004kind\030\003 \001(\0162\030.harness.v" +
-        "1.ProviderKindR\004kind\022\031\n\010base_url\030\004 \001(\tR\007" +
-        "baseUrl\022\027\n\007api_key\030\005 \001(\tR\006apiKey\022\024\n\005mode" +
-        "l\030\006 \001(\tR\005model\022\035\n\nmax_tokens\030\007 \001(\005R\tmaxT" +
-        "okens\022%\n\013temperature\030\010 \001(\001H\000R\013temperatur" +
-        "e\210\001\001\022\026\n\006stream\030\t \001(\010R\006stream\0229\n\031use_max_" +
-        "completion_tokens\030\n \001(\010R\026useMaxCompletio" +
-        "nTokens\022P\n\rextra_headers\030\013 \003(\0132+.harness" +
-        ".v1.ModelEndpoint.ExtraHeadersEntryR\014ext" +
-        "raHeaders\022F\n\020reasoning_effort\030\014 \001(\0162\033.ha" +
-        "rness.v1.ReasoningEffortR\017reasoningEffor" +
-        "t\032?\n\021ExtraHeadersEntry\022\020\n\003key\030\001 \001(\tR\003key" +
-        "\022\024\n\005value\030\002 \001(\tR\005value:\0028\001B\016\n\014_temperatu" +
-        "re\"\263\001\n\014ModelRouting\022-\n\004main\030\001 \001(\0132\031.harn" +
-        "ess.v1.ModelEndpointR\004main\0227\n\tevaluator\030" +
-        "\002 \001(\0132\031.harness.v1.ModelEndpointR\tevalua" +
-        "tor\022;\n\013lightweight\030\003 \001(\0132\031.harness.v1.Mo" +
-        "delEndpointR\013lightweight\"\264\001\n\rSandboxPoli" +
-        "cy\022\030\n\007enabled\030\001 \001(\010R\007enabled\022#\n\rallow_ne" +
-        "twork\030\002 \001(\010R\014allowNetwork\0220\n\024extra_writa" +
-        "ble_paths\030\003 \003(\tR\022extraWritablePaths\0222\n\025p" +
-        "rotected_write_paths\030\004 \003(\tR\023protectedWri" +
-        "tePaths\"\221\001\n\rShellHookSpec\022+\n\005stage\030\001 \001(\016" +
-        "2\025.harness.v1.HookStageR\005stage\022\030\n\007matche" +
-        "r\030\002 \001(\tR\007matcher\022\030\n\007command\030\003 \001(\tR\007comma" +
-        "nd\022\037\n\013timeout_sec\030\004 \001(\005R\ntimeoutSec\"\217\t\n\017" +
-        "ExecutionPolicy\022C\n\017permission_mode\030\001 \001(\016" +
-        "2\032.harness.v1.PermissionModeR\016permission" +
-        "Mode\0223\n\007sandbox\030\002 \001(\0132\031.harness.v1.Sandb" +
-        "oxPolicyR\007sandbox\0228\n\030allowed_command_pre" +
-        "fixes\030\003 \003(\tR\026allowedCommandPrefixes\0226\n\027d" +
-        "enied_command_prefixes\030\004 \003(\tR\025deniedComm" +
-        "andPrefixes\022\035\n\nmax_rounds\030\005 \001(\005R\tmaxRoun" +
-        "ds\0222\n\025interrupt_timeout_sec\030\006 \001(\005R\023inter" +
-        "ruptTimeoutSec\022,\n\022max_artifact_bytes\030\007 \001" +
-        "(\003R\020maxArtifactBytes\022%\n\016goal_condition\030\010" +
-        " \001(\tR\rgoalCondition\022/\n\023checkpoints_enabl" +
-        "ed\030\t \001(\010R\022checkpointsEnabled\022/\n\005hooks\030\n " +
-        "\003(\0132\031.harness.v1.ShellHookSpecR\005hooks\0220\n" +
-        "\024custom_system_prompt\030\013 \001(\tR\022customSyste" +
-        "mPrompt\022\033\n\tplan_mode\030\014 \001(\010R\010planMode\022$\n\013" +
-        "limit_turns\030\r \001(\010H\000R\nlimitTurns\210\001\001\0225\n\024do" +
-        "om_loop_protection\030\016 \001(\010H\001R\022doomLoopProt" +
-        "ection\210\001\001\0220\n\024background_max_turns\030\017 \001(\005R" +
-        "\022backgroundMaxTurns\022,\n\022subagent_max_turn" +
-        "s\030\020 \001(\005R\020subagentMaxTurns\0228\n\030subagent_ti" +
-        "meout_seconds\030\021 \001(\005R\026subagentTimeoutSeco" +
-        "nds\0220\n\024custom_context_limit\030\022 \001(\010R\022custo" +
-        "mContextLimit\022,\n\022context_char_limit\030\023 \001(" +
-        "\005R\020contextCharLimit\022:\n\027context_soft_cap_" +
-        "tokens\030\024 \001(\005H\002R\024contextSoftCapTokens\210\001\001\022" +
-        " \n\tauto_wake\030\025 \001(\010H\003R\010autoWake\210\001\001\022/\n\023hea" +
-        "dless_background\030\026 \001(\010R\022headlessBackgrou" +
-        "ndB\016\n\014_limit_turnsB\027\n\025_doom_loop_protect" +
-        "ionB\032\n\030_context_soft_cap_tokensB\014\n\n_auto" +
-        "_wake\"\365\001\n\014ArtifactMeta\022\016\n\002id\030\001 \001(\tR\002id\022\025" +
-        "\n\006run_id\030\002 \001(\tR\005runId\022\032\n\010filename\030\003 \001(\tR" +
-        "\010filename\022\033\n\tmime_type\030\004 \001(\tR\010mimeType\022\035" +
-        "\n\nsize_bytes\030\005 \001(\003R\tsizeBytes\022\026\n\006sha256\030" +
-        "\006 \001(\tR\006sha256\022!\n\014download_url\030\007 \001(\tR\013dow" +
-        "nloadUrl\022+\n\022expires_at_unix_ms\030\010 \001(\003R\017ex" +
-        "piresAtUnixMs\"\261\001\n\016FileChangeDiff\022\022\n\004path" +
-        "\030\001 \001(\tR\004path\022!\n\014unified_diff\030\002 \001(\tR\013unif" +
-        "iedDiff\022\037\n\013change_kind\030\003 \001(\tR\nchangeKind" +
-        "\022\033\n\ttool_name\030\004 \001(\tR\010toolName\022*\n\021timesta" +
-        "mp_unix_ms\030\005 \001(\003R\017timestampUnixMs\"\262\001\n\nGi" +
-        "tOutcome\022\031\n\010head_sha\030\001 \001(\tR\007headSha\022\026\n\006b" +
-        "ranch\030\002 \001(\tR\006branch\022\026\n\006pushed\030\003 \001(\010R\006pus" +
-        "hed\0224\n\026uncommitted_diff_patch\030\004 \001(\tR\024unc" +
-        "ommittedDiffPatch\022#\n\rchanged_files\030\005 \003(\t" +
-        "R\014changedFiles\"\274\003\n\014UpdateStatus\022-\n\005phase" +
-        "\030\001 \001(\0162\027.harness.v1.UpdatePhaseR\005phase\022\'" +
-        "\n\017current_version\030\002 \001(\tR\016currentVersion\022" +
-        "%\n\016target_version\030\003 \001(\tR\rtargetVersion\022%" +
-        "\n\016latest_version\030\004 \001(\tR\rlatestVersion\022\032\n" +
-        "\010platform\030\005 \001(\tR\010platform\022)\n\020downloaded_" +
-        "bytes\030\006 \001(\003R\017downloadedBytes\022\037\n\013total_by" +
-        "tes\030\007 \001(\003R\ntotalBytes\022)\n\020progress_percen" +
-        "t\030\010 \001(\001R\017progressPercent\022\030\n\007message\030\t \001(" +
-        "\tR\007message\022\024\n\005error\030\n \001(\tR\005error\022+\n\022upda" +
-        "ted_at_unix_ms\030\013 \001(\003R\017updatedAtUnixMs\022\026\n" +
-        "\006commit\030\014 \001(\tR\006commit*z\n\nTodoStatus\022\033\n\027T" +
-        "ODO_STATUS_UNSPECIFIED\020\000\022\027\n\023TODO_STATUS_" +
-        "PENDING\020\001\022\033\n\027TODO_STATUS_IN_PROGRESS\020\002\022\031" +
-        "\n\025TODO_STATUS_COMPLETED\020\003*\221\002\n\rUsageCateg" +
-        "ory\022\036\n\032USAGE_CATEGORY_UNSPECIFIED\020\000\022\027\n\023U" +
-        "SAGE_CATEGORY_MAIN\020\001\022\031\n\025USAGE_CATEGORY_M" +
-        "EMORY\020\002\022\035\n\031USAGE_CATEGORY_COMPACTION\020\003\022\030" +
-        "\n\024USAGE_CATEGORY_TITLE\020\004\022\033\n\027USAGE_CATEGO" +
-        "RY_WORKFLOW\020\005\022\033\n\027USAGE_CATEGORY_SUBAGENT" +
-        "\020\006\022\033\n\027USAGE_CATEGORY_TEAMMATE\020\007\022\034\n\030USAGE" +
-        "_CATEGORY_EVALUATOR\020\010*t\n\020MemoryMutationO" +
-        "p\022\"\n\036MEMORY_MUTATION_OP_UNSPECIFIED\020\000\022\035\n" +
-        "\031MEMORY_MUTATION_OP_UPSERT\020\001\022\035\n\031MEMORY_M" +
-        "UTATION_OP_DELETE\020\002*\256\001\n\014ProviderKind\022\035\n\031" +
-        "PROVIDER_KIND_UNSPECIFIED\020\000\022#\n\037PROVIDER_" +
-        "KIND_OPENAI_COMPATIBLE\020\001\022\"\n\036PROVIDER_KIN" +
-        "D_OPENAI_RESPONSES\020\002\022\033\n\027PROVIDER_KIND_AN" +
-        "THROPIC\020\003\022\031\n\025PROVIDER_KIND_CHATGPT\020\004*\243\001\n" +
-        "\017ReasoningEffort\022 \n\034REASONING_EFFORT_UNS" +
-        "PECIFIED\020\000\022\034\n\030REASONING_EFFORT_MINIMAL\020\001" +
-        "\022\030\n\024REASONING_EFFORT_LOW\020\002\022\033\n\027REASONING_" +
-        "EFFORT_MEDIUM\020\003\022\031\n\025REASONING_EFFORT_HIGH" +
-        "\020\004*\213\001\n\016PermissionMode\022\037\n\033PERMISSION_MODE" +
-        "_UNSPECIFIED\020\000\022\027\n\023PERMISSION_MODE_ASK\020\001\022" +
-        " \n\034PERMISSION_MODE_AUTO_APPROVE\020\002\022\035\n\031PER" +
-        "MISSION_MODE_READ_ONLY\020\003*\232\001\n\tHookStage\022\032" +
-        "\n\026HOOK_STAGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE" +
-        "_USER_PROMPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_" +
-        "TOOL_USE\020\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003" +
-        "\022\023\n\017HOOK_STAGE_STOP\020\004*\307\001\n\013PauseReason\022\034\n" +
-        "\030PAUSE_REASON_UNSPECIFIED\020\000\022\033\n\027PAUSE_REA" +
-        "SON_TURN_LIMIT\020\001\022\033\n\027PAUSE_REASON_LOOP_GU" +
-        "ARD\020\002\022\033\n\027PAUSE_REASON_MAX_TOKENS\020\003\022$\n PA" +
-        "USE_REASON_MALFORMED_TOOL_CALL\020\004\022\035\n\031PAUS" +
-        "E_REASON_USER_STOPPED\020\005*\347\001\n\013UpdatePhase\022" +
-        "\034\n\030UPDATE_PHASE_UNSPECIFIED\020\000\022\025\n\021UPDATE_" +
-        "PHASE_IDLE\020\001\022\031\n\025UPDATE_PHASE_CHECKING\020\002\022" +
-        "\032\n\026UPDATE_PHASE_AVAILABLE\020\003\022\034\n\030UPDATE_PH" +
-        "ASE_DOWNLOADING\020\004\022\031\n\025UPDATE_PHASE_UPDATI" +
-        "NG\020\005\022\032\n\026UPDATE_PHASE_COMPLETED\020\006\022\027\n\023UPDA" +
-        "TE_PHASE_FAILED\020\007Br\n\023com.harnessgroup.v1" +
-        "P\001ZFgithub.com/zhangjiongai-debug/Harnes" +
-        "sGroup/gen/go/harness/v1;harnessv1\252\002\nHar" +
-        "ness.V1\272\002\003HV1b\006proto3"
+        "ss.v1.HttpMcp.HeadersEntryR\007headers\022,\n\022s" +
+        "ecret_header_keys\030\003 \003(\tR\020secretHeaderKey" +
+        "s\032:\n\014HeadersEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005v" +
+        "alue\030\002 \001(\tR\005value:\0028\001\"\307\001\n\rMcpServerSpec\022" +
+        "\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022,\n\005s" +
+        "tdio\030\003 \001(\0132\024.harness.v1.StdioMcpH\000R\005stdi" +
+        "o\022)\n\004http\030\004 \001(\0132\023.harness.v1.HttpMcpH\000R\004" +
+        "http\022,\n\022enabled_by_default\030\005 \001(\010R\020enable" +
+        "dByDefaultB\013\n\ttransport\"\315\001\n\014AcpAgentSpec" +
+        "\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022\030\n\007" +
+        "command\030\003 \001(\tR\007command\022\022\n\004args\030\004 \003(\tR\004ar" +
+        "gs\0223\n\003env\030\005 \003(\0132!.harness.v1.AcpAgentSpe" +
+        "c.EnvEntryR\003env\0326\n\010EnvEntry\022\020\n\003key\030\001 \001(\t" +
+        "R\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\276\004\n\rMode" +
+        "lEndpoint\022\035\n\nprofile_id\030\001 \001(\tR\tprofileId" +
+        "\022\022\n\004name\030\002 \001(\tR\004name\022,\n\004kind\030\003 \001(\0162\030.har" +
+        "ness.v1.ProviderKindR\004kind\022\031\n\010base_url\030\004" +
+        " \001(\tR\007baseUrl\022\027\n\007api_key\030\005 \001(\tR\006apiKey\022\024" +
+        "\n\005model\030\006 \001(\tR\005model\022\035\n\nmax_tokens\030\007 \001(\005" +
+        "R\tmaxTokens\022%\n\013temperature\030\010 \001(\001H\000R\013temp" +
+        "erature\210\001\001\022\026\n\006stream\030\t \001(\010R\006stream\0229\n\031us" +
+        "e_max_completion_tokens\030\n \001(\010R\026useMaxCom" +
+        "pletionTokens\022P\n\rextra_headers\030\013 \003(\0132+.h" +
+        "arness.v1.ModelEndpoint.ExtraHeadersEntr" +
+        "yR\014extraHeaders\022F\n\020reasoning_effort\030\014 \001(" +
+        "\0162\033.harness.v1.ReasoningEffortR\017reasonin" +
+        "gEffort\032?\n\021ExtraHeadersEntry\022\020\n\003key\030\001 \001(" +
+        "\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001B\016\n\014_tem" +
+        "perature\"\263\001\n\014ModelRouting\022-\n\004main\030\001 \001(\0132" +
+        "\031.harness.v1.ModelEndpointR\004main\0227\n\teval" +
+        "uator\030\002 \001(\0132\031.harness.v1.ModelEndpointR\t" +
+        "evaluator\022;\n\013lightweight\030\003 \001(\0132\031.harness" +
+        ".v1.ModelEndpointR\013lightweight\"\264\001\n\rSandb" +
+        "oxPolicy\022\030\n\007enabled\030\001 \001(\010R\007enabled\022#\n\ral" +
+        "low_network\030\002 \001(\010R\014allowNetwork\0220\n\024extra" +
+        "_writable_paths\030\003 \003(\tR\022extraWritablePath" +
+        "s\0222\n\025protected_write_paths\030\004 \003(\tR\023protec" +
+        "tedWritePaths\"\226\002\n\023SandboxCapabilities\022\030\n" +
+        "\007backend\030\001 \001(\tR\007backend\0221\n\024filesystem_is" +
+        "olation\030\002 \001(\010R\023filesystemIsolation\022+\n\021ne" +
+        "twork_isolation\030\003 \001(\010R\020networkIsolation\022" +
+        "!\n\014in_container\030\004 \001(\010R\013inContainer\022\026\n\006de" +
+        "tail\030\005 \001(\tR\006detail\022!\n\014landlock_abi\030\006 \001(\005" +
+        "R\013landlockAbi\022\'\n\017bwrap_available\030\007 \001(\010R\016" +
+        "bwrapAvailable\"\342\001\n\rSandboxStatus\022\030\n\007back" +
+        "end\030\001 \001(\tR\007backend\022\030\n\007enabled\030\002 \001(\010R\007ena" +
+        "bled\0223\n\025filesystem_restricted\030\003 \001(\010R\024fil" +
+        "esystemRestricted\022-\n\022network_restricted\030" +
+        "\004 \001(\010R\021networkRestricted\022!\n\014in_container" +
+        "\030\005 \001(\010R\013inContainer\022\026\n\006detail\030\006 \001(\tR\006det" +
+        "ail\"\314\001\n\014SessionGrant\022\016\n\002id\030\001 \001(\tR\002id\022\035\n\n" +
+        "session_id\030\002 \001(\tR\tsessionId\022)\n\004kind\030\003 \001(" +
+        "\0162\025.harness.v1.GrantKindR\004kind\022\024\n\005value\030" +
+        "\004 \001(\tR\005value\022\037\n\013agent_scope\030\005 \001(\tR\nagent" +
+        "Scope\022+\n\022created_at_unix_ms\030\006 \001(\003R\017creat" +
+        "edAtUnixMs\"\221\001\n\rShellHookSpec\022+\n\005stage\030\001 " +
+        "\001(\0162\025.harness.v1.HookStageR\005stage\022\030\n\007mat" +
+        "cher\030\002 \001(\tR\007matcher\022\030\n\007command\030\003 \001(\tR\007co" +
+        "mmand\022\037\n\013timeout_sec\030\004 \001(\005R\ntimeoutSec\"\217" +
+        "\t\n\017ExecutionPolicy\022C\n\017permission_mode\030\001 " +
+        "\001(\0162\032.harness.v1.PermissionModeR\016permiss" +
+        "ionMode\0223\n\007sandbox\030\002 \001(\0132\031.harness.v1.Sa" +
+        "ndboxPolicyR\007sandbox\0228\n\030allowed_command_" +
+        "prefixes\030\003 \003(\tR\026allowedCommandPrefixes\0226" +
+        "\n\027denied_command_prefixes\030\004 \003(\tR\025deniedC" +
+        "ommandPrefixes\022\035\n\nmax_rounds\030\005 \001(\005R\tmaxR" +
+        "ounds\0222\n\025interrupt_timeout_sec\030\006 \001(\005R\023in" +
+        "terruptTimeoutSec\022,\n\022max_artifact_bytes\030" +
+        "\007 \001(\003R\020maxArtifactBytes\022%\n\016goal_conditio" +
+        "n\030\010 \001(\tR\rgoalCondition\022/\n\023checkpoints_en" +
+        "abled\030\t \001(\010R\022checkpointsEnabled\022/\n\005hooks" +
+        "\030\n \003(\0132\031.harness.v1.ShellHookSpecR\005hooks" +
+        "\0220\n\024custom_system_prompt\030\013 \001(\tR\022customSy" +
+        "stemPrompt\022\033\n\tplan_mode\030\014 \001(\010R\010planMode\022" +
+        "$\n\013limit_turns\030\r \001(\010H\000R\nlimitTurns\210\001\001\0225\n" +
+        "\024doom_loop_protection\030\016 \001(\010H\001R\022doomLoopP" +
+        "rotection\210\001\001\0220\n\024background_max_turns\030\017 \001" +
+        "(\005R\022backgroundMaxTurns\022,\n\022subagent_max_t" +
+        "urns\030\020 \001(\005R\020subagentMaxTurns\0228\n\030subagent" +
+        "_timeout_seconds\030\021 \001(\005R\026subagentTimeoutS" +
+        "econds\0220\n\024custom_context_limit\030\022 \001(\010R\022cu" +
+        "stomContextLimit\022,\n\022context_char_limit\030\023" +
+        " \001(\005R\020contextCharLimit\022:\n\027context_soft_c" +
+        "ap_tokens\030\024 \001(\005H\002R\024contextSoftCapTokens\210" +
+        "\001\001\022 \n\tauto_wake\030\025 \001(\010H\003R\010autoWake\210\001\001\022/\n\023" +
+        "headless_background\030\026 \001(\010R\022headlessBackg" +
+        "roundB\016\n\014_limit_turnsB\027\n\025_doom_loop_prot" +
+        "ectionB\032\n\030_context_soft_cap_tokensB\014\n\n_a" +
+        "uto_wake\"\365\001\n\014ArtifactMeta\022\016\n\002id\030\001 \001(\tR\002i" +
+        "d\022\025\n\006run_id\030\002 \001(\tR\005runId\022\032\n\010filename\030\003 \001" +
+        "(\tR\010filename\022\033\n\tmime_type\030\004 \001(\tR\010mimeTyp" +
+        "e\022\035\n\nsize_bytes\030\005 \001(\003R\tsizeBytes\022\026\n\006sha2" +
+        "56\030\006 \001(\tR\006sha256\022!\n\014download_url\030\007 \001(\tR\013" +
+        "downloadUrl\022+\n\022expires_at_unix_ms\030\010 \001(\003R" +
+        "\017expiresAtUnixMs\"\261\001\n\016FileChangeDiff\022\022\n\004p" +
+        "ath\030\001 \001(\tR\004path\022!\n\014unified_diff\030\002 \001(\tR\013u" +
+        "nifiedDiff\022\037\n\013change_kind\030\003 \001(\tR\nchangeK" +
+        "ind\022\033\n\ttool_name\030\004 \001(\tR\010toolName\022*\n\021time" +
+        "stamp_unix_ms\030\005 \001(\003R\017timestampUnixMs\"\262\001\n" +
+        "\nGitOutcome\022\031\n\010head_sha\030\001 \001(\tR\007headSha\022\026" +
+        "\n\006branch\030\002 \001(\tR\006branch\022\026\n\006pushed\030\003 \001(\010R\006" +
+        "pushed\0224\n\026uncommitted_diff_patch\030\004 \001(\tR\024" +
+        "uncommittedDiffPatch\022#\n\rchanged_files\030\005 " +
+        "\003(\tR\014changedFiles\"\274\003\n\014UpdateStatus\022-\n\005ph" +
+        "ase\030\001 \001(\0162\027.harness.v1.UpdatePhaseR\005phas" +
+        "e\022\'\n\017current_version\030\002 \001(\tR\016currentVersi" +
+        "on\022%\n\016target_version\030\003 \001(\tR\rtargetVersio" +
+        "n\022%\n\016latest_version\030\004 \001(\tR\rlatestVersion" +
+        "\022\032\n\010platform\030\005 \001(\tR\010platform\022)\n\020download" +
+        "ed_bytes\030\006 \001(\003R\017downloadedBytes\022\037\n\013total" +
+        "_bytes\030\007 \001(\003R\ntotalBytes\022)\n\020progress_per" +
+        "cent\030\010 \001(\001R\017progressPercent\022\030\n\007message\030\t" +
+        " \001(\tR\007message\022\024\n\005error\030\n \001(\tR\005error\022+\n\022u" +
+        "pdated_at_unix_ms\030\013 \001(\003R\017updatedAtUnixMs" +
+        "\022\026\n\006commit\030\014 \001(\tR\006commit*z\n\nTodoStatus\022\033" +
+        "\n\027TODO_STATUS_UNSPECIFIED\020\000\022\027\n\023TODO_STAT" +
+        "US_PENDING\020\001\022\033\n\027TODO_STATUS_IN_PROGRESS\020" +
+        "\002\022\031\n\025TODO_STATUS_COMPLETED\020\003*\221\002\n\rUsageCa" +
+        "tegory\022\036\n\032USAGE_CATEGORY_UNSPECIFIED\020\000\022\027" +
+        "\n\023USAGE_CATEGORY_MAIN\020\001\022\031\n\025USAGE_CATEGOR" +
+        "Y_MEMORY\020\002\022\035\n\031USAGE_CATEGORY_COMPACTION\020" +
+        "\003\022\030\n\024USAGE_CATEGORY_TITLE\020\004\022\033\n\027USAGE_CAT" +
+        "EGORY_WORKFLOW\020\005\022\033\n\027USAGE_CATEGORY_SUBAG" +
+        "ENT\020\006\022\033\n\027USAGE_CATEGORY_TEAMMATE\020\007\022\034\n\030US" +
+        "AGE_CATEGORY_EVALUATOR\020\010*t\n\020MemoryMutati" +
+        "onOp\022\"\n\036MEMORY_MUTATION_OP_UNSPECIFIED\020\000" +
+        "\022\035\n\031MEMORY_MUTATION_OP_UPSERT\020\001\022\035\n\031MEMOR" +
+        "Y_MUTATION_OP_DELETE\020\002*\256\001\n\014ProviderKind\022" +
+        "\035\n\031PROVIDER_KIND_UNSPECIFIED\020\000\022#\n\037PROVID" +
+        "ER_KIND_OPENAI_COMPATIBLE\020\001\022\"\n\036PROVIDER_" +
+        "KIND_OPENAI_RESPONSES\020\002\022\033\n\027PROVIDER_KIND" +
+        "_ANTHROPIC\020\003\022\031\n\025PROVIDER_KIND_CHATGPT\020\004*" +
+        "\243\001\n\017ReasoningEffort\022 \n\034REASONING_EFFORT_" +
+        "UNSPECIFIED\020\000\022\034\n\030REASONING_EFFORT_MINIMA" +
+        "L\020\001\022\030\n\024REASONING_EFFORT_LOW\020\002\022\033\n\027REASONI" +
+        "NG_EFFORT_MEDIUM\020\003\022\031\n\025REASONING_EFFORT_H" +
+        "IGH\020\004*\213\001\n\016PermissionMode\022\037\n\033PERMISSION_M" +
+        "ODE_UNSPECIFIED\020\000\022\027\n\023PERMISSION_MODE_ASK" +
+        "\020\001\022 \n\034PERMISSION_MODE_AUTO_APPROVE\020\002\022\035\n\031" +
+        "PERMISSION_MODE_READ_ONLY\020\003*[\n\tGrantKind" +
+        "\022\032\n\026GRANT_KIND_UNSPECIFIED\020\000\022\023\n\017GRANT_KI" +
+        "ND_TOOL\020\001\022\035\n\031GRANT_KIND_COMMAND_PREFIX\020\002" +
+        "*\232\001\n\tHookStage\022\032\n\026HOOK_STAGE_UNSPECIFIED" +
+        "\020\000\022!\n\035HOOK_STAGE_USER_PROMPT_SUBMIT\020\001\022\033\n" +
+        "\027HOOK_STAGE_PRE_TOOL_USE\020\002\022\034\n\030HOOK_STAGE" +
+        "_POST_TOOL_USE\020\003\022\023\n\017HOOK_STAGE_STOP\020\004*\307\001" +
+        "\n\013PauseReason\022\034\n\030PAUSE_REASON_UNSPECIFIE" +
+        "D\020\000\022\033\n\027PAUSE_REASON_TURN_LIMIT\020\001\022\033\n\027PAUS" +
+        "E_REASON_LOOP_GUARD\020\002\022\033\n\027PAUSE_REASON_MA" +
+        "X_TOKENS\020\003\022$\n PAUSE_REASON_MALFORMED_TOO" +
+        "L_CALL\020\004\022\035\n\031PAUSE_REASON_USER_STOPPED\020\005*" +
+        "\347\001\n\013UpdatePhase\022\034\n\030UPDATE_PHASE_UNSPECIF" +
+        "IED\020\000\022\025\n\021UPDATE_PHASE_IDLE\020\001\022\031\n\025UPDATE_P" +
+        "HASE_CHECKING\020\002\022\032\n\026UPDATE_PHASE_AVAILABL" +
+        "E\020\003\022\034\n\030UPDATE_PHASE_DOWNLOADING\020\004\022\031\n\025UPD" +
+        "ATE_PHASE_UPDATING\020\005\022\032\n\026UPDATE_PHASE_COM" +
+        "PLETED\020\006\022\027\n\023UPDATE_PHASE_FAILED\020\007Br\n\023com" +
+        ".harnessgroup.v1P\001ZFgithub.com/zhangjion" +
+        "gai-debug/HarnessGroup/gen/go/harness/v1" +
+        ";harnessv1\252\002\nHarness.V1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -485,7 +522,7 @@ public final class Types extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_StdioMcp_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_StdioMcp_descriptor,
-        new java.lang.String[] { "Command", "Args", "Env", });
+        new java.lang.String[] { "Command", "Args", "Env", "SecretEnvKeys", });
     internal_static_harness_v1_StdioMcp_EnvEntry_descriptor =
       internal_static_harness_v1_StdioMcp_descriptor.getNestedType(0);
     internal_static_harness_v1_StdioMcp_EnvEntry_fieldAccessorTable = new
@@ -497,7 +534,7 @@ public final class Types extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_HttpMcp_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_HttpMcp_descriptor,
-        new java.lang.String[] { "Url", "Headers", });
+        new java.lang.String[] { "Url", "Headers", "SecretHeaderKeys", });
     internal_static_harness_v1_HttpMcp_HeadersEntry_descriptor =
       internal_static_harness_v1_HttpMcp_descriptor.getNestedType(0);
     internal_static_harness_v1_HttpMcp_HeadersEntry_fieldAccessorTable = new
@@ -546,38 +583,56 @@ public final class Types extends com.google.protobuf.GeneratedFile {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_SandboxPolicy_descriptor,
         new java.lang.String[] { "Enabled", "AllowNetwork", "ExtraWritablePaths", "ProtectedWritePaths", });
-    internal_static_harness_v1_ShellHookSpec_descriptor =
+    internal_static_harness_v1_SandboxCapabilities_descriptor =
       getDescriptor().getMessageType(20);
+    internal_static_harness_v1_SandboxCapabilities_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_SandboxCapabilities_descriptor,
+        new java.lang.String[] { "Backend", "FilesystemIsolation", "NetworkIsolation", "InContainer", "Detail", "LandlockAbi", "BwrapAvailable", });
+    internal_static_harness_v1_SandboxStatus_descriptor =
+      getDescriptor().getMessageType(21);
+    internal_static_harness_v1_SandboxStatus_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_SandboxStatus_descriptor,
+        new java.lang.String[] { "Backend", "Enabled", "FilesystemRestricted", "NetworkRestricted", "InContainer", "Detail", });
+    internal_static_harness_v1_SessionGrant_descriptor =
+      getDescriptor().getMessageType(22);
+    internal_static_harness_v1_SessionGrant_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_SessionGrant_descriptor,
+        new java.lang.String[] { "Id", "SessionId", "Kind", "Value", "AgentScope", "CreatedAtUnixMs", });
+    internal_static_harness_v1_ShellHookSpec_descriptor =
+      getDescriptor().getMessageType(23);
     internal_static_harness_v1_ShellHookSpec_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ShellHookSpec_descriptor,
         new java.lang.String[] { "Stage", "Matcher", "Command", "TimeoutSec", });
     internal_static_harness_v1_ExecutionPolicy_descriptor =
-      getDescriptor().getMessageType(21);
+      getDescriptor().getMessageType(24);
     internal_static_harness_v1_ExecutionPolicy_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ExecutionPolicy_descriptor,
         new java.lang.String[] { "PermissionMode", "Sandbox", "AllowedCommandPrefixes", "DeniedCommandPrefixes", "MaxRounds", "InterruptTimeoutSec", "MaxArtifactBytes", "GoalCondition", "CheckpointsEnabled", "Hooks", "CustomSystemPrompt", "PlanMode", "LimitTurns", "DoomLoopProtection", "BackgroundMaxTurns", "SubagentMaxTurns", "SubagentTimeoutSeconds", "CustomContextLimit", "ContextCharLimit", "ContextSoftCapTokens", "AutoWake", "HeadlessBackground", });
     internal_static_harness_v1_ArtifactMeta_descriptor =
-      getDescriptor().getMessageType(22);
+      getDescriptor().getMessageType(25);
     internal_static_harness_v1_ArtifactMeta_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ArtifactMeta_descriptor,
         new java.lang.String[] { "Id", "RunId", "Filename", "MimeType", "SizeBytes", "Sha256", "DownloadUrl", "ExpiresAtUnixMs", });
     internal_static_harness_v1_FileChangeDiff_descriptor =
-      getDescriptor().getMessageType(23);
+      getDescriptor().getMessageType(26);
     internal_static_harness_v1_FileChangeDiff_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_FileChangeDiff_descriptor,
         new java.lang.String[] { "Path", "UnifiedDiff", "ChangeKind", "ToolName", "TimestampUnixMs", });
     internal_static_harness_v1_GitOutcome_descriptor =
-      getDescriptor().getMessageType(24);
+      getDescriptor().getMessageType(27);
     internal_static_harness_v1_GitOutcome_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GitOutcome_descriptor,
         new java.lang.String[] { "HeadSha", "Branch", "Pushed", "UncommittedDiffPatch", "ChangedFiles", });
     internal_static_harness_v1_UpdateStatus_descriptor =
-      getDescriptor().getMessageType(25);
+      getDescriptor().getMessageType(28);
     internal_static_harness_v1_UpdateStatus_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UpdateStatus_descriptor,

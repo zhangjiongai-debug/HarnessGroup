@@ -94,6 +94,9 @@ func (s *ExecutionService) SubmitTurn(
 	if err := validatePolicyFields(msg.PolicyOverrideFields); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	if err := normalizeAndValidatePolicy(msg.PolicyOverride); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	projectID, sessionID, title := msg.ProjectId, msg.SessionId, "新会话"
 	now := time.Now().UnixMilli()
 	var options string
@@ -244,6 +247,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		if err != nil {
 			return 0, connect.NewError(connect.CodeInternal, err)
 		}
+		grants, _ := s.store.ListSessionGrants(ctx, sessionID)
 		bundle = &v1.TaskDispatchBundle{
 			TenantId:        "default",
 			ProjectId:       projectID,
@@ -261,6 +265,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			Policy:          resolvePolicy(msg.PolicyOverride, proj, msg.PolicyOverrideFields...),
 			CompactContext:  msg.CompactContext,
 			ContinueRun:     msg.ContinueRun,
+			SessionGrants:   grants,
 		}
 	}
 	// Do not send credentials or executable specs to a worker that cannot
@@ -473,7 +478,7 @@ func (s *ExecutionService) ResolveInterrupt(
 	if res == nil || res.InterruptId == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("resolution with interrupt_id is required"))
 	}
-	if res.Decision < v1.InterruptDecision_INTERRUPT_DECISION_ALLOW_ONCE || res.Decision > v1.InterruptDecision_INTERRUPT_DECISION_DENY {
+	if res.Decision < v1.InterruptDecision_INTERRUPT_DECISION_ALLOW_ONCE || res.Decision > v1.InterruptDecision_INTERRUPT_DECISION_ALLOW_PREFIX_RULE {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid interrupt decision"))
 	}
 	if err := s.store.QueueResolution(ctx, res); err != nil {
@@ -489,6 +494,62 @@ func (s *ExecutionService) ResolveInterrupt(
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("审批已保存，工作端重连后会自动转发，也可重试相同决定"))
 	}
 	return connect.NewResponse(&v1.ResolveInterruptResponse{Ok: true}), nil
+}
+
+func (s *ExecutionService) ListPendingInterrupts(
+	ctx context.Context,
+	req *connect.Request[v1.ListPendingInterruptsRequest],
+) (*connect.Response[v1.ListPendingInterruptsResponse], error) {
+	list, err := s.store.ListPendingInterrupts(ctx, req.Msg.ProjectId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.ListPendingInterruptsResponse{Interrupts: list}), nil
+}
+
+func (s *ExecutionService) RevokeSessionGrant(
+	ctx context.Context,
+	req *connect.Request[v1.RevokeSessionGrantRequest],
+) (*connect.Response[v1.RevokeSessionGrantResponse], error) {
+	if strings.TrimSpace(req.Msg.SessionId) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id is required"))
+	}
+	if !req.Msg.RevokeAll && strings.TrimSpace(req.Msg.GrantId) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("grant_id or revoke_all is required"))
+	}
+	remaining, revoked, err := s.store.RevokeSessionGrant(ctx, req.Msg.SessionId, req.Msg.GrantId, req.Msg.RevokeAll)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	cmd := &v1.RevokeSessionGrantCommand{
+		SessionId: req.Msg.SessionId,
+		RevokeAll: req.Msg.RevokeAll,
+	}
+	if revoked != nil {
+		cmd.Kind = revoked.Kind
+		cmd.Value = revoked.Value
+	}
+	if sess, serr := s.store.GetSession(ctx, req.Msg.SessionId); serr == nil && sess.GetSummary().GetActiveRunId() != "" {
+		cmd.RunId = sess.Summary.ActiveRunId
+	}
+	s.hub.SendRevokeGrant(cmd)
+	return connect.NewResponse(&v1.RevokeSessionGrantResponse{Grants: remaining}), nil
+}
+
+func (s *ExecutionService) RetryMcpServer(
+	_ context.Context,
+	req *connect.Request[v1.RetryMcpServerRequest],
+) (*connect.Response[v1.RetryMcpServerResponse], error) {
+	if strings.TrimSpace(req.Msg.RunId) == "" || strings.TrimSpace(req.Msg.ServerId) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("run_id and server_id are required"))
+	}
+	if err := s.hub.SendRetryMcp(req.Msg.RunId, req.Msg.ServerId); err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	return connect.NewResponse(&v1.RetryMcpServerResponse{Ok: true}), nil
 }
 
 func (s *ExecutionService) CancelRun(
@@ -756,7 +817,7 @@ func (s *ExecutionService) resolveMcpServers(
 	if proj == nil || proj.Project == nil || (req.UseMcpIdsOverride && len(req.McpIdsOverride) == 0) {
 		return nil, nil
 	}
-	all, err := s.store.ListMcpServers(ctx)
+	allStored, err := s.store.ListStoredMcpServers(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -766,7 +827,11 @@ func (s *ExecutionService) resolveMcpServers(
 	}
 	requested := toSet(req.McpIdsOverride)
 	var out []*v1.McpServerSpec
-	for _, m := range all {
+	for _, stored := range allStored {
+		m := stored.Spec
+		if m == nil {
+			continue
+		}
 		// An explicit workspace selection is an upper bound, even on retries.
 		if selected != nil {
 			if _, ok := selected[m.Id]; !ok {
@@ -780,7 +845,11 @@ func (s *ExecutionService) resolveMcpServers(
 				continue
 			}
 		}
-		out = append(out, m)
+		decrypted, err := decryptMcpForDispatch(s.vault, stored)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, decrypted)
 	}
 	return out, nil
 }

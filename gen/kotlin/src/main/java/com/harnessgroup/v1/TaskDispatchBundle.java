@@ -47,6 +47,7 @@ private static final long serialVersionUID = 0L;
     githubAccessToken_ = "";
     githubBotName_ = "";
     githubBotEmail_ = "";
+    sessionGrants_ = emptyList(com.harnessgroup.v1.SessionGrant.class);
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -944,6 +945,77 @@ private static final long serialVersionUID = 0L;
     return continueRun_;
   }
 
+  public static final int SESSION_GRANTS_FIELD_NUMBER = 24;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.SessionGrant> sessionGrants_ =
+      emptyList(com.harnessgroup.v1.SessionGrant.class);
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.SessionGrant> getSessionGrantsList() {
+    return sessionGrants_;
+  }
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.SessionGrantOrBuilder> 
+      getSessionGrantsOrBuilderList() {
+    return sessionGrants_;
+  }
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  @java.lang.Override
+  public int getSessionGrantsCount() {
+    return sessionGrants_.size();
+  }
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.SessionGrant getSessionGrants(int index) {
+    return sessionGrants_.get(index);
+  }
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.SessionGrantOrBuilder getSessionGrantsOrBuilder(
+      int index) {
+    return sessionGrants_.get(index);
+  }
+  private void writeSessionGrantsField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < sessionGrants_.size(); i++) {
+      com.harnessgroup.v1.SessionGrant tmp = sessionGrants_.get(i);
+      output.writeUInt32NoTag(194);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -1015,6 +1087,7 @@ private static final long serialVersionUID = 0L;
     if (continueRun_ != false) {
       output.writeBool(23, continueRun_);
     }
+    writeSessionGrantsField(output);
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -1132,6 +1205,15 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(23, continueRun_);
     }
+
+        {
+          final int count = sessionGrants_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(sessionGrants_.get(i));
+          }
+          size += 2 * count;
+        }
     return size;
   }
   @java.lang.Override
@@ -1217,6 +1299,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getGithubBotEmail())) return false;
     if (getContinueRun()
         != other.getContinueRun()) return false;
+    if (!getSessionGrantsList()
+        .equals(other.getSessionGrantsList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1299,6 +1383,10 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + CONTINUE_RUN_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getContinueRun());
+    if (getSessionGrantsCount() > 0) {
+      hash = (37 * hash) + SESSION_GRANTS_FIELD_NUMBER;
+      hash = (53 * hash) + getSessionGrantsList().hashCode();
+    }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1444,6 +1532,7 @@ private static final long serialVersionUID = 0L;
         internalGetAcpAgentsFieldBuilder();
         internalGetModelsFieldBuilder();
         internalGetPolicyFieldBuilder();
+        internalGetSessionGrantsFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1529,6 +1618,13 @@ private static final long serialVersionUID = 0L;
       githubBotName_ = "";
       githubBotEmail_ = "";
       continueRun_ = false;
+      if (sessionGrantsBuilder_ == null) {
+        sessionGrants_ = emptyList(com.harnessgroup.v1.SessionGrant.class);
+      } else {
+        sessionGrants_ = null;
+        sessionGrantsBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00800000);;
       return this;
     }
 
@@ -1688,6 +1784,14 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x00400000) != 0)) {
         result.continueRun_ = continueRun_;
         
+      }
+      if (((from_bitField0_ & 0x00800000) != 0)) {
+      if (sessionGrantsBuilder_ == null) {
+        sessionGrants_.makeImmutable();
+        result.sessionGrants_ = sessionGrants_;
+      } else {
+        result.sessionGrants_ = sessionGrantsBuilder_.buildProtobufList();
+      }
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1941,6 +2045,34 @@ private static final long serialVersionUID = 0L;
       if (other.getContinueRun() != false) {
         setContinueRun(other.getContinueRun());
       }
+      if (sessionGrantsBuilder_ == null) {
+        if (!other.sessionGrants_.isEmpty()) {
+          if (sessionGrants_.isEmpty()) {
+            sessionGrants_ = other.sessionGrants_;
+            bitField0_ |= 0x00800000;
+          } else {
+            ensureSessionGrantsIsMutable();
+            sessionGrants_.addAll(other.sessionGrants_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.sessionGrants_.isEmpty()) {
+          if (sessionGrantsBuilder_.isEmpty()) {
+            sessionGrantsBuilder_.dispose();
+            sessionGrantsBuilder_ = null;
+            sessionGrants_ = other.sessionGrants_;
+            bitField0_ |= 0x00800000;
+            sessionGrantsBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetSessionGrantsFieldBuilder() : null;
+          } else {
+            sessionGrantsBuilder_.addAllMessages(other.sessionGrants_);
+            bitField0_ |= 0x00800000;
+          }
+          onChanged();
+        }
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -2129,6 +2261,20 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00400000;
               break;
             } // case 184
+            case 194: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.SessionGrant m = com.harnessgroup.v1.SessionGrant.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (sessionGrantsBuilder_ == null) {
+                ensureSessionGrantsIsMutable();
+                sessionGrants_.add(m);
+              } else {
+                sessionGrantsBuilder_.addMessage(m);
+                bitField0_ |= 0x00800000;
+                onChanged();
+              }
+              break;
+            } // case 194
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -4976,6 +5122,312 @@ private static final long serialVersionUID = 0L;
       continueRun_ = false;
       onChanged();
       return this;
+    }
+
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.SessionGrant> sessionGrants_ =
+        emptyList(com.harnessgroup.v1.SessionGrant.class);
+    private void ensureSessionGrantsIsMutable() {
+      if (!sessionGrants_.isModifiable()) {
+        sessionGrants_ = makeMutableCopy(sessionGrants_);
+      }
+      bitField0_ |= 0x00800000;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.SessionGrant, com.harnessgroup.v1.SessionGrant.Builder, com.harnessgroup.v1.SessionGrantOrBuilder> sessionGrantsBuilder_;
+
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.SessionGrant> getSessionGrantsList() {
+      if (sessionGrantsBuilder_ == null) {
+        sessionGrants_.makeImmutable();
+        return sessionGrants_;
+      } else {
+        return sessionGrantsBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public int getSessionGrantsCount() {
+      if (sessionGrantsBuilder_ == null) {
+        return sessionGrants_.size();
+      } else {
+        return sessionGrantsBuilder_.getCount();
+      }
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public com.harnessgroup.v1.SessionGrant getSessionGrants(int index) {
+      if (sessionGrantsBuilder_ == null) {
+        return sessionGrants_.get(index);
+      } else {
+        return sessionGrantsBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder setSessionGrants(
+        int index, com.harnessgroup.v1.SessionGrant value) {
+      if (sessionGrantsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureSessionGrantsIsMutable();
+        sessionGrants_.set(index, value);
+        onChanged();
+      } else {
+        sessionGrantsBuilder_.setMessage(index, value);
+        bitField0_ |= 0x00800000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder setSessionGrants(
+        int index, com.harnessgroup.v1.SessionGrant.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setSessionGrants(index, builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder addSessionGrants(com.harnessgroup.v1.SessionGrant value) {
+      if (sessionGrantsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureSessionGrantsIsMutable();
+        sessionGrants_.add(value);
+        onChanged();
+      } else {
+        sessionGrantsBuilder_.addMessage(value);
+        bitField0_ |= 0x00800000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder addSessionGrants(
+        int index, com.harnessgroup.v1.SessionGrant value) {
+      if (sessionGrantsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureSessionGrantsIsMutable();
+        sessionGrants_.add(index, value);
+        onChanged();
+      } else {
+        sessionGrantsBuilder_.addMessage(index, value);
+        bitField0_ |= 0x00800000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder addSessionGrants(
+        com.harnessgroup.v1.SessionGrant.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addSessionGrants(builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder addSessionGrants(
+        int index, com.harnessgroup.v1.SessionGrant.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addSessionGrants(index, builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder addAllSessionGrants(
+        java.lang.Iterable<? extends com.harnessgroup.v1.SessionGrant> values) {
+      if (sessionGrantsBuilder_ == null) {
+        sessionGrants_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            sessionGrants_, values);
+      } else {
+        sessionGrantsBuilder_.addAllMessages(values);
+      }
+      if (getSessionGrantsCount() > 0) {
+        bitField0_ |= 0x00800000;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder clearSessionGrants() {
+      if (sessionGrantsBuilder_ == null) {
+        sessionGrants_ = emptyList(com.harnessgroup.v1.SessionGrant.class);
+      } else {
+        sessionGrantsBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00800000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public Builder removeSessionGrants(int index) {
+      if (sessionGrantsBuilder_ == null) {
+        ensureSessionGrantsIsMutable();
+        sessionGrants_.remove(index);
+      } else {
+        sessionGrantsBuilder_.remove(index);
+      }
+      if (getSessionGrantsCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x00800000);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public com.harnessgroup.v1.SessionGrant.Builder getSessionGrantsBuilder(
+        int index) {
+      return internalGetSessionGrantsFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public com.harnessgroup.v1.SessionGrantOrBuilder getSessionGrantsOrBuilder(
+        int index) {
+      if (sessionGrantsBuilder_ == null) {
+        return sessionGrants_.get(index);  } else {
+        return sessionGrantsBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.SessionGrantOrBuilder> 
+         getSessionGrantsOrBuilderList() {
+      if (sessionGrantsBuilder_ != null) {
+        return sessionGrantsBuilder_.getMessageOrBuilderList();
+      } else {
+        sessionGrants_.makeImmutable();
+        return sessionGrants_;
+      }
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public com.harnessgroup.v1.SessionGrant.Builder addSessionGrantsBuilder() {
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return internalGetSessionGrantsFieldBuilder().addBuilder(
+          com.harnessgroup.v1.SessionGrant.getDefaultInstance());
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public com.harnessgroup.v1.SessionGrant.Builder addSessionGrantsBuilder(
+        int index) {
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return internalGetSessionGrantsFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.SessionGrant.getDefaultInstance());
+    }
+    /**
+     * <pre>
+     * Active session-scoped grants persisted by the Control Plane.
+     * </pre>
+     *
+     * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.SessionGrant.Builder> 
+         getSessionGrantsBuilderList() {
+      return internalGetSessionGrantsFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.SessionGrant, com.harnessgroup.v1.SessionGrant.Builder, com.harnessgroup.v1.SessionGrantOrBuilder> 
+        internalGetSessionGrantsFieldBuilder() {
+      if (sessionGrantsBuilder_ == null) {
+        sessionGrantsBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.SessionGrant, com.harnessgroup.v1.SessionGrant.Builder, com.harnessgroup.v1.SessionGrantOrBuilder>(
+                sessionGrants_,
+                sessionGrants_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        sessionGrants_ = null;
+      }
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return sessionGrantsBuilder_;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.TaskDispatchBundle)

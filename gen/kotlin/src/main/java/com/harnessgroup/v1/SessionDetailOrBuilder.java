@@ -171,4 +171,43 @@ public interface SessionDetailOrBuilder extends
    * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
    */
   com.harnessgroup.v1.McpDiscoveryOrBuilder getMcpDiscoveryOrBuilder();
+
+  /**
+   * <code>repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.SessionGrant> 
+      getSessionGrantsList();
+  /**
+   * <code>repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];</code>
+   */
+  com.harnessgroup.v1.SessionGrant getSessionGrants(int index);
+  /**
+   * <code>repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];</code>
+   */
+  int getSessionGrantsCount();
+  /**
+   * <code>repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.SessionGrantOrBuilder> 
+      getSessionGrantsOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.SessionGrant session_grants = 9 [json_name = "sessionGrants"];</code>
+   */
+  com.harnessgroup.v1.SessionGrantOrBuilder getSessionGrantsOrBuilder(
+      int index);
+
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 10 [json_name = "sandboxStatus"];</code>
+   * @return Whether the sandboxStatus field is set.
+   */
+  boolean hasSandboxStatus();
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 10 [json_name = "sandboxStatus"];</code>
+   * @return The sandboxStatus.
+   */
+  com.harnessgroup.v1.SandboxStatus getSandboxStatus();
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 10 [json_name = "sandboxStatus"];</code>
+   */
+  com.harnessgroup.v1.SandboxStatusOrBuilder getSandboxStatusOrBuilder();
 }

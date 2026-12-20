@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file harness/v1/types.proto.
  */
 export const file_harness_v1_types: GenFile = /*@__PURE__*/
-  fileDesc("ChZoYXJuZXNzL3YxL3R5cGVzLnByb3RvEgpoYXJuZXNzLnYxIkwKEkVuY3J5cHRlZFJlYXNvbmluZxIKCgJpZBgBIAEoCRIPCgdzdW1tYXJ5GAIgAygJEhkKEWVuY3J5cHRlZF9jb250ZW50GAMgASgJIjcKB1Rvb2xVc2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgppbnB1dF9qc29uGAMgASgJImoKClRvb2xSZXN1bHQSEwoLdG9vbF91c2VfaWQYASABKAkSDwoHY29udGVudBgCIAEoCRIQCghpc19lcnJvchgDIAEoCBIkCgZpbWFnZXMYBCADKAsyFC5oYXJuZXNzLnYxLkltYWdlUmVmIo8BCghJbWFnZVJlZhITCgthcnRpZmFjdF9pZBgBIAEoCRIRCgltaW1lX3R5cGUYAiABKAkSFAoMZG93bmxvYWRfdXJsGAMgASgJEhQKDGlubGluZV9ieXRlcxgEIAEoDBINCgV3aWR0aBgFIAEoBRIOCgZoZWlnaHQYBiABKAUSEAoIZmlsZW5hbWUYByABKAki7gEKDENvbnRlbnRCbG9jaxIOCgR0ZXh0GAEgASgJSAASEgoIdGhpbmtpbmcYAiABKAlIABIzCglyZWFzb25pbmcYAyABKAsyHi5oYXJuZXNzLnYxLkVuY3J5cHRlZFJlYXNvbmluZ0gAEicKCHRvb2xfdXNlGAQgASgLMhMuaGFybmVzcy52MS5Ub29sVXNlSAASLQoLdG9vbF9yZXN1bHQYBSABKAsyFi5oYXJuZXNzLnYxLlRvb2xSZXN1bHRIABIlCgVpbWFnZRgGIAEoCzIULmhhcm5lc3MudjEuSW1hZ2VSZWZIAEIGCgRraW5kIssBCgtDaGF0TWVzc2FnZRIKCgJpZBgBIAEoCRIMCgRyb2xlGAIgASgJEigKBmJsb2NrcxgDIAMoCzIYLmhhcm5lc3MudjEuQ29udGVudEJsb2NrEhoKEmNyZWF0ZWRfYXRfdW5peF9tcxgEIAEoAxIRCglzeW50aGV0aWMYBSABKAgSGQoRY29tcGFjdGVkX3JlcXVlc3QYBiABKAkSLgoQY29tcGFjdGVkX2ltYWdlcxgHIAMoCzIULmhhcm5lc3MudjEuSW1hZ2VSZWYiZAoIVG9kb0l0ZW0SCgoCaWQYASABKAkSDwoHY29udGVudBgCIAEoCRImCgZzdGF0dXMYAyABKA4yFi5oYXJuZXNzLnYxLlRvZG9TdGF0dXMSEwoLYWN0aXZlX2Zvcm0YBCABKAkicAoKVG9rZW5Vc2FnZRIUCgxpbnB1dF90b2tlbnMYASABKAMSFQoNb3V0cHV0X3Rva2VucxgCIAEoAxIZChFjYWNoZV9yZWFkX3Rva2VucxgDIAEoAxIaChJjYWNoZV93cml0ZV90b2tlbnMYBCABKAMisAEKC1VzYWdlUmVjb3JkEgoKAmlkGAEgASgJEisKCGNhdGVnb3J5GAIgASgOMhkuaGFybmVzcy52MS5Vc2FnZUNhdGVnb3J5EhUKDXByb3ZpZGVyX25hbWUYAyABKAkSDQoFbW9kZWwYBCABKAkSJQoFdXNhZ2UYBSABKAsyFi5oYXJuZXNzLnYxLlRva2VuVXNhZ2USGwoTcmVjb3JkZWRfYXRfdW5peF9tcxgGIAEoAyKNAQoKTWVtb3J5SXRlbRIMCgRzbHVnGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLbWVtb3J5X3R5cGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDAoEYm9keRgFIAEoCRIPCgd2ZXJzaW9uGAYgASgEEhoKEnVwZGF0ZWRfYXRfdW5peF9tcxgHIAEoAyJ6Cg5NZW1vcnlNdXRhdGlvbhIoCgJvcBgBIAEoDjIcLmhhcm5lc3MudjEuTWVtb3J5TXV0YXRpb25PcBIkCgRpdGVtGAIgASgLMhYuaGFybmVzcy52MS5NZW1vcnlJdGVtEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAQiQgoJU2tpbGxGaWxlEhAKCHJlbF9wYXRoGAEgASgJEg8KB2NvbnRlbnQYAiABKAwSEgoKZXhlY3V0YWJsZRgDIAEoCCKLAQoLU2tpbGxCdW5kbGUSCgoCaWQYASABKAkSDQoFc2NvcGUYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghza2lsbF9tZBgFIAEoCRIsCg1idW5kbGVkX2ZpbGVzGAYgAygLMhUuaGFybmVzcy52MS5Ta2lsbEZpbGUigQEKCFN0ZGlvTWNwEg8KB2NvbW1hbmQYASABKAkSDAoEYXJncxgCIAMoCRIqCgNlbnYYAyADKAsyHS5oYXJuZXNzLnYxLlN0ZGlvTWNwLkVudkVudHJ5GioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEieQoHSHR0cE1jcBILCgN1cmwYASABKAkSMQoHaGVhZGVycxgCIAMoCzIgLmhhcm5lc3MudjEuSHR0cE1jcC5IZWFkZXJzRW50cnkaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEingEKDU1jcFNlcnZlclNwZWMSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIlCgVzdGRpbxgDIAEoCzIULmhhcm5lc3MudjEuU3RkaW9NY3BIABIjCgRodHRwGAQgASgLMhMuaGFybmVzcy52MS5IdHRwTWNwSAASGgoSZW5hYmxlZF9ieV9kZWZhdWx0GAUgASgIQgsKCXRyYW5zcG9ydCKjAQoMQWNwQWdlbnRTcGVjEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHY29tbWFuZBgDIAEoCRIMCgRhcmdzGAQgAygJEi4KA2VudhgFIAMoCzIhLmhhcm5lc3MudjEuQWNwQWdlbnRTcGVjLkVudkVudHJ5GioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEirAMKDU1vZGVsRW5kcG9pbnQSEgoKcHJvZmlsZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEiYKBGtpbmQYAyABKA4yGC5oYXJuZXNzLnYxLlByb3ZpZGVyS2luZBIQCghiYXNlX3VybBgEIAEoCRIPCgdhcGlfa2V5GAUgASgJEg0KBW1vZGVsGAYgASgJEhIKCm1heF90b2tlbnMYByABKAUSGAoLdGVtcGVyYXR1cmUYCCABKAFIAIgBARIOCgZzdHJlYW0YCSABKAgSIQoZdXNlX21heF9jb21wbGV0aW9uX3Rva2VucxgKIAEoCBJCCg1leHRyYV9oZWFkZXJzGAsgAygLMisuaGFybmVzcy52MS5Nb2RlbEVuZHBvaW50LkV4dHJhSGVhZGVyc0VudHJ5EjUKEHJlYXNvbmluZ19lZmZvcnQYDCABKA4yGy5oYXJuZXNzLnYxLlJlYXNvbmluZ0VmZm9ydBozChFFeHRyYUhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg4KDF90ZW1wZXJhdHVyZSKVAQoMTW9kZWxSb3V0aW5nEicKBG1haW4YASABKAsyGS5oYXJuZXNzLnYxLk1vZGVsRW5kcG9pbnQSLAoJZXZhbHVhdG9yGAIgASgLMhkuaGFybmVzcy52MS5Nb2RlbEVuZHBvaW50Ei4KC2xpZ2h0d2VpZ2h0GAMgASgLMhkuaGFybmVzcy52MS5Nb2RlbEVuZHBvaW50InQKDVNhbmRib3hQb2xpY3kSDwoHZW5hYmxlZBgBIAEoCBIVCg1hbGxvd19uZXR3b3JrGAIgASgIEhwKFGV4dHJhX3dyaXRhYmxlX3BhdGhzGAMgAygJEh0KFXByb3RlY3RlZF93cml0ZV9wYXRocxgEIAMoCSJsCg1TaGVsbEhvb2tTcGVjEiQKBXN0YWdlGAEgASgOMhUuaGFybmVzcy52MS5Ib29rU3RhZ2USDwoHbWF0Y2hlchgCIAEoCRIPCgdjb21tYW5kGAMgASgJEhMKC3RpbWVvdXRfc2VjGAQgASgFIpUGCg9FeGVjdXRpb25Qb2xpY3kSMwoPcGVybWlzc2lvbl9tb2RlGAEgASgOMhouaGFybmVzcy52MS5QZXJtaXNzaW9uTW9kZRIqCgdzYW5kYm94GAIgASgLMhkuaGFybmVzcy52MS5TYW5kYm94UG9saWN5EiAKGGFsbG93ZWRfY29tbWFuZF9wcmVmaXhlcxgDIAMoCRIfChdkZW5pZWRfY29tbWFuZF9wcmVmaXhlcxgEIAMoCRISCgptYXhfcm91bmRzGAUgASgFEh0KFWludGVycnVwdF90aW1lb3V0X3NlYxgGIAEoBRIaChJtYXhfYXJ0aWZhY3RfYnl0ZXMYByABKAMSFgoOZ29hbF9jb25kaXRpb24YCCABKAkSGwoTY2hlY2twb2ludHNfZW5hYmxlZBgJIAEoCBIoCgVob29rcxgKIAMoCzIZLmhhcm5lc3MudjEuU2hlbGxIb29rU3BlYxIcChRjdXN0b21fc3lzdGVtX3Byb21wdBgLIAEoCRIRCglwbGFuX21vZGUYDCABKAgSGAoLbGltaXRfdHVybnMYDSABKAhIAIgBARIhChRkb29tX2xvb3BfcHJvdGVjdGlvbhgOIAEoCEgBiAEBEhwKFGJhY2tncm91bmRfbWF4X3R1cm5zGA8gASgFEhoKEnN1YmFnZW50X21heF90dXJucxgQIAEoBRIgChhzdWJhZ2VudF90aW1lb3V0X3NlY29uZHMYESABKAUSHAoUY3VzdG9tX2NvbnRleHRfbGltaXQYEiABKAgSGgoSY29udGV4dF9jaGFyX2xpbWl0GBMgASgFEiQKF2NvbnRleHRfc29mdF9jYXBfdG9rZW5zGBQgASgFSAKIAQESFgoJYXV0b193YWtlGBUgASgISAOIAQESGwoTaGVhZGxlc3NfYmFja2dyb3VuZBgWIAEoCEIOCgxfbGltaXRfdHVybnNCFwoVX2Rvb21fbG9vcF9wcm90ZWN0aW9uQhoKGF9jb250ZXh0X3NvZnRfY2FwX3Rva2Vuc0IMCgpfYXV0b193YWtlIqUBCgxBcnRpZmFjdE1ldGESCgoCaWQYASABKAkSDgoGcnVuX2lkGAIgASgJEhAKCGZpbGVuYW1lGAMgASgJEhEKCW1pbWVfdHlwZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg4KBnNoYTI1NhgGIAEoCRIUCgxkb3dubG9hZF91cmwYByABKAkSGgoSZXhwaXJlc19hdF91bml4X21zGAggASgDIncKDkZpbGVDaGFuZ2VEaWZmEgwKBHBhdGgYASABKAkSFAoMdW5pZmllZF9kaWZmGAIgASgJEhMKC2NoYW5nZV9raW5kGAMgASgJEhEKCXRvb2xfbmFtZRgEIAEoCRIZChF0aW1lc3RhbXBfdW5peF9tcxgFIAEoAyJ1CgpHaXRPdXRjb21lEhAKCGhlYWRfc2hhGAEgASgJEg4KBmJyYW5jaBgCIAEoCRIOCgZwdXNoZWQYAyABKAgSHgoWdW5jb21taXR0ZWRfZGlmZl9wYXRjaBgEIAEoCRIVCg1jaGFuZ2VkX2ZpbGVzGAUgAygJIqYCCgxVcGRhdGVTdGF0dXMSJgoFcGhhc2UYASABKA4yFy5oYXJuZXNzLnYxLlVwZGF0ZVBoYXNlEhcKD2N1cnJlbnRfdmVyc2lvbhgCIAEoCRIWCg50YXJnZXRfdmVyc2lvbhgDIAEoCRIWCg5sYXRlc3RfdmVyc2lvbhgEIAEoCRIQCghwbGF0Zm9ybRgFIAEoCRIYChBkb3dubG9hZGVkX2J5dGVzGAYgASgDEhMKC3RvdGFsX2J5dGVzGAcgASgDEhgKEHByb2dyZXNzX3BlcmNlbnQYCCABKAESDwoHbWVzc2FnZRgJIAEoCRINCgVlcnJvchgKIAEoCRIaChJ1cGRhdGVkX2F0X3VuaXhfbXMYCyABKAMSDgoGY29tbWl0GAwgASgJKnoKClRvZG9TdGF0dXMSGwoXVE9ET19TVEFUVVNfVU5TUEVDSUZJRUQQABIXChNUT0RPX1NUQVRVU19QRU5ESU5HEAESGwoXVE9ET19TVEFUVVNfSU5fUFJPR1JFU1MQAhIZChVUT0RPX1NUQVRVU19DT01QTEVURUQQAyqRAgoNVXNhZ2VDYXRlZ29yeRIeChpVU0FHRV9DQVRFR09SWV9VTlNQRUNJRklFRBAAEhcKE1VTQUdFX0NBVEVHT1JZX01BSU4QARIZChVVU0FHRV9DQVRFR09SWV9NRU1PUlkQAhIdChlVU0FHRV9DQVRFR09SWV9DT01QQUNUSU9OEAMSGAoUVVNBR0VfQ0FURUdPUllfVElUTEUQBBIbChdVU0FHRV9DQVRFR09SWV9XT1JLRkxPVxAFEhsKF1VTQUdFX0NBVEVHT1JZX1NVQkFHRU5UEAYSGwoXVVNBR0VfQ0FURUdPUllfVEVBTU1BVEUQBxIcChhVU0FHRV9DQVRFR09SWV9FVkFMVUFUT1IQCCp0ChBNZW1vcnlNdXRhdGlvbk9wEiIKHk1FTU9SWV9NVVRBVElPTl9PUF9VTlNQRUNJRklFRBAAEh0KGU1FTU9SWV9NVVRBVElPTl9PUF9VUFNFUlQQARIdChlNRU1PUllfTVVUQVRJT05fT1BfREVMRVRFEAIqrgEKDFByb3ZpZGVyS2luZBIdChlQUk9WSURFUl9LSU5EX1VOU1BFQ0lGSUVEEAASIwofUFJPVklERVJfS0lORF9PUEVOQUlfQ09NUEFUSUJMRRABEiIKHlBST1ZJREVSX0tJTkRfT1BFTkFJX1JFU1BPTlNFUxACEhsKF1BST1ZJREVSX0tJTkRfQU5USFJPUElDEAMSGQoVUFJPVklERVJfS0lORF9DSEFUR1BUEAQqowEKD1JlYXNvbmluZ0VmZm9ydBIgChxSRUFTT05JTkdfRUZGT1JUX1VOU1BFQ0lGSUVEEAASHAoYUkVBU09OSU5HX0VGRk9SVF9NSU5JTUFMEAESGAoUUkVBU09OSU5HX0VGRk9SVF9MT1cQAhIbChdSRUFTT05JTkdfRUZGT1JUX01FRElVTRADEhkKFVJFQVNPTklOR19FRkZPUlRfSElHSBAEKosBCg5QZXJtaXNzaW9uTW9kZRIfChtQRVJNSVNTSU9OX01PREVfVU5TUEVDSUZJRUQQABIXChNQRVJNSVNTSU9OX01PREVfQVNLEAESIAocUEVSTUlTU0lPTl9NT0RFX0FVVE9fQVBQUk9WRRACEh0KGVBFUk1JU1NJT05fTU9ERV9SRUFEX09OTFkQAyqaAQoJSG9va1N0YWdlEhoKFkhPT0tfU1RBR0VfVU5TUEVDSUZJRUQQABIhCh1IT09LX1NUQUdFX1VTRVJfUFJPTVBUX1NVQk1JVBABEhsKF0hPT0tfU1RBR0VfUFJFX1RPT0xfVVNFEAISHAoYSE9PS19TVEFHRV9QT1NUX1RPT0xfVVNFEAMSEwoPSE9PS19TVEFHRV9TVE9QEAQqxwEKC1BhdXNlUmVhc29uEhwKGFBBVVNFX1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF1BBVVNFX1JFQVNPTl9UVVJOX0xJTUlUEAESGwoXUEFVU0VfUkVBU09OX0xPT1BfR1VBUkQQAhIbChdQQVVTRV9SRUFTT05fTUFYX1RPS0VOUxADEiQKIFBBVVNFX1JFQVNPTl9NQUxGT1JNRURfVE9PTF9DQUxMEAQSHQoZUEFVU0VfUkVBU09OX1VTRVJfU1RPUFBFRBAFKucBCgtVcGRhdGVQaGFzZRIcChhVUERBVEVfUEhBU0VfVU5TUEVDSUZJRUQQABIVChFVUERBVEVfUEhBU0VfSURMRRABEhkKFVVQREFURV9QSEFTRV9DSEVDS0lORxACEhoKFlVQREFURV9QSEFTRV9BVkFJTEFCTEUQAxIcChhVUERBVEVfUEhBU0VfRE9XTkxPQURJTkcQBBIZChVVUERBVEVfUEhBU0VfVVBEQVRJTkcQBRIaChZVUERBVEVfUEhBU0VfQ09NUExFVEVEEAYSFwoTVVBEQVRFX1BIQVNFX0ZBSUxFRBAHQnIKE2NvbS5oYXJuZXNzZ3JvdXAudjFQAVpGZ2l0aHViLmNvbS96aGFuZ2ppb25nYWktZGVidWcvSGFybmVzc0dyb3VwL2dlbi9nby9oYXJuZXNzL3YxO2hhcm5lc3N2MaoCCkhhcm5lc3MuVjG6AgNIVjFiBnByb3RvMw");
+  fileDesc("ChZoYXJuZXNzL3YxL3R5cGVzLnByb3RvEgpoYXJuZXNzLnYxIkwKEkVuY3J5cHRlZFJlYXNvbmluZxIKCgJpZBgBIAEoCRIPCgdzdW1tYXJ5GAIgAygJEhkKEWVuY3J5cHRlZF9jb250ZW50GAMgASgJIjcKB1Rvb2xVc2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgppbnB1dF9qc29uGAMgASgJImoKClRvb2xSZXN1bHQSEwoLdG9vbF91c2VfaWQYASABKAkSDwoHY29udGVudBgCIAEoCRIQCghpc19lcnJvchgDIAEoCBIkCgZpbWFnZXMYBCADKAsyFC5oYXJuZXNzLnYxLkltYWdlUmVmIo8BCghJbWFnZVJlZhITCgthcnRpZmFjdF9pZBgBIAEoCRIRCgltaW1lX3R5cGUYAiABKAkSFAoMZG93bmxvYWRfdXJsGAMgASgJEhQKDGlubGluZV9ieXRlcxgEIAEoDBINCgV3aWR0aBgFIAEoBRIOCgZoZWlnaHQYBiABKAUSEAoIZmlsZW5hbWUYByABKAki7gEKDENvbnRlbnRCbG9jaxIOCgR0ZXh0GAEgASgJSAASEgoIdGhpbmtpbmcYAiABKAlIABIzCglyZWFzb25pbmcYAyABKAsyHi5oYXJuZXNzLnYxLkVuY3J5cHRlZFJlYXNvbmluZ0gAEicKCHRvb2xfdXNlGAQgASgLMhMuaGFybmVzcy52MS5Ub29sVXNlSAASLQoLdG9vbF9yZXN1bHQYBSABKAsyFi5oYXJuZXNzLnYxLlRvb2xSZXN1bHRIABIlCgVpbWFnZRgGIAEoCzIULmhhcm5lc3MudjEuSW1hZ2VSZWZIAEIGCgRraW5kIssBCgtDaGF0TWVzc2FnZRIKCgJpZBgBIAEoCRIMCgRyb2xlGAIgASgJEigKBmJsb2NrcxgDIAMoCzIYLmhhcm5lc3MudjEuQ29udGVudEJsb2NrEhoKEmNyZWF0ZWRfYXRfdW5peF9tcxgEIAEoAxIRCglzeW50aGV0aWMYBSABKAgSGQoRY29tcGFjdGVkX3JlcXVlc3QYBiABKAkSLgoQY29tcGFjdGVkX2ltYWdlcxgHIAMoCzIULmhhcm5lc3MudjEuSW1hZ2VSZWYiZAoIVG9kb0l0ZW0SCgoCaWQYASABKAkSDwoHY29udGVudBgCIAEoCRImCgZzdGF0dXMYAyABKA4yFi5oYXJuZXNzLnYxLlRvZG9TdGF0dXMSEwoLYWN0aXZlX2Zvcm0YBCABKAkicAoKVG9rZW5Vc2FnZRIUCgxpbnB1dF90b2tlbnMYASABKAMSFQoNb3V0cHV0X3Rva2VucxgCIAEoAxIZChFjYWNoZV9yZWFkX3Rva2VucxgDIAEoAxIaChJjYWNoZV93cml0ZV90b2tlbnMYBCABKAMisAEKC1VzYWdlUmVjb3JkEgoKAmlkGAEgASgJEisKCGNhdGVnb3J5GAIgASgOMhkuaGFybmVzcy52MS5Vc2FnZUNhdGVnb3J5EhUKDXByb3ZpZGVyX25hbWUYAyABKAkSDQoFbW9kZWwYBCABKAkSJQoFdXNhZ2UYBSABKAsyFi5oYXJuZXNzLnYxLlRva2VuVXNhZ2USGwoTcmVjb3JkZWRfYXRfdW5peF9tcxgGIAEoAyKNAQoKTWVtb3J5SXRlbRIMCgRzbHVnGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLbWVtb3J5X3R5cGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDAoEYm9keRgFIAEoCRIPCgd2ZXJzaW9uGAYgASgEEhoKEnVwZGF0ZWRfYXRfdW5peF9tcxgHIAEoAyJ6Cg5NZW1vcnlNdXRhdGlvbhIoCgJvcBgBIAEoDjIcLmhhcm5lc3MudjEuTWVtb3J5TXV0YXRpb25PcBIkCgRpdGVtGAIgASgLMhYuaGFybmVzcy52MS5NZW1vcnlJdGVtEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAQiQgoJU2tpbGxGaWxlEhAKCHJlbF9wYXRoGAEgASgJEg8KB2NvbnRlbnQYAiABKAwSEgoKZXhlY3V0YWJsZRgDIAEoCCKLAQoLU2tpbGxCdW5kbGUSCgoCaWQYASABKAkSDQoFc2NvcGUYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIQCghza2lsbF9tZBgFIAEoCRIsCg1idW5kbGVkX2ZpbGVzGAYgAygLMhUuaGFybmVzcy52MS5Ta2lsbEZpbGUimgEKCFN0ZGlvTWNwEg8KB2NvbW1hbmQYASABKAkSDAoEYXJncxgCIAMoCRIqCgNlbnYYAyADKAsyHS5oYXJuZXNzLnYxLlN0ZGlvTWNwLkVudkVudHJ5EhcKD3NlY3JldF9lbnZfa2V5cxgEIAMoCRoqCghFbnZFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIpUBCgdIdHRwTWNwEgsKA3VybBgBIAEoCRIxCgdoZWFkZXJzGAIgAygLMiAuaGFybmVzcy52MS5IdHRwTWNwLkhlYWRlcnNFbnRyeRIaChJzZWNyZXRfaGVhZGVyX2tleXMYAyADKAkaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEingEKDU1jcFNlcnZlclNwZWMSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIlCgVzdGRpbxgDIAEoCzIULmhhcm5lc3MudjEuU3RkaW9NY3BIABIjCgRodHRwGAQgASgLMhMuaGFybmVzcy52MS5IdHRwTWNwSAASGgoSZW5hYmxlZF9ieV9kZWZhdWx0GAUgASgIQgsKCXRyYW5zcG9ydCKjAQoMQWNwQWdlbnRTcGVjEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHY29tbWFuZBgDIAEoCRIMCgRhcmdzGAQgAygJEi4KA2VudhgFIAMoCzIhLmhhcm5lc3MudjEuQWNwQWdlbnRTcGVjLkVudkVudHJ5GioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEirAMKDU1vZGVsRW5kcG9pbnQSEgoKcHJvZmlsZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEiYKBGtpbmQYAyABKA4yGC5oYXJuZXNzLnYxLlByb3ZpZGVyS2luZBIQCghiYXNlX3VybBgEIAEoCRIPCgdhcGlfa2V5GAUgASgJEg0KBW1vZGVsGAYgASgJEhIKCm1heF90b2tlbnMYByABKAUSGAoLdGVtcGVyYXR1cmUYCCABKAFIAIgBARIOCgZzdHJlYW0YCSABKAgSIQoZdXNlX21heF9jb21wbGV0aW9uX3Rva2VucxgKIAEoCBJCCg1leHRyYV9oZWFkZXJzGAsgAygLMisuaGFybmVzcy52MS5Nb2RlbEVuZHBvaW50LkV4dHJhSGVhZGVyc0VudHJ5EjUKEHJlYXNvbmluZ19lZmZvcnQYDCABKA4yGy5oYXJuZXNzLnYxLlJlYXNvbmluZ0VmZm9ydBozChFFeHRyYUhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg4KDF90ZW1wZXJhdHVyZSKVAQoMTW9kZWxSb3V0aW5nEicKBG1haW4YASABKAsyGS5oYXJuZXNzLnYxLk1vZGVsRW5kcG9pbnQSLAoJZXZhbHVhdG9yGAIgASgLMhkuaGFybmVzcy52MS5Nb2RlbEVuZHBvaW50Ei4KC2xpZ2h0d2VpZ2h0GAMgASgLMhkuaGFybmVzcy52MS5Nb2RlbEVuZHBvaW50InQKDVNhbmRib3hQb2xpY3kSDwoHZW5hYmxlZBgBIAEoCBIVCg1hbGxvd19uZXR3b3JrGAIgASgIEhwKFGV4dHJhX3dyaXRhYmxlX3BhdGhzGAMgAygJEh0KFXByb3RlY3RlZF93cml0ZV9wYXRocxgEIAMoCSK0AQoTU2FuZGJveENhcGFiaWxpdGllcxIPCgdiYWNrZW5kGAEgASgJEhwKFGZpbGVzeXN0ZW1faXNvbGF0aW9uGAIgASgIEhkKEW5ldHdvcmtfaXNvbGF0aW9uGAMgASgIEhQKDGluX2NvbnRhaW5lchgEIAEoCBIOCgZkZXRhaWwYBSABKAkSFAoMbGFuZGxvY2tfYWJpGAYgASgFEhcKD2J3cmFwX2F2YWlsYWJsZRgHIAEoCCKSAQoNU2FuZGJveFN0YXR1cxIPCgdiYWNrZW5kGAEgASgJEg8KB2VuYWJsZWQYAiABKAgSHQoVZmlsZXN5c3RlbV9yZXN0cmljdGVkGAMgASgIEhoKEm5ldHdvcmtfcmVzdHJpY3RlZBgEIAEoCBIUCgxpbl9jb250YWluZXIYBSABKAgSDgoGZGV0YWlsGAYgASgJIpMBCgxTZXNzaW9uR3JhbnQSCgoCaWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIjCgRraW5kGAMgASgOMhUuaGFybmVzcy52MS5HcmFudEtpbmQSDQoFdmFsdWUYBCABKAkSEwoLYWdlbnRfc2NvcGUYBSABKAkSGgoSY3JlYXRlZF9hdF91bml4X21zGAYgASgDImwKDVNoZWxsSG9va1NwZWMSJAoFc3RhZ2UYASABKA4yFS5oYXJuZXNzLnYxLkhvb2tTdGFnZRIPCgdtYXRjaGVyGAIgASgJEg8KB2NvbW1hbmQYAyABKAkSEwoLdGltZW91dF9zZWMYBCABKAUilQYKD0V4ZWN1dGlvblBvbGljeRIzCg9wZXJtaXNzaW9uX21vZGUYASABKA4yGi5oYXJuZXNzLnYxLlBlcm1pc3Npb25Nb2RlEioKB3NhbmRib3gYAiABKAsyGS5oYXJuZXNzLnYxLlNhbmRib3hQb2xpY3kSIAoYYWxsb3dlZF9jb21tYW5kX3ByZWZpeGVzGAMgAygJEh8KF2RlbmllZF9jb21tYW5kX3ByZWZpeGVzGAQgAygJEhIKCm1heF9yb3VuZHMYBSABKAUSHQoVaW50ZXJydXB0X3RpbWVvdXRfc2VjGAYgASgFEhoKEm1heF9hcnRpZmFjdF9ieXRlcxgHIAEoAxIWCg5nb2FsX2NvbmRpdGlvbhgIIAEoCRIbChNjaGVja3BvaW50c19lbmFibGVkGAkgASgIEigKBWhvb2tzGAogAygLMhkuaGFybmVzcy52MS5TaGVsbEhvb2tTcGVjEhwKFGN1c3RvbV9zeXN0ZW1fcHJvbXB0GAsgASgJEhEKCXBsYW5fbW9kZRgMIAEoCBIYCgtsaW1pdF90dXJucxgNIAEoCEgAiAEBEiEKFGRvb21fbG9vcF9wcm90ZWN0aW9uGA4gASgISAGIAQESHAoUYmFja2dyb3VuZF9tYXhfdHVybnMYDyABKAUSGgoSc3ViYWdlbnRfbWF4X3R1cm5zGBAgASgFEiAKGHN1YmFnZW50X3RpbWVvdXRfc2Vjb25kcxgRIAEoBRIcChRjdXN0b21fY29udGV4dF9saW1pdBgSIAEoCBIaChJjb250ZXh0X2NoYXJfbGltaXQYEyABKAUSJAoXY29udGV4dF9zb2Z0X2NhcF90b2tlbnMYFCABKAVIAogBARIWCglhdXRvX3dha2UYFSABKAhIA4gBARIbChNoZWFkbGVzc19iYWNrZ3JvdW5kGBYgASgIQg4KDF9saW1pdF90dXJuc0IXChVfZG9vbV9sb29wX3Byb3RlY3Rpb25CGgoYX2NvbnRleHRfc29mdF9jYXBfdG9rZW5zQgwKCl9hdXRvX3dha2UipQEKDEFydGlmYWN0TWV0YRIKCgJpZBgBIAEoCRIOCgZydW5faWQYAiABKAkSEAoIZmlsZW5hbWUYAyABKAkSEQoJbWltZV90eXBlGAQgASgJEhIKCnNpemVfYnl0ZXMYBSABKAMSDgoGc2hhMjU2GAYgASgJEhQKDGRvd25sb2FkX3VybBgHIAEoCRIaChJleHBpcmVzX2F0X3VuaXhfbXMYCCABKAMidwoORmlsZUNoYW5nZURpZmYSDAoEcGF0aBgBIAEoCRIUCgx1bmlmaWVkX2RpZmYYAiABKAkSEwoLY2hhbmdlX2tpbmQYAyABKAkSEQoJdG9vbF9uYW1lGAQgASgJEhkKEXRpbWVzdGFtcF91bml4X21zGAUgASgDInUKCkdpdE91dGNvbWUSEAoIaGVhZF9zaGEYASABKAkSDgoGYnJhbmNoGAIgASgJEg4KBnB1c2hlZBgDIAEoCBIeChZ1bmNvbW1pdHRlZF9kaWZmX3BhdGNoGAQgASgJEhUKDWNoYW5nZWRfZmlsZXMYBSADKAkipgIKDFVwZGF0ZVN0YXR1cxImCgVwaGFzZRgBIAEoDjIXLmhhcm5lc3MudjEuVXBkYXRlUGhhc2USFwoPY3VycmVudF92ZXJzaW9uGAIgASgJEhYKDnRhcmdldF92ZXJzaW9uGAMgASgJEhYKDmxhdGVzdF92ZXJzaW9uGAQgASgJEhAKCHBsYXRmb3JtGAUgASgJEhgKEGRvd25sb2FkZWRfYnl0ZXMYBiABKAMSEwoLdG90YWxfYnl0ZXMYByABKAMSGAoQcHJvZ3Jlc3NfcGVyY2VudBgIIAEoARIPCgdtZXNzYWdlGAkgASgJEg0KBWVycm9yGAogASgJEhoKEnVwZGF0ZWRfYXRfdW5peF9tcxgLIAEoAxIOCgZjb21taXQYDCABKAkqegoKVG9kb1N0YXR1cxIbChdUT0RPX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE1RPRE9fU1RBVFVTX1BFTkRJTkcQARIbChdUT0RPX1NUQVRVU19JTl9QUk9HUkVTUxACEhkKFVRPRE9fU1RBVFVTX0NPTVBMRVRFRBADKpECCg1Vc2FnZUNhdGVnb3J5Eh4KGlVTQUdFX0NBVEVHT1JZX1VOU1BFQ0lGSUVEEAASFwoTVVNBR0VfQ0FURUdPUllfTUFJThABEhkKFVVTQUdFX0NBVEVHT1JZX01FTU9SWRACEh0KGVVTQUdFX0NBVEVHT1JZX0NPTVBBQ1RJT04QAxIYChRVU0FHRV9DQVRFR09SWV9USVRMRRAEEhsKF1VTQUdFX0NBVEVHT1JZX1dPUktGTE9XEAUSGwoXVVNBR0VfQ0FURUdPUllfU1VCQUdFTlQQBhIbChdVU0FHRV9DQVRFR09SWV9URUFNTUFURRAHEhwKGFVTQUdFX0NBVEVHT1JZX0VWQUxVQVRPUhAIKnQKEE1lbW9yeU11dGF0aW9uT3ASIgoeTUVNT1JZX01VVEFUSU9OX09QX1VOU1BFQ0lGSUVEEAASHQoZTUVNT1JZX01VVEFUSU9OX09QX1VQU0VSVBABEh0KGU1FTU9SWV9NVVRBVElPTl9PUF9ERUxFVEUQAiquAQoMUHJvdmlkZXJLaW5kEh0KGVBST1ZJREVSX0tJTkRfVU5TUEVDSUZJRUQQABIjCh9QUk9WSURFUl9LSU5EX09QRU5BSV9DT01QQVRJQkxFEAESIgoeUFJPVklERVJfS0lORF9PUEVOQUlfUkVTUE9OU0VTEAISGwoXUFJPVklERVJfS0lORF9BTlRIUk9QSUMQAxIZChVQUk9WSURFUl9LSU5EX0NIQVRHUFQQBCqjAQoPUmVhc29uaW5nRWZmb3J0EiAKHFJFQVNPTklOR19FRkZPUlRfVU5TUEVDSUZJRUQQABIcChhSRUFTT05JTkdfRUZGT1JUX01JTklNQUwQARIYChRSRUFTT05JTkdfRUZGT1JUX0xPVxACEhsKF1JFQVNPTklOR19FRkZPUlRfTUVESVVNEAMSGQoVUkVBU09OSU5HX0VGRk9SVF9ISUdIEAQqiwEKDlBlcm1pc3Npb25Nb2RlEh8KG1BFUk1JU1NJT05fTU9ERV9VTlNQRUNJRklFRBAAEhcKE1BFUk1JU1NJT05fTU9ERV9BU0sQARIgChxQRVJNSVNTSU9OX01PREVfQVVUT19BUFBST1ZFEAISHQoZUEVSTUlTU0lPTl9NT0RFX1JFQURfT05MWRADKlsKCUdyYW50S2luZBIaChZHUkFOVF9LSU5EX1VOU1BFQ0lGSUVEEAASEwoPR1JBTlRfS0lORF9UT09MEAESHQoZR1JBTlRfS0lORF9DT01NQU5EX1BSRUZJWBACKpoBCglIb29rU3RhZ2USGgoWSE9PS19TVEFHRV9VTlNQRUNJRklFRBAAEiEKHUhPT0tfU1RBR0VfVVNFUl9QUk9NUFRfU1VCTUlUEAESGwoXSE9PS19TVEFHRV9QUkVfVE9PTF9VU0UQAhIcChhIT09LX1NUQUdFX1BPU1RfVE9PTF9VU0UQAxITCg9IT09LX1NUQUdFX1NUT1AQBCrHAQoLUGF1c2VSZWFzb24SHAoYUEFVU0VfUkVBU09OX1VOU1BFQ0lGSUVEEAASGwoXUEFVU0VfUkVBU09OX1RVUk5fTElNSVQQARIbChdQQVVTRV9SRUFTT05fTE9PUF9HVUFSRBACEhsKF1BBVVNFX1JFQVNPTl9NQVhfVE9LRU5TEAMSJAogUEFVU0VfUkVBU09OX01BTEZPUk1FRF9UT09MX0NBTEwQBBIdChlQQVVTRV9SRUFTT05fVVNFUl9TVE9QUEVEEAUq5wEKC1VwZGF0ZVBoYXNlEhwKGFVQREFURV9QSEFTRV9VTlNQRUNJRklFRBAAEhUKEVVQREFURV9QSEFTRV9JRExFEAESGQoVVVBEQVRFX1BIQVNFX0NIRUNLSU5HEAISGgoWVVBEQVRFX1BIQVNFX0FWQUlMQUJMRRADEhwKGFVQREFURV9QSEFTRV9ET1dOTE9BRElORxAEEhkKFVVQREFURV9QSEFTRV9VUERBVElORxAFEhoKFlVQREFURV9QSEFTRV9DT01QTEVURUQQBhIXChNVUERBVEVfUEhBU0VfRkFJTEVEEAdCcgoTY29tLmhhcm5lc3Nncm91cC52MVABWkZnaXRodWIuY29tL3poYW5namlvbmdhaS1kZWJ1Zy9IYXJuZXNzR3JvdXAvZ2VuL2dvL2hhcm5lc3MvdjE7aGFybmVzc3YxqgIKSGFybmVzcy5WMboCA0hWMWIGcHJvdG8z");
 
 /**
  * Encrypted reasoning state preserved across stateless multi-turn OpenAI Responses calls.
@@ -537,6 +537,13 @@ export type StdioMcp = Message<"harness.v1.StdioMcp"> & {
    * @generated from field: map<string, string> env = 3;
    */
   env: { [key: string]: string };
+
+  /**
+   * Env keys treated as secrets (never echoed in plaintext by catalog responses).
+   *
+   * @generated from field: repeated string secret_env_keys = 4;
+   */
+  secretEnvKeys: string[];
 };
 
 /**
@@ -559,6 +566,13 @@ export type HttpMcp = Message<"harness.v1.HttpMcp"> & {
    * @generated from field: map<string, string> headers = 2;
    */
   headers: { [key: string]: string };
+
+  /**
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   *
+   * @generated from field: repeated string secret_header_keys = 3;
+   */
+  secretHeaderKeys: string[];
 };
 
 /**
@@ -785,6 +799,145 @@ export const SandboxPolicySchema: GenMessage<SandboxPolicy> = /*@__PURE__*/
   messageDesc(file_harness_v1_types, 19);
 
 /**
+ * Probed terminal sandbox capabilities reported by a worker node.
+ *
+ * @generated from message harness.v1.SandboxCapabilities
+ */
+export type SandboxCapabilities = Message<"harness.v1.SandboxCapabilities"> & {
+  /**
+   * "seatbelt" | "bwrap" | "landlock" | "container_passthrough" | "outer_seatbelt" | "none"
+   *
+   * @generated from field: string backend = 1;
+   */
+  backend: string;
+
+  /**
+   * @generated from field: bool filesystem_isolation = 2;
+   */
+  filesystemIsolation: boolean;
+
+  /**
+   * @generated from field: bool network_isolation = 3;
+   */
+  networkIsolation: boolean;
+
+  /**
+   * @generated from field: bool in_container = 4;
+   */
+  inContainer: boolean;
+
+  /**
+   * @generated from field: string detail = 5;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: int32 landlock_abi = 6;
+   */
+  landlockAbi: number;
+
+  /**
+   * @generated from field: bool bwrap_available = 7;
+   */
+  bwrapAvailable: boolean;
+};
+
+/**
+ * Describes the message harness.v1.SandboxCapabilities.
+ * Use `create(SandboxCapabilitiesSchema)` to create a new message.
+ */
+export const SandboxCapabilitiesSchema: GenMessage<SandboxCapabilities> = /*@__PURE__*/
+  messageDesc(file_harness_v1_types, 20);
+
+/**
+ * Effective terminal sandbox enforcement status for a specific run.
+ *
+ * @generated from message harness.v1.SandboxStatus
+ */
+export type SandboxStatus = Message<"harness.v1.SandboxStatus"> & {
+  /**
+   * @generated from field: string backend = 1;
+   */
+  backend: string;
+
+  /**
+   * @generated from field: bool enabled = 2;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: bool filesystem_restricted = 3;
+   */
+  filesystemRestricted: boolean;
+
+  /**
+   * @generated from field: bool network_restricted = 4;
+   */
+  networkRestricted: boolean;
+
+  /**
+   * @generated from field: bool in_container = 5;
+   */
+  inContainer: boolean;
+
+  /**
+   * @generated from field: string detail = 6;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message harness.v1.SandboxStatus.
+ * Use `create(SandboxStatusSchema)` to create a new message.
+ */
+export const SandboxStatusSchema: GenMessage<SandboxStatus> = /*@__PURE__*/
+  messageDesc(file_harness_v1_types, 21);
+
+/**
+ * Session-scoped permission grant persisted by the Control Plane and revocable by the user.
+ *
+ * @generated from message harness.v1.SessionGrant
+ */
+export type SessionGrant = Message<"harness.v1.SessionGrant"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: harness.v1.GrantKind kind = 3;
+   */
+  kind: GrantKind;
+
+  /**
+   * @generated from field: string value = 4;
+   */
+  value: string;
+
+  /**
+   * @generated from field: string agent_scope = 5;
+   */
+  agentScope: string;
+
+  /**
+   * @generated from field: int64 created_at_unix_ms = 6;
+   */
+  createdAtUnixMs: bigint;
+};
+
+/**
+ * Describes the message harness.v1.SessionGrant.
+ * Use `create(SessionGrantSchema)` to create a new message.
+ */
+export const SessionGrantSchema: GenMessage<SessionGrant> = /*@__PURE__*/
+  messageDesc(file_harness_v1_types, 22);
+
+/**
  * @generated from message harness.v1.ShellHookSpec
  */
 export type ShellHookSpec = Message<"harness.v1.ShellHookSpec"> & {
@@ -814,7 +967,7 @@ export type ShellHookSpec = Message<"harness.v1.ShellHookSpec"> & {
  * Use `create(ShellHookSpecSchema)` to create a new message.
  */
 export const ShellHookSpecSchema: GenMessage<ShellHookSpec> = /*@__PURE__*/
-  messageDesc(file_harness_v1_types, 20);
+  messageDesc(file_harness_v1_types, 23);
 
 /**
  * @generated from message harness.v1.ExecutionPolicy
@@ -959,7 +1112,7 @@ export type ExecutionPolicy = Message<"harness.v1.ExecutionPolicy"> & {
  * Use `create(ExecutionPolicySchema)` to create a new message.
  */
 export const ExecutionPolicySchema: GenMessage<ExecutionPolicy> = /*@__PURE__*/
-  messageDesc(file_harness_v1_types, 21);
+  messageDesc(file_harness_v1_types, 24);
 
 /**
  * @generated from message harness.v1.ArtifactMeta
@@ -1011,7 +1164,7 @@ export type ArtifactMeta = Message<"harness.v1.ArtifactMeta"> & {
  * Use `create(ArtifactMetaSchema)` to create a new message.
  */
 export const ArtifactMetaSchema: GenMessage<ArtifactMeta> = /*@__PURE__*/
-  messageDesc(file_harness_v1_types, 22);
+  messageDesc(file_harness_v1_types, 25);
 
 /**
  * @generated from message harness.v1.FileChangeDiff
@@ -1050,7 +1203,7 @@ export type FileChangeDiff = Message<"harness.v1.FileChangeDiff"> & {
  * Use `create(FileChangeDiffSchema)` to create a new message.
  */
 export const FileChangeDiffSchema: GenMessage<FileChangeDiff> = /*@__PURE__*/
-  messageDesc(file_harness_v1_types, 23);
+  messageDesc(file_harness_v1_types, 26);
 
 /**
  * @generated from message harness.v1.GitOutcome
@@ -1087,7 +1240,7 @@ export type GitOutcome = Message<"harness.v1.GitOutcome"> & {
  * Use `create(GitOutcomeSchema)` to create a new message.
  */
 export const GitOutcomeSchema: GenMessage<GitOutcome> = /*@__PURE__*/
-  messageDesc(file_harness_v1_types, 24);
+  messageDesc(file_harness_v1_types, 27);
 
 /**
  * @generated from message harness.v1.UpdateStatus
@@ -1159,7 +1312,7 @@ export type UpdateStatus = Message<"harness.v1.UpdateStatus"> & {
  * Use `create(UpdateStatusSchema)` to create a new message.
  */
 export const UpdateStatusSchema: GenMessage<UpdateStatus> = /*@__PURE__*/
-  messageDesc(file_harness_v1_types, 25);
+  messageDesc(file_harness_v1_types, 28);
 
 /**
  * @generated from enum harness.v1.TodoStatus
@@ -1378,6 +1531,32 @@ export const PermissionModeSchema: GenEnum<PermissionMode> = /*@__PURE__*/
   enumDesc(file_harness_v1_types, 5);
 
 /**
+ * @generated from enum harness.v1.GrantKind
+ */
+export enum GrantKind {
+  /**
+   * @generated from enum value: GRANT_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: GRANT_KIND_TOOL = 1;
+   */
+  TOOL = 1,
+
+  /**
+   * @generated from enum value: GRANT_KIND_COMMAND_PREFIX = 2;
+   */
+  COMMAND_PREFIX = 2,
+}
+
+/**
+ * Describes the enum harness.v1.GrantKind.
+ */
+export const GrantKindSchema: GenEnum<GrantKind> = /*@__PURE__*/
+  enumDesc(file_harness_v1_types, 6);
+
+/**
  * @generated from enum harness.v1.HookStage
  */
 export enum HookStage {
@@ -1411,7 +1590,7 @@ export enum HookStage {
  * Describes the enum harness.v1.HookStage.
  */
 export const HookStageSchema: GenEnum<HookStage> = /*@__PURE__*/
-  enumDesc(file_harness_v1_types, 6);
+  enumDesc(file_harness_v1_types, 7);
 
 /**
  * @generated from enum harness.v1.PauseReason
@@ -1452,7 +1631,7 @@ export enum PauseReason {
  * Describes the enum harness.v1.PauseReason.
  */
 export const PauseReasonSchema: GenEnum<PauseReason> = /*@__PURE__*/
-  enumDesc(file_harness_v1_types, 7);
+  enumDesc(file_harness_v1_types, 8);
 
 /**
  * @generated from enum harness.v1.UpdatePhase
@@ -1503,5 +1682,5 @@ export enum UpdatePhase {
  * Describes the enum harness.v1.UpdatePhase.
  */
 export const UpdatePhaseSchema: GenEnum<UpdatePhase> = /*@__PURE__*/
-  enumDesc(file_harness_v1_types, 8);
+  enumDesc(file_harness_v1_types, 9);
 

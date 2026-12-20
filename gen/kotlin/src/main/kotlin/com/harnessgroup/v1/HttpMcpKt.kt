@@ -106,7 +106,105 @@ public object HttpMcpKt {
       .clear() {
          _builder.clearHeaders()
        }
-  }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class SecretHeaderKeysProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];`
+     * @return A list containing the secretHeaderKeys.
+     */
+    public val secretHeaderKeys: com.google.protobuf.kotlin.DslList<kotlin.String, SecretHeaderKeysProxy>
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.secretHeaderKeysList
+      )
+    /**
+     * ```
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];`
+     * @param value The secretHeaderKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addSecretHeaderKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretHeaderKeysProxy>.add(value: kotlin.String) {
+      _builder.addSecretHeaderKeys(value)
+    }
+    /**
+     * ```
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];`
+     * @param value The secretHeaderKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignSecretHeaderKeys")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretHeaderKeysProxy>.plusAssign(value: kotlin.String) {
+      add(value)
+    }
+    /**
+     * ```
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];`
+     * @param values The secretHeaderKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllSecretHeaderKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretHeaderKeysProxy>.addAll(values: kotlin.collections.Iterable<kotlin.String>) {
+      _builder.addAllSecretHeaderKeys(values)
+    }
+    /**
+     * ```
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];`
+     * @param values The secretHeaderKeys to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllSecretHeaderKeys")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretHeaderKeysProxy>.plusAssign(values: kotlin.collections.Iterable<kotlin.String>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];`
+     * @param index The index to set the value at.
+     * @param value The secretHeaderKeys to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setSecretHeaderKeys")
+    public operator fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretHeaderKeysProxy>.set(index: kotlin.Int, value: kotlin.String) {
+      _builder.setSecretHeaderKeys(index, value)
+    }/**
+     * ```
+     * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+     * ```
+     *
+     * `repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setSecretHeaderKeys")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, SecretHeaderKeysProxy>.clear() {
+      _builder.clearSecretHeaderKeys()
+    }}
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.HttpMcp.copy(block: `com.harnessgroup.v1`.HttpMcpKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.HttpMcp =

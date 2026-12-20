@@ -359,7 +359,82 @@ struct ClientKitTestRunner {
         assert(!RunStreamSupport.isKeepalive(event))
         assert(!RunStreamSupport.supportsProjectPolicy(apiVersion: "v1.2.0"))
         assert(RunStreamSupport.supportsProjectPolicy(apiVersion: "v1.3.0"))
+        assert(RunStreamSupport.supportsProjectPolicy(apiVersion: "v1.4.0"))
+        try testS07ToS09AndK06ToK08()
         print("Project policy and MCP tests passed!")
+    }
+
+    static func testS07ToS09AndK06ToK08() throws {
+        // S07: Worker SandboxCapabilities & RunEvent SandboxStatus decoding
+        let workerJSON = """
+        {"workerId":"w-linux","hostname":"h1","os":"linux","arch":"amd64","online":true,
+         "sandboxCapabilities":{"backend":"landlock","filesystemIsolation":true,"networkIsolation":false,"inContainer":false,"landlockAbi":3,"detail":"Landlock v3"}}
+        """
+        let worker = try JSONDecoder().decode(WorkerNodeInfoDTO.self, from: Data(workerJSON.utf8))
+        assert(worker.sandboxCapabilities?.backend == "landlock")
+        assert(worker.sandboxCapabilities?.filesystemIsolation == true)
+        assert(worker.sandboxCapabilities?.networkIsolation == false)
+        assert(worker.sandboxCapabilities?.backendDisplayName == "Linux Landlock v3")
+
+        let sbEventJSON = """
+        {"runId":"r1","sessionId":"s1","seq":"3","sandboxStatus":{"backend":"bwrap","enabled":true,"filesystemRestricted":true,"networkRestricted":true,"inContainer":false,"detail":"ok"}}
+        """
+        let sbEvent = try JSONDecoder().decode(RunEventDTO.self, from: Data(sbEventJSON.utf8))
+        assert(sbEvent.sandboxStatus?.backend == "bwrap" && sbEvent.sandboxStatus?.networkRestricted == true)
+
+        // S08: SessionGrant & SessionDetail decoding + 4-scope InterruptDecision encoding
+        let sessJSON = """
+        {"summary":{"id":"s1","pendingInterruptCount":2},
+         "sessionGrants":[{"id":"g1","sessionId":"s1","kind":"GRANT_KIND_TOOL","value":"mcp__alpha__probe"},
+                          {"id":"g2","sessionId":"s1","kind":2,"value":"cargo test"}]}
+        """
+        let detail = try JSONDecoder().decode(SessionDetailDTO.self, from: Data(sessJSON.utf8))
+        assert(detail.summary?.pendingInterruptCount == 2)
+        assert(detail.sessionGrants.count == 2)
+        assert(detail.sessionGrants[0].kind == .tool && detail.sessionGrants[0].value == "mcp__alpha__probe")
+        assert(detail.sessionGrants[1].kind == .commandPrefix && detail.sessionGrants[1].value == "cargo test")
+        assert(InterruptDecisionDTO.allowForSession.rawValue == "INTERRUPT_DECISION_ALLOW_FOR_SESSION")
+        assert(InterruptDecisionDTO.allowPrefixRule.rawValue == "INTERRUPT_DECISION_ALLOW_PREFIX_RULE")
+
+        // S09: PermissionRuleValidator normalization & validation
+        assert(PermissionRuleValidator.validateAllowedPrefix("  cargo   test ") == .success("cargo test"))
+        assert(PermissionRuleValidator.validateAllowedPrefix("git status; rm -rf /") == .failure(.shellMetacharacters("git status; rm -rf /")))
+        assert(PermissionRuleValidator.validateExtraWritablePath("/") == .failure(.rootPathDisallowed))
+        assert(PermissionRuleValidator.validateExtraWritablePath(" /opt/cache ") == .success("/opt/cache"))
+        assert(PermissionRuleValidator.validateProtectedWritePath(" .env ") == .success(".env"))
+        let cleared = ExecutionPolicyDTO(
+            sandbox: SandboxPolicyDTO(extraWritablePaths: [], protectedWritePaths: []),
+            allowedCommandPrefixes: [],
+            deniedCommandPrefixes: []
+        )
+        assert(cleared.explicitZeroFields == [
+            "sandbox.extra_writable_paths",
+            "sandbox.protected_write_paths",
+            "allowed_command_prefixes",
+            "denied_command_prefixes",
+        ])
+
+        // K06/K07/K08: ToolResult images, McpConnectionState, prefix normalization & collision check
+        let trJSON = """
+        {"toolUseId":"t1","content":"ok","isError":true,"images":[{"mimeType":"image/png","width":1,"height":1}]}
+        """
+        let tr = try JSONDecoder().decode(ToolResultDTO.self, from: Data(trJSON.utf8))
+        assert(tr.isError && tr.images.count == 1 && tr.images[0].mimeType == "image/png")
+
+        let mcpEvJSON = """
+        {"seq":"4","mcpDiscovery":{"servers":[{"serverId":"s1","serverName":"alpha","state":"MCP_CONNECTION_STATE_CONNECTING"}]}}
+        """
+        let mcpEv = try JSONDecoder().decode(RunEventDTO.self, from: Data(mcpEvJSON.utf8))
+        assert(mcpEv.mcpDiscovery?.servers?.first?.state == .connecting)
+
+        assert(McpValidation.normalizePrefix("My Server") == "My_Server")
+        assert(McpValidation.isSensitiveKey("Authorization") && McpValidation.isSensitiveKey("API_TOKEN"))
+        assert(!McpValidation.isSensitiveKey("NODE_ENV"))
+        let existing = [McpServerSpecDTO(id: "id1", name: "My Server")]
+        assert(McpValidation.collisionError(name: "my_server", editingID: "id2", existing: existing) != nil)
+        assert(McpValidation.collisionError(name: "My Server", editingID: "id1", existing: existing) == nil)
+        assert(McpValidation.collisionError(name: "other", editingID: "id2", existing: existing) == nil)
+        print("S07-S09 & K06-K08 ClientKit tests passed!")
     }
 
     static func testRuntimeSettings() throws {

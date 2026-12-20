@@ -132,8 +132,20 @@ CREATE TABLE IF NOT EXISTS skills (
 
 CREATE TABLE IF NOT EXISTS mcp_servers (
 	id TEXT PRIMARY KEY,
-	proto_json TEXT NOT NULL
+	proto_json TEXT NOT NULL,
+	encrypted_secrets TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS session_grants (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+	kind INTEGER NOT NULL,
+	value TEXT NOT NULL,
+	agent_scope TEXT NOT NULL DEFAULT '',
+	created_at_ms INTEGER NOT NULL,
+	UNIQUE(session_id, kind, value, agent_scope)
+);
+CREATE INDEX IF NOT EXISTS idx_session_grants_session ON session_grants(session_id, created_at_ms ASC);
 
 CREATE TABLE IF NOT EXISTS runs (
 	id TEXT PRIMARY KEY,
@@ -231,6 +243,7 @@ CREATE TABLE IF NOT EXISTS env_templates (
 		`ALTER TABLE runs ADD COLUMN pause_reason INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE runs ADD COLUMN pause_detail TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE runs ADD COLUMN goal_unverified_reason TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE mcp_servers ADD COLUMN encrypted_secrets TEXT NOT NULL DEFAULT ''`,
 	} {
 		if _, err := s.db.ExecContext(ctx, alter); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
 			return fmt.Errorf("migrate runs: %w", err)
@@ -539,10 +552,29 @@ func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (*v1.Ses
 	if err := intRows.Err(); err != nil {
 		return nil, err
 	}
+	grants, err := s.ListSessionGrants(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	detail.SessionGrants = grants
+	if detail.Summary != nil {
+		detail.Summary.PendingInterruptCount = int32(len(detail.PendingInterrupts))
+	}
 	return &detail, nil
 }
 
 func (s *SQLiteStore) ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error) {
+	pendingCounts := make(map[string]int32)
+	if cRows, err := s.db.QueryContext(ctx, `SELECT session_id, COUNT(*) FROM pending_interrupts GROUP BY session_id`); err == nil {
+		defer cRows.Close()
+		for cRows.Next() {
+			var sid string
+			var cnt int32
+			if scanErr := cRows.Scan(&sid, &cnt); scanErr == nil {
+				pendingCounts[sid] = cnt
+			}
+		}
+	}
 	var (
 		rows *sql.Rows
 		err  error
@@ -570,6 +602,7 @@ func (s *SQLiteStore) ListSessions(ctx context.Context, projectID string) ([]*v1
 		}
 		if d.Summary != nil {
 			d.Summary.MessageCount = int32(len(d.Messages))
+			d.Summary.PendingInterruptCount = pendingCounts[d.Summary.Id]
 			if exp > now {
 				d.Summary.WarmWorkerId = warm
 			} else {
@@ -1026,27 +1059,59 @@ func (s *SQLiteStore) DeleteSkill(ctx context.Context, skillID string) error {
 // --- MCP Servers ---
 
 func (s *SQLiteStore) ListMcpServers(ctx context.Context) ([]*v1.McpServerSpec, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT proto_json FROM mcp_servers ORDER BY id ASC`)
+	stored, err := s.ListStoredMcpServers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*v1.McpServerSpec, 0, len(stored))
+	for _, item := range stored {
+		out = append(out, item.Spec)
+	}
+	return out, nil
+}
+
+func (s *SQLiteStore) ListStoredMcpServers(ctx context.Context) ([]*StoredMcpServer, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json, encrypted_secrets FROM mcp_servers ORDER BY id ASC`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*v1.McpServerSpec
+	var out []*StoredMcpServer
 	for rows.Next() {
-		var raw string
-		if err := rows.Scan(&raw); err != nil {
+		var raw, enc string
+		if err := rows.Scan(&raw, &enc); err != nil {
 			return nil, err
 		}
 		var m v1.McpServerSpec
 		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &m); err != nil {
 			return nil, err
 		}
-		out = append(out, &m)
+		out = append(out, &StoredMcpServer{Spec: &m, EncryptedSecrets: enc})
 	}
 	return out, rows.Err()
 }
 
+func (s *SQLiteStore) GetStoredMcpServer(ctx context.Context, mcpID string) (*StoredMcpServer, error) {
+	var raw, enc string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_secrets FROM mcp_servers WHERE id = ?`, mcpID).Scan(&raw, &enc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var m v1.McpServerSpec
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &m); err != nil {
+		return nil, err
+	}
+	return &StoredMcpServer{Spec: &m, EncryptedSecrets: enc}, nil
+}
+
 func (s *SQLiteStore) UpsertMcpServer(ctx context.Context, spec *v1.McpServerSpec) (*v1.McpServerSpec, error) {
+	return s.UpsertStoredMcpServer(ctx, spec, "")
+}
+
+func (s *SQLiteStore) UpsertStoredMcpServer(ctx context.Context, spec *v1.McpServerSpec, encryptedSecrets string) (*v1.McpServerSpec, error) {
 	clone := proto.Clone(spec).(*v1.McpServerSpec)
 	if clone.Id == "" {
 		clone.Id = uuid.NewString()
@@ -1056,9 +1121,9 @@ func (s *SQLiteStore) UpsertMcpServer(ctx context.Context, spec *v1.McpServerSpe
 		return nil, err
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO mcp_servers(id, proto_json) VALUES(?, ?)
-		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json`,
-		clone.Id, raw,
+		`INSERT INTO mcp_servers(id, proto_json, encrypted_secrets) VALUES(?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_secrets=excluded.encrypted_secrets`,
+		clone.Id, raw, encryptedSecrets,
 	)
 	return clone, err
 }
@@ -1066,6 +1131,105 @@ func (s *SQLiteStore) UpsertMcpServer(ctx context.Context, spec *v1.McpServerSpe
 func (s *SQLiteStore) DeleteMcpServer(ctx context.Context, mcpID string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM mcp_servers WHERE id = ?`, mcpID)
 	return err
+}
+
+// --- Session Grants & Cross-session Interrupts (S08) ---
+
+func (s *SQLiteStore) ListSessionGrants(ctx context.Context, sessionID string) ([]*v1.SessionGrant, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, session_id, kind, value, agent_scope, created_at_ms
+		 FROM session_grants WHERE session_id = ? ORDER BY created_at_ms ASC, id ASC`,
+		sessionID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.SessionGrant
+	for rows.Next() {
+		var g v1.SessionGrant
+		var kind int32
+		if err := rows.Scan(&g.Id, &g.SessionId, &kind, &g.Value, &g.AgentScope, &g.CreatedAtUnixMs); err != nil {
+			return nil, err
+		}
+		g.Kind = v1.GrantKind(kind)
+		out = append(out, &g)
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLiteStore) RevokeSessionGrant(ctx context.Context, sessionID, grantID string, revokeAll bool) ([]*v1.SessionGrant, *v1.SessionGrant, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback()
+
+	var revoked *v1.SessionGrant
+	if revokeAll {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM session_grants WHERE session_id = ?`, sessionID); err != nil {
+			return nil, nil, err
+		}
+	} else {
+		var g v1.SessionGrant
+		var kind int32
+		err := tx.QueryRowContext(ctx,
+			`SELECT id, session_id, kind, value, agent_scope, created_at_ms
+			 FROM session_grants WHERE session_id = ? AND id = ?`,
+			sessionID, grantID,
+		).Scan(&g.Id, &g.SessionId, &kind, &g.Value, &g.AgentScope, &g.CreatedAtUnixMs)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, ErrNotFound
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		g.Kind = v1.GrantKind(kind)
+		revoked = &g
+		if _, err := tx.ExecContext(ctx, `DELETE FROM session_grants WHERE session_id = ? AND id = ?`, sessionID, grantID); err != nil {
+			return nil, nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	remaining, err := s.ListSessionGrants(ctx, sessionID)
+	return remaining, revoked, err
+}
+
+func (s *SQLiteStore) ListPendingInterrupts(ctx context.Context, projectID string) ([]*v1.InterruptRequest, error) {
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if strings.TrimSpace(projectID) == "" {
+		rows, err = s.db.QueryContext(ctx, `SELECT proto_json FROM pending_interrupts ORDER BY interrupt_id ASC`)
+	} else {
+		rows, err = s.db.QueryContext(ctx,
+			`SELECT p.proto_json FROM pending_interrupts p
+			 JOIN sessions s ON s.id = p.session_id
+			 WHERE s.project_id = ?
+			 ORDER BY p.interrupt_id ASC`,
+			projectID,
+		)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.InterruptRequest
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		var req v1.InterruptRequest
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &req); err != nil {
+			return nil, err
+		}
+		out = append(out, &req)
+	}
+	return out, rows.Err()
 }
 
 // --- Runs & Events ---

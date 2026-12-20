@@ -258,5 +258,20 @@ public interface RunEventOrBuilder extends
    */
   com.harnessgroup.v1.McpDiscoveryOrBuilder getMcpDiscoveryOrBuilder();
 
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+   * @return Whether the sandboxStatus field is set.
+   */
+  boolean hasSandboxStatus();
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+   * @return The sandboxStatus.
+   */
+  com.harnessgroup.v1.SandboxStatus getSandboxStatus();
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+   */
+  com.harnessgroup.v1.SandboxStatusOrBuilder getSandboxStatusOrBuilder();
+
   com.harnessgroup.v1.RunEvent.PayloadCase getPayloadCase();
 }

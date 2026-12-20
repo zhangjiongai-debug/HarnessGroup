@@ -63,3 +63,106 @@ extension RuntimeSettings {
         )
     }
 }
+
+enum PolicyValidationError: LocalizedError, Equatable {
+    case empty(String)
+    case shellMetacharacters(String)
+    case rootPathDisallowed
+
+    var errorDescription: String? {
+        switch self {
+        case .empty(let field): return "\(field)不能为空"
+        case .shellMetacharacters(let value): return "允许的命令前缀「\(value)」不能包含管道、重定向或命令替换符号"
+        case .rootPathDisallowed: return "额外可写目录不能设置为根目录 /"
+        }
+    }
+}
+
+enum PermissionRuleValidator {
+    static let builtinForbiddenCommands: [String] = [
+        "sudo …",
+        "shutdown / reboot",
+        "mkfs* / dd if=",
+        "rm -rf / 或 ~ 或 $HOME",
+        "> /dev/sda / /dev/nvme*",
+        ":(){ :|:& };:",
+    ]
+
+    static let builtinProtectedPaths: [String] = [
+        "~/.ssh", "~/.gnupg", "~/.aws", "~/.kube", "~/.config/gh",
+        "~/Library/Keychains", "~/.netrc", "~/.npmrc", "~/.pypirc", "<workspace>/.git/hooks",
+    ]
+
+    static func normalizePrefix(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+    }
+
+    static func validateAllowedPrefix(_ raw: String) -> Result<String, PolicyValidationError> {
+        let norm = normalizePrefix(raw)
+        if norm.isEmpty { return .failure(.empty("允许的命令前缀")) }
+        let forbidden = CharacterSet(charactersIn: ";|&`><\r\n")
+        if norm.rangeOfCharacter(from: forbidden) != nil || norm.contains("$(") {
+            return .failure(.shellMetacharacters(norm))
+        }
+        return .success(norm)
+    }
+
+    static func validateDeniedPrefix(_ raw: String) -> Result<String, PolicyValidationError> {
+        let norm = normalizePrefix(raw)
+        if norm.isEmpty { return .failure(.empty("禁止的命令前缀")) }
+        return .success(norm)
+    }
+
+    static func validateExtraWritablePath(_ raw: String) -> Result<String, PolicyValidationError> {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return .failure(.empty("额外可写目录")) }
+        if trimmed == "/" { return .failure(.rootPathDisallowed) }
+        return .success(trimmed)
+    }
+
+    static func validateProtectedWritePath(_ raw: String) -> Result<String, PolicyValidationError> {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return .failure(.empty("受保护路径")) }
+        return .success(trimmed)
+    }
+}
+
+enum McpValidation {
+    static func normalizePrefix(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(trimmed.map { ch in
+            let isAsciiAlphaNum = ch.isASCII && (ch.isLetter || ch.isNumber)
+            return (isAsciiAlphaNum || ch == "_" || ch == "-") ? ch : "_"
+        })
+    }
+
+    static func isSensitiveKey(_ key: String) -> Bool {
+        let lower = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if lower.isEmpty { return false }
+        let markers = ["token", "secret", "key", "password", "passwd", "pwd", "auth", "cookie", "credential", "private", "bearer", "session", "signature", "cert"]
+        return markers.contains { lower.contains($0) }
+    }
+
+    static func collisionError(name: String, editingID: String, existing: [McpServerSpecDTO]) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let prefix = normalizePrefix(trimmed)
+        if prefix.isEmpty || prefix.allSatisfy({ $0 == "_" }) {
+            return "服务名称规范化后不含有效工具前缀字符"
+        }
+        let canonical = prefix.lowercased()
+        for other in existing where other.id != editingID {
+            let otherTrimmed = other.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let otherPrefix = normalizePrefix(otherTrimmed)
+            if otherTrimmed.lowercased() == trimmed.lowercased() {
+                return "服务名称与现有服务「\(otherTrimmed)」重名，请更换名称"
+            }
+            if otherPrefix.lowercased() == canonical {
+                return "规范化前缀 mcp__\(prefix)__ 与现有服务「\(otherTrimmed)」（mcp__\(otherPrefix)__）冲突"
+            }
+        }
+        return nil
+    }
+}

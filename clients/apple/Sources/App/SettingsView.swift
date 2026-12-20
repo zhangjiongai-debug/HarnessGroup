@@ -227,6 +227,13 @@ private struct GeneralSettingsView: View {
 
 private struct PermissionSettingsView: View {
     @EnvironmentObject private var store: EndpointStore
+    @State private var newWritablePath = ""
+    @State private var newProtectedPath = ""
+    @State private var newAllowedPrefix = ""
+    @State private var newDeniedPrefix = ""
+    @State private var validationError: String?
+    @State private var savingProject = false
+    @State private var saveNotice: String?
 
     var body: some View {
         Form {
@@ -235,24 +242,252 @@ private struct PermissionSettingsView: View {
                     ForEach(PermissionModeDTO.allCases) { Text($0.displayName).tag($0) }
                 }
                 if store.permissionMode == .autoApprove {
-                    Label("已选择自动批准，请确认任务和工作区可信。", systemImage: "exclamationmark.triangle")
+                    Label("已选择自动批准，请确认任务和工作区可信。内置强制禁止与自定义禁止前缀、受保护路径仍会拦截。", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange).font(.callout)
+                } else if store.permissionMode == .readOnly {
+                    Label("只读模式禁止 write_file、edit_file、外部 MCP 工具及非检查类 bash 命令。", systemImage: "lock.shield")
+                        .foregroundStyle(.secondary).font(.callout)
                 }
             } header: {
                 Text("任务执行")
             } footer: {
-                Text("与输入框的权限设置同步，适用于之后提交的任务。重新启动应用时恢复默认值。轮数上限与运行保护请在「设置 → 通用 → 运行」中配置。")
+                Text("规则作用域：命令前缀与沙箱约束 bash 工具；额外可写目录与受保护路径同时约束 write_file、edit_file 及沙箱内 bash；只读模式阻止写入工具与外部 MCP。目录路径按目标 Worker 机器实际路径解释。")
             }
+
             Section("终端沙箱") {
                 Toggle("启用沙箱", isOn: $store.sandboxEnabled)
                 Toggle("允许沙箱内联网", isOn: $store.sandboxAllowNetwork).disabled(!store.sandboxEnabled)
                 if !store.sandboxEnabled {
-                    Label("已关闭沙箱，终端命令的访问范围可能扩大。", systemImage: "exclamationmark.shield")
+                    Label("已关闭沙箱，终端命令的文件与网络访问限制均不会生效。", systemImage: "exclamationmark.shield")
                         .font(.callout).foregroundStyle(.orange)
                 }
+                if let sb = store.activeSessionDetail?.sandboxStatus {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Label("最近运行后端：\(sb.backendDisplayName)", systemImage: sb.filesystemRestricted ? "checkmark.shield" : "exclamationmark.shield")
+                                .foregroundStyle(sb.filesystemRestricted ? .green : .orange)
+                            Text("文件：\(sb.filesystemRestricted ? "已限制" : "未限制")")
+                            Text("网络：\(sb.networkRestricted ? "已阻断" : "未限制")")
+                        }
+                        .font(.caption)
+                        if !sb.detail.isEmpty {
+                            Text(sb.detail).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
-            Button("继承项目权限和沙箱") { store.inheritPermissions() }
+
+            Section {
+                pathListEditor(
+                    items: store.extraWritablePaths,
+                    placeholder: "例如 /opt/cache 或 ~/workspace-shared（目标 Worker 路径）",
+                    draft: $newWritablePath,
+                    tint: .primary,
+                    onAdd: {
+                        switch PermissionRuleValidator.validateExtraWritablePath(newWritablePath) {
+                        case .success(let path):
+                            validationError = nil
+                            if !store.extraWritablePaths.contains(path) {
+                                store.extraWritablePaths.append(path)
+                            }
+                            newWritablePath = ""
+                        case .failure(let err):
+                            validationError = err.localizedDescription
+                        }
+                    },
+                    onRemove: { path in
+                        store.extraWritablePaths.removeAll { $0 == path }
+                    }
+                )
+            } header: {
+                Text("额外可写目录")
+            } footer: {
+                Text("允许 write_file / edit_file / 沙箱内 bash 写入这些目录（路径按目标 Worker 解释，不要求在本机 Mac 存在）。")
+            }
+
+            Section {
+                pathListEditor(
+                    items: store.protectedWritePaths,
+                    placeholder: "例如 .env 或 secrets/（相对工作区或 Worker 绝对路径）",
+                    draft: $newProtectedPath,
+                    tint: .orange,
+                    onAdd: {
+                        switch PermissionRuleValidator.validateProtectedWritePath(newProtectedPath) {
+                        case .success(let path):
+                            validationError = nil
+                            if !store.protectedWritePaths.contains(path) {
+                                store.protectedWritePaths.append(path)
+                            }
+                            newProtectedPath = ""
+                        case .failure(let err):
+                            validationError = err.localizedDescription
+                        }
+                    },
+                    onRemove: { path in
+                        store.protectedWritePaths.removeAll { $0 == path }
+                    }
+                )
+            } header: {
+                Text("受保护写入路径")
+            } footer: {
+                Text("即使在自动批准模式下也拒绝写入这些路径。")
+            }
+
+            Section {
+                pathListEditor(
+                    items: store.allowedCommandPrefixes,
+                    placeholder: "例如 cargo test、git fetch、npm run",
+                    draft: $newAllowedPrefix,
+                    tint: .primary,
+                    onAdd: {
+                        switch PermissionRuleValidator.validateAllowedPrefix(newAllowedPrefix) {
+                        case .success(let norm):
+                            validationError = nil
+                            if !store.allowedCommandPrefixes.contains(norm) {
+                                store.allowedCommandPrefixes.append(norm)
+                            }
+                            newAllowedPrefix = ""
+                        case .failure(let err):
+                            validationError = err.localizedDescription
+                        }
+                    },
+                    onRemove: { prefix in
+                        store.allowedCommandPrefixes.removeAll { $0 == prefix }
+                    }
+                )
+            } header: {
+                Text("允许的命令前缀（bash 脱离沙箱放行）")
+            } footer: {
+                Text("自动规范化空白字符，禁止包含管道、重定向或命令替换。破坏性命令仍会触发审批。")
+            }
+
+            Section {
+                pathListEditor(
+                    items: store.deniedCommandPrefixes,
+                    placeholder: "例如 git push、rm、curl",
+                    draft: $newDeniedPrefix,
+                    tint: .red,
+                    onAdd: {
+                        switch PermissionRuleValidator.validateDeniedPrefix(newDeniedPrefix) {
+                        case .success(let norm):
+                            validationError = nil
+                            if !store.deniedCommandPrefixes.contains(norm) {
+                                store.deniedCommandPrefixes.append(norm)
+                            }
+                            newDeniedPrefix = ""
+                        case .failure(let err):
+                            validationError = err.localizedDescription
+                        }
+                    },
+                    onRemove: { prefix in
+                        store.deniedCommandPrefixes.removeAll { $0 == prefix }
+                    }
+                )
+            } header: {
+                Text("禁止的命令前缀（最高优先级）")
+            } footer: {
+                Text("拒绝规则优先级高于允许前缀与自动批准模式。")
+            }
+
+            Section("内置强制禁止项（只读）") {
+                DisclosureGroup("查看内置禁止命令与默认敏感路径") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("强制禁止命令").font(.caption.weight(.semibold))
+                        ForEach(PermissionRuleValidator.builtinForbiddenCommands, id: \.self) { cmd in
+                            Text("• \(cmd)").font(.caption.monospaced()).foregroundStyle(.red)
+                        }
+                        Divider()
+                        Text("默认受保护敏感路径").font(.caption.weight(.semibold))
+                        Text(PermissionRuleValidator.builtinProtectedPaths.joined(separator: "  ·  "))
+                            .font(.caption.monospaced()).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
+            if let validationError {
+                Section {
+                    Label(validationError, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red).font(.callout)
+                }
+            }
+            if let saveNotice {
+                Section {
+                    Label(saveNotice, systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green).font(.callout)
+                }
+            }
+
+            Section("持久化与继承") {
+                HStack {
+                    Button {
+                        savingProject = true
+                        validationError = nil
+                        saveNotice = nil
+                        Task {
+                            defer { savingProject = false }
+                            do {
+                                try await store.savePermissionsToProjectDefault()
+                                saveNotice = "已保存到工作区「\(store.currentProject?.name ?? "")」默认策略并回读确认"
+                            } catch {
+                                validationError = "保存项目策略失败：\(error.localizedDescription)"
+                            }
+                        }
+                    } label: {
+                        if savingProject {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text("保存为项目默认策略")
+                        }
+                    }
+                    .disabled(savingProject || store.currentProject == nil || !store.isConnected)
+
+                    Button("继承项目权限和沙箱") {
+                        validationError = nil
+                        saveNotice = nil
+                        store.inheritPermissions()
+                    }
+                    .disabled(!store.hasLocalPermissionOverrides)
+                }
+            }
         }.formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    private func pathListEditor(
+        items: [String],
+        placeholder: String,
+        draft: Binding<String>,
+        tint: Color,
+        onAdd: @escaping () -> Void,
+        onRemove: @escaping (String) -> Void
+    ) -> some View {
+        HStack {
+            TextField(placeholder, text: draft)
+                .font(.callout.monospaced())
+                .onSubmit { onAdd() }
+            Button("添加") { onAdd() }
+                .disabled(draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        if items.isEmpty {
+            Text("暂无配置项").font(.caption).foregroundStyle(.secondary)
+        } else {
+            ForEach(items, id: \.self) { item in
+                HStack {
+                    Text(item)
+                        .font(.callout.monospaced())
+                        .foregroundStyle(tint)
+                        .textSelection(.enabled)
+                    Spacer()
+                    Button(role: .destructive) {
+                        onRemove(item)
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+        }
     }
 }
 

@@ -370,4 +370,48 @@ public interface TaskDispatchBundleOrBuilder extends
    * @return The continueRun.
    */
   boolean getContinueRun();
+
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.SessionGrant> 
+      getSessionGrantsList();
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  com.harnessgroup.v1.SessionGrant getSessionGrants(int index);
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  int getSessionGrantsCount();
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.SessionGrantOrBuilder> 
+      getSessionGrantsOrBuilderList();
+  /**
+   * <pre>
+   * Active session-scoped grants persisted by the Control Plane.
+   * </pre>
+   *
+   * <code>repeated .harness.v1.SessionGrant session_grants = 24 [json_name = "sessionGrants"];</code>
+   */
+  com.harnessgroup.v1.SessionGrantOrBuilder getSessionGrantsOrBuilder(
+      int index);
 }

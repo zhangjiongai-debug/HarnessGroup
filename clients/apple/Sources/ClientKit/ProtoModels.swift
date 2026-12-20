@@ -214,6 +214,82 @@ enum InterruptDecisionDTO: String, Codable, Sendable {
     case allowAlways = "INTERRUPT_DECISION_ALLOW_ALWAYS"
     case allowPrefix = "INTERRUPT_DECISION_ALLOW_PREFIX"
     case deny = "INTERRUPT_DECISION_DENY"
+    case allowForRun = "INTERRUPT_DECISION_ALLOW_FOR_RUN"
+    case allowForSession = "INTERRUPT_DECISION_ALLOW_FOR_SESSION"
+    case allowPrefixSession = "INTERRUPT_DECISION_ALLOW_PREFIX_SESSION"
+    case allowPrefixRule = "INTERRUPT_DECISION_ALLOW_PREFIX_RULE"
+}
+
+enum GrantKindDTO: String, Codable, Sendable {
+    case unspecified = "GRANT_KIND_UNSPECIFIED"
+    case tool = "GRANT_KIND_TOOL"
+    case commandPrefix = "GRANT_KIND_COMMAND_PREFIX"
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 1: self = .tool
+            case 2: self = .commandPrefix
+            default: self = .unspecified
+            }
+            return
+        }
+        self = .unspecified
+    }
+}
+
+struct SessionGrantDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = ""
+    var sessionId: String = ""
+    var kind: GrantKindDTO = .unspecified
+    var value: String = ""
+    var agentScope: String = ""
+    var createdAtUnixMs: Int64 = 0
+
+    enum CodingKeys: String, CodingKey { case id, sessionId, kind, value, agentScope, createdAtUnixMs }
+    init(id: String = "", sessionId: String = "", kind: GrantKindDTO = .tool, value: String = "", agentScope: String = "", createdAtUnixMs: Int64 = 0) {
+        self.id = id
+        self.sessionId = sessionId
+        self.kind = kind
+        self.value = value
+        self.agentScope = agentScope
+        self.createdAtUnixMs = createdAtUnixMs
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        kind = (try? c.decodeIfPresent(GrantKindDTO.self, forKey: .kind)) ?? .unspecified
+        value = (try? c.decodeIfPresent(String.self, forKey: .value)) ?? ""
+        agentScope = (try? c.decodeIfPresent(String.self, forKey: .agentScope)) ?? ""
+        createdAtUnixMs = ProtoNum.decodeInt64(c, forKey: .createdAtUnixMs)
+    }
+}
+
+enum McpConnectionStateDTO: String, Codable, Sendable {
+    case unspecified = "MCP_CONNECTION_STATE_UNSPECIFIED"
+    case disconnected = "MCP_CONNECTION_STATE_DISCONNECTED"
+    case connecting = "MCP_CONNECTION_STATE_CONNECTING"
+    case connected = "MCP_CONNECTION_STATE_CONNECTED"
+    case failed = "MCP_CONNECTION_STATE_FAILED"
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 1: self = .disconnected
+            case 2: self = .connecting
+            case 3: self = .connected
+            case 4: self = .failed
+            default: self = .unspecified
+            }
+            return
+        }
+        self = .unspecified
+    }
 }
 
 // MARK: - Core Messages
@@ -228,18 +304,21 @@ struct ToolResultDTO: Codable, Equatable, Sendable {
     var toolUseId: String = ""
     var content: String = ""
     var isError: Bool = false
+    var images: [ImageRefDTO] = []
 
-    enum CodingKeys: String, CodingKey { case toolUseId, content, isError }
-    init(toolUseId: String = "", content: String = "", isError: Bool = false) {
+    enum CodingKeys: String, CodingKey { case toolUseId, content, isError, images }
+    init(toolUseId: String = "", content: String = "", isError: Bool = false, images: [ImageRefDTO] = []) {
         self.toolUseId = toolUseId
         self.content = content
         self.isError = isError
+        self.images = images
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         toolUseId = (try? c.decodeIfPresent(String.self, forKey: .toolUseId)) ?? ""
         content = (try? c.decodeIfPresent(String.self, forKey: .content)) ?? ""
         isError = (try? c.decodeIfPresent(Bool.self, forKey: .isError)) ?? false
+        images = (try? c.decodeIfPresent([ImageRefDTO].self, forKey: .images)) ?? []
     }
 }
 
@@ -470,11 +549,13 @@ struct StdioMcpDTO: Codable, Equatable, Sendable {
     var command: String = ""
     var args: [String]? = []
     var env: [String: String]? = [:]
+    var secretEnvKeys: [String]? = nil
 }
 
 struct HttpMcpDTO: Codable, Equatable, Sendable {
     var url: String = ""
     var headers: [String: String]? = [:]
+    var secretHeaderKeys: [String]? = nil
 }
 
 struct McpServerSpecDTO: Codable, Equatable, Identifiable, Sendable {
@@ -490,6 +571,76 @@ struct SandboxPolicyDTO: Codable, Equatable, Sendable {
     var allowNetwork: Bool?
     var extraWritablePaths: [String]?
     var protectedWritePaths: [String]?
+}
+
+struct SandboxCapabilitiesDTO: Codable, Equatable, Sendable {
+    var backend: String = ""
+    var filesystemIsolation: Bool = false
+    var networkIsolation: Bool = false
+    var inContainer: Bool = false
+    var detail: String = ""
+    var landlockAbi: Int32 = 0
+    var bwrapAvailable: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case backend, filesystemIsolation, networkIsolation, inContainer, detail, landlockAbi, bwrapAvailable
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        backend = (try? c.decodeIfPresent(String.self, forKey: .backend)) ?? ""
+        filesystemIsolation = (try? c.decodeIfPresent(Bool.self, forKey: .filesystemIsolation)) ?? false
+        networkIsolation = (try? c.decodeIfPresent(Bool.self, forKey: .networkIsolation)) ?? false
+        inContainer = (try? c.decodeIfPresent(Bool.self, forKey: .inContainer)) ?? false
+        detail = (try? c.decodeIfPresent(String.self, forKey: .detail)) ?? ""
+        landlockAbi = (try? c.decodeIfPresent(Int32.self, forKey: .landlockAbi)) ?? 0
+        bwrapAvailable = (try? c.decodeIfPresent(Bool.self, forKey: .bwrapAvailable)) ?? false
+    }
+
+    var backendDisplayName: String {
+        switch backend {
+        case "seatbelt": "macOS Seatbelt"
+        case "bwrap": "Linux bwrap"
+        case "landlock": landlockAbi > 0 ? "Linux Landlock v\(landlockAbi)" : "Linux Landlock"
+        case "container_passthrough": "容器直通"
+        case "outer_seatbelt": "外层 Seatbelt"
+        case "none", "": "无隔离后端"
+        default: backend
+        }
+    }
+}
+
+struct SandboxStatusDTO: Codable, Equatable, Sendable {
+    var backend: String = ""
+    var enabled: Bool = false
+    var filesystemRestricted: Bool = false
+    var networkRestricted: Bool = false
+    var inContainer: Bool = false
+    var detail: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case backend, enabled, filesystemRestricted, networkRestricted, inContainer, detail
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        backend = (try? c.decodeIfPresent(String.self, forKey: .backend)) ?? ""
+        enabled = (try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? false
+        filesystemRestricted = (try? c.decodeIfPresent(Bool.self, forKey: .filesystemRestricted)) ?? false
+        networkRestricted = (try? c.decodeIfPresent(Bool.self, forKey: .networkRestricted)) ?? false
+        inContainer = (try? c.decodeIfPresent(Bool.self, forKey: .inContainer)) ?? false
+        detail = (try? c.decodeIfPresent(String.self, forKey: .detail)) ?? ""
+    }
+
+    var backendDisplayName: String {
+        switch backend {
+        case "seatbelt": "macOS Seatbelt"
+        case "bwrap": "Linux Bubblewrap (bwrap)"
+        case "landlock": "Linux Landlock"
+        case "container_passthrough": "容器直通（外层未核验）"
+        case "outer_seatbelt": "外层 macOS Seatbelt"
+        case "none", "": "无可用隔离后端"
+        default: backend
+        }
+    }
 }
 
 struct ShellHookSpecDTO: Codable, Equatable, Sendable {
@@ -624,10 +775,11 @@ struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
     var lastPauseReason: PauseReasonDTO = .unspecified
     var lastPauseDetail: String = ""
     var lastGoalUnverifiedReason: String = ""
+    var pendingInterruptCount: Int32 = 0
 
     enum CodingKeys: String, CodingKey {
         case id, projectId, title, activeRunId, lastRunStatus, messageCount, warmWorkerId, updatedAtUnixMs
-        case lastPauseReason, lastPauseDetail, lastGoalUnverifiedReason
+        case lastPauseReason, lastPauseDetail, lastGoalUnverifiedReason, pendingInterruptCount
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -642,6 +794,7 @@ struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
         lastPauseReason = (try? c.decodeIfPresent(PauseReasonDTO.self, forKey: .lastPauseReason)) ?? .unspecified
         lastPauseDetail = (try? c.decodeIfPresent(String.self, forKey: .lastPauseDetail)) ?? ""
         lastGoalUnverifiedReason = (try? c.decodeIfPresent(String.self, forKey: .lastGoalUnverifiedReason)) ?? ""
+        pendingInterruptCount = (try? c.decodeIfPresent(Int32.self, forKey: .pendingInterruptCount)) ?? 0
     }
 }
 
@@ -654,9 +807,12 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
     var fileChanges: [FileChangeDiffDTO] = []
     var pendingInterrupts: [InterruptRequestDTO] = []
     var mcpDiscovery: McpDiscoveryDTO?
+    var sessionGrants: [SessionGrantDTO] = []
+    var sandboxStatus: SandboxStatusDTO?
 
     enum CodingKeys: String, CodingKey {
-        case summary, messages, todos, latestDiffPatch, usageRecords, fileChanges, pendingInterrupts, mcpDiscovery
+        case summary, messages, todos, latestDiffPatch, usageRecords, fileChanges
+        case pendingInterrupts, mcpDiscovery, sessionGrants, sandboxStatus
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -668,6 +824,8 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
         fileChanges = (try? c.decodeIfPresent([FileChangeDiffDTO].self, forKey: .fileChanges)) ?? []
         mcpDiscovery = try? c.decodeIfPresent(McpDiscoveryDTO.self, forKey: .mcpDiscovery)
         pendingInterrupts = (try? c.decodeIfPresent([InterruptRequestDTO].self, forKey: .pendingInterrupts)) ?? []
+        sessionGrants = (try? c.decodeIfPresent([SessionGrantDTO].self, forKey: .sessionGrants)) ?? []
+        sandboxStatus = try? c.decodeIfPresent(SandboxStatusDTO.self, forKey: .sandboxStatus)
     }
 }
 
@@ -922,9 +1080,10 @@ struct WorkerNodeInfoDTO: Codable, Equatable, Identifiable, Sendable {
     var version: String = ""
     var buildCommit: String = ""
     var updateStatus: UpdateStatusDTO?
+    var sandboxCapabilities: SandboxCapabilitiesDTO?
 
     enum CodingKeys: String, CodingKey {
-        case workerId, hostname, os, arch, labels, maxConcurrency, activeRuns, online, version, buildCommit, updateStatus
+        case workerId, hostname, os, arch, labels, maxConcurrency, activeRuns, online, version, buildCommit, updateStatus, sandboxCapabilities
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -939,6 +1098,7 @@ struct WorkerNodeInfoDTO: Codable, Equatable, Identifiable, Sendable {
         version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? ""
         buildCommit = (try? c.decodeIfPresent(String.self, forKey: .buildCommit)) ?? ""
         updateStatus = try? c.decodeIfPresent(UpdateStatusDTO.self, forKey: .updateStatus)
+        sandboxCapabilities = try? c.decodeIfPresent(SandboxCapabilitiesDTO.self, forKey: .sandboxCapabilities)
     }
 }
 
@@ -1098,6 +1258,8 @@ struct McpServerStatusDTO: Codable, Equatable, Sendable {
     var serverId: String
     var tools: [String]?
     var error: String?
+    var serverName: String?
+    var state: McpConnectionStateDTO?
 }
 
 struct McpDiscoveryDTO: Codable, Equatable, Sendable {
@@ -1123,12 +1285,13 @@ struct RunEventDTO: Codable, Equatable, Sendable {
     var runFailed: RunFailedDTO?
     var runPaused: RunPausedDTO?
     var mcpDiscovery: McpDiscoveryDTO?
+    var sandboxStatus: SandboxStatusDTO?
 
     enum CodingKeys: String, CodingKey {
         case runId, sessionId, seq, timestampUnixMs
         case statusChanged, streamDelta, messageAppended, todosUpdated
         case interruptRaised, interruptResolved, fileChanged, usageRecorded
-        case imageBuildLog, runCompleted, runFailed, runPaused, mcpDiscovery
+        case imageBuildLog, runCompleted, runFailed, runPaused, mcpDiscovery, sandboxStatus
     }
 
     init(from decoder: Decoder) throws {
@@ -1149,6 +1312,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         runCompleted = try? c.decodeIfPresent(RunCompletedDTO.self, forKey: .runCompleted)
         runFailed = try? c.decodeIfPresent(RunFailedDTO.self, forKey: .runFailed)
         mcpDiscovery = try? c.decodeIfPresent(McpDiscoveryDTO.self, forKey: .mcpDiscovery)
+        sandboxStatus = try? c.decodeIfPresent(SandboxStatusDTO.self, forKey: .sandboxStatus)
         runPaused = try? c.decodeIfPresent(RunPausedDTO.self, forKey: .runPaused)
     }
 }

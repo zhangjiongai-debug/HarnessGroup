@@ -178,4 +178,19 @@ java.lang.String defaultValue);
    */
   com.google.protobuf.ByteString
       getBuildCommitBytes();
+
+  /**
+   * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 16 [json_name = "sandboxCapabilities"];</code>
+   * @return Whether the sandboxCapabilities field is set.
+   */
+  boolean hasSandboxCapabilities();
+  /**
+   * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 16 [json_name = "sandboxCapabilities"];</code>
+   * @return The sandboxCapabilities.
+   */
+  com.harnessgroup.v1.SandboxCapabilities getSandboxCapabilities();
+  /**
+   * <code>.harness.v1.SandboxCapabilities sandbox_capabilities = 16 [json_name = "sandboxCapabilities"];</code>
+   */
+  com.harnessgroup.v1.SandboxCapabilitiesOrBuilder getSandboxCapabilitiesOrBuilder();
 }

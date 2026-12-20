@@ -147,6 +147,12 @@ public nonisolated enum HV1InterruptDecision: SwiftProtobuf.Enum, Swift.CaseIter
   case allowAlways // = 2
   case allowPrefix // = 3
   case deny // = 4
+
+  /// Explicit scope decisions (S08). Legacy ALLOW_ALWAYS / ALLOW_PREFIX remain run-scoped.
+  case allowForRun // = 5
+  case allowForSession // = 6
+  case allowPrefixSession // = 7
+  case allowPrefixRule // = 8
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -160,6 +166,10 @@ public nonisolated enum HV1InterruptDecision: SwiftProtobuf.Enum, Swift.CaseIter
     case 2: self = .allowAlways
     case 3: self = .allowPrefix
     case 4: self = .deny
+    case 5: self = .allowForRun
+    case 6: self = .allowForSession
+    case 7: self = .allowPrefixSession
+    case 8: self = .allowPrefixRule
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -171,6 +181,10 @@ public nonisolated enum HV1InterruptDecision: SwiftProtobuf.Enum, Swift.CaseIter
     case .allowAlways: return 2
     case .allowPrefix: return 3
     case .deny: return 4
+    case .allowForRun: return 5
+    case .allowForSession: return 6
+    case .allowPrefixSession: return 7
+    case .allowPrefixRule: return 8
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -182,6 +196,56 @@ public nonisolated enum HV1InterruptDecision: SwiftProtobuf.Enum, Swift.CaseIter
     .allowAlways,
     .allowPrefix,
     .deny,
+    .allowForRun,
+    .allowForSession,
+    .allowPrefixSession,
+    .allowPrefixRule,
+  ]
+
+}
+
+public nonisolated enum HV1McpConnectionState: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case disconnected // = 1
+  case connecting // = 2
+  case connected // = 3
+  case failed // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .disconnected
+    case 2: self = .connecting
+    case 3: self = .connected
+    case 4: self = .failed
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .disconnected: return 1
+    case .connecting: return 2
+    case .connected: return 3
+    case .failed: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1McpConnectionState] = [
+    .unspecified,
+    .disconnected,
+    .connecting,
+    .connected,
+    .failed,
   ]
 
 }
@@ -427,6 +491,12 @@ public nonisolated struct HV1TaskDispatchBundle: @unchecked Sendable {
   public var continueRun: Bool {
     get {_storage._continueRun}
     set {_uniqueStorage()._continueRun = newValue}
+  }
+
+  /// Active session-scoped grants persisted by the Control Plane.
+  public var sessionGrants: [HV1SessionGrant] {
+    get {_storage._sessionGrants}
+    set {_uniqueStorage()._sessionGrants = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -800,6 +870,10 @@ public nonisolated struct HV1McpServerStatus: Sendable {
 
   public var error: String = String()
 
+  public var serverName: String = String()
+
+  public var state: HV1McpConnectionState = .unspecified
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -959,6 +1033,14 @@ public nonisolated struct HV1RunEvent: @unchecked Sendable {
     set {_uniqueStorage()._payload = .mcpDiscovery(newValue)}
   }
 
+  public var sandboxStatus: HV1SandboxStatus {
+    get {
+      if case .sandboxStatus(let v)? = _storage._payload {return v}
+      return HV1SandboxStatus()
+    }
+    set {_uniqueStorage()._payload = .sandboxStatus(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Payload: Equatable, Sendable {
@@ -976,6 +1058,7 @@ public nonisolated struct HV1RunEvent: @unchecked Sendable {
     case runFailed(HV1RunFailed)
     case runPaused(HV1RunPaused)
     case mcpDiscovery(HV1McpDiscovery)
+    case sandboxStatus(HV1SandboxStatus)
 
   }
 
@@ -1308,6 +1391,84 @@ public nonisolated struct HV1ListRunsResponse: Sendable {
   public init() {}
 }
 
+public nonisolated struct HV1ListPendingInterruptsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var projectID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1ListPendingInterruptsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var interrupts: [HV1InterruptRequest] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1RevokeSessionGrantRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var grantID: String = String()
+
+  public var revokeAll: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1RevokeSessionGrantResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var grants: [HV1SessionGrant] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1RetryMcpServerRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var runID: String = String()
+
+  public var serverID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1RetryMcpServerResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var ok: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "harness.v1"
@@ -1321,7 +1482,11 @@ nonisolated extension HV1InterruptKind: SwiftProtobuf._ProtoNameProviding {
 }
 
 nonisolated extension HV1InterruptDecision: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0INTERRUPT_DECISION_UNSPECIFIED\0\u{1}INTERRUPT_DECISION_ALLOW_ONCE\0\u{1}INTERRUPT_DECISION_ALLOW_ALWAYS\0\u{1}INTERRUPT_DECISION_ALLOW_PREFIX\0\u{1}INTERRUPT_DECISION_DENY\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0INTERRUPT_DECISION_UNSPECIFIED\0\u{1}INTERRUPT_DECISION_ALLOW_ONCE\0\u{1}INTERRUPT_DECISION_ALLOW_ALWAYS\0\u{1}INTERRUPT_DECISION_ALLOW_PREFIX\0\u{1}INTERRUPT_DECISION_DENY\0\u{1}INTERRUPT_DECISION_ALLOW_FOR_RUN\0\u{1}INTERRUPT_DECISION_ALLOW_FOR_SESSION\0\u{1}INTERRUPT_DECISION_ALLOW_PREFIX_SESSION\0\u{1}INTERRUPT_DECISION_ALLOW_PREFIX_RULE\0")
+}
+
+nonisolated extension HV1McpConnectionState: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MCP_CONNECTION_STATE_UNSPECIFIED\0\u{1}MCP_CONNECTION_STATE_DISCONNECTED\0\u{1}MCP_CONNECTION_STATE_CONNECTING\0\u{1}MCP_CONNECTION_STATE_CONNECTED\0\u{1}MCP_CONNECTION_STATE_FAILED\0")
 }
 
 nonisolated extension HV1ComputeTarget: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -1512,7 +1677,7 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskDispatchBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0\u{3}session_grants\0")
 
   fileprivate class _StorageClass {
     var _tenantID: String = String()
@@ -1538,6 +1703,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
     var _githubBotName: String = String()
     var _githubBotEmail: String = String()
     var _continueRun: Bool = false
+    var _sessionGrants: [HV1SessionGrant] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1571,6 +1737,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       _githubBotName = source._githubBotName
       _githubBotEmail = source._githubBotEmail
       _continueRun = source._continueRun
+      _sessionGrants = source._sessionGrants
     }
   }
 
@@ -1612,6 +1779,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         case 21: try { try decoder.decodeSingularStringField(value: &_storage._githubBotName) }()
         case 22: try { try decoder.decodeSingularStringField(value: &_storage._githubBotEmail) }()
         case 23: try { try decoder.decodeSingularBoolField(value: &_storage._continueRun) }()
+        case 24: try { try decoder.decodeRepeatedMessageField(value: &_storage._sessionGrants) }()
         default: break
         }
       }
@@ -1693,6 +1861,9 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       if _storage._continueRun != false {
         try visitor.visitSingularBoolField(value: _storage._continueRun, fieldNumber: 23)
       }
+      if !_storage._sessionGrants.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._sessionGrants, fieldNumber: 24)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1725,6 +1896,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         if _storage._githubBotName != rhs_storage._githubBotName {return false}
         if _storage._githubBotEmail != rhs_storage._githubBotEmail {return false}
         if _storage._continueRun != rhs_storage._continueRun {return false}
+        if _storage._sessionGrants != rhs_storage._sessionGrants {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -2430,7 +2602,7 @@ nonisolated extension HV1RunPaused: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension HV1McpServerStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".McpServerStatus"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}server_id\0\u{1}tools\0\u{1}error\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}server_id\0\u{1}tools\0\u{1}error\0\u{3}server_name\0\u{1}state\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2441,6 +2613,8 @@ nonisolated extension HV1McpServerStatus: SwiftProtobuf.Message, SwiftProtobuf._
       case 1: try { try decoder.decodeSingularStringField(value: &self.serverID) }()
       case 2: try { try decoder.decodeRepeatedStringField(value: &self.tools) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.error) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.serverName) }()
+      case 5: try { try decoder.decodeSingularEnumField(value: &self.state) }()
       default: break
       }
     }
@@ -2456,6 +2630,12 @@ nonisolated extension HV1McpServerStatus: SwiftProtobuf.Message, SwiftProtobuf._
     if !self.error.isEmpty {
       try visitor.visitSingularStringField(value: self.error, fieldNumber: 3)
     }
+    if !self.serverName.isEmpty {
+      try visitor.visitSingularStringField(value: self.serverName, fieldNumber: 4)
+    }
+    if self.state != .unspecified {
+      try visitor.visitSingularEnumField(value: self.state, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2463,6 +2643,8 @@ nonisolated extension HV1McpServerStatus: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.serverID != rhs.serverID {return false}
     if lhs.tools != rhs.tools {return false}
     if lhs.error != rhs.error {return false}
+    if lhs.serverName != rhs.serverName {return false}
+    if lhs.state != rhs.state {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2500,7 +2682,7 @@ nonisolated extension HV1McpDiscovery: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RunEvent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0\u{3}mcp_discovery\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0\u{3}mcp_discovery\0\u{3}sandbox_status\0")
 
   fileprivate class _StorageClass {
     var _runID: String = String()
@@ -2722,6 +2904,19 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
             _storage._payload = .mcpDiscovery(v)
           }
         }()
+        case 19: try {
+          var v: HV1SandboxStatus?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .sandboxStatus(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .sandboxStatus(v)
+          }
+        }()
         default: break
         }
       }
@@ -2802,6 +2997,10 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
       case .mcpDiscovery?: try {
         guard case .mcpDiscovery(let v)? = _storage._payload else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 18)
+      }()
+      case .sandboxStatus?: try {
+        guard case .sandboxStatus(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 19)
       }()
       case nil: break
       }
@@ -3442,6 +3641,201 @@ nonisolated extension HV1ListRunsResponse: SwiftProtobuf.Message, SwiftProtobuf.
 
   public static func ==(lhs: HV1ListRunsResponse, rhs: HV1ListRunsResponse) -> Bool {
     if lhs.runs != rhs.runs {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ListPendingInterruptsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListPendingInterruptsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ListPendingInterruptsRequest, rhs: HV1ListPendingInterruptsRequest) -> Bool {
+    if lhs.projectID != rhs.projectID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ListPendingInterruptsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListPendingInterruptsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}interrupts\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.interrupts) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.interrupts.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.interrupts, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ListPendingInterruptsResponse, rhs: HV1ListPendingInterruptsResponse) -> Bool {
+    if lhs.interrupts != rhs.interrupts {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RevokeSessionGrantRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RevokeSessionGrantRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}grant_id\0\u{3}revoke_all\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.grantID) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.revokeAll) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.grantID.isEmpty {
+      try visitor.visitSingularStringField(value: self.grantID, fieldNumber: 2)
+    }
+    if self.revokeAll != false {
+      try visitor.visitSingularBoolField(value: self.revokeAll, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RevokeSessionGrantRequest, rhs: HV1RevokeSessionGrantRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.grantID != rhs.grantID {return false}
+    if lhs.revokeAll != rhs.revokeAll {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RevokeSessionGrantResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RevokeSessionGrantResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}grants\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.grants) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.grants.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.grants, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RevokeSessionGrantResponse, rhs: HV1RevokeSessionGrantResponse) -> Bool {
+    if lhs.grants != rhs.grants {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RetryMcpServerRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RetryMcpServerRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}server_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.serverID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 1)
+    }
+    if !self.serverID.isEmpty {
+      try visitor.visitSingularStringField(value: self.serverID, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RetryMcpServerRequest, rhs: HV1RetryMcpServerRequest) -> Bool {
+    if lhs.runID != rhs.runID {return false}
+    if lhs.serverID != rhs.serverID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RetryMcpServerResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RetryMcpServerResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ok\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.ok) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.ok != false {
+      try visitor.visitSingularBoolField(value: self.ok, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RetryMcpServerResponse, rhs: HV1RetryMcpServerResponse) -> Bool {
+    if lhs.ok != rhs.ok {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

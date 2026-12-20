@@ -55,4 +55,45 @@ java.lang.String defaultValue);
    */
   java.lang.String getHeadersOrThrow(
       java.lang.String key);
+
+  /**
+   * <pre>
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+   * @return A list containing the secretHeaderKeys.
+   */
+  java.util.List<java.lang.String>
+      getSecretHeaderKeysList();
+  /**
+   * <pre>
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+   * @return The count of secretHeaderKeys.
+   */
+  int getSecretHeaderKeysCount();
+  /**
+   * <pre>
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+   * @param index The index of the element to return.
+   * @return The secretHeaderKeys at the given index.
+   */
+  java.lang.String getSecretHeaderKeys(int index);
+  /**
+   * <pre>
+   * Header keys treated as secrets (never echoed in plaintext by catalog responses).
+   * </pre>
+   *
+   * <code>repeated string secret_header_keys = 3 [json_name = "secretHeaderKeys"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the secretHeaderKeys at the given index.
+   */
+  com.google.protobuf.ByteString
+      getSecretHeaderKeysBytes(int index);
 }

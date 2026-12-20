@@ -187,6 +187,20 @@ struct WorkerSettingsView: View {
                 Text(w.labels.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ", "))
                     .font(.caption.monospaced()).foregroundStyle(.blue)
             }
+            if let sb = w?.sandboxCapabilities, !sb.backend.isEmpty {
+                HStack(spacing: 8) {
+                    Label(sb.backendDisplayName, systemImage: sb.filesystemIsolation ? "checkmark.shield" : "exclamationmark.shield")
+                        .foregroundStyle(sb.filesystemIsolation ? Color.green : Color.orange)
+                    Text("文件\(sb.filesystemIsolation ? "✓" : "✗")")
+                        .foregroundStyle(sb.filesystemIsolation ? Color.secondary : Color.orange)
+                    Text("网络\(sb.networkIsolation ? "✓" : "✗")")
+                        .foregroundStyle(sb.networkIsolation ? Color.secondary : Color.orange)
+                }
+                .font(.caption)
+                if !sb.detail.isEmpty {
+                    Text(sb.detail).font(.caption2).foregroundStyle(.secondary)
+                }
+            }
             if let status, status.phase != .idle && status.phase != .unspecified {
                 UpdateStatusProgressView(status: status)
             }

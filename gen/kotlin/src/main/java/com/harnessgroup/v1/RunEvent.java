@@ -71,6 +71,7 @@ private static final long serialVersionUID = 0L;
     RUN_FAILED(16),
     RUN_PAUSED(17),
     MCP_DISCOVERY(18),
+    SANDBOX_STATUS(19),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -102,6 +103,7 @@ private static final long serialVersionUID = 0L;
         case 16: return RUN_FAILED;
         case 17: return RUN_PAUSED;
         case 18: return MCP_DISCOVERY;
+        case 19: return SANDBOX_STATUS;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -772,6 +774,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int SANDBOX_STATUS_FIELD_NUMBER = 19;
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+   * @return Whether the sandboxStatus field is set.
+   */
+  @java.lang.Override
+  public boolean hasSandboxStatus() {
+    return payloadCase_ == 19;
+  }
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+   * @return The sandboxStatus.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.SandboxStatus getSandboxStatus() {
+    if (payloadCase_ == 19) {
+       return (com.harnessgroup.v1.SandboxStatus) payload_;
+    }
+    return com.harnessgroup.v1.SandboxStatus.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.SandboxStatusOrBuilder getSandboxStatusOrBuilder() {
+    if (payloadCase_ == 19) {
+       return (com.harnessgroup.v1.SandboxStatus) payload_;
+    }
+    return com.harnessgroup.v1.SandboxStatus.getDefaultInstance();
+  }
+  private void writeSandboxStatusField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.SandboxStatus tmp = (com.harnessgroup.v1.SandboxStatus) payload_;
+    output.writeUInt32NoTag(154);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -839,6 +880,9 @@ private static final long serialVersionUID = 0L;
     }
     if (payloadCase_ == 18) {
       writeMcpDiscoveryField(output);
+    }
+    if (payloadCase_ == 19) {
+      writeSandboxStatusField(output);
     }
     getUnknownFields().writeTo(output);
   }
@@ -912,6 +956,10 @@ private static final long serialVersionUID = 0L;
     if (payloadCase_ == 18) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(18, (com.harnessgroup.v1.McpDiscovery) payload_);
+    }
+    if (payloadCase_ == 19) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(19, (com.harnessgroup.v1.SandboxStatus) payload_);
     }
     return size;
   }
@@ -1003,6 +1051,10 @@ private static final long serialVersionUID = 0L;
         if (!getMcpDiscovery()
             .equals(other.getMcpDiscovery())) return false;
         break;
+      case 19:
+        if (!getSandboxStatus()
+            .equals(other.getSandboxStatus())) return false;
+        break;
       case 0:
       default:
     }
@@ -1083,6 +1135,10 @@ private static final long serialVersionUID = 0L;
       case 18:
         hash = (37 * hash) + MCP_DISCOVERY_FIELD_NUMBER;
         hash = (53 * hash) + getMcpDiscovery().hashCode();
+        break;
+      case 19:
+        hash = (37 * hash) + SANDBOX_STATUS_FIELD_NUMBER;
+        hash = (53 * hash) + getSandboxStatus().hashCode();
         break;
       case 0:
       default:
@@ -1261,9 +1317,12 @@ private static final long serialVersionUID = 0L;
       if (mcpDiscoveryBuilder_ != null) {
         mcpDiscoveryBuilder_.clear();
       }
+      if (sandboxStatusBuilder_ != null) {
+        sandboxStatusBuilder_.clear();
+      }
       payloadCase_ = 0;
       payload_ = null;
-      bitField0_ = (bitField0_ & ~0x0003fff0);
+      bitField0_ = (bitField0_ & ~0x0007fff0);
       return this;
     }
 
@@ -1405,6 +1464,13 @@ private static final long serialVersionUID = 0L;
         result.payloadCase_ = 18;
         ;
       }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
+        result.payload_ = sandboxStatusBuilder_ == null
+            ? payload_
+            : sandboxStatusBuilder_.build();
+        result.payloadCase_ = 19;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00002000);
       if ((from_bitField0_ & 0x00002000) != 0) {
         result.payloadCase_ = payloadCase_;
@@ -1506,6 +1572,10 @@ private static final long serialVersionUID = 0L;
         }
         case MCP_DISCOVERY: {
           mergeMcpDiscovery(other.getMcpDiscovery());
+          break;
+        }
+        case SANDBOX_STATUS: {
+          mergeSandboxStatus(other.getSandboxStatus());
           break;
         }
         case PAYLOAD_NOT_SET: {
@@ -1612,6 +1682,10 @@ private static final long serialVersionUID = 0L;
               parseMcpDiscovery(input, extensionRegistry);
               break;
             } // case 146
+            case 154: {
+              parseSandboxStatus(input, extensionRegistry);
+              break;
+            } // case 154
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1636,7 +1710,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearPayload() {
-      bitField0_ = (bitField0_ & ~0x0003fff0);
+      bitField0_ = (bitField0_ & ~0x0007fff0);
       payloadCase_ = 0;
       payload_ = null;
       onChanged();
@@ -1645,7 +1719,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearPayloadHasBits() {
-      bitField0_ = (bitField0_ & ~0x0003fff0);
+      bitField0_ = (bitField0_ & ~0x0007fff0);
     }
 
     private int bitField0_;
@@ -4275,6 +4349,183 @@ private static final long serialVersionUID = 0L;
         payloadCase_ = 18;
         bitField0_ |= 0x00020000; // fallthrough
       case 18:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.SandboxStatus, com.harnessgroup.v1.SandboxStatus.Builder, com.harnessgroup.v1.SandboxStatusOrBuilder> sandboxStatusBuilder_;
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     * @return Whether the sandboxStatus field is set.
+     */
+    @java.lang.Override
+    public boolean hasSandboxStatus() {
+      return payloadCase_ == 19;
+    }
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     * @return The sandboxStatus.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.SandboxStatus getSandboxStatus() {
+      if (sandboxStatusBuilder_ == null) {
+        if (payloadCase_ == 19) {
+          return (com.harnessgroup.v1.SandboxStatus) payload_;
+        }
+        return com.harnessgroup.v1.SandboxStatus.getDefaultInstance();
+      } else {
+        if (payloadCase_ == 19) {
+          return sandboxStatusBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.SandboxStatus.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     */
+    public Builder setSandboxStatus(com.harnessgroup.v1.SandboxStatus value) {
+      if (sandboxStatusBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        payload_ = value;
+        onChanged();
+      } else {
+        sandboxStatusBuilder_.setMessage(value);
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 19;
+        bitField0_ |= 0x00040000; // fallthrough
+      case 19:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     */
+    public Builder setSandboxStatus(
+        com.harnessgroup.v1.SandboxStatus.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setSandboxStatus(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     */
+    public Builder mergeSandboxStatus(com.harnessgroup.v1.SandboxStatus value) {
+      if (sandboxStatusBuilder_ == null) {
+        if (payloadCase_ == 19 &&
+            payload_ != com.harnessgroup.v1.SandboxStatus.getDefaultInstance()) {
+          payload_ = com.harnessgroup.v1.SandboxStatus.newBuilder((com.harnessgroup.v1.SandboxStatus) payload_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          payload_ = value;
+        }
+        onChanged();
+      } else {
+        if (payloadCase_ == 19) {
+          sandboxStatusBuilder_.mergeFrom(value);
+        } else {
+          sandboxStatusBuilder_.setMessage(value);
+        }
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 19;
+        bitField0_ |= 0x00040000; // fallthrough
+      case 19:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     */
+    public Builder clearSandboxStatus() {
+      if (sandboxStatusBuilder_ == null) {
+        if (payloadCase_ == 19) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00040000);
+          payload_ = null;
+          onChanged();
+        }
+      } else {
+        if (payloadCase_ == 19) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00040000);
+          payload_ = null;
+        }
+        sandboxStatusBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     */
+    public com.harnessgroup.v1.SandboxStatus.Builder getSandboxStatusBuilder() {
+      return internalGetSandboxStatusFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.SandboxStatusOrBuilder getSandboxStatusOrBuilder() {
+      if ((payloadCase_ == 19) && (sandboxStatusBuilder_ != null)) {
+        return sandboxStatusBuilder_.getMessageOrBuilder();
+      } else {
+        if (payloadCase_ == 19) {
+          return (com.harnessgroup.v1.SandboxStatus) payload_;
+        }
+        return com.harnessgroup.v1.SandboxStatus.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.SandboxStatus sandbox_status = 19 [json_name = "sandboxStatus"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.SandboxStatus, com.harnessgroup.v1.SandboxStatus.Builder, com.harnessgroup.v1.SandboxStatusOrBuilder> 
+        internalGetSandboxStatusFieldBuilder() {
+      if (sandboxStatusBuilder_ == null) {
+        if (!(payloadCase_ == 19)) {
+          payload_ = com.harnessgroup.v1.SandboxStatus.getDefaultInstance();
+        }
+        sandboxStatusBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.SandboxStatus, com.harnessgroup.v1.SandboxStatus.Builder, com.harnessgroup.v1.SandboxStatusOrBuilder>(
+                (com.harnessgroup.v1.SandboxStatus) payload_,
+                getParentForChildren(),
+                isClean());
+        payload_ = null;
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 19;
+        bitField0_ |= 0x00040000; // fallthrough
+      case 19:
+        break;
+      }
+      onChanged();
+      return sandboxStatusBuilder_;
+    }
+    private void parseSandboxStatus(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetSandboxStatusFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 19;
+        bitField0_ |= 0x00040000; // fallthrough
+      case 19:
         break;
       }
     }

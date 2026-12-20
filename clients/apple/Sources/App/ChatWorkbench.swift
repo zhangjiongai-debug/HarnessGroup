@@ -453,16 +453,37 @@ private struct MessageBubbleView: View {
 
                 if let tr = block.toolResult {
                     DisclosureGroup {
-                        ScrollView(.horizontal) {
-                            Text(tr.content)
-                                .font(.caption2.monospaced())
-                                .textSelection(.enabled)
-                                .padding(.top, 4)
+                        VStack(alignment: .leading, spacing: 6) {
+                            ScrollView(.horizontal) {
+                                Text(tr.content)
+                                    .font(.caption2.monospaced())
+                                    .textSelection(.enabled)
+                                    .padding(.top, 4)
+                            }
+                            if !tr.images.isEmpty {
+                                HStack(spacing: 8) {
+                                    ForEach(Array(tr.images.enumerated()), id: \.offset) { _, img in
+                                        AttachmentThumb(data: img.inlineBytes, side: 120)
+                                    }
+                                }
+                            }
                         }
                     } label: {
-                        HStack {
+                        HStack(spacing: 6) {
                             Image(systemName: tr.isError ? "xmark.octagon.fill" : "checkmark.circle.fill")
                                 .foregroundStyle(tr.isError ? .red : .green)
+                            if tr.isError {
+                                Text("错误")
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .background(Color.red.opacity(0.16), in: Capsule())
+                                    .foregroundStyle(.red)
+                            }
+                            if !tr.images.isEmpty {
+                                Text("\(tr.images.count) 张图片")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
                             Text(tr.content.components(separatedBy: "\n").first ?? "输出")
                                 .font(.caption.monospaced())
                                 .lineLimit(1)
@@ -528,59 +549,138 @@ private struct LiveDraftBubbleView: View {
     }
 }
 
-private struct ApprovalCardView: View {
+struct ApprovalCardView: View {
     @EnvironmentObject private var store: EndpointStore
     let request: InterruptRequestDTO
+    @State private var denyFeedback = ""
+    @State private var showRawInput = false
 
     private var isDoomLoop: Bool { request.toolName == "doom_loop" }
+    private var isBash: Bool { request.toolName == "bash" }
+
+    private var parsedInput: [String: Any] {
+        guard let data = request.inputJson.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return [:]
+        }
+        return obj
+    }
+
+    private var bypassesSandbox: Bool {
+        (parsedInput["bypass_sandbox"] as? Bool) == true
+    }
+
+    private var conciseSummary: String {
+        if let cmd = parsedInput["command"] as? String, !cmd.isEmpty {
+            return cmd
+        }
+        if let path = parsedInput["path"] as? String, !path.isEmpty {
+            return path
+        }
+        if let name = parsedInput["name"] as? String, !name.isEmpty {
+            return name
+        }
+        return request.inputJson
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(spacing: 6) {
                 Image(systemName: isDoomLoop ? "arrow.triangle.2.circlepath.circle.fill" : "hand.raised.fill")
                     .foregroundStyle(.orange)
-                if request.agentName == "subagent" { Text("子智能体").font(.caption) }
+                if request.agentName == "subagent" {
+                    Text("子智能体")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.purple.opacity(0.15), in: Capsule())
+                        .foregroundStyle(.purple)
+                }
                 Text(isDoomLoop ? "死循环保护 · 疑似重复空转" : "需要审批 · \(request.toolName)")
                     .font(.subheadline.weight(.bold))
+                if bypassesSandbox {
+                    Text("脱离沙箱")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.red.opacity(0.15), in: Capsule())
+                        .foregroundStyle(.red)
+                }
                 Spacer()
             }
-            Text(request.reason)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if !request.reason.isEmpty {
+                Text(request.reason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
-            Text(request.inputJson)
+            Text(conciseSummary)
                 .font(.caption.monospaced())
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.05)))
                 .textSelection(.enabled)
 
+            if conciseSummary != request.inputJson {
+                DisclosureGroup("完整参数 JSON", isExpanded: $showRawInput) {
+                    Text(request.inputJson)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.caption2)
+            }
+
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(spacing: 6) {
                     Button(isDoomLoop ? "继续执行" : "允许一次") {
                         store.resolveInterrupt(request, decision: .allowOnce)
                     }
                     .buttonStyle(.borderedProminent)
 
-                    Button(isDoomLoop ? "本轮不再提示" : "本轮允许此工具") {
-                        store.resolveInterrupt(request, decision: .allowAlways)
-                    }
-                    .buttonStyle(.bordered)
+                    if isDoomLoop {
+                        Button("本轮不再提示") {
+                            store.resolveInterrupt(request, decision: .allowForRun)
+                        }
+                        .buttonStyle(.bordered)
+                    } else if !isBash {
+                        Button("本轮允许") {
+                            store.resolveInterrupt(request, decision: .allowForRun)
+                        }
+                        .buttonStyle(.bordered)
 
+                        Button("本会话允许") {
+                            store.resolveInterrupt(request, decision: .allowForSession)
+                        }
+                        .buttonStyle(.bordered)
+                    }
                     Spacer()
-
-                    Button(isDoomLoop ? "暂停任务" : "拒绝", role: .destructive) {
-                        store.resolveInterrupt(request, decision: .deny)
-                    }
-                    .buttonStyle(.bordered)
                 }
+
                 if !request.suggestedPrefix.isEmpty {
-                    Button("始终允许前缀 \(request.suggestedPrefix)") {
-                        store.resolveInterrupt(request, decision: .allowPrefix, prefix: request.suggestedPrefix)
+                    HStack(spacing: 6) {
+                        Button("本会话允许前缀「\(request.suggestedPrefix)」") {
+                            store.resolveInterrupt(request, decision: .allowPrefixSession, prefix: request.suggestedPrefix)
+                        }
+                        .buttonStyle(.bordered)
+
+                        if store.currentProject != nil {
+                            Button("保存为项目规则") {
+                                store.resolveInterrupt(request, decision: .allowPrefixRule, prefix: request.suggestedPrefix)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                }
+
+                HStack(spacing: 6) {
+                    TextField("拒绝理由或替代指导（可选，将反馈给模型）", text: $denyFeedback)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption)
+                    Button(isDoomLoop ? "暂停任务" : "拒绝", role: .destructive) {
+                        store.resolveInterrupt(request, decision: .deny, feedback: denyFeedback)
                     }
                     .buttonStyle(.bordered)
                 }
-
             }
             .controlSize(.small)
         }

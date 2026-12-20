@@ -62,6 +62,16 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_WorkerUpdateReport_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_RevokeSessionGrantCommand_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_RevokeSessionGrantCommand_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_RetryMcpServerCommand_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_RetryMcpServerCommand_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_WorkerToControlFrame_descriptor;
   static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
@@ -85,7 +95,7 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
       java.lang.String[] descriptorData = {
         "\n\027harness/v1/tunnel.proto\022\nharness.v1\032\026h" +
         "arness/v1/types.proto\032\032harness/v1/execut" +
-        "ion.proto\"\271\003\n\013WorkerHello\022\033\n\tworker_id\030\001" +
+        "ion.proto\"\215\004\n\013WorkerHello\022\033\n\tworker_id\030\001" +
         " \001(\tR\010workerId\022\032\n\010hostname\030\002 \001(\tR\010hostna" +
         "me\022\016\n\002os\030\003 \001(\tR\002os\022\022\n\004arch\030\004 \001(\tR\004arch\022;" +
         "\n\006labels\030\005 \003(\0132#.harness.v1.WorkerHello." +
@@ -94,52 +104,64 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
         "\tR\napiVersion\022#\n\rbuild_version\030\010 \001(\tR\014bu" +
         "ildVersion\022$\n\016oneshot_run_id\030\t \001(\tR\014ones" +
         "hotRunId\022\035\n\nauth_token\030\n \001(\tR\tauthToken\022" +
-        "!\n\014build_commit\030\013 \001(\tR\013buildCommit\0329\n\013La" +
-        "belsEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001" +
-        "(\tR\005value:\0028\001\"\304\001\n\017WorkerHeartbeat\022\033\n\twor" +
-        "ker_id\030\001 \001(\tR\010workerId\022$\n\016active_run_ids" +
-        "\030\002 \003(\tR\014activeRunIds\022\037\n\013cpu_percent\030\003 \001(" +
-        "\001R\ncpuPercent\022!\n\014memory_bytes\030\004 \001(\004R\013mem" +
-        "oryBytes\022*\n\021timestamp_unix_ms\030\005 \001(\003R\017tim" +
-        "estampUnixMs\"\256\001\n\nWelcomeAck\022\037\n\013api_versi" +
-        "on\030\001 \001(\tR\napiVersion\022\037\n\013instance_id\030\002 \001(" +
-        "\tR\ninstanceId\0224\n\026heartbeat_interval_sec\030" +
-        "\003 \001(\005R\024heartbeatIntervalSec\022(\n\020supports_" +
-        "run_ack\030\004 \001(\010R\016supportsRunAck\"\177\n\006RunAck\022" +
-        "\025\n\006run_id\030\001 \001(\tR\005runId\022\033\n\tevent_seq\030\002 \001(" +
-        "\004R\010eventSeq\022%\n\016commit_version\030\003 \001(\004R\rcom" +
-        "mitVersion\022\032\n\010rejected\030\004 \001(\010R\010rejected\"<" +
-        "\n\023WorkerUpdateCommand\022%\n\016target_version\030" +
-        "\001 \001(\tR\rtargetVersion\"c\n\022WorkerUpdateRepo" +
-        "rt\022\033\n\tworker_id\030\001 \001(\tR\010workerId\0220\n\006statu" +
-        "s\030\002 \001(\0132\030.harness.v1.UpdateStatusR\006statu" +
-        "s\"\362\002\n\024WorkerToControlFrame\022/\n\005hello\030\001 \001(" +
-        "\0132\027.harness.v1.WorkerHelloH\000R\005hello\022;\n\th" +
-        "eartbeat\030\002 \001(\0132\033.harness.v1.WorkerHeartb" +
-        "eatH\000R\theartbeat\0223\n\trun_event\030\003 \001(\0132\024.ha" +
-        "rness.v1.RunEventH\000R\010runEvent\022=\n\nrun_com" +
-        "mit\030\004 \001(\0132\034.harness.v1.TaskCommitBundleH" +
-        "\000R\trunCommit\022(\n\017ack_control_seq\030\005 \001(\004H\000R" +
-        "\rackControlSeq\022E\n\rupdate_report\030\006 \001(\0132\036." +
-        "harness.v1.WorkerUpdateReportH\000R\014updateR" +
-        "eportB\007\n\005frame\"\314\003\n\024ControlToWorkerFrame\022" +
-        "\037\n\013control_seq\030\001 \001(\004R\ncontrolSeq\0222\n\007welc" +
-        "ome\030\002 \001(\0132\026.harness.v1.WelcomeAckH\000R\007wel" +
-        "come\022C\n\014dispatch_run\030\003 \001(\0132\036.harness.v1." +
-        "TaskDispatchBundleH\000R\013dispatchRun\022N\n\021res" +
-        "olve_interrupt\030\004 \001(\0132\037.harness.v1.Interr" +
-        "uptResolutionH\000R\020resolveInterrupt\022$\n\rcan" +
-        "cel_run_id\030\005 \001(\tH\000R\013cancelRunId\022$\n\rack_e" +
-        "vent_seq\030\006 \001(\004H\000R\013ackEventSeq\022F\n\rupdate_" +
-        "worker\030\007 \001(\0132\037.harness.v1.WorkerUpdateCo" +
-        "mmandH\000R\014updateWorker\022-\n\007run_ack\030\010 \001(\0132\022" +
-        ".harness.v1.RunAckH\000R\006runAckB\007\n\005frame2k\n" +
-        "\023WorkerTunnelService\022T\n\nOpenTunnel\022 .har" +
-        "ness.v1.WorkerToControlFrame\032 .harness.v" +
-        "1.ControlToWorkerFrame(\0010\001Br\n\023com.harnes" +
-        "sgroup.v1P\001ZFgithub.com/zhangjiongai-deb" +
-        "ug/HarnessGroup/gen/go/harness/v1;harnes" +
-        "sv1\252\002\nHarness.V1\272\002\003HV1b\006proto3"
+        "!\n\014build_commit\030\013 \001(\tR\013buildCommit\022R\n\024sa" +
+        "ndbox_capabilities\030\014 \001(\0132\037.harness.v1.Sa" +
+        "ndboxCapabilitiesR\023sandboxCapabilities\0329" +
+        "\n\013LabelsEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value" +
+        "\030\002 \001(\tR\005value:\0028\001\"\304\001\n\017WorkerHeartbeat\022\033\n" +
+        "\tworker_id\030\001 \001(\tR\010workerId\022$\n\016active_run" +
+        "_ids\030\002 \003(\tR\014activeRunIds\022\037\n\013cpu_percent\030" +
+        "\003 \001(\001R\ncpuPercent\022!\n\014memory_bytes\030\004 \001(\004R" +
+        "\013memoryBytes\022*\n\021timestamp_unix_ms\030\005 \001(\003R" +
+        "\017timestampUnixMs\"\256\001\n\nWelcomeAck\022\037\n\013api_v" +
+        "ersion\030\001 \001(\tR\napiVersion\022\037\n\013instance_id\030" +
+        "\002 \001(\tR\ninstanceId\0224\n\026heartbeat_interval_" +
+        "sec\030\003 \001(\005R\024heartbeatIntervalSec\022(\n\020suppo" +
+        "rts_run_ack\030\004 \001(\010R\016supportsRunAck\"\177\n\006Run" +
+        "Ack\022\025\n\006run_id\030\001 \001(\tR\005runId\022\033\n\tevent_seq\030" +
+        "\002 \001(\004R\010eventSeq\022%\n\016commit_version\030\003 \001(\004R" +
+        "\rcommitVersion\022\032\n\010rejected\030\004 \001(\010R\010reject" +
+        "ed\"<\n\023WorkerUpdateCommand\022%\n\016target_vers" +
+        "ion\030\001 \001(\tR\rtargetVersion\"c\n\022WorkerUpdate" +
+        "Report\022\033\n\tworker_id\030\001 \001(\tR\010workerId\0220\n\006s" +
+        "tatus\030\002 \001(\0132\030.harness.v1.UpdateStatusR\006s" +
+        "tatus\"\261\001\n\031RevokeSessionGrantCommand\022\025\n\006r" +
+        "un_id\030\001 \001(\tR\005runId\022\035\n\nsession_id\030\002 \001(\tR\t" +
+        "sessionId\022)\n\004kind\030\003 \001(\0162\025.harness.v1.Gra" +
+        "ntKindR\004kind\022\024\n\005value\030\004 \001(\tR\005value\022\035\n\nre" +
+        "voke_all\030\005 \001(\010R\trevokeAll\"K\n\025RetryMcpSer" +
+        "verCommand\022\025\n\006run_id\030\001 \001(\tR\005runId\022\033\n\tser" +
+        "ver_id\030\002 \001(\tR\010serverId\"\362\002\n\024WorkerToContr" +
+        "olFrame\022/\n\005hello\030\001 \001(\0132\027.harness.v1.Work" +
+        "erHelloH\000R\005hello\022;\n\theartbeat\030\002 \001(\0132\033.ha" +
+        "rness.v1.WorkerHeartbeatH\000R\theartbeat\0223\n" +
+        "\trun_event\030\003 \001(\0132\024.harness.v1.RunEventH\000" +
+        "R\010runEvent\022=\n\nrun_commit\030\004 \001(\0132\034.harness" +
+        ".v1.TaskCommitBundleH\000R\trunCommit\022(\n\017ack" +
+        "_control_seq\030\005 \001(\004H\000R\rackControlSeq\022E\n\ru" +
+        "pdate_report\030\006 \001(\0132\036.harness.v1.WorkerUp" +
+        "dateReportH\000R\014updateReportB\007\n\005frame\"\332\004\n\024" +
+        "ControlToWorkerFrame\022\037\n\013control_seq\030\001 \001(" +
+        "\004R\ncontrolSeq\0222\n\007welcome\030\002 \001(\0132\026.harness" +
+        ".v1.WelcomeAckH\000R\007welcome\022C\n\014dispatch_ru" +
+        "n\030\003 \001(\0132\036.harness.v1.TaskDispatchBundleH" +
+        "\000R\013dispatchRun\022N\n\021resolve_interrupt\030\004 \001(" +
+        "\0132\037.harness.v1.InterruptResolutionH\000R\020re" +
+        "solveInterrupt\022$\n\rcancel_run_id\030\005 \001(\tH\000R" +
+        "\013cancelRunId\022$\n\rack_event_seq\030\006 \001(\004H\000R\013a" +
+        "ckEventSeq\022F\n\rupdate_worker\030\007 \001(\0132\037.harn" +
+        "ess.v1.WorkerUpdateCommandH\000R\014updateWork" +
+        "er\022-\n\007run_ack\030\010 \001(\0132\022.harness.v1.RunAckH" +
+        "\000R\006runAck\022J\n\014revoke_grant\030\t \001(\0132%.harnes" +
+        "s.v1.RevokeSessionGrantCommandH\000R\013revoke" +
+        "Grant\022@\n\tretry_mcp\030\n \001(\0132!.harness.v1.Re" +
+        "tryMcpServerCommandH\000R\010retryMcpB\007\n\005frame" +
+        "2k\n\023WorkerTunnelService\022T\n\nOpenTunnel\022 ." +
+        "harness.v1.WorkerToControlFrame\032 .harnes" +
+        "s.v1.ControlToWorkerFrame(\0010\001Br\n\023com.har" +
+        "nessgroup.v1P\001ZFgithub.com/zhangjiongai-" +
+        "debug/HarnessGroup/gen/go/harness/v1;har" +
+        "nessv1\252\002\nHarness.V1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -157,7 +179,7 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_WorkerHello_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_WorkerHello_descriptor,
-        new java.lang.String[] { "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ApiVersion", "BuildVersion", "OneshotRunId", "AuthToken", "BuildCommit", });
+        new java.lang.String[] { "WorkerId", "Hostname", "Os", "Arch", "Labels", "MaxConcurrency", "ApiVersion", "BuildVersion", "OneshotRunId", "AuthToken", "BuildCommit", "SandboxCapabilities", });
     internal_static_harness_v1_WorkerHello_LabelsEntry_descriptor =
       internal_static_harness_v1_WorkerHello_descriptor.getNestedType(0);
     internal_static_harness_v1_WorkerHello_LabelsEntry_fieldAccessorTable = new
@@ -194,18 +216,30 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_WorkerUpdateReport_descriptor,
         new java.lang.String[] { "WorkerId", "Status", });
-    internal_static_harness_v1_WorkerToControlFrame_descriptor =
+    internal_static_harness_v1_RevokeSessionGrantCommand_descriptor =
       getDescriptor().getMessageType(6);
+    internal_static_harness_v1_RevokeSessionGrantCommand_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_RevokeSessionGrantCommand_descriptor,
+        new java.lang.String[] { "RunId", "SessionId", "Kind", "Value", "RevokeAll", });
+    internal_static_harness_v1_RetryMcpServerCommand_descriptor =
+      getDescriptor().getMessageType(7);
+    internal_static_harness_v1_RetryMcpServerCommand_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_RetryMcpServerCommand_descriptor,
+        new java.lang.String[] { "RunId", "ServerId", });
+    internal_static_harness_v1_WorkerToControlFrame_descriptor =
+      getDescriptor().getMessageType(8);
     internal_static_harness_v1_WorkerToControlFrame_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_WorkerToControlFrame_descriptor,
         new java.lang.String[] { "Hello", "Heartbeat", "RunEvent", "RunCommit", "AckControlSeq", "UpdateReport", "Frame", });
     internal_static_harness_v1_ControlToWorkerFrame_descriptor =
-      getDescriptor().getMessageType(7);
+      getDescriptor().getMessageType(9);
     internal_static_harness_v1_ControlToWorkerFrame_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ControlToWorkerFrame_descriptor,
-        new java.lang.String[] { "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "Frame", });
+        new java.lang.String[] { "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "Frame", });
     descriptor.resolveAllFeaturesImmutable();
     com.harnessgroup.v1.Types.getDescriptor();
     com.harnessgroup.v1.Execution.getDescriptor();

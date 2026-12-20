@@ -49,6 +49,11 @@ type StoredArtifact struct {
 	StoragePath string
 }
 
+type StoredMcpServer struct {
+	Spec             *v1.McpServerSpec
+	EncryptedSecrets string
+}
+
 // Store abstracts persistence so the Control Plane process remains 100% stateless.
 // Tier 1 uses embedded pure-Go SQLite; Tier 2 swaps in PostgreSQL with identical semantics.
 type Store interface {
@@ -107,7 +112,15 @@ type Store interface {
 	// MCP Servers
 	ListMcpServers(ctx context.Context) ([]*v1.McpServerSpec, error)
 	UpsertMcpServer(ctx context.Context, spec *v1.McpServerSpec) (*v1.McpServerSpec, error)
+	ListStoredMcpServers(ctx context.Context) ([]*StoredMcpServer, error)
+	GetStoredMcpServer(ctx context.Context, mcpID string) (*StoredMcpServer, error)
+	UpsertStoredMcpServer(ctx context.Context, spec *v1.McpServerSpec, encryptedSecrets string) (*v1.McpServerSpec, error)
 	DeleteMcpServer(ctx context.Context, mcpID string) error
+
+	// Session Grants & Cross-session Interrupts (S08)
+	ListSessionGrants(ctx context.Context, sessionID string) ([]*v1.SessionGrant, error)
+	RevokeSessionGrant(ctx context.Context, sessionID, grantID string, revokeAll bool) ([]*v1.SessionGrant, *v1.SessionGrant, error)
+	ListPendingInterrupts(ctx context.Context, projectID string) ([]*v1.InterruptRequest, error)
 
 	// Runs, Events & Interrupts
 	UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) (*ReadyTurn, error)

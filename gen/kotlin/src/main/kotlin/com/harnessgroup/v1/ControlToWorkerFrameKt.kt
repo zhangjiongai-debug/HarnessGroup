@@ -213,6 +213,54 @@ public object ControlToWorkerFrameKt {
     public fun hasRunAck(): kotlin.Boolean {
       return _builder.hasRunAck()
     }
+
+    /**
+     * `.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];`
+     */
+    public var revokeGrant: com.harnessgroup.v1.RevokeSessionGrantCommand
+      @kotlin.jvm.JvmName("getRevokeGrant")
+        get() = _builder.revokeGrant
+      @kotlin.jvm.JvmName("setRevokeGrant")
+        set(value) {
+        _builder.revokeGrant = value
+      }
+    /**
+     * `.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];`
+     */
+    public fun clearRevokeGrant() {
+      _builder.clearRevokeGrant()
+    }
+    /**
+     * `.harness.v1.RevokeSessionGrantCommand revoke_grant = 9 [json_name = "revokeGrant"];`
+     * @return Whether the revokeGrant field is set.
+     */
+    public fun hasRevokeGrant(): kotlin.Boolean {
+      return _builder.hasRevokeGrant()
+    }
+
+    /**
+     * `.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];`
+     */
+    public var retryMcp: com.harnessgroup.v1.RetryMcpServerCommand
+      @kotlin.jvm.JvmName("getRetryMcp")
+        get() = _builder.retryMcp
+      @kotlin.jvm.JvmName("setRetryMcp")
+        set(value) {
+        _builder.retryMcp = value
+      }
+    /**
+     * `.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];`
+     */
+    public fun clearRetryMcp() {
+      _builder.clearRetryMcp()
+    }
+    /**
+     * `.harness.v1.RetryMcpServerCommand retry_mcp = 10 [json_name = "retryMcp"];`
+     * @return Whether the retryMcp field is set.
+     */
+    public fun hasRetryMcp(): kotlin.Boolean {
+      return _builder.hasRetryMcp()
+    }
     public val frameCase: com.harnessgroup.v1.ControlToWorkerFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -240,4 +288,10 @@ public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.updateWorkerOrNull:
 
 public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.runAckOrNull: com.harnessgroup.v1.RunAck?
   get() = if (hasRunAck()) getRunAck() else null
+
+public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.revokeGrantOrNull: com.harnessgroup.v1.RevokeSessionGrantCommand?
+  get() = if (hasRevokeGrant()) getRevokeGrant() else null
+
+public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.retryMcpOrNull: com.harnessgroup.v1.RetryMcpServerCommand?
+  get() = if (hasRetryMcp()) getRetryMcp() else null
 

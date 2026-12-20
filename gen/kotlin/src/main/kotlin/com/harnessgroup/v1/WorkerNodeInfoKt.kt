@@ -341,6 +341,33 @@ public object WorkerNodeInfoKt {
     public fun clearBuildCommit() {
       _builder.clearBuildCommit()
     }
+
+    /**
+     * `.harness.v1.SandboxCapabilities sandbox_capabilities = 16 [json_name = "sandboxCapabilities"];`
+     */
+    public var sandboxCapabilities: com.harnessgroup.v1.SandboxCapabilities
+      @kotlin.jvm.JvmName("getSandboxCapabilities")
+        get() = _builder.sandboxCapabilities
+      @kotlin.jvm.JvmName("setSandboxCapabilities")
+        set(value) {
+        _builder.sandboxCapabilities = value
+      }
+    /**
+     * `.harness.v1.SandboxCapabilities sandbox_capabilities = 16 [json_name = "sandboxCapabilities"];`
+     */
+    public fun clearSandboxCapabilities() {
+      _builder.clearSandboxCapabilities()
+    }
+    /**
+     * `.harness.v1.SandboxCapabilities sandbox_capabilities = 16 [json_name = "sandboxCapabilities"];`
+     * @return Whether the sandboxCapabilities field is set.
+     */
+    public fun hasSandboxCapabilities(): kotlin.Boolean {
+      return _builder.hasSandboxCapabilities()
+    }
+
+    public val WorkerNodeInfoKt.Dsl.sandboxCapabilitiesOrNull: com.harnessgroup.v1.SandboxCapabilities?
+      get() = _builder.sandboxCapabilitiesOrNull
   }
 }
 @kotlin.jvm.JvmSynthetic
@@ -349,4 +376,7 @@ public inline fun com.harnessgroup.v1.WorkerNodeInfo.copy(block: `com.harnessgro
 
 public val com.harnessgroup.v1.WorkerNodeInfoOrBuilder.updateStatusOrNull: com.harnessgroup.v1.UpdateStatus?
   get() = if (hasUpdateStatus()) getUpdateStatus() else null
+
+public val com.harnessgroup.v1.WorkerNodeInfoOrBuilder.sandboxCapabilitiesOrNull: com.harnessgroup.v1.SandboxCapabilities?
+  get() = if (hasSandboxCapabilities()) getSandboxCapabilities() else null
 

@@ -31,6 +31,26 @@ public enum InterruptDecision
    * <code>INTERRUPT_DECISION_DENY = 4;</code>
    */
   INTERRUPT_DECISION_DENY(4),
+  /**
+   * <pre>
+   * Explicit scope decisions (S08). Legacy ALLOW_ALWAYS / ALLOW_PREFIX remain run-scoped.
+   * </pre>
+   *
+   * <code>INTERRUPT_DECISION_ALLOW_FOR_RUN = 5;</code>
+   */
+  INTERRUPT_DECISION_ALLOW_FOR_RUN(5),
+  /**
+   * <code>INTERRUPT_DECISION_ALLOW_FOR_SESSION = 6;</code>
+   */
+  INTERRUPT_DECISION_ALLOW_FOR_SESSION(6),
+  /**
+   * <code>INTERRUPT_DECISION_ALLOW_PREFIX_SESSION = 7;</code>
+   */
+  INTERRUPT_DECISION_ALLOW_PREFIX_SESSION(7),
+  /**
+   * <code>INTERRUPT_DECISION_ALLOW_PREFIX_RULE = 8;</code>
+   */
+  INTERRUPT_DECISION_ALLOW_PREFIX_RULE(8),
   UNRECOGNIZED(-1),
   ;
 
@@ -63,6 +83,26 @@ public enum InterruptDecision
    * <code>INTERRUPT_DECISION_DENY = 4;</code>
    */
   public static final int INTERRUPT_DECISION_DENY_VALUE = 4;
+  /**
+   * <pre>
+   * Explicit scope decisions (S08). Legacy ALLOW_ALWAYS / ALLOW_PREFIX remain run-scoped.
+   * </pre>
+   *
+   * <code>INTERRUPT_DECISION_ALLOW_FOR_RUN = 5;</code>
+   */
+  public static final int INTERRUPT_DECISION_ALLOW_FOR_RUN_VALUE = 5;
+  /**
+   * <code>INTERRUPT_DECISION_ALLOW_FOR_SESSION = 6;</code>
+   */
+  public static final int INTERRUPT_DECISION_ALLOW_FOR_SESSION_VALUE = 6;
+  /**
+   * <code>INTERRUPT_DECISION_ALLOW_PREFIX_SESSION = 7;</code>
+   */
+  public static final int INTERRUPT_DECISION_ALLOW_PREFIX_SESSION_VALUE = 7;
+  /**
+   * <code>INTERRUPT_DECISION_ALLOW_PREFIX_RULE = 8;</code>
+   */
+  public static final int INTERRUPT_DECISION_ALLOW_PREFIX_RULE_VALUE = 8;
 
 
   public final int getNumber() {
@@ -94,6 +134,10 @@ public enum InterruptDecision
       case 2: return INTERRUPT_DECISION_ALLOW_ALWAYS;
       case 3: return INTERRUPT_DECISION_ALLOW_PREFIX;
       case 4: return INTERRUPT_DECISION_DENY;
+      case 5: return INTERRUPT_DECISION_ALLOW_FOR_RUN;
+      case 6: return INTERRUPT_DECISION_ALLOW_FOR_SESSION;
+      case 7: return INTERRUPT_DECISION_ALLOW_PREFIX_SESSION;
+      case 8: return INTERRUPT_DECISION_ALLOW_PREFIX_RULE;
       default: return null;
     }
   }
