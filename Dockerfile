@@ -1,5 +1,7 @@
 FROM golang:1.24-alpine AS builder
 
+RUN apk add --no-cache git bash
+
 WORKDIR /src
 
 # 先拷贝 Go 模块定义与生成的 proto Go 包，利用构建缓存
@@ -9,9 +11,24 @@ COPY control-plane/go.mod control-plane/go.sum ./control-plane/
 WORKDIR /src/control-plane
 RUN go mod download
 
-# 拷贝控制层源码并编译静态单文件
-COPY control-plane/ ./
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/harness-control ./cmd/harness-control
+# 拷贝版本脚本、git 元数据与控制层源码，并注入真实版本号后编译静态单文件
+WORKDIR /src
+COPY .git/ ./.git/
+COPY scripts/ ./scripts/
+COPY control-plane/ ./control-plane/
+
+RUN set -euo pipefail; \
+    git config --global --add safe.directory /src; \
+    git fetch --tags --quiet 2>/dev/null || true; \
+    BASE_VER="$(tr -d '[:space:]' < /src/control-plane/VERSION)"; \
+    BUILD_NUM="$(git rev-list --count HEAD 2>/dev/null || echo 0)"; \
+    SHORT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"; \
+    APP_VERSION="$(bash /src/scripts/component-version.sh control "$BASE_VER" 2>/dev/null || echo "${BASE_VER}.0-${SHORT_SHA}")"; \
+    echo "Building harness-control v${APP_VERSION} (build=${BUILD_NUM}, commit=${SHORT_SHA})"; \
+    cd /src/control-plane && \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath \
+      -ldflags="-s -w -X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Version=${APP_VERSION} -X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Build=${BUILD_NUM} -X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Commit=${SHORT_SHA}" \
+      -o /out/harness-control ./cmd/harness-control
 
 FROM alpine:3.21
 

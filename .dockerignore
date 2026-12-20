@@ -1,11 +1,9 @@
-.git
 .github
 bin
 dist
 data
 worker
 clients
-scripts
 proto
 gen/rust
 gen/ts
