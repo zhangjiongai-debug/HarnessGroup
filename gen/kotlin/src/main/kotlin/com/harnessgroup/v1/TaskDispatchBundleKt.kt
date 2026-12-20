@@ -796,6 +796,31 @@ public object TaskDispatchBundleKt {
     public fun clearGithubBotEmail() {
       _builder.clearGithubBotEmail()
     }
+
+    /**
+     * ```
+     * When true the worker resumes from history_messages without appending a new user_input.
+     * ```
+     *
+     * `bool continue_run = 23 [json_name = "continueRun"];`
+     */
+    public var continueRun: kotlin.Boolean
+      @kotlin.jvm.JvmName("getContinueRun")
+        get() = _builder.continueRun
+      @kotlin.jvm.JvmName("setContinueRun")
+        set(value) {
+        _builder.continueRun = value
+      }
+    /**
+     * ```
+     * When true the worker resumes from history_messages without appending a new user_input.
+     * ```
+     *
+     * `bool continue_run = 23 [json_name = "continueRun"];`
+     */
+    public fun clearContinueRun() {
+      _builder.clearContinueRun()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

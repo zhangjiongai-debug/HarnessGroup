@@ -34,6 +34,7 @@ public nonisolated enum HV1RunStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
   case failed // = 9
   case cancelled // = 10
   case failedWorkerLost // = 11
+  case paused // = 12
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -54,6 +55,7 @@ public nonisolated enum HV1RunStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
     case 9: self = .failed
     case 10: self = .cancelled
     case 11: self = .failedWorkerLost
+    case 12: self = .paused
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -72,6 +74,7 @@ public nonisolated enum HV1RunStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
     case .failed: return 9
     case .cancelled: return 10
     case .failedWorkerLost: return 11
+    case .paused: return 12
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -90,6 +93,7 @@ public nonisolated enum HV1RunStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
     .failed,
     .cancelled,
     .failedWorkerLost,
+    .paused,
   ]
 
 }
@@ -419,6 +423,12 @@ public nonisolated struct HV1TaskDispatchBundle: @unchecked Sendable {
     set {_uniqueStorage()._githubBotEmail = newValue}
   }
 
+  /// When true the worker resumes from history_messages without appending a new user_input.
+  public var continueRun: Bool {
+    get {_storage._continueRun}
+    set {_uniqueStorage()._continueRun = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -426,46 +436,91 @@ public nonisolated struct HV1TaskDispatchBundle: @unchecked Sendable {
   fileprivate var _storage = _StorageClass.defaultInstance
 }
 
-/// Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
-public nonisolated struct HV1TaskCommitBundle: Sendable {
+/// Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
+public nonisolated struct HV1TaskCommitBundle: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var runID: String = String()
+  public var runID: String {
+    get {_storage._runID}
+    set {_uniqueStorage()._runID = newValue}
+  }
 
-  public var sessionID: String = String()
+  public var sessionID: String {
+    get {_storage._sessionID}
+    set {_uniqueStorage()._sessionID = newValue}
+  }
 
-  public var cancelled: Bool = false
+  public var cancelled: Bool {
+    get {_storage._cancelled}
+    set {_uniqueStorage()._cancelled = newValue}
+  }
 
-  public var errorMessage: String = String()
+  public var errorMessage: String {
+    get {_storage._errorMessage}
+    set {_uniqueStorage()._errorMessage = newValue}
+  }
 
-  public var finalMessages: [HV1ChatMessage] = []
+  public var finalMessages: [HV1ChatMessage] {
+    get {_storage._finalMessages}
+    set {_uniqueStorage()._finalMessages = newValue}
+  }
 
-  public var finalTodos: [HV1TodoItem] = []
+  public var finalTodos: [HV1TodoItem] {
+    get {_storage._finalTodos}
+    set {_uniqueStorage()._finalTodos = newValue}
+  }
 
-  public var memoryMutations: [HV1MemoryMutation] = []
+  public var memoryMutations: [HV1MemoryMutation] {
+    get {_storage._memoryMutations}
+    set {_uniqueStorage()._memoryMutations = newValue}
+  }
 
   public var gitOutcome: HV1GitOutcome {
-    get {_gitOutcome ?? HV1GitOutcome()}
-    set {_gitOutcome = newValue}
+    get {_storage._gitOutcome ?? HV1GitOutcome()}
+    set {_uniqueStorage()._gitOutcome = newValue}
   }
   /// Returns true if `gitOutcome` has been explicitly set.
-  public var hasGitOutcome: Bool {self._gitOutcome != nil}
+  public var hasGitOutcome: Bool {_storage._gitOutcome != nil}
   /// Clears the value of `gitOutcome`. Subsequent reads from it will return its default value.
-  public mutating func clearGitOutcome() {self._gitOutcome = nil}
+  public mutating func clearGitOutcome() {_uniqueStorage()._gitOutcome = nil}
 
-  public var artifacts: [HV1ArtifactMeta] = []
+  public var artifacts: [HV1ArtifactMeta] {
+    get {_storage._artifacts}
+    set {_uniqueStorage()._artifacts = newValue}
+  }
 
-  public var usageRecords: [HV1UsageRecord] = []
+  public var usageRecords: [HV1UsageRecord] {
+    get {_storage._usageRecords}
+    set {_uniqueStorage()._usageRecords = newValue}
+  }
 
-  public var fileChanges: [HV1FileChangeDiff] = []
+  public var fileChanges: [HV1FileChangeDiff] {
+    get {_storage._fileChanges}
+    set {_uniqueStorage()._fileChanges = newValue}
+  }
+
+  public var pauseReason: HV1PauseReason {
+    get {_storage._pauseReason}
+    set {_uniqueStorage()._pauseReason = newValue}
+  }
+
+  public var pauseDetail: String {
+    get {_storage._pauseDetail}
+    set {_uniqueStorage()._pauseDetail = newValue}
+  }
+
+  public var goalUnverifiedReason: String {
+    get {_storage._goalUnverifiedReason}
+    set {_uniqueStorage()._goalUnverifiedReason = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _gitOutcome: HV1GitOutcome? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct HV1ToolStartDelta: Sendable {
@@ -657,6 +712,8 @@ public nonisolated struct HV1RunCompleted: Sendable {
 
   public var summary: String = String()
 
+  public var goalUnverifiedReason: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -681,115 +738,177 @@ public nonisolated struct HV1RunFailed: Sendable {
   public init() {}
 }
 
-public nonisolated struct HV1RunEvent: Sendable {
+public nonisolated struct HV1RunPaused: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var runID: String = String()
+  public var reason: HV1PauseReason = .unspecified
 
-  public var sessionID: String = String()
+  public var detail: String = String()
 
-  public var seq: UInt64 = 0
+  public var handoffSummary: String = String()
 
-  public var timestampUnixMs: Int64 = 0
+  public var gitOutcome: HV1GitOutcome {
+    get {_gitOutcome ?? HV1GitOutcome()}
+    set {_gitOutcome = newValue}
+  }
+  /// Returns true if `gitOutcome` has been explicitly set.
+  public var hasGitOutcome: Bool {self._gitOutcome != nil}
+  /// Clears the value of `gitOutcome`. Subsequent reads from it will return its default value.
+  public mutating func clearGitOutcome() {self._gitOutcome = nil}
 
-  public var payload: HV1RunEvent.OneOf_Payload? = nil
+  public var totalUsage: HV1TokenUsage {
+    get {_totalUsage ?? HV1TokenUsage()}
+    set {_totalUsage = newValue}
+  }
+  /// Returns true if `totalUsage` has been explicitly set.
+  public var hasTotalUsage: Bool {self._totalUsage != nil}
+  /// Clears the value of `totalUsage`. Subsequent reads from it will return its default value.
+  public mutating func clearTotalUsage() {self._totalUsage = nil}
+
+  public var goalUnverifiedReason: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _gitOutcome: HV1GitOutcome? = nil
+  fileprivate var _totalUsage: HV1TokenUsage? = nil
+}
+
+public nonisolated struct HV1RunEvent: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var runID: String {
+    get {_storage._runID}
+    set {_uniqueStorage()._runID = newValue}
+  }
+
+  public var sessionID: String {
+    get {_storage._sessionID}
+    set {_uniqueStorage()._sessionID = newValue}
+  }
+
+  public var seq: UInt64 {
+    get {_storage._seq}
+    set {_uniqueStorage()._seq = newValue}
+  }
+
+  public var timestampUnixMs: Int64 {
+    get {_storage._timestampUnixMs}
+    set {_uniqueStorage()._timestampUnixMs = newValue}
+  }
+
+  public var payload: OneOf_Payload? {
+    get {return _storage._payload}
+    set {_uniqueStorage()._payload = newValue}
+  }
 
   public var statusChanged: HV1RunStatusChanged {
     get {
-      if case .statusChanged(let v)? = payload {return v}
+      if case .statusChanged(let v)? = _storage._payload {return v}
       return HV1RunStatusChanged()
     }
-    set {payload = .statusChanged(newValue)}
+    set {_uniqueStorage()._payload = .statusChanged(newValue)}
   }
 
   public var streamDelta: HV1StreamDelta {
     get {
-      if case .streamDelta(let v)? = payload {return v}
+      if case .streamDelta(let v)? = _storage._payload {return v}
       return HV1StreamDelta()
     }
-    set {payload = .streamDelta(newValue)}
+    set {_uniqueStorage()._payload = .streamDelta(newValue)}
   }
 
   public var messageAppended: HV1ChatMessage {
     get {
-      if case .messageAppended(let v)? = payload {return v}
+      if case .messageAppended(let v)? = _storage._payload {return v}
       return HV1ChatMessage()
     }
-    set {payload = .messageAppended(newValue)}
+    set {_uniqueStorage()._payload = .messageAppended(newValue)}
   }
 
   public var todosUpdated: HV1TodosUpdated {
     get {
-      if case .todosUpdated(let v)? = payload {return v}
+      if case .todosUpdated(let v)? = _storage._payload {return v}
       return HV1TodosUpdated()
     }
-    set {payload = .todosUpdated(newValue)}
+    set {_uniqueStorage()._payload = .todosUpdated(newValue)}
   }
 
   public var interruptRaised: HV1InterruptRequest {
     get {
-      if case .interruptRaised(let v)? = payload {return v}
+      if case .interruptRaised(let v)? = _storage._payload {return v}
       return HV1InterruptRequest()
     }
-    set {payload = .interruptRaised(newValue)}
+    set {_uniqueStorage()._payload = .interruptRaised(newValue)}
   }
 
   public var interruptResolved: HV1InterruptResolution {
     get {
-      if case .interruptResolved(let v)? = payload {return v}
+      if case .interruptResolved(let v)? = _storage._payload {return v}
       return HV1InterruptResolution()
     }
-    set {payload = .interruptResolved(newValue)}
+    set {_uniqueStorage()._payload = .interruptResolved(newValue)}
   }
 
   public var fileChanged: HV1FileChangeDiff {
     get {
-      if case .fileChanged(let v)? = payload {return v}
+      if case .fileChanged(let v)? = _storage._payload {return v}
       return HV1FileChangeDiff()
     }
-    set {payload = .fileChanged(newValue)}
+    set {_uniqueStorage()._payload = .fileChanged(newValue)}
   }
 
   public var artifactUploaded: HV1ArtifactMeta {
     get {
-      if case .artifactUploaded(let v)? = payload {return v}
+      if case .artifactUploaded(let v)? = _storage._payload {return v}
       return HV1ArtifactMeta()
     }
-    set {payload = .artifactUploaded(newValue)}
+    set {_uniqueStorage()._payload = .artifactUploaded(newValue)}
   }
 
   public var usageRecorded: HV1UsageRecord {
     get {
-      if case .usageRecorded(let v)? = payload {return v}
+      if case .usageRecorded(let v)? = _storage._payload {return v}
       return HV1UsageRecord()
     }
-    set {payload = .usageRecorded(newValue)}
+    set {_uniqueStorage()._payload = .usageRecorded(newValue)}
   }
 
   public var imageBuildLog: String {
     get {
-      if case .imageBuildLog(let v)? = payload {return v}
+      if case .imageBuildLog(let v)? = _storage._payload {return v}
       return String()
     }
-    set {payload = .imageBuildLog(newValue)}
+    set {_uniqueStorage()._payload = .imageBuildLog(newValue)}
   }
 
   public var runCompleted: HV1RunCompleted {
     get {
-      if case .runCompleted(let v)? = payload {return v}
+      if case .runCompleted(let v)? = _storage._payload {return v}
       return HV1RunCompleted()
     }
-    set {payload = .runCompleted(newValue)}
+    set {_uniqueStorage()._payload = .runCompleted(newValue)}
   }
 
   public var runFailed: HV1RunFailed {
     get {
-      if case .runFailed(let v)? = payload {return v}
+      if case .runFailed(let v)? = _storage._payload {return v}
       return HV1RunFailed()
     }
-    set {payload = .runFailed(newValue)}
+    set {_uniqueStorage()._payload = .runFailed(newValue)}
+  }
+
+  public var runPaused: HV1RunPaused {
+    get {
+      if case .runPaused(let v)? = _storage._payload {return v}
+      return HV1RunPaused()
+    }
+    set {_uniqueStorage()._payload = .runPaused(newValue)}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -807,10 +926,13 @@ public nonisolated struct HV1RunEvent: Sendable {
     case imageBuildLog(String)
     case runCompleted(HV1RunCompleted)
     case runFailed(HV1RunFailed)
+    case runPaused(HV1RunPaused)
 
   }
 
   public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct HV1RunRecord: Sendable {
@@ -835,6 +957,12 @@ public nonisolated struct HV1RunRecord: Sendable {
   public var finishedAtUnixMs: Int64 = 0
 
   public var latestSeq: UInt64 = 0
+
+  public var pauseReason: HV1PauseReason = .unspecified
+
+  public var pauseDetail: String = String()
+
+  public var goalUnverifiedReason: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -959,6 +1087,12 @@ public nonisolated struct HV1SubmitTurnRequest: @unchecked Sendable {
   public var hasLightweightReasoningEffort: Bool {_storage._lightweightReasoningEffort != nil}
   /// Clears the value of `lightweightReasoningEffort`. Subsequent reads from it will return its default value.
   public mutating func clearLightweightReasoningEffort() {_uniqueStorage()._lightweightReasoningEffort = nil}
+
+  /// Resume a paused or interrupted session without appending a new user message.
+  public var continueRun: Bool {
+    get {_storage._continueRun}
+    set {_uniqueStorage()._continueRun = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1122,7 +1256,7 @@ public nonisolated struct HV1ListRunsResponse: Sendable {
 fileprivate nonisolated let _protobuf_package = "harness.v1"
 
 nonisolated extension HV1RunStatus: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0RUN_STATUS_UNSPECIFIED\0\u{1}RUN_STATUS_QUEUED\0\u{1}RUN_STATUS_BUILDING_IMAGE\0\u{1}RUN_STATUS_STARTING_POD\0\u{1}RUN_STATUS_MATERIALIZING\0\u{1}RUN_STATUS_RUNNING\0\u{1}RUN_STATUS_WAITING_APPROVAL\0\u{1}RUN_STATUS_FINALIZING\0\u{1}RUN_STATUS_COMPLETED\0\u{1}RUN_STATUS_FAILED\0\u{1}RUN_STATUS_CANCELLED\0\u{1}RUN_STATUS_FAILED_WORKER_LOST\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0RUN_STATUS_UNSPECIFIED\0\u{1}RUN_STATUS_QUEUED\0\u{1}RUN_STATUS_BUILDING_IMAGE\0\u{1}RUN_STATUS_STARTING_POD\0\u{1}RUN_STATUS_MATERIALIZING\0\u{1}RUN_STATUS_RUNNING\0\u{1}RUN_STATUS_WAITING_APPROVAL\0\u{1}RUN_STATUS_FINALIZING\0\u{1}RUN_STATUS_COMPLETED\0\u{1}RUN_STATUS_FAILED\0\u{1}RUN_STATUS_CANCELLED\0\u{1}RUN_STATUS_FAILED_WORKER_LOST\0\u{1}RUN_STATUS_PAUSED\0")
 }
 
 nonisolated extension HV1InterruptKind: SwiftProtobuf._ProtoNameProviding {
@@ -1321,7 +1455,7 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskDispatchBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0")
 
   fileprivate class _StorageClass {
     var _tenantID: String = String()
@@ -1346,6 +1480,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
     var _githubTokenExpiresAtUnixMs: Int64 = 0
     var _githubBotName: String = String()
     var _githubBotEmail: String = String()
+    var _continueRun: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1378,6 +1513,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       _githubTokenExpiresAtUnixMs = source._githubTokenExpiresAtUnixMs
       _githubBotName = source._githubBotName
       _githubBotEmail = source._githubBotEmail
+      _continueRun = source._continueRun
     }
   }
 
@@ -1418,6 +1554,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         case 20: try { try decoder.decodeSingularInt64Field(value: &_storage._githubTokenExpiresAtUnixMs) }()
         case 21: try { try decoder.decodeSingularStringField(value: &_storage._githubBotName) }()
         case 22: try { try decoder.decodeSingularStringField(value: &_storage._githubBotEmail) }()
+        case 23: try { try decoder.decodeSingularBoolField(value: &_storage._continueRun) }()
         default: break
         }
       }
@@ -1496,6 +1633,9 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       if !_storage._githubBotEmail.isEmpty {
         try visitor.visitSingularStringField(value: _storage._githubBotEmail, fieldNumber: 22)
       }
+      if _storage._continueRun != false {
+        try visitor.visitSingularBoolField(value: _storage._continueRun, fieldNumber: 23)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1527,6 +1667,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         if _storage._githubTokenExpiresAtUnixMs != rhs_storage._githubTokenExpiresAtUnixMs {return false}
         if _storage._githubBotName != rhs_storage._githubBotName {return false}
         if _storage._githubBotEmail != rhs_storage._githubBotEmail {return false}
+        if _storage._continueRun != rhs_storage._continueRun {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -1538,83 +1679,160 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskCommitBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}cancelled\0\u{3}error_message\0\u{3}final_messages\0\u{3}final_todos\0\u{3}memory_mutations\0\u{3}git_outcome\0\u{1}artifacts\0\u{3}usage_records\0\u{3}file_changes\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}cancelled\0\u{3}error_message\0\u{3}final_messages\0\u{3}final_todos\0\u{3}memory_mutations\0\u{3}git_outcome\0\u{1}artifacts\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pause_reason\0\u{3}pause_detail\0\u{3}goal_unverified_reason\0")
+
+  fileprivate class _StorageClass {
+    var _runID: String = String()
+    var _sessionID: String = String()
+    var _cancelled: Bool = false
+    var _errorMessage: String = String()
+    var _finalMessages: [HV1ChatMessage] = []
+    var _finalTodos: [HV1TodoItem] = []
+    var _memoryMutations: [HV1MemoryMutation] = []
+    var _gitOutcome: HV1GitOutcome? = nil
+    var _artifacts: [HV1ArtifactMeta] = []
+    var _usageRecords: [HV1UsageRecord] = []
+    var _fileChanges: [HV1FileChangeDiff] = []
+    var _pauseReason: HV1PauseReason = .unspecified
+    var _pauseDetail: String = String()
+    var _goalUnverifiedReason: String = String()
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _runID = source._runID
+      _sessionID = source._sessionID
+      _cancelled = source._cancelled
+      _errorMessage = source._errorMessage
+      _finalMessages = source._finalMessages
+      _finalTodos = source._finalTodos
+      _memoryMutations = source._memoryMutations
+      _gitOutcome = source._gitOutcome
+      _artifacts = source._artifacts
+      _usageRecords = source._usageRecords
+      _fileChanges = source._fileChanges
+      _pauseReason = source._pauseReason
+      _pauseDetail = source._pauseDetail
+      _goalUnverifiedReason = source._goalUnverifiedReason
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.runID) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
-      case 3: try { try decoder.decodeSingularBoolField(value: &self.cancelled) }()
-      case 4: try { try decoder.decodeSingularStringField(value: &self.errorMessage) }()
-      case 5: try { try decoder.decodeRepeatedMessageField(value: &self.finalMessages) }()
-      case 6: try { try decoder.decodeRepeatedMessageField(value: &self.finalTodos) }()
-      case 7: try { try decoder.decodeRepeatedMessageField(value: &self.memoryMutations) }()
-      case 8: try { try decoder.decodeSingularMessageField(value: &self._gitOutcome) }()
-      case 9: try { try decoder.decodeRepeatedMessageField(value: &self.artifacts) }()
-      case 10: try { try decoder.decodeRepeatedMessageField(value: &self.usageRecords) }()
-      case 11: try { try decoder.decodeRepeatedMessageField(value: &self.fileChanges) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._runID) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._sessionID) }()
+        case 3: try { try decoder.decodeSingularBoolField(value: &_storage._cancelled) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._errorMessage) }()
+        case 5: try { try decoder.decodeRepeatedMessageField(value: &_storage._finalMessages) }()
+        case 6: try { try decoder.decodeRepeatedMessageField(value: &_storage._finalTodos) }()
+        case 7: try { try decoder.decodeRepeatedMessageField(value: &_storage._memoryMutations) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._gitOutcome) }()
+        case 9: try { try decoder.decodeRepeatedMessageField(value: &_storage._artifacts) }()
+        case 10: try { try decoder.decodeRepeatedMessageField(value: &_storage._usageRecords) }()
+        case 11: try { try decoder.decodeRepeatedMessageField(value: &_storage._fileChanges) }()
+        case 12: try { try decoder.decodeSingularEnumField(value: &_storage._pauseReason) }()
+        case 13: try { try decoder.decodeSingularStringField(value: &_storage._pauseDetail) }()
+        case 14: try { try decoder.decodeSingularStringField(value: &_storage._goalUnverifiedReason) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.runID.isEmpty {
-      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 1)
-    }
-    if !self.sessionID.isEmpty {
-      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 2)
-    }
-    if self.cancelled != false {
-      try visitor.visitSingularBoolField(value: self.cancelled, fieldNumber: 3)
-    }
-    if !self.errorMessage.isEmpty {
-      try visitor.visitSingularStringField(value: self.errorMessage, fieldNumber: 4)
-    }
-    if !self.finalMessages.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.finalMessages, fieldNumber: 5)
-    }
-    if !self.finalTodos.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.finalTodos, fieldNumber: 6)
-    }
-    if !self.memoryMutations.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.memoryMutations, fieldNumber: 7)
-    }
-    try { if let v = self._gitOutcome {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
-    } }()
-    if !self.artifacts.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.artifacts, fieldNumber: 9)
-    }
-    if !self.usageRecords.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.usageRecords, fieldNumber: 10)
-    }
-    if !self.fileChanges.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.fileChanges, fieldNumber: 11)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._runID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._runID, fieldNumber: 1)
+      }
+      if !_storage._sessionID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._sessionID, fieldNumber: 2)
+      }
+      if _storage._cancelled != false {
+        try visitor.visitSingularBoolField(value: _storage._cancelled, fieldNumber: 3)
+      }
+      if !_storage._errorMessage.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._errorMessage, fieldNumber: 4)
+      }
+      if !_storage._finalMessages.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._finalMessages, fieldNumber: 5)
+      }
+      if !_storage._finalTodos.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._finalTodos, fieldNumber: 6)
+      }
+      if !_storage._memoryMutations.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._memoryMutations, fieldNumber: 7)
+      }
+      try { if let v = _storage._gitOutcome {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      } }()
+      if !_storage._artifacts.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._artifacts, fieldNumber: 9)
+      }
+      if !_storage._usageRecords.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._usageRecords, fieldNumber: 10)
+      }
+      if !_storage._fileChanges.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._fileChanges, fieldNumber: 11)
+      }
+      if _storage._pauseReason != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._pauseReason, fieldNumber: 12)
+      }
+      if !_storage._pauseDetail.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._pauseDetail, fieldNumber: 13)
+      }
+      if !_storage._goalUnverifiedReason.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._goalUnverifiedReason, fieldNumber: 14)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1TaskCommitBundle, rhs: HV1TaskCommitBundle) -> Bool {
-    if lhs.runID != rhs.runID {return false}
-    if lhs.sessionID != rhs.sessionID {return false}
-    if lhs.cancelled != rhs.cancelled {return false}
-    if lhs.errorMessage != rhs.errorMessage {return false}
-    if lhs.finalMessages != rhs.finalMessages {return false}
-    if lhs.finalTodos != rhs.finalTodos {return false}
-    if lhs.memoryMutations != rhs.memoryMutations {return false}
-    if lhs._gitOutcome != rhs._gitOutcome {return false}
-    if lhs.artifacts != rhs.artifacts {return false}
-    if lhs.usageRecords != rhs.usageRecords {return false}
-    if lhs.fileChanges != rhs.fileChanges {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._runID != rhs_storage._runID {return false}
+        if _storage._sessionID != rhs_storage._sessionID {return false}
+        if _storage._cancelled != rhs_storage._cancelled {return false}
+        if _storage._errorMessage != rhs_storage._errorMessage {return false}
+        if _storage._finalMessages != rhs_storage._finalMessages {return false}
+        if _storage._finalTodos != rhs_storage._finalTodos {return false}
+        if _storage._memoryMutations != rhs_storage._memoryMutations {return false}
+        if _storage._gitOutcome != rhs_storage._gitOutcome {return false}
+        if _storage._artifacts != rhs_storage._artifacts {return false}
+        if _storage._usageRecords != rhs_storage._usageRecords {return false}
+        if _storage._fileChanges != rhs_storage._fileChanges {return false}
+        if _storage._pauseReason != rhs_storage._pauseReason {return false}
+        if _storage._pauseDetail != rhs_storage._pauseDetail {return false}
+        if _storage._goalUnverifiedReason != rhs_storage._goalUnverifiedReason {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1993,7 +2211,7 @@ nonisolated extension HV1TodosUpdated: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1RunCompleted: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RunCompleted"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}git_outcome\0\u{3}total_usage\0\u{1}summary\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}git_outcome\0\u{3}total_usage\0\u{1}summary\0\u{3}goal_unverified_reason\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2004,6 +2222,7 @@ nonisolated extension HV1RunCompleted: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 1: try { try decoder.decodeSingularMessageField(value: &self._gitOutcome) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._totalUsage) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.summary) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.goalUnverifiedReason) }()
       default: break
       }
     }
@@ -2023,6 +2242,9 @@ nonisolated extension HV1RunCompleted: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if !self.summary.isEmpty {
       try visitor.visitSingularStringField(value: self.summary, fieldNumber: 3)
     }
+    if !self.goalUnverifiedReason.isEmpty {
+      try visitor.visitSingularStringField(value: self.goalUnverifiedReason, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2030,6 +2252,7 @@ nonisolated extension HV1RunCompleted: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs._gitOutcome != rhs._gitOutcome {return false}
     if lhs._totalUsage != rhs._totalUsage {return false}
     if lhs.summary != rhs.summary {return false}
+    if lhs.goalUnverifiedReason != rhs.goalUnverifiedReason {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2075,9 +2298,9 @@ nonisolated extension HV1RunFailed: SwiftProtobuf.Message, SwiftProtobuf._Messag
   }
 }
 
-nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".RunEvent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0")
+nonisolated extension HV1RunPaused: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RunPaused"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reason\0\u{1}detail\0\u{3}handoff_summary\0\u{3}git_outcome\0\u{3}total_usage\0\u{3}goal_unverified_reason\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2085,161 +2308,12 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.runID) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
-      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
-      case 4: try { try decoder.decodeSingularInt64Field(value: &self.timestampUnixMs) }()
-      case 5: try {
-        var v: HV1RunStatusChanged?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .statusChanged(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .statusChanged(v)
-        }
-      }()
-      case 6: try {
-        var v: HV1StreamDelta?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .streamDelta(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .streamDelta(v)
-        }
-      }()
-      case 7: try {
-        var v: HV1ChatMessage?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .messageAppended(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .messageAppended(v)
-        }
-      }()
-      case 8: try {
-        var v: HV1TodosUpdated?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .todosUpdated(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .todosUpdated(v)
-        }
-      }()
-      case 9: try {
-        var v: HV1InterruptRequest?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .interruptRaised(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .interruptRaised(v)
-        }
-      }()
-      case 10: try {
-        var v: HV1InterruptResolution?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .interruptResolved(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .interruptResolved(v)
-        }
-      }()
-      case 11: try {
-        var v: HV1FileChangeDiff?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .fileChanged(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .fileChanged(v)
-        }
-      }()
-      case 12: try {
-        var v: HV1ArtifactMeta?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .artifactUploaded(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .artifactUploaded(v)
-        }
-      }()
-      case 13: try {
-        var v: HV1UsageRecord?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .usageRecorded(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .usageRecorded(v)
-        }
-      }()
-      case 14: try {
-        var v: String?
-        try decoder.decodeSingularStringField(value: &v)
-        if let v = v {
-          if self.payload != nil {try decoder.handleConflictingOneOf()}
-          self.payload = .imageBuildLog(v)
-        }
-      }()
-      case 15: try {
-        var v: HV1RunCompleted?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .runCompleted(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .runCompleted(v)
-        }
-      }()
-      case 16: try {
-        var v: HV1RunFailed?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .runFailed(let m) = current {v = m; self.payload = nil}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .runFailed(v)
-        }
-      }()
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.reason) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.detail) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.handoffSummary) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._gitOutcome) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._totalUsage) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.goalUnverifiedReason) }()
       default: break
       }
     }
@@ -2250,78 +2324,347 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.runID.isEmpty {
-      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 1)
+    if self.reason != .unspecified {
+      try visitor.visitSingularEnumField(value: self.reason, fieldNumber: 1)
     }
-    if !self.sessionID.isEmpty {
-      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 2)
+    if !self.detail.isEmpty {
+      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 2)
     }
-    if self.seq != 0 {
-      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 3)
+    if !self.handoffSummary.isEmpty {
+      try visitor.visitSingularStringField(value: self.handoffSummary, fieldNumber: 3)
     }
-    if self.timestampUnixMs != 0 {
-      try visitor.visitSingularInt64Field(value: self.timestampUnixMs, fieldNumber: 4)
-    }
-    switch self.payload {
-    case .statusChanged?: try {
-      guard case .statusChanged(let v)? = self.payload else { preconditionFailure() }
+    try { if let v = self._gitOutcome {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._totalUsage {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
-    }()
-    case .streamDelta?: try {
-      guard case .streamDelta(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
-    }()
-    case .messageAppended?: try {
-      guard case .messageAppended(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
-    }()
-    case .todosUpdated?: try {
-      guard case .todosUpdated(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
-    }()
-    case .interruptRaised?: try {
-      guard case .interruptRaised(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
-    }()
-    case .interruptResolved?: try {
-      guard case .interruptResolved(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
-    }()
-    case .fileChanged?: try {
-      guard case .fileChanged(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
-    }()
-    case .artifactUploaded?: try {
-      guard case .artifactUploaded(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
-    }()
-    case .usageRecorded?: try {
-      guard case .usageRecorded(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
-    }()
-    case .imageBuildLog?: try {
-      guard case .imageBuildLog(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularStringField(value: v, fieldNumber: 14)
-    }()
-    case .runCompleted?: try {
-      guard case .runCompleted(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
-    }()
-    case .runFailed?: try {
-      guard case .runFailed(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
-    }()
-    case nil: break
+    } }()
+    if !self.goalUnverifiedReason.isEmpty {
+      try visitor.visitSingularStringField(value: self.goalUnverifiedReason, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RunPaused, rhs: HV1RunPaused) -> Bool {
+    if lhs.reason != rhs.reason {return false}
+    if lhs.detail != rhs.detail {return false}
+    if lhs.handoffSummary != rhs.handoffSummary {return false}
+    if lhs._gitOutcome != rhs._gitOutcome {return false}
+    if lhs._totalUsage != rhs._totalUsage {return false}
+    if lhs.goalUnverifiedReason != rhs.goalUnverifiedReason {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RunEvent"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0")
+
+  fileprivate class _StorageClass {
+    var _runID: String = String()
+    var _sessionID: String = String()
+    var _seq: UInt64 = 0
+    var _timestampUnixMs: Int64 = 0
+    var _payload: HV1RunEvent.OneOf_Payload?
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _runID = source._runID
+      _sessionID = source._sessionID
+      _seq = source._seq
+      _timestampUnixMs = source._timestampUnixMs
+      _payload = source._payload
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._runID) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._sessionID) }()
+        case 3: try { try decoder.decodeSingularUInt64Field(value: &_storage._seq) }()
+        case 4: try { try decoder.decodeSingularInt64Field(value: &_storage._timestampUnixMs) }()
+        case 5: try {
+          var v: HV1RunStatusChanged?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .statusChanged(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .statusChanged(v)
+          }
+        }()
+        case 6: try {
+          var v: HV1StreamDelta?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .streamDelta(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .streamDelta(v)
+          }
+        }()
+        case 7: try {
+          var v: HV1ChatMessage?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .messageAppended(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .messageAppended(v)
+          }
+        }()
+        case 8: try {
+          var v: HV1TodosUpdated?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .todosUpdated(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .todosUpdated(v)
+          }
+        }()
+        case 9: try {
+          var v: HV1InterruptRequest?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .interruptRaised(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .interruptRaised(v)
+          }
+        }()
+        case 10: try {
+          var v: HV1InterruptResolution?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .interruptResolved(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .interruptResolved(v)
+          }
+        }()
+        case 11: try {
+          var v: HV1FileChangeDiff?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .fileChanged(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .fileChanged(v)
+          }
+        }()
+        case 12: try {
+          var v: HV1ArtifactMeta?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .artifactUploaded(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .artifactUploaded(v)
+          }
+        }()
+        case 13: try {
+          var v: HV1UsageRecord?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .usageRecorded(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .usageRecorded(v)
+          }
+        }()
+        case 14: try {
+          var v: String?
+          try decoder.decodeSingularStringField(value: &v)
+          if let v = v {
+            if _storage._payload != nil {try decoder.handleConflictingOneOf()}
+            _storage._payload = .imageBuildLog(v)
+          }
+        }()
+        case 15: try {
+          var v: HV1RunCompleted?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .runCompleted(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .runCompleted(v)
+          }
+        }()
+        case 16: try {
+          var v: HV1RunFailed?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .runFailed(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .runFailed(v)
+          }
+        }()
+        case 17: try {
+          var v: HV1RunPaused?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .runPaused(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .runPaused(v)
+          }
+        }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._runID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._runID, fieldNumber: 1)
+      }
+      if !_storage._sessionID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._sessionID, fieldNumber: 2)
+      }
+      if _storage._seq != 0 {
+        try visitor.visitSingularUInt64Field(value: _storage._seq, fieldNumber: 3)
+      }
+      if _storage._timestampUnixMs != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._timestampUnixMs, fieldNumber: 4)
+      }
+      switch _storage._payload {
+      case .statusChanged?: try {
+        guard case .statusChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      }()
+      case .streamDelta?: try {
+        guard case .streamDelta(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+      }()
+      case .messageAppended?: try {
+        guard case .messageAppended(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+      }()
+      case .todosUpdated?: try {
+        guard case .todosUpdated(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      }()
+      case .interruptRaised?: try {
+        guard case .interruptRaised(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+      }()
+      case .interruptResolved?: try {
+        guard case .interruptResolved(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+      }()
+      case .fileChanged?: try {
+        guard case .fileChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+      }()
+      case .artifactUploaded?: try {
+        guard case .artifactUploaded(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+      }()
+      case .usageRecorded?: try {
+        guard case .usageRecorded(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+      }()
+      case .imageBuildLog?: try {
+        guard case .imageBuildLog(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularStringField(value: v, fieldNumber: 14)
+      }()
+      case .runCompleted?: try {
+        guard case .runCompleted(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
+      }()
+      case .runFailed?: try {
+        guard case .runFailed(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
+      }()
+      case .runPaused?: try {
+        guard case .runPaused(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 17)
+      }()
+      case nil: break
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1RunEvent, rhs: HV1RunEvent) -> Bool {
-    if lhs.runID != rhs.runID {return false}
-    if lhs.sessionID != rhs.sessionID {return false}
-    if lhs.seq != rhs.seq {return false}
-    if lhs.timestampUnixMs != rhs.timestampUnixMs {return false}
-    if lhs.payload != rhs.payload {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._runID != rhs_storage._runID {return false}
+        if _storage._sessionID != rhs_storage._sessionID {return false}
+        if _storage._seq != rhs_storage._seq {return false}
+        if _storage._timestampUnixMs != rhs_storage._timestampUnixMs {return false}
+        if _storage._payload != rhs_storage._payload {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2329,7 +2672,7 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RunRecord"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{3}project_id\0\u{3}worker_id\0\u{1}status\0\u{3}error_message\0\u{3}started_at_unix_ms\0\u{3}finished_at_unix_ms\0\u{3}latest_seq\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{3}project_id\0\u{3}worker_id\0\u{1}status\0\u{3}error_message\0\u{3}started_at_unix_ms\0\u{3}finished_at_unix_ms\0\u{3}latest_seq\0\u{3}pause_reason\0\u{3}pause_detail\0\u{3}goal_unverified_reason\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2346,6 +2689,9 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
       case 7: try { try decoder.decodeSingularInt64Field(value: &self.startedAtUnixMs) }()
       case 8: try { try decoder.decodeSingularInt64Field(value: &self.finishedAtUnixMs) }()
       case 9: try { try decoder.decodeSingularUInt64Field(value: &self.latestSeq) }()
+      case 10: try { try decoder.decodeSingularEnumField(value: &self.pauseReason) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self.pauseDetail) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self.goalUnverifiedReason) }()
       default: break
       }
     }
@@ -2379,6 +2725,15 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if self.latestSeq != 0 {
       try visitor.visitSingularUInt64Field(value: self.latestSeq, fieldNumber: 9)
     }
+    if self.pauseReason != .unspecified {
+      try visitor.visitSingularEnumField(value: self.pauseReason, fieldNumber: 10)
+    }
+    if !self.pauseDetail.isEmpty {
+      try visitor.visitSingularStringField(value: self.pauseDetail, fieldNumber: 11)
+    }
+    if !self.goalUnverifiedReason.isEmpty {
+      try visitor.visitSingularStringField(value: self.goalUnverifiedReason, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2392,6 +2747,9 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.startedAtUnixMs != rhs.startedAtUnixMs {return false}
     if lhs.finishedAtUnixMs != rhs.finishedAtUnixMs {return false}
     if lhs.latestSeq != rhs.latestSeq {return false}
+    if lhs.pauseReason != rhs.pauseReason {return false}
+    if lhs.pauseDetail != rhs.pauseDetail {return false}
+    if lhs.goalUnverifiedReason != rhs.goalUnverifiedReason {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2399,7 +2757,7 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitTurnRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0\u{3}continue_run\0")
 
   fileprivate class _StorageClass {
     var _projectID: String = String()
@@ -2419,6 +2777,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
     var _inlineDispatch: HV1TaskDispatchBundle? = nil
     var _compactContext: Bool = false
     var _lightweightReasoningEffort: HV1ReasoningEffort? = nil
+    var _continueRun: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2446,6 +2805,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       _inlineDispatch = source._inlineDispatch
       _compactContext = source._compactContext
       _lightweightReasoningEffort = source._lightweightReasoningEffort
+      _continueRun = source._continueRun
     }
   }
 
@@ -2481,6 +2841,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         case 15: try { try decoder.decodeSingularMessageField(value: &_storage._inlineDispatch) }()
         case 16: try { try decoder.decodeSingularBoolField(value: &_storage._compactContext) }()
         case 17: try { try decoder.decodeSingularEnumField(value: &_storage._lightweightReasoningEffort) }()
+        case 18: try { try decoder.decodeSingularBoolField(value: &_storage._continueRun) }()
         default: break
         }
       }
@@ -2544,6 +2905,9 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       try { if let v = _storage._lightweightReasoningEffort {
         try visitor.visitSingularEnumField(value: v, fieldNumber: 17)
       } }()
+      if _storage._continueRun != false {
+        try visitor.visitSingularBoolField(value: _storage._continueRun, fieldNumber: 18)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2570,6 +2934,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._inlineDispatch != rhs_storage._inlineDispatch {return false}
         if _storage._compactContext != rhs_storage._compactContext {return false}
         if _storage._lightweightReasoningEffort != rhs_storage._lightweightReasoningEffort {return false}
+        if _storage._continueRun != rhs_storage._continueRun {return false}
         return true
       }
       if !storagesAreEqual {return false}

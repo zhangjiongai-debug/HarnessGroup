@@ -188,6 +188,64 @@ public object RunRecordKt {
     public fun clearLatestSeq() {
       _builder.clearLatestSeq()
     }
+
+    /**
+     * `.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];`
+     */
+    public var pauseReason: com.harnessgroup.v1.PauseReason
+      @kotlin.jvm.JvmName("getPauseReason")
+        get() = _builder.pauseReason
+      @kotlin.jvm.JvmName("setPauseReason")
+        set(value) {
+        _builder.pauseReason = value
+      }
+    public var pauseReasonValue: kotlin.Int
+      @kotlin.jvm.JvmName("getPauseReasonValue")
+        get() = _builder.pauseReasonValue
+      @kotlin.jvm.JvmName("setPauseReasonValue")
+        set(value) {
+        _builder.pauseReasonValue = value
+      }
+    /**
+     * `.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];`
+     */
+    public fun clearPauseReason() {
+      _builder.clearPauseReason()
+    }
+
+    /**
+     * `string pause_detail = 11 [json_name = "pauseDetail"];`
+     */
+    public var pauseDetail: kotlin.String
+      @kotlin.jvm.JvmName("getPauseDetail")
+        get() = _builder.pauseDetail
+      @kotlin.jvm.JvmName("setPauseDetail")
+        set(value) {
+        _builder.pauseDetail = value
+      }
+    /**
+     * `string pause_detail = 11 [json_name = "pauseDetail"];`
+     */
+    public fun clearPauseDetail() {
+      _builder.clearPauseDetail()
+    }
+
+    /**
+     * `string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];`
+     */
+    public var goalUnverifiedReason: kotlin.String
+      @kotlin.jvm.JvmName("getGoalUnverifiedReason")
+        get() = _builder.goalUnverifiedReason
+      @kotlin.jvm.JvmName("setGoalUnverifiedReason")
+        set(value) {
+        _builder.goalUnverifiedReason = value
+      }
+    /**
+     * `string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];`
+     */
+    public fun clearGoalUnverifiedReason() {
+      _builder.clearGoalUnverifiedReason()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

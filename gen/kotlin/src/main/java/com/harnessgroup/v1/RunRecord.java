@@ -34,6 +34,9 @@ private static final long serialVersionUID = 0L;
     workerId_ = "";
     status_ = 0;
     errorMessage_ = "";
+    pauseReason_ = 0;
+    pauseDetail_ = "";
+    goalUnverifiedReason_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -301,6 +304,102 @@ private static final long serialVersionUID = 0L;
     return latestSeq_;
   }
 
+  public static final int PAUSE_REASON_FIELD_NUMBER = 10;
+  private int pauseReason_ = 0;
+  /**
+   * <code>.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];</code>
+   * @return The enum numeric value on the wire for pauseReason.
+   */
+  @java.lang.Override public int getPauseReasonValue() {
+    return pauseReason_;
+  }
+  /**
+   * <code>.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];</code>
+   * @return The pauseReason.
+   */
+  @java.lang.Override public com.harnessgroup.v1.PauseReason getPauseReason() {
+    com.harnessgroup.v1.PauseReason result = com.harnessgroup.v1.PauseReason.forNumber(pauseReason_);
+    return result == null ? com.harnessgroup.v1.PauseReason.UNRECOGNIZED : result;
+  }
+
+  public static final int PAUSE_DETAIL_FIELD_NUMBER = 11;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object pauseDetail_ = "";
+  /**
+   * <code>string pause_detail = 11 [json_name = "pauseDetail"];</code>
+   * @return The pauseDetail.
+   */
+  @java.lang.Override
+  public java.lang.String getPauseDetail() {
+    java.lang.Object ref = pauseDetail_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      pauseDetail_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string pause_detail = 11 [json_name = "pauseDetail"];</code>
+   * @return The bytes for pauseDetail.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPauseDetailBytes() {
+    java.lang.Object ref = pauseDetail_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      pauseDetail_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int GOAL_UNVERIFIED_REASON_FIELD_NUMBER = 12;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object goalUnverifiedReason_ = "";
+  /**
+   * <code>string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];</code>
+   * @return The goalUnverifiedReason.
+   */
+  @java.lang.Override
+  public java.lang.String getGoalUnverifiedReason() {
+    java.lang.Object ref = goalUnverifiedReason_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      goalUnverifiedReason_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];</code>
+   * @return The bytes for goalUnverifiedReason.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGoalUnverifiedReasonBytes() {
+    java.lang.Object ref = goalUnverifiedReason_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      goalUnverifiedReason_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -342,6 +441,15 @@ private static final long serialVersionUID = 0L;
     if (latestSeq_ != 0L) {
       output.writeUInt64(9, latestSeq_);
     }
+    if (pauseReason_ != com.harnessgroup.v1.PauseReason.PAUSE_REASON_UNSPECIFIED.getNumber()) {
+      output.writeEnum(10, pauseReason_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(pauseDetail_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 11, pauseDetail_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalUnverifiedReason_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 12, goalUnverifiedReason_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -376,6 +484,16 @@ private static final long serialVersionUID = 0L;
     if (latestSeq_ != 0L) {
       size += com.google.protobuf.CodedOutputStream
         .computeUInt64Size(9, latestSeq_);
+    }
+    if (pauseReason_ != com.harnessgroup.v1.PauseReason.PAUSE_REASON_UNSPECIFIED.getNumber()) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeEnumSize(10, pauseReason_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(pauseDetail_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(11, pauseDetail_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalUnverifiedReason_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(12, goalUnverifiedReason_);
     }
     return size;
   }
@@ -418,6 +536,11 @@ private static final long serialVersionUID = 0L;
         != other.getFinishedAtUnixMs()) return false;
     if (getLatestSeq()
         != other.getLatestSeq()) return false;
+    if (pauseReason_ != other.pauseReason_) return false;
+    if (!getPauseDetail()
+        .equals(other.getPauseDetail())) return false;
+    if (!getGoalUnverifiedReason()
+        .equals(other.getGoalUnverifiedReason())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -450,6 +573,12 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + LATEST_SEQ_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
         getLatestSeq());
+    hash = (37 * hash) + PAUSE_REASON_FIELD_NUMBER;
+    hash = (53 * hash) + pauseReason_;
+    hash = (37 * hash) + PAUSE_DETAIL_FIELD_NUMBER;
+    hash = (53 * hash) + getPauseDetail().hashCode();
+    hash = (37 * hash) + GOAL_UNVERIFIED_REASON_FIELD_NUMBER;
+    hash = (53 * hash) + getGoalUnverifiedReason().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -590,6 +719,9 @@ private static final long serialVersionUID = 0L;
       startedAtUnixMs_ = 0L;
       finishedAtUnixMs_ = 0L;
       latestSeq_ = 0L;
+      pauseReason_ = 0;
+      pauseDetail_ = "";
+      goalUnverifiedReason_ = "";
       return this;
     }
 
@@ -660,6 +792,18 @@ private static final long serialVersionUID = 0L;
         result.latestSeq_ = latestSeq_;
         
       }
+      if (((from_bitField0_ & 0x00000200) != 0)) {
+        result.pauseReason_ = pauseReason_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000400) != 0)) {
+        result.pauseDetail_ = pauseDetail_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000800) != 0)) {
+        result.goalUnverifiedReason_ = goalUnverifiedReason_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -711,6 +855,19 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getLatestSeq() != 0L) {
         setLatestSeq(other.getLatestSeq());
+      }
+      if (other.pauseReason_ != 0) {
+        setPauseReasonValue(other.getPauseReasonValue());
+      }
+      if (!other.getPauseDetail().isEmpty()) {
+        pauseDetail_ = other.pauseDetail_;
+        bitField0_ |= 0x00000400;
+        onChanged();
+      }
+      if (!other.getGoalUnverifiedReason().isEmpty()) {
+        goalUnverifiedReason_ = other.goalUnverifiedReason_;
+        bitField0_ |= 0x00000800;
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -781,6 +938,21 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000100;
               break;
             } // case 72
+            case 80: {
+              pauseReason_ = input.readEnum();
+              bitField0_ |= 0x00000200;
+              break;
+            } // case 80
+            case 90: {
+              pauseDetail_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000400;
+              break;
+            } // case 90
+            case 98: {
+              goalUnverifiedReason_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000800;
+              break;
+            } // case 98
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1302,6 +1474,202 @@ private static final long serialVersionUID = 0L;
     public Builder clearLatestSeq() {
       bitField0_ = (bitField0_ & ~0x00000100);
       latestSeq_ = 0L;
+      onChanged();
+      return this;
+    }
+
+    private int pauseReason_ = 0;
+    /**
+     * <code>.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];</code>
+     * @return The enum numeric value on the wire for pauseReason.
+     */
+    @java.lang.Override public int getPauseReasonValue() {
+      return pauseReason_;
+    }
+    /**
+     * <code>.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];</code>
+     * @param value The enum numeric value on the wire for pauseReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPauseReasonValue(int value) {
+      pauseReason_ = value;
+      bitField0_ |= 0x00000200;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];</code>
+     * @return The pauseReason.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.PauseReason getPauseReason() {
+      com.harnessgroup.v1.PauseReason result = com.harnessgroup.v1.PauseReason.forNumber(pauseReason_);
+      return result == null ? com.harnessgroup.v1.PauseReason.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];</code>
+     * @param value The pauseReason to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setPauseReason(com.harnessgroup.v1.PauseReason value) {
+      java.util.Objects.requireNonNull(value);
+      bitField0_ |= 0x00000200;
+      pauseReason_ = value.getNumber();
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.PauseReason pause_reason = 10 [json_name = "pauseReason"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPauseReason() {
+      bitField0_ = (bitField0_ & ~0x00000200);
+      pauseReason_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object pauseDetail_ = "";
+    /**
+     * <code>string pause_detail = 11 [json_name = "pauseDetail"];</code>
+     * @return The pauseDetail.
+     */
+    public java.lang.String getPauseDetail() {
+      java.lang.Object ref = pauseDetail_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        pauseDetail_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string pause_detail = 11 [json_name = "pauseDetail"];</code>
+     * @return The bytes for pauseDetail.
+     */
+    public com.google.protobuf.ByteString
+        getPauseDetailBytes() {
+      java.lang.Object ref = pauseDetail_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        pauseDetail_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string pause_detail = 11 [json_name = "pauseDetail"];</code>
+     * @param value The pauseDetail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPauseDetail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      pauseDetail_ = value;
+      bitField0_ |= 0x00000400;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string pause_detail = 11 [json_name = "pauseDetail"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPauseDetail() {
+      pauseDetail_ = getDefaultInstance().getPauseDetail();
+      bitField0_ = (bitField0_ & ~0x00000400);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string pause_detail = 11 [json_name = "pauseDetail"];</code>
+     * @param value The bytes for pauseDetail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPauseDetailBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      pauseDetail_ = value;
+      bitField0_ |= 0x00000400;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object goalUnverifiedReason_ = "";
+    /**
+     * <code>string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];</code>
+     * @return The goalUnverifiedReason.
+     */
+    public java.lang.String getGoalUnverifiedReason() {
+      java.lang.Object ref = goalUnverifiedReason_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        goalUnverifiedReason_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];</code>
+     * @return The bytes for goalUnverifiedReason.
+     */
+    public com.google.protobuf.ByteString
+        getGoalUnverifiedReasonBytes() {
+      java.lang.Object ref = goalUnverifiedReason_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        goalUnverifiedReason_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];</code>
+     * @param value The goalUnverifiedReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalUnverifiedReason(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      goalUnverifiedReason_ = value;
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalUnverifiedReason() {
+      goalUnverifiedReason_ = getDefaultInstance().getGoalUnverifiedReason();
+      bitField0_ = (bitField0_ & ~0x00000800);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string goal_unverified_reason = 12 [json_name = "goalUnverifiedReason"];</code>
+     * @param value The bytes for goalUnverifiedReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalUnverifiedReasonBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      goalUnverifiedReason_ = value;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }

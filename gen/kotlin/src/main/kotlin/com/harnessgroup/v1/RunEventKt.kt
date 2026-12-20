@@ -384,6 +384,30 @@ public object RunEventKt {
     public fun hasRunFailed(): kotlin.Boolean {
       return _builder.hasRunFailed()
     }
+
+    /**
+     * `.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];`
+     */
+    public var runPaused: com.harnessgroup.v1.RunPaused
+      @kotlin.jvm.JvmName("getRunPaused")
+        get() = _builder.runPaused
+      @kotlin.jvm.JvmName("setRunPaused")
+        set(value) {
+        _builder.runPaused = value
+      }
+    /**
+     * `.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];`
+     */
+    public fun clearRunPaused() {
+      _builder.clearRunPaused()
+    }
+    /**
+     * `.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];`
+     * @return Whether the runPaused field is set.
+     */
+    public fun hasRunPaused(): kotlin.Boolean {
+      return _builder.hasRunPaused()
+    }
     public val payloadCase: com.harnessgroup.v1.RunEvent.PayloadCase
     @kotlin.jvm.JvmName("getPayloadCase")
       get() = _builder.getPayloadCase()
@@ -429,4 +453,7 @@ public val com.harnessgroup.v1.RunEventOrBuilder.runCompletedOrNull: com.harness
 
 public val com.harnessgroup.v1.RunEventOrBuilder.runFailedOrNull: com.harnessgroup.v1.RunFailed?
   get() = if (hasRunFailed()) getRunFailed() else null
+
+public val com.harnessgroup.v1.RunEventOrBuilder.runPausedOrNull: com.harnessgroup.v1.RunPaused?
+  get() = if (hasRunPaused()) getRunPaused() else null
 

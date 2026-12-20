@@ -210,4 +210,39 @@ public interface TaskCommitBundleOrBuilder extends
    */
   com.harnessgroup.v1.FileChangeDiffOrBuilder getFileChangesOrBuilder(
       int index);
+
+  /**
+   * <code>.harness.v1.PauseReason pause_reason = 12 [json_name = "pauseReason"];</code>
+   * @return The enum numeric value on the wire for pauseReason.
+   */
+  int getPauseReasonValue();
+  /**
+   * <code>.harness.v1.PauseReason pause_reason = 12 [json_name = "pauseReason"];</code>
+   * @return The pauseReason.
+   */
+  com.harnessgroup.v1.PauseReason getPauseReason();
+
+  /**
+   * <code>string pause_detail = 13 [json_name = "pauseDetail"];</code>
+   * @return The pauseDetail.
+   */
+  java.lang.String getPauseDetail();
+  /**
+   * <code>string pause_detail = 13 [json_name = "pauseDetail"];</code>
+   * @return The bytes for pauseDetail.
+   */
+  com.google.protobuf.ByteString
+      getPauseDetailBytes();
+
+  /**
+   * <code>string goal_unverified_reason = 14 [json_name = "goalUnverifiedReason"];</code>
+   * @return The goalUnverifiedReason.
+   */
+  java.lang.String getGoalUnverifiedReason();
+  /**
+   * <code>string goal_unverified_reason = 14 [json_name = "goalUnverifiedReason"];</code>
+   * @return The bytes for goalUnverifiedReason.
+   */
+  com.google.protobuf.ByteString
+      getGoalUnverifiedReasonBytes();
 }

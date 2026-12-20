@@ -82,15 +82,55 @@ impl LlmError {
     /// Whether retrying the same request may succeed (transient stream / provider failures).
     pub fn is_retryable(&self) -> bool {
         match self {
-            LlmError::StreamFailure { retryable, .. } => *retryable,
+            LlmError::StreamFailure { retryable, .. } => *retryable && !self.is_context_exceeded(),
             LlmError::Http(e) => e.is_timeout() || e.is_connect() || e.is_body() || e.is_request(),
-            LlmError::ApiStatus { status, context_exceeded, .. } => {
-                !*context_exceeded
-                    && (*status == 408 || *status == 409 || *status == 425 || *status == 429 || (500..600).contains(status))
+            LlmError::ApiStatus { status, .. } => {
+                !self.is_context_exceeded()
+                    && (*status == 408
+                        || *status == 409
+                        || *status == 425
+                        || *status == 429
+                        || (500..600).contains(status))
             }
             _ => false,
         }
     }
+
+    /// True when the provider rejected the request because the prompt/input exceeded the context window.
+    pub fn is_context_exceeded(&self) -> bool {
+        match self {
+            LlmError::ApiStatus {
+                context_exceeded,
+                body,
+                ..
+            } => *context_exceeded || is_prompt_too_long_text(body),
+            LlmError::StreamFailure {
+                message, preview, ..
+            } => is_prompt_too_long_text(message) || is_prompt_too_long_text(preview),
+            _ => false,
+        }
+    }
+}
+
+pub fn is_prompt_too_long_text(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    [
+        "context_length_exceeded",
+        "prompt is too long",
+        "maximum context length",
+        "context length exceeded",
+        "exceeds the context length",
+        "too many tokens",
+        "input is too long",
+        "exceeds context window",
+        "context window exceeded",
+        "超出上下文",
+        "上下文过长",
+        "输入过长",
+        "prompt_too_long",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
 }
 
 /// True when a model response carries no text, thinking, reasoning or tool call at all.
@@ -102,6 +142,32 @@ pub fn response_is_empty(resp: &LlmResponse) -> bool {
         Some(content_block::Kind::ToolUse(_)) | Some(content_block::Kind::Reasoning(_)) => true,
         _ => false,
     })
+}
+
+/// True when the model produced only thinking / encrypted reasoning without any visible text or tool calls.
+pub fn response_is_thinking_only(resp: &LlmResponse) -> bool {
+    let mut has_visible_or_tool = false;
+    let mut has_thinking = false;
+    for b in &resp.blocks {
+        match &b.kind {
+            Some(content_block::Kind::Text(t)) if !t.trim().is_empty() => {
+                has_visible_or_tool = true;
+            }
+            Some(content_block::Kind::ToolUse(_)) => {
+                has_visible_or_tool = true;
+            }
+            Some(content_block::Kind::Thinking(t)) if !t.trim().is_empty() => {
+                has_thinking = true;
+            }
+            Some(content_block::Kind::Reasoning(enc))
+                if !enc.encrypted_content.is_empty() || !enc.summary.is_empty() =>
+            {
+                has_thinking = true;
+            }
+            _ => {}
+        }
+    }
+    !has_visible_or_tool && has_thinking
 }
 
 #[derive(Debug, Clone)]
@@ -134,17 +200,182 @@ pub struct LlmResponse {
     pub usage: TokenUsage,
 }
 
+impl LlmResponse {
+    pub fn is_max_tokens_stop(&self) -> bool {
+        matches!(
+            self.stop_reason.as_str(),
+            "max_tokens" | "length" | "max_output_tokens"
+        )
+    }
+}
+
+/// Strips fenced Markdown code blocks and inline backtick spans so explanations of tool syntax do not false-positive.
+pub fn strip_markdown_code_regions(text: &str) -> String {
+    let mut out = Vec::new();
+    let mut in_fence = false;
+    let mut fence_char = '`';
+    let mut fence_len = 0usize;
+
+    for line in text.split('\n') {
+        let trimmed_left = line.trim_start_matches([' ', '\t']);
+        if let Some(first) = trimmed_left.chars().next() {
+            if first == '`' || first == '~' {
+                let run = trimmed_left.chars().take_while(|&c| c == first).count();
+                if run >= 3 {
+                    if !in_fence {
+                        in_fence = true;
+                        fence_char = first;
+                        fence_len = run;
+                        continue;
+                    } else if first == fence_char
+                        && run >= fence_len
+                        && trimmed_left[run * first.len_utf8()..].trim().is_empty()
+                    {
+                        in_fence = false;
+                        continue;
+                    }
+                }
+            }
+        }
+        if in_fence {
+            continue;
+        }
+        // Strip inline `...` spans on a single line.
+        let mut line_out = String::with_capacity(line.len());
+        let chars: Vec<char> = line.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            if chars[i] == '`' {
+                if let Some(rel_end) = chars[i + 1..].iter().position(|&c| c == '`') {
+                    i += rel_end + 2;
+                    continue;
+                }
+            }
+            line_out.push(chars[i]);
+            i += 1;
+        }
+        out.push(line_out);
+    }
+    out.join("\n")
+}
+
 /// Detects tool call XML/DSML markup accidentally emitted as plain assistant text
-/// so the engine can inject a corrective self-healing turn.
+/// (ignoring Markdown code blocks / inline backticks) aligned with HarnessStudio `ToolCallMarkupDetector`.
 pub fn detect_leaked_tool_markup(text: &str) -> bool {
-    let markers = [
-        "<tool_call>",
-        "</tool_call>",
-        "<function=",
-        "<｜DSML｜function_calls>",
-        "<|DSML|function_calls>",
-    ];
-    markers.iter().any(|m| text.contains(m))
+    detect_leaked_tool_markup_with_tools(text, &[])
+}
+
+pub fn detect_leaked_tool_markup_with_tools(text: &str, tool_names: &[String]) -> bool {
+    let outside = strip_markdown_code_regions(text);
+    if !outside.contains('<') {
+        return false;
+    }
+    let known_lower: std::collections::HashSet<String> =
+        tool_names.iter().map(|s| s.to_lowercase()).collect();
+
+    // 1. Qwen / DashScope XML format: `<function=edit_file><parameter=...>` (or known tool name / closing tag).
+    if let Some(pos) = outside.find("<function=") {
+        let rest = &outside[pos + "<function=".len()..];
+        if let Some(end) = rest.find('>') {
+            let fn_name = &rest[..end];
+            if !fn_name.is_empty()
+                && fn_name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+            {
+                let lower = fn_name.to_lowercase();
+                if known_lower.is_empty()
+                    || known_lower.contains(&lower)
+                    || outside.contains("<parameter=")
+                    || outside.contains("</function>")
+                {
+                    return true;
+                }
+            }
+        }
+    }
+
+    // 2. `<tool_call>` JSON/XML envelope leaked into content.
+    if let Some(pos) = outside.find("<tool_call>") {
+        let after = outside[pos + "<tool_call>".len()..].trim_start();
+        if after.starts_with("<function=")
+            || after.starts_with("{\"name\"")
+            || after.starts_with("{ \"name\"")
+            || after.starts_with("{\n")
+            || outside[pos + "<tool_call>".len()..].contains("</tool_call>")
+        {
+            return true;
+        }
+    }
+    if outside.contains("</tool_call>") && outside.contains("<function=") {
+        return true;
+    }
+
+    // 3. DeepSeek DSML / native tool tokens.
+    for marker in [
+        "<｜DSML｜function_calls",
+        "<|DSML|function_calls",
+        "<｜DSML｜invoke",
+        "<|DSML|invoke",
+        "<｜tool▁calls▁begin｜>",
+        "<|tool_calls_begin|>",
+        "<｜tool▁call▁begin｜>",
+        "<|tool_call_begin|>",
+    ] {
+        if outside.contains(marker) {
+            return true;
+        }
+    }
+
+    // 4. Anthropic / compatible XML envelopes.
+    if outside.contains("<antml:function_calls")
+        || outside.contains("<antml:invoke")
+        || (outside.contains("<function_calls>") && outside.contains("<invoke"))
+    {
+        return true;
+    }
+
+    // Direct XML calls, e.g. <read_file><path>...</path></read_file>.
+    // Restrict these to registered tools and require a parameter or closing tag.
+    let lower = outside.to_lowercase();
+    known_lower.iter().any(|name| {
+        lower
+            .split_once(&format!("<{name}>"))
+            .is_some_and(|(_, tail)| {
+                tail.trim_start().starts_with('<') || tail.contains(&format!("</{name}>"))
+            })
+    })
+}
+
+/// Checks both visible text and thinking blocks (when visible text is empty) for leaked tool markup.
+pub fn response_contains_leaked_tool_markup(resp: &LlmResponse, tool_names: &[String]) -> bool {
+    let text: String = resp
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            Some(content_block::Kind::Text(t)) => Some(t.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    if detect_leaked_tool_markup_with_tools(&text, tool_names) {
+        return true;
+    }
+    if text.trim().is_empty() {
+        let thinking: String = resp
+            .blocks
+            .iter()
+            .filter_map(|b| match &b.kind {
+                Some(content_block::Kind::Thinking(t)) => Some(t.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        if !thinking.is_empty() && detect_leaked_tool_markup_with_tools(&thinking, tool_names) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Resolves the target HTTP endpoint URL matching HarnessStudio's `ProviderProfile.endpointURL`.
@@ -347,7 +578,10 @@ impl LlmClient {
             // In-stream error object, e.g. {"error":{"message":...}} (aligned with HarnessStudio).
             if ev_type == "error" || v.get("error").is_some_and(|e| !e.is_null()) {
                 let msg = provider_error_message(&v, "provider stream error");
-                diag.fail(format!("provider stream error: {msg}"), provider_error_is_transient(&msg));
+                diag.fail(
+                    format!("provider stream error: {msg}"),
+                    provider_error_is_transient(&msg),
+                );
                 return;
             }
             if let Some(u) = v.get("usage") {
@@ -358,10 +592,10 @@ impl LlmClient {
             };
             if let Some(fr) = choice.get("finish_reason").and_then(Value::as_str) {
                 diag.terminal = true;
-                stop_reason = if fr == "tool_calls" {
-                    "tool_use".to_string()
-                } else {
-                    fr.to_string()
+                stop_reason = match fr {
+                    "length" | "max_tokens" | "max_output_tokens" => "max_tokens".to_string(),
+                    "tool_calls" | "function_call" => "tool_use".to_string(),
+                    other => other.to_string(),
                 };
             }
             let Some(delta) = choice.get("delta") else {
@@ -477,7 +711,9 @@ impl LlmClient {
                         input_json: normalized_json,
                     })),
                 });
-                stop_reason = "tool_use".to_string();
+                if stop_reason != "max_tokens" {
+                    stop_reason = "tool_use".to_string();
+                }
             }
         }
 
@@ -628,10 +864,9 @@ impl LlmClient {
                                 .and_then(Value::as_str)
                                 .unwrap_or("")
                                 .to_string();
-                            if parsed.stop_reason != "tool_use"
-                                && (reason.is_empty()
-                                    || reason == "max_output_tokens"
-                                    || reason == "max_tokens")
+                            if reason.is_empty()
+                                || reason == "max_output_tokens"
+                                || reason == "max_tokens"
                             {
                                 parsed.stop_reason = "max_tokens".to_string();
                             }
@@ -732,7 +967,11 @@ impl LlmClient {
         };
         if response_is_empty(&out) {
             let why = if let Some(reason) = &incomplete_reason {
-                let reason = if reason.is_empty() { "unknown" } else { reason.as_str() };
+                let reason = if reason.is_empty() {
+                    "unknown"
+                } else {
+                    reason.as_str()
+                };
                 format!("provider response incomplete ({reason}) with no usable output")
             } else if diag.terminal {
                 "provider completed the response without any text or tool call".to_string()
@@ -742,11 +981,9 @@ impl LlmClient {
             return Err(meta.stream_failure(why, incomplete_reason.is_none(), &diag, ""));
         }
         if let Some(reason) = &incomplete_reason {
-            if reason == "max_output_tokens" || reason == "max_tokens" {
+            if reason.is_empty() || reason == "max_output_tokens" || reason == "max_tokens" {
                 let mut out = out;
-                if out.stop_reason != "tool_use" {
-                    out.stop_reason = "max_tokens".to_string();
-                }
+                out.stop_reason = "max_tokens".to_string();
                 return Ok(out);
             }
         }
@@ -998,7 +1235,9 @@ impl LlmClient {
                             input_json: normalize_tool_json(&json_buf),
                         })),
                     });
-                    stop_reason = "tool_use".to_string();
+                    if stop_reason != "max_tokens" {
+                        stop_reason = "tool_use".to_string();
+                    }
                 }
                 _ => {}
             }
@@ -1075,7 +1314,11 @@ impl ResponseMeta {
         diag: &StreamDiag,
         raw: &str,
     ) -> LlmError {
-        let preview_src = if raw.is_empty() { diag.preview.as_str() } else { raw };
+        let preview_src = if raw.is_empty() {
+            diag.preview.as_str()
+        } else {
+            raw
+        };
         let preview = sanitize_body_preview(preview_src);
         let events = diag.events_text();
         tracing::warn!(
@@ -1229,14 +1472,18 @@ fn provider_error_is_transient(msg: &str) -> bool {
 /// Detects an error / failed status in a non-streaming Responses JSON body.
 fn responses_json_error(v: &Value) -> Option<(String, bool)> {
     let top_error = v.get("error").is_some_and(|e| !e.is_null());
-    if v.get("type").and_then(Value::as_str) == Some("error") || (top_error && v.get("output").is_none()) {
+    if v.get("type").and_then(Value::as_str) == Some("error")
+        || (top_error && v.get("output").is_none())
+    {
         let msg = provider_error_message(v, "provider error");
         return Some((
             format!("provider returned an error: {msg}"),
             provider_error_is_transient(&msg),
         ));
     }
-    let resp = if v.get("output").is_some() || v.get("object").and_then(Value::as_str) == Some("response") {
+    let resp = if v.get("output").is_some()
+        || v.get("object").and_then(Value::as_str) == Some("response")
+    {
         v
     } else {
         v.get("response").unwrap_or(v)
@@ -1486,11 +1733,7 @@ fn handle_stream_line<F: FnMut(&str, &str)>(
 }
 
 fn make_status_err(status: u16, body: String) -> LlmError {
-    let lower = body.to_lowercase();
-    let context_exceeded = lower.contains("context_length_exceeded")
-        || lower.contains("maximum context length")
-        || lower.contains("prompt is too long")
-        || lower.contains("too many tokens");
+    let context_exceeded = status == 413 || is_prompt_too_long_text(&body);
     LlmError::ApiStatus {
         status,
         body,
@@ -1615,9 +1858,6 @@ fn encode_openai_chat_messages(system: &str, messages: &[ChatMessage]) -> Vec<Va
     out
 }
 
-/// Builds the OpenAI Responses API JSON body (POST /v1/responses),
-/// applying ChatGPT plan usage preview constraints when ProviderKind::Chatgpt is used.
-
 /// Builds the Anthropic Messages API request body with ephemeral prompt caching
 /// on system prompt, last tool, and trailing message block (aligned with HarnessStudio).
 pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
@@ -1625,10 +1865,7 @@ pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value
     if let Some(last_msg) = messages.last_mut() {
         if let Some(blocks) = last_msg.get_mut("content").and_then(Value::as_array_mut) {
             if let Some(last_block) = blocks.last_mut().and_then(Value::as_object_mut) {
-                last_block.insert(
-                    "cache_control".to_string(),
-                    json!({ "type": "ephemeral" }),
-                );
+                last_block.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
             }
         }
     }
@@ -1666,10 +1903,7 @@ pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value
             })
             .collect();
         if let Some(last_tool) = tools.last_mut().and_then(Value::as_object_mut) {
-            last_tool.insert(
-                "cache_control".to_string(),
-                json!({ "type": "ephemeral" }),
-            );
+            last_tool.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
         }
         body["tools"] = Value::Array(tools);
     }
@@ -2007,10 +2241,10 @@ where
 
     if let Some(choice) = v.get("choices").and_then(|c| c.get(0)) {
         if let Some(fr) = choice.get("finish_reason").and_then(Value::as_str) {
-            stop_reason = if fr == "tool_calls" {
-                "tool_use".to_string()
-            } else {
-                fr.to_string()
+            stop_reason = match fr {
+                "length" | "max_tokens" | "max_output_tokens" => "max_tokens".to_string(),
+                "tool_calls" | "function_call" => "tool_use".to_string(),
+                other => other.to_string(),
             };
         }
         if let Some(msg) = choice.get("message") {
@@ -2070,7 +2304,9 @@ where
                                 input_json: args_str,
                             })),
                         });
-                        stop_reason = "tool_use".to_string();
+                        if stop_reason != "max_tokens" {
+                            stop_reason = "tool_use".to_string();
+                        }
                     }
                 }
             }
@@ -2198,6 +2434,20 @@ where
         }
     }
 
+    let status = v.get("status").and_then(Value::as_str).unwrap_or("");
+    let incomplete_reason = v
+        .get("incomplete_details")
+        .and_then(|d| d.get("reason"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if status == "incomplete"
+        && (incomplete_reason.is_empty()
+            || incomplete_reason == "max_output_tokens"
+            || incomplete_reason == "max_tokens")
+    {
+        stop_reason = "max_tokens".to_string();
+    }
+
     LlmResponse {
         blocks,
         stop_reason,
@@ -2275,7 +2525,9 @@ where
                                 input_json: input_str,
                             })),
                         });
-                        stop_reason = "tool_use".to_string();
+                        if stop_reason != "max_tokens" {
+                            stop_reason = "tool_use".to_string();
+                        }
                     }
                 }
                 _ => {}
@@ -2683,7 +2935,10 @@ mod tests {
         let body = build_anthropic_body(&ep, &req);
         assert_eq!(body["system"][0]["cache_control"]["type"], "ephemeral");
         assert_eq!(body["tools"][0]["cache_control"]["type"], "ephemeral");
-        assert_eq!(body["messages"][0]["content"][0]["cache_control"]["type"], "ephemeral");
+        assert_eq!(
+            body["messages"][0]["content"][0]["cache_control"]["type"],
+            "ephemeral"
+        );
     }
 
     // ---- Streaming error / empty / truncated stream handling ----
@@ -2710,19 +2965,34 @@ mod tests {
     async fn responses_failed_event_returns_error_with_message() {
         let body = "event: response.created\ndata: {\"type\":\"response.created\"}\n\nevent: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"status\":\"failed\",\"error\":{\"code\":\"invalid_prompt\",\"message\":\"Bad prompt\"}}}\n\n";
         let err = responses_call(body).await;
-        let retryable = matches!(&err, Err(LlmError::StreamFailure { retryable: false, .. }));
+        let retryable = matches!(
+            &err,
+            Err(LlmError::StreamFailure {
+                retryable: false,
+                ..
+            })
+        );
         let msg = err_text(err);
         assert!(msg.contains("Bad prompt"), "{msg}");
         assert!(msg.contains("invalid_prompt"), "{msg}");
         assert!(msg.contains("response.failed"), "{msg}");
-        assert!(retryable, "non-transient failure should not be retryable: {msg}");
+        assert!(
+            retryable,
+            "non-transient failure should not be retryable: {msg}"
+        );
     }
 
     #[tokio::test]
     async fn responses_failed_server_error_is_retryable() {
         let body = "event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"server_error\",\"message\":\"The server had an error\"}}}\n\n";
         let err = responses_call(body).await;
-        assert!(matches!(&err, Err(LlmError::StreamFailure { retryable: true, .. })));
+        assert!(matches!(
+            &err,
+            Err(LlmError::StreamFailure {
+                retryable: true,
+                ..
+            })
+        ));
         assert!(err_text(err).contains("server had an error"));
     }
 
@@ -2730,7 +3000,13 @@ mod tests {
     async fn responses_error_event_returns_error_with_message() {
         let body = "event: error\ndata: {\"type\":\"error\",\"code\":\"rate_limit_exceeded\",\"message\":\"Rate limit reached\"}\n\n";
         let err = responses_call(body).await;
-        assert!(matches!(&err, Err(LlmError::StreamFailure { retryable: true, .. })));
+        assert!(matches!(
+            &err,
+            Err(LlmError::StreamFailure {
+                retryable: true,
+                ..
+            })
+        ));
         let msg = err_text(err);
         assert!(msg.contains("Rate limit reached"), "{msg}");
         assert!(msg.contains("rate_limit_exceeded"), "{msg}");
@@ -2739,7 +3015,9 @@ mod tests {
     #[tokio::test]
     async fn responses_incomplete_with_output_is_surfaced_as_max_tokens() {
         let body = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n\nevent: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"},\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"partial\"}]}],\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}}\n\n";
-        let resp = responses_call(body).await.expect("incomplete with output should succeed");
+        let resp = responses_call(body)
+            .await
+            .expect("incomplete with output should succeed");
         assert_eq!(text_of(&resp), "partial");
         assert_eq!(resp.stop_reason, "max_tokens");
     }
@@ -2778,7 +3056,9 @@ mod tests {
 
     #[tokio::test]
     async fn responses_stream_without_completed_but_with_text_still_succeeds() {
-        let resp = responses_call(RESPONSES_SSE).await.expect("delta-only stream with text");
+        let resp = responses_call(RESPONSES_SSE)
+            .await
+            .expect("delta-only stream with text");
         assert_eq!(text_of(&resp), "Hello");
     }
 
@@ -2803,7 +3083,11 @@ mod tests {
             body: "data: {\"error\":{\"message\":\"upstream exploded\",\"code\":\"server_error\"}}\n\n".to_string(),
         })
         .await;
-        let msg = err_text(call(&endpoint(ProviderKind::OpenaiCompatible, url, true)).await.0);
+        let msg = err_text(
+            call(&endpoint(ProviderKind::OpenaiCompatible, url, true))
+                .await
+                .0,
+        );
         assert!(msg.contains("upstream exploded"), "{msg}");
 
         let (url, _) = serve_once(Canned {
@@ -2812,7 +3096,11 @@ mod tests {
             body: "data: {\"choices\":[{\"delta\":{}}]}\n\n".to_string(),
         })
         .await;
-        let msg = err_text(call(&endpoint(ProviderKind::OpenaiCompatible, url, true)).await.0);
+        let msg = err_text(
+            call(&endpoint(ProviderKind::OpenaiCompatible, url, true))
+                .await
+                .0,
+        );
         assert!(msg.contains("no text or tool call"), "{msg}");
     }
 
@@ -2825,7 +3113,13 @@ mod tests {
         })
         .await;
         let err = call(&endpoint(ProviderKind::Anthropic, url, true)).await.0;
-        assert!(matches!(&err, Err(LlmError::StreamFailure { retryable: true, .. })));
+        assert!(matches!(
+            &err,
+            Err(LlmError::StreamFailure {
+                retryable: true,
+                ..
+            })
+        ));
         assert!(err_text(err).contains("Overloaded"));
 
         let (url, _) = serve_once(Canned {
@@ -2844,5 +3138,191 @@ mod tests {
         let msg = err_text(responses_call(body).await);
         assert!(!msg.contains("sk-abcdef123456"), "{msg}");
         assert!(!msg.contains("tok-xyz"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn truncated_tool_calls_preserve_max_tokens_stop_across_all_three_protocols() {
+        // 1. OpenAI Chat SSE: partial tool_calls + finish_reason="length"
+        let chat_sse = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n";
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: chat_sse.to_string(),
+        })
+        .await;
+        let resp = call(&endpoint(ProviderKind::OpenaiCompatible, url, true))
+            .await
+            .0
+            .expect("chat sse truncated tool call");
+        assert!(resp.is_max_tokens_stop(), "got {}", resp.stop_reason);
+        assert!(resp
+            .blocks
+            .iter()
+            .any(|b| matches!(b.kind, Some(content_block::Kind::ToolUse(_)))));
+
+        // 2. OpenAI Chat non-streaming JSON: finish_reason="length" with tool_calls
+        let chat_json = r#"{"choices":[{"finish_reason":"length","message":{"role":"assistant","tool_calls":[{"id":"call_2","type":"function","function":{"name":"write_file","arguments":"{\"path\":\"b.txt\""}}]}}],"usage":{"prompt_tokens":5,"completion_tokens":10}}"#;
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("application/json"),
+            body: chat_json.to_string(),
+        })
+        .await;
+        let resp = call(&endpoint(ProviderKind::OpenaiCompatible, url, false))
+            .await
+            .0
+            .expect("chat json truncated tool call");
+        assert!(resp.is_max_tokens_stop(), "got {}", resp.stop_reason);
+
+        // 3. OpenAI Responses SSE: response.incomplete with max_output_tokens + function_call
+        let responses_sse = "event: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"},\"output\":[{\"type\":\"function_call\",\"call_id\":\"call_3\",\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\"}],\"usage\":{\"input_tokens\":8,\"output_tokens\":16}}}\n\n";
+        let resp = responses_call(responses_sse)
+            .await
+            .expect("responses incomplete tool call");
+        assert!(resp.is_max_tokens_stop(), "got {}", resp.stop_reason);
+        assert!(resp
+            .blocks
+            .iter()
+            .any(|b| matches!(b.kind, Some(content_block::Kind::ToolUse(_)))));
+
+        // 4. Anthropic SSE: tool_use block + message_delta stop_reason="max_tokens"
+        let anth_sse = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":9,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"write_file\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"path\\\":\\\"c\"}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"},\"usage\":{\"output_tokens\":20}}\n\n";
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: anth_sse.to_string(),
+        })
+        .await;
+        let resp = call(&endpoint(ProviderKind::Anthropic, url, true))
+            .await
+            .0
+            .expect("anthropic sse truncated tool call");
+        assert!(resp.is_max_tokens_stop(), "got {}", resp.stop_reason);
+
+        // 5. Anthropic non-streaming JSON: stop_reason="max_tokens" with tool_use
+        let anth_json = r#"{"content":[{"type":"tool_use","id":"toolu_2","name":"write_file","input":{}}],"stop_reason":"max_tokens","usage":{"input_tokens":4,"output_tokens":10}}"#;
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("application/json"),
+            body: anth_json.to_string(),
+        })
+        .await;
+        let resp = call(&endpoint(ProviderKind::Anthropic, url, false))
+            .await
+            .0
+            .expect("anthropic json truncated tool call");
+        assert!(resp.is_max_tokens_stop(), "got {}", resp.stop_reason);
+    }
+
+    #[test]
+    fn leaked_tool_markup_detector_ignores_code_regions_and_catches_raw_tags() {
+        let tools = vec![
+            "read_file".to_string(),
+            "write_file".to_string(),
+            "bash".to_string(),
+        ];
+        assert!(detect_leaked_tool_markup_with_tools(
+            "<tool_call>{\"name\":\"bash\"}</tool_call>",
+            &tools
+        ));
+        assert!(detect_leaked_tool_markup_with_tools(
+            "Let me run:\n<function=bash>\n<parameter=command>ls</parameter>",
+            &tools
+        ));
+        assert!(detect_leaked_tool_markup_with_tools(
+            "<｜DSML｜function_calls><｜DSML｜invoke name=\"bash\">",
+            &tools
+        ));
+        assert!(detect_leaked_tool_markup_with_tools(
+            "<antml:function_calls><antml:invoke name=\"read_file\">",
+            &tools
+        ));
+        assert!(detect_leaked_tool_markup_with_tools(
+            "<read_file>\n<path>src/lib.rs</path>\n</read_file>",
+            &tools
+        ));
+
+        // Fenced code blocks and inline backticks must NOT false-positive.
+        let doc_explanation = "Here is how XML tool tags look:\n```xml\n<tool_call>{\"name\":\"bash\"}</tool_call>\n<function=bash>\n```\nAnd inline `<tool_call>` or `<｜DSML｜function_calls>` or\n~~~xml\n<antml:invoke name=\"bash\">\n~~~\nare ignored.";
+        assert!(!detect_leaked_tool_markup_with_tools(
+            doc_explanation,
+            &tools
+        ));
+
+        // Thinking-only response vs leaked markup inside thinking block.
+        let thinking_only = LlmResponse {
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Thinking(
+                    "I should inspect Cargo.toml next.".to_string(),
+                )),
+            }],
+            stop_reason: "end_turn".to_string(),
+            usage: TokenUsage::default(),
+        };
+        assert!(response_is_thinking_only(&thinking_only));
+        assert!(!response_contains_leaked_tool_markup(
+            &thinking_only,
+            &tools
+        ));
+
+        let thinking_leaked = LlmResponse {
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Thinking(
+                    "<tool_call>{\"name\":\"read_file\"}</tool_call>".to_string(),
+                )),
+            }],
+            stop_reason: "end_turn".to_string(),
+            usage: TokenUsage::default(),
+        };
+        assert!(response_contains_leaked_tool_markup(
+            &thinking_leaked,
+            &tools
+        ));
+    }
+
+    #[test]
+    fn context_exceeded_error_classification() {
+        assert!(make_status_err(413, "Payload Too Large".into()).is_context_exceeded());
+        assert!(!make_status_err(400, "tool name too long".into()).is_context_exceeded());
+        assert!(LlmError::ApiStatus {
+            status: 400,
+            body: r#"{"error":{"code":"context_length_exceeded","message":"This model's maximum context length is 128000 tokens."}}"#.to_string(),
+            context_exceeded: false,
+        }
+        .is_context_exceeded());
+        assert!(LlmError::ApiStatus {
+            status: 400,
+            body: r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 215000 tokens > 200000 maximum"}}"#.to_string(),
+            context_exceeded: false,
+        }
+        .is_context_exceeded());
+        assert!(LlmError::ApiStatus {
+            status: 413,
+            body: "Payload Too Large".to_string(),
+            context_exceeded: true,
+        }
+        .is_context_exceeded());
+        assert!(LlmError::StreamFailure {
+            message: "OpenAI Responses stream failed: context_length_exceeded".to_string(),
+            status: 200,
+            content_type: "text/event-stream".to_string(),
+            events: "response.failed".to_string(),
+            preview: String::new(),
+            retryable: false,
+        }
+        .is_context_exceeded());
+
+        assert!(!LlmError::ApiStatus {
+            status: 400,
+            body: r#"{"error":{"message":"invalid temperature value"}}"#.to_string(),
+            context_exceeded: false,
+        }
+        .is_context_exceeded());
+        assert!(!LlmError::ApiStatus {
+            status: 401,
+            body: "Invalid API key".to_string(),
+            context_exceeded: false,
+        }
+        .is_context_exceeded());
     }
 }

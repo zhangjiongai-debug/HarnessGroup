@@ -51,4 +51,16 @@ public interface RunCompletedOrBuilder extends
    */
   com.google.protobuf.ByteString
       getSummaryBytes();
+
+  /**
+   * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+   * @return The goalUnverifiedReason.
+   */
+  java.lang.String getGoalUnverifiedReason();
+  /**
+   * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+   * @return The bytes for goalUnverifiedReason.
+   */
+  com.google.protobuf.ByteString
+      getGoalUnverifiedReasonBytes();
 }

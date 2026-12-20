@@ -274,4 +274,14 @@ public interface SubmitTurnRequestOrBuilder extends
    * @return The lightweightReasoningEffort.
    */
   com.harnessgroup.v1.ReasoningEffort getLightweightReasoningEffort();
+
+  /**
+   * <pre>
+   * Resume a paused or interrupted session without appending a new user message.
+   * </pre>
+   *
+   * <code>bool continue_run = 18 [json_name = "continueRun"];</code>
+   * @return The continueRun.
+   */
+  boolean getContinueRun();
 }

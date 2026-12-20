@@ -109,10 +109,11 @@ enum RunStatusDTO: String, Codable, Sendable {
     case failed = "RUN_STATUS_FAILED"
     case cancelled = "RUN_STATUS_CANCELLED"
     case failedWorkerLost = "RUN_STATUS_FAILED_WORKER_LOST"
+    case paused = "RUN_STATUS_PAUSED"
 
     var isTerminal: Bool {
         switch self {
-        case .completed, .failed, .cancelled, .failedWorkerLost: return true
+        case .completed, .failed, .cancelled, .failedWorkerLost, .paused: return true
         default: return false
         }
     }
@@ -130,6 +131,7 @@ enum RunStatusDTO: String, Codable, Sendable {
         case .failed: return "失败"
         case .cancelled: return "已中止"
         case .failedWorkerLost: return "节点失联"
+        case .paused: return "已暂停"
         case .unspecified: return "就绪"
         }
     }
@@ -141,9 +143,46 @@ enum RunStatusDTO: String, Codable, Sendable {
             let table: [Int: Self] = [
                 1: .queued, 2: .buildingImage, 3: .startingPod, 4: .materializing,
                 5: .running, 6: .waitingApproval, 7: .finalizing, 8: .completed,
-                9: .failed, 10: .cancelled, 11: .failedWorkerLost,
+                9: .failed, 10: .cancelled, 11: .failedWorkerLost, 12: .paused,
             ]
             self = table[n] ?? .unspecified
+            return
+        }
+        self = .unspecified
+    }
+}
+
+enum PauseReasonDTO: String, Codable, Sendable {
+    case unspecified = "PAUSE_REASON_UNSPECIFIED"
+    case turnLimit = "PAUSE_REASON_TURN_LIMIT"
+    case loopGuard = "PAUSE_REASON_LOOP_GUARD"
+    case maxTokens = "PAUSE_REASON_MAX_TOKENS"
+    case malformedToolCall = "PAUSE_REASON_MALFORMED_TOOL_CALL"
+    case userStopped = "PAUSE_REASON_USER_STOPPED"
+
+    var defaultDisplayText: String {
+        switch self {
+        case .turnLimit: return "已达到最大轮数上限，任务已暂停"
+        case .loopGuard: return "触发死循环保护，任务已暂停"
+        case .maxTokens: return "单次输出连续达到 Token 上限，任务已暂停"
+        case .malformedToolCall: return "模型连续返回异常调用或无可见答复，任务已暂停"
+        case .userStopped: return "已由用户停止，可继续执行"
+        case .unspecified: return ""
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 1: self = .turnLimit
+            case 2: self = .loopGuard
+            case 3: self = .maxTokens
+            case 4: self = .malformedToolCall
+            case 5: self = .userStopped
+            default: self = .unspecified
+            }
             return
         }
         self = .unspecified
@@ -544,9 +583,13 @@ struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
     var messageCount: Int32 = 0
     var warmWorkerId: String = ""
     var updatedAtUnixMs: Int64 = 0
+    var lastPauseReason: PauseReasonDTO = .unspecified
+    var lastPauseDetail: String = ""
+    var lastGoalUnverifiedReason: String = ""
 
     enum CodingKeys: String, CodingKey {
         case id, projectId, title, activeRunId, lastRunStatus, messageCount, warmWorkerId, updatedAtUnixMs
+        case lastPauseReason, lastPauseDetail, lastGoalUnverifiedReason
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -558,6 +601,9 @@ struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
         messageCount = (try? c.decodeIfPresent(Int32.self, forKey: .messageCount)) ?? 0
         warmWorkerId = (try? c.decodeIfPresent(String.self, forKey: .warmWorkerId)) ?? ""
         updatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .updatedAtUnixMs)
+        lastPauseReason = (try? c.decodeIfPresent(PauseReasonDTO.self, forKey: .lastPauseReason)) ?? .unspecified
+        lastPauseDetail = (try? c.decodeIfPresent(String.self, forKey: .lastPauseDetail)) ?? ""
+        lastGoalUnverifiedReason = (try? c.decodeIfPresent(String.self, forKey: .lastGoalUnverifiedReason)) ?? ""
     }
 }
 
@@ -887,14 +933,16 @@ struct WorkspaceSourceDTO: Codable, Equatable, Sendable {
 struct SubmitTurnRequestDTO: Codable, Sendable {
     var projectId: String
     var sessionId: String
-    var userInput: ChatMessageDTO
+    var userInput: ChatMessageDTO?
     var target: ComputeTargetDTO?
     var workspaceOverride: WorkspaceSourceDTO?
     var mainModelProfileId: String?
+    var evaluatorModelProfileId: String?
     var lightweightModelProfileId: String?
     var lightweightReasoningEffort: String?
     var policyOverride: ExecutionPolicyDTO?
     var compactContext: Bool?
+    var continueRun: Bool?
 }
 
 struct SubmitTurnResponseDTO: Codable, Sendable {
@@ -985,12 +1033,22 @@ struct RunCompletedDTO: Codable, Equatable, Sendable {
     var gitOutcome: GitOutcomeDTO?
     var totalUsage: TokenUsageDTO?
     var summary: String?
+    var goalUnverifiedReason: String?
 }
 
 struct RunFailedDTO: Codable, Equatable, Sendable {
     var code: String?
     var message: String?
     var retryable: Bool?
+}
+
+struct RunPausedDTO: Codable, Equatable, Sendable {
+    var reason: PauseReasonDTO?
+    var detail: String?
+    var handoffSummary: String?
+    var gitOutcome: GitOutcomeDTO?
+    var totalUsage: TokenUsageDTO?
+    var goalUnverifiedReason: String?
 }
 
 struct RunEventDTO: Codable, Equatable, Sendable {
@@ -1010,12 +1068,13 @@ struct RunEventDTO: Codable, Equatable, Sendable {
     var imageBuildLog: String?
     var runCompleted: RunCompletedDTO?
     var runFailed: RunFailedDTO?
+    var runPaused: RunPausedDTO?
 
     enum CodingKeys: String, CodingKey {
         case runId, sessionId, seq, timestampUnixMs
         case statusChanged, streamDelta, messageAppended, todosUpdated
         case interruptRaised, interruptResolved, fileChanged, usageRecorded
-        case imageBuildLog, runCompleted, runFailed
+        case imageBuildLog, runCompleted, runFailed, runPaused
     }
 
     init(from decoder: Decoder) throws {
@@ -1035,6 +1094,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         imageBuildLog = try? c.decodeIfPresent(String.self, forKey: .imageBuildLog)
         runCompleted = try? c.decodeIfPresent(RunCompletedDTO.self, forKey: .runCompleted)
         runFailed = try? c.decodeIfPresent(RunFailedDTO.self, forKey: .runFailed)
+        runPaused = try? c.decodeIfPresent(RunPausedDTO.self, forKey: .runPaused)
     }
 }
 

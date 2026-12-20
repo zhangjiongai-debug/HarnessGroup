@@ -82,6 +82,9 @@ func activateTurn(detail *v1.SessionDetail, runID string, input *v1.ChatMessage)
 	summary := detail.Summary
 	summary.ActiveRunId = runID
 	summary.LastRunStatus = v1.RunStatus_RUN_STATUS_QUEUED
+	summary.LastPauseReason = v1.PauseReason_PAUSE_REASON_UNSPECIFIED
+	summary.LastPauseDetail = ""
+	summary.LastGoalUnverifiedReason = ""
 	summary.UpdatedAtUnixMs = time.Now().UnixMilli()
 	// Keep a snapshot of the previous history while persisting the current input
 	// for clients reconnecting or following the next run from another device.
@@ -129,14 +132,14 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 	}
 	rec.ProjectId = detail.Summary.ProjectId
 	var input *v1.ChatMessage
-	if req.InlineDispatch == nil && !req.CompactContext {
+	if req.InlineDispatch == nil && !req.CompactContext && !req.ContinueRun {
 		input = req.UserInput
 	}
 	if err := insertRun(ctx, tx, rec, req.WebhookUrl); err != nil {
 		return nil, err
 	}
 	if detail.Summary.ActiveRunId != "" {
-		// Manual compaction and caller-supplied snapshots must never wait on a stale base.
+		// Manual compaction, continuation without user input, and caller-supplied snapshots must never wait on a stale base.
 		if input == nil {
 			return nil, ErrSessionBusy
 		}
@@ -154,10 +157,13 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 		if len(previous) == 0 {
 			detail.Messages = inline.HistoryMessages
 		}
-		if !inline.CompactContext {
+		if !inline.CompactContext && !inline.ContinueRun {
 			input = inline.UserInput
 		}
-	} else if req.CompactContext && len(detail.Messages) == 0 {
+		if inline.ContinueRun && len(detail.Messages) == 0 {
+			return nil, ErrEmptySession
+		}
+	} else if (req.CompactContext || req.ContinueRun) && len(detail.Messages) == 0 {
 		return nil, ErrEmptySession
 	}
 	ready := activateTurn(detail, rec.RunId, input)
@@ -217,7 +223,7 @@ func (s *SQLiteStore) CancelWaitingTurn(ctx context.Context, id string) (bool, e
 	if err != nil || n == 0 {
 		return false, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,finished_at_ms=?,error_message='cancelled while queued' WHERE id=?`, int32(v1.RunStatus_RUN_STATUS_CANCELLED), time.Now().UnixMilli(), id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE runs SET status=?,finished_at_ms=?,error_message='cancelled while queued',pause_reason=?,pause_detail='cancelled while queued' WHERE id=?`, int32(v1.RunStatus_RUN_STATUS_CANCELLED), time.Now().UnixMilli(), int32(v1.PauseReason_PAUSE_REASON_USER_STOPPED), id); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()

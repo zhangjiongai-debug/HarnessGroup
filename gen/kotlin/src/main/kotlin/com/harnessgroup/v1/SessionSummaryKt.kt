@@ -188,6 +188,64 @@ public object SessionSummaryKt {
     public fun clearUpdatedAtUnixMs() {
       _builder.clearUpdatedAtUnixMs()
     }
+
+    /**
+     * `.harness.v1.PauseReason last_pause_reason = 10 [json_name = "lastPauseReason"];`
+     */
+    public var lastPauseReason: com.harnessgroup.v1.PauseReason
+      @kotlin.jvm.JvmName("getLastPauseReason")
+        get() = _builder.lastPauseReason
+      @kotlin.jvm.JvmName("setLastPauseReason")
+        set(value) {
+        _builder.lastPauseReason = value
+      }
+    public var lastPauseReasonValue: kotlin.Int
+      @kotlin.jvm.JvmName("getLastPauseReasonValue")
+        get() = _builder.lastPauseReasonValue
+      @kotlin.jvm.JvmName("setLastPauseReasonValue")
+        set(value) {
+        _builder.lastPauseReasonValue = value
+      }
+    /**
+     * `.harness.v1.PauseReason last_pause_reason = 10 [json_name = "lastPauseReason"];`
+     */
+    public fun clearLastPauseReason() {
+      _builder.clearLastPauseReason()
+    }
+
+    /**
+     * `string last_pause_detail = 11 [json_name = "lastPauseDetail"];`
+     */
+    public var lastPauseDetail: kotlin.String
+      @kotlin.jvm.JvmName("getLastPauseDetail")
+        get() = _builder.lastPauseDetail
+      @kotlin.jvm.JvmName("setLastPauseDetail")
+        set(value) {
+        _builder.lastPauseDetail = value
+      }
+    /**
+     * `string last_pause_detail = 11 [json_name = "lastPauseDetail"];`
+     */
+    public fun clearLastPauseDetail() {
+      _builder.clearLastPauseDetail()
+    }
+
+    /**
+     * `string last_goal_unverified_reason = 12 [json_name = "lastGoalUnverifiedReason"];`
+     */
+    public var lastGoalUnverifiedReason: kotlin.String
+      @kotlin.jvm.JvmName("getLastGoalUnverifiedReason")
+        get() = _builder.lastGoalUnverifiedReason
+      @kotlin.jvm.JvmName("setLastGoalUnverifiedReason")
+        set(value) {
+        _builder.lastGoalUnverifiedReason = value
+      }
+    /**
+     * `string last_goal_unverified_reason = 12 [json_name = "lastGoalUnverifiedReason"];`
+     */
+    public fun clearLastGoalUnverifiedReason() {
+      _builder.clearLastGoalUnverifiedReason()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

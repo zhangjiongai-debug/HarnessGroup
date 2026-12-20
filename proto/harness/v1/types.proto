@@ -278,6 +278,15 @@ message ExecutionPolicy {
   bool headless_background = 22;
 }
 
+enum PauseReason {
+  PAUSE_REASON_UNSPECIFIED = 0;
+  PAUSE_REASON_TURN_LIMIT = 1;
+  PAUSE_REASON_LOOP_GUARD = 2;
+  PAUSE_REASON_MAX_TOKENS = 3;
+  PAUSE_REASON_MALFORMED_TOOL_CALL = 4;
+  PAUSE_REASON_USER_STOPPED = 5;
+}
+
 message ArtifactMeta {
   string id = 1;
   string run_id = 2;

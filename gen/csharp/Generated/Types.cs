@@ -191,18 +191,22 @@ namespace Harness.V1 {
             "AQoJSG9va1N0YWdlEhoKFkhPT0tfU1RBR0VfVU5TUEVDSUZJRUQQABIhCh1I",
             "T09LX1NUQUdFX1VTRVJfUFJPTVBUX1NVQk1JVBABEhsKF0hPT0tfU1RBR0Vf",
             "UFJFX1RPT0xfVVNFEAISHAoYSE9PS19TVEFHRV9QT1NUX1RPT0xfVVNFEAMS",
-            "EwoPSE9PS19TVEFHRV9TVE9QEAQq5wEKC1VwZGF0ZVBoYXNlEhwKGFVQREFU",
-            "RV9QSEFTRV9VTlNQRUNJRklFRBAAEhUKEVVQREFURV9QSEFTRV9JRExFEAES",
-            "GQoVVVBEQVRFX1BIQVNFX0NIRUNLSU5HEAISGgoWVVBEQVRFX1BIQVNFX0FW",
-            "QUlMQUJMRRADEhwKGFVQREFURV9QSEFTRV9ET1dOTE9BRElORxAEEhkKFVVQ",
-            "REFURV9QSEFTRV9VUERBVElORxAFEhoKFlVQREFURV9QSEFTRV9DT01QTEVU",
-            "RUQQBhIXChNVUERBVEVfUEhBU0VfRkFJTEVEEAdCcgoTY29tLmhhcm5lc3Nn",
-            "cm91cC52MVABWkZnaXRodWIuY29tL3poYW5namlvbmdhaS1kZWJ1Zy9IYXJu",
-            "ZXNzR3JvdXAvZ2VuL2dvL2hhcm5lc3MvdjE7aGFybmVzc3YxqgIKSGFybmVz",
-            "cy5WMboCA0hWMWIGcHJvdG8z"));
+            "EwoPSE9PS19TVEFHRV9TVE9QEAQqxwEKC1BhdXNlUmVhc29uEhwKGFBBVVNF",
+            "X1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF1BBVVNFX1JFQVNPTl9UVVJOX0xJ",
+            "TUlUEAESGwoXUEFVU0VfUkVBU09OX0xPT1BfR1VBUkQQAhIbChdQQVVTRV9S",
+            "RUFTT05fTUFYX1RPS0VOUxADEiQKIFBBVVNFX1JFQVNPTl9NQUxGT1JNRURf",
+            "VE9PTF9DQUxMEAQSHQoZUEFVU0VfUkVBU09OX1VTRVJfU1RPUFBFRBAFKucB",
+            "CgtVcGRhdGVQaGFzZRIcChhVUERBVEVfUEhBU0VfVU5TUEVDSUZJRUQQABIV",
+            "ChFVUERBVEVfUEhBU0VfSURMRRABEhkKFVVQREFURV9QSEFTRV9DSEVDS0lO",
+            "RxACEhoKFlVQREFURV9QSEFTRV9BVkFJTEFCTEUQAxIcChhVUERBVEVfUEhB",
+            "U0VfRE9XTkxPQURJTkcQBBIZChVVUERBVEVfUEhBU0VfVVBEQVRJTkcQBRIa",
+            "ChZVUERBVEVfUEhBU0VfQ09NUExFVEVEEAYSFwoTVVBEQVRFX1BIQVNFX0ZB",
+            "SUxFRBAHQnIKE2NvbS5oYXJuZXNzZ3JvdXAudjFQAVpGZ2l0aHViLmNvbS96",
+            "aGFuZ2ppb25nYWktZGVidWcvSGFybmVzc0dyb3VwL2dlbi9nby9oYXJuZXNz",
+            "L3YxO2hhcm5lc3N2MaoCCkhhcm5lc3MuVjG6AgNIVjFiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
-          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.TodoStatus), typeof(global::Harness.V1.UsageCategory), typeof(global::Harness.V1.MemoryMutationOp), typeof(global::Harness.V1.ProviderKind), typeof(global::Harness.V1.ReasoningEffort), typeof(global::Harness.V1.PermissionMode), typeof(global::Harness.V1.HookStage), typeof(global::Harness.V1.UpdatePhase), }, null, new pbr::GeneratedClrTypeInfo[] {
+          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.TodoStatus), typeof(global::Harness.V1.UsageCategory), typeof(global::Harness.V1.MemoryMutationOp), typeof(global::Harness.V1.ProviderKind), typeof(global::Harness.V1.ReasoningEffort), typeof(global::Harness.V1.PermissionMode), typeof(global::Harness.V1.HookStage), typeof(global::Harness.V1.PauseReason), typeof(global::Harness.V1.UpdatePhase), }, null, new pbr::GeneratedClrTypeInfo[] {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.EncryptedReasoning), global::Harness.V1.EncryptedReasoning.Parser, new[]{ "Id", "Summary", "EncryptedContent" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ToolUse), global::Harness.V1.ToolUse.Parser, new[]{ "Id", "Name", "InputJson" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ToolResult), global::Harness.V1.ToolResult.Parser, new[]{ "ToolUseId", "Content", "IsError", "Images" }, null, null, null, null),
@@ -289,6 +293,15 @@ namespace Harness.V1 {
     [pbr::OriginalName("HOOK_STAGE_PRE_TOOL_USE")] PreToolUse = 2,
     [pbr::OriginalName("HOOK_STAGE_POST_TOOL_USE")] PostToolUse = 3,
     [pbr::OriginalName("HOOK_STAGE_STOP")] Stop = 4,
+  }
+
+  public enum PauseReason {
+    [pbr::OriginalName("PAUSE_REASON_UNSPECIFIED")] Unspecified = 0,
+    [pbr::OriginalName("PAUSE_REASON_TURN_LIMIT")] TurnLimit = 1,
+    [pbr::OriginalName("PAUSE_REASON_LOOP_GUARD")] LoopGuard = 2,
+    [pbr::OriginalName("PAUSE_REASON_MAX_TOKENS")] MaxTokens = 3,
+    [pbr::OriginalName("PAUSE_REASON_MALFORMED_TOOL_CALL")] MalformedToolCall = 4,
+    [pbr::OriginalName("PAUSE_REASON_USER_STOPPED")] UserStopped = 5,
   }
 
   public enum UpdatePhase {

@@ -406,6 +406,64 @@ func (HookStage) EnumDescriptor() ([]byte, []int) {
 	return file_harness_v1_types_proto_rawDescGZIP(), []int{6}
 }
 
+type PauseReason int32
+
+const (
+	PauseReason_PAUSE_REASON_UNSPECIFIED         PauseReason = 0
+	PauseReason_PAUSE_REASON_TURN_LIMIT          PauseReason = 1
+	PauseReason_PAUSE_REASON_LOOP_GUARD          PauseReason = 2
+	PauseReason_PAUSE_REASON_MAX_TOKENS          PauseReason = 3
+	PauseReason_PAUSE_REASON_MALFORMED_TOOL_CALL PauseReason = 4
+	PauseReason_PAUSE_REASON_USER_STOPPED        PauseReason = 5
+)
+
+// Enum value maps for PauseReason.
+var (
+	PauseReason_name = map[int32]string{
+		0: "PAUSE_REASON_UNSPECIFIED",
+		1: "PAUSE_REASON_TURN_LIMIT",
+		2: "PAUSE_REASON_LOOP_GUARD",
+		3: "PAUSE_REASON_MAX_TOKENS",
+		4: "PAUSE_REASON_MALFORMED_TOOL_CALL",
+		5: "PAUSE_REASON_USER_STOPPED",
+	}
+	PauseReason_value = map[string]int32{
+		"PAUSE_REASON_UNSPECIFIED":         0,
+		"PAUSE_REASON_TURN_LIMIT":          1,
+		"PAUSE_REASON_LOOP_GUARD":          2,
+		"PAUSE_REASON_MAX_TOKENS":          3,
+		"PAUSE_REASON_MALFORMED_TOOL_CALL": 4,
+		"PAUSE_REASON_USER_STOPPED":        5,
+	}
+)
+
+func (x PauseReason) Enum() *PauseReason {
+	p := new(PauseReason)
+	*p = x
+	return p
+}
+
+func (x PauseReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PauseReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_harness_v1_types_proto_enumTypes[7].Descriptor()
+}
+
+func (PauseReason) Type() protoreflect.EnumType {
+	return &file_harness_v1_types_proto_enumTypes[7]
+}
+
+func (x PauseReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PauseReason.Descriptor instead.
+func (PauseReason) EnumDescriptor() ([]byte, []int) {
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{7}
+}
+
 type UpdatePhase int32
 
 const (
@@ -454,11 +512,11 @@ func (x UpdatePhase) String() string {
 }
 
 func (UpdatePhase) Descriptor() protoreflect.EnumDescriptor {
-	return file_harness_v1_types_proto_enumTypes[7].Descriptor()
+	return file_harness_v1_types_proto_enumTypes[8].Descriptor()
 }
 
 func (UpdatePhase) Type() protoreflect.EnumType {
-	return &file_harness_v1_types_proto_enumTypes[7]
+	return &file_harness_v1_types_proto_enumTypes[8]
 }
 
 func (x UpdatePhase) Number() protoreflect.EnumNumber {
@@ -467,7 +525,7 @@ func (x UpdatePhase) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UpdatePhase.Descriptor instead.
 func (UpdatePhase) EnumDescriptor() ([]byte, []int) {
-	return file_harness_v1_types_proto_rawDescGZIP(), []int{7}
+	return file_harness_v1_types_proto_rawDescGZIP(), []int{8}
 }
 
 // Encrypted reasoning state preserved across stateless multi-turn OpenAI Responses calls.
@@ -3005,7 +3063,14 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x1dHOOK_STAGE_USER_PROMPT_SUBMIT\x10\x01\x12\x1b\n" +
 	"\x17HOOK_STAGE_PRE_TOOL_USE\x10\x02\x12\x1c\n" +
 	"\x18HOOK_STAGE_POST_TOOL_USE\x10\x03\x12\x13\n" +
-	"\x0fHOOK_STAGE_STOP\x10\x04*\xe7\x01\n" +
+	"\x0fHOOK_STAGE_STOP\x10\x04*\xc7\x01\n" +
+	"\vPauseReason\x12\x1c\n" +
+	"\x18PAUSE_REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17PAUSE_REASON_TURN_LIMIT\x10\x01\x12\x1b\n" +
+	"\x17PAUSE_REASON_LOOP_GUARD\x10\x02\x12\x1b\n" +
+	"\x17PAUSE_REASON_MAX_TOKENS\x10\x03\x12$\n" +
+	" PAUSE_REASON_MALFORMED_TOOL_CALL\x10\x04\x12\x1d\n" +
+	"\x19PAUSE_REASON_USER_STOPPED\x10\x05*\xe7\x01\n" +
 	"\vUpdatePhase\x12\x1c\n" +
 	"\x18UPDATE_PHASE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11UPDATE_PHASE_IDLE\x10\x01\x12\x19\n" +
@@ -3030,7 +3095,7 @@ func file_harness_v1_types_proto_rawDescGZIP() []byte {
 	return file_harness_v1_types_proto_rawDescData
 }
 
-var file_harness_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_harness_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
 var file_harness_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_harness_v1_types_proto_goTypes = []any{
 	(TodoStatus)(0),            // 0: harness.v1.TodoStatus
@@ -3040,68 +3105,69 @@ var file_harness_v1_types_proto_goTypes = []any{
 	(ReasoningEffort)(0),       // 4: harness.v1.ReasoningEffort
 	(PermissionMode)(0),        // 5: harness.v1.PermissionMode
 	(HookStage)(0),             // 6: harness.v1.HookStage
-	(UpdatePhase)(0),           // 7: harness.v1.UpdatePhase
-	(*EncryptedReasoning)(nil), // 8: harness.v1.EncryptedReasoning
-	(*ToolUse)(nil),            // 9: harness.v1.ToolUse
-	(*ToolResult)(nil),         // 10: harness.v1.ToolResult
-	(*ImageRef)(nil),           // 11: harness.v1.ImageRef
-	(*ContentBlock)(nil),       // 12: harness.v1.ContentBlock
-	(*ChatMessage)(nil),        // 13: harness.v1.ChatMessage
-	(*TodoItem)(nil),           // 14: harness.v1.TodoItem
-	(*TokenUsage)(nil),         // 15: harness.v1.TokenUsage
-	(*UsageRecord)(nil),        // 16: harness.v1.UsageRecord
-	(*MemoryItem)(nil),         // 17: harness.v1.MemoryItem
-	(*MemoryMutation)(nil),     // 18: harness.v1.MemoryMutation
-	(*SkillFile)(nil),          // 19: harness.v1.SkillFile
-	(*SkillBundle)(nil),        // 20: harness.v1.SkillBundle
-	(*StdioMcp)(nil),           // 21: harness.v1.StdioMcp
-	(*HttpMcp)(nil),            // 22: harness.v1.HttpMcp
-	(*McpServerSpec)(nil),      // 23: harness.v1.McpServerSpec
-	(*AcpAgentSpec)(nil),       // 24: harness.v1.AcpAgentSpec
-	(*ModelEndpoint)(nil),      // 25: harness.v1.ModelEndpoint
-	(*ModelRouting)(nil),       // 26: harness.v1.ModelRouting
-	(*SandboxPolicy)(nil),      // 27: harness.v1.SandboxPolicy
-	(*ShellHookSpec)(nil),      // 28: harness.v1.ShellHookSpec
-	(*ExecutionPolicy)(nil),    // 29: harness.v1.ExecutionPolicy
-	(*ArtifactMeta)(nil),       // 30: harness.v1.ArtifactMeta
-	(*FileChangeDiff)(nil),     // 31: harness.v1.FileChangeDiff
-	(*GitOutcome)(nil),         // 32: harness.v1.GitOutcome
-	(*UpdateStatus)(nil),       // 33: harness.v1.UpdateStatus
-	nil,                        // 34: harness.v1.StdioMcp.EnvEntry
-	nil,                        // 35: harness.v1.HttpMcp.HeadersEntry
-	nil,                        // 36: harness.v1.AcpAgentSpec.EnvEntry
-	nil,                        // 37: harness.v1.ModelEndpoint.ExtraHeadersEntry
+	(PauseReason)(0),           // 7: harness.v1.PauseReason
+	(UpdatePhase)(0),           // 8: harness.v1.UpdatePhase
+	(*EncryptedReasoning)(nil), // 9: harness.v1.EncryptedReasoning
+	(*ToolUse)(nil),            // 10: harness.v1.ToolUse
+	(*ToolResult)(nil),         // 11: harness.v1.ToolResult
+	(*ImageRef)(nil),           // 12: harness.v1.ImageRef
+	(*ContentBlock)(nil),       // 13: harness.v1.ContentBlock
+	(*ChatMessage)(nil),        // 14: harness.v1.ChatMessage
+	(*TodoItem)(nil),           // 15: harness.v1.TodoItem
+	(*TokenUsage)(nil),         // 16: harness.v1.TokenUsage
+	(*UsageRecord)(nil),        // 17: harness.v1.UsageRecord
+	(*MemoryItem)(nil),         // 18: harness.v1.MemoryItem
+	(*MemoryMutation)(nil),     // 19: harness.v1.MemoryMutation
+	(*SkillFile)(nil),          // 20: harness.v1.SkillFile
+	(*SkillBundle)(nil),        // 21: harness.v1.SkillBundle
+	(*StdioMcp)(nil),           // 22: harness.v1.StdioMcp
+	(*HttpMcp)(nil),            // 23: harness.v1.HttpMcp
+	(*McpServerSpec)(nil),      // 24: harness.v1.McpServerSpec
+	(*AcpAgentSpec)(nil),       // 25: harness.v1.AcpAgentSpec
+	(*ModelEndpoint)(nil),      // 26: harness.v1.ModelEndpoint
+	(*ModelRouting)(nil),       // 27: harness.v1.ModelRouting
+	(*SandboxPolicy)(nil),      // 28: harness.v1.SandboxPolicy
+	(*ShellHookSpec)(nil),      // 29: harness.v1.ShellHookSpec
+	(*ExecutionPolicy)(nil),    // 30: harness.v1.ExecutionPolicy
+	(*ArtifactMeta)(nil),       // 31: harness.v1.ArtifactMeta
+	(*FileChangeDiff)(nil),     // 32: harness.v1.FileChangeDiff
+	(*GitOutcome)(nil),         // 33: harness.v1.GitOutcome
+	(*UpdateStatus)(nil),       // 34: harness.v1.UpdateStatus
+	nil,                        // 35: harness.v1.StdioMcp.EnvEntry
+	nil,                        // 36: harness.v1.HttpMcp.HeadersEntry
+	nil,                        // 37: harness.v1.AcpAgentSpec.EnvEntry
+	nil,                        // 38: harness.v1.ModelEndpoint.ExtraHeadersEntry
 }
 var file_harness_v1_types_proto_depIdxs = []int32{
-	11, // 0: harness.v1.ToolResult.images:type_name -> harness.v1.ImageRef
-	8,  // 1: harness.v1.ContentBlock.reasoning:type_name -> harness.v1.EncryptedReasoning
-	9,  // 2: harness.v1.ContentBlock.tool_use:type_name -> harness.v1.ToolUse
-	10, // 3: harness.v1.ContentBlock.tool_result:type_name -> harness.v1.ToolResult
-	11, // 4: harness.v1.ContentBlock.image:type_name -> harness.v1.ImageRef
-	12, // 5: harness.v1.ChatMessage.blocks:type_name -> harness.v1.ContentBlock
-	11, // 6: harness.v1.ChatMessage.compacted_images:type_name -> harness.v1.ImageRef
+	12, // 0: harness.v1.ToolResult.images:type_name -> harness.v1.ImageRef
+	9,  // 1: harness.v1.ContentBlock.reasoning:type_name -> harness.v1.EncryptedReasoning
+	10, // 2: harness.v1.ContentBlock.tool_use:type_name -> harness.v1.ToolUse
+	11, // 3: harness.v1.ContentBlock.tool_result:type_name -> harness.v1.ToolResult
+	12, // 4: harness.v1.ContentBlock.image:type_name -> harness.v1.ImageRef
+	13, // 5: harness.v1.ChatMessage.blocks:type_name -> harness.v1.ContentBlock
+	12, // 6: harness.v1.ChatMessage.compacted_images:type_name -> harness.v1.ImageRef
 	0,  // 7: harness.v1.TodoItem.status:type_name -> harness.v1.TodoStatus
 	1,  // 8: harness.v1.UsageRecord.category:type_name -> harness.v1.UsageCategory
-	15, // 9: harness.v1.UsageRecord.usage:type_name -> harness.v1.TokenUsage
+	16, // 9: harness.v1.UsageRecord.usage:type_name -> harness.v1.TokenUsage
 	2,  // 10: harness.v1.MemoryMutation.op:type_name -> harness.v1.MemoryMutationOp
-	17, // 11: harness.v1.MemoryMutation.item:type_name -> harness.v1.MemoryItem
-	19, // 12: harness.v1.SkillBundle.bundled_files:type_name -> harness.v1.SkillFile
-	34, // 13: harness.v1.StdioMcp.env:type_name -> harness.v1.StdioMcp.EnvEntry
-	35, // 14: harness.v1.HttpMcp.headers:type_name -> harness.v1.HttpMcp.HeadersEntry
-	21, // 15: harness.v1.McpServerSpec.stdio:type_name -> harness.v1.StdioMcp
-	22, // 16: harness.v1.McpServerSpec.http:type_name -> harness.v1.HttpMcp
-	36, // 17: harness.v1.AcpAgentSpec.env:type_name -> harness.v1.AcpAgentSpec.EnvEntry
+	18, // 11: harness.v1.MemoryMutation.item:type_name -> harness.v1.MemoryItem
+	20, // 12: harness.v1.SkillBundle.bundled_files:type_name -> harness.v1.SkillFile
+	35, // 13: harness.v1.StdioMcp.env:type_name -> harness.v1.StdioMcp.EnvEntry
+	36, // 14: harness.v1.HttpMcp.headers:type_name -> harness.v1.HttpMcp.HeadersEntry
+	22, // 15: harness.v1.McpServerSpec.stdio:type_name -> harness.v1.StdioMcp
+	23, // 16: harness.v1.McpServerSpec.http:type_name -> harness.v1.HttpMcp
+	37, // 17: harness.v1.AcpAgentSpec.env:type_name -> harness.v1.AcpAgentSpec.EnvEntry
 	3,  // 18: harness.v1.ModelEndpoint.kind:type_name -> harness.v1.ProviderKind
-	37, // 19: harness.v1.ModelEndpoint.extra_headers:type_name -> harness.v1.ModelEndpoint.ExtraHeadersEntry
+	38, // 19: harness.v1.ModelEndpoint.extra_headers:type_name -> harness.v1.ModelEndpoint.ExtraHeadersEntry
 	4,  // 20: harness.v1.ModelEndpoint.reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	25, // 21: harness.v1.ModelRouting.main:type_name -> harness.v1.ModelEndpoint
-	25, // 22: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
-	25, // 23: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
+	26, // 21: harness.v1.ModelRouting.main:type_name -> harness.v1.ModelEndpoint
+	26, // 22: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
+	26, // 23: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
 	6,  // 24: harness.v1.ShellHookSpec.stage:type_name -> harness.v1.HookStage
 	5,  // 25: harness.v1.ExecutionPolicy.permission_mode:type_name -> harness.v1.PermissionMode
-	27, // 26: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
-	28, // 27: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
-	7,  // 28: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
+	28, // 26: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
+	29, // 27: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
+	8,  // 28: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
 	29, // [29:29] is the sub-list for method output_type
 	29, // [29:29] is the sub-list for method input_type
 	29, // [29:29] is the sub-list for extension type_name
@@ -3133,7 +3199,7 @@ func file_harness_v1_types_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_types_proto_rawDesc), len(file_harness_v1_types_proto_rawDesc)),
-			NumEnums:      8,
+			NumEnums:      9,
 			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   0,

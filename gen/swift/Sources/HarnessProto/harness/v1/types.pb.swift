@@ -347,6 +347,56 @@ public nonisolated enum HV1HookStage: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+public nonisolated enum HV1PauseReason: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case turnLimit // = 1
+  case loopGuard // = 2
+  case maxTokens // = 3
+  case malformedToolCall // = 4
+  case userStopped // = 5
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .turnLimit
+    case 2: self = .loopGuard
+    case 3: self = .maxTokens
+    case 4: self = .malformedToolCall
+    case 5: self = .userStopped
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .turnLimit: return 1
+    case .loopGuard: return 2
+    case .maxTokens: return 3
+    case .malformedToolCall: return 4
+    case .userStopped: return 5
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1PauseReason] = [
+    .unspecified,
+    .turnLimit,
+    .loopGuard,
+    .maxTokens,
+    .malformedToolCall,
+    .userStopped,
+  ]
+
+}
+
 public nonisolated enum HV1UpdatePhase: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -1232,6 +1282,10 @@ nonisolated extension HV1PermissionMode: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension HV1HookStage: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0HOOK_STAGE_UNSPECIFIED\0\u{1}HOOK_STAGE_USER_PROMPT_SUBMIT\0\u{1}HOOK_STAGE_PRE_TOOL_USE\0\u{1}HOOK_STAGE_POST_TOOL_USE\0\u{1}HOOK_STAGE_STOP\0")
+}
+
+nonisolated extension HV1PauseReason: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PAUSE_REASON_UNSPECIFIED\0\u{1}PAUSE_REASON_TURN_LIMIT\0\u{1}PAUSE_REASON_LOOP_GUARD\0\u{1}PAUSE_REASON_MAX_TOKENS\0\u{1}PAUSE_REASON_MALFORMED_TOOL_CALL\0\u{1}PAUSE_REASON_USER_STOPPED\0")
 }
 
 nonisolated extension HV1UpdatePhase: SwiftProtobuf._ProtoNameProviding {

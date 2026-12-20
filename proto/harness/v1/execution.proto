@@ -65,9 +65,11 @@ message TaskDispatchBundle {
   int64 github_token_expires_at_unix_ms = 20;
   string github_bot_name = 21;
   string github_bot_email = 22;
+  // When true the worker resumes from history_messages without appending a new user_input.
+  bool continue_run = 23;
 }
 
-// Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
+// Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
 message TaskCommitBundle {
   string run_id = 1;
   string session_id = 2;
@@ -80,6 +82,9 @@ message TaskCommitBundle {
   repeated ArtifactMeta artifacts = 9;
   repeated UsageRecord usage_records = 10;
   repeated FileChangeDiff file_changes = 11;
+  PauseReason pause_reason = 12;
+  string pause_detail = 13;
+  string goal_unverified_reason = 14;
 }
 
 enum RunStatus {
@@ -95,6 +100,7 @@ enum RunStatus {
   RUN_STATUS_FAILED = 9;
   RUN_STATUS_CANCELLED = 10;
   RUN_STATUS_FAILED_WORKER_LOST = 11;
+  RUN_STATUS_PAUSED = 12;
 }
 
 message ToolStartDelta {
@@ -169,12 +175,22 @@ message RunCompleted {
   GitOutcome git_outcome = 1;
   TokenUsage total_usage = 2;
   string summary = 3;
+  string goal_unverified_reason = 4;
 }
 
 message RunFailed {
   string code = 1;
   string message = 2;
   bool retryable = 3;
+}
+
+message RunPaused {
+  PauseReason reason = 1;
+  string detail = 2;
+  string handoff_summary = 3;
+  GitOutcome git_outcome = 4;
+  TokenUsage total_usage = 5;
+  string goal_unverified_reason = 6;
 }
 
 message RunEvent {
@@ -196,6 +212,7 @@ message RunEvent {
     string image_build_log = 14;
     RunCompleted run_completed = 15;
     RunFailed run_failed = 16;
+    RunPaused run_paused = 17;
   }
 }
 
@@ -209,6 +226,9 @@ message RunRecord {
   int64 started_at_unix_ms = 7;
   int64 finished_at_unix_ms = 8;
   uint64 latest_seq = 9;
+  PauseReason pause_reason = 10;
+  string pause_detail = 11;
+  string goal_unverified_reason = 12;
 }
 
 message SubmitTurnRequest {
@@ -234,6 +254,8 @@ message SubmitTurnRequest {
   // When unset, the selected lightweight/main model profile's own reasoning_effort is used.
   // When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
   optional ReasoningEffort lightweight_reasoning_effort = 17;
+  // Resume a paused or interrupted session without appending a new user message.
+  bool continue_run = 18;
 }
 
 message SubmitTurnResponse {

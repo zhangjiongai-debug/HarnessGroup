@@ -630,6 +630,21 @@ private static final long serialVersionUID = 0L;
     return result == null ? com.harnessgroup.v1.ReasoningEffort.UNRECOGNIZED : result;
   }
 
+  public static final int CONTINUE_RUN_FIELD_NUMBER = 18;
+  private boolean continueRun_ = false;
+  /**
+   * <pre>
+   * Resume a paused or interrupted session without appending a new user message.
+   * </pre>
+   *
+   * <code>bool continue_run = 18 [json_name = "continueRun"];</code>
+   * @return The continueRun.
+   */
+  @java.lang.Override
+  public boolean getContinueRun() {
+    return continueRun_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -694,6 +709,9 @@ private static final long serialVersionUID = 0L;
     }
     if (((bitField0_ & 0x00000020) != 0)) {
       output.writeEnum(17, lightweightReasoningEffort_);
+    }
+    if (continueRun_ != false) {
+      output.writeBool(18, continueRun_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -768,6 +786,10 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000020) != 0)) {
       size += com.google.protobuf.CodedOutputStream
         .computeEnumSize(17, lightweightReasoningEffort_);
+    }
+    if (continueRun_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(18, continueRun_);
     }
     return size;
   }
@@ -844,6 +866,8 @@ private static final long serialVersionUID = 0L;
     if (hasLightweightReasoningEffort()) {
       if (lightweightReasoningEffort_ != other.lightweightReasoningEffort_) return false;
     }
+    if (getContinueRun()
+        != other.getContinueRun()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -908,6 +932,9 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + LIGHTWEIGHT_REASONING_EFFORT_FIELD_NUMBER;
       hash = (53 * hash) + lightweightReasoningEffort_;
     }
+    hash = (37 * hash) + CONTINUE_RUN_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getContinueRun());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1088,6 +1115,7 @@ private static final long serialVersionUID = 0L;
       }
       compactContext_ = false;
       lightweightReasoningEffort_ = 0;
+      continueRun_ = false;
       return this;
     }
 
@@ -1200,6 +1228,10 @@ private static final long serialVersionUID = 0L;
         result.compactContext_ = compactContext_;
         
       }
+      if (((from_bitField0_ & 0x00020000) != 0)) {
+        result.continueRun_ = continueRun_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1291,6 +1323,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.hasLightweightReasoningEffort()) {
         setLightweightReasoningEffortValue(other.getLightweightReasoningEffortValue());
+      }
+      if (other.getContinueRun() != false) {
+        setContinueRun(other.getContinueRun());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1396,6 +1431,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000020;
               break;
             } // case 136
+            case 144: {
+              continueRun_ = input.readBool();
+              bitField0_ |= 0x00020000;
+              break;
+            } // case 144
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -2942,6 +2982,50 @@ private static final long serialVersionUID = 0L;
     public Builder clearLightweightReasoningEffort() {
       bitField0_ = (bitField0_ & ~0x00000020);
       lightweightReasoningEffort_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean continueRun_ ;
+    /**
+     * <pre>
+     * Resume a paused or interrupted session without appending a new user message.
+     * </pre>
+     *
+     * <code>bool continue_run = 18 [json_name = "continueRun"];</code>
+     * @return The continueRun.
+     */
+    @java.lang.Override
+    public boolean getContinueRun() {
+      return continueRun_;
+    }
+    /**
+     * <pre>
+     * Resume a paused or interrupted session without appending a new user message.
+     * </pre>
+     *
+     * <code>bool continue_run = 18 [json_name = "continueRun"];</code>
+     * @param value The continueRun to set.
+     * @return This builder for chaining.
+     */
+    public Builder setContinueRun(boolean value) {
+
+      continueRun_ = value;
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Resume a paused or interrupted session without appending a new user message.
+     * </pre>
+     *
+     * <code>bool continue_run = 18 [json_name = "continueRun"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearContinueRun() {
+      bitField0_ = (bitField0_ & ~0x00020000);
+      continueRun_ = false;
       onChanged();
       return this;
     }

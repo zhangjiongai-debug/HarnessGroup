@@ -105,7 +105,7 @@ func IsTerminalEvent(ev *v1.RunEvent) bool {
 		return false
 	}
 	switch p := ev.Payload.(type) {
-	case *v1.RunEvent_RunCompleted, *v1.RunEvent_RunFailed:
+	case *v1.RunEvent_RunCompleted, *v1.RunEvent_RunFailed, *v1.RunEvent_RunPaused:
 		return true
 	case *v1.RunEvent_StatusChanged:
 		if p.StatusChanged == nil {
@@ -115,7 +115,8 @@ func IsTerminalEvent(ev *v1.RunEvent) bool {
 		case v1.RunStatus_RUN_STATUS_COMPLETED,
 			v1.RunStatus_RUN_STATUS_FAILED,
 			v1.RunStatus_RUN_STATUS_CANCELLED,
-			v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST:
+			v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST,
+			v1.RunStatus_RUN_STATUS_PAUSED:
 			return true
 		}
 	}

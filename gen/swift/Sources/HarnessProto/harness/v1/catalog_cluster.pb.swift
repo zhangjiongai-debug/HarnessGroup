@@ -260,42 +260,66 @@ public nonisolated struct HV1SessionSummary: Sendable {
 
   public var updatedAtUnixMs: Int64 = 0
 
+  public var lastPauseReason: HV1PauseReason = .unspecified
+
+  public var lastPauseDetail: String = String()
+
+  public var lastGoalUnverifiedReason: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 }
 
-public nonisolated struct HV1SessionDetail: Sendable {
+public nonisolated struct HV1SessionDetail: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
   public var summary: HV1SessionSummary {
-    get {_summary ?? HV1SessionSummary()}
-    set {_summary = newValue}
+    get {_storage._summary ?? HV1SessionSummary()}
+    set {_uniqueStorage()._summary = newValue}
   }
   /// Returns true if `summary` has been explicitly set.
-  public var hasSummary: Bool {self._summary != nil}
+  public var hasSummary: Bool {_storage._summary != nil}
   /// Clears the value of `summary`. Subsequent reads from it will return its default value.
-  public mutating func clearSummary() {self._summary = nil}
+  public mutating func clearSummary() {_uniqueStorage()._summary = nil}
 
-  public var messages: [HV1ChatMessage] = []
+  public var messages: [HV1ChatMessage] {
+    get {_storage._messages}
+    set {_uniqueStorage()._messages = newValue}
+  }
 
-  public var todos: [HV1TodoItem] = []
+  public var todos: [HV1TodoItem] {
+    get {_storage._todos}
+    set {_uniqueStorage()._todos = newValue}
+  }
 
-  public var latestDiffPatch: String = String()
+  public var latestDiffPatch: String {
+    get {_storage._latestDiffPatch}
+    set {_uniqueStorage()._latestDiffPatch = newValue}
+  }
 
-  public var usageRecords: [HV1UsageRecord] = []
+  public var usageRecords: [HV1UsageRecord] {
+    get {_storage._usageRecords}
+    set {_uniqueStorage()._usageRecords = newValue}
+  }
 
-  public var fileChanges: [HV1FileChangeDiff] = []
+  public var fileChanges: [HV1FileChangeDiff] {
+    get {_storage._fileChanges}
+    set {_uniqueStorage()._fileChanges = newValue}
+  }
 
-  public var pendingInterrupts: [HV1InterruptRequest] = []
+  public var pendingInterrupts: [HV1InterruptRequest] {
+    get {_storage._pendingInterrupts}
+    set {_uniqueStorage()._pendingInterrupts = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _summary: HV1SessionSummary? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct HV1CreateSessionRequest: Sendable {
@@ -2453,7 +2477,7 @@ nonisolated extension HV1DeleteProjectResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionSummary"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}project_id\0\u{1}title\0\u{3}active_run_id\0\u{3}last_run_status\0\u{3}message_count\0\u{3}warm_worker_id\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}project_id\0\u{1}title\0\u{3}active_run_id\0\u{3}last_run_status\0\u{3}message_count\0\u{3}warm_worker_id\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{3}last_pause_reason\0\u{3}last_pause_detail\0\u{3}last_goal_unverified_reason\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2470,6 +2494,9 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
       case 7: try { try decoder.decodeSingularStringField(value: &self.warmWorkerID) }()
       case 8: try { try decoder.decodeSingularInt64Field(value: &self.createdAtUnixMs) }()
       case 9: try { try decoder.decodeSingularInt64Field(value: &self.updatedAtUnixMs) }()
+      case 10: try { try decoder.decodeSingularEnumField(value: &self.lastPauseReason) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self.lastPauseDetail) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self.lastGoalUnverifiedReason) }()
       default: break
       }
     }
@@ -2503,6 +2530,15 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
     if self.updatedAtUnixMs != 0 {
       try visitor.visitSingularInt64Field(value: self.updatedAtUnixMs, fieldNumber: 9)
     }
+    if self.lastPauseReason != .unspecified {
+      try visitor.visitSingularEnumField(value: self.lastPauseReason, fieldNumber: 10)
+    }
+    if !self.lastPauseDetail.isEmpty {
+      try visitor.visitSingularStringField(value: self.lastPauseDetail, fieldNumber: 11)
+    }
+    if !self.lastGoalUnverifiedReason.isEmpty {
+      try visitor.visitSingularStringField(value: self.lastGoalUnverifiedReason, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2516,6 +2552,9 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.warmWorkerID != rhs.warmWorkerID {return false}
     if lhs.createdAtUnixMs != rhs.createdAtUnixMs {return false}
     if lhs.updatedAtUnixMs != rhs.updatedAtUnixMs {return false}
+    if lhs.lastPauseReason != rhs.lastPauseReason {return false}
+    if lhs.lastPauseDetail != rhs.lastPauseDetail {return false}
+    if lhs.lastGoalUnverifiedReason != rhs.lastGoalUnverifiedReason {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2525,61 +2564,109 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
   public static let protoMessageName: String = _protobuf_package + ".SessionDetail"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0")
 
+  fileprivate class _StorageClass {
+    var _summary: HV1SessionSummary? = nil
+    var _messages: [HV1ChatMessage] = []
+    var _todos: [HV1TodoItem] = []
+    var _latestDiffPatch: String = String()
+    var _usageRecords: [HV1UsageRecord] = []
+    var _fileChanges: [HV1FileChangeDiff] = []
+    var _pendingInterrupts: [HV1InterruptRequest] = []
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _summary = source._summary
+      _messages = source._messages
+      _todos = source._todos
+      _latestDiffPatch = source._latestDiffPatch
+      _usageRecords = source._usageRecords
+      _fileChanges = source._fileChanges
+      _pendingInterrupts = source._pendingInterrupts
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularMessageField(value: &self._summary) }()
-      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.messages) }()
-      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.todos) }()
-      case 4: try { try decoder.decodeSingularStringField(value: &self.latestDiffPatch) }()
-      case 5: try { try decoder.decodeRepeatedMessageField(value: &self.usageRecords) }()
-      case 6: try { try decoder.decodeRepeatedMessageField(value: &self.fileChanges) }()
-      case 7: try { try decoder.decodeRepeatedMessageField(value: &self.pendingInterrupts) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularMessageField(value: &_storage._summary) }()
+        case 2: try { try decoder.decodeRepeatedMessageField(value: &_storage._messages) }()
+        case 3: try { try decoder.decodeRepeatedMessageField(value: &_storage._todos) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._latestDiffPatch) }()
+        case 5: try { try decoder.decodeRepeatedMessageField(value: &_storage._usageRecords) }()
+        case 6: try { try decoder.decodeRepeatedMessageField(value: &_storage._fileChanges) }()
+        case 7: try { try decoder.decodeRepeatedMessageField(value: &_storage._pendingInterrupts) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    try { if let v = self._summary {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
-    } }()
-    if !self.messages.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.messages, fieldNumber: 2)
-    }
-    if !self.todos.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.todos, fieldNumber: 3)
-    }
-    if !self.latestDiffPatch.isEmpty {
-      try visitor.visitSingularStringField(value: self.latestDiffPatch, fieldNumber: 4)
-    }
-    if !self.usageRecords.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.usageRecords, fieldNumber: 5)
-    }
-    if !self.fileChanges.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.fileChanges, fieldNumber: 6)
-    }
-    if !self.pendingInterrupts.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.pendingInterrupts, fieldNumber: 7)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      try { if let v = _storage._summary {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+      } }()
+      if !_storage._messages.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._messages, fieldNumber: 2)
+      }
+      if !_storage._todos.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._todos, fieldNumber: 3)
+      }
+      if !_storage._latestDiffPatch.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._latestDiffPatch, fieldNumber: 4)
+      }
+      if !_storage._usageRecords.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._usageRecords, fieldNumber: 5)
+      }
+      if !_storage._fileChanges.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._fileChanges, fieldNumber: 6)
+      }
+      if !_storage._pendingInterrupts.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._pendingInterrupts, fieldNumber: 7)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1SessionDetail, rhs: HV1SessionDetail) -> Bool {
-    if lhs._summary != rhs._summary {return false}
-    if lhs.messages != rhs.messages {return false}
-    if lhs.todos != rhs.todos {return false}
-    if lhs.latestDiffPatch != rhs.latestDiffPatch {return false}
-    if lhs.usageRecords != rhs.usageRecords {return false}
-    if lhs.fileChanges != rhs.fileChanges {return false}
-    if lhs.pendingInterrupts != rhs.pendingInterrupts {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._summary != rhs_storage._summary {return false}
+        if _storage._messages != rhs_storage._messages {return false}
+        if _storage._todos != rhs_storage._todos {return false}
+        if _storage._latestDiffPatch != rhs_storage._latestDiffPatch {return false}
+        if _storage._usageRecords != rhs_storage._usageRecords {return false}
+        if _storage._fileChanges != rhs_storage._fileChanges {return false}
+        if _storage._pendingInterrupts != rhs_storage._pendingInterrupts {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

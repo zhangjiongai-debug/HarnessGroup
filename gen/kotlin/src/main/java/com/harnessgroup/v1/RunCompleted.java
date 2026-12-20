@@ -29,6 +29,7 @@ private static final long serialVersionUID = 0L;
   }
   private RunCompleted() {
     summary_ = "";
+    goalUnverifiedReason_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -157,6 +158,45 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int GOAL_UNVERIFIED_REASON_FIELD_NUMBER = 4;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object goalUnverifiedReason_ = "";
+  /**
+   * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+   * @return The goalUnverifiedReason.
+   */
+  @java.lang.Override
+  public java.lang.String getGoalUnverifiedReason() {
+    java.lang.Object ref = goalUnverifiedReason_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      goalUnverifiedReason_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+   * @return The bytes for goalUnverifiedReason.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGoalUnverifiedReasonBytes() {
+    java.lang.Object ref = goalUnverifiedReason_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      goalUnverifiedReason_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -180,6 +220,9 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(summary_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 3, summary_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalUnverifiedReason_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 4, goalUnverifiedReason_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -194,6 +237,9 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(summary_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(3, summary_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalUnverifiedReason_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(4, goalUnverifiedReason_);
     }
     return size;
   }
@@ -231,6 +277,8 @@ private static final long serialVersionUID = 0L;
     }
     if (!getSummary()
         .equals(other.getSummary())) return false;
+    if (!getGoalUnverifiedReason()
+        .equals(other.getGoalUnverifiedReason())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -252,6 +300,8 @@ private static final long serialVersionUID = 0L;
     }
     hash = (37 * hash) + SUMMARY_FIELD_NUMBER;
     hash = (53 * hash) + getSummary().hashCode();
+    hash = (37 * hash) + GOAL_UNVERIFIED_REASON_FIELD_NUMBER;
+    hash = (53 * hash) + getGoalUnverifiedReason().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -401,6 +451,7 @@ private static final long serialVersionUID = 0L;
         totalUsageBuilder_ = null;
       }
       summary_ = "";
+      goalUnverifiedReason_ = "";
       return this;
     }
 
@@ -451,6 +502,10 @@ private static final long serialVersionUID = 0L;
         result.summary_ = summary_;
         ;
       }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
+        result.goalUnverifiedReason_ = goalUnverifiedReason_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -475,6 +530,11 @@ private static final long serialVersionUID = 0L;
       if (!other.getSummary().isEmpty()) {
         summary_ = other.summary_;
         bitField0_ |= 0x00000004;
+        onChanged();
+      }
+      if (!other.getGoalUnverifiedReason().isEmpty()) {
+        goalUnverifiedReason_ = other.goalUnverifiedReason_;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
@@ -514,6 +574,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000004;
               break;
             } // case 26
+            case 34: {
+              goalUnverifiedReason_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000008;
+              break;
+            } // case 34
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -855,6 +920,78 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       summary_ = value;
       bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object goalUnverifiedReason_ = "";
+    /**
+     * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+     * @return The goalUnverifiedReason.
+     */
+    public java.lang.String getGoalUnverifiedReason() {
+      java.lang.Object ref = goalUnverifiedReason_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        goalUnverifiedReason_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+     * @return The bytes for goalUnverifiedReason.
+     */
+    public com.google.protobuf.ByteString
+        getGoalUnverifiedReasonBytes() {
+      java.lang.Object ref = goalUnverifiedReason_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        goalUnverifiedReason_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+     * @param value The goalUnverifiedReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalUnverifiedReason(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      goalUnverifiedReason_ = value;
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalUnverifiedReason() {
+      goalUnverifiedReason_ = getDefaultInstance().getGoalUnverifiedReason();
+      bitField0_ = (bitField0_ & ~0x00000008);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];</code>
+     * @param value The bytes for goalUnverifiedReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalUnverifiedReasonBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      goalUnverifiedReason_ = value;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }

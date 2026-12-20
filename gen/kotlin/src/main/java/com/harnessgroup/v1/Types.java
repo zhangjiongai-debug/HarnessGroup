@@ -376,16 +376,21 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "_STAGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE_USER_" +
         "PROMPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_TOOL_U" +
         "SE\020\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003\022\023\n\017HO" +
-        "OK_STAGE_STOP\020\004*\347\001\n\013UpdatePhase\022\034\n\030UPDAT" +
-        "E_PHASE_UNSPECIFIED\020\000\022\025\n\021UPDATE_PHASE_ID" +
-        "LE\020\001\022\031\n\025UPDATE_PHASE_CHECKING\020\002\022\032\n\026UPDAT" +
-        "E_PHASE_AVAILABLE\020\003\022\034\n\030UPDATE_PHASE_DOWN" +
-        "LOADING\020\004\022\031\n\025UPDATE_PHASE_UPDATING\020\005\022\032\n\026" +
-        "UPDATE_PHASE_COMPLETED\020\006\022\027\n\023UPDATE_PHASE" +
-        "_FAILED\020\007Br\n\023com.harnessgroup.v1P\001ZFgith" +
-        "ub.com/zhangjiongai-debug/HarnessGroup/g" +
-        "en/go/harness/v1;harnessv1\252\002\nHarness.V1\272" +
-        "\002\003HV1b\006proto3"
+        "OK_STAGE_STOP\020\004*\307\001\n\013PauseReason\022\034\n\030PAUSE" +
+        "_REASON_UNSPECIFIED\020\000\022\033\n\027PAUSE_REASON_TU" +
+        "RN_LIMIT\020\001\022\033\n\027PAUSE_REASON_LOOP_GUARD\020\002\022" +
+        "\033\n\027PAUSE_REASON_MAX_TOKENS\020\003\022$\n PAUSE_RE" +
+        "ASON_MALFORMED_TOOL_CALL\020\004\022\035\n\031PAUSE_REAS" +
+        "ON_USER_STOPPED\020\005*\347\001\n\013UpdatePhase\022\034\n\030UPD" +
+        "ATE_PHASE_UNSPECIFIED\020\000\022\025\n\021UPDATE_PHASE_" +
+        "IDLE\020\001\022\031\n\025UPDATE_PHASE_CHECKING\020\002\022\032\n\026UPD" +
+        "ATE_PHASE_AVAILABLE\020\003\022\034\n\030UPDATE_PHASE_DO" +
+        "WNLOADING\020\004\022\031\n\025UPDATE_PHASE_UPDATING\020\005\022\032" +
+        "\n\026UPDATE_PHASE_COMPLETED\020\006\022\027\n\023UPDATE_PHA" +
+        "SE_FAILED\020\007Br\n\023com.harnessgroup.v1P\001ZFgi" +
+        "thub.com/zhangjiongai-debug/HarnessGroup" +
+        "/gen/go/harness/v1;harnessv1\252\002\nHarness.V" +
+        "1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,

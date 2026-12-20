@@ -929,6 +929,21 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int CONTINUE_RUN_FIELD_NUMBER = 23;
+  private boolean continueRun_ = false;
+  /**
+   * <pre>
+   * When true the worker resumes from history_messages without appending a new user_input.
+   * </pre>
+   *
+   * <code>bool continue_run = 23 [json_name = "continueRun"];</code>
+   * @return The continueRun.
+   */
+  @java.lang.Override
+  public boolean getContinueRun() {
+    return continueRun_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -996,6 +1011,9 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(githubBotEmail_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 22, githubBotEmail_);
+    }
+    if (continueRun_ != false) {
+      output.writeBool(23, continueRun_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -1110,6 +1128,10 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(githubBotEmail_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(22, githubBotEmail_);
     }
+    if (continueRun_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(23, continueRun_);
+    }
     return size;
   }
   @java.lang.Override
@@ -1193,6 +1215,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getGithubBotName())) return false;
     if (!getGithubBotEmail()
         .equals(other.getGithubBotEmail())) return false;
+    if (getContinueRun()
+        != other.getContinueRun()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1272,6 +1296,9 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getGithubBotName().hashCode();
     hash = (37 * hash) + GITHUB_BOT_EMAIL_FIELD_NUMBER;
     hash = (53 * hash) + getGithubBotEmail().hashCode();
+    hash = (37 * hash) + CONTINUE_RUN_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getContinueRun());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1501,6 +1528,7 @@ private static final long serialVersionUID = 0L;
       githubTokenExpiresAtUnixMs_ = 0L;
       githubBotName_ = "";
       githubBotEmail_ = "";
+      continueRun_ = false;
       return this;
     }
 
@@ -1656,6 +1684,10 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x00200000) != 0)) {
         result.githubBotEmail_ = githubBotEmail_;
         ;
+      }
+      if (((from_bitField0_ & 0x00400000) != 0)) {
+        result.continueRun_ = continueRun_;
+        
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1906,6 +1938,9 @@ private static final long serialVersionUID = 0L;
         bitField0_ |= 0x00200000;
         onChanged();
       }
+      if (other.getContinueRun() != false) {
+        setContinueRun(other.getContinueRun());
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -2089,6 +2124,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00200000;
               break;
             } // case 178
+            case 184: {
+              continueRun_ = input.readBool();
+              bitField0_ |= 0x00400000;
+              break;
+            } // case 184
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -4890,6 +4930,50 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       githubBotEmail_ = value;
       bitField0_ |= 0x00200000;
+      onChanged();
+      return this;
+    }
+
+    private boolean continueRun_ ;
+    /**
+     * <pre>
+     * When true the worker resumes from history_messages without appending a new user_input.
+     * </pre>
+     *
+     * <code>bool continue_run = 23 [json_name = "continueRun"];</code>
+     * @return The continueRun.
+     */
+    @java.lang.Override
+    public boolean getContinueRun() {
+      return continueRun_;
+    }
+    /**
+     * <pre>
+     * When true the worker resumes from history_messages without appending a new user_input.
+     * </pre>
+     *
+     * <code>bool continue_run = 23 [json_name = "continueRun"];</code>
+     * @param value The continueRun to set.
+     * @return This builder for chaining.
+     */
+    public Builder setContinueRun(boolean value) {
+
+      continueRun_ = value;
+      bitField0_ |= 0x00400000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When true the worker resumes from history_messages without appending a new user_input.
+     * </pre>
+     *
+     * <code>bool continue_run = 23 [json_name = "continueRun"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearContinueRun() {
+      bitField0_ = (bitField0_ & ~0x00400000);
+      continueRun_ = false;
       onChanged();
       return this;
     }

@@ -169,6 +169,27 @@ private struct GeneralSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section("目标评估") {
+                Picker(
+                    "评估器模型",
+                    selection: Binding(
+                        get: { store.evaluatorModelProfileID },
+                        set: { store.setEvaluatorModelProfileID($0) }
+                    )
+                ) {
+                    Text("与当前模型相同").tag("")
+                    if !store.evaluatorModelProfileID.isEmpty,
+                       !store.modelProfiles.contains(where: { $0.id == store.evaluatorModelProfileID }) {
+                        Text("原评估器不可用，请重新选择").tag(store.evaluatorModelProfileID)
+                    }
+                    ForEach(store.modelProfiles) { item in
+                        Text(item.name).tag(item.id)
+                    }
+                }
+                Text("设定目标后，智能体每次准备结束时由独立评估器检查完成条件；若独立评估器认证失败或响应异常，将明确提示「目标未验证」。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("工作台") {
                 Picker("每个工作区显示的最近会话", selection: $recentCount) {
                     ForEach([3, 5, 10, 20], id: \.self) { Text("\($0) 个").tag($0) }

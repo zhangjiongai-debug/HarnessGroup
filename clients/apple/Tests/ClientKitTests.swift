@@ -191,6 +191,7 @@ struct ClientKitTestRunner {
         try testVersionComparisonEdgeCases()
         try testReleasePaginationHelpers()
         try testRunStreamKeepaliveAndReconnect()
+        try testPauseContinueAndGoalEvaluatorDTOs()
         try testChatGPTOAuthClient()
 
         print("All macOS ClientKit tests passed!")
@@ -646,5 +647,102 @@ extension ClientKitTestRunner {
         assert(!ComposerDraft(attachments: [image]).isEmpty)
         assert(RunStreamSupport.outcome(runID: "run-1", summary: nil) == .unknown)
         print("Run stream keepalive / reconnect tests passed!")
+    }
+
+    static func testPauseContinueAndGoalEvaluatorDTOs() throws {
+        // 1. RunStatusDTO.paused & PauseReasonDTO string + numeric decoding
+        let pausedByName = try JSONDecoder().decode(RunStatusDTO.self, from: Data(#""RUN_STATUS_PAUSED""#.utf8))
+        let pausedByNum = try JSONDecoder().decode(RunStatusDTO.self, from: Data("12".utf8))
+        assert(pausedByName == .paused && pausedByNum == .paused)
+        assert(pausedByName.isTerminal && pausedByName.badgeText == "已暂停")
+
+        for (num, expected) in [
+            (0, PauseReasonDTO.unspecified),
+            (1, .turnLimit),
+            (2, .loopGuard),
+            (3, .maxTokens),
+            (4, .malformedToolCall),
+            (5, .userStopped),
+        ] {
+            let decodedNum = try JSONDecoder().decode(PauseReasonDTO.self, from: Data("\(num)".utf8))
+            let decodedStr = try JSONDecoder().decode(PauseReasonDTO.self, from: Data("\"\(expected.rawValue)\"".utf8))
+            assert(decodedNum == expected && decodedStr == expected)
+            if expected != .unspecified {
+                assert(!expected.defaultDisplayText.isEmpty)
+            }
+        }
+
+        // 2. RunEventDTO.runPaused terminal event & RunCompletedDTO.goalUnverifiedReason
+        let pausedEventJSON = """
+        {"runId":"run-9","seq":"4","runPaused":{"reason":"PAUSE_REASON_MAX_TOKENS","detail":"单次输出连续触发 token 上限，已暂停","goalUnverifiedReason":"目标未验证：HTTP 401"}}
+        """
+        let pausedEvent = try JSONDecoder().decode(RunEventDTO.self, from: Data(pausedEventJSON.utf8))
+        assert(!RunStreamSupport.isKeepalive(pausedEvent))
+        assert(RunStreamSupport.isTerminalEvent(pausedEvent))
+        assert(pausedEvent.runPaused?.reason == .maxTokens)
+        assert(pausedEvent.runPaused?.detail == "单次输出连续触发 token 上限，已暂停")
+        assert(pausedEvent.runPaused?.goalUnverifiedReason == "目标未验证：HTTP 401")
+
+        let pausedStatusEvent = try JSONDecoder().decode(
+            RunEventDTO.self,
+            from: Data(#"{"runId":"run-9","seq":"5","statusChanged":{"status":"RUN_STATUS_PAUSED"}}"#.utf8)
+        )
+        assert(RunStreamSupport.isTerminalEvent(pausedStatusEvent))
+
+        let completedUnverified = try JSONDecoder().decode(
+            RunEventDTO.self,
+            from: Data(#"{"runId":"run-9","seq":"6","runCompleted":{"goalUnverifiedReason":"目标未验证：评估器认证失败"}}"#.utf8)
+        )
+        assert(completedUnverified.runCompleted?.goalUnverifiedReason == "目标未验证：评估器认证失败")
+
+        // 3. SessionSummaryDTO & RunRecordDTO pause / goalUnverified fields
+        let summaryJSON = """
+        {"id":"s-pause","activeRunId":"","lastRunStatus":"RUN_STATUS_PAUSED","lastPauseReason":4,"lastPauseDetail":"模型连续输出未解析的工具标记，已暂停","lastGoalUnverifiedReason":"目标未验证：超时"}
+        """
+        let summary = try JSONDecoder().decode(SessionSummaryDTO.self, from: Data(summaryJSON.utf8))
+        assert(summary.lastRunStatus == .paused)
+        assert(summary.lastPauseReason == .malformedToolCall)
+        assert(summary.lastPauseDetail == "模型连续输出未解析的工具标记，已暂停")
+        assert(summary.lastGoalUnverifiedReason == "目标未验证：超时")
+        assert(RunStreamSupport.outcome(runID: "run-9", summary: summary) == .finished(.paused))
+
+        let rec = try JSONDecoder().decode(
+            RunRecordDTO.self,
+            from: Data(#"{"runId":"run-9","sessionId":"s-pause","status":12,"pauseReason":"PAUSE_REASON_TURN_LIMIT","pauseDetail":"轮数上限","goalUnverifiedReason":"目标未验证"}"#.utf8)
+        )
+        assert(rec.status == .paused && rec.pauseReason == .turnLimit && rec.pauseDetail == "轮数上限" && rec.goalUnverifiedReason == "目标未验证")
+
+        // 4. supportsContinueRun & SubmitTurnRequestDTO continueRun without userInput
+        assert(!RunStreamSupport.supportsContinueRun(apiVersion: "v1.0.0"))
+        assert(!RunStreamSupport.supportsContinueRun(apiVersion: "v1.1.0"))
+        assert(RunStreamSupport.supportsContinueRun(apiVersion: "v1.2.0"))
+        assert(RunStreamSupport.supportsContinueRun(apiVersion: "v1.10.0"))
+
+        var contReq = SubmitTurnRequestDTO(
+            projectId: "default",
+            sessionId: "s-pause",
+            userInput: nil,
+            mainModelProfileId: "m-main",
+            evaluatorModelProfileId: "m-eval",
+            continueRun: true
+        )
+        contReq.continueRun = true
+        let reqData = try JSONEncoder().encode(contReq)
+        let reqObj = try JSONSerialization.jsonObject(with: reqData) as? [String: Any]
+        assert(reqObj?["continueRun"] as? Bool == true)
+        assert(reqObj?["userInput"] == nil)
+        assert(reqObj?["evaluatorModelProfileId"] as? String == "m-eval")
+
+        // 5. Reactive / Auto compact summary recognition & Evaluator usage category
+        let reactiveCompact = ChatMessageDTO(role: "user", blocks: [.textBlock("[Reactive compact]\n摘要")], synthetic: true)
+        let autoCompact = ChatMessageDTO(role: "user", blocks: [.textBlock("[Auto compact]\n摘要")], synthetic: true)
+        assert(reactiveCompact.isCompactSummary && autoCompact.isCompactSummary)
+
+        let evalUsage = try JSONDecoder().decode(
+            UsageRecordDTO.self,
+            from: Data(#"{"category":8,"usage":{"inputTokens":"120","outputTokens":"30"}}"#.utf8)
+        )
+        assert(!evalUsage.isMain && !evalUsage.isCompaction && evalUsage.category == "USAGE_CATEGORY_EVALUATOR")
+        print("Pause / continue & goal evaluator DTO tests passed!")
     }
 }

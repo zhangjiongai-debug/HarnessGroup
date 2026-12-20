@@ -228,5 +228,20 @@ public interface RunEventOrBuilder extends
    */
   com.harnessgroup.v1.RunFailedOrBuilder getRunFailedOrBuilder();
 
+  /**
+   * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+   * @return Whether the runPaused field is set.
+   */
+  boolean hasRunPaused();
+  /**
+   * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+   * @return The runPaused.
+   */
+  com.harnessgroup.v1.RunPaused getRunPaused();
+  /**
+   * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+   */
+  com.harnessgroup.v1.RunPausedOrBuilder getRunPausedOrBuilder();
+
   com.harnessgroup.v1.RunEvent.PayloadCase getPayloadCase();
 }

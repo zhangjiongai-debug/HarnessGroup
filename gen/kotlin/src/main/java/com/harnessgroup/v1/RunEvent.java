@@ -69,6 +69,7 @@ private static final long serialVersionUID = 0L;
     IMAGE_BUILD_LOG(14),
     RUN_COMPLETED(15),
     RUN_FAILED(16),
+    RUN_PAUSED(17),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -98,6 +99,7 @@ private static final long serialVersionUID = 0L;
         case 14: return IMAGE_BUILD_LOG;
         case 15: return RUN_COMPLETED;
         case 16: return RUN_FAILED;
+        case 17: return RUN_PAUSED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -690,6 +692,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int RUN_PAUSED_FIELD_NUMBER = 17;
+  /**
+   * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+   * @return Whether the runPaused field is set.
+   */
+  @java.lang.Override
+  public boolean hasRunPaused() {
+    return payloadCase_ == 17;
+  }
+  /**
+   * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+   * @return The runPaused.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.RunPaused getRunPaused() {
+    if (payloadCase_ == 17) {
+       return (com.harnessgroup.v1.RunPaused) payload_;
+    }
+    return com.harnessgroup.v1.RunPaused.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.RunPausedOrBuilder getRunPausedOrBuilder() {
+    if (payloadCase_ == 17) {
+       return (com.harnessgroup.v1.RunPaused) payload_;
+    }
+    return com.harnessgroup.v1.RunPaused.getDefaultInstance();
+  }
+  private void writeRunPausedField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.RunPaused tmp = (com.harnessgroup.v1.RunPaused) payload_;
+    output.writeUInt32NoTag(138);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -751,6 +792,9 @@ private static final long serialVersionUID = 0L;
     }
     if (payloadCase_ == 16) {
       writeRunFailedField(output);
+    }
+    if (payloadCase_ == 17) {
+      writeRunPausedField(output);
     }
     getUnknownFields().writeTo(output);
   }
@@ -816,6 +860,10 @@ private static final long serialVersionUID = 0L;
     if (payloadCase_ == 16) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(16, (com.harnessgroup.v1.RunFailed) payload_);
+    }
+    if (payloadCase_ == 17) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(17, (com.harnessgroup.v1.RunPaused) payload_);
     }
     return size;
   }
@@ -899,6 +947,10 @@ private static final long serialVersionUID = 0L;
         if (!getRunFailed()
             .equals(other.getRunFailed())) return false;
         break;
+      case 17:
+        if (!getRunPaused()
+            .equals(other.getRunPaused())) return false;
+        break;
       case 0:
       default:
     }
@@ -971,6 +1023,10 @@ private static final long serialVersionUID = 0L;
       case 16:
         hash = (37 * hash) + RUN_FAILED_FIELD_NUMBER;
         hash = (53 * hash) + getRunFailed().hashCode();
+        break;
+      case 17:
+        hash = (37 * hash) + RUN_PAUSED_FIELD_NUMBER;
+        hash = (53 * hash) + getRunPaused().hashCode();
         break;
       case 0:
       default:
@@ -1143,9 +1199,12 @@ private static final long serialVersionUID = 0L;
       if (runFailedBuilder_ != null) {
         runFailedBuilder_.clear();
       }
+      if (runPausedBuilder_ != null) {
+        runPausedBuilder_.clear();
+      }
       payloadCase_ = 0;
       payload_ = null;
-      bitField0_ = (bitField0_ & ~0x0000fff0);
+      bitField0_ = (bitField0_ & ~0x0001fff0);
       return this;
     }
 
@@ -1273,6 +1332,13 @@ private static final long serialVersionUID = 0L;
         result.payloadCase_ = 16;
         ;
       }
+      if (((from_bitField0_ & 0x00010000) != 0)) {
+        result.payload_ = runPausedBuilder_ == null
+            ? payload_
+            : runPausedBuilder_.build();
+        result.payloadCase_ = 17;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00002000);
       if ((from_bitField0_ & 0x00002000) != 0) {
         result.payloadCase_ = payloadCase_;
@@ -1366,6 +1432,10 @@ private static final long serialVersionUID = 0L;
         }
         case RUN_FAILED: {
           mergeRunFailed(other.getRunFailed());
+          break;
+        }
+        case RUN_PAUSED: {
+          mergeRunPaused(other.getRunPaused());
           break;
         }
         case PAYLOAD_NOT_SET: {
@@ -1464,6 +1534,10 @@ private static final long serialVersionUID = 0L;
               parseRunFailed(input, extensionRegistry);
               break;
             } // case 130
+            case 138: {
+              parseRunPaused(input, extensionRegistry);
+              break;
+            } // case 138
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1488,7 +1562,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearPayload() {
-      bitField0_ = (bitField0_ & ~0x0000fff0);
+      bitField0_ = (bitField0_ & ~0x0001fff0);
       payloadCase_ = 0;
       payload_ = null;
       onChanged();
@@ -1497,7 +1571,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearPayloadHasBits() {
-      bitField0_ = (bitField0_ & ~0x0000fff0);
+      bitField0_ = (bitField0_ & ~0x0001fff0);
     }
 
     private int bitField0_;
@@ -3773,6 +3847,183 @@ private static final long serialVersionUID = 0L;
         payloadCase_ = 16;
         bitField0_ |= 0x00008000; // fallthrough
       case 16:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.RunPaused, com.harnessgroup.v1.RunPaused.Builder, com.harnessgroup.v1.RunPausedOrBuilder> runPausedBuilder_;
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     * @return Whether the runPaused field is set.
+     */
+    @java.lang.Override
+    public boolean hasRunPaused() {
+      return payloadCase_ == 17;
+    }
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     * @return The runPaused.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.RunPaused getRunPaused() {
+      if (runPausedBuilder_ == null) {
+        if (payloadCase_ == 17) {
+          return (com.harnessgroup.v1.RunPaused) payload_;
+        }
+        return com.harnessgroup.v1.RunPaused.getDefaultInstance();
+      } else {
+        if (payloadCase_ == 17) {
+          return runPausedBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.RunPaused.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     */
+    public Builder setRunPaused(com.harnessgroup.v1.RunPaused value) {
+      if (runPausedBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        payload_ = value;
+        onChanged();
+      } else {
+        runPausedBuilder_.setMessage(value);
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 17;
+        bitField0_ |= 0x00010000; // fallthrough
+      case 17:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     */
+    public Builder setRunPaused(
+        com.harnessgroup.v1.RunPaused.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setRunPaused(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     */
+    public Builder mergeRunPaused(com.harnessgroup.v1.RunPaused value) {
+      if (runPausedBuilder_ == null) {
+        if (payloadCase_ == 17 &&
+            payload_ != com.harnessgroup.v1.RunPaused.getDefaultInstance()) {
+          payload_ = com.harnessgroup.v1.RunPaused.newBuilder((com.harnessgroup.v1.RunPaused) payload_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          payload_ = value;
+        }
+        onChanged();
+      } else {
+        if (payloadCase_ == 17) {
+          runPausedBuilder_.mergeFrom(value);
+        } else {
+          runPausedBuilder_.setMessage(value);
+        }
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 17;
+        bitField0_ |= 0x00010000; // fallthrough
+      case 17:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     */
+    public Builder clearRunPaused() {
+      if (runPausedBuilder_ == null) {
+        if (payloadCase_ == 17) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00010000);
+          payload_ = null;
+          onChanged();
+        }
+      } else {
+        if (payloadCase_ == 17) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00010000);
+          payload_ = null;
+        }
+        runPausedBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     */
+    public com.harnessgroup.v1.RunPaused.Builder getRunPausedBuilder() {
+      return internalGetRunPausedFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.RunPausedOrBuilder getRunPausedOrBuilder() {
+      if ((payloadCase_ == 17) && (runPausedBuilder_ != null)) {
+        return runPausedBuilder_.getMessageOrBuilder();
+      } else {
+        if (payloadCase_ == 17) {
+          return (com.harnessgroup.v1.RunPaused) payload_;
+        }
+        return com.harnessgroup.v1.RunPaused.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.RunPaused run_paused = 17 [json_name = "runPaused"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.RunPaused, com.harnessgroup.v1.RunPaused.Builder, com.harnessgroup.v1.RunPausedOrBuilder> 
+        internalGetRunPausedFieldBuilder() {
+      if (runPausedBuilder_ == null) {
+        if (!(payloadCase_ == 17)) {
+          payload_ = com.harnessgroup.v1.RunPaused.getDefaultInstance();
+        }
+        runPausedBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.RunPaused, com.harnessgroup.v1.RunPaused.Builder, com.harnessgroup.v1.RunPausedOrBuilder>(
+                (com.harnessgroup.v1.RunPaused) payload_,
+                getParentForChildren(),
+                isClean());
+        payload_ = null;
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 17;
+        bitField0_ |= 0x00010000; // fallthrough
+      case 17:
+        break;
+      }
+      onChanged();
+      return runPausedBuilder_;
+    }
+    private void parseRunPaused(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetRunPausedFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 17;
+        bitField0_ |= 0x00010000; // fallthrough
+      case 17:
         break;
       }
     }

@@ -84,6 +84,32 @@ struct ChatWorkbenchColumn: View {
                 .font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 Spacer()
             }
+        } else {
+            if !store.goalUnverifiedReason.isEmpty && store.goalCondition == nil {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text(store.goalUnverifiedReason)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                    Spacer()
+                }
+                .padding(10)
+                .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+            }
+            if let pauseText = store.resumablePauseText {
+                PauseNoticeRow(
+                    text: pauseText,
+                    date: store.runEndedAt,
+                    onContinue: { store.continueRun() }
+                )
+            } else if store.runStatus == .paused {
+                PauseNoticeRow(
+                    text: store.pauseDetail.isEmpty ? "任务已暂停" : store.pauseDetail,
+                    date: store.runEndedAt,
+                    onContinue: nil
+                )
+            }
         }
     }
 
@@ -181,6 +207,11 @@ struct ChatWorkbenchColumn: View {
             .onChange(of: store.pendingInterrupts.count) {
                 if !store.pendingInterrupts.isEmpty { proxy.scrollTo("compact-end", anchor: .bottom) }
             }
+            .onChange(of: store.runStatus) {
+                if store.runStatus == .paused || store.canContinueRun {
+                    proxy.scrollTo("compact-end", anchor: .bottom)
+                }
+            }
         }
     }
 
@@ -267,6 +298,11 @@ struct ChatWorkbenchColumn: View {
                 }
                 .onChange(of: store.pendingInterrupts.count) {
                     if !store.pendingInterrupts.isEmpty { proxy.scrollTo("end", anchor: .bottom) }
+                }
+                .onChange(of: store.runStatus) {
+                    if follow && (store.runStatus == .paused || store.canContinueRun) {
+                        proxy.scrollTo("end", anchor: .bottom)
+                    }
                 }
                 .overlay(alignment: .bottom) {
                     if !follow {
@@ -550,5 +586,38 @@ private struct ApprovalCardView: View {
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.12)))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.orange.opacity(0.45), lineWidth: 1))
+    }
+}
+
+private struct PauseNoticeRow: View {
+    let text: String
+    let date: Date?
+    let onContinue: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "pause.circle.fill")
+                .foregroundStyle(.orange)
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+            if let onContinue {
+                Button("继续运行", action: onContinue)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("continue-paused-run-button")
+            }
+            Spacer()
+            if let date {
+                Text(date, format: .dateTime.hour().minute().second())
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.orange.opacity(0.28), lineWidth: 1))
     }
 }

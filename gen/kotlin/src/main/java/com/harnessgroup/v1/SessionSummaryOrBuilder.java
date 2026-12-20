@@ -98,4 +98,39 @@ public interface SessionSummaryOrBuilder extends
    * @return The updatedAtUnixMs.
    */
   long getUpdatedAtUnixMs();
+
+  /**
+   * <code>.harness.v1.PauseReason last_pause_reason = 10 [json_name = "lastPauseReason"];</code>
+   * @return The enum numeric value on the wire for lastPauseReason.
+   */
+  int getLastPauseReasonValue();
+  /**
+   * <code>.harness.v1.PauseReason last_pause_reason = 10 [json_name = "lastPauseReason"];</code>
+   * @return The lastPauseReason.
+   */
+  com.harnessgroup.v1.PauseReason getLastPauseReason();
+
+  /**
+   * <code>string last_pause_detail = 11 [json_name = "lastPauseDetail"];</code>
+   * @return The lastPauseDetail.
+   */
+  java.lang.String getLastPauseDetail();
+  /**
+   * <code>string last_pause_detail = 11 [json_name = "lastPauseDetail"];</code>
+   * @return The bytes for lastPauseDetail.
+   */
+  com.google.protobuf.ByteString
+      getLastPauseDetailBytes();
+
+  /**
+   * <code>string last_goal_unverified_reason = 12 [json_name = "lastGoalUnverifiedReason"];</code>
+   * @return The lastGoalUnverifiedReason.
+   */
+  java.lang.String getLastGoalUnverifiedReason();
+  /**
+   * <code>string last_goal_unverified_reason = 12 [json_name = "lastGoalUnverifiedReason"];</code>
+   * @return The bytes for lastGoalUnverifiedReason.
+   */
+  com.google.protobuf.ByteString
+      getLastGoalUnverifiedReasonBytes();
 }

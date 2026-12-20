@@ -525,6 +525,31 @@ public object SubmitTurnRequestKt {
     public fun hasLightweightReasoningEffort(): kotlin.Boolean {
       return _builder.hasLightweightReasoningEffort()
     }
+
+    /**
+     * ```
+     * Resume a paused or interrupted session without appending a new user message.
+     * ```
+     *
+     * `bool continue_run = 18 [json_name = "continueRun"];`
+     */
+    public var continueRun: kotlin.Boolean
+      @kotlin.jvm.JvmName("getContinueRun")
+        get() = _builder.continueRun
+      @kotlin.jvm.JvmName("setContinueRun")
+        set(value) {
+        _builder.continueRun = value
+      }
+    /**
+     * ```
+     * Resume a paused or interrupted session without appending a new user message.
+     * ```
+     *
+     * `bool continue_run = 18 [json_name = "continueRun"];`
+     */
+    public fun clearContinueRun() {
+      _builder.clearContinueRun()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

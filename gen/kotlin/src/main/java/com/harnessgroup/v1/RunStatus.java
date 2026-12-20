@@ -59,6 +59,10 @@ public enum RunStatus
    * <code>RUN_STATUS_FAILED_WORKER_LOST = 11;</code>
    */
   RUN_STATUS_FAILED_WORKER_LOST(11),
+  /**
+   * <code>RUN_STATUS_PAUSED = 12;</code>
+   */
+  RUN_STATUS_PAUSED(12),
   UNRECOGNIZED(-1),
   ;
 
@@ -119,6 +123,10 @@ public enum RunStatus
    * <code>RUN_STATUS_FAILED_WORKER_LOST = 11;</code>
    */
   public static final int RUN_STATUS_FAILED_WORKER_LOST_VALUE = 11;
+  /**
+   * <code>RUN_STATUS_PAUSED = 12;</code>
+   */
+  public static final int RUN_STATUS_PAUSED_VALUE = 12;
 
 
   public final int getNumber() {
@@ -157,6 +165,7 @@ public enum RunStatus
       case 9: return RUN_STATUS_FAILED;
       case 10: return RUN_STATUS_CANCELLED;
       case 11: return RUN_STATUS_FAILED_WORKER_LOST;
+      case 12: return RUN_STATUS_PAUSED;
       default: return null;
     }
   }

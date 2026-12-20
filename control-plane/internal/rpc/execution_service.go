@@ -47,7 +47,8 @@ func isTerminalRunStatus(st v1.RunStatus) bool {
 	case v1.RunStatus_RUN_STATUS_COMPLETED,
 		v1.RunStatus_RUN_STATUS_FAILED,
 		v1.RunStatus_RUN_STATUS_CANCELLED,
-		v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST:
+		v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST,
+		v1.RunStatus_RUN_STATUS_PAUSED:
 		return true
 	}
 	return false
@@ -96,7 +97,15 @@ func (s *ExecutionService) SubmitTurn(
 	input := msg.UserInput
 	if inline := msg.InlineDispatch; inline != nil {
 		projectID, sessionID, title = inline.ProjectId, inline.SessionId, "API 会话"
-		input = inline.UserInput
+		if inline.ContinueRun {
+			input = nil
+			inline.UserInput = nil
+		} else {
+			input = inline.UserInput
+		}
+	} else if msg.ContinueRun {
+		input = nil
+		msg.UserInput = nil
 	} else if !msg.CompactContext && input == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_input is required"))
 	}
@@ -111,7 +120,7 @@ func (s *ExecutionService) SubmitTurn(
 			input.CreatedAtUnixMs = now
 		}
 	}
-	if msg.InlineDispatch == nil && !msg.CompactContext {
+	if msg.InlineDispatch == nil && !msg.CompactContext && !msg.ContinueRun {
 		// Queue only request options, never a resolved bundle with decrypted keys
 		// or a snapshot of history. Workspace overrides may contain credentials.
 		opts := proto.Clone(msg).(*v1.SubmitTurnRequest)
@@ -224,6 +233,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			Models:          routing,
 			Policy:          resolvePolicy(msg.PolicyOverride, proj),
 			CompactContext:  msg.CompactContext,
+			ContinueRun:     msg.ContinueRun,
 		}
 	}
 	// Never let an inline request redirect a worker's files or credentials.
@@ -321,11 +331,7 @@ func (s *ExecutionService) SubscribeRunEvents(
 		return connect.NewError(connect.CodeNotFound, err)
 	}
 	if err == nil {
-		switch rec.Status {
-		case v1.RunStatus_RUN_STATUS_COMPLETED,
-			v1.RunStatus_RUN_STATUS_FAILED,
-			v1.RunStatus_RUN_STATUS_CANCELLED,
-			v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST:
+		if isTerminalRunStatus(rec.Status) {
 			// Drain any final events still buffered in liveCh before closing.
 			for {
 				select {
@@ -552,8 +558,18 @@ func (s *ExecutionService) resolveModelRouting(
 		return nil, err
 	}
 	routing := &v1.ModelRouting{Main: mainEp}
-	if req.EvaluatorModelProfileId != "" {
-		if ep, e := s.loadDecryptedModelEndpoint(ctx, req.EvaluatorModelProfileId, false); e == nil {
+	if evalID := strings.TrimSpace(req.EvaluatorModelProfileId); evalID != "" {
+		ep, e := s.loadDecryptedModelEndpoint(ctx, evalID, false)
+		if e != nil {
+			// R07: Never silently fall back to main model when an explicit evaluator profile fails to load/decrypt.
+			// Dispatch an explicit broken evaluator endpoint so the worker reports Goal Unverified with the exact reason.
+			routing.Evaluator = &v1.ModelEndpoint{
+				ProfileId: evalID,
+				Name:      evalID,
+				Model:     "",
+				BaseUrl:   "",
+			}
+		} else {
 			routing.Evaluator = ep
 		}
 	}

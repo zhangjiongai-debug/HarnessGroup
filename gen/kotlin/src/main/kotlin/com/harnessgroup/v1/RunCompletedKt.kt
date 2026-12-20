@@ -99,6 +99,23 @@ public object RunCompletedKt {
     public fun clearSummary() {
       _builder.clearSummary()
     }
+
+    /**
+     * `string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];`
+     */
+    public var goalUnverifiedReason: kotlin.String
+      @kotlin.jvm.JvmName("getGoalUnverifiedReason")
+        get() = _builder.goalUnverifiedReason
+      @kotlin.jvm.JvmName("setGoalUnverifiedReason")
+        set(value) {
+        _builder.goalUnverifiedReason = value
+      }
+    /**
+     * `string goal_unverified_reason = 4 [json_name = "goalUnverifiedReason"];`
+     */
+    public fun clearGoalUnverifiedReason() {
+      _builder.clearGoalUnverifiedReason()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

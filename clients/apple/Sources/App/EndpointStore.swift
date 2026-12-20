@@ -47,6 +47,7 @@ final class EndpointStore: ObservableObject {
 
     @Published var modelProfiles: [ModelProfileDTO] = []
     @Published var selectedModelProfileID: String = ""
+    @Published var evaluatorModelProfileID: String = ""
 
     @Published var memories: [MemoryItemDTO] = []
     @Published var skills: [SkillBundleDTO] = []
@@ -72,10 +73,18 @@ final class EndpointStore: ObservableObject {
         (UserDefaults.standard.dictionary(forKey: "composer.planModes") as? [String: Bool]) ?? [:]
     private var goals: [String: String] =
         (UserDefaults.standard.dictionary(forKey: "composer.goals") as? [String: String]) ?? [:]
+    private var evaluatorModels: [String: String] =
+        (UserDefaults.standard.dictionary(forKey: "settings.evaluatorModelProfileIDs") as? [String: String]) ?? [:]
 
     private func persistComposerModes() {
         UserDefaults.standard.set(planModes, forKey: "composer.planModes")
         UserDefaults.standard.set(goals, forKey: "composer.goals")
+    }
+
+    func setEvaluatorModelProfileID(_ id: String) {
+        evaluatorModelProfileID = id
+        evaluatorModels[selectedEndpointID] = id.isEmpty ? nil : id
+        UserDefaults.standard.set(evaluatorModels, forKey: "settings.evaluatorModelProfileIDs")
     }
     @Published var permissionMode: PermissionModeDTO = .ask
     @Published var sandboxEnabled: Bool = true
@@ -85,6 +94,9 @@ final class EndpointStore: ObservableObject {
     @Published var activeRunID: String = ""
     @Published var runStatus: RunStatusDTO = .unspecified
     @Published var runStatusDetail: String = ""
+    @Published var pauseReason: PauseReasonDTO = .unspecified
+    @Published var pauseDetail: String = ""
+    @Published var goalUnverifiedReason: String = ""
     @Published var runRound: Int32 = 0
     @Published var runMaxRounds: Int32 = 0
     @Published var runStartedAt: Date?
@@ -118,6 +130,27 @@ final class EndpointStore: ObservableObject {
 
     var supportsSessionQueue: Bool {
         RunStreamSupport.supportsSessionQueue(apiVersion: systemInfo?.apiVersion ?? "")
+    }
+
+    var supportsContinueRun: Bool {
+        RunStreamSupport.supportsContinueRun(apiVersion: systemInfo?.apiVersion ?? "")
+    }
+
+    var canContinueRun: Bool {
+        guard isConnected, !isConnecting, !loadingSession, !updatingReasoning, !submitting,
+              !isRunningTurn, compactStartedAt == nil, supportsContinueRun,
+              let detail = activeSessionDetail, !detail.messages.isEmpty
+        else { return false }
+        if runStatus == .paused { return true }
+        if runStatus == .cancelled && pauseReason == .userStopped { return true }
+        return false
+    }
+
+    var resumablePauseText: String? {
+        guard canContinueRun else { return nil }
+        if !pauseDetail.isEmpty { return pauseDetail }
+        let fallback = pauseReason.defaultDisplayText
+        return fallback.isEmpty ? "任务已暂停，可点击继续执行" : fallback
     }
 
     private func refreshQueue() {
@@ -304,6 +337,7 @@ final class EndpointStore: ObservableObject {
 
     init() {
         loadSavedEndpoints()
+        evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
     }
 
     func bootstrap() {
@@ -381,6 +415,9 @@ final class EndpointStore: ObservableObject {
         activeRunID = ""
         runStatus = .unspecified
         runStatusDetail = ""
+        pauseReason = .unspecified
+        pauseDetail = ""
+        goalUnverifiedReason = ""
         runRound = 0
         runMaxRounds = 0
         runStartedAt = nil
@@ -407,6 +444,7 @@ final class EndpointStore: ObservableObject {
         selectedEndpointID = id
         selectedProjectID = "default"
         selectedModelProfileID = ""
+        evaluatorModelProfileID = evaluatorModels[id] ?? ""
         targetWorkerID = ""
         activeClient = nil
         systemInfo = nil
@@ -568,6 +606,9 @@ final class EndpointStore: ObservableObject {
             planMode = planModes[sessionStateKey] ?? false
             goalCondition = goals[sessionStateKey]
             runStatus = detail.summary?.lastRunStatus ?? .unspecified
+            pauseReason = detail.summary?.lastPauseReason ?? .unspecified
+            pauseDetail = detail.summary?.lastPauseDetail ?? ""
+            goalUnverifiedReason = detail.summary?.lastGoalUnverifiedReason ?? ""
             if let activeRun = detail.summary?.activeRunId, !activeRun.isEmpty {
                 followRun(activeRun, status: runStatus)
             }
@@ -584,6 +625,49 @@ final class EndpointStore: ObservableObject {
         submitTurn(text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: draft.attachments, draft: draft)
     }
 
+    /// Resumes a paused or user-stopped session without appending a new user message.
+    func continueRun() {
+        guard canContinueRun, let client = activeClient else { return }
+        submitting = true
+        let revision = selectionRevision
+        compactResult = nil
+        connectionError = nil
+        composerNotice = nil
+
+        var target: ComputeTargetDTO?
+        if !targetWorkerID.isEmpty {
+            target = ComputeTargetDTO(workerId: targetWorkerID)
+        }
+
+        var req = SubmitTurnRequestDTO(
+            projectId: selectedProjectID,
+            sessionId: selectedSessionID,
+            userInput: nil,
+            target: target,
+            workspaceOverride: nil,
+            mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
+            evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
+            policyOverride: currentPolicy()
+        )
+        req.continueRun = true
+
+        Task {
+            do {
+                let res = try await client.submitTurn(req)
+                guard selectionRevision == revision else { return }
+                submitting = false
+                followRun(res.runId, status: res.status ?? .queued)
+                if let idx = sessions.firstIndex(where: { $0.id == res.sessionId }) {
+                    sessions[idx].activeRunId = activeRunID
+                }
+            } catch {
+                guard selectionRevision == revision else { return }
+                submitting = false
+                connectionError = error.localizedDescription
+            }
+        }
+    }
+
     private func followRun(_ id: String, status: RunStatusDTO) {
         guard !id.isEmpty, id != activeRunID else { return }
         if !compactRunID.isEmpty && id != compactRunID {
@@ -593,6 +677,9 @@ final class EndpointStore: ObservableObject {
         activeRunID = id
         runStatus = status
         runStatusDetail = status.badgeText
+        pauseReason = .unspecified
+        pauseDetail = ""
+        goalUnverifiedReason = ""
         runRound = 0
         runMaxRounds = Int32(runtimeSettings.effectiveInteractiveMaxTurns)
         runStartedAt = Date()
@@ -639,6 +726,7 @@ final class EndpointStore: ObservableObject {
             target: target,
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
+            evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
             policyOverride: policy
         )
 
@@ -672,6 +760,9 @@ final class EndpointStore: ObservableObject {
                         activeRunID = ""
                         liveDraft = nil
                         runStatus = detail.summary?.lastRunStatus ?? .completed
+                        pauseReason = detail.summary?.lastPauseReason ?? .unspecified
+                        pauseDetail = detail.summary?.lastPauseDetail ?? ""
+                        goalUnverifiedReason = detail.summary?.lastGoalUnverifiedReason ?? ""
                         refreshQueue()
                     } else {
                         followRun(owner, status: detail.summary?.lastRunStatus ?? .queued)
@@ -783,6 +874,11 @@ final class EndpointStore: ObservableObject {
                !runStatus.isTerminal || (runStatus == .completed && last != .completed) {
                 runStatus = last
             }
+            if let summary = refreshed.summary {
+                pauseReason = summary.lastPauseReason
+                pauseDetail = summary.lastPauseDetail
+                goalUnverifiedReason = summary.lastGoalUnverifiedReason
+            }
         }
         if let list { sessions = list }
         if let mems { memories = mems }
@@ -818,6 +914,10 @@ final class EndpointStore: ObservableObject {
         if let sc = ev.statusChanged {
             runStatus = sc.status
             runStatusDetail = sc.detail ?? sc.status.badgeText
+            if sc.status == .cancelled {
+                pauseReason = .userStopped
+                pauseDetail = sc.detail ?? "已由用户停止，可继续执行"
+            }
             if let r = sc.round, r > 0 { runRound = r }
             if let mr = sc.maxRounds { runMaxRounds = max(0, mr) }
             if runStartedAt == nil && !sc.status.isTerminal { runStartedAt = Date() }
@@ -893,9 +993,29 @@ final class EndpointStore: ObservableObject {
             runEndedAt = Date()
         }
 
-        if ev.runCompleted != nil {
+        if let paused = ev.runPaused {
+            runStatus = .paused
+            pauseReason = paused.reason ?? .unspecified
+            let detail = paused.detail ?? pauseReason.defaultDisplayText
+            pauseDetail = detail
+            runStatusDetail = detail.isEmpty ? "已暂停" : detail
+            if let gu = paused.goalUnverifiedReason, !gu.isEmpty {
+                goalUnverifiedReason = gu
+            }
+            liveDraft = nil
+            runEndedAt = Date()
+        }
+
+        if let completed = ev.runCompleted {
             runStatus = .completed
-            runStatusDetail = "已完成"
+            pauseReason = .unspecified
+            pauseDetail = ""
+            if let gu = completed.goalUnverifiedReason, !gu.isEmpty {
+                goalUnverifiedReason = gu
+                runStatusDetail = gu
+            } else {
+                runStatusDetail = "已完成"
+            }
             liveDraft = nil
             runEndedAt = Date()
         }

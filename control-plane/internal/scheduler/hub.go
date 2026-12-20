@@ -252,7 +252,8 @@ func (h *Hub) failOrphanedRun(runID, workerID string) {
 	case v1.RunStatus_RUN_STATUS_COMPLETED,
 		v1.RunStatus_RUN_STATUS_FAILED,
 		v1.RunStatus_RUN_STATUS_CANCELLED,
-		v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST:
+		v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST,
+		v1.RunStatus_RUN_STATUS_PAUSED:
 		return
 	}
 	now := time.Now().UnixMilli()

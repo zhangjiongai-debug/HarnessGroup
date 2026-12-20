@@ -12,7 +12,7 @@ public inline fun taskCommitBundle(block: com.harnessgroup.v1.TaskCommitBundleKt
   com.harnessgroup.v1.TaskCommitBundleKt.Dsl._create(com.harnessgroup.v1.TaskCommitBundle.newBuilder()).apply { block() }._build()
 /**
  * ```
- * Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
+ * Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
  * ```
  *
  * Protobuf type `harness.v1.TaskCommitBundle`
@@ -552,6 +552,64 @@ public object TaskCommitBundleKt {
 @kotlin.jvm.JvmName("clearFileChanges")
     public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.FileChangeDiff, FileChangesProxy>.clear() {
       _builder.clearFileChanges()
+    }
+
+    /**
+     * `.harness.v1.PauseReason pause_reason = 12 [json_name = "pauseReason"];`
+     */
+    public var pauseReason: com.harnessgroup.v1.PauseReason
+      @kotlin.jvm.JvmName("getPauseReason")
+        get() = _builder.pauseReason
+      @kotlin.jvm.JvmName("setPauseReason")
+        set(value) {
+        _builder.pauseReason = value
+      }
+    public var pauseReasonValue: kotlin.Int
+      @kotlin.jvm.JvmName("getPauseReasonValue")
+        get() = _builder.pauseReasonValue
+      @kotlin.jvm.JvmName("setPauseReasonValue")
+        set(value) {
+        _builder.pauseReasonValue = value
+      }
+    /**
+     * `.harness.v1.PauseReason pause_reason = 12 [json_name = "pauseReason"];`
+     */
+    public fun clearPauseReason() {
+      _builder.clearPauseReason()
+    }
+
+    /**
+     * `string pause_detail = 13 [json_name = "pauseDetail"];`
+     */
+    public var pauseDetail: kotlin.String
+      @kotlin.jvm.JvmName("getPauseDetail")
+        get() = _builder.pauseDetail
+      @kotlin.jvm.JvmName("setPauseDetail")
+        set(value) {
+        _builder.pauseDetail = value
+      }
+    /**
+     * `string pause_detail = 13 [json_name = "pauseDetail"];`
+     */
+    public fun clearPauseDetail() {
+      _builder.clearPauseDetail()
+    }
+
+    /**
+     * `string goal_unverified_reason = 14 [json_name = "goalUnverifiedReason"];`
+     */
+    public var goalUnverifiedReason: kotlin.String
+      @kotlin.jvm.JvmName("getGoalUnverifiedReason")
+        get() = _builder.goalUnverifiedReason
+      @kotlin.jvm.JvmName("setGoalUnverifiedReason")
+        set(value) {
+        _builder.goalUnverifiedReason = value
+      }
+    /**
+     * `string goal_unverified_reason = 14 [json_name = "goalUnverifiedReason"];`
+     */
+    public fun clearGoalUnverifiedReason() {
+      _builder.clearGoalUnverifiedReason()
     }
   }
 }

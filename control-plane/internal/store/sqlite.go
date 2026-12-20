@@ -145,7 +145,10 @@ CREATE TABLE IF NOT EXISTS runs (
 	started_at_ms INTEGER NOT NULL,
 	finished_at_ms INTEGER NOT NULL DEFAULT 0,
 	latest_seq INTEGER NOT NULL DEFAULT 0,
-	webhook_url TEXT NOT NULL DEFAULT ''
+	webhook_url TEXT NOT NULL DEFAULT '',
+	pause_reason INTEGER NOT NULL DEFAULT 0,
+	pause_detail TEXT NOT NULL DEFAULT '',
+	goal_unverified_reason TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_runs_session ON runs(session_id, started_at_ms DESC);
 
@@ -207,8 +210,19 @@ CREATE TABLE IF NOT EXISTS env_templates (
 	proto_json TEXT NOT NULL
 );
 `
-	_, err := s.db.ExecContext(ctx, schema)
-	return err
+	if _, err := s.db.ExecContext(ctx, schema); err != nil {
+		return err
+	}
+	for _, alter := range []string{
+		`ALTER TABLE runs ADD COLUMN pause_reason INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE runs ADD COLUMN pause_detail TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE runs ADD COLUMN goal_unverified_reason TEXT NOT NULL DEFAULT ''`,
+	} {
+		if _, err := s.db.ExecContext(ctx, alter); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
+			return fmt.Errorf("migrate runs: %w", err)
+		}
+	}
+	return nil
 }
 
 func (s *SQLiteStore) seedDefaults(ctx context.Context) error {
@@ -979,10 +993,11 @@ func (s *SQLiteStore) DeleteMcpServer(ctx context.Context, mcpID string) error {
 
 func insertRun(ctx context.Context, db *sql.Tx, rec *v1.RunRecord, webhookURL string) error {
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO runs(id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, webhook_url)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO runs(id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, webhook_url, pause_reason, pause_detail, goal_unverified_reason)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		rec.RunId, rec.SessionId, rec.ProjectId, rec.WorkerId, int32(rec.Status), rec.ErrorMessage,
 		rec.StartedAtUnixMs, rec.FinishedAtUnixMs, rec.LatestSeq, webhookURL,
+		int32(rec.PauseReason), rec.PauseDetail, rec.GoalUnverifiedReason,
 	)
 	return err
 }
@@ -1018,13 +1033,20 @@ func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status 
 	if detail.Summary.ActiveRunId != runID {
 		return nil, ErrStaleRun
 	}
+	detail.Summary.LastRunStatus = status
+	if status == v1.RunStatus_RUN_STATUS_CANCELLED {
+		detail.Summary.LastPauseReason = v1.PauseReason_PAUSE_REASON_USER_STOPPED
+		detail.Summary.LastPauseDetail = errMsg
+	} else if finishedAtMs > 0 && status != v1.RunStatus_RUN_STATUS_PAUSED {
+		detail.Summary.LastPauseReason = v1.PauseReason_PAUSE_REASON_UNSPECIFIED
+		detail.Summary.LastPauseDetail = ""
+	}
 	if _, err = tx.ExecContext(ctx, `UPDATE runs SET status = ?, worker_id = CASE WHEN ? != '' THEN ? ELSE worker_id END,
-		error_message = CASE WHEN ? != '' THEN ? ELSE error_message END, finished_at_ms = ? WHERE id = ?`,
-		int32(status), workerID, workerID, errMsg, errMsg, finishedAtMs, runID); err != nil {
+		error_message = CASE WHEN ? != '' THEN ? ELSE error_message END, finished_at_ms = ?, pause_reason = ?, pause_detail = ? WHERE id = ?`,
+		int32(status), workerID, workerID, errMsg, errMsg, finishedAtMs, detail.Summary.LastPauseReason, detail.Summary.LastPauseDetail, runID); err != nil {
 		return nil, err
 	}
 
-	detail.Summary.LastRunStatus = status
 	detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
 	var next *ReadyTurn
 	if finishedAtMs > 0 {
@@ -1044,12 +1066,12 @@ func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status 
 
 func (s *SQLiteStore) GetRun(ctx context.Context, runID string) (*v1.RunRecord, error) {
 	var rec v1.RunRecord
-	var st int32
+	var st, pr int32
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq
+		`SELECT id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, pause_reason, pause_detail, goal_unverified_reason
 		 FROM runs WHERE id = ?`, runID,
 	).Scan(&rec.RunId, &rec.SessionId, &rec.ProjectId, &rec.WorkerId, &st, &rec.ErrorMessage,
-		&rec.StartedAtUnixMs, &rec.FinishedAtUnixMs, &rec.LatestSeq)
+		&rec.StartedAtUnixMs, &rec.FinishedAtUnixMs, &rec.LatestSeq, &pr, &rec.PauseDetail, &rec.GoalUnverifiedReason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -1057,6 +1079,7 @@ func (s *SQLiteStore) GetRun(ctx context.Context, runID string) (*v1.RunRecord, 
 		return nil, err
 	}
 	rec.Status = v1.RunStatus(st)
+	rec.PauseReason = v1.PauseReason(pr)
 	return &rec, nil
 }
 
@@ -1065,7 +1088,7 @@ func (s *SQLiteStore) ListRuns(ctx context.Context, sessionID string, limit int3
 		limit = 50
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq
+		`SELECT id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, pause_reason, pause_detail, goal_unverified_reason
 		 FROM runs WHERE (? = '' OR session_id = ?) ORDER BY started_at_ms DESC LIMIT ?`,
 		sessionID, sessionID, limit,
 	)
@@ -1076,12 +1099,13 @@ func (s *SQLiteStore) ListRuns(ctx context.Context, sessionID string, limit int3
 	var out []*v1.RunRecord
 	for rows.Next() {
 		var rec v1.RunRecord
-		var st int32
+		var st, pr int32
 		if err := rows.Scan(&rec.RunId, &rec.SessionId, &rec.ProjectId, &rec.WorkerId, &st, &rec.ErrorMessage,
-			&rec.StartedAtUnixMs, &rec.FinishedAtUnixMs, &rec.LatestSeq); err != nil {
+			&rec.StartedAtUnixMs, &rec.FinishedAtUnixMs, &rec.LatestSeq, &pr, &rec.PauseDetail, &rec.GoalUnverifiedReason); err != nil {
 			return nil, err
 		}
 		rec.Status = v1.RunStatus(st)
+		rec.PauseReason = v1.PauseReason(pr)
 		out = append(out, &rec)
 	}
 	return out, rows.Err()
@@ -1251,16 +1275,28 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 	}
 
 	finalStatus := v1.RunStatus_RUN_STATUS_COMPLETED
+	pauseReason := commit.PauseReason
+	pauseDetail := commit.PauseDetail
 	if commit.Cancelled {
 		finalStatus = v1.RunStatus_RUN_STATUS_CANCELLED
+		if pauseReason == v1.PauseReason_PAUSE_REASON_UNSPECIFIED {
+			pauseReason = v1.PauseReason_PAUSE_REASON_USER_STOPPED
+		}
+		if pauseDetail == "" {
+			pauseDetail = "用户已停止任务"
+		}
 	} else if commit.ErrorMessage != "" {
 		finalStatus = v1.RunStatus_RUN_STATUS_FAILED
+		pauseReason, pauseDetail = v1.PauseReason_PAUSE_REASON_UNSPECIFIED, ""
+	} else if pauseReason != v1.PauseReason_PAUSE_REASON_UNSPECIFIED || pauseDetail != "" {
+		finalStatus = v1.RunStatus_RUN_STATUS_PAUSED
 	}
 
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE runs SET status = ?, worker_id = CASE WHEN ? != '' THEN ? ELSE worker_id END,
-		 error_message = ?, finished_at_ms = ? WHERE id = ?`,
-		int32(finalStatus), workerID, workerID, commit.ErrorMessage, now, commit.RunId,
+		 error_message = ?, finished_at_ms = ?, pause_reason = ?, pause_detail = ?, goal_unverified_reason = ? WHERE id = ?`,
+		int32(finalStatus), workerID, workerID, commit.ErrorMessage, now,
+		int32(pauseReason), pauseDetail, commit.GoalUnverifiedReason, commit.RunId,
 	); err != nil {
 		return nil, err
 	}
@@ -1290,6 +1326,9 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 	detail.UsageRecords = append(detail.UsageRecords, commit.UsageRecords...)
 	detail.FileChanges = append(detail.FileChanges, commit.FileChanges...)
 	detail.Summary.LastRunStatus = finalStatus
+	detail.Summary.LastPauseReason = pauseReason
+	detail.Summary.LastPauseDetail = pauseDetail
+	detail.Summary.LastGoalUnverifiedReason = commit.GoalUnverifiedReason
 	detail.Summary.MessageCount = int32(len(detail.Messages))
 	detail.Summary.UpdatedAtUnixMs = now
 	detail.Summary.WarmWorkerId = workerID

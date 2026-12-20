@@ -360,4 +360,14 @@ public interface TaskDispatchBundleOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGithubBotEmailBytes();
+
+  /**
+   * <pre>
+   * When true the worker resumes from history_messages without appending a new user_input.
+   * </pre>
+   *
+   * <code>bool continue_run = 23 [json_name = "continueRun"];</code>
+   * @return The continueRun.
+   */
+  boolean getContinueRun();
 }

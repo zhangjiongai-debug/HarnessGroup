@@ -1,6 +1,10 @@
 extension ChatMessageDTO {
     var isCompactSummary: Bool {
-        synthetic && role == "user" && plainText.hasPrefix("[Manual compact]\n")
+        guard synthetic && role == "user" else { return false }
+        let text = plainText
+        return text.hasPrefix("[Manual compact]\n")
+            || text.hasPrefix("[Auto compact]\n")
+            || text.hasPrefix("[Reactive compact]\n")
     }
 }
 

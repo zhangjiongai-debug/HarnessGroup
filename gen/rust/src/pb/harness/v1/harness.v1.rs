@@ -672,6 +672,44 @@ impl HookStage {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
+pub enum PauseReason {
+    Unspecified = 0,
+    TurnLimit = 1,
+    LoopGuard = 2,
+    MaxTokens = 3,
+    MalformedToolCall = 4,
+    UserStopped = 5,
+}
+impl PauseReason {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PAUSE_REASON_UNSPECIFIED",
+            Self::TurnLimit => "PAUSE_REASON_TURN_LIMIT",
+            Self::LoopGuard => "PAUSE_REASON_LOOP_GUARD",
+            Self::MaxTokens => "PAUSE_REASON_MAX_TOKENS",
+            Self::MalformedToolCall => "PAUSE_REASON_MALFORMED_TOOL_CALL",
+            Self::UserStopped => "PAUSE_REASON_USER_STOPPED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PAUSE_REASON_UNSPECIFIED" => Some(Self::Unspecified),
+            "PAUSE_REASON_TURN_LIMIT" => Some(Self::TurnLimit),
+            "PAUSE_REASON_LOOP_GUARD" => Some(Self::LoopGuard),
+            "PAUSE_REASON_MAX_TOKENS" => Some(Self::MaxTokens),
+            "PAUSE_REASON_MALFORMED_TOOL_CALL" => Some(Self::MalformedToolCall),
+            "PAUSE_REASON_USER_STOPPED" => Some(Self::UserStopped),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
 pub enum UpdatePhase {
     Unspecified = 0,
     Idle = 1,
@@ -810,8 +848,11 @@ pub struct TaskDispatchBundle {
     pub github_bot_name: ::prost::alloc::string::String,
     #[prost(string, tag="22")]
     pub github_bot_email: ::prost::alloc::string::String,
+    /// When true the worker resumes from history_messages without appending a new user_input.
+    #[prost(bool, tag="23")]
+    pub continue_run: bool,
 }
-/// Final persistence bundle returned by a worker when a run completes, fails, or is cancelled.
+/// Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct TaskCommitBundle {
     #[prost(string, tag="1")]
@@ -836,6 +877,12 @@ pub struct TaskCommitBundle {
     pub usage_records: ::prost::alloc::vec::Vec<UsageRecord>,
     #[prost(message, repeated, tag="11")]
     pub file_changes: ::prost::alloc::vec::Vec<FileChangeDiff>,
+    #[prost(enumeration="PauseReason", tag="12")]
+    pub pause_reason: i32,
+    #[prost(string, tag="13")]
+    pub pause_detail: ::prost::alloc::string::String,
+    #[prost(string, tag="14")]
+    pub goal_unverified_reason: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ToolStartDelta {
@@ -934,6 +981,8 @@ pub struct RunCompleted {
     pub total_usage: ::core::option::Option<TokenUsage>,
     #[prost(string, tag="3")]
     pub summary: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub goal_unverified_reason: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunFailed {
@@ -943,6 +992,21 @@ pub struct RunFailed {
     pub message: ::prost::alloc::string::String,
     #[prost(bool, tag="3")]
     pub retryable: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RunPaused {
+    #[prost(enumeration="PauseReason", tag="1")]
+    pub reason: i32,
+    #[prost(string, tag="2")]
+    pub detail: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub handoff_summary: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub git_outcome: ::core::option::Option<GitOutcome>,
+    #[prost(message, optional, tag="5")]
+    pub total_usage: ::core::option::Option<TokenUsage>,
+    #[prost(string, tag="6")]
+    pub goal_unverified_reason: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RunEvent {
@@ -954,7 +1018,7 @@ pub struct RunEvent {
     pub seq: u64,
     #[prost(int64, tag="4")]
     pub timestamp_unix_ms: i64,
-    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16")]
+    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17")]
     pub payload: ::core::option::Option<run_event::Payload>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -985,6 +1049,8 @@ pub mod run_event {
         RunCompleted(super::RunCompleted),
         #[prost(message, tag="16")]
         RunFailed(super::RunFailed),
+        #[prost(message, tag="17")]
+        RunPaused(super::RunPaused),
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1007,6 +1073,12 @@ pub struct RunRecord {
     pub finished_at_unix_ms: i64,
     #[prost(uint64, tag="9")]
     pub latest_seq: u64,
+    #[prost(enumeration="PauseReason", tag="10")]
+    pub pause_reason: i32,
+    #[prost(string, tag="11")]
+    pub pause_detail: ::prost::alloc::string::String,
+    #[prost(string, tag="12")]
+    pub goal_unverified_reason: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SubmitTurnRequest {
@@ -1049,6 +1121,9 @@ pub struct SubmitTurnRequest {
     /// When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
     #[prost(enumeration="ReasoningEffort", optional, tag="17")]
     pub lightweight_reasoning_effort: ::core::option::Option<i32>,
+    /// Resume a paused or interrupted session without appending a new user message.
+    #[prost(bool, tag="18")]
+    pub continue_run: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {
@@ -1127,6 +1202,7 @@ pub enum RunStatus {
     Failed = 9,
     Cancelled = 10,
     FailedWorkerLost = 11,
+    Paused = 12,
 }
 impl RunStatus {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -1147,6 +1223,7 @@ impl RunStatus {
             Self::Failed => "RUN_STATUS_FAILED",
             Self::Cancelled => "RUN_STATUS_CANCELLED",
             Self::FailedWorkerLost => "RUN_STATUS_FAILED_WORKER_LOST",
+            Self::Paused => "RUN_STATUS_PAUSED",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -1164,6 +1241,7 @@ impl RunStatus {
             "RUN_STATUS_FAILED" => Some(Self::Failed),
             "RUN_STATUS_CANCELLED" => Some(Self::Cancelled),
             "RUN_STATUS_FAILED_WORKER_LOST" => Some(Self::FailedWorkerLost),
+            "RUN_STATUS_PAUSED" => Some(Self::Paused),
             _ => None,
         }
     }
@@ -1340,6 +1418,12 @@ pub struct SessionSummary {
     pub created_at_unix_ms: i64,
     #[prost(int64, tag="9")]
     pub updated_at_unix_ms: i64,
+    #[prost(enumeration="PauseReason", tag="10")]
+    pub last_pause_reason: i32,
+    #[prost(string, tag="11")]
+    pub last_pause_detail: ::prost::alloc::string::String,
+    #[prost(string, tag="12")]
+    pub last_goal_unverified_reason: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SessionDetail {

@@ -28,6 +28,7 @@ test:
 
 e2e: control worker
 	python3 scripts/e2e_verify.py
+	python3 -B scripts/e2e_recovery.py
 
 clean:
 	rm -rf bin dist control-plane/bin worker/target clients/apple/.build clients/apple/dist

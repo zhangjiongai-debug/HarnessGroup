@@ -9,13 +9,20 @@ enum RunStreamSupport {
         return major == 1 && minor >= 1
     }
 
+    /// True when the control plane supports no-input `continue_run` resumption (`v1.2+`).
+    static func supportsContinueRun(apiVersion: String) -> Bool {
+        let parts = apiVersion.drop(while: { $0 == "v" }).split(separator: ".")
+        guard parts.count >= 2, let major = Int(parts[0]), let minor = Int(parts[1]) else { return false }
+        return major > 1 || (major == 1 && minor >= 2)
+    }
+
     /// Control-plane keepalive frames carry seq == 0 and no payload. They only keep the connection alive.
     static func isKeepalive(_ ev: RunEventDTO) -> Bool {
         guard ev.seq == 0 else { return false }
         return ev.statusChanged == nil && ev.streamDelta == nil && ev.messageAppended == nil
             && ev.todosUpdated == nil && ev.interruptRaised == nil && ev.interruptResolved == nil
             && ev.fileChanged == nil && ev.usageRecorded == nil && ev.imageBuildLog == nil
-            && ev.runCompleted == nil && ev.runFailed == nil
+            && ev.runCompleted == nil && ev.runFailed == nil && ev.runPaused == nil
     }
 
     /// Advances the per-run cursor; keepalive frames (seq 0) never change it.
@@ -26,7 +33,7 @@ enum RunStreamSupport {
 
     /// True when the event signals the end of the run.
     static func isTerminalEvent(_ ev: RunEventDTO) -> Bool {
-        if ev.runCompleted != nil || ev.runFailed != nil { return true }
+        if ev.runCompleted != nil || ev.runFailed != nil || ev.runPaused != nil { return true }
         if let sc = ev.statusChanged, sc.status.isTerminal { return true }
         return false
     }
@@ -73,8 +80,13 @@ struct RunRecordDTO: Codable, Equatable, Sendable {
     var runId: String = ""
     var sessionId: String = ""
     var status: RunStatusDTO = .unspecified
+    var pauseReason: PauseReasonDTO = .unspecified
+    var pauseDetail: String = ""
+    var goalUnverifiedReason: String = ""
 
-    enum CodingKeys: String, CodingKey { case runId, sessionId, status }
+    enum CodingKeys: String, CodingKey {
+        case runId, sessionId, status, pauseReason, pauseDetail, goalUnverifiedReason
+    }
 
     init() {}
 
@@ -87,6 +99,9 @@ struct RunRecordDTO: Codable, Equatable, Sendable {
         } else if let num = try? c.decodeIfPresent(Int.self, forKey: .status) {
             status = RunRecordDTO.statusFromNumber(num)
         }
+        pauseReason = (try? c.decodeIfPresent(PauseReasonDTO.self, forKey: .pauseReason)) ?? .unspecified
+        pauseDetail = (try? c.decodeIfPresent(String.self, forKey: .pauseDetail)) ?? ""
+        goalUnverifiedReason = (try? c.decodeIfPresent(String.self, forKey: .goalUnverifiedReason)) ?? ""
     }
 
     static func statusFromNumber(_ n: Int) -> RunStatusDTO {
@@ -102,6 +117,7 @@ struct RunRecordDTO: Codable, Equatable, Sendable {
         case 9: return .failed
         case 10: return .cancelled
         case 11: return .failedWorkerLost
+        case 12: return .paused
         default: return .unspecified
         }
     }

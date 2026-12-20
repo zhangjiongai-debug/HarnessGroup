@@ -217,7 +217,7 @@ func (s *WorkerTunnelService) OpenTunnel(
 					terminal[ev.RunId] = ev
 				} else if rec.Status != v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST && ev.Seq > rec.LatestSeq {
 					// Also support workers that send the commit first.
-					if rec.Status == v1.RunStatus_RUN_STATUS_FAILED && ev.GetRunCompleted() != nil {
+					if rec.Status == v1.RunStatus_RUN_STATUS_FAILED && (ev.GetRunCompleted() != nil || ev.GetRunPaused() != nil) {
 						ev.Payload = &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{
 							Code: "RUN_FAILED", Message: rec.ErrorMessage, Retryable: true,
 						}}

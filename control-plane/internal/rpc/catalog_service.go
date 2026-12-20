@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	APIVersion           = "v1.1.0"
+	APIVersion           = "v1.2.0"
 	MinCompatibleVersion = "v1.0.0"
 )
 

@@ -152,12 +152,23 @@ struct GoalBar: View {
     let goal: String
 
     var body: some View {
-        HStack {
-            Image(systemName: "target").foregroundStyle(.orange)
-            Text("目标：").bold()
-            Text(goal).lineLimit(2)
-            Spacer()
-            Button("清除") { store.clearGoal() }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: "target").foregroundStyle(.orange)
+                Text("目标：").bold()
+                Text(goal).lineLimit(2)
+                Spacer()
+                Button("清除") { store.clearGoal() }
+            }
+            if !store.goalUnverifiedReason.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text(store.goalUnverifiedReason)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                }
+            }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(Color.orange.opacity(0.12))
