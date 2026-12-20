@@ -4,6 +4,7 @@ enum InspectorTab: String, CaseIterable {
     case overview = "工作区"
     case tasks = "待办"
     case changes = "变更"
+    case artifacts = "产物"
     case memory = "记忆"
     case skills = "技能"
 
@@ -12,6 +13,7 @@ enum InspectorTab: String, CaseIterable {
         case .overview: "square.grid.2x2"
         case .tasks: "checklist"
         case .changes: "arrow.triangle.branch"
+        case .artifacts: "arrow.down.doc"
         case .memory: "brain"
         case .skills: "bolt"
         }
@@ -61,6 +63,8 @@ struct InspectorColumnView: View {
                         case .overview: overview
                         case .tasks: todosSection
                         case .changes: changesSection
+                        case .artifacts:
+                            ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
                         case .memory: memoriesSection
                         case .skills: skillsSection
                         }
@@ -93,6 +97,7 @@ struct InspectorColumnView: View {
             }
             if project.defaultRepoUrl.isEmpty {
                 Label("临时工作区", systemImage: "shippingbox").foregroundStyle(.secondary)
+                Text("每轮结束后清理。可继续读取的文件见「产物」。").font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(project.defaultRepoUrl).font(.callout).textSelection(.enabled).foregroundStyle(.secondary)
                 Label(project.defaultBranch, systemImage: "arrow.triangle.branch").font(.callout)
@@ -103,6 +108,7 @@ struct InspectorColumnView: View {
         let detail = store.activeSessionDetail
         let completed = detail?.todos.filter { $0.status == .completed }.count ?? 0
         VStack(spacing: 2) {
+            link(.artifacts, "下载与续用")
             link(.tasks, "\(completed) / \(detail?.todos.count ?? 0)")
             link(.changes, "\(Set(detail?.fileChanges.map(\.path) ?? []).count) 个文件")
         }

@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -71,22 +74,47 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPut, http.MethodPost:
 		h.handleUpload(w, r, id)
 	case http.MethodGet, http.MethodHead:
+		if id == "" {
+			q := r.URL.Query()
+			session, run := q.Get("session_id"), q.Get("run_id")
+			if session == "" && run == "" {
+				http.Error(w, "session_id or run_id required", 400)
+				return
+			}
+			list, err := h.store.ListArtifacts(r.Context(), session, run)
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			_ = json.NewEncoder(w).Encode(list)
+			return
+		}
 		h.handleDownload(w, r, id)
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
 }
 
+var safeID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
+
 func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string) {
 	if id == "" {
 		id = uuid.NewString()
 	}
-	// Prevent path traversal
-	id = filepath.Base(id)
+	if !safeID.MatchString(id) {
+		http.Error(w, "invalid artifact id", 400)
+		return
+	}
 	runID := r.URL.Query().Get("run_id")
 	filename := r.URL.Query().Get("filename")
 	if filename == "" {
 		filename = id
+	}
+	if !fs.ValidPath(filename) || filename == "." || len(filename) > 4096 || strings.ContainsAny(filename, "\\\r\n\x00") {
+		http.Error(w, "invalid artifact filename", 400)
+		return
 	}
 	mimeType := r.URL.Query().Get("mime_type")
 	if mimeType == "" {
@@ -96,34 +124,39 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string
 		mimeType = "application/octet-stream"
 	}
 
-	tmpPath := filepath.Join(h.dir, id+".uploading")
-	dstPath := filepath.Join(h.dir, id)
-	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	// Unique storage names keep concurrent uploads and expiry cleanup
+	// independent of the client-visible immutable artifact ID.
+	f, err := os.CreateTemp(h.dir, "blob-")
 	if err != nil {
 		http.Error(w, fmt.Sprintf("open artifact file: %v", err), http.StatusInternalServerError)
 		return
 	}
 
+	dstPath := f.Name()
 	hasher := sha256.New()
 	limited := http.MaxBytesReader(w, r.Body, h.maxSizeBytes)
 	written, copyErr := io.Copy(io.MultiWriter(f, hasher), limited)
-	_ = f.Close()
+	closeErr := f.Close()
 	if copyErr != nil {
-		_ = os.Remove(tmpPath)
-		http.Error(w, fmt.Sprintf("upload failed or exceeded quota: %v", copyErr), http.StatusRequestEntityTooLarge)
+		_ = os.Remove(dstPath)
+		var tooLarge *http.MaxBytesError
+		if errors.As(copyErr, &tooLarge) {
+			http.Error(w, "artifact exceeds quota", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "artifact upload interrupted", http.StatusInternalServerError)
+		}
 		return
 	}
-	if err := os.Rename(tmpPath, dstPath); err != nil {
-		_ = os.Remove(tmpPath)
-		http.Error(w, fmt.Sprintf("finalize artifact: %v", err), http.StatusInternalServerError)
+	if closeErr != nil {
+		_ = os.Remove(dstPath)
+		http.Error(w, "cannot finalize artifact", http.StatusInternalServerError)
 		return
 	}
-
 	now := time.Now()
 	meta := &v1.ArtifactMeta{
 		Id:              id,
 		RunId:           runID,
-		Filename:        filepath.Base(filename),
+		Filename:        filename,
 		MimeType:        mimeType,
 		SizeBytes:       written,
 		Sha256:          hex.EncodeToString(hasher.Sum(nil)),
@@ -132,17 +165,22 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string
 	}
 	if err := h.store.SaveArtifact(r.Context(), meta, dstPath); err != nil {
 		_ = os.Remove(dstPath)
-		http.Error(w, fmt.Sprintf("save artifact meta: %v", err), http.StatusInternalServerError)
+		if errors.Is(err, store.ErrArtifactExists) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		http.Error(w, "cannot save artifact metadata", http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Harness-Artifact-Commit", "v1")
 	_ = json.NewEncoder(w).Encode(meta)
 }
 
 func (h *Handler) handleDownload(w http.ResponseWriter, r *http.Request, id string) {
-	if id == "" {
-		http.Error(w, "artifact id required", http.StatusBadRequest)
+	if !safeID.MatchString(id) {
+		http.Error(w, "invalid artifact id", http.StatusBadRequest)
 		return
 	}
 	art, err := h.store.GetArtifact(r.Context(), filepath.Base(id))
@@ -152,6 +190,10 @@ func (h *Handler) handleDownload(w http.ResponseWriter, r *http.Request, id stri
 	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if art.Meta.ExpiresAtUnixMs > 0 && art.Meta.ExpiresAtUnixMs <= time.Now().UnixMilli() {
+		http.Error(w, "artifact expired", http.StatusGone)
 		return
 	}
 	f, err := os.Open(art.StoragePath)
@@ -170,7 +212,9 @@ func (h *Handler) handleDownload(w http.ResponseWriter, r *http.Request, id stri
 		w.Header().Set("Content-Type", art.Meta.MimeType)
 	}
 	if art.Meta.Filename != "" {
-		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", art.Meta.Filename))
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(art.Meta.Filename)}))
 	}
+	w.Header().Set("ETag", `"`+art.Meta.Sha256+`"`)
+	w.Header().Set("Cache-Control", "private, no-store")
 	http.ServeContent(w, r, art.Meta.Filename, stat.ModTime(), f)
 }

@@ -2,7 +2,8 @@ import Foundation
 
 @main
 struct ClientKitTestRunner {
-    static func main() throws {
+    static func main() async throws {
+        try await testArtifactDownload()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
         {"runId":"run-42","sessionId":"sess-7","seq":"12","timestampUnixMs":"1734500000000","streamDelta":{"messageId":"msg-1","text":"Hello HarnessGroup"}}
@@ -194,6 +195,35 @@ struct ClientKitTestRunner {
 
         print("All macOS ClientKit tests passed!")
         try testSidebarCatalog()
+    }
+
+    static func testArtifactDownload() async throws {
+        // Resume at EOF without any network. The cached file is still untrusted.
+        let json = """
+        {"id":"927d1c0f-fccc-4fc6-938e-4f594c712fd6","run_id":"r","filename":"outputs/test",
+         "sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+         "size_bytes":3,"expires_at_unix_ms":4102444800000}
+        """
+        let item = try JSONDecoder().decode(ArtifactDTO.self, from: Data(json.utf8))
+        precondition(item.reference == "artifact://" + item.id && item.runId == "r")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let destination = dir.appendingPathComponent("result")
+        let part = item.partialURL(for: destination)
+        let client = HarnessConnectClient(baseURL: "http://127.0.0.1:0")
+        try Data("old".utf8).write(to: destination)
+        try Data("bad".utf8).write(to: part)
+        do {
+            try await client.downloadArtifact(item, to: destination) { _ in }
+            fatalError("Invalid partial file replaced destination")
+        } catch ArtifactError.checksum {}
+        let previous = try Data(contentsOf: destination)
+        precondition(previous == Data("old".utf8))
+        try Data("abc".utf8).write(to: part)
+        try await client.downloadArtifact(item, to: destination) { precondition($0 == 3) }
+        let result = try Data(contentsOf: destination)
+        precondition(result == Data("abc".utf8) && !FileManager.default.fileExists(atPath: part.path))
     }
 
     static func testSidebarCatalog() throws {

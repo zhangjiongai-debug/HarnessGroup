@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -48,6 +49,9 @@ func (s *WorkerTunnelService) OpenTunnel(
 
 	conn := s.hub.Register(helloFrame.Hello)
 	defer s.hub.Unregister(conn, s.reconGrace)
+	// v1 workers only send GitOutcome after both Git trees were captured.
+	// A legacy worker may send HEAD and an empty patch even if git diff failed.
+	verifiedCapture := stream.RequestHeader().Get("X-Harness-Git-Snapshot") == "v1"
 
 	// Send WelcomeAck immediately before any dispatched runs.
 	welcome := &v1.ControlToWorkerFrame{
@@ -213,6 +217,11 @@ func (s *WorkerTunnelService) OpenTunnel(
 					terminal[ev.RunId] = ev
 				} else if rec.Status != v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST && ev.Seq > rec.LatestSeq {
 					// Also support workers that send the commit first.
+					if rec.Status == v1.RunStatus_RUN_STATUS_FAILED && ev.GetRunCompleted() != nil {
+						ev.Payload = &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{
+							Code: "RUN_FAILED", Message: rec.ErrorMessage, Retryable: true,
+						}}
+					}
 					publish(ev)
 				}
 				continue
@@ -246,7 +255,22 @@ func (s *WorkerTunnelService) OpenTunnel(
 
 			ev := terminal[f.RunCommit.RunId]
 			delete(terminal, f.RunCommit.RunId)
+			if err := s.checkGitCapture(context.WithoutCancel(ctx), verifiedCapture, f.RunCommit, ev); err != nil {
+				return connect.NewError(connect.CodeInternal, err)
+			}
 			next, err := s.store.CommitRunBundle(context.WithoutCancel(ctx), conn.WorkerID, f.RunCommit, warmAffinityTTLms)
+			if errors.Is(err, store.ErrInvalidArtifact) {
+				// Preserve the conversation and release the queue even if a receipt was invalid.
+				c := f.RunCommit
+				c.Artifacts = nil
+				c.ErrorMessage = strings.TrimSpace(c.ErrorMessage + "\n" + err.Error())
+				if ev != nil && !c.Cancelled {
+					ev.Payload = &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{Code: "ARTIFACT_INVALID", Message: c.ErrorMessage, Retryable: true}}
+				} else if status := ev.GetStatusChanged(); status != nil {
+					status.Detail = c.ErrorMessage
+				}
+				next, err = s.store.CommitRunBundle(context.WithoutCancel(ctx), conn.WorkerID, c, warmAffinityTTLms)
+			}
 			if errors.Is(err, store.ErrStaleRun) || errors.Is(err, store.ErrNotFound) {
 				continue
 			}
@@ -259,6 +283,43 @@ func (s *WorkerTunnelService) OpenTunnel(
 			s.hub.CompleteRun(conn.WorkerID, f.RunCommit.RunId, next)
 		}
 	}
+}
+
+// Normalize ambiguous empty outcomes before persistence. A legacy worker with
+// no previous patch and no reported changes has nothing to overwrite.
+func (s *WorkerTunnelService) checkGitCapture(ctx context.Context, verified bool, commit *v1.TaskCommitBundle, terminal *v1.RunEvent) error {
+	git := commit.GitOutcome
+	if git == nil || git.UncommittedDiffPatch != "" || (verified && git.HeadSha != "" && len(git.ChangedFiles) == 0) {
+		return nil
+	}
+	commit.GitOutcome = nil
+	if !verified && len(git.ChangedFiles) == 0 {
+		session, err := s.store.GetSession(ctx, commit.SessionId)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil // CommitRunBundle will reject stale commits.
+		}
+		if err != nil {
+			return err
+		}
+		if session.LatestDiffPatch == "" {
+			return nil
+		}
+	}
+	reason := "工作端未能确认 Git 变更已完整采集，保留上一轮快照。请使用支持 Git 快照的工作端重试。"
+	if commit.ErrorMessage != "" {
+		reason = commit.ErrorMessage + "\n" + reason
+	}
+	commit.ErrorMessage = reason
+	if commit.Cancelled {
+		if status := terminal.GetStatusChanged(); status != nil {
+			status.Detail = reason
+		}
+	} else if terminal != nil {
+		terminal.Payload = &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{
+			Code: "GIT_CAPTURE_UNCONFIRMED", Message: reason, Retryable: true,
+		}}
+	}
+	return nil
 }
 
 func isStreamDelta(ev *v1.RunEvent) bool {

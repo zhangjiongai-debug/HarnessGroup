@@ -588,15 +588,19 @@ dependencies = [
 name = "harness-engine"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "dashmap",
+ "futures-util",
  "harness-llm",
  "harness-proto",
  "harness-sandbox",
  "harness-tools",
  "reqwest",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "thiserror",
  "tokio",
  "tokio-util",
@@ -662,6 +666,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "similar",
  "thiserror",
  "tokio",

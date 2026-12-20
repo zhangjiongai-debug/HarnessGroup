@@ -209,22 +209,31 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		skills, _ := s.resolveSkills(ctx, projectID, msg, proj)
 		mcps, _ := s.resolveMcpServers(ctx, msg, proj)
 		bundle = &v1.TaskDispatchBundle{
-			TenantId:              "default",
-			ProjectId:             projectID,
-			SessionId:             sessionID,
-			RunId:                 turn.RunID,
-			Target:                msg.Target,
-			Workspace:             ws,
-			HistoryMessages:       sess.Messages,
-			Todos:                 sess.Todos,
-			UserInput:             turn.Input,
-			Memories:              memories,
-			Skills:                skills,
-			McpServers:            mcps,
-			Models:                routing,
-			Policy:                resolvePolicy(msg.PolicyOverride, proj),
-			ArtifactUploadBaseUrl: strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts",
-			CompactContext:        msg.CompactContext,
+			TenantId:        "default",
+			ProjectId:       projectID,
+			SessionId:       sessionID,
+			RunId:           turn.RunID,
+			Target:          msg.Target,
+			Workspace:       ws,
+			HistoryMessages: sess.Messages,
+			Todos:           sess.Todos,
+			UserInput:       turn.Input,
+			Memories:        memories,
+			Skills:          skills,
+			McpServers:      mcps,
+			Models:          routing,
+			Policy:          resolvePolicy(msg.PolicyOverride, proj),
+			CompactContext:  msg.CompactContext,
+		}
+	}
+	// Never let an inline request redirect a worker's files or credentials.
+	bundle.ArtifactUploadBaseUrl = strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts"
+	bundle.ArtifactUploadToken = ""
+	// Apply the committed snapshot after resolving all request paths, including
+	// inline and queued overrides. Never let a stale client replace a newer base.
+	if git := bundle.GetWorkspace().GetGit(); git != nil && !bundle.CompactContext {
+		if err := s.resolveGitSnapshot(ctx, sess, git); err != nil {
+			return 0, err
 		}
 	}
 	warmWorkerID, _ := s.store.GetSessionWarmWorker(ctx, sessionID, time.Now().UnixMilli())
@@ -235,6 +244,40 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 	}
 	_, _ = s.store.UpdateRunStatus(ctx, turn.RunID, v1.RunStatus_RUN_STATUS_MATERIALIZING, workerID, "", 0)
 	return v1.RunStatus_RUN_STATUS_MATERIALIZING, nil
+}
+
+func (s *ExecutionService) resolveGitSnapshot(ctx context.Context, sess *v1.SessionDetail, git *v1.GitWorkspace) error {
+	saved := sess.LatestDiffPatch
+	if git.BaseDiffPatch == saved {
+		return nil
+	}
+	if git.BaseDiffPatch == "" {
+		// A legacy plain diff lacks a repository fingerprint. Do not inject
+		// it into an unrelated override.
+		if !strings.HasPrefix(saved, "HarnessGroup-Git-") {
+			project, err := s.store.GetProject(ctx, sess.Summary.ProjectId)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return connect.NewError(connect.CodeInternal, err)
+			}
+			if project == nil || git.RepoUrl == "" || git.RepoUrl != project.Project.GetDefaultRepoUrl() {
+				return connect.NewError(connect.CodeAborted, errors.New("旧版 Git 补丁缺少仓库信息，请使用原项目默认仓库恢复，或提供相同的补丁"))
+			}
+		}
+		git.BaseDiffPatch = saved
+		return nil
+	}
+	if saved == "" {
+		// Accept caller-supplied seeds only before the first Git capture.
+		// A queued override may still carry a patch that was just cleared.
+		captured, err := s.store.HasGitCapture(ctx, sess.Summary.Id)
+		if err != nil {
+			return connect.NewError(connect.CodeInternal, err)
+		}
+		if !captured {
+			return nil
+		}
+	}
+	return connect.NewError(connect.CodeAborted, errors.New("Git 工作区冲突：请求补丁与会话快照不一致，请刷新会话后重试"))
 }
 
 // SubscribeRunEvents implements cursor-based (after_seq) lossless catch-up + live real-time streaming.

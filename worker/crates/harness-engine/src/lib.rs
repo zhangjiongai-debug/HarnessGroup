@@ -1,3 +1,4 @@
+mod artifacts;
 pub mod workspace;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -141,7 +142,7 @@ where
     // 1. Materialize stateless workspace & skills.
     let prepared = match PreparedWorkspace::materialize(
         &bundle.run_id,
-        bundle.workspace.as_ref(),
+        bundle.workspace.take().as_ref(),
         &bundle.skills,
     )
     .await
@@ -229,7 +230,7 @@ where
     )
     .map(Arc::new);
 
-    let tools = ToolSuite::new(
+    let mut tools = ToolSuite::new(
         prepared.workspace_dir.clone(),
         prepared.runtime_dir.clone(),
         sandbox_policy,
@@ -240,13 +241,26 @@ where
     )
     .with_github_auth(github_auth);
 
-    let system_prompt = build_system_prompt(
+    if !bundle.artifact_upload_base_url.is_empty() {
+        tools.artifacts = harness_tools::artifacts::ArtifactClient::new(
+            bundle.artifact_upload_base_url,
+            bundle.session_id.clone(),
+        )
+        .ok();
+    }
+    let mut system_prompt = build_system_prompt(
         &prepared.workspace_dir,
         &policy,
         &bundle.memories,
         &bundle.skills,
     );
 
+    if tools.artifacts.is_some() {
+        system_prompt.push_str("\nUse list_artifacts to find previous session files or full tool logs, then read_file with artifact://ID. Old absolute tool paths expire after each run.");
+        if prepared.is_scratch() {
+            system_prompt.push_str("\nThis scratch workspace is deleted after this run. Ordinary non-hidden files written with write_file/edit_file and files under outputs/ are automatically uploaded at finalization. Put shell-generated deliverables in outputs/. Do not put secrets there. Do not assume delivery until confirmed.");
+        }
+    }
 
     let mut usage_records: Vec<UsageRecord> = Vec::new();
     let mut total_usage = TokenUsage::default();
@@ -867,7 +881,6 @@ where
     }
 
     // 4. Finalizing: extract git diff & clean up process groups via Drop.
-    let was_cancelled = cancel.is_cancelled();
     seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
         status: RunStatus::Finalizing as i32,
         detail: "正在汇总变更与回传执行结果…".to_string(),
@@ -876,21 +889,62 @@ where
         max_rounds,
     }));
 
-    let git_outcome = prepared.capture_git_outcome().await;
-    let final_todos = tools.current_todos();
     proc_registry.kill_all_now();
+    let (git_outcome, capture_error) = match prepared.capture_git_outcome().await {
+        Ok(outcome) => (outcome, None),
+        Err(err) => {
+            if !error_message.is_empty() {
+                error_message.push('\n');
+            }
+            let reason = format!("Git 变更采集失败，保留上一轮快照：{err}");
+            error_message.push_str(&reason);
+            (None, Some(reason))
+        }
+    };
+    let (artifacts, delivery_error) = artifacts::deliver(
+        &prepared,
+        &file_changes,
+        tools.artifacts.as_ref(),
+        &bundle.run_id,
+        policy.max_artifact_bytes,
+        &cancel,
+    )
+    .await;
+    artifacts::link_logs(&mut messages, &prepared.runtime_dir, &artifacts);
+    let was_cancelled = cancel.is_cancelled();
+    for meta in &artifacts {
+        seq.emit(run_event::Payload::ArtifactUploaded(meta.clone()));
+    }
+    if let Some(reason) = &delivery_error {
+        if !error_message.is_empty() {
+            error_message.push('\n');
+        }
+        error_message.push_str(reason);
+    }
+    let final_todos = tools.current_todos();
 
     if was_cancelled {
         seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
             status: RunStatus::Cancelled as i32,
-            detail: "任务已中止".to_string(),
+            detail: if error_message.is_empty() {
+                "任务已中止".into()
+            } else {
+                format!("任务已中止。{error_message}")
+            },
             worker_id,
             round: 0,
             max_rounds,
         }));
     } else if !error_message.is_empty() {
         seq.emit(run_event::Payload::RunFailed(RunFailed {
-            code: "LLM_OR_RUNTIME_ERROR".to_string(),
+            code: if capture_error.is_some() {
+                "GIT_CAPTURE_FAILED"
+            } else if delivery_error.is_some() {
+                "ARTIFACT_DELIVERY_FAILED"
+            } else {
+                "LLM_OR_RUNTIME_ERROR"
+            }
+            .to_string(),
             message: error_message.clone(),
             retryable: true,
         }));
@@ -911,7 +965,7 @@ where
         final_todos,
         memory_mutations: Vec::new(),
         git_outcome,
-        artifacts: Vec::new(),
+        artifacts,
         usage_records,
         file_changes,
     }
@@ -2846,6 +2900,7 @@ mod stream_failure_tests {
         let history = b.history_messages.clone();
         let (commit, events) = run_bundle(b).await;
         assert!(has_failed(&events));
+        assert!(commit.git_outcome.is_none());
         assert_eq!(commit.final_messages, history);
     }
 

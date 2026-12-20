@@ -63,6 +63,7 @@ type Store interface {
 	// Sessions
 	CreateSession(ctx context.Context, projectID, title string) (*v1.SessionDetail, error)
 	GetSession(ctx context.Context, sessionID string) (*v1.SessionDetail, error)
+	HasGitCapture(ctx context.Context, sessionID string) (bool, error)
 	ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error)
 	UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error)
 	// EnqueueTurn reserves the session or queues the input. Only the owner gets a snapshot.
@@ -120,6 +121,7 @@ type Store interface {
 
 	// Artifacts
 	SaveArtifact(ctx context.Context, meta *v1.ArtifactMeta, storagePath string) error
+	ListArtifacts(ctx context.Context, sessionID, runID string) ([]*v1.ArtifactMeta, error)
 	GetArtifact(ctx context.Context, artifactID string) (*StoredArtifact, error)
 	DeleteExpiredArtifacts(ctx context.Context, nowMs int64) ([]string, error)
 

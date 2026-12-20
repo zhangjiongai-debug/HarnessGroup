@@ -18,7 +18,9 @@ import (
 )
 
 var (
-	ErrNotFound = errors.New("record not found")
+	ErrArtifactExists  = errors.New("artifact id already in use")
+	ErrInvalidArtifact = errors.New("产物未上传、已过期或元数据不匹配")
+	ErrNotFound        = errors.New("record not found")
 
 	pjsonMarshal   = protojson.MarshalOptions{UseProtoNames: true}
 	pjsonUnmarshal = protojson.UnmarshalOptions{DiscardUnknown: true}
@@ -73,6 +75,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 	updated_at_ms INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions(project_id, updated_at_ms DESC);
+
+-- A missing patch alone cannot distinguish an uninitialized session from a
+-- confirmed clean capture. Keep that distinction across restarts and compaction.
+CREATE TABLE IF NOT EXISTS session_git_captures (
+	session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+	run_id TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS model_profiles (
 	id TEXT PRIMARY KEY,
@@ -173,6 +182,11 @@ CREATE TABLE IF NOT EXISTS artifacts (
 	expires_at_ms INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_artifacts_expires ON artifacts(expires_at_ms);
+CREATE TABLE IF NOT EXISTS committed_artifacts (
+    artifact_id TEXT PRIMARY KEY REFERENCES artifacts(id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_committed_artifacts_run ON committed_artifacts(run_id);
 
 CREATE TABLE IF NOT EXISTS ssh_hosts (
 	id TEXT PRIMARY KEY,
@@ -506,6 +520,12 @@ func (s *SQLiteStore) GetSessionWarmWorker(ctx context.Context, sessionID string
 		return warm, nil
 	}
 	return "", nil
+}
+
+func (s *SQLiteStore) HasGitCapture(ctx context.Context, sessionID string) (bool, error) {
+	var captured bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session_git_captures WHERE session_id = ?)`, sessionID).Scan(&captured)
+	return captured, err
 }
 
 func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) error {
@@ -1199,6 +1219,37 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 		return nil, ErrStaleRun
 	}
 
+	// Uploads alone are not proof of delivery. Only publish the exact server
+	// receipts belonging to this turn, atomically with queue promotion.
+	for _, meta := range commit.Artifacts {
+		if meta.GetRunId() != commit.RunId || meta.GetExpiresAtUnixMs() <= now {
+			return nil, ErrInvalidArtifact
+		}
+		var raw string
+		err := tx.QueryRowContext(ctx, `SELECT proto_json FROM artifacts WHERE id=? AND run_id=?`, meta.Id, commit.RunId).Scan(&raw)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrInvalidArtifact
+		}
+		if err != nil {
+			return nil, err
+		}
+		var saved v1.ArtifactMeta
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &saved); err != nil {
+			return nil, err
+		}
+		if !proto.Equal(&saved, meta) {
+			return nil, ErrInvalidArtifact
+		}
+		result, err := tx.ExecContext(ctx, `INSERT INTO committed_artifacts(artifact_id,run_id)
+            VALUES(?,?) ON CONFLICT(artifact_id) DO NOTHING`, meta.Id, commit.RunId)
+		if err != nil {
+			return nil, err
+		}
+		if n, err := result.RowsAffected(); err != nil || n != 1 {
+			return nil, ErrInvalidArtifact
+		}
+	}
+
 	finalStatus := v1.RunStatus_RUN_STATUS_COMPLETED
 	if commit.Cancelled {
 		finalStatus = v1.RunStatus_RUN_STATUS_CANCELLED
@@ -1226,10 +1277,15 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 	if commit.FinalTodos != nil {
 		detail.Todos = commit.FinalTodos
 	}
-	if commit.GitOutcome != nil && commit.GitOutcome.UncommittedDiffPatch != "" {
-		detail.LatestDiffPatch = commit.GitOutcome.UncommittedDiffPatch
-	} else if commit.GitOutcome != nil && commit.GitOutcome.Pushed {
-		detail.LatestDiffPatch = ""
+	// The tunnel strips unverified empty outcomes. Only a complete capture
+	// replaces the snapshot, independently of push or model success. Missing
+	// outcomes (capture failed, setup, scratch or compaction) preserve it.
+	if git := commit.GitOutcome; git != nil && (git.UncommittedDiffPatch != "" || (git.HeadSha != "" && len(git.ChangedFiles) == 0)) {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO session_git_captures(session_id, run_id) VALUES(?, ?)
+			ON CONFLICT(session_id) DO UPDATE SET run_id=excluded.run_id`, sessionID, commit.RunId); err != nil {
+			return nil, err
+		}
+		detail.LatestDiffPatch = git.UncommittedDiffPatch
 	}
 	detail.UsageRecords = append(detail.UsageRecords, commit.UsageRecords...)
 	detail.FileChanges = append(detail.FileChanges, commit.FileChanges...)
@@ -1316,11 +1372,46 @@ func (s *SQLiteStore) SaveArtifact(ctx context.Context, meta *v1.ArtifactMeta, s
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx,
-		`INSERT OR REPLACE INTO artifacts(id, run_id, proto_json, storage_path, expires_at_ms) VALUES(?, ?, ?, ?, ?)`,
+	result, err := s.db.ExecContext(ctx,
+		`INSERT INTO artifacts(id, run_id, proto_json, storage_path, expires_at_ms) VALUES(?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
 		meta.Id, meta.RunId, raw, storagePath, meta.ExpiresAtUnixMs,
 	)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err == nil && n == 0 {
+		return ErrArtifactExists
+	}
 	return err
+}
+
+func (s *SQLiteStore) ListArtifacts(ctx context.Context, sessionID, runID string) ([]*v1.ArtifactMeta, error) {
+	if sessionID == "" && runID == "" {
+		return nil, errors.New("session_id or run_id required")
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT a.proto_json FROM committed_artifacts c
+        JOIN artifacts a ON a.id=c.artifact_id JOIN runs r ON r.id=c.run_id
+        JOIN sessions s ON s.id=r.session_id
+        WHERE (?='' OR r.session_id=?) AND (?='' OR r.id=?) AND a.expires_at_ms>?
+        ORDER BY r.started_at_ms DESC, c.rowid DESC`, sessionID, sessionID, runID, runID, time.Now().UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := make([]*v1.ArtifactMeta, 0)
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		var meta v1.ArtifactMeta
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &meta); err != nil {
+			return nil, err
+		}
+		list = append(list, &meta)
+	}
+	return list, rows.Err()
 }
 
 func (s *SQLiteStore) GetArtifact(ctx context.Context, artifactID string) (*StoredArtifact, error) {

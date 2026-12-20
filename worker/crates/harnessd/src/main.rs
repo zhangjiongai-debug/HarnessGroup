@@ -269,7 +269,14 @@ async fn run_worker_tunnel_loop(
             continue;
         }
 
-        let response = match client.open_tunnel(ReceiverStream::new(stream_rx)).await {
+        // Only this capture contract makes an empty GitOutcome patch authoritative.
+        // Older workers also returned an empty string when git diff failed.
+        let mut request = tonic::Request::new(ReceiverStream::new(stream_rx));
+        request.metadata_mut().insert(
+            "x-harness-git-snapshot",
+            tonic::metadata::MetadataValue::from_static("v1"),
+        );
+        let response = match client.open_tunnel(request).await {
             Ok(r) => r,
             Err(e) => {
                 let wait = backoffs[attempt.min(backoffs.len() - 1)];
@@ -487,7 +494,10 @@ async fn run_worker_tunnel_loop(
                                 });
                             }
                         }
-                        Some(control_to_worker_frame::Frame::DispatchRun(bundle)) => {
+                        Some(control_to_worker_frame::Frame::DispatchRun(mut bundle)) => {
+                            // Use the actual tunnel origin, including when the advertised
+                            // public URL is loopback or the request uses inline dispatch.
+                            bundle.artifact_upload_base_url = format!("{}/api/v1/artifacts", control_url.trim_end_matches('/'));
                             let run_id = bundle.run_id.clone();
                             tracing::info!("Accepted stateless run {} (session={})", run_id, bundle.session_id);
                             let run_cancel = CancellationToken::new();

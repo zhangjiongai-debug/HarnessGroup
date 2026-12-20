@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
+mod snapshot;
+
 use harness_proto::harness::v1::{
     workspace_source, GitOutcome, GitWorkspace, SkillBundle, WorkspaceSource,
 };
@@ -14,12 +16,22 @@ pub enum WorkspaceError {
     Io(#[from] std::io::Error),
     #[error("git command failed: {0}")]
     Git(String),
+    #[error("Git 工作区冲突：{0}")]
+    Conflict(String),
+    #[error("Git 工作区快照无效：{0}")]
+    InvalidSnapshot(String),
 }
 
 pub struct PreparedWorkspace {
     pub workspace_dir: PathBuf,
     pub runtime_dir: PathBuf,
-    git_cfg: Option<GitWorkspace>,
+    git: Option<PreparedGit>,
+}
+
+struct PreparedGit {
+    config: GitWorkspace,
+    base: String,
+    pushes_source: bool,
 }
 
 impl Drop for PreparedWorkspace {
@@ -40,6 +52,10 @@ impl Drop for EphemeralFilesGuard {
 }
 
 impl PreparedWorkspace {
+    pub fn is_scratch(&self) -> bool {
+        self.git.is_none()
+    }
+
     pub async fn materialize(
         run_id: &str,
         source: Option<&WorkspaceSource>,
@@ -56,16 +72,37 @@ impl PreparedWorkspace {
             Some(workspace_source::Kind::Git(git)) if !git.repo_url.trim().is_empty() => {
                 let ws_dir = base_tmp.join(format!("ws-{run_id}"));
                 std::fs::create_dir_all(&ws_dir)?;
-                if let Err(e) = clone_and_patch_git(&ws_dir, &runtime_dir, git).await {
-                    let _ = std::fs::remove_dir_all(&ws_dir);
-                    let _ = std::fs::remove_dir_all(&runtime_dir);
-                    return Err(e);
-                }
-                Ok(Self {
+                let mut prepared = Self {
                     workspace_dir: ws_dir,
                     runtime_dir,
-                    git_cfg: Some(git.clone()),
-                })
+                    git: None,
+                };
+                let base = clone_and_patch_git(&prepared.workspace_dir, &prepared.runtime_dir, git)
+                    .await?;
+                let target = git
+                    .push_target_branch
+                    .trim()
+                    .trim_start_matches("refs/heads/");
+                let pushes_source = !target.is_empty()
+                    && git_text(
+                        &prepared.workspace_dir,
+                        &["rev-parse", "--abbrev-ref", "HEAD"],
+                        &[],
+                    )
+                    .await?
+                        == target;
+                prepared.git = Some(PreparedGit {
+                    config: GitWorkspace {
+                        repo_url: git.repo_url.clone(),
+                        git_username: git.git_username.clone(),
+                        git_secret: git.git_secret.clone(),
+                        push_target_branch: git.push_target_branch.clone(),
+                        ..Default::default()
+                    },
+                    base,
+                    pushes_source,
+                });
+                Ok(prepared)
             }
             _ => {
                 let ws_dir = base_tmp.join(format!("scratch-{run_id}"));
@@ -73,63 +110,45 @@ impl PreparedWorkspace {
                 Ok(Self {
                     workspace_dir: ws_dir,
                     runtime_dir,
-                    git_cfg: None,
+                    git: None,
                 })
             }
         }
     }
 
-    pub async fn capture_git_outcome(&self) -> Option<GitOutcome> {
-        if !self.workspace_dir.join(".git").exists() {
-            return None;
+    pub async fn capture_git_outcome(&self) -> Result<Option<GitOutcome>, WorkspaceError> {
+        let Some(PreparedGit {
+            config: git,
+            base,
+            pushes_source,
+        }) = &self.git
+        else {
+            return Ok(None);
+        };
+        let dir = &self.workspace_dir;
+        if !dir.join(".git").is_dir() {
+            return Err(WorkspaceError::Git("工作区缺少 .git 目录".into()));
         }
-        let head_sha = run_git_simple(&self.workspace_dir, &["rev-parse", "HEAD"])
-            .await
-            .unwrap_or_default()
-            .trim()
-            .to_string();
-        let branch = run_git_simple(&self.workspace_dir, &["rev-parse", "--abbrev-ref", "HEAD"])
-            .await
-            .unwrap_or_default()
-            .trim()
-            .to_string();
-        let status_out = run_git_simple(&self.workspace_dir, &["status", "--porcelain"])
-            .await
-            .unwrap_or_default();
-        let changed_files: Vec<String> = status_out
-            .lines()
-            .filter_map(|line| {
-                if line.len() > 3 {
-                    Some(line[3..].trim().to_string())
-                } else {
-                    None
-                }
-            })
-            .collect();
-
-        let diff_patch = run_git_simple(&self.workspace_dir, &["diff", "HEAD"])
-            .await
-            .unwrap_or_default();
-
-        let mut pushed = false;
-        if let Some(git) = &self.git_cfg {
-            let target = git.push_target_branch.trim();
-            if !target.is_empty()
-                && push_git_branch(&self.workspace_dir, &self.runtime_dir, git, target)
-                    .await
-                    .is_ok()
-            {
-                pushed = true;
-            }
+        let head_sha = snapshot::rev_parse(dir, "HEAD").await?;
+        let branch = git_text(dir, &["rev-parse", "--abbrev-ref", "HEAD"], &[]).await?;
+        let target = git.push_target_branch.trim();
+        let mut outcome = snapshot::capture(dir, &self.runtime_dir, git, base).await?;
+        let pushed = !target.is_empty()
+            && push_git_branch(dir, &self.runtime_dir, git, target)
+                .await
+                .is_ok();
+        // If this run advanced the source branch itself, only the remaining
+        // uncommitted changes need replaying on the next clone.
+        if pushed && *pushes_source && &head_sha != base {
+            outcome = snapshot::capture(dir, &self.runtime_dir, git, &head_sha).await?;
         }
-
-        Some(GitOutcome {
+        Ok(Some(GitOutcome {
             head_sha,
             branch,
             pushed,
-            uncommitted_diff_patch: diff_patch,
-            changed_files,
-        })
+            uncommitted_diff_patch: outcome.0,
+            changed_files: outcome.1,
+        }))
     }
 }
 
@@ -215,7 +234,10 @@ fn prepare_git_cred_envs(
             std::fs::set_permissions(&secret_path, std::fs::Permissions::from_mode(0o600))?;
             std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o700))?;
         }
-        envs.push(("GIT_ASKPASS".to_string(), script_path.to_string_lossy().into_owned()));
+        envs.push((
+            "GIT_ASKPASS".to_string(),
+            script_path.to_string_lossy().into_owned(),
+        ));
         files.push(script_path);
         files.push(secret_path);
     }
@@ -226,32 +248,20 @@ async fn clone_and_patch_git(
     ws_dir: &Path,
     runtime_dir: &Path,
     git: &GitWorkspace,
-) -> Result<(), WorkspaceError> {
+) -> Result<String, WorkspaceError> {
     let (envs, _guard) = prepare_git_cred_envs(runtime_dir, git)?;
     run_git_with_envs(ws_dir, &["clone", "--", &git.repo_url, "."], &envs).await?;
 
     let git_ref = git.r#ref.trim();
     if !git_ref.is_empty() && git_ref != "HEAD" {
-        run_git_with_envs(ws_dir, &["checkout", git_ref], &envs).await?;
+        if git_ref.starts_with('-') {
+            return Err(WorkspaceError::Git("invalid ref".into()));
+        }
+        run_git_with_envs(ws_dir, &["checkout", git_ref, "--"], &envs).await?;
     }
-
-    if !git.base_diff_patch.trim().is_empty() {
-        let patch_path = runtime_dir.join("base.patch");
-        std::fs::write(&patch_path, &git.base_diff_patch)?;
-        let res = run_git_with_envs(
-            ws_dir,
-            &[
-                "apply",
-                "--whitespace=nowarn",
-                &patch_path.to_string_lossy(),
-            ],
-            &envs,
-        )
-        .await;
-        let _ = std::fs::remove_file(&patch_path);
-        res?;
-    }
-    Ok(())
+    let base = snapshot::rev_parse(ws_dir, "HEAD").await?;
+    snapshot::restore(ws_dir, runtime_dir, git, &base).await?;
+    Ok(base)
 }
 
 async fn push_git_branch(
@@ -274,7 +284,7 @@ async fn run_git_with_envs(
     cwd: &Path,
     args: &[&str],
     envs: &[(String, String)],
-) -> Result<String, WorkspaceError> {
+) -> Result<Vec<u8>, WorkspaceError> {
     let mut cmd = Command::new("git");
     cmd.args(args)
         .current_dir(cwd)
@@ -293,20 +303,17 @@ async fn run_git_with_envs(
             stderr.trim()
         )));
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    Ok(out.stdout)
 }
 
-async fn run_git_simple(cwd: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .args(args)
-        .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .await
-        .ok()?;
-    if out.status.success() {
-        Some(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        None
-    }
+async fn git_text(
+    cwd: &Path,
+    args: &[&str],
+    envs: &[(String, String)],
+) -> Result<String, WorkspaceError> {
+    let bytes = run_git_with_envs(cwd, args, envs).await?;
+    Ok(String::from_utf8_lossy(&bytes).trim().to_owned())
 }
+
+#[cfg(test)]
+mod tests;

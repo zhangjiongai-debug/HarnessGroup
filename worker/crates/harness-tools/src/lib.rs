@@ -1,3 +1,4 @@
+pub mod artifacts;
 pub mod mcp;
 pub mod permissions;
 
@@ -141,7 +142,7 @@ pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> Strin
         return raw.to_string();
     }
     let out_dir = runtime_dir.join("tool-results");
-    let _ = std::fs::create_dir_all(&out_dir);
+
     let safe_label: String = label
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
@@ -152,9 +153,16 @@ pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> Strin
         if safe_label.is_empty() { "output" } else { &safe_label },
         &Uuid::new_v4().simple().to_string()[..8]
     );
-    let spill_path = out_dir.join(file_name);
-    let _ = std::fs::write(&spill_path, raw);
+    let spill_path = out_dir.join(&file_name);
+    let partial = out_dir.join(format!(".{file_name}.partial"));
     let preview = head_tail_preview(raw, LARGE_RESULT_PREVIEW_CHARS);
+    // Partial writes must never be selected for delivery.
+    if let Err(e) = std::fs::create_dir_all(&out_dir)
+        .and_then(|_| std::fs::write(&partial, raw))
+        .and_then(|_| std::fs::rename(&partial, &spill_path))
+    {
+        return format!("[full tool output could not be saved: {e}]\n{preview}");
+    }
     format!(
         "<persisted-output>\nFull output: {}\nPreview:\n{}\n</persisted-output>",
         spill_path.display(),
@@ -187,6 +195,7 @@ pub struct ToolSuite {
     bg_results: Arc<Mutex<Vec<String>>>,
     bg_running: Arc<AtomicUsize>,
     bg_notify: Arc<tokio::sync::Notify>,
+    pub artifacts: Option<artifacts::ArtifactClient>,
     github_auth: Option<Arc<EphemeralGitHubAuth>>,
 }
 
@@ -212,6 +221,7 @@ impl ToolSuite {
             bg_results: Arc::new(Mutex::new(Vec::new())),
             bg_running: Arc::new(AtomicUsize::new(0)),
             bg_notify: Arc::new(tokio::sync::Notify::new()),
+            artifacts: None,
             github_auth: None,
         }
     }
@@ -281,12 +291,13 @@ impl ToolSuite {
             },
             ToolDefinition {
                 name: "read_file".to_string(),
-                description: "Read UTF-8 text file contents (optionally a 1-based offset and line limit).".to_string(),
+                description: "Read UTF-8 text by path or artifact://ID (1-based offset and line limit).".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
                         "path": { "type": "string" },
                         "offset": { "type": "integer", "description": "1-based starting line" },
+                        "byte_offset": { "type": "integer", "description": "For artifact:// only, read a binary slice as base64 from this zero-based byte offset" },
                         "limit": { "type": "integer", "description": "Maximum number of lines to return" }
                     },
                     "required": ["path"]
@@ -406,6 +417,13 @@ impl ToolSuite {
             }),
         });
 
+        if self.artifacts.is_some() {
+            defs.push(ToolDefinition {
+                name: "list_artifacts".to_string(),
+                description: "List unexpired files and tool logs from previous runs of this session, newest first. Pass artifact://ID to read_file.".to_string(),
+                input_schema: json!({"type":"object","properties":{"start":{"type":"integer","description":"Zero-based result offset"}}}),
+            });
+        }
         defs.extend(self.mcp_hub.tool_definitions());
         defs
     }
@@ -433,6 +451,11 @@ impl ToolSuite {
     ) -> ToolExecutionOutput {
         let mut out = match tool_name {
             "bash" => self.exec_bash(input, cancel).await,
+            "list_artifacts" => artifacts::lookup(self.artifacts.as_ref(), None, input, cancel).await,
+            "read_file" if input["path"].as_str().is_some_and(|p| p.starts_with("artifact://")) => {
+                let id = input["path"].as_str().and_then(|p| p.strip_prefix("artifact://"));
+                artifacts::lookup(self.artifacts.as_ref(), id, input, cancel).await
+            }
             "read_file" => self.exec_read_file(input),
             "write_file" => self.exec_write_file(input),
             "edit_file" => self.exec_edit_file(input),
@@ -530,6 +553,7 @@ impl ToolSuite {
             let running = Arc::clone(&self.bg_running);
             let notify = Arc::clone(&self.bg_notify);
             let gh_bg = self.github_auth.clone();
+            let runtime = self.runtime_dir.clone();
             let cancel_clone = cancel.clone();
             let jid = job_id.clone();
             running.fetch_add(1, Ordering::SeqCst);
@@ -560,7 +584,7 @@ impl ToolSuite {
                     );
                     let safe_summary = gh_bg.as_ref().map(|g| g.redact(&summary)).unwrap_or(summary);
                     if let Ok(mut g) = sink.lock() {
-                        g.push(safe_summary);
+                        g.push(persist_large_output(&runtime, "background", &safe_summary));
                     }
                 }
             });
@@ -601,19 +625,6 @@ impl ToolSuite {
                 if res.likely_sandbox_violation {
                     formatted.push_str(
                         "\n[sandbox hint: command may have hit macOS Seatbelt network or filesystem restrictions; if needed, retry with bypass_sandbox=true]",
-                    );
-                }
-                if formatted.len() > 40_000 {
-                    let out_dir = self.runtime_dir.join("tool_outputs");
-                    let _ = std::fs::create_dir_all(&out_dir);
-                    let spill_path =
-                        out_dir.join(format!("bash_{}.log", &Uuid::new_v4().simple().to_string()[..8]));
-                    let _ = std::fs::write(&spill_path, &formatted);
-                    let head: String = formatted.chars().take(12_000).collect();
-                    formatted = format!(
-                        "{head}\n...\n[output truncated at {} bytes; full log saved to {}]",
-                        formatted.len(),
-                        spill_path.display()
                     );
                 }
                 let mut out = ToolExecutionOutput::ok(formatted);
