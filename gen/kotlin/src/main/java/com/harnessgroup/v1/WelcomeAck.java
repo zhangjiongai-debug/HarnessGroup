@@ -140,6 +140,17 @@ private static final long serialVersionUID = 0L;
     return heartbeatIntervalSec_;
   }
 
+  public static final int SUPPORTS_RUN_ACK_FIELD_NUMBER = 4;
+  private boolean supportsRunAck_ = false;
+  /**
+   * <code>bool supports_run_ack = 4 [json_name = "supportsRunAck"];</code>
+   * @return The supportsRunAck.
+   */
+  @java.lang.Override
+  public boolean getSupportsRunAck() {
+    return supportsRunAck_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -163,6 +174,9 @@ private static final long serialVersionUID = 0L;
     if (heartbeatIntervalSec_ != 0) {
       output.writeInt32(3, heartbeatIntervalSec_);
     }
+    if (supportsRunAck_ != false) {
+      output.writeBool(4, supportsRunAck_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -176,6 +190,10 @@ private static final long serialVersionUID = 0L;
     if (heartbeatIntervalSec_ != 0) {
       size += com.google.protobuf.CodedOutputStream
         .computeInt32Size(3, heartbeatIntervalSec_);
+    }
+    if (supportsRunAck_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(4, supportsRunAck_);
     }
     return size;
   }
@@ -207,6 +225,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getInstanceId())) return false;
     if (getHeartbeatIntervalSec()
         != other.getHeartbeatIntervalSec()) return false;
+    if (getSupportsRunAck()
+        != other.getSupportsRunAck()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -224,6 +244,9 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getInstanceId().hashCode();
     hash = (37 * hash) + HEARTBEAT_INTERVAL_SEC_FIELD_NUMBER;
     hash = (53 * hash) + getHeartbeatIntervalSec();
+    hash = (37 * hash) + SUPPORTS_RUN_ACK_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getSupportsRunAck());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -358,6 +381,7 @@ private static final long serialVersionUID = 0L;
       apiVersion_ = "";
       instanceId_ = "";
       heartbeatIntervalSec_ = 0;
+      supportsRunAck_ = false;
       return this;
     }
 
@@ -404,6 +428,10 @@ private static final long serialVersionUID = 0L;
         result.heartbeatIntervalSec_ = heartbeatIntervalSec_;
         
       }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
+        result.supportsRunAck_ = supportsRunAck_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -431,6 +459,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getHeartbeatIntervalSec() != 0) {
         setHeartbeatIntervalSec(other.getHeartbeatIntervalSec());
+      }
+      if (other.getSupportsRunAck() != false) {
+        setSupportsRunAck(other.getSupportsRunAck());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -471,6 +502,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000004;
               break;
             } // case 24
+            case 32: {
+              supportsRunAck_ = input.readBool();
+              bitField0_ |= 0x00000008;
+              break;
+            } // case 32
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -660,6 +696,38 @@ private static final long serialVersionUID = 0L;
     public Builder clearHeartbeatIntervalSec() {
       bitField0_ = (bitField0_ & ~0x00000004);
       heartbeatIntervalSec_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean supportsRunAck_ ;
+    /**
+     * <code>bool supports_run_ack = 4 [json_name = "supportsRunAck"];</code>
+     * @return The supportsRunAck.
+     */
+    @java.lang.Override
+    public boolean getSupportsRunAck() {
+      return supportsRunAck_;
+    }
+    /**
+     * <code>bool supports_run_ack = 4 [json_name = "supportsRunAck"];</code>
+     * @param value The supportsRunAck to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSupportsRunAck(boolean value) {
+
+      supportsRunAck_ = value;
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool supports_run_ack = 4 [json_name = "supportsRunAck"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSupportsRunAck() {
+      bitField0_ = (bitField0_ & ~0x00000008);
+      supportsRunAck_ = false;
       onChanged();
       return this;
     }

@@ -104,5 +104,20 @@ public interface ControlToWorkerFrameOrBuilder extends
    */
   com.harnessgroup.v1.WorkerUpdateCommandOrBuilder getUpdateWorkerOrBuilder();
 
+  /**
+   * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+   * @return Whether the runAck field is set.
+   */
+  boolean hasRunAck();
+  /**
+   * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+   * @return The runAck.
+   */
+  com.harnessgroup.v1.RunAck getRunAck();
+  /**
+   * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+   */
+  com.harnessgroup.v1.RunAckOrBuilder getRunAckOrBuilder();
+
   com.harnessgroup.v1.ControlToWorkerFrame.FrameCase getFrameCase();
 }

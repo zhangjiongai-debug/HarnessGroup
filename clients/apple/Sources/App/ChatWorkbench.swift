@@ -539,6 +539,7 @@ private struct ApprovalCardView: View {
             HStack {
                 Image(systemName: isDoomLoop ? "arrow.triangle.2.circlepath.circle.fill" : "hand.raised.fill")
                     .foregroundStyle(.orange)
+                if request.agentName == "subagent" { Text("子智能体").font(.caption) }
                 Text(isDoomLoop ? "死循环保护 · 疑似重复空转" : "需要审批 · \(request.toolName)")
                     .font(.subheadline.weight(.bold))
                 Spacer()
@@ -561,7 +562,7 @@ private struct ApprovalCardView: View {
                     }
                     .buttonStyle(.borderedProminent)
 
-                    Button(isDoomLoop ? "本轮不再提示" : "本轮全部允许") {
+                    Button(isDoomLoop ? "本轮不再提示" : "本轮允许此工具") {
                         store.resolveInterrupt(request, decision: .allowAlways)
                     }
                     .buttonStyle(.bordered)

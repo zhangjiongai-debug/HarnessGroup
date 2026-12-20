@@ -48,11 +48,15 @@ message Project {
   ExecutionPolicy default_policy = 12;
   int64 created_at_unix_ms = 13;
   int64 updated_at_unix_ms = 14;
+  // Explicit selection (including none). Older nonempty lists remain explicit.
+  bool use_default_mcp_ids = 15;
 }
 
 message UpsertProjectRequest {
   Project project = 1;
   optional string git_secret = 2;
+  // When nonempty, only these editable Project fields are replaced (proto names).
+  repeated string update_fields = 3;
 }
 
 message UpsertProjectResponse {
@@ -96,6 +100,7 @@ message SessionDetail {
   repeated UsageRecord usage_records = 5;
   repeated FileChangeDiff file_changes = 6;
   repeated InterruptRequest pending_interrupts = 7;
+  McpDiscovery mcp_discovery = 8;
 }
 
 message CreateSessionRequest {

@@ -110,6 +110,31 @@ public object McpServerSpecKt {
     public fun hasHttp(): kotlin.Boolean {
       return _builder.hasHttp()
     }
+
+    /**
+     * ```
+     * Only explicitly opted-in servers are inherited by projects.
+     * ```
+     *
+     * `bool enabled_by_default = 5 [json_name = "enabledByDefault"];`
+     */
+    public var enabledByDefault: kotlin.Boolean
+      @kotlin.jvm.JvmName("getEnabledByDefault")
+        get() = _builder.enabledByDefault
+      @kotlin.jvm.JvmName("setEnabledByDefault")
+        set(value) {
+        _builder.enabledByDefault = value
+      }
+    /**
+     * ```
+     * Only explicitly opted-in servers are inherited by projects.
+     * ```
+     *
+     * `bool enabled_by_default = 5 [json_name = "enabledByDefault"];`
+     */
+    public fun clearEnabledByDefault() {
+      _builder.clearEnabledByDefault()
+    }
     public val transportCase: com.harnessgroup.v1.McpServerSpec.TransportCase
     @kotlin.jvm.JvmName("getTransportCase")
       get() = _builder.getTransportCase()

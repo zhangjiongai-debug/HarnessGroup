@@ -61,6 +61,7 @@ struct ClientKitTestRunner {
         try testModelCatalog()
         try testCompactionModelSettings()
         try testRuntimeSettings()
+        try testProjectPolicyAndMcp()
         try testCompactDisplayAndGitHubAppDTO()
         let usage = try JSONDecoder().decode([UsageRecordDTO].self, from: Data(#"[{"usage":{"inputTokens":"42"}},{"category":"USAGE_CATEGORY_MAIN"},{"category":"USAGE_CATEGORY_COMPACTION","usage":{"outputTokens":"15"}},{"category":3},{"category":2}]"#.utf8))
         precondition(usage.filter(\.isMain).count == 2 && usage.filter(\.isCompaction).count == 2)
@@ -314,6 +315,51 @@ struct ClientKitTestRunner {
         assert(decoded.compactionReasoningLevel == .low)
         assert(decoded.reasoningLevel == .high)
         print("Compaction model settings tests passed!")
+    }
+
+    static func testProjectPolicyAndMcp() throws {
+        let data = Data("""
+        {"id":"one","defaultMcpIds":["legacy"],"defaultSkillIds":["skill"],"defaultPolicy":{
+            "deniedCommandPrefixes":["rm"],"maxArtifactBytes":"524288","customSystemPrompt":"marker",
+            "sandbox":{"protectedWritePaths":["private"]},"maxRounds":14,"subagentMaxTurns":7,
+            "customContextLimit":true,"autoWake":false}}
+        """.utf8)
+        var project = try JSONDecoder().decode(ProjectDTO.self, from: data)
+        assert(project.defaultPolicy?.sandbox?.protectedWritePaths == ["private"])
+        assert(project.defaultPolicy?.maxArtifactBytes == "524288")
+        let servers = [McpServerSpecDTO(id: "legacy", name: "Legacy"),
+                       McpServerSpecDTO(id: "new", name: "New", enabledByDefault: true)]
+        assert(project.enabledServers(servers) == [servers[0]])
+        project.mcpSelection = []
+        let off = try JSONDecoder().decode(ProjectDTO.self, from: JSONEncoder().encode(project))
+        assert(off.enabledServers(servers).isEmpty && off.mcpSelection == [])
+        project.mcpSelection = nil
+        assert(project.enabledServers(servers) == [servers[1]])
+        let base = RuntimeSettings().applying(project.defaultPolicy)
+        assert(base.limitTurns && base.maxTurns == 14 && base.subagentMaxTurns == 7 && !base.autoWake)
+        var runtime = base
+        runtime.customContextLimit = false
+        runtime.contextSoftCapTokens = 0
+        runtime.limitTurns = false
+        var patch = runtime.changes(from: base)
+        patch.sandbox = SandboxPolicyDTO(enabled: false)
+        patch.planMode = false
+        patch.goalCondition = ""
+        assert(patch.maxRounds == nil && patch.autoWake == nil && patch.subagentMaxTurns == nil)
+        assert(patch.contextSoftCapTokens == 0 && patch.limitTurns == false)
+        assert(patch.explicitZeroFields == ["sandbox.enabled", "plan_mode", "goal_condition", "custom_context_limit"])
+        let ask = try JSONEncoder().encode(ExecutionPolicyDTO(permissionMode: .ask))
+        let json = try JSONSerialization.jsonObject(with: ask) as? [String: String]
+        assert(json == ["permissionMode": "PERMISSION_MODE_ASK"])
+        let event = try JSONDecoder().decode(RunEventDTO.self, from: Data("""
+        {"seq":"2","mcpDiscovery":{"servers":[{"serverId":"new","tools":["probe"]},{"serverId":"bad","error":"failed"}]}}
+        """.utf8))
+        assert(event.mcpDiscovery?.servers?.last?.error == "failed")
+        assert(event.mcpDiscovery?.servers?.first?.tools == ["probe"])
+        assert(!RunStreamSupport.isKeepalive(event))
+        assert(!RunStreamSupport.supportsProjectPolicy(apiVersion: "v1.2.0"))
+        assert(RunStreamSupport.supportsProjectPolicy(apiVersion: "v1.3.0"))
+        print("Project policy and MCP tests passed!")
     }
 
     static func testRuntimeSettings() throws {

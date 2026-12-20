@@ -41,4 +41,45 @@ public interface UpsertProjectRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGitSecretBytes();
+
+  /**
+   * <pre>
+   * When nonempty, only these editable Project fields are replaced (proto names).
+   * </pre>
+   *
+   * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+   * @return A list containing the updateFields.
+   */
+  java.util.List<java.lang.String>
+      getUpdateFieldsList();
+  /**
+   * <pre>
+   * When nonempty, only these editable Project fields are replaced (proto names).
+   * </pre>
+   *
+   * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+   * @return The count of updateFields.
+   */
+  int getUpdateFieldsCount();
+  /**
+   * <pre>
+   * When nonempty, only these editable Project fields are replaced (proto names).
+   * </pre>
+   *
+   * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+   * @param index The index of the element to return.
+   * @return The updateFields at the given index.
+   */
+  java.lang.String getUpdateFields(int index);
+  /**
+   * <pre>
+   * When nonempty, only these editable Project fields are replaced (proto names).
+   * </pre>
+   *
+   * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the updateFields at the given index.
+   */
+  com.google.protobuf.ByteString
+      getUpdateFieldsBytes(int index);
 }

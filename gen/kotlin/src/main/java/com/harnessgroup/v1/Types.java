@@ -255,142 +255,143 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "\003url\030\001 \001(\tR\003url\022:\n\007headers\030\002 \003(\0132 .harne" +
         "ss.v1.HttpMcp.HeadersEntryR\007headers\032:\n\014H" +
         "eadersEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002" +
-        " \001(\tR\005value:\0028\001\"\231\001\n\rMcpServerSpec\022\016\n\002id\030" +
+        " \001(\tR\005value:\0028\001\"\307\001\n\rMcpServerSpec\022\016\n\002id\030" +
         "\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022,\n\005stdio\030\003" +
         " \001(\0132\024.harness.v1.StdioMcpH\000R\005stdio\022)\n\004h" +
-        "ttp\030\004 \001(\0132\023.harness.v1.HttpMcpH\000R\004httpB\013" +
-        "\n\ttransport\"\315\001\n\014AcpAgentSpec\022\016\n\002id\030\001 \001(\t" +
-        "R\002id\022\022\n\004name\030\002 \001(\tR\004name\022\030\n\007command\030\003 \001(" +
-        "\tR\007command\022\022\n\004args\030\004 \003(\tR\004args\0223\n\003env\030\005 " +
-        "\003(\0132!.harness.v1.AcpAgentSpec.EnvEntryR\003" +
-        "env\0326\n\010EnvEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005val" +
-        "ue\030\002 \001(\tR\005value:\0028\001\"\276\004\n\rModelEndpoint\022\035\n" +
-        "\nprofile_id\030\001 \001(\tR\tprofileId\022\022\n\004name\030\002 \001" +
-        "(\tR\004name\022,\n\004kind\030\003 \001(\0162\030.harness.v1.Prov" +
-        "iderKindR\004kind\022\031\n\010base_url\030\004 \001(\tR\007baseUr" +
-        "l\022\027\n\007api_key\030\005 \001(\tR\006apiKey\022\024\n\005model\030\006 \001(" +
-        "\tR\005model\022\035\n\nmax_tokens\030\007 \001(\005R\tmaxTokens\022" +
-        "%\n\013temperature\030\010 \001(\001H\000R\013temperature\210\001\001\022\026" +
-        "\n\006stream\030\t \001(\010R\006stream\0229\n\031use_max_comple" +
-        "tion_tokens\030\n \001(\010R\026useMaxCompletionToken" +
-        "s\022P\n\rextra_headers\030\013 \003(\0132+.harness.v1.Mo" +
-        "delEndpoint.ExtraHeadersEntryR\014extraHead" +
-        "ers\022F\n\020reasoning_effort\030\014 \001(\0162\033.harness." +
-        "v1.ReasoningEffortR\017reasoningEffort\032?\n\021E" +
-        "xtraHeadersEntry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005va" +
-        "lue\030\002 \001(\tR\005value:\0028\001B\016\n\014_temperature\"\263\001\n" +
-        "\014ModelRouting\022-\n\004main\030\001 \001(\0132\031.harness.v1" +
-        ".ModelEndpointR\004main\0227\n\tevaluator\030\002 \001(\0132" +
-        "\031.harness.v1.ModelEndpointR\tevaluator\022;\n" +
-        "\013lightweight\030\003 \001(\0132\031.harness.v1.ModelEnd" +
-        "pointR\013lightweight\"\264\001\n\rSandboxPolicy\022\030\n\007" +
-        "enabled\030\001 \001(\010R\007enabled\022#\n\rallow_network\030" +
-        "\002 \001(\010R\014allowNetwork\0220\n\024extra_writable_pa" +
-        "ths\030\003 \003(\tR\022extraWritablePaths\0222\n\025protect" +
-        "ed_write_paths\030\004 \003(\tR\023protectedWritePath" +
-        "s\"\221\001\n\rShellHookSpec\022+\n\005stage\030\001 \001(\0162\025.har" +
-        "ness.v1.HookStageR\005stage\022\030\n\007matcher\030\002 \001(" +
-        "\tR\007matcher\022\030\n\007command\030\003 \001(\tR\007command\022\037\n\013" +
-        "timeout_sec\030\004 \001(\005R\ntimeoutSec\"\217\t\n\017Execut" +
-        "ionPolicy\022C\n\017permission_mode\030\001 \001(\0162\032.har" +
-        "ness.v1.PermissionModeR\016permissionMode\0223" +
-        "\n\007sandbox\030\002 \001(\0132\031.harness.v1.SandboxPoli" +
-        "cyR\007sandbox\0228\n\030allowed_command_prefixes\030" +
-        "\003 \003(\tR\026allowedCommandPrefixes\0226\n\027denied_" +
-        "command_prefixes\030\004 \003(\tR\025deniedCommandPre" +
-        "fixes\022\035\n\nmax_rounds\030\005 \001(\005R\tmaxRounds\0222\n\025" +
-        "interrupt_timeout_sec\030\006 \001(\005R\023interruptTi" +
-        "meoutSec\022,\n\022max_artifact_bytes\030\007 \001(\003R\020ma" +
-        "xArtifactBytes\022%\n\016goal_condition\030\010 \001(\tR\r" +
-        "goalCondition\022/\n\023checkpoints_enabled\030\t \001" +
-        "(\010R\022checkpointsEnabled\022/\n\005hooks\030\n \003(\0132\031." +
-        "harness.v1.ShellHookSpecR\005hooks\0220\n\024custo" +
-        "m_system_prompt\030\013 \001(\tR\022customSystemPromp" +
-        "t\022\033\n\tplan_mode\030\014 \001(\010R\010planMode\022$\n\013limit_" +
-        "turns\030\r \001(\010H\000R\nlimitTurns\210\001\001\0225\n\024doom_loo" +
-        "p_protection\030\016 \001(\010H\001R\022doomLoopProtection" +
-        "\210\001\001\0220\n\024background_max_turns\030\017 \001(\005R\022backg" +
-        "roundMaxTurns\022,\n\022subagent_max_turns\030\020 \001(" +
-        "\005R\020subagentMaxTurns\0228\n\030subagent_timeout_" +
-        "seconds\030\021 \001(\005R\026subagentTimeoutSeconds\0220\n" +
-        "\024custom_context_limit\030\022 \001(\010R\022customConte" +
-        "xtLimit\022,\n\022context_char_limit\030\023 \001(\005R\020con" +
-        "textCharLimit\022:\n\027context_soft_cap_tokens" +
-        "\030\024 \001(\005H\002R\024contextSoftCapTokens\210\001\001\022 \n\taut" +
-        "o_wake\030\025 \001(\010H\003R\010autoWake\210\001\001\022/\n\023headless_" +
-        "background\030\026 \001(\010R\022headlessBackgroundB\016\n\014" +
-        "_limit_turnsB\027\n\025_doom_loop_protectionB\032\n" +
-        "\030_context_soft_cap_tokensB\014\n\n_auto_wake\"" +
-        "\365\001\n\014ArtifactMeta\022\016\n\002id\030\001 \001(\tR\002id\022\025\n\006run_" +
-        "id\030\002 \001(\tR\005runId\022\032\n\010filename\030\003 \001(\tR\010filen" +
-        "ame\022\033\n\tmime_type\030\004 \001(\tR\010mimeType\022\035\n\nsize" +
-        "_bytes\030\005 \001(\003R\tsizeBytes\022\026\n\006sha256\030\006 \001(\tR" +
-        "\006sha256\022!\n\014download_url\030\007 \001(\tR\013downloadU" +
-        "rl\022+\n\022expires_at_unix_ms\030\010 \001(\003R\017expiresA" +
-        "tUnixMs\"\261\001\n\016FileChangeDiff\022\022\n\004path\030\001 \001(\t" +
-        "R\004path\022!\n\014unified_diff\030\002 \001(\tR\013unifiedDif" +
-        "f\022\037\n\013change_kind\030\003 \001(\tR\nchangeKind\022\033\n\tto" +
-        "ol_name\030\004 \001(\tR\010toolName\022*\n\021timestamp_uni" +
-        "x_ms\030\005 \001(\003R\017timestampUnixMs\"\262\001\n\nGitOutco" +
-        "me\022\031\n\010head_sha\030\001 \001(\tR\007headSha\022\026\n\006branch\030" +
-        "\002 \001(\tR\006branch\022\026\n\006pushed\030\003 \001(\010R\006pushed\0224\n" +
-        "\026uncommitted_diff_patch\030\004 \001(\tR\024uncommitt" +
-        "edDiffPatch\022#\n\rchanged_files\030\005 \003(\tR\014chan" +
-        "gedFiles\"\274\003\n\014UpdateStatus\022-\n\005phase\030\001 \001(\016" +
-        "2\027.harness.v1.UpdatePhaseR\005phase\022\'\n\017curr" +
-        "ent_version\030\002 \001(\tR\016currentVersion\022%\n\016tar" +
-        "get_version\030\003 \001(\tR\rtargetVersion\022%\n\016late" +
-        "st_version\030\004 \001(\tR\rlatestVersion\022\032\n\010platf" +
-        "orm\030\005 \001(\tR\010platform\022)\n\020downloaded_bytes\030" +
-        "\006 \001(\003R\017downloadedBytes\022\037\n\013total_bytes\030\007 " +
-        "\001(\003R\ntotalBytes\022)\n\020progress_percent\030\010 \001(" +
-        "\001R\017progressPercent\022\030\n\007message\030\t \001(\tR\007mes" +
-        "sage\022\024\n\005error\030\n \001(\tR\005error\022+\n\022updated_at" +
-        "_unix_ms\030\013 \001(\003R\017updatedAtUnixMs\022\026\n\006commi" +
-        "t\030\014 \001(\tR\006commit*z\n\nTodoStatus\022\033\n\027TODO_ST" +
-        "ATUS_UNSPECIFIED\020\000\022\027\n\023TODO_STATUS_PENDIN" +
-        "G\020\001\022\033\n\027TODO_STATUS_IN_PROGRESS\020\002\022\031\n\025TODO" +
-        "_STATUS_COMPLETED\020\003*\221\002\n\rUsageCategory\022\036\n" +
-        "\032USAGE_CATEGORY_UNSPECIFIED\020\000\022\027\n\023USAGE_C" +
-        "ATEGORY_MAIN\020\001\022\031\n\025USAGE_CATEGORY_MEMORY\020" +
-        "\002\022\035\n\031USAGE_CATEGORY_COMPACTION\020\003\022\030\n\024USAG" +
-        "E_CATEGORY_TITLE\020\004\022\033\n\027USAGE_CATEGORY_WOR" +
-        "KFLOW\020\005\022\033\n\027USAGE_CATEGORY_SUBAGENT\020\006\022\033\n\027" +
-        "USAGE_CATEGORY_TEAMMATE\020\007\022\034\n\030USAGE_CATEG" +
-        "ORY_EVALUATOR\020\010*t\n\020MemoryMutationOp\022\"\n\036M" +
-        "EMORY_MUTATION_OP_UNSPECIFIED\020\000\022\035\n\031MEMOR" +
-        "Y_MUTATION_OP_UPSERT\020\001\022\035\n\031MEMORY_MUTATIO" +
-        "N_OP_DELETE\020\002*\256\001\n\014ProviderKind\022\035\n\031PROVID" +
-        "ER_KIND_UNSPECIFIED\020\000\022#\n\037PROVIDER_KIND_O" +
-        "PENAI_COMPATIBLE\020\001\022\"\n\036PROVIDER_KIND_OPEN" +
-        "AI_RESPONSES\020\002\022\033\n\027PROVIDER_KIND_ANTHROPI" +
-        "C\020\003\022\031\n\025PROVIDER_KIND_CHATGPT\020\004*\243\001\n\017Reaso" +
-        "ningEffort\022 \n\034REASONING_EFFORT_UNSPECIFI" +
-        "ED\020\000\022\034\n\030REASONING_EFFORT_MINIMAL\020\001\022\030\n\024RE" +
-        "ASONING_EFFORT_LOW\020\002\022\033\n\027REASONING_EFFORT" +
-        "_MEDIUM\020\003\022\031\n\025REASONING_EFFORT_HIGH\020\004*\213\001\n" +
-        "\016PermissionMode\022\037\n\033PERMISSION_MODE_UNSPE" +
-        "CIFIED\020\000\022\027\n\023PERMISSION_MODE_ASK\020\001\022 \n\034PER" +
-        "MISSION_MODE_AUTO_APPROVE\020\002\022\035\n\031PERMISSIO" +
-        "N_MODE_READ_ONLY\020\003*\232\001\n\tHookStage\022\032\n\026HOOK" +
-        "_STAGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE_USER_" +
-        "PROMPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_TOOL_U" +
-        "SE\020\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003\022\023\n\017HO" +
-        "OK_STAGE_STOP\020\004*\307\001\n\013PauseReason\022\034\n\030PAUSE" +
-        "_REASON_UNSPECIFIED\020\000\022\033\n\027PAUSE_REASON_TU" +
-        "RN_LIMIT\020\001\022\033\n\027PAUSE_REASON_LOOP_GUARD\020\002\022" +
-        "\033\n\027PAUSE_REASON_MAX_TOKENS\020\003\022$\n PAUSE_RE" +
-        "ASON_MALFORMED_TOOL_CALL\020\004\022\035\n\031PAUSE_REAS" +
-        "ON_USER_STOPPED\020\005*\347\001\n\013UpdatePhase\022\034\n\030UPD" +
-        "ATE_PHASE_UNSPECIFIED\020\000\022\025\n\021UPDATE_PHASE_" +
-        "IDLE\020\001\022\031\n\025UPDATE_PHASE_CHECKING\020\002\022\032\n\026UPD" +
-        "ATE_PHASE_AVAILABLE\020\003\022\034\n\030UPDATE_PHASE_DO" +
-        "WNLOADING\020\004\022\031\n\025UPDATE_PHASE_UPDATING\020\005\022\032" +
-        "\n\026UPDATE_PHASE_COMPLETED\020\006\022\027\n\023UPDATE_PHA" +
-        "SE_FAILED\020\007Br\n\023com.harnessgroup.v1P\001ZFgi" +
-        "thub.com/zhangjiongai-debug/HarnessGroup" +
-        "/gen/go/harness/v1;harnessv1\252\002\nHarness.V" +
-        "1\272\002\003HV1b\006proto3"
+        "ttp\030\004 \001(\0132\023.harness.v1.HttpMcpH\000R\004http\022," +
+        "\n\022enabled_by_default\030\005 \001(\010R\020enabledByDef" +
+        "aultB\013\n\ttransport\"\315\001\n\014AcpAgentSpec\022\016\n\002id" +
+        "\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004name\022\030\n\007comman" +
+        "d\030\003 \001(\tR\007command\022\022\n\004args\030\004 \003(\tR\004args\0223\n\003" +
+        "env\030\005 \003(\0132!.harness.v1.AcpAgentSpec.EnvE" +
+        "ntryR\003env\0326\n\010EnvEntry\022\020\n\003key\030\001 \001(\tR\003key\022" +
+        "\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\276\004\n\rModelEndpo" +
+        "int\022\035\n\nprofile_id\030\001 \001(\tR\tprofileId\022\022\n\004na" +
+        "me\030\002 \001(\tR\004name\022,\n\004kind\030\003 \001(\0162\030.harness.v" +
+        "1.ProviderKindR\004kind\022\031\n\010base_url\030\004 \001(\tR\007" +
+        "baseUrl\022\027\n\007api_key\030\005 \001(\tR\006apiKey\022\024\n\005mode" +
+        "l\030\006 \001(\tR\005model\022\035\n\nmax_tokens\030\007 \001(\005R\tmaxT" +
+        "okens\022%\n\013temperature\030\010 \001(\001H\000R\013temperatur" +
+        "e\210\001\001\022\026\n\006stream\030\t \001(\010R\006stream\0229\n\031use_max_" +
+        "completion_tokens\030\n \001(\010R\026useMaxCompletio" +
+        "nTokens\022P\n\rextra_headers\030\013 \003(\0132+.harness" +
+        ".v1.ModelEndpoint.ExtraHeadersEntryR\014ext" +
+        "raHeaders\022F\n\020reasoning_effort\030\014 \001(\0162\033.ha" +
+        "rness.v1.ReasoningEffortR\017reasoningEffor" +
+        "t\032?\n\021ExtraHeadersEntry\022\020\n\003key\030\001 \001(\tR\003key" +
+        "\022\024\n\005value\030\002 \001(\tR\005value:\0028\001B\016\n\014_temperatu" +
+        "re\"\263\001\n\014ModelRouting\022-\n\004main\030\001 \001(\0132\031.harn" +
+        "ess.v1.ModelEndpointR\004main\0227\n\tevaluator\030" +
+        "\002 \001(\0132\031.harness.v1.ModelEndpointR\tevalua" +
+        "tor\022;\n\013lightweight\030\003 \001(\0132\031.harness.v1.Mo" +
+        "delEndpointR\013lightweight\"\264\001\n\rSandboxPoli" +
+        "cy\022\030\n\007enabled\030\001 \001(\010R\007enabled\022#\n\rallow_ne" +
+        "twork\030\002 \001(\010R\014allowNetwork\0220\n\024extra_writa" +
+        "ble_paths\030\003 \003(\tR\022extraWritablePaths\0222\n\025p" +
+        "rotected_write_paths\030\004 \003(\tR\023protectedWri" +
+        "tePaths\"\221\001\n\rShellHookSpec\022+\n\005stage\030\001 \001(\016" +
+        "2\025.harness.v1.HookStageR\005stage\022\030\n\007matche" +
+        "r\030\002 \001(\tR\007matcher\022\030\n\007command\030\003 \001(\tR\007comma" +
+        "nd\022\037\n\013timeout_sec\030\004 \001(\005R\ntimeoutSec\"\217\t\n\017" +
+        "ExecutionPolicy\022C\n\017permission_mode\030\001 \001(\016" +
+        "2\032.harness.v1.PermissionModeR\016permission" +
+        "Mode\0223\n\007sandbox\030\002 \001(\0132\031.harness.v1.Sandb" +
+        "oxPolicyR\007sandbox\0228\n\030allowed_command_pre" +
+        "fixes\030\003 \003(\tR\026allowedCommandPrefixes\0226\n\027d" +
+        "enied_command_prefixes\030\004 \003(\tR\025deniedComm" +
+        "andPrefixes\022\035\n\nmax_rounds\030\005 \001(\005R\tmaxRoun" +
+        "ds\0222\n\025interrupt_timeout_sec\030\006 \001(\005R\023inter" +
+        "ruptTimeoutSec\022,\n\022max_artifact_bytes\030\007 \001" +
+        "(\003R\020maxArtifactBytes\022%\n\016goal_condition\030\010" +
+        " \001(\tR\rgoalCondition\022/\n\023checkpoints_enabl" +
+        "ed\030\t \001(\010R\022checkpointsEnabled\022/\n\005hooks\030\n " +
+        "\003(\0132\031.harness.v1.ShellHookSpecR\005hooks\0220\n" +
+        "\024custom_system_prompt\030\013 \001(\tR\022customSyste" +
+        "mPrompt\022\033\n\tplan_mode\030\014 \001(\010R\010planMode\022$\n\013" +
+        "limit_turns\030\r \001(\010H\000R\nlimitTurns\210\001\001\0225\n\024do" +
+        "om_loop_protection\030\016 \001(\010H\001R\022doomLoopProt" +
+        "ection\210\001\001\0220\n\024background_max_turns\030\017 \001(\005R" +
+        "\022backgroundMaxTurns\022,\n\022subagent_max_turn" +
+        "s\030\020 \001(\005R\020subagentMaxTurns\0228\n\030subagent_ti" +
+        "meout_seconds\030\021 \001(\005R\026subagentTimeoutSeco" +
+        "nds\0220\n\024custom_context_limit\030\022 \001(\010R\022custo" +
+        "mContextLimit\022,\n\022context_char_limit\030\023 \001(" +
+        "\005R\020contextCharLimit\022:\n\027context_soft_cap_" +
+        "tokens\030\024 \001(\005H\002R\024contextSoftCapTokens\210\001\001\022" +
+        " \n\tauto_wake\030\025 \001(\010H\003R\010autoWake\210\001\001\022/\n\023hea" +
+        "dless_background\030\026 \001(\010R\022headlessBackgrou" +
+        "ndB\016\n\014_limit_turnsB\027\n\025_doom_loop_protect" +
+        "ionB\032\n\030_context_soft_cap_tokensB\014\n\n_auto" +
+        "_wake\"\365\001\n\014ArtifactMeta\022\016\n\002id\030\001 \001(\tR\002id\022\025" +
+        "\n\006run_id\030\002 \001(\tR\005runId\022\032\n\010filename\030\003 \001(\tR" +
+        "\010filename\022\033\n\tmime_type\030\004 \001(\tR\010mimeType\022\035" +
+        "\n\nsize_bytes\030\005 \001(\003R\tsizeBytes\022\026\n\006sha256\030" +
+        "\006 \001(\tR\006sha256\022!\n\014download_url\030\007 \001(\tR\013dow" +
+        "nloadUrl\022+\n\022expires_at_unix_ms\030\010 \001(\003R\017ex" +
+        "piresAtUnixMs\"\261\001\n\016FileChangeDiff\022\022\n\004path" +
+        "\030\001 \001(\tR\004path\022!\n\014unified_diff\030\002 \001(\tR\013unif" +
+        "iedDiff\022\037\n\013change_kind\030\003 \001(\tR\nchangeKind" +
+        "\022\033\n\ttool_name\030\004 \001(\tR\010toolName\022*\n\021timesta" +
+        "mp_unix_ms\030\005 \001(\003R\017timestampUnixMs\"\262\001\n\nGi" +
+        "tOutcome\022\031\n\010head_sha\030\001 \001(\tR\007headSha\022\026\n\006b" +
+        "ranch\030\002 \001(\tR\006branch\022\026\n\006pushed\030\003 \001(\010R\006pus" +
+        "hed\0224\n\026uncommitted_diff_patch\030\004 \001(\tR\024unc" +
+        "ommittedDiffPatch\022#\n\rchanged_files\030\005 \003(\t" +
+        "R\014changedFiles\"\274\003\n\014UpdateStatus\022-\n\005phase" +
+        "\030\001 \001(\0162\027.harness.v1.UpdatePhaseR\005phase\022\'" +
+        "\n\017current_version\030\002 \001(\tR\016currentVersion\022" +
+        "%\n\016target_version\030\003 \001(\tR\rtargetVersion\022%" +
+        "\n\016latest_version\030\004 \001(\tR\rlatestVersion\022\032\n" +
+        "\010platform\030\005 \001(\tR\010platform\022)\n\020downloaded_" +
+        "bytes\030\006 \001(\003R\017downloadedBytes\022\037\n\013total_by" +
+        "tes\030\007 \001(\003R\ntotalBytes\022)\n\020progress_percen" +
+        "t\030\010 \001(\001R\017progressPercent\022\030\n\007message\030\t \001(" +
+        "\tR\007message\022\024\n\005error\030\n \001(\tR\005error\022+\n\022upda" +
+        "ted_at_unix_ms\030\013 \001(\003R\017updatedAtUnixMs\022\026\n" +
+        "\006commit\030\014 \001(\tR\006commit*z\n\nTodoStatus\022\033\n\027T" +
+        "ODO_STATUS_UNSPECIFIED\020\000\022\027\n\023TODO_STATUS_" +
+        "PENDING\020\001\022\033\n\027TODO_STATUS_IN_PROGRESS\020\002\022\031" +
+        "\n\025TODO_STATUS_COMPLETED\020\003*\221\002\n\rUsageCateg" +
+        "ory\022\036\n\032USAGE_CATEGORY_UNSPECIFIED\020\000\022\027\n\023U" +
+        "SAGE_CATEGORY_MAIN\020\001\022\031\n\025USAGE_CATEGORY_M" +
+        "EMORY\020\002\022\035\n\031USAGE_CATEGORY_COMPACTION\020\003\022\030" +
+        "\n\024USAGE_CATEGORY_TITLE\020\004\022\033\n\027USAGE_CATEGO" +
+        "RY_WORKFLOW\020\005\022\033\n\027USAGE_CATEGORY_SUBAGENT" +
+        "\020\006\022\033\n\027USAGE_CATEGORY_TEAMMATE\020\007\022\034\n\030USAGE" +
+        "_CATEGORY_EVALUATOR\020\010*t\n\020MemoryMutationO" +
+        "p\022\"\n\036MEMORY_MUTATION_OP_UNSPECIFIED\020\000\022\035\n" +
+        "\031MEMORY_MUTATION_OP_UPSERT\020\001\022\035\n\031MEMORY_M" +
+        "UTATION_OP_DELETE\020\002*\256\001\n\014ProviderKind\022\035\n\031" +
+        "PROVIDER_KIND_UNSPECIFIED\020\000\022#\n\037PROVIDER_" +
+        "KIND_OPENAI_COMPATIBLE\020\001\022\"\n\036PROVIDER_KIN" +
+        "D_OPENAI_RESPONSES\020\002\022\033\n\027PROVIDER_KIND_AN" +
+        "THROPIC\020\003\022\031\n\025PROVIDER_KIND_CHATGPT\020\004*\243\001\n" +
+        "\017ReasoningEffort\022 \n\034REASONING_EFFORT_UNS" +
+        "PECIFIED\020\000\022\034\n\030REASONING_EFFORT_MINIMAL\020\001" +
+        "\022\030\n\024REASONING_EFFORT_LOW\020\002\022\033\n\027REASONING_" +
+        "EFFORT_MEDIUM\020\003\022\031\n\025REASONING_EFFORT_HIGH" +
+        "\020\004*\213\001\n\016PermissionMode\022\037\n\033PERMISSION_MODE" +
+        "_UNSPECIFIED\020\000\022\027\n\023PERMISSION_MODE_ASK\020\001\022" +
+        " \n\034PERMISSION_MODE_AUTO_APPROVE\020\002\022\035\n\031PER" +
+        "MISSION_MODE_READ_ONLY\020\003*\232\001\n\tHookStage\022\032" +
+        "\n\026HOOK_STAGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE" +
+        "_USER_PROMPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_" +
+        "TOOL_USE\020\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003" +
+        "\022\023\n\017HOOK_STAGE_STOP\020\004*\307\001\n\013PauseReason\022\034\n" +
+        "\030PAUSE_REASON_UNSPECIFIED\020\000\022\033\n\027PAUSE_REA" +
+        "SON_TURN_LIMIT\020\001\022\033\n\027PAUSE_REASON_LOOP_GU" +
+        "ARD\020\002\022\033\n\027PAUSE_REASON_MAX_TOKENS\020\003\022$\n PA" +
+        "USE_REASON_MALFORMED_TOOL_CALL\020\004\022\035\n\031PAUS" +
+        "E_REASON_USER_STOPPED\020\005*\347\001\n\013UpdatePhase\022" +
+        "\034\n\030UPDATE_PHASE_UNSPECIFIED\020\000\022\025\n\021UPDATE_" +
+        "PHASE_IDLE\020\001\022\031\n\025UPDATE_PHASE_CHECKING\020\002\022" +
+        "\032\n\026UPDATE_PHASE_AVAILABLE\020\003\022\034\n\030UPDATE_PH" +
+        "ASE_DOWNLOADING\020\004\022\031\n\025UPDATE_PHASE_UPDATI" +
+        "NG\020\005\022\032\n\026UPDATE_PHASE_COMPLETED\020\006\022\027\n\023UPDA" +
+        "TE_PHASE_FAILED\020\007Br\n\023com.harnessgroup.v1" +
+        "P\001ZFgithub.com/zhangjiongai-debug/Harnes" +
+        "sGroup/gen/go/harness/v1;harnessv1\252\002\nHar" +
+        "ness.V1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -508,7 +509,7 @@ public final class Types extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_McpServerSpec_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_McpServerSpec_descriptor,
-        new java.lang.String[] { "Id", "Name", "Stdio", "Http", "Transport", });
+        new java.lang.String[] { "Id", "Name", "Stdio", "Http", "EnabledByDefault", "Transport", });
     internal_static_harness_v1_AcpAgentSpec_descriptor =
       getDescriptor().getMessageType(16);
     internal_static_harness_v1_AcpAgentSpec_fieldAccessorTable = new

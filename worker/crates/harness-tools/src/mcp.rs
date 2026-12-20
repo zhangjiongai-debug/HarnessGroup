@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use harness_llm::ToolDefinition;
-use harness_proto::harness::v1::{mcp_server_spec, McpServerSpec};
+use harness_proto::harness::v1::{mcp_server_spec, McpDiscovery, McpServerSpec, McpServerStatus};
 use harness_sandbox::ProcessRegistry;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -46,70 +46,87 @@ impl McpHub {
     pub async fn connect_all(
         specs: &[McpServerSpec],
         proc_registry: &Arc<ProcessRegistry>,
-    ) -> Self {
+    ) -> (Self, McpDiscovery) {
         let mut hub = Self::default();
+        let mut discovery = McpDiscovery::default();
+        let mut names = std::collections::HashSet::new();
         for spec in specs {
             let safe_srv = sanitize_mcp_ident(&spec.name);
-            if safe_srv.is_empty() {
-                continue;
+            let result = if safe_srv.is_empty() || !names.insert(safe_srv.clone()) {
+                Err("服务名称为空或与其他服务冲突")
+            } else {
+                hub.connect_one(spec, &safe_srv, proc_registry).await
+            };
+            let mut status = McpServerStatus {
+                server_id: spec.id.clone(),
+                ..Default::default()
+            };
+            match result {
+                Ok(tools) => status.tools = tools,
+                Err(reason) => status.error = reason.into(),
             }
-            match &spec.transport {
-                Some(mcp_server_spec::Transport::Stdio(stdio_cfg)) => {
-                    if let Ok((session, discovered)) =
-                        connect_stdio_server(stdio_cfg, proc_registry).await
-                    {
-                        let idx = hub.clients.len();
-                        hub.clients
-                            .push(McpTransportClient::Stdio(Box::new(Mutex::new(session))));
-                        for (remote_name, desc, schema) in discovered {
-                            let full_name =
-                                format!("mcp__{}__{}", safe_srv, sanitize_mcp_ident(&remote_name));
-                            hub.tools.insert(
-                                full_name.clone(),
-                                RegisteredMcpTool {
-                                    server_idx: idx,
-                                    remote_name,
-                                    definition: ToolDefinition {
-                                        name: full_name,
-                                        description: desc,
-                                        input_schema: schema,
-                                    },
-                                },
-                            );
-                        }
-                    }
-                }
-                Some(mcp_server_spec::Transport::Http(http_cfg)) => {
-                    if let Ok((client, discovered)) = connect_http_server(http_cfg).await {
-                        let idx = hub.clients.len();
-                        hub.clients.push(McpTransportClient::Http {
-                            client,
-                            url: http_cfg.url.clone(),
-                            headers: http_cfg.headers.clone(),
-                            next_id: AtomicU64::new(10),
-                        });
-                        for (remote_name, desc, schema) in discovered {
-                            let full_name =
-                                format!("mcp__{}__{}", safe_srv, sanitize_mcp_ident(&remote_name));
-                            hub.tools.insert(
-                                full_name.clone(),
-                                RegisteredMcpTool {
-                                    server_idx: idx,
-                                    remote_name,
-                                    definition: ToolDefinition {
-                                        name: full_name,
-                                        description: desc,
-                                        input_schema: schema,
-                                    },
-                                },
-                            );
-                        }
-                    }
-                }
-                None => {}
-            }
+            discovery.servers.push(status);
         }
-        hub
+        (hub, discovery)
+    }
+
+    async fn connect_one(
+        &mut self,
+        spec: &McpServerSpec,
+        safe_srv: &str,
+        registry: &Arc<ProcessRegistry>,
+    ) -> Result<Vec<String>, &'static str> {
+        // Transport errors may include credentials, request URLs or untrusted server text.
+        let (client, discovered) = match &spec.transport {
+            Some(mcp_server_spec::Transport::Stdio(cfg)) => {
+                let (session, tools) = connect_stdio_server(cfg, registry)
+                    .await
+                    .map_err(|_| "stdio 启动、握手或工具发现失败")?;
+                (
+                    McpTransportClient::Stdio(Box::new(Mutex::new(session))),
+                    tools,
+                )
+            }
+            Some(mcp_server_spec::Transport::Http(cfg)) => {
+                let (client, tools) = connect_http_server(cfg)
+                    .await
+                    .map_err(|_| "HTTP 连接、握手或工具发现失败")?;
+                (
+                    McpTransportClient::Http {
+                        client,
+                        url: cfg.url.clone(),
+                        headers: cfg.headers.clone(),
+                        next_id: AtomicU64::new(10),
+                    },
+                    tools,
+                )
+            }
+            None => return Err("缺少连接配置"),
+        };
+        let mut entries = HashMap::new();
+        for (remote_name, description, input_schema) in discovered {
+            let name = format!("mcp__{}__{}", safe_srv, sanitize_mcp_ident(&remote_name));
+            if entries.contains_key(&name) || self.tools.contains_key(&name) {
+                return Err("工具名称冲突");
+            }
+            entries.insert(
+                name.clone(),
+                RegisteredMcpTool {
+                    server_idx: self.clients.len(),
+                    remote_name,
+                    definition: ToolDefinition {
+                        name,
+                        description,
+                        input_schema,
+                    },
+                },
+            );
+        }
+        let mut names: Vec<_> = entries.keys().cloned().collect();
+        names.sort();
+        self.clients.push(client);
+        self.tools.extend(entries);
+        Ok(names)
     }
 
     pub fn tool_definitions(&self) -> Vec<ToolDefinition> {
@@ -224,7 +241,7 @@ async fn connect_stdio_server(
         .map_err(|e| e.to_string())?;
 
     let tools_res = stdio_rpc(&mut sess, "tools/list", json!({})).await?;
-    Ok((sess, parse_mcp_tools(&tools_res)))
+    Ok((sess, parse_mcp_tools(&tools_res)?))
 }
 
 async fn stdio_rpc(sess: &mut StdioSession, method: &str, params: Value) -> Result<Value, String> {
@@ -290,7 +307,7 @@ async fn connect_http_server(
     .await?;
 
     let tools_res = http_rpc(&client, &cfg.url, &cfg.headers, 2, "tools/list", json!({})).await?;
-    Ok((client, parse_mcp_tools(&tools_res)))
+    Ok((client, parse_mcp_tools(&tools_res)?))
 }
 
 async fn http_rpc(
@@ -325,7 +342,7 @@ async fn http_rpc(
     Ok(v.get("result").cloned().unwrap_or(Value::Null))
 }
 
-fn parse_mcp_tools(res: &Value) -> Vec<(String, String, Value)> {
+fn parse_mcp_tools(res: &Value) -> Result<Vec<(String, String, Value)>, String> {
     let mut out = Vec::new();
     if let Some(arr) = res.get("tools").and_then(Value::as_array) {
         for item in arr {
@@ -335,7 +352,7 @@ fn parse_mcp_tools(res: &Value) -> Vec<(String, String, Value)> {
                 .unwrap_or("")
                 .to_string();
             if name.is_empty() {
-                continue;
+                return Err("invalid tool name".into());
             }
             let desc = item
                 .get("description")
@@ -348,8 +365,10 @@ fn parse_mcp_tools(res: &Value) -> Vec<(String, String, Value)> {
                 .unwrap_or_else(|| json!({ "type": "object", "properties": {} }));
             out.push((name, desc, schema));
         }
+    } else {
+        return Err("invalid tools/list response".into());
     }
-    out
+    Ok(out)
 }
 
 fn extract_mcp_text(res: &Value) -> String {

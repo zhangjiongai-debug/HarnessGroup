@@ -427,6 +427,33 @@ public object SessionDetailKt {
     public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.InterruptRequest, PendingInterruptsProxy>.clear() {
       _builder.clearPendingInterrupts()
     }
+
+    /**
+     * `.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];`
+     */
+    public var mcpDiscovery: com.harnessgroup.v1.McpDiscovery
+      @kotlin.jvm.JvmName("getMcpDiscovery")
+        get() = _builder.mcpDiscovery
+      @kotlin.jvm.JvmName("setMcpDiscovery")
+        set(value) {
+        _builder.mcpDiscovery = value
+      }
+    /**
+     * `.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];`
+     */
+    public fun clearMcpDiscovery() {
+      _builder.clearMcpDiscovery()
+    }
+    /**
+     * `.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];`
+     * @return Whether the mcpDiscovery field is set.
+     */
+    public fun hasMcpDiscovery(): kotlin.Boolean {
+      return _builder.hasMcpDiscovery()
+    }
+
+    public val SessionDetailKt.Dsl.mcpDiscoveryOrNull: com.harnessgroup.v1.McpDiscovery?
+      get() = _builder.mcpDiscoveryOrNull
   }
 }
 @kotlin.jvm.JvmSynthetic
@@ -435,4 +462,7 @@ public inline fun com.harnessgroup.v1.SessionDetail.copy(block: `com.harnessgrou
 
 public val com.harnessgroup.v1.SessionDetailOrBuilder.summaryOrNull: com.harnessgroup.v1.SessionSummary?
   get() = if (hasSummary()) getSummary() else null
+
+public val com.harnessgroup.v1.SessionDetailOrBuilder.mcpDiscoveryOrNull: com.harnessgroup.v1.McpDiscovery?
+  get() = if (hasMcpDiscovery()) getMcpDiscovery() else null
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""R06–R10. Local-only scripted SSE provider, real control, worker and macOS ClientKit.
+"""R06–R13 and S01–S06. Local-only scripted SSE provider, real control, worker and macOS ClientKit.
 Run with make e2e, or pass --control and --worker to verify downloaded releases.
 Add --slow to include the real 60-second goal evaluator timeout.
 """
@@ -15,6 +15,8 @@ import time
 import urllib.error
 from pathlib import Path
 
+from e2e_policy import check_policy
+from e2e_delivery import check_delivery
 from e2e_verify import BIN_CONTROL, BIN_WORKER, REPO_ROOT, connect_stream_events, connect_unary, pick_free_port
 
 
@@ -33,6 +35,8 @@ class Provider(http.server.BaseHTTPRequestHandler):
         auth = self.headers.get("Authorization") == "Bearer fake-" + model
         self.server.calls.append((model, auth, body))
         step = self.server.steps.pop(0) if self.server.steps else "unexpected"
+        if callable(step):
+            step = step()
         if step == "hold":
             self.server.held.set()
             self.server.release.wait(75)
@@ -202,7 +206,10 @@ def check(args, root, server, log):
         anchor = detail["messages"][0]
         assert anchor["compactedRequest"] == "R10 image" and anchor["compactedImages"][0]["inlineBytes"] == "iVBORw=="
         retry = server.calls[-1][2]["messages"]
-        assert "iVBORw==" in str(retry) and retry[-2]["tool_calls"][0]["id"] == retry[-1]["tool_call_id"]
+        # Project turn budgets can add a trailing transient runtime-context message.
+        result = max(i for i, msg in enumerate(retry) if msg["role"] == "tool")
+        assert "iVBORw==" in str(retry) and retry[result-1]["tool_calls"][0]["id"] == retry[result]["tool_call_id"]
+        assert all("<runtime-context>" in str(m) for m in retry[result+1:])
         rec, _ = turn("R10 second", ["overflow", "summary", "overflow"], "FAILED", sid=detail["summary"]["id"])
         assert "被动" in rec["errorMessage"]
 
@@ -222,6 +229,8 @@ def check(args, root, server, log):
                 assert any(u["category"] == "USAGE_CATEGORY_EVALUATOR" for u in detail["usageRecords"])
             if expected == "401" and args.swift:
                 subprocess.run([args.swift, url, rec["runId"], "goal"], check=True, timeout=20)
+        check_delivery(args, root, url, server, script, rpc, wait, tool, turn, log)
+        check_policy(url, root, server, script, rpc, wait, tool, args.swift)
     finally:
         stop()
 

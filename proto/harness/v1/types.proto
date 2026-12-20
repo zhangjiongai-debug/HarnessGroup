@@ -164,6 +164,8 @@ message McpServerSpec {
     StdioMcp stdio = 3;
     HttpMcp http = 4;
   }
+  // Only explicitly opted-in servers are inherited by projects.
+  bool enabled_by_default = 5;
 }
 
 message AcpAgentSpec {

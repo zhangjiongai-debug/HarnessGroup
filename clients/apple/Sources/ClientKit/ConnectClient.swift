@@ -143,12 +143,12 @@ final class HarnessConnectClient: Sendable {
         return res.projects ?? []
     }
 
-    func upsertProject(_ project: ProjectDTO, gitSecret: String? = nil) async throws -> ProjectDTO {
-        struct Req: Encodable { var project: ProjectDTO; var gitSecret: String? }
+    func upsertProject(_ project: ProjectDTO, gitSecret: String? = nil, updateFields: [String]? = nil) async throws -> ProjectDTO {
+        struct Req: Encodable { var project: ProjectDTO; var gitSecret: String?; var updateFields: [String]? }
         struct Res: Decodable { var project: ProjectDTO }
         let res: Res = try await callUnary(
             procedure: "/harness.v1.CatalogService/UpsertProject",
-            request: Req(project: project, gitSecret: gitSecret)
+            request: Req(project: project, gitSecret: gitSecret, updateFields: updateFields)
         )
         return res.project
     }

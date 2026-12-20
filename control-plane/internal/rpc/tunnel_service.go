@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"strings"
-	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -61,228 +60,223 @@ func (s *WorkerTunnelService) OpenTunnel(
 				ApiVersion:           APIVersion,
 				InstanceId:           s.hub.InstanceID(),
 				HeartbeatIntervalSec: 10,
+				SupportsRunAck:       true,
 			},
 		},
 	}
-	var sendMu sync.Mutex
-	safeSend := func(f *v1.ControlToWorkerFrame) error {
-		sendMu.Lock()
-		defer sendMu.Unlock()
-		return stream.Send(f)
-	}
-	if err := safeSend(welcome); err != nil {
+	if err := stream.Send(welcome); err != nil {
 		return err
 	}
-
-	// 2. 200ms RunEvent coalescing batch writer for high-frequency token deltas.
-	batchCh := make(chan *v1.RunEvent, 1024)
-	flushImmediateCh := make(chan chan struct{}, 16)
-	doneCh := make(chan struct{})
-	var batchWG sync.WaitGroup
-	batchWG.Add(1)
-	go func() {
-		defer batchWG.Done()
-		ticker := time.NewTicker(200 * time.Millisecond)
-		defer ticker.Stop()
-
-		var pending []*v1.RunEvent
-		flush := func() {
-			if len(pending) == 0 {
-				return
+	send := func(frame *v1.ControlToWorkerFrame) error {
+		frame.ControlSeq = conn.NextSeq()
+		return stream.Send(frame)
+	}
+	scoped := stream.RequestHeader().Get("X-Harness-Run-Ack") == "v1"
+	ack := func(a *v1.RunAck) error {
+		if !scoped {
+			if a.EventSeq == 0 {
+				return nil
 			}
-			if err := s.store.AppendRunEvents(context.Background(), pending); err == nil {
-				maxSeq := pending[len(pending)-1].Seq
-				_ = safeSend(&v1.ControlToWorkerFrame{
-					ControlSeq: conn.NextSeq(),
-					Frame:      &v1.ControlToWorkerFrame_AckEventSeq{AckEventSeq: maxSeq},
-				})
-			}
-			pending = pending[:0]
+			return send(&v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_AckEventSeq{AckEventSeq: a.EventSeq}})
 		}
+		return send(&v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_RunAck{RunAck: a}})
+	}
 
-		for {
-			select {
-			case ev := <-batchCh:
-				pending = append(pending, ev)
-				if !isStreamDelta(ev) || len(pending) >= 128 {
-					flush()
-				}
-			case ack := <-flushImmediateCh:
-			drainLoop:
-				for {
-					select {
-					case ev := <-batchCh:
-						pending = append(pending, ev)
-					default:
-						flush()
-						close(ack)
-						break drainLoop
-					}
-				}
-			case <-ticker.C:
-				flush()
-			case <-doneCh:
-				for {
-					select {
-					case ev := <-batchCh:
-						pending = append(pending, ev)
-					default:
-						flush()
-						return
-					}
-				}
-			}
-		}
-	}()
-
-	// 3. Outbound pump sending ControlToWorkerFrames from Hub.
-	errCh := make(chan error, 1)
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-doneCh:
-				return
-			case frame := <-conn.SendCh:
-				if err := safeSend(frame); err != nil {
-					select {
-					case errCh <- err:
-					default:
-					}
-					return
-				}
-			}
-		}
-	}()
-
-	defer func() {
-		close(doneCh)
-		batchWG.Wait()
-	}()
-
-	// The Rust worker emits the terminal event before RunCommit. Clients reload
-	// the session on that event, so keep it private until the handoff is durable.
-	terminal := make(map[string]*v1.RunEvent)
-	publish := func(ev *v1.RunEvent) {
-		s.bus.Publish(ev)
-		select {
-		case batchCh <- ev:
-		default:
-			_ = s.store.AppendRunEvents(context.WithoutCancel(ctx), []*v1.RunEvent{ev})
+	resolutions, err := s.store.PendingResolutions(ctx, conn.WorkerID)
+	if err != nil {
+		return err
+	}
+	for _, res := range resolutions {
+		if err := send(&v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_ResolveInterrupt{ResolveInterrupt: res}}); err != nil {
+			return err
 		}
 	}
 
-	// 4. Inbound pump processing frames from the Rust worker.
-	for {
-		select {
-		case sendErr := <-errCh:
-			return sendErr
-		default:
+	// One writer owns batching, commit barriers and all outbound frames.
+	// Disconnect on any persistence error so the worker replays unacked data.
+	incoming := make(chan *v1.WorkerToControlFrame, 128)
+	receiveErr := make(chan error, 1)
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		defer close(incoming)
+		for {
+			frame, err := stream.Receive()
+			if err != nil {
+				receiveErr <- err
+				return
+			}
+			select {
+			case incoming <- frame:
+			case <-done:
+				return
+			}
 		}
-
-		in, err := stream.Receive()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-
-		switch f := in.Frame.(type) {
-		case *v1.WorkerToControlFrame_Heartbeat:
-			if f.Heartbeat != nil {
-				s.hub.UpdateHeartbeat(conn.WorkerID, f.Heartbeat)
-			}
-
-		case *v1.WorkerToControlFrame_UpdateReport:
-			if f.UpdateReport != nil && f.UpdateReport.Status != nil {
-				s.hub.UpdateWorkerUpdateStatus(conn.WorkerID, f.UpdateReport.Status)
-			}
-
-		case *v1.WorkerToControlFrame_RunEvent:
-			ev := f.RunEvent
-			if ev == nil {
-				continue
-			}
-			if ev.TimestampUnixMs == 0 {
-				ev.TimestampUnixMs = time.Now().UnixMilli()
-			}
-			if bus.IsTerminalEvent(ev) {
-				rec, err := s.store.GetRun(ctx, ev.RunId)
-				if err != nil || rec.SessionId != ev.SessionId || (rec.WorkerId != "" && rec.WorkerId != conn.WorkerID) {
-					continue
-				}
-				if rec.FinishedAtUnixMs == 0 {
-					terminal[ev.RunId] = ev
-				} else if rec.Status != v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST && ev.Seq > rec.LatestSeq {
-					// Also support workers that send the commit first.
-					if rec.Status == v1.RunStatus_RUN_STATUS_FAILED && (ev.GetRunCompleted() != nil || ev.GetRunPaused() != nil) {
-						ev.Payload = &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{
-							Code: "RUN_FAILED", Message: rec.ErrorMessage, Retryable: true,
-						}}
-					}
-					publish(ev)
-				}
-				continue
-			}
-			// Persist milestone state transitions immediately before broadcasting.
-			switch p := ev.Payload.(type) {
-			case *v1.RunEvent_StatusChanged:
-				if p.StatusChanged != nil {
-					if _, err := s.store.UpdateRunStatus(ctx, ev.RunId, p.StatusChanged.Status, conn.WorkerID, "", 0); err != nil {
-						continue
-					}
-				}
-			case *v1.RunEvent_InterruptRaised:
-				if p.InterruptRaised != nil {
-					if _, err := s.store.UpdateRunStatus(ctx, ev.RunId, v1.RunStatus_RUN_STATUS_WAITING_APPROVAL, conn.WorkerID, "", 0); err != nil {
-						continue
-					}
-					_ = s.store.SavePendingInterrupt(ctx, p.InterruptRaised)
-				}
-			}
-			publish(ev)
-
-		case *v1.WorkerToControlFrame_RunCommit:
-			if f.RunCommit == nil {
-				continue
-			}
-			// Drain any buffered RunEvents before committing final state.
-			flushed := make(chan struct{})
-			flushImmediateCh <- flushed
-			<-flushed
-
-			ev := terminal[f.RunCommit.RunId]
-			delete(terminal, f.RunCommit.RunId)
-			if err := s.checkGitCapture(context.WithoutCancel(ctx), verifiedCapture, f.RunCommit, ev); err != nil {
-				return connect.NewError(connect.CodeInternal, err)
-			}
-			next, err := s.store.CommitRunBundle(context.WithoutCancel(ctx), conn.WorkerID, f.RunCommit, warmAffinityTTLms)
-			if errors.Is(err, store.ErrInvalidArtifact) {
-				// Preserve the conversation and release the queue even if a receipt was invalid.
-				c := f.RunCommit
-				c.Artifacts = nil
-				c.ErrorMessage = strings.TrimSpace(c.ErrorMessage + "\n" + err.Error())
-				if ev != nil && !c.Cancelled {
-					ev.Payload = &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{Code: "ARTIFACT_INVALID", Message: c.ErrorMessage, Retryable: true}}
-				} else if status := ev.GetStatusChanged(); status != nil {
-					status.Detail = c.ErrorMessage
-				}
-				next, err = s.store.CommitRunBundle(context.WithoutCancel(ctx), conn.WorkerID, c, warmAffinityTTLms)
-			}
+	}()
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	batches := map[string][]*v1.RunEvent{}
+	count := 0
+	durable := context.WithoutCancel(ctx)
+	flush := func() error {
+		for id, batch := range batches {
+			fresh, err := s.store.AppendWorkerEvents(durable, conn.WorkerID, batch)
+			delete(batches, id)
 			if errors.Is(err, store.ErrStaleRun) || errors.Is(err, store.ErrNotFound) {
+				// A run may have lost its lease during the outage. Its commit
+				// will be explicitly rejected. Don't block unrelated runs.
+				if scoped {
+					if err := ack(&v1.RunAck{RunId: id, EventSeq: batch[len(batch)-1].Seq, Rejected: true}); err != nil {
+						return err
+					}
+				}
 				continue
 			}
 			if err != nil {
-				return connect.NewError(connect.CodeInternal, err)
+				return err
 			}
-			if ev != nil {
-				publish(ev)
+			for _, ev := range fresh {
+				s.bus.Publish(ev)
 			}
-			s.hub.CompleteRun(conn.WorkerID, f.RunCommit.RunId, next)
+			if err := ack(&v1.RunAck{RunId: id, EventSeq: batch[len(batch)-1].Seq}); err != nil {
+				return err
+			}
+		}
+		count = 0
+		return nil
+	}
+
+	terminal := map[string]*v1.RunEvent{}
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case frame := <-conn.SendCh:
+			if err := stream.Send(frame); err != nil {
+				return err
+			}
+		case <-ticker.C:
+			if err := flush(); err != nil {
+				return err
+			}
+		case in, ok := <-incoming:
+			if !ok {
+				if err := flush(); err != nil {
+					return err
+				}
+				err := <-receiveErr
+				if errors.Is(err, io.EOF) {
+					return nil
+				}
+				return err
+			}
+			switch f := in.Frame.(type) {
+			case *v1.WorkerToControlFrame_Heartbeat:
+				if f.Heartbeat != nil {
+					s.hub.UpdateHeartbeat(conn.WorkerID, f.Heartbeat)
+				}
+			case *v1.WorkerToControlFrame_UpdateReport:
+				if f.UpdateReport != nil && f.UpdateReport.Status != nil {
+					s.hub.UpdateWorkerUpdateStatus(conn.WorkerID, f.UpdateReport.Status)
+				}
+			case *v1.WorkerToControlFrame_RunEvent:
+				ev := f.RunEvent
+				if ev == nil {
+					continue
+				}
+				if ev.TimestampUnixMs == 0 {
+					ev.TimestampUnixMs = time.Now().UnixMilli()
+				}
+				if bus.IsTerminalEvent(ev) {
+					if !scoped {
+						// Older implementations may send the commit first.
+						rec, err := s.store.GetRun(ctx, ev.RunId)
+						if err != nil {
+							return err
+						}
+						if rec.FinishedAtUnixMs != 0 {
+							if rec.WorkerId == conn.WorkerID && rec.SessionId == ev.SessionId && ev.Seq > rec.LatestSeq && rec.Status != v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST {
+								if rec.Status == v1.RunStatus_RUN_STATUS_FAILED {
+									ev.Payload = &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{Code: "RUN_FAILED", Message: rec.ErrorMessage, Retryable: true}}
+								}
+								if err := s.store.AppendRunEvents(durable, []*v1.RunEvent{ev}); err != nil {
+									return err
+								}
+								s.bus.Publish(ev)
+							}
+							continue
+						}
+					}
+					terminal[ev.RunId] = ev
+					continue
+				}
+				batches[ev.RunId] = append(batches[ev.RunId], ev)
+				count++
+				if !isStreamDelta(ev) || count >= 128 {
+					if err := flush(); err != nil {
+						return err
+					}
+				}
+			case *v1.WorkerToControlFrame_RunCommit:
+				c := f.RunCommit
+				if c == nil {
+					continue
+				}
+				if err := flush(); err != nil {
+					return err
+				}
+				ev := terminal[c.RunId]
+				if scoped && (ev == nil || c.CommitVersion == 0) {
+					return errors.New("missing terminal event or commit version")
+				}
+				delete(terminal, c.RunId)
+				a, err := s.commit(durable, conn.WorkerID, verifiedCapture, c, ev)
+				if err != nil {
+					return err
+				}
+				if err := ack(a); err != nil {
+					return err
+				}
+			}
 		}
 	}
+}
+
+func (s *WorkerTunnelService) commit(ctx context.Context, workerID string, verified bool, c *v1.TaskCommitBundle, ev *v1.RunEvent) (*v1.RunAck, error) {
+	if err := s.checkGitCapture(ctx, verified, c, ev); err != nil {
+		return nil, err
+	}
+	persist := func() (*store.ReadyTurn, error) {
+		return s.store.CommitWorkerRun(ctx, workerID, c, warmAffinityTTLms, ev)
+	}
+	next, err := persist()
+	if errors.Is(err, store.ErrInvalidArtifact) {
+		c.Artifacts = nil
+		c.ErrorMessage = strings.TrimSpace(c.ErrorMessage + "\n" + err.Error())
+		if ev != nil && !c.Cancelled {
+			ev.Payload = &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{Code: "ARTIFACT_INVALID", Message: c.ErrorMessage, Retryable: true}}
+		} else if status := ev.GetStatusChanged(); status != nil {
+			status.Detail = c.ErrorMessage
+		}
+		next, err = persist()
+	}
+	a := &v1.RunAck{RunId: c.RunId, CommitVersion: c.CommitVersion, EventSeq: ev.GetSeq()}
+	switch {
+	case errors.Is(err, store.ErrCommitted):
+		// The previous response was lost. Never republish or promote twice.
+		return a, nil
+	case errors.Is(err, store.ErrStaleRun), errors.Is(err, store.ErrNotFound):
+		a.Rejected = true
+		a.EventSeq = 0
+		return a, nil
+	case err != nil:
+		return nil, err
+	}
+	if ev != nil {
+		s.bus.Publish(ev)
+	}
+	s.hub.CompleteRun(workerID, c.RunId, next)
+	return a, nil
 }
 
 // Normalize ambiguous empty outcomes before persistence. A legacy worker with

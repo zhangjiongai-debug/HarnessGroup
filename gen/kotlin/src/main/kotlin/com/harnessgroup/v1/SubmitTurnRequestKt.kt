@@ -550,7 +550,119 @@ public object SubmitTurnRequestKt {
     public fun clearContinueRun() {
       _builder.clearContinueRun()
     }
-  }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class PolicyOverrideFieldsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * ```
+     *
+     * `repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];`
+     * @return A list containing the policyOverrideFields.
+     */
+    public val policyOverrideFields: com.google.protobuf.kotlin.DslList<kotlin.String, PolicyOverrideFieldsProxy>
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.policyOverrideFieldsList
+      )
+    /**
+     * ```
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * ```
+     *
+     * `repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];`
+     * @param value The policyOverrideFields to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addPolicyOverrideFields")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PolicyOverrideFieldsProxy>.add(value: kotlin.String) {
+      _builder.addPolicyOverrideFields(value)
+    }
+    /**
+     * ```
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * ```
+     *
+     * `repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];`
+     * @param value The policyOverrideFields to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignPolicyOverrideFields")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PolicyOverrideFieldsProxy>.plusAssign(value: kotlin.String) {
+      add(value)
+    }
+    /**
+     * ```
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * ```
+     *
+     * `repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];`
+     * @param values The policyOverrideFields to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllPolicyOverrideFields")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PolicyOverrideFieldsProxy>.addAll(values: kotlin.collections.Iterable<kotlin.String>) {
+      _builder.addAllPolicyOverrideFields(values)
+    }
+    /**
+     * ```
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * ```
+     *
+     * `repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];`
+     * @param values The policyOverrideFields to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllPolicyOverrideFields")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PolicyOverrideFieldsProxy>.plusAssign(values: kotlin.collections.Iterable<kotlin.String>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * ```
+     *
+     * `repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];`
+     * @param index The index to set the value at.
+     * @param value The policyOverrideFields to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setPolicyOverrideFields")
+    public operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PolicyOverrideFieldsProxy>.set(index: kotlin.Int, value: kotlin.String) {
+      _builder.setPolicyOverrideFields(index, value)
+    }/**
+     * ```
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * ```
+     *
+     * `repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setPolicyOverrideFields")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PolicyOverrideFieldsProxy>.clear() {
+      _builder.clearPolicyOverrideFields()
+    }}
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.SubmitTurnRequest.copy(block: `com.harnessgroup.v1`.SubmitTurnRequestKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.SubmitTurnRequest =

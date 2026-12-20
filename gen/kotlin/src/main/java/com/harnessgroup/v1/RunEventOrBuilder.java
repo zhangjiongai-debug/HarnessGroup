@@ -243,5 +243,20 @@ public interface RunEventOrBuilder extends
    */
   com.harnessgroup.v1.RunPausedOrBuilder getRunPausedOrBuilder();
 
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+   * @return Whether the mcpDiscovery field is set.
+   */
+  boolean hasMcpDiscovery();
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+   * @return The mcpDiscovery.
+   */
+  com.harnessgroup.v1.McpDiscovery getMcpDiscovery();
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+   */
+  com.harnessgroup.v1.McpDiscoveryOrBuilder getMcpDiscoveryOrBuilder();
+
   com.harnessgroup.v1.RunEvent.PayloadCase getPayloadCase();
 }

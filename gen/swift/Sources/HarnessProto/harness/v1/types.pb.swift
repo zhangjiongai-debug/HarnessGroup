@@ -847,6 +847,9 @@ public nonisolated struct HV1McpServerSpec: Sendable {
     set {transport = .http(newValue)}
   }
 
+  /// Only explicitly opted-in servers are inherited by projects.
+  public var enabledByDefault: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Transport: Equatable, Sendable {
@@ -2087,7 +2090,7 @@ nonisolated extension HV1HttpMcp: SwiftProtobuf.Message, SwiftProtobuf._MessageI
 
 nonisolated extension HV1McpServerSpec: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".McpServerSpec"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}stdio\0\u{1}http\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}stdio\0\u{1}http\0\u{3}enabled_by_default\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2123,6 +2126,7 @@ nonisolated extension HV1McpServerSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
           self.transport = .http(v)
         }
       }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.enabledByDefault) }()
       default: break
       }
     }
@@ -2150,6 +2154,9 @@ nonisolated extension HV1McpServerSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
     }()
     case nil: break
     }
+    if self.enabledByDefault != false {
+      try visitor.visitSingularBoolField(value: self.enabledByDefault, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2157,6 +2164,7 @@ nonisolated extension HV1McpServerSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.id != rhs.id {return false}
     if lhs.name != rhs.name {return false}
     if lhs.transport != rhs.transport {return false}
+    if lhs.enabledByDefault != rhs.enabledByDefault {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

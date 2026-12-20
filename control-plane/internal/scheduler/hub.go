@@ -376,6 +376,16 @@ func (h *Hub) CompleteRun(workerID, runID string, next *store.ReadyTurn) {
 func (h *Hub) SendInterruptResolution(res *v1.InterruptResolution) error {
 	h.mu.Lock()
 	wid := h.runToWork[res.RunId]
+	h.mu.Unlock()
+	// A restarted control plane may only have the durable worker assignment.
+	if wid == "" {
+		rec, err := h.store.GetRun(context.Background(), res.RunId)
+		if err != nil || rec.FinishedAtUnixMs != 0 {
+			return ErrNoWorkerAvailable
+		}
+		wid = rec.WorkerId
+	}
+	h.mu.Lock()
 	w := h.workers[wid]
 	h.mu.Unlock()
 	if w == nil {

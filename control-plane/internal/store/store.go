@@ -55,7 +55,7 @@ type Store interface {
 	Close() error
 
 	// Projects
-	UpsertProject(ctx context.Context, p *v1.Project, encryptedGitSecret *string) (*v1.Project, error)
+	UpsertProject(ctx context.Context, p *v1.Project, encryptedGitSecret *string, updateFields ...string) (*v1.Project, error)
 	GetProject(ctx context.Context, projectID string) (*StoredProject, error)
 	ListProjects(ctx context.Context) ([]*v1.Project, error)
 	DeleteProject(ctx context.Context, projectID string) error
@@ -115,11 +115,16 @@ type Store interface {
 	ListRuns(ctx context.Context, sessionID string, limit int32) ([]*v1.RunRecord, error)
 	AppendRunEvents(ctx context.Context, events []*v1.RunEvent) error
 	ListRunEventsAfter(ctx context.Context, runID string, afterSeq uint64) ([]*v1.RunEvent, error)
-	SavePendingInterrupt(ctx context.Context, req *v1.InterruptRequest) error
-	DeletePendingInterrupt(ctx context.Context, interruptID string) (*v1.InterruptRequest, error)
+	AppendWorkerEvents(ctx context.Context, workerID string, events []*v1.RunEvent) ([]*v1.RunEvent, error)
+	QueueResolution(ctx context.Context, res *v1.InterruptResolution) error
+	PendingResolutions(ctx context.Context, workerID string) ([]*v1.InterruptResolution, error)
+	CommitWorkerRun(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64, terminal *v1.RunEvent) (*ReadyTurn, error)
 	CommitRunBundle(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64) (*ReadyTurn, error)
 
 	// Artifacts
+	SetArtifactLimit(ctx context.Context, runID string, limit int64) error
+	ArtifactLimit(ctx context.Context, runID string) (int64, error)
+	ExtendArtifact(ctx context.Context, id, runID string, expectedExpiry int64) (*v1.ArtifactMeta, error)
 	SaveArtifact(ctx context.Context, meta *v1.ArtifactMeta, storagePath string) error
 	ListArtifacts(ctx context.Context, sessionID, runID string) ([]*v1.ArtifactMeta, error)
 	GetArtifact(ctx context.Context, artifactID string) (*StoredArtifact, error)

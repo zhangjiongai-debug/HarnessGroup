@@ -629,6 +629,36 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int REPLACE_TODOS_FIELD_NUMBER = 15;
+  private boolean replaceTodos_ = false;
+  /**
+   * <pre>
+   * Replace even when final_todos is empty. Legacy non-empty lists still replace.
+   * </pre>
+   *
+   * <code>bool replace_todos = 15 [json_name = "replaceTodos"];</code>
+   * @return The replaceTodos.
+   */
+  @java.lang.Override
+  public boolean getReplaceTodos() {
+    return replaceTodos_;
+  }
+
+  public static final int COMMIT_VERSION_FIELD_NUMBER = 16;
+  private long commitVersion_ = 0L;
+  /**
+   * <pre>
+   * Stable across retries of this run's final submission. Zero denotes a legacy worker.
+   * </pre>
+   *
+   * <code>uint64 commit_version = 16 [json_name = "commitVersion"];</code>
+   * @return The commitVersion.
+   */
+  @java.lang.Override
+  public long getCommitVersion() {
+    return commitVersion_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -672,6 +702,12 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalUnverifiedReason_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 14, goalUnverifiedReason_);
+    }
+    if (replaceTodos_ != false) {
+      output.writeBool(15, replaceTodos_);
+    }
+    if (commitVersion_ != 0L) {
+      output.writeUInt64(16, commitVersion_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -758,6 +794,14 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalUnverifiedReason_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(14, goalUnverifiedReason_);
     }
+    if (replaceTodos_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(15, replaceTodos_);
+    }
+    if (commitVersion_ != 0L) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeUInt64Size(16, commitVersion_);
+    }
     return size;
   }
   @java.lang.Override
@@ -812,6 +856,10 @@ private static final long serialVersionUID = 0L;
         .equals(other.getPauseDetail())) return false;
     if (!getGoalUnverifiedReason()
         .equals(other.getGoalUnverifiedReason())) return false;
+    if (getReplaceTodos()
+        != other.getReplaceTodos()) return false;
+    if (getCommitVersion()
+        != other.getCommitVersion()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -866,6 +914,12 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getPauseDetail().hashCode();
     hash = (37 * hash) + GOAL_UNVERIFIED_REASON_FIELD_NUMBER;
     hash = (53 * hash) + getGoalUnverifiedReason().hashCode();
+    hash = (37 * hash) + REPLACE_TODOS_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getReplaceTodos());
+    hash = (37 * hash) + COMMIT_VERSION_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
+        getCommitVersion());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1067,6 +1121,8 @@ private static final long serialVersionUID = 0L;
       pauseReason_ = 0;
       pauseDetail_ = "";
       goalUnverifiedReason_ = "";
+      replaceTodos_ = false;
+      commitVersion_ = 0L;
       return this;
     }
 
@@ -1182,6 +1238,14 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x00002000) != 0)) {
         result.goalUnverifiedReason_ = goalUnverifiedReason_;
         ;
+      }
+      if (((from_bitField0_ & 0x00004000) != 0)) {
+        result.replaceTodos_ = replaceTodos_;
+        
+      }
+      if (((from_bitField0_ & 0x00008000) != 0)) {
+        result.commitVersion_ = commitVersion_;
+        
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1400,6 +1464,12 @@ private static final long serialVersionUID = 0L;
         bitField0_ |= 0x00002000;
         onChanged();
       }
+      if (other.getReplaceTodos() != false) {
+        setReplaceTodos(other.getReplaceTodos());
+      }
+      if (other.getCommitVersion() != 0L) {
+        setCommitVersion(other.getCommitVersion());
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1547,6 +1617,16 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00002000;
               break;
             } // case 114
+            case 120: {
+              replaceTodos_ = input.readBool();
+              bitField0_ |= 0x00004000;
+              break;
+            } // case 120
+            case 128: {
+              commitVersion_ = input.readUInt64();
+              bitField0_ |= 0x00008000;
+              break;
+            } // case 128
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -3536,6 +3616,94 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       goalUnverifiedReason_ = value;
       bitField0_ |= 0x00002000;
+      onChanged();
+      return this;
+    }
+
+    private boolean replaceTodos_ ;
+    /**
+     * <pre>
+     * Replace even when final_todos is empty. Legacy non-empty lists still replace.
+     * </pre>
+     *
+     * <code>bool replace_todos = 15 [json_name = "replaceTodos"];</code>
+     * @return The replaceTodos.
+     */
+    @java.lang.Override
+    public boolean getReplaceTodos() {
+      return replaceTodos_;
+    }
+    /**
+     * <pre>
+     * Replace even when final_todos is empty. Legacy non-empty lists still replace.
+     * </pre>
+     *
+     * <code>bool replace_todos = 15 [json_name = "replaceTodos"];</code>
+     * @param value The replaceTodos to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReplaceTodos(boolean value) {
+
+      replaceTodos_ = value;
+      bitField0_ |= 0x00004000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Replace even when final_todos is empty. Legacy non-empty lists still replace.
+     * </pre>
+     *
+     * <code>bool replace_todos = 15 [json_name = "replaceTodos"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReplaceTodos() {
+      bitField0_ = (bitField0_ & ~0x00004000);
+      replaceTodos_ = false;
+      onChanged();
+      return this;
+    }
+
+    private long commitVersion_ ;
+    /**
+     * <pre>
+     * Stable across retries of this run's final submission. Zero denotes a legacy worker.
+     * </pre>
+     *
+     * <code>uint64 commit_version = 16 [json_name = "commitVersion"];</code>
+     * @return The commitVersion.
+     */
+    @java.lang.Override
+    public long getCommitVersion() {
+      return commitVersion_;
+    }
+    /**
+     * <pre>
+     * Stable across retries of this run's final submission. Zero denotes a legacy worker.
+     * </pre>
+     *
+     * <code>uint64 commit_version = 16 [json_name = "commitVersion"];</code>
+     * @param value The commitVersion to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCommitVersion(long value) {
+
+      commitVersion_ = value;
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Stable across retries of this run's final submission. Zero denotes a legacy worker.
+     * </pre>
+     *
+     * <code>uint64 commit_version = 16 [json_name = "commitVersion"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCommitVersion() {
+      bitField0_ = (bitField0_ & ~0x00008000);
+      commitVersion_ = 0L;
       onChanged();
       return this;
     }

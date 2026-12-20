@@ -36,6 +36,15 @@ message WelcomeAck {
   string api_version = 1;
   string instance_id = 2;
   int32 heartbeat_interval_sec = 3;
+  bool supports_run_ack = 4;
+}
+
+// Only persisted frames are acknowledged. A rejected commit is permanently stale.
+message RunAck {
+  string run_id = 1;
+  uint64 event_seq = 2;
+  uint64 commit_version = 3;
+  bool rejected = 4;
 }
 
 message WorkerUpdateCommand {
@@ -67,6 +76,7 @@ message ControlToWorkerFrame {
     string cancel_run_id = 5;
     uint64 ack_event_seq = 6;
     WorkerUpdateCommand update_worker = 7;
+    RunAck run_ack = 8;
   }
 }
 

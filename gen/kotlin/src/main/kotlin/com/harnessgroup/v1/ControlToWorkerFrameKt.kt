@@ -189,6 +189,30 @@ public object ControlToWorkerFrameKt {
     public fun hasUpdateWorker(): kotlin.Boolean {
       return _builder.hasUpdateWorker()
     }
+
+    /**
+     * `.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];`
+     */
+    public var runAck: com.harnessgroup.v1.RunAck
+      @kotlin.jvm.JvmName("getRunAck")
+        get() = _builder.runAck
+      @kotlin.jvm.JvmName("setRunAck")
+        set(value) {
+        _builder.runAck = value
+      }
+    /**
+     * `.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];`
+     */
+    public fun clearRunAck() {
+      _builder.clearRunAck()
+    }
+    /**
+     * `.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];`
+     * @return Whether the runAck field is set.
+     */
+    public fun hasRunAck(): kotlin.Boolean {
+      return _builder.hasRunAck()
+    }
     public val frameCase: com.harnessgroup.v1.ControlToWorkerFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -213,4 +237,7 @@ public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.resolveInterruptOrN
 
 public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.updateWorkerOrNull: com.harnessgroup.v1.WorkerUpdateCommand?
   get() = if (hasUpdateWorker()) getUpdateWorker() else null
+
+public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.runAckOrNull: com.harnessgroup.v1.RunAck?
+  get() = if (hasRunAck()) getRunAck() else null
 

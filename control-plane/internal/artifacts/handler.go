@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,8 +39,8 @@ func NewHandler(dataDir string, st store.Store, eb *bus.EventBus) (*Handler, err
 	}
 	return &Handler{
 		dir:          dir,
-		maxSizeBytes: 2 * 1024 * 1024 * 1024, // 2 GiB hard ceiling
-		ttl:          7 * 24 * time.Hour,
+		maxSizeBytes: store.HardArtifactLimit,
+		ttl:          store.ArtifactTTL,
 		store:        st,
 		bus:          eb,
 	}, nil
@@ -73,6 +74,28 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPut, http.MethodPost:
 		h.handleUpload(w, r, id)
+	case http.MethodPatch:
+		expected, err := strconv.ParseInt(r.URL.Query().Get("expires_at_unix_ms"), 10, 64)
+		run := r.URL.Query().Get("run_id")
+		if err != nil || expected <= 0 || !safeID.MatchString(id) || run == "" {
+			http.Error(w, "invalid retention request", 400)
+			return
+		}
+		meta, err := h.store.ExtendArtifact(r.Context(), id, run, expected)
+		if errors.Is(err, store.ErrNotFound) {
+			http.Error(w, "artifact expired or unavailable", 410)
+			return
+		}
+		if errors.Is(err, store.ErrRetentionConflict) {
+			http.Error(w, err.Error(), 409)
+			return
+		}
+		if err != nil {
+			http.Error(w, "cannot extend retention", 500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(meta)
 	case http.MethodGet, http.MethodHead:
 		if id == "" {
 			q := r.URL.Query()
@@ -108,6 +131,19 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string
 		return
 	}
 	runID := r.URL.Query().Get("run_id")
+	limit, err := h.store.ArtifactLimit(r.Context(), runID)
+	if err != nil {
+		http.Error(w, "cannot determine artifact limit", 500)
+		return
+	}
+	limit = min(limit, h.maxSizeBytes)
+	tooLarge := func() {
+		http.Error(w, fmt.Sprintf("产物超过上限 %d 字节", limit), http.StatusRequestEntityTooLarge)
+	}
+	if r.ContentLength > limit {
+		tooLarge()
+		return
+	}
 	filename := r.URL.Query().Get("filename")
 	if filename == "" {
 		filename = id
@@ -134,20 +170,20 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string
 
 	dstPath := f.Name()
 	hasher := sha256.New()
-	limited := http.MaxBytesReader(w, r.Body, h.maxSizeBytes)
+	limited := http.MaxBytesReader(w, r.Body, limit)
 	written, copyErr := io.Copy(io.MultiWriter(f, hasher), limited)
 	closeErr := f.Close()
 	if copyErr != nil {
 		_ = os.Remove(dstPath)
-		var tooLarge *http.MaxBytesError
-		if errors.As(copyErr, &tooLarge) {
-			http.Error(w, "artifact exceeds quota", http.StatusRequestEntityTooLarge)
+		var maxError *http.MaxBytesError
+		if errors.As(copyErr, &maxError) {
+			tooLarge()
 		} else {
 			http.Error(w, "artifact upload interrupted", http.StatusInternalServerError)
 		}
 		return
 	}
-	if closeErr != nil {
+	if closeErr != nil || (r.ContentLength >= 0 && written != r.ContentLength) {
 		_ = os.Remove(dstPath)
 		http.Error(w, "cannot finalize artifact", http.StatusInternalServerError)
 		return
@@ -165,12 +201,19 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string
 	}
 	if err := h.store.SaveArtifact(r.Context(), meta, dstPath); err != nil {
 		_ = os.Remove(dstPath)
-		if errors.Is(err, store.ErrArtifactExists) {
-			http.Error(w, err.Error(), http.StatusConflict)
+		if !errors.Is(err, store.ErrArtifactExists) {
+			http.Error(w, "cannot save artifact metadata", http.StatusInternalServerError)
 			return
 		}
-		http.Error(w, "cannot save artifact metadata", http.StatusInternalServerError)
-		return
+		// A lost HTTP response may cause an identical retry. Never replace
+		// bytes or renew the original expiry on retry.
+		old, err := h.store.GetArtifact(r.Context(), id)
+		if err != nil || r.Method != http.MethodPut || old.Meta.RunId != runID || old.Meta.Filename != filename ||
+			old.Meta.MimeType != mimeType || old.Meta.SizeBytes != written || old.Meta.Sha256 != meta.Sha256 || old.Meta.ExpiresAtUnixMs <= now.UnixMilli() {
+			http.Error(w, store.ErrArtifactExists.Error(), http.StatusConflict)
+			return
+		}
+		meta = old.Meta
 	}
 
 	w.Header().Set("Content-Type", "application/json")

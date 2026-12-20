@@ -79,6 +79,23 @@ public object WelcomeAckKt {
     public fun clearHeartbeatIntervalSec() {
       _builder.clearHeartbeatIntervalSec()
     }
+
+    /**
+     * `bool supports_run_ack = 4 [json_name = "supportsRunAck"];`
+     */
+    public var supportsRunAck: kotlin.Boolean
+      @kotlin.jvm.JvmName("getSupportsRunAck")
+        get() = _builder.supportsRunAck
+      @kotlin.jvm.JvmName("setSupportsRunAck")
+        set(value) {
+        _builder.supportsRunAck = value
+      }
+    /**
+     * `bool supports_run_ack = 4 [json_name = "supportsRunAck"];`
+     */
+    public fun clearSupportsRunAck() {
+      _builder.clearSupportsRunAck()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

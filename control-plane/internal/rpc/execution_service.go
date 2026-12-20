@@ -91,6 +91,9 @@ func (s *ExecutionService) SubmitTurn(
 	req *connect.Request[v1.SubmitTurnRequest],
 ) (*connect.Response[v1.SubmitTurnResponse], error) {
 	msg := req.Msg
+	if err := validatePolicyFields(msg.PolicyOverrideFields); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	projectID, sessionID, title := msg.ProjectId, msg.SessionId, "新会话"
 	now := time.Now().UnixMilli()
 	var options string
@@ -197,15 +200,36 @@ func (s *ExecutionService) failDispatch(turn *store.ReadyTurn, cause error) {
 func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTurn, msg *v1.SubmitTurnRequest) (v1.RunStatus, error) {
 	sess := turn.Session
 	sessionID, projectID := sess.Summary.Id, sess.Summary.ProjectId
+	proj, err := s.store.GetProject(ctx, projectID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return 0, connect.NewError(connect.CodeInternal, err)
+	}
 	bundle := msg.InlineDispatch
 	if bundle != nil {
 		bundle.ProjectId, bundle.SessionId, bundle.RunId = projectID, sessionID, turn.RunID
-		bundle.HistoryMessages, bundle.UserInput = sess.Messages, turn.Input
-	} else {
-		proj, err := s.store.GetProject(ctx, projectID)
-		if err != nil && !errors.Is(err, store.ErrNotFound) {
-			return 0, connect.NewError(connect.CodeInternal, err)
+		bundle.HistoryMessages, bundle.UserInput, bundle.Todos = sess.Messages, turn.Input, sess.Todos
+		// An inline bundle may narrow the selection, but must not substitute
+		// a different executable or URL for a managed project's server ID.
+		if len(bundle.McpServers) != 0 && proj != nil {
+			authorized, err := s.resolveMcpServers(ctx, msg, proj)
+			if err != nil {
+				return 0, connect.NewError(connect.CodeInternal, err)
+			}
+			wanted := make(map[string]bool)
+			for _, spec := range bundle.McpServers {
+				wanted[spec.GetId()] = true
+			}
+			bundle.McpServers = nil
+			for _, spec := range authorized {
+				if wanted[spec.Id] {
+					bundle.McpServers = append(bundle.McpServers, spec)
+				}
+			}
 		}
+		if bundle.Policy == nil {
+			bundle.Policy = resolvePolicy(msg.PolicyOverride, proj, msg.PolicyOverrideFields...)
+		}
+	} else {
 		ws, err := s.resolveWorkspace(msg, proj, sess)
 		if err != nil {
 			return 0, connect.NewError(connect.CodeInternal, err)
@@ -216,7 +240,10 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		}
 		memories, _ := s.store.ListMemories(ctx, projectID)
 		skills, _ := s.resolveSkills(ctx, projectID, msg, proj)
-		mcps, _ := s.resolveMcpServers(ctx, msg, proj)
+		mcps, err := s.resolveMcpServers(ctx, msg, proj)
+		if err != nil {
+			return 0, connect.NewError(connect.CodeInternal, err)
+		}
 		bundle = &v1.TaskDispatchBundle{
 			TenantId:        "default",
 			ProjectId:       projectID,
@@ -231,10 +258,16 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			Skills:          skills,
 			McpServers:      mcps,
 			Models:          routing,
-			Policy:          resolvePolicy(msg.PolicyOverride, proj),
+			Policy:          resolvePolicy(msg.PolicyOverride, proj, msg.PolicyOverrideFields...),
 			CompactContext:  msg.CompactContext,
 			ContinueRun:     msg.ContinueRun,
 		}
+	}
+	// Do not send credentials or executable specs to a worker that cannot
+	// use MCP in this run. This also protects older workers during upgrades.
+	if bundle.CompactContext || bundle.Policy.GetPlanMode() ||
+		bundle.Policy.GetPermissionMode() == v1.PermissionMode_PERMISSION_MODE_READ_ONLY {
+		bundle.McpServers = nil
 	}
 	// Never let an inline request redirect a worker's files or credentials.
 	bundle.ArtifactUploadBaseUrl = strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts"
@@ -245,6 +278,10 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		if err := s.resolveGitSnapshot(ctx, sess, git); err != nil {
 			return 0, err
 		}
+	}
+	bundle.Policy.MaxArtifactBytes = store.EffectiveArtifactLimit(bundle.Policy.MaxArtifactBytes)
+	if err := s.store.SetArtifactLimit(ctx, turn.RunID, bundle.Policy.MaxArtifactBytes); err != nil {
+		return 0, connect.NewError(connect.CodeInternal, err)
 	}
 	warmWorkerID, _ := s.store.GetSessionWarmWorker(ctx, sessionID, time.Now().UnixMilli())
 	s.githubApp.InjectIntoBundle(ctx, bundle)
@@ -399,6 +436,24 @@ func (s *ExecutionService) SubscribeRunEvents(
 			if ev == nil || ev.Seq <= lastSeq {
 				continue
 			}
+			// A slow subscriber can fill the live channel. Worker events
+			// are durable before broadcast, so recover the gap before moving
+			// the cursor past an approval or message.
+			if ev.Seq > lastSeq+1 {
+				missing, err := s.store.ListRunEventsAfter(ctx, runID, lastSeq)
+				if err != nil {
+					return connect.NewError(connect.CodeInternal, err)
+				}
+				for _, item := range missing {
+					if item.Seq >= ev.Seq {
+						break
+					}
+					if err := stream.Send(item); err != nil {
+						return err
+					}
+					lastSeq = item.Seq
+				}
+			}
 			if err := stream.Send(ev); err != nil {
 				return err
 			}
@@ -418,12 +473,20 @@ func (s *ExecutionService) ResolveInterrupt(
 	if res == nil || res.InterruptId == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("resolution with interrupt_id is required"))
 	}
-	saved, err := s.store.DeletePendingInterrupt(ctx, res.InterruptId)
-	if err == nil && res.RunId == "" {
-		res.RunId = saved.RunId
+	if res.Decision < v1.InterruptDecision_INTERRUPT_DECISION_ALLOW_ONCE || res.Decision > v1.InterruptDecision_INTERRUPT_DECISION_DENY {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid interrupt decision"))
+	}
+	if err := s.store.QueueResolution(ctx, res); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
+		if errors.Is(err, store.ErrResolutionConflict) {
+			return nil, connect.NewError(connect.CodeAlreadyExists, err)
+		}
+		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if err := s.hub.SendInterruptResolution(res); err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("审批已保存，工作端重连后会自动转发，也可重试相同决定"))
 	}
 	return connect.NewResponse(&v1.ResolveInterruptResponse{Ok: true}), nil
 }
@@ -690,35 +753,39 @@ func (s *ExecutionService) resolveMcpServers(
 	req *v1.SubmitTurnRequest,
 	proj *store.StoredProject,
 ) ([]*v1.McpServerSpec, error) {
+	if proj == nil || proj.Project == nil || (req.UseMcpIdsOverride && len(req.McpIdsOverride) == 0) {
+		return nil, nil
+	}
 	all, err := s.store.ListMcpServers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var filter map[string]struct{}
-	if req.UseMcpIdsOverride {
-		filter = toSet(req.McpIdsOverride)
-	} else if proj != nil && proj.Project != nil && len(proj.Project.DefaultMcpIds) > 0 {
-		filter = toSet(proj.Project.DefaultMcpIds)
+	var selected map[string]struct{}
+	if proj.Project.UseDefaultMcpIds || len(proj.Project.DefaultMcpIds) > 0 {
+		selected = toSet(proj.Project.DefaultMcpIds)
 	}
-	if filter == nil {
-		return all, nil
-	}
+	requested := toSet(req.McpIdsOverride)
 	var out []*v1.McpServerSpec
 	for _, m := range all {
-		if _, ok := filter[m.Id]; ok {
-			out = append(out, m)
+		// An explicit workspace selection is an upper bound, even on retries.
+		if selected != nil {
+			if _, ok := selected[m.Id]; !ok {
+				continue
+			}
+		} else if !req.UseMcpIdsOverride && !m.EnabledByDefault {
+			continue
 		}
+		if req.UseMcpIdsOverride {
+			if _, ok := requested[m.Id]; !ok {
+				continue
+			}
+		}
+		out = append(out, m)
 	}
 	return out, nil
 }
 
-func resolvePolicy(override *v1.ExecutionPolicy, proj *store.StoredProject) *v1.ExecutionPolicy {
-	if override != nil {
-		return override
-	}
-	if proj != nil && proj.Project != nil && proj.Project.DefaultPolicy != nil {
-		return proj.Project.DefaultPolicy
-	}
+func defaultPolicy() *v1.ExecutionPolicy {
 	limitTurns := false
 	doomLoop := true
 	softCap := int32(80_000)
@@ -727,7 +794,7 @@ func resolvePolicy(override *v1.ExecutionPolicy, proj *store.StoredProject) *v1.
 		PermissionMode:         v1.PermissionMode_PERMISSION_MODE_ASK,
 		MaxRounds:              120,
 		InterruptTimeoutSec:    1800,
-		MaxArtifactBytes:       512 * 1024 * 1024,
+		MaxArtifactBytes:       store.DefaultArtifactLimit,
 		CheckpointsEnabled:     true,
 		LimitTurns:             &limitTurns,
 		DoomLoopProtection:     &doomLoop,

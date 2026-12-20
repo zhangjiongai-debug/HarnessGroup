@@ -85,8 +85,8 @@ func TestSessionQueue(t *testing.T) {
 		t.Fatalf("bad history for B: %v", next.HistoryMessages)
 	}
 
-	if len(next.Todos) != 1 || next.Todos[0].Id != "todo-A" || len(next.Memories) != 1 || next.Memories[0].Slug != "learned-in-A" {
-		t.Fatal("next turn did not see committed todos and memory")
+	if len(next.Todos) != 0 || len(next.Memories) != 1 || next.Memories[0].Slug != "learned-in-A" {
+		t.Fatal("new task must reset todos and retain committed memory")
 	}
 	for _, id := range []string{a.RunId, c.RunId} {
 		commit.RunId = id

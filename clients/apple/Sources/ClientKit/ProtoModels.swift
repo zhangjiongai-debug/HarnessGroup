@@ -482,20 +482,35 @@ struct McpServerSpecDTO: Codable, Equatable, Identifiable, Sendable {
     var name: String = ""
     var stdio: StdioMcpDTO?
     var http: HttpMcpDTO?
+    var enabledByDefault: Bool?
 }
 
 struct SandboxPolicyDTO: Codable, Equatable, Sendable {
-    var enabled: Bool = true
-    var allowNetwork: Bool = false
+    var enabled: Bool?
+    var allowNetwork: Bool?
     var extraWritablePaths: [String]?
+    var protectedWritePaths: [String]?
+}
+
+struct ShellHookSpecDTO: Codable, Equatable, Sendable {
+    var stage: String?
+    var matcher: String?
+    var command: String?
+    var timeoutSec: Int32?
 }
 
 struct ExecutionPolicyDTO: Codable, Equatable, Sendable {
-    var permissionMode: PermissionModeDTO = .ask
-    var sandbox: SandboxPolicyDTO? = SandboxPolicyDTO()
-    var maxRounds: Int32 = 0
+    var permissionMode: PermissionModeDTO?
+    var sandbox: SandboxPolicyDTO?
+    var allowedCommandPrefixes: [String]?
+    var deniedCommandPrefixes: [String]?
+    var maxRounds: Int32?
+    var interruptTimeoutSec: Int32?
+    var maxArtifactBytes: String?
+    var customSystemPrompt: String?
     var goalCondition: String?
-    var checkpointsEnabled: Bool = true
+    var checkpointsEnabled: Bool?
+    var hooks: [ShellHookSpecDTO]?
     var planMode: Bool?
     var limitTurns: Bool?
     var doomLoopProtection: Bool?
@@ -551,9 +566,29 @@ struct ProjectDTO: Codable, Equatable, Identifiable, Sendable {
     var hasGitSecret: Bool = false
     var defaultModelProfileId: String = ""
     var defaultPolicy: ExecutionPolicyDTO?
+    var defaultSkillIds: [String]?
+    var defaultMcpIds: [String]?
+    var useDefaultMcpIds: Bool?
+
+    var mcpSelection: Set<String>? {
+        get {
+            guard useDefaultMcpIds == true || defaultMcpIds?.isEmpty == false else { return nil }
+            return Set(defaultMcpIds ?? [])
+        }
+        set {
+            useDefaultMcpIds = newValue != nil
+            defaultMcpIds = newValue?.sorted() ?? []
+        }
+    }
+
+    func enabledServers(_ servers: [McpServerSpecDTO]) -> [McpServerSpecDTO] {
+        let selection = mcpSelection
+        return servers.filter { selection?.contains($0.id) ?? ($0.enabledByDefault == true) }
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, name, defaultRepoUrl, defaultBranch, gitUsername, hasGitSecret, defaultModelProfileId, defaultPolicy
+        case defaultSkillIds, defaultMcpIds, useDefaultMcpIds
     }
     init(id: String = "", name: String = "", defaultRepoUrl: String = "", defaultBranch: String = "main") {
         self.id = id
@@ -570,7 +605,10 @@ struct ProjectDTO: Codable, Equatable, Identifiable, Sendable {
         gitUsername = (try? c.decodeIfPresent(String.self, forKey: .gitUsername)) ?? ""
         hasGitSecret = (try? c.decodeIfPresent(Bool.self, forKey: .hasGitSecret)) ?? false
         defaultModelProfileId = (try? c.decodeIfPresent(String.self, forKey: .defaultModelProfileId)) ?? ""
-        defaultPolicy = try? c.decodeIfPresent(ExecutionPolicyDTO.self, forKey: .defaultPolicy)
+        defaultPolicy = try c.decodeIfPresent(ExecutionPolicyDTO.self, forKey: .defaultPolicy)
+        defaultSkillIds = try c.decodeIfPresent([String].self, forKey: .defaultSkillIds)
+        defaultMcpIds = try c.decodeIfPresent([String].self, forKey: .defaultMcpIds)
+        useDefaultMcpIds = try c.decodeIfPresent(Bool.self, forKey: .useDefaultMcpIds)
     }
 }
 
@@ -615,9 +653,10 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
     var usageRecords: [UsageRecordDTO] = []
     var fileChanges: [FileChangeDiffDTO] = []
     var pendingInterrupts: [InterruptRequestDTO] = []
+    var mcpDiscovery: McpDiscoveryDTO?
 
     enum CodingKeys: String, CodingKey {
-        case summary, messages, todos, latestDiffPatch, usageRecords, fileChanges, pendingInterrupts
+        case summary, messages, todos, latestDiffPatch, usageRecords, fileChanges, pendingInterrupts, mcpDiscovery
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -627,6 +666,7 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
         latestDiffPatch = (try? c.decodeIfPresent(String.self, forKey: .latestDiffPatch)) ?? ""
         usageRecords = (try? c.decodeIfPresent([UsageRecordDTO].self, forKey: .usageRecords)) ?? []
         fileChanges = (try? c.decodeIfPresent([FileChangeDiffDTO].self, forKey: .fileChanges)) ?? []
+        mcpDiscovery = try? c.decodeIfPresent(McpDiscoveryDTO.self, forKey: .mcpDiscovery)
         pendingInterrupts = (try? c.decodeIfPresent([InterruptRequestDTO].self, forKey: .pendingInterrupts)) ?? []
     }
 }
@@ -941,6 +981,9 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var lightweightModelProfileId: String?
     var lightweightReasoningEffort: String?
     var policyOverride: ExecutionPolicyDTO?
+    var policyOverrideFields: [String]?
+    var useMcpIdsOverride: Bool?
+    var mcpIdsOverride: [String]?
     var compactContext: Bool?
     var continueRun: Bool?
 }
@@ -1051,6 +1094,16 @@ struct RunPausedDTO: Codable, Equatable, Sendable {
     var goalUnverifiedReason: String?
 }
 
+struct McpServerStatusDTO: Codable, Equatable, Sendable {
+    var serverId: String
+    var tools: [String]?
+    var error: String?
+}
+
+struct McpDiscoveryDTO: Codable, Equatable, Sendable {
+    var servers: [McpServerStatusDTO]?
+}
+
 struct RunEventDTO: Codable, Equatable, Sendable {
     var runId: String = ""
     var sessionId: String = ""
@@ -1069,12 +1122,13 @@ struct RunEventDTO: Codable, Equatable, Sendable {
     var runCompleted: RunCompletedDTO?
     var runFailed: RunFailedDTO?
     var runPaused: RunPausedDTO?
+    var mcpDiscovery: McpDiscoveryDTO?
 
     enum CodingKeys: String, CodingKey {
         case runId, sessionId, seq, timestampUnixMs
         case statusChanged, streamDelta, messageAppended, todosUpdated
         case interruptRaised, interruptResolved, fileChanged, usageRecorded
-        case imageBuildLog, runCompleted, runFailed, runPaused
+        case imageBuildLog, runCompleted, runFailed, runPaused, mcpDiscovery
     }
 
     init(from decoder: Decoder) throws {
@@ -1094,6 +1148,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         imageBuildLog = try? c.decodeIfPresent(String.self, forKey: .imageBuildLog)
         runCompleted = try? c.decodeIfPresent(RunCompletedDTO.self, forKey: .runCompleted)
         runFailed = try? c.decodeIfPresent(RunFailedDTO.self, forKey: .runFailed)
+        mcpDiscovery = try? c.decodeIfPresent(McpDiscoveryDTO.self, forKey: .mcpDiscovery)
         runPaused = try? c.decodeIfPresent(RunPausedDTO.self, forKey: .runPaused)
     }
 }

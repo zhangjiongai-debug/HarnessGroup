@@ -234,8 +234,10 @@ type Project struct {
 	DefaultPolicy         *ExecutionPolicy       `protobuf:"bytes,12,opt,name=default_policy,json=defaultPolicy,proto3" json:"default_policy,omitempty"`
 	CreatedAtUnixMs       int64                  `protobuf:"varint,13,opt,name=created_at_unix_ms,json=createdAtUnixMs,proto3" json:"created_at_unix_ms,omitempty"`
 	UpdatedAtUnixMs       int64                  `protobuf:"varint,14,opt,name=updated_at_unix_ms,json=updatedAtUnixMs,proto3" json:"updated_at_unix_ms,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Explicit selection (including none). Older nonempty lists remain explicit.
+	UseDefaultMcpIds bool `protobuf:"varint,15,opt,name=use_default_mcp_ids,json=useDefaultMcpIds,proto3" json:"use_default_mcp_ids,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Project) Reset() {
@@ -359,10 +361,19 @@ func (x *Project) GetUpdatedAtUnixMs() int64 {
 	return 0
 }
 
+func (x *Project) GetUseDefaultMcpIds() bool {
+	if x != nil {
+		return x.UseDefaultMcpIds
+	}
+	return false
+}
+
 type UpsertProjectRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Project       *Project               `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
-	GitSecret     *string                `protobuf:"bytes,2,opt,name=git_secret,json=gitSecret,proto3,oneof" json:"git_secret,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Project   *Project               `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	GitSecret *string                `protobuf:"bytes,2,opt,name=git_secret,json=gitSecret,proto3,oneof" json:"git_secret,omitempty"`
+	// When nonempty, only these editable Project fields are replaced (proto names).
+	UpdateFields  []string `protobuf:"bytes,3,rep,name=update_fields,json=updateFields,proto3" json:"update_fields,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -409,6 +420,13 @@ func (x *UpsertProjectRequest) GetGitSecret() string {
 		return *x.GitSecret
 	}
 	return ""
+}
+
+func (x *UpsertProjectRequest) GetUpdateFields() []string {
+	if x != nil {
+		return x.UpdateFields
+	}
+	return nil
 }
 
 type UpsertProjectResponse struct {
@@ -764,6 +782,7 @@ type SessionDetail struct {
 	UsageRecords      []*UsageRecord         `protobuf:"bytes,5,rep,name=usage_records,json=usageRecords,proto3" json:"usage_records,omitempty"`
 	FileChanges       []*FileChangeDiff      `protobuf:"bytes,6,rep,name=file_changes,json=fileChanges,proto3" json:"file_changes,omitempty"`
 	PendingInterrupts []*InterruptRequest    `protobuf:"bytes,7,rep,name=pending_interrupts,json=pendingInterrupts,proto3" json:"pending_interrupts,omitempty"`
+	McpDiscovery      *McpDiscovery          `protobuf:"bytes,8,opt,name=mcp_discovery,json=mcpDiscovery,proto3" json:"mcp_discovery,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -843,6 +862,13 @@ func (x *SessionDetail) GetFileChanges() []*FileChangeDiff {
 func (x *SessionDetail) GetPendingInterrupts() []*InterruptRequest {
 	if x != nil {
 		return x.PendingInterrupts
+	}
+	return nil
+}
+
+func (x *SessionDetail) GetMcpDiscovery() *McpDiscovery {
+	if x != nil {
+		return x.McpDiscovery
 	}
 	return nil
 }
@@ -5792,7 +5818,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x0eonline_workers\x18\b \x01(\x05R\ronlineWorkers\x12#\n" +
 	"\rbuild_version\x18\t \x01(\tR\fbuildVersion\x12!\n" +
 	"\fbuild_commit\x18\n" +
-	" \x01(\tR\vbuildCommit\"\xa5\x04\n" +
+	" \x01(\tR\vbuildCommit\"\xd4\x04\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x12\n" +
@@ -5807,11 +5833,13 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x18default_model_profile_id\x18\v \x01(\tR\x15defaultModelProfileId\x12B\n" +
 	"\x0edefault_policy\x18\f \x01(\v2\x1b.harness.v1.ExecutionPolicyR\rdefaultPolicy\x12+\n" +
 	"\x12created_at_unix_ms\x18\r \x01(\x03R\x0fcreatedAtUnixMs\x12+\n" +
-	"\x12updated_at_unix_ms\x18\x0e \x01(\x03R\x0fupdatedAtUnixMsJ\x04\b\b\x10\tR\x0elocal_dir_path\"x\n" +
+	"\x12updated_at_unix_ms\x18\x0e \x01(\x03R\x0fupdatedAtUnixMs\x12-\n" +
+	"\x13use_default_mcp_ids\x18\x0f \x01(\bR\x10useDefaultMcpIdsJ\x04\b\b\x10\tR\x0elocal_dir_path\"\x9d\x01\n" +
 	"\x14UpsertProjectRequest\x12-\n" +
 	"\aproject\x18\x01 \x01(\v2\x13.harness.v1.ProjectR\aproject\x12\"\n" +
 	"\n" +
-	"git_secret\x18\x02 \x01(\tH\x00R\tgitSecret\x88\x01\x01B\r\n" +
+	"git_secret\x18\x02 \x01(\tH\x00R\tgitSecret\x88\x01\x01\x12#\n" +
+	"\rupdate_fields\x18\x03 \x03(\tR\fupdateFieldsB\r\n" +
 	"\v_git_secret\"F\n" +
 	"\x15UpsertProjectResponse\x12-\n" +
 	"\aproject\x18\x01 \x01(\v2\x13.harness.v1.ProjectR\aproject\"\x15\n" +
@@ -5837,7 +5865,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x11last_pause_reason\x18\n" +
 	" \x01(\x0e2\x17.harness.v1.PauseReasonR\x0flastPauseReason\x12*\n" +
 	"\x11last_pause_detail\x18\v \x01(\tR\x0flastPauseDetail\x12=\n" +
-	"\x1blast_goal_unverified_reason\x18\f \x01(\tR\x18lastGoalUnverifiedReason\"\x9c\x03\n" +
+	"\x1blast_goal_unverified_reason\x18\f \x01(\tR\x18lastGoalUnverifiedReason\"\xdb\x03\n" +
 	"\rSessionDetail\x124\n" +
 	"\asummary\x18\x01 \x01(\v2\x1a.harness.v1.SessionSummaryR\asummary\x123\n" +
 	"\bmessages\x18\x02 \x03(\v2\x17.harness.v1.ChatMessageR\bmessages\x12*\n" +
@@ -5845,7 +5873,8 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x11latest_diff_patch\x18\x04 \x01(\tR\x0flatestDiffPatch\x12<\n" +
 	"\rusage_records\x18\x05 \x03(\v2\x17.harness.v1.UsageRecordR\fusageRecords\x12=\n" +
 	"\ffile_changes\x18\x06 \x03(\v2\x1a.harness.v1.FileChangeDiffR\vfileChanges\x12K\n" +
-	"\x12pending_interrupts\x18\a \x03(\v2\x1c.harness.v1.InterruptRequestR\x11pendingInterrupts\"K\n" +
+	"\x12pending_interrupts\x18\a \x03(\v2\x1c.harness.v1.InterruptRequestR\x11pendingInterrupts\x12=\n" +
+	"\rmcp_discovery\x18\b \x01(\v2\x18.harness.v1.McpDiscoveryR\fmcpDiscovery\"K\n" +
 	"\x14CreateSessionRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x14\n" +
@@ -6376,12 +6405,13 @@ var file_harness_v1_catalog_cluster_proto_goTypes = []any{
 	(*UsageRecord)(nil),                      // 113: harness.v1.UsageRecord
 	(*FileChangeDiff)(nil),                   // 114: harness.v1.FileChangeDiff
 	(*InterruptRequest)(nil),                 // 115: harness.v1.InterruptRequest
-	(ProviderKind)(0),                        // 116: harness.v1.ProviderKind
-	(ReasoningEffort)(0),                     // 117: harness.v1.ReasoningEffort
-	(*MemoryItem)(nil),                       // 118: harness.v1.MemoryItem
-	(*SkillBundle)(nil),                      // 119: harness.v1.SkillBundle
-	(*McpServerSpec)(nil),                    // 120: harness.v1.McpServerSpec
-	(*UpdateStatus)(nil),                     // 121: harness.v1.UpdateStatus
+	(*McpDiscovery)(nil),                     // 116: harness.v1.McpDiscovery
+	(ProviderKind)(0),                        // 117: harness.v1.ProviderKind
+	(ReasoningEffort)(0),                     // 118: harness.v1.ReasoningEffort
+	(*MemoryItem)(nil),                       // 119: harness.v1.MemoryItem
+	(*SkillBundle)(nil),                      // 120: harness.v1.SkillBundle
+	(*McpServerSpec)(nil),                    // 121: harness.v1.McpServerSpec
+	(*UpdateStatus)(nil),                     // 122: harness.v1.UpdateStatus
 }
 var file_harness_v1_catalog_cluster_proto_depIdxs = []int32{
 	0,   // 0: harness.v1.GetSystemInfoResponse.mode:type_name -> harness.v1.EndpointMode
@@ -6397,151 +6427,152 @@ var file_harness_v1_catalog_cluster_proto_depIdxs = []int32{
 	113, // 10: harness.v1.SessionDetail.usage_records:type_name -> harness.v1.UsageRecord
 	114, // 11: harness.v1.SessionDetail.file_changes:type_name -> harness.v1.FileChangeDiff
 	115, // 12: harness.v1.SessionDetail.pending_interrupts:type_name -> harness.v1.InterruptRequest
-	11,  // 13: harness.v1.CreateSessionResponse.session:type_name -> harness.v1.SessionDetail
-	11,  // 14: harness.v1.GetSessionResponse.session:type_name -> harness.v1.SessionDetail
-	10,  // 15: harness.v1.ListSessionsResponse.sessions:type_name -> harness.v1.SessionSummary
-	10,  // 16: harness.v1.UpdateSessionResponse.summary:type_name -> harness.v1.SessionSummary
-	116, // 17: harness.v1.ModelProfile.kind:type_name -> harness.v1.ProviderKind
-	105, // 18: harness.v1.ModelProfile.extra_headers:type_name -> harness.v1.ModelProfile.ExtraHeadersEntry
-	117, // 19: harness.v1.ModelProfile.reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	117, // 20: harness.v1.ModelProfile.compaction_reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	22,  // 21: harness.v1.UpsertModelProfileRequest.profile:type_name -> harness.v1.ModelProfile
-	22,  // 22: harness.v1.UpsertModelProfileResponse.profile:type_name -> harness.v1.ModelProfile
-	22,  // 23: harness.v1.ListModelProfilesResponse.profiles:type_name -> harness.v1.ModelProfile
-	116, // 24: harness.v1.ProviderPreview.kind:type_name -> harness.v1.ProviderKind
-	27,  // 25: harness.v1.ListProviderModelsRequest.preview:type_name -> harness.v1.ProviderPreview
-	29,  // 26: harness.v1.ListProviderModelsResponse.models:type_name -> harness.v1.ProviderModel
-	22,  // 27: harness.v1.CompleteChatGptOAuthResponse.profile:type_name -> harness.v1.ModelProfile
-	22,  // 28: harness.v1.SignOutChatGptOAuthResponse.profile:type_name -> harness.v1.ModelProfile
-	39,  // 29: harness.v1.GetGitHubAppStatusResponse.status:type_name -> harness.v1.GitHubAppStatus
-	39,  // 30: harness.v1.ConfigureGitHubAppResponse.status:type_name -> harness.v1.GitHubAppStatus
-	39,  // 31: harness.v1.CompleteGitHubAppInstallResponse.status:type_name -> harness.v1.GitHubAppStatus
-	39,  // 32: harness.v1.TestGitHubAppConnectionResponse.status:type_name -> harness.v1.GitHubAppStatus
-	118, // 33: harness.v1.ListMemoriesResponse.memories:type_name -> harness.v1.MemoryItem
-	118, // 34: harness.v1.UpsertMemoryRequest.memory:type_name -> harness.v1.MemoryItem
-	118, // 35: harness.v1.UpsertMemoryResponse.memory:type_name -> harness.v1.MemoryItem
-	119, // 36: harness.v1.ListSkillsResponse.skills:type_name -> harness.v1.SkillBundle
-	119, // 37: harness.v1.UpsertSkillRequest.skill:type_name -> harness.v1.SkillBundle
-	119, // 38: harness.v1.UpsertSkillResponse.skill:type_name -> harness.v1.SkillBundle
-	120, // 39: harness.v1.ListMcpServersResponse.mcp_servers:type_name -> harness.v1.McpServerSpec
-	120, // 40: harness.v1.UpsertMcpServerRequest.mcp_server:type_name -> harness.v1.McpServerSpec
-	120, // 41: harness.v1.UpsertMcpServerResponse.mcp_server:type_name -> harness.v1.McpServerSpec
-	106, // 42: harness.v1.WorkerNodeInfo.labels:type_name -> harness.v1.WorkerNodeInfo.LabelsEntry
-	121, // 43: harness.v1.WorkerNodeInfo.update_status:type_name -> harness.v1.UpdateStatus
-	70,  // 44: harness.v1.ListWorkersResponse.workers:type_name -> harness.v1.WorkerNodeInfo
-	107, // 45: harness.v1.SshHostConfig.labels:type_name -> harness.v1.SshHostConfig.LabelsEntry
-	73,  // 46: harness.v1.UpsertSshHostRequest.host:type_name -> harness.v1.SshHostConfig
-	73,  // 47: harness.v1.UpsertSshHostResponse.host:type_name -> harness.v1.SshHostConfig
-	73,  // 48: harness.v1.ListSshHostsResponse.hosts:type_name -> harness.v1.SshHostConfig
-	73,  // 49: harness.v1.DeploySshWorkerResponse.host:type_name -> harness.v1.SshHostConfig
-	82,  // 50: harness.v1.UpsertK8sClusterRequest.cluster:type_name -> harness.v1.K8sClusterConfig
-	82,  // 51: harness.v1.UpsertK8sClusterResponse.cluster:type_name -> harness.v1.K8sClusterConfig
-	82,  // 52: harness.v1.ListK8sClustersResponse.clusters:type_name -> harness.v1.K8sClusterConfig
-	89,  // 53: harness.v1.UpsertEnvTemplateRequest.template:type_name -> harness.v1.EnvTemplate
-	89,  // 54: harness.v1.UpsertEnvTemplateResponse.template:type_name -> harness.v1.EnvTemplate
-	89,  // 55: harness.v1.ListEnvTemplatesResponse.templates:type_name -> harness.v1.EnvTemplate
-	121, // 56: harness.v1.GetControlUpdateStatusResponse.status:type_name -> harness.v1.UpdateStatus
-	121, // 57: harness.v1.TriggerControlUpdateResponse.status:type_name -> harness.v1.UpdateStatus
-	121, // 58: harness.v1.WorkerUpdateEntry.status:type_name -> harness.v1.UpdateStatus
-	100, // 59: harness.v1.CheckWorkerUpdatesResponse.workers:type_name -> harness.v1.WorkerUpdateEntry
-	100, // 60: harness.v1.TriggerWorkerUpdateResponse.workers:type_name -> harness.v1.WorkerUpdateEntry
-	1,   // 61: harness.v1.CatalogService.GetSystemInfo:input_type -> harness.v1.GetSystemInfoRequest
-	4,   // 62: harness.v1.CatalogService.UpsertProject:input_type -> harness.v1.UpsertProjectRequest
-	6,   // 63: harness.v1.CatalogService.ListProjects:input_type -> harness.v1.ListProjectsRequest
-	8,   // 64: harness.v1.CatalogService.DeleteProject:input_type -> harness.v1.DeleteProjectRequest
-	12,  // 65: harness.v1.CatalogService.CreateSession:input_type -> harness.v1.CreateSessionRequest
-	14,  // 66: harness.v1.CatalogService.GetSession:input_type -> harness.v1.GetSessionRequest
-	16,  // 67: harness.v1.CatalogService.ListSessions:input_type -> harness.v1.ListSessionsRequest
-	18,  // 68: harness.v1.CatalogService.UpdateSession:input_type -> harness.v1.UpdateSessionRequest
-	20,  // 69: harness.v1.CatalogService.DeleteSession:input_type -> harness.v1.DeleteSessionRequest
-	23,  // 70: harness.v1.CatalogService.UpsertModelProfile:input_type -> harness.v1.UpsertModelProfileRequest
-	25,  // 71: harness.v1.CatalogService.ListModelProfiles:input_type -> harness.v1.ListModelProfilesRequest
-	28,  // 72: harness.v1.CatalogService.ListProviderModels:input_type -> harness.v1.ListProviderModelsRequest
-	31,  // 73: harness.v1.CatalogService.DeleteModelProfile:input_type -> harness.v1.DeleteModelProfileRequest
-	33,  // 74: harness.v1.CatalogService.StartChatGptOAuth:input_type -> harness.v1.StartChatGptOAuthRequest
-	35,  // 75: harness.v1.CatalogService.CompleteChatGptOAuth:input_type -> harness.v1.CompleteChatGptOAuthRequest
-	37,  // 76: harness.v1.CatalogService.SignOutChatGptOAuth:input_type -> harness.v1.SignOutChatGptOAuthRequest
-	40,  // 77: harness.v1.CatalogService.GetGitHubAppStatus:input_type -> harness.v1.GetGitHubAppStatusRequest
-	42,  // 78: harness.v1.CatalogService.ConfigureGitHubApp:input_type -> harness.v1.ConfigureGitHubAppRequest
-	44,  // 79: harness.v1.CatalogService.StartGitHubAppInstall:input_type -> harness.v1.StartGitHubAppInstallRequest
-	46,  // 80: harness.v1.CatalogService.CompleteGitHubAppInstall:input_type -> harness.v1.CompleteGitHubAppInstallRequest
-	48,  // 81: harness.v1.CatalogService.TestGitHubAppConnection:input_type -> harness.v1.TestGitHubAppConnectionRequest
-	50,  // 82: harness.v1.CatalogService.DisconnectGitHubApp:input_type -> harness.v1.DisconnectGitHubAppRequest
-	52,  // 83: harness.v1.CatalogService.ListMemories:input_type -> harness.v1.ListMemoriesRequest
-	54,  // 84: harness.v1.CatalogService.UpsertMemory:input_type -> harness.v1.UpsertMemoryRequest
-	56,  // 85: harness.v1.CatalogService.DeleteMemory:input_type -> harness.v1.DeleteMemoryRequest
-	58,  // 86: harness.v1.CatalogService.ListSkills:input_type -> harness.v1.ListSkillsRequest
-	60,  // 87: harness.v1.CatalogService.UpsertSkill:input_type -> harness.v1.UpsertSkillRequest
-	62,  // 88: harness.v1.CatalogService.DeleteSkill:input_type -> harness.v1.DeleteSkillRequest
-	64,  // 89: harness.v1.CatalogService.ListMcpServers:input_type -> harness.v1.ListMcpServersRequest
-	66,  // 90: harness.v1.CatalogService.UpsertMcpServer:input_type -> harness.v1.UpsertMcpServerRequest
-	68,  // 91: harness.v1.CatalogService.DeleteMcpServer:input_type -> harness.v1.DeleteMcpServerRequest
-	71,  // 92: harness.v1.ClusterAdminService.ListWorkers:input_type -> harness.v1.ListWorkersRequest
-	96,  // 93: harness.v1.ClusterAdminService.GetControlUpdateStatus:input_type -> harness.v1.GetControlUpdateStatusRequest
-	98,  // 94: harness.v1.ClusterAdminService.TriggerControlUpdate:input_type -> harness.v1.TriggerControlUpdateRequest
-	101, // 95: harness.v1.ClusterAdminService.CheckWorkerUpdates:input_type -> harness.v1.CheckWorkerUpdatesRequest
-	103, // 96: harness.v1.ClusterAdminService.TriggerWorkerUpdate:input_type -> harness.v1.TriggerWorkerUpdateRequest
-	74,  // 97: harness.v1.ClusterAdminService.UpsertSshHost:input_type -> harness.v1.UpsertSshHostRequest
-	76,  // 98: harness.v1.ClusterAdminService.ListSshHosts:input_type -> harness.v1.ListSshHostsRequest
-	78,  // 99: harness.v1.ClusterAdminService.DeploySshWorker:input_type -> harness.v1.DeploySshWorkerRequest
-	80,  // 100: harness.v1.ClusterAdminService.DeleteSshHost:input_type -> harness.v1.DeleteSshHostRequest
-	83,  // 101: harness.v1.ClusterAdminService.UpsertK8sCluster:input_type -> harness.v1.UpsertK8sClusterRequest
-	85,  // 102: harness.v1.ClusterAdminService.ListK8sClusters:input_type -> harness.v1.ListK8sClustersRequest
-	87,  // 103: harness.v1.ClusterAdminService.DeleteK8sCluster:input_type -> harness.v1.DeleteK8sClusterRequest
-	90,  // 104: harness.v1.ClusterAdminService.UpsertEnvTemplate:input_type -> harness.v1.UpsertEnvTemplateRequest
-	92,  // 105: harness.v1.ClusterAdminService.ListEnvTemplates:input_type -> harness.v1.ListEnvTemplatesRequest
-	94,  // 106: harness.v1.ClusterAdminService.DeleteEnvTemplate:input_type -> harness.v1.DeleteEnvTemplateRequest
-	2,   // 107: harness.v1.CatalogService.GetSystemInfo:output_type -> harness.v1.GetSystemInfoResponse
-	5,   // 108: harness.v1.CatalogService.UpsertProject:output_type -> harness.v1.UpsertProjectResponse
-	7,   // 109: harness.v1.CatalogService.ListProjects:output_type -> harness.v1.ListProjectsResponse
-	9,   // 110: harness.v1.CatalogService.DeleteProject:output_type -> harness.v1.DeleteProjectResponse
-	13,  // 111: harness.v1.CatalogService.CreateSession:output_type -> harness.v1.CreateSessionResponse
-	15,  // 112: harness.v1.CatalogService.GetSession:output_type -> harness.v1.GetSessionResponse
-	17,  // 113: harness.v1.CatalogService.ListSessions:output_type -> harness.v1.ListSessionsResponse
-	19,  // 114: harness.v1.CatalogService.UpdateSession:output_type -> harness.v1.UpdateSessionResponse
-	21,  // 115: harness.v1.CatalogService.DeleteSession:output_type -> harness.v1.DeleteSessionResponse
-	24,  // 116: harness.v1.CatalogService.UpsertModelProfile:output_type -> harness.v1.UpsertModelProfileResponse
-	26,  // 117: harness.v1.CatalogService.ListModelProfiles:output_type -> harness.v1.ListModelProfilesResponse
-	30,  // 118: harness.v1.CatalogService.ListProviderModels:output_type -> harness.v1.ListProviderModelsResponse
-	32,  // 119: harness.v1.CatalogService.DeleteModelProfile:output_type -> harness.v1.DeleteModelProfileResponse
-	34,  // 120: harness.v1.CatalogService.StartChatGptOAuth:output_type -> harness.v1.StartChatGptOAuthResponse
-	36,  // 121: harness.v1.CatalogService.CompleteChatGptOAuth:output_type -> harness.v1.CompleteChatGptOAuthResponse
-	38,  // 122: harness.v1.CatalogService.SignOutChatGptOAuth:output_type -> harness.v1.SignOutChatGptOAuthResponse
-	41,  // 123: harness.v1.CatalogService.GetGitHubAppStatus:output_type -> harness.v1.GetGitHubAppStatusResponse
-	43,  // 124: harness.v1.CatalogService.ConfigureGitHubApp:output_type -> harness.v1.ConfigureGitHubAppResponse
-	45,  // 125: harness.v1.CatalogService.StartGitHubAppInstall:output_type -> harness.v1.StartGitHubAppInstallResponse
-	47,  // 126: harness.v1.CatalogService.CompleteGitHubAppInstall:output_type -> harness.v1.CompleteGitHubAppInstallResponse
-	49,  // 127: harness.v1.CatalogService.TestGitHubAppConnection:output_type -> harness.v1.TestGitHubAppConnectionResponse
-	51,  // 128: harness.v1.CatalogService.DisconnectGitHubApp:output_type -> harness.v1.DisconnectGitHubAppResponse
-	53,  // 129: harness.v1.CatalogService.ListMemories:output_type -> harness.v1.ListMemoriesResponse
-	55,  // 130: harness.v1.CatalogService.UpsertMemory:output_type -> harness.v1.UpsertMemoryResponse
-	57,  // 131: harness.v1.CatalogService.DeleteMemory:output_type -> harness.v1.DeleteMemoryResponse
-	59,  // 132: harness.v1.CatalogService.ListSkills:output_type -> harness.v1.ListSkillsResponse
-	61,  // 133: harness.v1.CatalogService.UpsertSkill:output_type -> harness.v1.UpsertSkillResponse
-	63,  // 134: harness.v1.CatalogService.DeleteSkill:output_type -> harness.v1.DeleteSkillResponse
-	65,  // 135: harness.v1.CatalogService.ListMcpServers:output_type -> harness.v1.ListMcpServersResponse
-	67,  // 136: harness.v1.CatalogService.UpsertMcpServer:output_type -> harness.v1.UpsertMcpServerResponse
-	69,  // 137: harness.v1.CatalogService.DeleteMcpServer:output_type -> harness.v1.DeleteMcpServerResponse
-	72,  // 138: harness.v1.ClusterAdminService.ListWorkers:output_type -> harness.v1.ListWorkersResponse
-	97,  // 139: harness.v1.ClusterAdminService.GetControlUpdateStatus:output_type -> harness.v1.GetControlUpdateStatusResponse
-	99,  // 140: harness.v1.ClusterAdminService.TriggerControlUpdate:output_type -> harness.v1.TriggerControlUpdateResponse
-	102, // 141: harness.v1.ClusterAdminService.CheckWorkerUpdates:output_type -> harness.v1.CheckWorkerUpdatesResponse
-	104, // 142: harness.v1.ClusterAdminService.TriggerWorkerUpdate:output_type -> harness.v1.TriggerWorkerUpdateResponse
-	75,  // 143: harness.v1.ClusterAdminService.UpsertSshHost:output_type -> harness.v1.UpsertSshHostResponse
-	77,  // 144: harness.v1.ClusterAdminService.ListSshHosts:output_type -> harness.v1.ListSshHostsResponse
-	79,  // 145: harness.v1.ClusterAdminService.DeploySshWorker:output_type -> harness.v1.DeploySshWorkerResponse
-	81,  // 146: harness.v1.ClusterAdminService.DeleteSshHost:output_type -> harness.v1.DeleteSshHostResponse
-	84,  // 147: harness.v1.ClusterAdminService.UpsertK8sCluster:output_type -> harness.v1.UpsertK8sClusterResponse
-	86,  // 148: harness.v1.ClusterAdminService.ListK8sClusters:output_type -> harness.v1.ListK8sClustersResponse
-	88,  // 149: harness.v1.ClusterAdminService.DeleteK8sCluster:output_type -> harness.v1.DeleteK8sClusterResponse
-	91,  // 150: harness.v1.ClusterAdminService.UpsertEnvTemplate:output_type -> harness.v1.UpsertEnvTemplateResponse
-	93,  // 151: harness.v1.ClusterAdminService.ListEnvTemplates:output_type -> harness.v1.ListEnvTemplatesResponse
-	95,  // 152: harness.v1.ClusterAdminService.DeleteEnvTemplate:output_type -> harness.v1.DeleteEnvTemplateResponse
-	107, // [107:153] is the sub-list for method output_type
-	61,  // [61:107] is the sub-list for method input_type
-	61,  // [61:61] is the sub-list for extension type_name
-	61,  // [61:61] is the sub-list for extension extendee
-	0,   // [0:61] is the sub-list for field type_name
+	116, // 13: harness.v1.SessionDetail.mcp_discovery:type_name -> harness.v1.McpDiscovery
+	11,  // 14: harness.v1.CreateSessionResponse.session:type_name -> harness.v1.SessionDetail
+	11,  // 15: harness.v1.GetSessionResponse.session:type_name -> harness.v1.SessionDetail
+	10,  // 16: harness.v1.ListSessionsResponse.sessions:type_name -> harness.v1.SessionSummary
+	10,  // 17: harness.v1.UpdateSessionResponse.summary:type_name -> harness.v1.SessionSummary
+	117, // 18: harness.v1.ModelProfile.kind:type_name -> harness.v1.ProviderKind
+	105, // 19: harness.v1.ModelProfile.extra_headers:type_name -> harness.v1.ModelProfile.ExtraHeadersEntry
+	118, // 20: harness.v1.ModelProfile.reasoning_effort:type_name -> harness.v1.ReasoningEffort
+	118, // 21: harness.v1.ModelProfile.compaction_reasoning_effort:type_name -> harness.v1.ReasoningEffort
+	22,  // 22: harness.v1.UpsertModelProfileRequest.profile:type_name -> harness.v1.ModelProfile
+	22,  // 23: harness.v1.UpsertModelProfileResponse.profile:type_name -> harness.v1.ModelProfile
+	22,  // 24: harness.v1.ListModelProfilesResponse.profiles:type_name -> harness.v1.ModelProfile
+	117, // 25: harness.v1.ProviderPreview.kind:type_name -> harness.v1.ProviderKind
+	27,  // 26: harness.v1.ListProviderModelsRequest.preview:type_name -> harness.v1.ProviderPreview
+	29,  // 27: harness.v1.ListProviderModelsResponse.models:type_name -> harness.v1.ProviderModel
+	22,  // 28: harness.v1.CompleteChatGptOAuthResponse.profile:type_name -> harness.v1.ModelProfile
+	22,  // 29: harness.v1.SignOutChatGptOAuthResponse.profile:type_name -> harness.v1.ModelProfile
+	39,  // 30: harness.v1.GetGitHubAppStatusResponse.status:type_name -> harness.v1.GitHubAppStatus
+	39,  // 31: harness.v1.ConfigureGitHubAppResponse.status:type_name -> harness.v1.GitHubAppStatus
+	39,  // 32: harness.v1.CompleteGitHubAppInstallResponse.status:type_name -> harness.v1.GitHubAppStatus
+	39,  // 33: harness.v1.TestGitHubAppConnectionResponse.status:type_name -> harness.v1.GitHubAppStatus
+	119, // 34: harness.v1.ListMemoriesResponse.memories:type_name -> harness.v1.MemoryItem
+	119, // 35: harness.v1.UpsertMemoryRequest.memory:type_name -> harness.v1.MemoryItem
+	119, // 36: harness.v1.UpsertMemoryResponse.memory:type_name -> harness.v1.MemoryItem
+	120, // 37: harness.v1.ListSkillsResponse.skills:type_name -> harness.v1.SkillBundle
+	120, // 38: harness.v1.UpsertSkillRequest.skill:type_name -> harness.v1.SkillBundle
+	120, // 39: harness.v1.UpsertSkillResponse.skill:type_name -> harness.v1.SkillBundle
+	121, // 40: harness.v1.ListMcpServersResponse.mcp_servers:type_name -> harness.v1.McpServerSpec
+	121, // 41: harness.v1.UpsertMcpServerRequest.mcp_server:type_name -> harness.v1.McpServerSpec
+	121, // 42: harness.v1.UpsertMcpServerResponse.mcp_server:type_name -> harness.v1.McpServerSpec
+	106, // 43: harness.v1.WorkerNodeInfo.labels:type_name -> harness.v1.WorkerNodeInfo.LabelsEntry
+	122, // 44: harness.v1.WorkerNodeInfo.update_status:type_name -> harness.v1.UpdateStatus
+	70,  // 45: harness.v1.ListWorkersResponse.workers:type_name -> harness.v1.WorkerNodeInfo
+	107, // 46: harness.v1.SshHostConfig.labels:type_name -> harness.v1.SshHostConfig.LabelsEntry
+	73,  // 47: harness.v1.UpsertSshHostRequest.host:type_name -> harness.v1.SshHostConfig
+	73,  // 48: harness.v1.UpsertSshHostResponse.host:type_name -> harness.v1.SshHostConfig
+	73,  // 49: harness.v1.ListSshHostsResponse.hosts:type_name -> harness.v1.SshHostConfig
+	73,  // 50: harness.v1.DeploySshWorkerResponse.host:type_name -> harness.v1.SshHostConfig
+	82,  // 51: harness.v1.UpsertK8sClusterRequest.cluster:type_name -> harness.v1.K8sClusterConfig
+	82,  // 52: harness.v1.UpsertK8sClusterResponse.cluster:type_name -> harness.v1.K8sClusterConfig
+	82,  // 53: harness.v1.ListK8sClustersResponse.clusters:type_name -> harness.v1.K8sClusterConfig
+	89,  // 54: harness.v1.UpsertEnvTemplateRequest.template:type_name -> harness.v1.EnvTemplate
+	89,  // 55: harness.v1.UpsertEnvTemplateResponse.template:type_name -> harness.v1.EnvTemplate
+	89,  // 56: harness.v1.ListEnvTemplatesResponse.templates:type_name -> harness.v1.EnvTemplate
+	122, // 57: harness.v1.GetControlUpdateStatusResponse.status:type_name -> harness.v1.UpdateStatus
+	122, // 58: harness.v1.TriggerControlUpdateResponse.status:type_name -> harness.v1.UpdateStatus
+	122, // 59: harness.v1.WorkerUpdateEntry.status:type_name -> harness.v1.UpdateStatus
+	100, // 60: harness.v1.CheckWorkerUpdatesResponse.workers:type_name -> harness.v1.WorkerUpdateEntry
+	100, // 61: harness.v1.TriggerWorkerUpdateResponse.workers:type_name -> harness.v1.WorkerUpdateEntry
+	1,   // 62: harness.v1.CatalogService.GetSystemInfo:input_type -> harness.v1.GetSystemInfoRequest
+	4,   // 63: harness.v1.CatalogService.UpsertProject:input_type -> harness.v1.UpsertProjectRequest
+	6,   // 64: harness.v1.CatalogService.ListProjects:input_type -> harness.v1.ListProjectsRequest
+	8,   // 65: harness.v1.CatalogService.DeleteProject:input_type -> harness.v1.DeleteProjectRequest
+	12,  // 66: harness.v1.CatalogService.CreateSession:input_type -> harness.v1.CreateSessionRequest
+	14,  // 67: harness.v1.CatalogService.GetSession:input_type -> harness.v1.GetSessionRequest
+	16,  // 68: harness.v1.CatalogService.ListSessions:input_type -> harness.v1.ListSessionsRequest
+	18,  // 69: harness.v1.CatalogService.UpdateSession:input_type -> harness.v1.UpdateSessionRequest
+	20,  // 70: harness.v1.CatalogService.DeleteSession:input_type -> harness.v1.DeleteSessionRequest
+	23,  // 71: harness.v1.CatalogService.UpsertModelProfile:input_type -> harness.v1.UpsertModelProfileRequest
+	25,  // 72: harness.v1.CatalogService.ListModelProfiles:input_type -> harness.v1.ListModelProfilesRequest
+	28,  // 73: harness.v1.CatalogService.ListProviderModels:input_type -> harness.v1.ListProviderModelsRequest
+	31,  // 74: harness.v1.CatalogService.DeleteModelProfile:input_type -> harness.v1.DeleteModelProfileRequest
+	33,  // 75: harness.v1.CatalogService.StartChatGptOAuth:input_type -> harness.v1.StartChatGptOAuthRequest
+	35,  // 76: harness.v1.CatalogService.CompleteChatGptOAuth:input_type -> harness.v1.CompleteChatGptOAuthRequest
+	37,  // 77: harness.v1.CatalogService.SignOutChatGptOAuth:input_type -> harness.v1.SignOutChatGptOAuthRequest
+	40,  // 78: harness.v1.CatalogService.GetGitHubAppStatus:input_type -> harness.v1.GetGitHubAppStatusRequest
+	42,  // 79: harness.v1.CatalogService.ConfigureGitHubApp:input_type -> harness.v1.ConfigureGitHubAppRequest
+	44,  // 80: harness.v1.CatalogService.StartGitHubAppInstall:input_type -> harness.v1.StartGitHubAppInstallRequest
+	46,  // 81: harness.v1.CatalogService.CompleteGitHubAppInstall:input_type -> harness.v1.CompleteGitHubAppInstallRequest
+	48,  // 82: harness.v1.CatalogService.TestGitHubAppConnection:input_type -> harness.v1.TestGitHubAppConnectionRequest
+	50,  // 83: harness.v1.CatalogService.DisconnectGitHubApp:input_type -> harness.v1.DisconnectGitHubAppRequest
+	52,  // 84: harness.v1.CatalogService.ListMemories:input_type -> harness.v1.ListMemoriesRequest
+	54,  // 85: harness.v1.CatalogService.UpsertMemory:input_type -> harness.v1.UpsertMemoryRequest
+	56,  // 86: harness.v1.CatalogService.DeleteMemory:input_type -> harness.v1.DeleteMemoryRequest
+	58,  // 87: harness.v1.CatalogService.ListSkills:input_type -> harness.v1.ListSkillsRequest
+	60,  // 88: harness.v1.CatalogService.UpsertSkill:input_type -> harness.v1.UpsertSkillRequest
+	62,  // 89: harness.v1.CatalogService.DeleteSkill:input_type -> harness.v1.DeleteSkillRequest
+	64,  // 90: harness.v1.CatalogService.ListMcpServers:input_type -> harness.v1.ListMcpServersRequest
+	66,  // 91: harness.v1.CatalogService.UpsertMcpServer:input_type -> harness.v1.UpsertMcpServerRequest
+	68,  // 92: harness.v1.CatalogService.DeleteMcpServer:input_type -> harness.v1.DeleteMcpServerRequest
+	71,  // 93: harness.v1.ClusterAdminService.ListWorkers:input_type -> harness.v1.ListWorkersRequest
+	96,  // 94: harness.v1.ClusterAdminService.GetControlUpdateStatus:input_type -> harness.v1.GetControlUpdateStatusRequest
+	98,  // 95: harness.v1.ClusterAdminService.TriggerControlUpdate:input_type -> harness.v1.TriggerControlUpdateRequest
+	101, // 96: harness.v1.ClusterAdminService.CheckWorkerUpdates:input_type -> harness.v1.CheckWorkerUpdatesRequest
+	103, // 97: harness.v1.ClusterAdminService.TriggerWorkerUpdate:input_type -> harness.v1.TriggerWorkerUpdateRequest
+	74,  // 98: harness.v1.ClusterAdminService.UpsertSshHost:input_type -> harness.v1.UpsertSshHostRequest
+	76,  // 99: harness.v1.ClusterAdminService.ListSshHosts:input_type -> harness.v1.ListSshHostsRequest
+	78,  // 100: harness.v1.ClusterAdminService.DeploySshWorker:input_type -> harness.v1.DeploySshWorkerRequest
+	80,  // 101: harness.v1.ClusterAdminService.DeleteSshHost:input_type -> harness.v1.DeleteSshHostRequest
+	83,  // 102: harness.v1.ClusterAdminService.UpsertK8sCluster:input_type -> harness.v1.UpsertK8sClusterRequest
+	85,  // 103: harness.v1.ClusterAdminService.ListK8sClusters:input_type -> harness.v1.ListK8sClustersRequest
+	87,  // 104: harness.v1.ClusterAdminService.DeleteK8sCluster:input_type -> harness.v1.DeleteK8sClusterRequest
+	90,  // 105: harness.v1.ClusterAdminService.UpsertEnvTemplate:input_type -> harness.v1.UpsertEnvTemplateRequest
+	92,  // 106: harness.v1.ClusterAdminService.ListEnvTemplates:input_type -> harness.v1.ListEnvTemplatesRequest
+	94,  // 107: harness.v1.ClusterAdminService.DeleteEnvTemplate:input_type -> harness.v1.DeleteEnvTemplateRequest
+	2,   // 108: harness.v1.CatalogService.GetSystemInfo:output_type -> harness.v1.GetSystemInfoResponse
+	5,   // 109: harness.v1.CatalogService.UpsertProject:output_type -> harness.v1.UpsertProjectResponse
+	7,   // 110: harness.v1.CatalogService.ListProjects:output_type -> harness.v1.ListProjectsResponse
+	9,   // 111: harness.v1.CatalogService.DeleteProject:output_type -> harness.v1.DeleteProjectResponse
+	13,  // 112: harness.v1.CatalogService.CreateSession:output_type -> harness.v1.CreateSessionResponse
+	15,  // 113: harness.v1.CatalogService.GetSession:output_type -> harness.v1.GetSessionResponse
+	17,  // 114: harness.v1.CatalogService.ListSessions:output_type -> harness.v1.ListSessionsResponse
+	19,  // 115: harness.v1.CatalogService.UpdateSession:output_type -> harness.v1.UpdateSessionResponse
+	21,  // 116: harness.v1.CatalogService.DeleteSession:output_type -> harness.v1.DeleteSessionResponse
+	24,  // 117: harness.v1.CatalogService.UpsertModelProfile:output_type -> harness.v1.UpsertModelProfileResponse
+	26,  // 118: harness.v1.CatalogService.ListModelProfiles:output_type -> harness.v1.ListModelProfilesResponse
+	30,  // 119: harness.v1.CatalogService.ListProviderModels:output_type -> harness.v1.ListProviderModelsResponse
+	32,  // 120: harness.v1.CatalogService.DeleteModelProfile:output_type -> harness.v1.DeleteModelProfileResponse
+	34,  // 121: harness.v1.CatalogService.StartChatGptOAuth:output_type -> harness.v1.StartChatGptOAuthResponse
+	36,  // 122: harness.v1.CatalogService.CompleteChatGptOAuth:output_type -> harness.v1.CompleteChatGptOAuthResponse
+	38,  // 123: harness.v1.CatalogService.SignOutChatGptOAuth:output_type -> harness.v1.SignOutChatGptOAuthResponse
+	41,  // 124: harness.v1.CatalogService.GetGitHubAppStatus:output_type -> harness.v1.GetGitHubAppStatusResponse
+	43,  // 125: harness.v1.CatalogService.ConfigureGitHubApp:output_type -> harness.v1.ConfigureGitHubAppResponse
+	45,  // 126: harness.v1.CatalogService.StartGitHubAppInstall:output_type -> harness.v1.StartGitHubAppInstallResponse
+	47,  // 127: harness.v1.CatalogService.CompleteGitHubAppInstall:output_type -> harness.v1.CompleteGitHubAppInstallResponse
+	49,  // 128: harness.v1.CatalogService.TestGitHubAppConnection:output_type -> harness.v1.TestGitHubAppConnectionResponse
+	51,  // 129: harness.v1.CatalogService.DisconnectGitHubApp:output_type -> harness.v1.DisconnectGitHubAppResponse
+	53,  // 130: harness.v1.CatalogService.ListMemories:output_type -> harness.v1.ListMemoriesResponse
+	55,  // 131: harness.v1.CatalogService.UpsertMemory:output_type -> harness.v1.UpsertMemoryResponse
+	57,  // 132: harness.v1.CatalogService.DeleteMemory:output_type -> harness.v1.DeleteMemoryResponse
+	59,  // 133: harness.v1.CatalogService.ListSkills:output_type -> harness.v1.ListSkillsResponse
+	61,  // 134: harness.v1.CatalogService.UpsertSkill:output_type -> harness.v1.UpsertSkillResponse
+	63,  // 135: harness.v1.CatalogService.DeleteSkill:output_type -> harness.v1.DeleteSkillResponse
+	65,  // 136: harness.v1.CatalogService.ListMcpServers:output_type -> harness.v1.ListMcpServersResponse
+	67,  // 137: harness.v1.CatalogService.UpsertMcpServer:output_type -> harness.v1.UpsertMcpServerResponse
+	69,  // 138: harness.v1.CatalogService.DeleteMcpServer:output_type -> harness.v1.DeleteMcpServerResponse
+	72,  // 139: harness.v1.ClusterAdminService.ListWorkers:output_type -> harness.v1.ListWorkersResponse
+	97,  // 140: harness.v1.ClusterAdminService.GetControlUpdateStatus:output_type -> harness.v1.GetControlUpdateStatusResponse
+	99,  // 141: harness.v1.ClusterAdminService.TriggerControlUpdate:output_type -> harness.v1.TriggerControlUpdateResponse
+	102, // 142: harness.v1.ClusterAdminService.CheckWorkerUpdates:output_type -> harness.v1.CheckWorkerUpdatesResponse
+	104, // 143: harness.v1.ClusterAdminService.TriggerWorkerUpdate:output_type -> harness.v1.TriggerWorkerUpdateResponse
+	75,  // 144: harness.v1.ClusterAdminService.UpsertSshHost:output_type -> harness.v1.UpsertSshHostResponse
+	77,  // 145: harness.v1.ClusterAdminService.ListSshHosts:output_type -> harness.v1.ListSshHostsResponse
+	79,  // 146: harness.v1.ClusterAdminService.DeploySshWorker:output_type -> harness.v1.DeploySshWorkerResponse
+	81,  // 147: harness.v1.ClusterAdminService.DeleteSshHost:output_type -> harness.v1.DeleteSshHostResponse
+	84,  // 148: harness.v1.ClusterAdminService.UpsertK8sCluster:output_type -> harness.v1.UpsertK8sClusterResponse
+	86,  // 149: harness.v1.ClusterAdminService.ListK8sClusters:output_type -> harness.v1.ListK8sClustersResponse
+	88,  // 150: harness.v1.ClusterAdminService.DeleteK8sCluster:output_type -> harness.v1.DeleteK8sClusterResponse
+	91,  // 151: harness.v1.ClusterAdminService.UpsertEnvTemplate:output_type -> harness.v1.UpsertEnvTemplateResponse
+	93,  // 152: harness.v1.ClusterAdminService.ListEnvTemplates:output_type -> harness.v1.ListEnvTemplatesResponse
+	95,  // 153: harness.v1.ClusterAdminService.DeleteEnvTemplate:output_type -> harness.v1.DeleteEnvTemplateResponse
+	108, // [108:154] is the sub-list for method output_type
+	62,  // [62:108] is the sub-list for method input_type
+	62,  // [62:62] is the sub-list for extension type_name
+	62,  // [62:62] is the sub-list for extension extendee
+	0,   // [0:62] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_catalog_cluster_proto_init() }

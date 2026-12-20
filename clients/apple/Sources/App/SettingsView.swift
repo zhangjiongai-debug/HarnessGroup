@@ -107,6 +107,11 @@ private struct GeneralSettingsView: View {
         Form {
             ClientUpdateSettingsSection()
             Section("运行") {
+                HStack {
+                    Text("当前工作区 · " + (store.currentProject?.name ?? "默认"))
+                    Spacer()
+                    Button("继承项目设置") { store.inheritRuntimeSettings() }
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Toggle("限制交互会话最大轮数", isOn: $store.runtimeSettings.limitTurns)
@@ -246,11 +251,7 @@ private struct PermissionSettingsView: View {
                         .font(.callout).foregroundStyle(.orange)
                 }
             }
-            Button("恢复默认权限和沙箱") {
-                store.permissionMode = .ask
-                store.sandboxEnabled = true
-                store.sandboxAllowNetwork = false
-            }
+            Button("继承项目权限和沙箱") { store.inheritPermissions() }
         }.formStyle(.grouped)
     }
 }

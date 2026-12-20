@@ -1,7 +1,6 @@
 mod artifacts;
 pub mod workspace;
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -21,7 +20,7 @@ use harness_proto::harness::v1::{
 };
 use harness_sandbox::ProcessRegistry;
 use harness_tools::mcp::McpHub;
-use harness_tools::permissions::{evaluate_permission, PermissionOutcome};
+use harness_tools::permissions::{evaluate_permission, is_read_only_shell, PermissionOutcome};
 use harness_tools::{EphemeralGitHubAuth, ToolSuite};
 use serde_json::Value;
 use tokio::sync::oneshot;
@@ -60,7 +59,7 @@ impl InterruptBridge {
 struct EventSequencer<F> {
     run_id: String,
     session_id: String,
-    seq: AtomicU64,
+    seq: std::sync::Mutex<u64>,
     sink: F,
 }
 
@@ -72,21 +71,160 @@ where
         Self {
             run_id,
             session_id,
-            seq: AtomicU64::new(0),
+            seq: std::sync::Mutex::new(0),
             sink,
         }
     }
 
     fn emit(&self, payload: run_event::Payload) {
-        let next = self.seq.fetch_add(1, Ordering::SeqCst) + 1;
+        // Serialize allocation and insertion into the outbound queue together.
+        let mut next = self.seq.lock().unwrap_or_else(|e| e.into_inner());
+        *next += 1;
         let ev = RunEvent {
             run_id: self.run_id.clone(),
             session_id: self.session_id.clone(),
-            seq: next,
+            seq: *next,
             timestamp_unix_ms: now_ms(),
             payload: Some(payload),
         };
         (self.sink)(ev);
+    }
+}
+
+fn append_background<F: Fn(RunEvent) + Send + Sync>(
+    seq: &EventSequencer<F>,
+    messages: &mut Vec<ChatMessage>,
+    bg_done: Vec<String>,
+) {
+    if !bg_done.is_empty() {
+        let bg_msg = ChatMessage {
+            id: Uuid::new_v4().to_string(),
+            role: "user".to_string(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Text(bg_done.join("\n\n"))),
+            }],
+            created_at_unix_ms: now_ms(),
+            synthetic: true,
+            ..Default::default()
+        };
+        seq.emit(run_event::Payload::MessageAppended(bg_msg.clone()));
+        messages.push(bg_msg);
+    }
+}
+
+// Approval grants are scoped to one run and one tool. A child uses the same
+// gate and the parent's event stream, with its own stricter policy and deadline.
+struct ApprovalGate<'a, F> {
+    seq: &'a EventSequencer<F>,
+    interrupts: &'a InterruptBridge,
+    cancel: &'a CancellationToken,
+    worker_id: &'a str,
+    workspace: &'a std::path::Path,
+    mcp: &'a McpHub,
+    round: i32,
+    max_rounds: i32,
+    approved_tools: std::collections::HashSet<String>,
+    prefixes: Vec<String>,
+}
+
+impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
+    async fn authorize(
+        &mut self,
+        agent: &str,
+        tool: &ToolUse,
+        input: &Value,
+        policy: &ExecutionPolicy,
+        deadline: Option<std::time::Instant>,
+    ) -> Result<(), String> {
+        if tool.name.starts_with("mcp__") && !self.mcp.has_tool(&tool.name) {
+            return Err("MCP 工具未启用或未成功注册".into());
+        }
+        let (reason, suggested_prefix) = match evaluate_permission(
+            &tool.name,
+            input,
+            self.workspace,
+            policy,
+            &self.prefixes,
+            self.approved_tools.contains(&tool.name),
+        ) {
+            PermissionOutcome::Allow => return Ok(()),
+            PermissionOutcome::Deny(reason) => return Err(reason),
+            PermissionOutcome::Ask {
+                reason,
+                suggested_prefix,
+            } => (reason, suggested_prefix),
+        };
+        let id = Uuid::new_v4().to_string();
+        let rx = self.interrupts.register(id.clone());
+        let status = |status: RunStatus, detail: String| {
+            self.seq
+                .emit(run_event::Payload::StatusChanged(RunStatusChanged {
+                    status: status as i32,
+                    detail,
+                    worker_id: self.worker_id.into(),
+                    round: self.round,
+                    max_rounds: self.max_rounds,
+                }))
+        };
+        status(
+            RunStatus::WaitingApproval,
+            format!("等待人工审批工具调用: {}", tool.name),
+        );
+        self.seq
+            .emit(run_event::Payload::InterruptRaised(InterruptRequest {
+                interrupt_id: id.clone(),
+                run_id: self.seq.run_id.clone(),
+                session_id: self.seq.session_id.clone(),
+                kind: InterruptKind::ToolApproval as i32,
+                agent_name: agent.into(),
+                tool_name: tool.name.clone(),
+                input_json: tool.input_json.clone(),
+                reason,
+                suggested_prefix: suggested_prefix.clone(),
+                created_at_unix_ms: now_ms(),
+            }));
+        let mut timeout = Duration::from_secs(policy.interrupt_timeout_sec.max(30) as u64);
+        if let Some(end) = deadline {
+            timeout = timeout.min(end.saturating_duration_since(std::time::Instant::now()));
+        }
+        let decision = tokio::select! {
+            _ = self.cancel.cancelled() => Err("任务已取消"),
+            res = tokio::time::timeout(timeout, rx) => match res {
+                Ok(Ok(answer)) => Ok(answer),
+                Ok(Err(_)) => Err("审批通道关闭"),
+                Err(_) => Err("人工审批超时，已自动拒绝执行"),
+            }
+        };
+        let resolution = decision.unwrap_or_else(|reason| {
+            self.interrupts.waiters.remove(&id);
+            InterruptResolution {
+                interrupt_id: id,
+                run_id: self.seq.run_id.clone(),
+                decision: InterruptDecision::Deny as i32,
+                feedback: reason.into(),
+                ..Default::default()
+            }
+        });
+        self.seq
+            .emit(run_event::Payload::InterruptResolved(resolution.clone()));
+        status(RunStatus::Running, "审批已结束".into());
+        match InterruptDecision::try_from(resolution.decision) {
+            Ok(InterruptDecision::AllowOnce) => Ok(()),
+            Ok(InterruptDecision::AllowAlways) => {
+                self.approved_tools.insert(tool.name.clone());
+                Ok(())
+            }
+            Ok(InterruptDecision::AllowPrefix)
+                if !suggested_prefix.is_empty()
+                    && (resolution.allowed_prefix.is_empty()
+                        || resolution.allowed_prefix.trim() == suggested_prefix) =>
+            {
+                self.prefixes.push(suggested_prefix);
+                Ok(())
+            }
+            _ if !resolution.feedback.is_empty() => Err(resolution.feedback),
+            _ => Err("用户拒绝了该操作".into()),
+        }
     }
 }
 
@@ -165,6 +303,7 @@ where
                 cancelled: false,
                 error_message: msg,
                 final_messages: messages,
+                commit_version: 1,
                 final_todos: bundle.todos,
                 ..Default::default()
             };
@@ -203,6 +342,7 @@ where
             session_id: bundle.session_id,
             error_message: msg,
             final_messages: messages,
+            commit_version: 1,
             final_todos: bundle.todos,
             ..Default::default()
         };
@@ -210,7 +350,13 @@ where
 
     // 2. Connect MCP servers inside a Run-scoped ProcessRegistry (auto-reaped on Drop!).
     let proc_registry = ProcessRegistry::new();
-    let mcp_hub = McpHub::connect_all(&bundle.mcp_servers, &proc_registry).await;
+    let readonly = policy.plan_mode || policy.permission_mode == PermissionMode::ReadOnly as i32;
+    let (mcp_hub, discovery) = if readonly {
+        (McpHub::default(), Default::default())
+    } else {
+        McpHub::connect_all(&bundle.mcp_servers, &proc_registry).await
+    };
+    seq.emit(run_event::Payload::McpDiscovery(discovery));
     let sandbox_policy = policy.sandbox.clone().unwrap_or(SandboxPolicy {
         enabled: true,
         allow_network: false,
@@ -260,8 +406,18 @@ where
     let mut usage_records: Vec<UsageRecord> = Vec::new();
     let mut total_usage = TokenUsage::default();
     let mut file_changes: Vec<FileChangeDiff> = Vec::new();
-    let mut session_allowed_prefixes: Vec<String> = Vec::new();
-    let mut session_allow_all = false;
+    let mut approvals = ApprovalGate {
+        seq: &seq,
+        interrupts: &interrupts,
+        cancel: &cancel,
+        worker_id: &worker_id,
+        workspace: &prepared.workspace_dir,
+        mcp: &tools.mcp_hub,
+        round: 0,
+        max_rounds,
+        approved_tools: Default::default(),
+        prefixes: Vec::new(),
+    };
     let mut error_message = String::new();
     let mut pause_state: Option<(PauseReason, String, String)> = None;
     let mut goal_unverified_reason = String::new();
@@ -346,20 +502,7 @@ where
 
         // Inject any completed background job outputs before the next LLM call.
         let bg_done = tools.drain_background_results();
-        if !bg_done.is_empty() {
-            let bg_msg = ChatMessage {
-                id: Uuid::new_v4().to_string(),
-                role: "user".to_string(),
-                blocks: vec![ContentBlock {
-                    kind: Some(content_block::Kind::Text(bg_done.join("\n\n"))),
-                }],
-                created_at_unix_ms: now_ms(),
-                synthetic: true,
-                ..Default::default()
-            };
-            seq.emit(run_event::Payload::MessageAppended(bg_msg.clone()));
-            messages.push(bg_msg);
-        }
+        append_background(&seq, &mut messages, bg_done);
 
         // HarnessStudio-aligned compaction pipeline before every model call.
         prepare_messages_for_llm(&mut messages, last_usage_snapshot, &compaction_cfg);
@@ -704,7 +847,7 @@ where
 
         if tool_uses.is_empty() {
             // Auto-wake when background jobs are still running (or already finished) BEFORE goal evaluation.
-            if auto_wake_on && tools.has_running_background_jobs() {
+            if auto_wake_on && tools.has_background_work() {
                 seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
                     status: RunStatus::Running as i32,
                     detail: "等待后台任务完成以自动唤醒…".to_string(),
@@ -713,20 +856,12 @@ where
                     max_rounds,
                 }));
                 let bg_done = tools.wait_for_background_results(&cancel).await;
-                if !bg_done.is_empty() && !cancel.is_cancelled() {
-                    let bg_msg = ChatMessage {
-                        id: Uuid::new_v4().to_string(),
-                        role: "user".to_string(),
-                        blocks: vec![ContentBlock {
-                            kind: Some(content_block::Kind::Text(bg_done.join("\n\n"))),
-                        }],
-                        created_at_unix_ms: now_ms(),
-                        synthetic: true,
-                        ..Default::default()
-                    };
-                    seq.emit(run_event::Payload::MessageAppended(bg_msg.clone()));
-                    messages.push(bg_msg);
+                if !bg_done.is_empty() {
+                    append_background(&seq, &mut messages, bg_done);
                     continue;
+                }
+                if cancel.is_cancelled() {
+                    break;
                 }
             }
 
@@ -820,103 +955,10 @@ where
             let parsed_input = serde_json::from_str::<Value>(&tu.input_json)
                 .unwrap_or_else(|_| Value::Object(serde_json::Map::new()));
 
-            let perm = evaluate_permission(
-                &tu.name,
-                &parsed_input,
-                &prepared.workspace_dir,
-                &policy,
-                &session_allowed_prefixes,
-                session_allow_all,
-            );
-
-            let perm = match plan_mode_block(&policy, &tu.name, &parsed_input) {
-                Some(reason) => PermissionOutcome::Deny(reason),
-                None => perm,
-            };
-
-            let allowed = match perm {
-                PermissionOutcome::Allow => Ok(()),
-                PermissionOutcome::Deny(reason) => Err(reason),
-                PermissionOutcome::Ask {
-                    reason,
-                    suggested_prefix,
-                } => {
-                    let int_id = Uuid::new_v4().to_string();
-                    let rx = interrupts.register(int_id.clone());
-                    let req_proto = InterruptRequest {
-                        interrupt_id: int_id.clone(),
-                        run_id: bundle.run_id.clone(),
-                        session_id: bundle.session_id.clone(),
-                        kind: InterruptKind::ToolApproval as i32,
-                        agent_name: "main".to_string(),
-                        tool_name: tu.name.clone(),
-                        input_json: tu.input_json.clone(),
-                        reason,
-                        suggested_prefix: suggested_prefix.clone(),
-                        created_at_unix_ms: now_ms(),
-                    };
-                    seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
-                        status: RunStatus::WaitingApproval as i32,
-                        detail: format!("等待人工审批工具调用: {}", tu.name),
-                        worker_id: worker_id.clone(),
-                        round,
-                        max_rounds,
-                    }));
-                    seq.emit(run_event::Payload::InterruptRaised(req_proto));
-
-                    let timeout_secs =
-                        u64::try_from(policy.interrupt_timeout_sec.max(30)).unwrap_or(1800);
-                    let decision_res = tokio::select! {
-                        _ = cancel.cancelled() => Err("任务已取消".to_string()),
-                        res = tokio::time::timeout(Duration::from_secs(timeout_secs), rx) => {
-                            match res {
-                                Ok(Ok(resolution)) => Ok(resolution),
-                                Ok(Err(_)) => Err("审批通道关闭".to_string()),
-                                Err(_) => Err("人工审批超时，已自动拒绝执行".to_string()),
-                            }
-                        }
-                    };
-
-                    match decision_res {
-                        Ok(resolution) => {
-                            seq.emit(run_event::Payload::InterruptResolved(resolution.clone()));
-                            seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
-                                status: RunStatus::Running as i32,
-                                detail: "审批已响应，继续执行…".to_string(),
-                                worker_id: worker_id.clone(),
-                                round,
-                                max_rounds,
-                            }));
-                            let dec = InterruptDecision::try_from(resolution.decision)
-                                .unwrap_or(InterruptDecision::Deny);
-                            match dec {
-                                InterruptDecision::AllowOnce => Ok(()),
-                                InterruptDecision::AllowAlways => {
-                                    session_allow_all = true;
-                                    Ok(())
-                                }
-                                InterruptDecision::AllowPrefix => {
-                                    let p = if resolution.allowed_prefix.trim().is_empty() {
-                                        suggested_prefix
-                                    } else {
-                                        resolution.allowed_prefix.trim().to_string()
-                                    };
-                                    if !p.is_empty() {
-                                        session_allowed_prefixes.push(p);
-                                    }
-                                    Ok(())
-                                }
-                                _ => Err(if resolution.feedback.trim().is_empty() {
-                                    "用户拒绝了该操作".to_string()
-                                } else {
-                                    format!("用户拒绝了该操作: {}", resolution.feedback)
-                                }),
-                            }
-                        }
-                        Err(reason_err) => Err(reason_err),
-                    }
-                }
-            };
+            approvals.round = round;
+            let allowed = approvals
+                .authorize("main", &tu, &parsed_input, &policy, None)
+                .await;
 
             let tool_result = match allowed {
                 Ok(()) => {
@@ -929,8 +971,7 @@ where
                             &main_model,
                             &tools,
                             &prepared.workspace_dir,
-                            &session_allowed_prefixes,
-                            session_allow_all,
+                            &mut approvals,
                             &cancel,
                             &seq,
                             &mut usage_records,
@@ -1185,6 +1226,7 @@ where
         max_rounds,
     }));
 
+    let remaining = tools.finish_background().await;
     proc_registry.kill_all_now();
     let (git_outcome, capture_error) = match prepared.capture_git_outcome().await {
         Ok(outcome) => (outcome, None),
@@ -1208,6 +1250,11 @@ where
     .await;
     // Repair any dangling tool_use blocks (e.g. if cancelled mid-tool-batch) before persisting history.
     repair_dangling_tool_uses(&mut messages);
+    if auto_wake_on {
+        // A stop, pause or failed model call can bypass the normal wake path.
+        // Preserve completed results without starting another model turn.
+        append_background(&seq, &mut messages, remaining);
+    }
     artifacts::link_logs(&mut messages, &prepared.runtime_dir, &artifacts);
     let was_cancelled = cancel.is_cancelled();
     for meta in &artifacts {
@@ -1280,6 +1327,8 @@ where
         cancelled: was_cancelled,
         error_message,
         final_messages: messages,
+        replace_todos: true,
+        commit_version: 1,
         final_todos,
         memory_mutations: Vec::new(),
         git_outcome,
@@ -2271,8 +2320,7 @@ async fn run_subagent<S>(
     model: &ModelEndpoint,
     tools: &ToolSuite,
     workspace_dir: &std::path::Path,
-    session_allowed_prefixes: &[String],
-    session_allow_all: bool,
+    approvals: &mut ApprovalGate<'_, S>,
     cancel: &CancellationToken,
     seq: &Arc<EventSequencer<S>>,
     usage_records: &mut Vec<UsageRecord>,
@@ -2323,6 +2371,7 @@ where
         if readonly { " You are in READ-ONLY mode: do not modify files or run mutating commands." } else { "" },
         timeout_secs
     );
+    let tools = tools.for_subagent();
     let sub_tools = tools.definitions_for_subagent(readonly);
     let sub_tool_names: Vec<String> = sub_tools.iter().map(|d| d.name.clone()).collect();
     let mut sub_messages = vec![ChatMessage {
@@ -2370,7 +2419,14 @@ where
         let outgoing_chars = estimate_message_chars(&sub_messages);
         let mut req = LlmRequest {
             system: sub_system.clone(),
-            messages: sub_messages.clone(),
+            messages: attach_transient_runtime_context(
+                &sub_messages,
+                &sub_policy,
+                &tools.current_todos(),
+                round,
+                max_turns,
+                None,
+            ),
             tools: sub_tools.clone(),
             prompt_cache_key: None,
         };
@@ -2583,23 +2639,12 @@ where
                 .unwrap_or_else(|_| Value::Object(serde_json::Map::new()));
             let outcome = if tu.name == "subagent" {
                 harness_tools::ToolExecutionOutput::err("nested subagent calls are not allowed")
-            } else if readonly
-                && tu.name == "bash"
-                && !is_read_only_shell(parsed.get("command").and_then(Value::as_str).unwrap_or(""))
-            {
-                harness_tools::ToolExecutionOutput::err(
-                    "read-only subagent cannot run mutating bash commands",
-                )
             } else {
-                match evaluate_permission(
-                    &tu.name,
-                    &parsed,
-                    workspace_dir,
-                    &sub_policy,
-                    session_allowed_prefixes,
-                    session_allow_all,
-                ) {
-                    PermissionOutcome::Allow => {
+                match approvals
+                    .authorize("subagent", &tu, &parsed, &sub_policy, Some(deadline))
+                    .await
+                {
+                    Ok(()) => {
                         let out = tools.execute(&tu.name, &parsed, cancel).await;
                         if let Some(diff) = out.file_diff.clone() {
                             seq.emit(run_event::Payload::FileChanged(diff.clone()));
@@ -2607,14 +2652,9 @@ where
                         }
                         out
                     }
-                    PermissionOutcome::Deny(r) => {
-                        harness_tools::ToolExecutionOutput::err(format!("Permission denied: {r}"))
-                    }
-                    PermissionOutcome::Ask { reason, .. } => {
-                        harness_tools::ToolExecutionOutput::err(format!(
-                            "Permission required in subagent ({reason}); ask the parent agent to execute this action"
-                        ))
-                    }
+                    Err(reason) => harness_tools::ToolExecutionOutput::err(format!(
+                        "Permission denied: {reason}"
+                    )),
                 }
             };
             result_blocks.push(ContentBlock {
@@ -3158,124 +3198,6 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// Plan mode gate: mutating tools are blocked, and bash may only run read-only investigation commands.
-fn plan_mode_block(
-    policy: &ExecutionPolicy,
-    tool_name: &str,
-    input: &serde_json::Value,
-) -> Option<String> {
-    if !policy.plan_mode {
-        return None;
-    }
-    if tool_name == "bash" {
-        let cmd = input.get("command").and_then(|v| v.as_str()).unwrap_or("");
-        let background = input
-            .get("run_in_background")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
-        if background || !is_read_only_shell(cmd) {
-            return Some(
-                "计划模式（只读）下禁止执行有副作用的命令，请先输出方案等待用户批准".to_string(),
-            );
-        }
-        return None;
-    }
-    if matches!(tool_name, "write_file" | "edit_file") || tool_name.starts_with("mcp__") {
-        return Some(format!(
-            "计划模式（只读）下禁止调用 {tool_name}，请先输出方案等待用户批准"
-        ));
-    }
-    None
-}
-
-/// Mirrors HarnessStudio's InvestigationStallTracker.isReadOnlyShell.
-fn is_read_only_shell(command: &str) -> bool {
-    let trimmed = command.trim();
-    if trimmed.is_empty() {
-        return true;
-    }
-    let chars: Vec<char> = trimmed.chars().collect();
-    let mut stripped = String::new();
-    let mut i = 0;
-    while i < chars.len() {
-        // Drop "2>/dev/null" and "N>&M" redirections, which do not write files.
-        if chars[i] == '2' && chars.get(i + 1) == Some(&'>') {
-            let mut j = i + 2;
-            while j < chars.len() && chars[j].is_whitespace() {
-                j += 1;
-            }
-            let rest: String = chars[j..].iter().collect();
-            if rest.starts_with("/dev/null") {
-                i = j + "/dev/null".len();
-                continue;
-            }
-        }
-        if chars[i].is_ascii_digit()
-            && chars.get(i + 1) == Some(&'>')
-            && chars.get(i + 2) == Some(&'&')
-            && chars
-                .get(i + 3)
-                .map(|c| c.is_ascii_digit())
-                .unwrap_or(false)
-        {
-            i += 4;
-            continue;
-        }
-        stripped.push(chars[i]);
-        i += 1;
-    }
-    if stripped.contains('>') {
-        return false;
-    }
-    let words: Vec<&str> = stripped.split_whitespace().collect();
-    for (idx, w) in words.iter().enumerate() {
-        if *w == "sed" || *w == "perl" {
-            if let Some(next) = words.get(idx + 1) {
-                if next.starts_with('-') && next.contains('i') {
-                    return false;
-                }
-            }
-        }
-    }
-    const READ_VERBS: &[&str] = &[
-        "cd", "pwd", "ls", "cat", "head", "tail", "sed", "awk", "grep", "egrep", "fgrep", "rg",
-        "find", "wc", "echo", "printf", "which", "whereis", "stat", "file", "du", "df", "true",
-    ];
-    for seg in stripped.split(['&', '|', ';', '\n']) {
-        let tokens: Vec<&str> = seg.split_whitespace().collect();
-        let Some(first) = tokens.first() else {
-            continue;
-        };
-        if *first == "git" {
-            let sub = tokens
-                .iter()
-                .skip(1)
-                .find(|t| !t.starts_with('-'))
-                .copied()
-                .unwrap_or("");
-            if ![
-                "status",
-                "log",
-                "diff",
-                "show",
-                "branch",
-                "rev-parse",
-                "ls-files",
-                "grep",
-            ]
-            .contains(&sub)
-            {
-                return false;
-            }
-            continue;
-        }
-        if !READ_VERBS.contains(first) {
-            return false;
-        }
-    }
-    true
-}
-
 fn block_text(b: &ContentBlock) -> String {
     match &b.kind {
         Some(content_block::Kind::Text(t)) => t.clone(),
@@ -3420,6 +3342,7 @@ where
         session_id: bundle.session_id.clone(),
         error_message: error,
         final_messages: history.clone(),
+        commit_version: 1,
         final_todos: bundle.todos.clone(),
         ..Default::default()
     };
@@ -3542,6 +3465,7 @@ where
         session_id: bundle.session_id,
         final_messages: compacted,
         usage_records: vec![record],
+        commit_version: 1,
         final_todos: bundle.todos,
         ..Default::default()
     }
@@ -3565,12 +3489,22 @@ mod composer_feature_tests {
     fn plan_mode_blocks_mutations_only_when_enabled() {
         let mut p = default_policy();
         let write = serde_json::json!({"path": "a"});
-        assert!(plan_mode_block(&p, "write_file", &write).is_none());
+        let denied = |policy: &ExecutionPolicy, tool: &str, input: &Value| {
+            matches!(
+                evaluate_permission(tool, input, std::path::Path::new("/"), policy, &[], false),
+                PermissionOutcome::Deny(_)
+            )
+        };
+        assert!(!denied(&p, "write_file", &write));
         p.plan_mode = true;
-        assert!(plan_mode_block(&p, "write_file", &write).is_some());
-        assert!(plan_mode_block(&p, "bash", &serde_json::json!({"command": "ls"})).is_none());
-        assert!(plan_mode_block(&p, "bash", &serde_json::json!({"command": "rm -rf x"})).is_some());
-        assert!(plan_mode_block(&p, "read_file", &write).is_none());
+        assert!(denied(&p, "write_file", &write));
+        assert!(!denied(&p, "bash", &serde_json::json!({"command": "ls"})));
+        assert!(denied(
+            &p,
+            "bash",
+            &serde_json::json!({"command": "rm -rf x"})
+        ));
+        assert!(!denied(&p, "read_file", &write));
     }
 
     #[test]

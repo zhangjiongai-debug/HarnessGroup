@@ -474,6 +474,21 @@ private static final long serialVersionUID = 0L;
     return updatedAtUnixMs_;
   }
 
+  public static final int USE_DEFAULT_MCP_IDS_FIELD_NUMBER = 15;
+  private boolean useDefaultMcpIds_ = false;
+  /**
+   * <pre>
+   * Explicit selection (including none). Older nonempty lists remain explicit.
+   * </pre>
+   *
+   * <code>bool use_default_mcp_ids = 15 [json_name = "useDefaultMcpIds"];</code>
+   * @return The useDefaultMcpIds.
+   */
+  @java.lang.Override
+  public boolean getUseDefaultMcpIds() {
+    return useDefaultMcpIds_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -526,6 +541,9 @@ private static final long serialVersionUID = 0L;
     }
     if (updatedAtUnixMs_ != 0L) {
       output.writeInt64(14, updatedAtUnixMs_);
+    }
+    if (useDefaultMcpIds_ != false) {
+      output.writeBool(15, useDefaultMcpIds_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -584,6 +602,10 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeInt64Size(14, updatedAtUnixMs_);
     }
+    if (useDefaultMcpIds_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(15, useDefaultMcpIds_);
+    }
     return size;
   }
   @java.lang.Override
@@ -637,6 +659,8 @@ private static final long serialVersionUID = 0L;
         != other.getCreatedAtUnixMs()) return false;
     if (getUpdatedAtUnixMs()
         != other.getUpdatedAtUnixMs()) return false;
+    if (getUseDefaultMcpIds()
+        != other.getUseDefaultMcpIds()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -683,6 +707,9 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + UPDATED_AT_UNIX_MS_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
         getUpdatedAtUnixMs());
+    hash = (37 * hash) + USE_DEFAULT_MCP_IDS_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getUseDefaultMcpIds());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -839,6 +866,7 @@ private static final long serialVersionUID = 0L;
       }
       createdAtUnixMs_ = 0L;
       updatedAtUnixMs_ = 0L;
+      useDefaultMcpIds_ = false;
       return this;
     }
 
@@ -927,6 +955,10 @@ private static final long serialVersionUID = 0L;
         result.updatedAtUnixMs_ = updatedAtUnixMs_;
         
       }
+      if (((from_bitField0_ & 0x00002000) != 0)) {
+        result.useDefaultMcpIds_ = useDefaultMcpIds_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1008,6 +1040,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getUpdatedAtUnixMs() != 0L) {
         setUpdatedAtUnixMs(other.getUpdatedAtUnixMs());
+      }
+      if (other.getUseDefaultMcpIds() != false) {
+        setUseDefaultMcpIds(other.getUseDefaultMcpIds());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1097,6 +1132,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00001000;
               break;
             } // case 112
+            case 120: {
+              useDefaultMcpIds_ = input.readBool();
+              bitField0_ |= 0x00002000;
+              break;
+            } // case 120
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -2060,6 +2100,50 @@ private static final long serialVersionUID = 0L;
     public Builder clearUpdatedAtUnixMs() {
       bitField0_ = (bitField0_ & ~0x00001000);
       updatedAtUnixMs_ = 0L;
+      onChanged();
+      return this;
+    }
+
+    private boolean useDefaultMcpIds_ ;
+    /**
+     * <pre>
+     * Explicit selection (including none). Older nonempty lists remain explicit.
+     * </pre>
+     *
+     * <code>bool use_default_mcp_ids = 15 [json_name = "useDefaultMcpIds"];</code>
+     * @return The useDefaultMcpIds.
+     */
+    @java.lang.Override
+    public boolean getUseDefaultMcpIds() {
+      return useDefaultMcpIds_;
+    }
+    /**
+     * <pre>
+     * Explicit selection (including none). Older nonempty lists remain explicit.
+     * </pre>
+     *
+     * <code>bool use_default_mcp_ids = 15 [json_name = "useDefaultMcpIds"];</code>
+     * @param value The useDefaultMcpIds to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUseDefaultMcpIds(boolean value) {
+
+      useDefaultMcpIds_ = value;
+      bitField0_ |= 0x00002000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Explicit selection (including none). Older nonempty lists remain explicit.
+     * </pre>
+     *
+     * <code>bool use_default_mcp_ids = 15 [json_name = "useDefaultMcpIds"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUseDefaultMcpIds() {
+      bitField0_ = (bitField0_ & ~0x00002000);
+      useDefaultMcpIds_ = false;
       onChanged();
       return this;
     }

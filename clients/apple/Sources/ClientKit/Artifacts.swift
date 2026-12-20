@@ -61,6 +61,26 @@ extension HarnessConnectClient {
         return try JSONDecoder().decode([ArtifactDTO].self, from: data)
     }
 
+    func extendArtifact(_ item: ArtifactDTO) async throws -> ArtifactDTO {
+        guard var parts = URLComponents(string: baseURL + "/api/v1/artifacts/" + item.id)
+        else { throw ArtifactError.invalid }
+        parts.queryItems = [
+            URLQueryItem(name: "run_id", value: item.runId),
+            URLQueryItem(name: "expires_at_unix_ms", value: String(item.expiresAtUnixMs))
+        ]
+        guard let url = parts.url else { throw ArtifactError.invalid }
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw ArtifactError.invalid }
+        if [404, 410].contains(http.statusCode) { throw ArtifactError.expired }
+        guard http.statusCode == 200 else { throw ArtifactError.unavailable }
+        let updated = try JSONDecoder().decode(ArtifactDTO.self, from: data)
+        guard updated.id == item.id, updated.runId == item.runId, updated.sha256 == item.sha256,
+              updated.expiresAtUnixMs > item.expiresAtUnixMs else { throw ArtifactError.invalid }
+        return updated
+    }
+
     // Keep complete ranges beside the destination so resuming works after relaunch.
     // Never write into, or trust, a previously saved user file.
     func downloadArtifact(_ item: ArtifactDTO, to destination: URL,

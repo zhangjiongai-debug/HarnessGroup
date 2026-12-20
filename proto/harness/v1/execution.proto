@@ -85,6 +85,10 @@ message TaskCommitBundle {
   PauseReason pause_reason = 12;
   string pause_detail = 13;
   string goal_unverified_reason = 14;
+  // Replace even when final_todos is empty. Legacy non-empty lists still replace.
+  bool replace_todos = 15;
+  // Stable across retries of this run's final submission. Zero denotes a legacy worker.
+  uint64 commit_version = 16;
 }
 
 enum RunStatus {
@@ -193,6 +197,16 @@ message RunPaused {
   string goal_unverified_reason = 6;
 }
 
+message McpServerStatus {
+  string server_id = 1;
+  repeated string tools = 2;
+  string error = 3;
+}
+
+message McpDiscovery {
+  repeated McpServerStatus servers = 1;
+}
+
 message RunEvent {
   string run_id = 1;
   string session_id = 2;
@@ -213,6 +227,7 @@ message RunEvent {
     RunCompleted run_completed = 15;
     RunFailed run_failed = 16;
     RunPaused run_paused = 17;
+    McpDiscovery mcp_discovery = 18;
   }
 }
 
@@ -256,6 +271,10 @@ message SubmitTurnRequest {
   optional ReasoningEffort lightweight_reasoning_effort = 17;
   // Resume a paused or interrupted session without appending a new user message.
   bool continue_run = 18;
+  // Populated policy_override fields replace project values. Also apply these
+  // leaf paths for explicit false, zero, empty string or empty list (proto names,
+  // e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+  repeated string policy_override_fields = 19;
 }
 
 message SubmitTurnResponse {

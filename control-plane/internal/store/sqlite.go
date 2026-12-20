@@ -152,6 +152,11 @@ CREATE TABLE IF NOT EXISTS runs (
 );
 CREATE INDEX IF NOT EXISTS idx_runs_session ON runs(session_id, started_at_ms DESC);
 
+CREATE TABLE IF NOT EXISTS run_commits (
+    run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS waiting_turns (
 	position INTEGER PRIMARY KEY,
 	session_id TEXT NOT NULL REFERENCES sessions(id),
@@ -177,6 +182,15 @@ CREATE TABLE IF NOT EXISTS pending_interrupts (
 );
 CREATE INDEX IF NOT EXISTS idx_interrupts_session ON pending_interrupts(session_id);
 
+CREATE TABLE IF NOT EXISTS interrupt_outbox (
+    interrupt_id TEXT PRIMARY KEY REFERENCES pending_interrupts(interrupt_id) ON DELETE CASCADE,
+    resolution BLOB NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS artifact_limits (
+    run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    max_bytes INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS artifacts (
 	id TEXT PRIMARY KEY,
 	run_id TEXT NOT NULL,
@@ -242,7 +256,7 @@ func (s *SQLiteStore) seedDefaults(ctx context.Context) error {
 				PermissionMode:      v1.PermissionMode_PERMISSION_MODE_ASK,
 				MaxRounds:           40,
 				InterruptTimeoutSec: 1800,
-				MaxArtifactBytes:    512 * 1024 * 1024,
+				MaxArtifactBytes:    DefaultArtifactLimit,
 				CheckpointsEnabled:  true,
 				Sandbox: &v1.SandboxPolicy{
 					Enabled:      true,
@@ -304,7 +318,9 @@ func marshalJSON(m proto.Message) (string, error) {
 
 // --- Projects ---
 
-func (s *SQLiteStore) UpsertProject(ctx context.Context, p *v1.Project, encryptedGitSecret *string) (*v1.Project, error) {
+var ErrInvalidProjectField = errors.New("invalid project update field")
+
+func (s *SQLiteStore) UpsertProject(ctx context.Context, p *v1.Project, encryptedGitSecret *string, updateFields ...string) (*v1.Project, error) {
 	now := time.Now().UnixMilli()
 	clone := proto.Clone(p).(*v1.Project)
 	if clone.Id == "" {
@@ -318,10 +334,67 @@ func (s *SQLiteStore) UpsertProject(ctx context.Context, p *v1.Project, encrypte
 	}
 	clone.UpdatedAtUnixMs = now
 
-	secret := ""
-	if existing, err := s.GetProject(ctx, clone.Id); err == nil {
-		secret = existing.EncryptedGitSecret
-		clone.CreatedAtUnixMs = existing.Project.CreatedAtUnixMs
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var current v1.Project
+	var secret, stored string
+	err = tx.QueryRowContext(ctx, "SELECT proto_json, encrypted_git_secret FROM projects WHERE id = ?", clone.Id).Scan(&stored, &secret)
+	if err == nil {
+		if err := pjsonUnmarshal.Unmarshal([]byte(stored), &current); err != nil {
+			return nil, err
+		}
+		clone.CreatedAtUnixMs = current.CreatedAtUnixMs
+		// Older workspace editors omit these fields entirely. Clearing them
+		// intentionally requires update_fields or an explicit empty selection.
+		if len(updateFields) == 0 {
+			if clone.DefaultPolicy == nil {
+				clone.DefaultPolicy = current.DefaultPolicy
+			}
+			if clone.DefaultSkillIds == nil {
+				clone.DefaultSkillIds = current.DefaultSkillIds
+			}
+			if !clone.UseDefaultMcpIds && len(clone.DefaultMcpIds) == 0 {
+				clone.UseDefaultMcpIds, clone.DefaultMcpIds = current.UseDefaultMcpIds, current.DefaultMcpIds
+			}
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	} else if len(updateFields) > 0 && p.Id != "" {
+		return nil, ErrNotFound
+	}
+	if len(updateFields) > 0 {
+		if p.Id == "" {
+			current.Id, current.TenantId, current.CreatedAtUnixMs = clone.Id, clone.TenantId, now
+		}
+		for _, field := range updateFields {
+			switch field {
+			case "name":
+				current.Name = clone.Name
+			case "default_repo_url":
+				current.DefaultRepoUrl = clone.DefaultRepoUrl
+			case "default_branch":
+				current.DefaultBranch = clone.DefaultBranch
+			case "git_username":
+				current.GitUsername = clone.GitUsername
+			case "default_model_profile_id":
+				current.DefaultModelProfileId = clone.DefaultModelProfileId
+			case "default_policy":
+				current.DefaultPolicy = clone.DefaultPolicy
+			case "default_skill_ids":
+				current.DefaultSkillIds = clone.DefaultSkillIds
+			case "default_mcp_ids":
+				current.DefaultMcpIds = clone.DefaultMcpIds
+			case "use_default_mcp_ids":
+				current.UseDefaultMcpIds = clone.UseDefaultMcpIds
+			default:
+				return nil, fmt.Errorf("%w: %s", ErrInvalidProjectField, field)
+			}
+		}
+		current.UpdatedAtUnixMs = now
+		clone = &current
 	}
 	if encryptedGitSecret != nil {
 		secret = *encryptedGitSecret
@@ -332,7 +405,7 @@ func (s *SQLiteStore) UpsertProject(ctx context.Context, p *v1.Project, encrypte
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.db.ExecContext(ctx,
+	_, err = tx.ExecContext(ctx,
 		`INSERT INTO projects(id, proto_json, encrypted_git_secret, updated_at_ms)
 		 VALUES(?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_git_secret=excluded.encrypted_git_secret, updated_at_ms=excluded.updated_at_ms`,
@@ -341,7 +414,7 @@ func (s *SQLiteStore) UpsertProject(ctx context.Context, p *v1.Project, encrypte
 	if err != nil {
 		return nil, err
 	}
-	return clone, nil
+	return clone, tx.Commit()
 }
 
 func (s *SQLiteStore) GetProject(ctx context.Context, projectID string) (*StoredProject, error) {
@@ -447,18 +520,24 @@ func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (*v1.Ses
 	}
 	// Load any active pending interrupts for this session.
 	intRows, err := s.db.QueryContext(ctx, `SELECT proto_json FROM pending_interrupts WHERE session_id = ?`, sessionID)
-	if err == nil {
-		defer intRows.Close()
-		detail.PendingInterrupts = nil
-		for intRows.Next() {
-			var iraw string
-			if err := intRows.Scan(&iraw); err == nil {
-				var ireq v1.InterruptRequest
-				if pjsonUnmarshal.Unmarshal([]byte(iraw), &ireq) == nil {
-					detail.PendingInterrupts = append(detail.PendingInterrupts, &ireq)
-				}
-			}
+	if err != nil {
+		return nil, err
+	}
+	defer intRows.Close()
+	detail.PendingInterrupts = nil
+	for intRows.Next() {
+		var raw string
+		if err := intRows.Scan(&raw); err != nil {
+			return nil, err
 		}
+		var req v1.InterruptRequest
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &req); err != nil {
+			return nil, err
+		}
+		detail.PendingInterrupts = append(detail.PendingInterrupts, &req)
+	}
+	if err := intRows.Err(); err != nil {
+		return nil, err
 	}
 	return &detail, nil
 }
@@ -1112,49 +1191,8 @@ func (s *SQLiteStore) ListRuns(ctx context.Context, sessionID string, limit int3
 }
 
 func (s *SQLiteStore) AppendRunEvents(ctx context.Context, events []*v1.RunEvent) error {
-	if len(events) == 0 {
-		return nil
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	stmt, err := tx.PrepareContext(ctx,
-		`INSERT OR IGNORE INTO run_events(run_id, seq, proto_blob, created_at_ms) VALUES(?, ?, ?, ?)`)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-
-	maxByRun := make(map[string]uint64)
-	now := time.Now().UnixMilli()
-	for _, ev := range events {
-		if ev == nil || ev.RunId == "" {
-			continue
-		}
-		blob, err := proto.Marshal(ev)
-		if err != nil {
-			return err
-		}
-		ts := ev.TimestampUnixMs
-		if ts == 0 {
-			ts = now
-		}
-		if _, err := stmt.ExecContext(ctx, ev.RunId, ev.Seq, blob, ts); err != nil {
-			return err
-		}
-		if ev.Seq > maxByRun[ev.RunId] {
-			maxByRun[ev.RunId] = ev.Seq
-		}
-	}
-	for runID, maxSeq := range maxByRun {
-		if _, err := tx.ExecContext(ctx, `UPDATE runs SET latest_seq = MAX(latest_seq, ?) WHERE id = ?`, maxSeq, runID); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	_, err := s.AppendWorkerEvents(ctx, "", events)
+	return err
 }
 
 func (s *SQLiteStore) ListRunEventsAfter(ctx context.Context, runID string, afterSeq uint64) ([]*v1.RunEvent, error) {
@@ -1181,41 +1219,13 @@ func (s *SQLiteStore) ListRunEventsAfter(ctx context.Context, runID string, afte
 	return out, rows.Err()
 }
 
-func (s *SQLiteStore) SavePendingInterrupt(ctx context.Context, req *v1.InterruptRequest) error {
-	raw, err := marshalJSON(req)
-	if err != nil {
-		return err
-	}
-	_, err = s.db.ExecContext(ctx,
-		`INSERT OR REPLACE INTO pending_interrupts(interrupt_id, run_id, session_id, proto_json) VALUES(?, ?, ?, ?)`,
-		req.InterruptId, req.RunId, req.SessionId, raw,
-	)
-	return err
-}
-
-func (s *SQLiteStore) DeletePendingInterrupt(ctx context.Context, interruptID string) (*v1.InterruptRequest, error) {
-	var raw string
-	err := s.db.QueryRowContext(ctx, `SELECT proto_json FROM pending_interrupts WHERE interrupt_id = ?`, interruptID).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	_, err = s.db.ExecContext(ctx, `DELETE FROM pending_interrupts WHERE interrupt_id = ?`, interruptID)
-	if err != nil {
-		return nil, err
-	}
-	var req v1.InterruptRequest
-	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &req); err != nil {
-		return nil, err
-	}
-	return &req, nil
-}
-
 // CommitRunBundle atomically persists the final messages, todos, git diff, usage records,
 // warm-worker soft affinity lease, and optimistic memory mutations returned by a stateless worker.
 func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64) (*ReadyTurn, error) {
+	return s.CommitWorkerRun(ctx, workerID, commit, warmTTLms, nil)
+}
+
+func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, commit *v1.TaskCommitBundle, warmTTLms int64, terminal *v1.RunEvent) (*ReadyTurn, error) {
 	now := time.Now().UnixMilli()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -1232,7 +1242,20 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 	if err != nil {
 		return nil, err
 	}
-	if finished != 0 || sessionID != commit.SessionId || (assignedWorker != "" && assignedWorker != workerID) {
+	if sessionID != commit.SessionId || (assignedWorker != "" && assignedWorker != workerID) {
+		return nil, ErrStaleRun
+	}
+	if finished != 0 {
+		if commit.CommitVersion != 0 {
+			var version uint64
+			err := tx.QueryRowContext(ctx, "SELECT version FROM run_commits WHERE run_id=?", commit.RunId).Scan(&version)
+			if err == nil && version == commit.CommitVersion {
+				return nil, ErrCommitted
+			}
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, err
+			}
+		}
 		return nil, ErrStaleRun
 	}
 	detail, err := readSession(ctx, tx, sessionID)
@@ -1243,8 +1266,40 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 		return nil, ErrStaleRun
 	}
 
+	if commit.CommitVersion != 0 {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO run_commits(run_id,version) VALUES(?,?)", commit.RunId, commit.CommitVersion); err != nil {
+			return nil, err
+		}
+	}
+	if terminal != nil {
+		if terminal.RunId != commit.RunId || terminal.SessionId != sessionID {
+			return nil, ErrStaleRun
+		}
+		fresh, err := appendEvents(ctx, tx, workerID, []*v1.RunEvent{terminal})
+		if err != nil {
+			return nil, err
+		}
+		if len(fresh) != 1 {
+			return nil, errors.New("terminal event sequence already used")
+		}
+	}
+
 	// Uploads alone are not proof of delivery. Only publish the exact server
 	// receipts belonging to this turn, atomically with queue promotion.
+	if len(commit.Artifacts) > 512 {
+		return nil, ErrInvalidArtifact
+	}
+	if len(commit.Artifacts) > 0 {
+		limit, err := artifactLimit(ctx, tx, commit.RunId)
+		if err != nil {
+			return nil, err
+		}
+		for _, meta := range commit.Artifacts {
+			if meta.GetSizeBytes() > limit {
+				return nil, ErrInvalidArtifact
+			}
+		}
+	}
 	for _, meta := range commit.Artifacts {
 		if meta.GetRunId() != commit.RunId || meta.GetExpiresAtUnixMs() <= now {
 			return nil, ErrInvalidArtifact
@@ -1310,7 +1365,7 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 	if n > 0 && !staleBase {
 		detail.Messages = commit.FinalMessages
 	}
-	if commit.FinalTodos != nil {
+	if commit.ReplaceTodos || len(commit.FinalTodos) != 0 {
 		detail.Todos = commit.FinalTodos
 	}
 	// The tunnel strips unverified empty outcomes. Only a complete capture
@@ -1358,11 +1413,14 @@ func (s *SQLiteStore) CommitRunBundle(ctx context.Context, workerID string, comm
 		switch mut.Op {
 		case v1.MemoryMutationOp_MEMORY_MUTATION_OP_DELETE:
 			if mut.ExpectedVersion > 0 {
-				_, _ = tx.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ? AND slug = ? AND version = ?`,
+				_, err = tx.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ? AND slug = ? AND version = ?`,
 					projectID, mut.Item.Slug, mut.ExpectedVersion)
 			} else {
-				_, _ = tx.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ? AND slug = ?`,
+				_, err = tx.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ? AND slug = ?`,
 					projectID, mut.Item.Slug)
+			}
+			if err != nil {
+				return nil, err
 			}
 		case v1.MemoryMutationOp_MEMORY_MUTATION_OP_UPSERT:
 			var curVer uint64
@@ -1467,23 +1525,6 @@ func (s *SQLiteStore) GetArtifact(ctx context.Context, artifactID string) (*Stor
 		return nil, err
 	}
 	return &StoredArtifact{Meta: &meta, StoragePath: path}, nil
-}
-
-func (s *SQLiteStore) DeleteExpiredArtifacts(ctx context.Context, nowMs int64) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT storage_path FROM artifacts WHERE expires_at_ms > 0 AND expires_at_ms <= ?`, nowMs)
-	if err != nil {
-		return nil, err
-	}
-	var paths []string
-	for rows.Next() {
-		var p string
-		if rows.Scan(&p) == nil {
-			paths = append(paths, p)
-		}
-	}
-	rows.Close()
-	_, err = s.db.ExecContext(ctx, `DELETE FROM artifacts WHERE expires_at_ms > 0 AND expires_at_ms <= ?`, nowMs)
-	return paths, err
 }
 
 // --- Cluster Compute Configs ---

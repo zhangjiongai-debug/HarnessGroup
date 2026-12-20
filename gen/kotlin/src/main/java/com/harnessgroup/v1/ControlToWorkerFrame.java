@@ -61,6 +61,7 @@ private static final long serialVersionUID = 0L;
     CANCEL_RUN_ID(5),
     ACK_EVENT_SEQ(6),
     UPDATE_WORKER(7),
+    RUN_ACK(8),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -84,6 +85,7 @@ private static final long serialVersionUID = 0L;
         case 5: return CANCEL_RUN_ID;
         case 6: return ACK_EVENT_SEQ;
         case 7: return UPDATE_WORKER;
+        case 8: return RUN_ACK;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -335,6 +337,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int RUN_ACK_FIELD_NUMBER = 8;
+  /**
+   * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+   * @return Whether the runAck field is set.
+   */
+  @java.lang.Override
+  public boolean hasRunAck() {
+    return frameCase_ == 8;
+  }
+  /**
+   * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+   * @return The runAck.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.RunAck getRunAck() {
+    if (frameCase_ == 8) {
+       return (com.harnessgroup.v1.RunAck) frame_;
+    }
+    return com.harnessgroup.v1.RunAck.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.RunAckOrBuilder getRunAckOrBuilder() {
+    if (frameCase_ == 8) {
+       return (com.harnessgroup.v1.RunAck) frame_;
+    }
+    return com.harnessgroup.v1.RunAck.getDefaultInstance();
+  }
+  private void writeRunAckField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.RunAck tmp = (com.harnessgroup.v1.RunAck) frame_;
+    output.writeUInt32NoTag(66);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -371,6 +412,9 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 7) {
       writeUpdateWorkerField(output);
     }
+    if (frameCase_ == 8) {
+      writeRunAckField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -402,6 +446,10 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 7) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(7, (com.harnessgroup.v1.WorkerUpdateCommand) frame_);
+    }
+    if (frameCase_ == 8) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(8, (com.harnessgroup.v1.RunAck) frame_);
     }
     return size;
   }
@@ -455,6 +503,10 @@ private static final long serialVersionUID = 0L;
         if (!getUpdateWorker()
             .equals(other.getUpdateWorker())) return false;
         break;
+      case 8:
+        if (!getRunAck()
+            .equals(other.getRunAck())) return false;
+        break;
       case 0:
       default:
     }
@@ -497,6 +549,10 @@ private static final long serialVersionUID = 0L;
       case 7:
         hash = (37 * hash) + UPDATE_WORKER_FIELD_NUMBER;
         hash = (53 * hash) + getUpdateWorker().hashCode();
+        break;
+      case 8:
+        hash = (37 * hash) + RUN_ACK_FIELD_NUMBER;
+        hash = (53 * hash) + getRunAck().hashCode();
         break;
       case 0:
       default:
@@ -645,9 +701,12 @@ private static final long serialVersionUID = 0L;
       if (updateWorkerBuilder_ != null) {
         updateWorkerBuilder_.clear();
       }
+      if (runAckBuilder_ != null) {
+        runAckBuilder_.clear();
+      }
       frameCase_ = 0;
       frame_ = null;
-      bitField0_ = (bitField0_ & ~0x0000007e);
+      bitField0_ = (bitField0_ & ~0x000000fe);
       return this;
     }
 
@@ -714,6 +773,13 @@ private static final long serialVersionUID = 0L;
         result.frameCase_ = 7;
         ;
       }
+      if (((from_bitField0_ & 0x00000080) != 0)) {
+        result.frame_ = runAckBuilder_ == null
+            ? frame_
+            : runAckBuilder_.build();
+        result.frameCase_ = 8;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00000030);
       if ((from_bitField0_ & 0x00000030) != 0) {
         result.frameCase_ = frameCase_;
@@ -770,6 +836,10 @@ private static final long serialVersionUID = 0L;
         }
         case UPDATE_WORKER: {
           mergeUpdateWorker(other.getUpdateWorker());
+          break;
+        }
+        case RUN_ACK: {
+          mergeRunAck(other.getRunAck());
           break;
         }
         case FRAME_NOT_SET: {
@@ -829,6 +899,10 @@ private static final long serialVersionUID = 0L;
               parseUpdateWorker(input, extensionRegistry);
               break;
             } // case 58
+            case 66: {
+              parseRunAck(input, extensionRegistry);
+              break;
+            } // case 66
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -853,7 +927,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearFrame() {
-      bitField0_ = (bitField0_ & ~0x0000007e);
+      bitField0_ = (bitField0_ & ~0x000000fe);
       frameCase_ = 0;
       frame_ = null;
       onChanged();
@@ -862,7 +936,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearFrameHasBits() {
-      bitField0_ = (bitField0_ & ~0x0000007e);
+      bitField0_ = (bitField0_ & ~0x000000fe);
     }
 
     private int bitField0_;
@@ -1788,6 +1862,183 @@ private static final long serialVersionUID = 0L;
         frameCase_ = 7;
         bitField0_ |= 0x00000040; // fallthrough
       case 7:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.RunAck, com.harnessgroup.v1.RunAck.Builder, com.harnessgroup.v1.RunAckOrBuilder> runAckBuilder_;
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     * @return Whether the runAck field is set.
+     */
+    @java.lang.Override
+    public boolean hasRunAck() {
+      return frameCase_ == 8;
+    }
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     * @return The runAck.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.RunAck getRunAck() {
+      if (runAckBuilder_ == null) {
+        if (frameCase_ == 8) {
+          return (com.harnessgroup.v1.RunAck) frame_;
+        }
+        return com.harnessgroup.v1.RunAck.getDefaultInstance();
+      } else {
+        if (frameCase_ == 8) {
+          return runAckBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.RunAck.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     */
+    public Builder setRunAck(com.harnessgroup.v1.RunAck value) {
+      if (runAckBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        runAckBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 8;
+        bitField0_ |= 0x00000080; // fallthrough
+      case 8:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     */
+    public Builder setRunAck(
+        com.harnessgroup.v1.RunAck.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setRunAck(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     */
+    public Builder mergeRunAck(com.harnessgroup.v1.RunAck value) {
+      if (runAckBuilder_ == null) {
+        if (frameCase_ == 8 &&
+            frame_ != com.harnessgroup.v1.RunAck.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.RunAck.newBuilder((com.harnessgroup.v1.RunAck) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 8) {
+          runAckBuilder_.mergeFrom(value);
+        } else {
+          runAckBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 8;
+        bitField0_ |= 0x00000080; // fallthrough
+      case 8:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     */
+    public Builder clearRunAck() {
+      if (runAckBuilder_ == null) {
+        if (frameCase_ == 8) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000080);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 8) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00000080);
+          frame_ = null;
+        }
+        runAckBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     */
+    public com.harnessgroup.v1.RunAck.Builder getRunAckBuilder() {
+      return internalGetRunAckFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.RunAckOrBuilder getRunAckOrBuilder() {
+      if ((frameCase_ == 8) && (runAckBuilder_ != null)) {
+        return runAckBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 8) {
+          return (com.harnessgroup.v1.RunAck) frame_;
+        }
+        return com.harnessgroup.v1.RunAck.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.RunAck run_ack = 8 [json_name = "runAck"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.RunAck, com.harnessgroup.v1.RunAck.Builder, com.harnessgroup.v1.RunAckOrBuilder> 
+        internalGetRunAckFieldBuilder() {
+      if (runAckBuilder_ == null) {
+        if (!(frameCase_ == 8)) {
+          frame_ = com.harnessgroup.v1.RunAck.getDefaultInstance();
+        }
+        runAckBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.RunAck, com.harnessgroup.v1.RunAck.Builder, com.harnessgroup.v1.RunAckOrBuilder>(
+                (com.harnessgroup.v1.RunAck) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 8;
+        bitField0_ |= 0x00000080; // fallthrough
+      case 8:
+        break;
+      }
+      onChanged();
+      return runAckBuilder_;
+    }
+    private void parseRunAck(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetRunAckFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 8;
+        bitField0_ |= 0x00000080; // fallthrough
+      case 8:
         break;
       }
     }

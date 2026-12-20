@@ -29,6 +29,8 @@ private static final long serialVersionUID = 0L;
   }
   private UpsertProjectRequest() {
     gitSecret_ = "";
+    updateFields_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -131,6 +133,59 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int UPDATE_FIELDS_FIELD_NUMBER = 3;
+  @SuppressWarnings("serial")
+  private com.google.protobuf.LazyStringArrayList updateFields_ =
+      com.google.protobuf.LazyStringArrayList.emptyList();
+  /**
+   * <pre>
+   * When nonempty, only these editable Project fields are replaced (proto names).
+   * </pre>
+   *
+   * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+   * @return A list containing the updateFields.
+   */
+  public com.google.protobuf.ProtocolStringList
+      getUpdateFieldsList() {
+    return updateFields_;
+  }
+  /**
+   * <pre>
+   * When nonempty, only these editable Project fields are replaced (proto names).
+   * </pre>
+   *
+   * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+   * @return The count of updateFields.
+   */
+  public int getUpdateFieldsCount() {
+    return updateFields_.size();
+  }
+  /**
+   * <pre>
+   * When nonempty, only these editable Project fields are replaced (proto names).
+   * </pre>
+   *
+   * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+   * @param index The index of the element to return.
+   * @return The updateFields at the given index.
+   */
+  public java.lang.String getUpdateFields(int index) {
+    return updateFields_.get(index);
+  }
+  /**
+   * <pre>
+   * When nonempty, only these editable Project fields are replaced (proto names).
+   * </pre>
+   *
+   * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the updateFields at the given index.
+   */
+  public com.google.protobuf.ByteString
+      getUpdateFieldsBytes(int index) {
+    return updateFields_.getByteString(index);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -151,6 +206,9 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000002) != 0)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 2, gitSecret_);
     }
+    for (int i = 0; i < updateFields_.size(); i++) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 3, updateFields_.getRaw(i));
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -161,6 +219,14 @@ private static final long serialVersionUID = 0L;
     }
     if (((bitField0_ & 0x00000002) != 0)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(2, gitSecret_);
+    }
+    {
+      int dataSize = 0;
+      for (int i = 0; i < updateFields_.size(); i++) {
+        dataSize += computeStringSizeNoTag(updateFields_.getRaw(i));
+      }
+      size += dataSize;
+      size += 1 * getUpdateFieldsList().size();
     }
     return size;
   }
@@ -196,6 +262,8 @@ private static final long serialVersionUID = 0L;
       if (!getGitSecret()
           .equals(other.getGitSecret())) return false;
     }
+    if (!getUpdateFieldsList()
+        .equals(other.getUpdateFieldsList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -214,6 +282,10 @@ private static final long serialVersionUID = 0L;
     if (hasGitSecret()) {
       hash = (37 * hash) + GIT_SECRET_FIELD_NUMBER;
       hash = (53 * hash) + getGitSecret().hashCode();
+    }
+    if (getUpdateFieldsCount() > 0) {
+      hash = (37 * hash) + UPDATE_FIELDS_FIELD_NUMBER;
+      hash = (53 * hash) + getUpdateFieldsList().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -358,6 +430,8 @@ private static final long serialVersionUID = 0L;
         projectBuilder_ = null;
       }
       gitSecret_ = "";
+      updateFields_ =
+          com.google.protobuf.LazyStringArrayList.emptyList();
       return this;
     }
 
@@ -402,6 +476,10 @@ private static final long serialVersionUID = 0L;
         result.gitSecret_ = gitSecret_;
         to_bitField0_ |= 0x00000002;
       }
+      if (((from_bitField0_ & 0x00000004) != 0)) {
+        updateFields_.makeImmutable();
+        result.updateFields_ = updateFields_;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -423,6 +501,16 @@ private static final long serialVersionUID = 0L;
       if (other.hasGitSecret()) {
         gitSecret_ = other.gitSecret_;
         bitField0_ |= 0x00000002;
+        onChanged();
+      }
+      if (!other.updateFields_.isEmpty()) {
+        if (updateFields_.isEmpty()) {
+          updateFields_ = other.updateFields_;
+          bitField0_ |= 0x00000004;
+        } else {
+          ensureUpdateFieldsIsMutable();
+          updateFields_.addAll(other.updateFields_);
+        }
         onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
@@ -458,6 +546,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000002;
               break;
             } // case 18
+            case 26: {
+              ensureUpdateFieldsIsMutable();
+              updateFields_.add(input.readStringRequireUtf8());
+              break;
+            } // case 26
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -678,6 +771,153 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       gitSecret_ = value;
       bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+
+    private com.google.protobuf.LazyStringArrayList updateFields_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+    private void ensureUpdateFieldsIsMutable() {
+      if (!updateFields_.isModifiable()) {
+        updateFields_ = new com.google.protobuf.LazyStringArrayList(updateFields_);
+      }
+      bitField0_ |= 0x00000004;
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @return A list containing the updateFields.
+     */
+    public com.google.protobuf.ProtocolStringList
+        getUpdateFieldsList() {
+      updateFields_.makeImmutable();
+      return updateFields_;
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @return The count of updateFields.
+     */
+    public int getUpdateFieldsCount() {
+      return updateFields_.size();
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @param index The index of the element to return.
+     * @return The updateFields at the given index.
+     */
+    public java.lang.String getUpdateFields(int index) {
+      return updateFields_.get(index);
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the updateFields at the given index.
+     */
+    public com.google.protobuf.ByteString
+        getUpdateFieldsBytes(int index) {
+      return updateFields_.getByteString(index);
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @param index The index to set the value at.
+     * @param value The updateFields to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUpdateFields(
+        int index, java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureUpdateFieldsIsMutable();
+      updateFields_.set(index, value);
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @param value The updateFields to add.
+     * @return This builder for chaining.
+     */
+    public Builder addUpdateFields(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensureUpdateFieldsIsMutable();
+      updateFields_.add(value);
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @param values The updateFields to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllUpdateFields(
+        java.lang.Iterable<java.lang.String> values) {
+      ensureUpdateFieldsIsMutable();
+      com.google.protobuf.AbstractMessageLite.Builder.addAll(
+          values, updateFields_);
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUpdateFields() {
+      updateFields_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+      bitField0_ = (bitField0_ & ~0x00000004);;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * </pre>
+     *
+     * <code>repeated string update_fields = 3 [json_name = "updateFields"];</code>
+     * @param value The bytes of the updateFields to add.
+     * @return This builder for chaining.
+     */
+    public Builder addUpdateFieldsBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      ensureUpdateFieldsIsMutable();
+      updateFields_.add(value);
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }

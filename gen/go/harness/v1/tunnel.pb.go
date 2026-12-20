@@ -226,6 +226,7 @@ type WelcomeAck struct {
 	ApiVersion           string                 `protobuf:"bytes,1,opt,name=api_version,json=apiVersion,proto3" json:"api_version,omitempty"`
 	InstanceId           string                 `protobuf:"bytes,2,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
 	HeartbeatIntervalSec int32                  `protobuf:"varint,3,opt,name=heartbeat_interval_sec,json=heartbeatIntervalSec,proto3" json:"heartbeat_interval_sec,omitempty"`
+	SupportsRunAck       bool                   `protobuf:"varint,4,opt,name=supports_run_ack,json=supportsRunAck,proto3" json:"supports_run_ack,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -281,6 +282,82 @@ func (x *WelcomeAck) GetHeartbeatIntervalSec() int32 {
 	return 0
 }
 
+func (x *WelcomeAck) GetSupportsRunAck() bool {
+	if x != nil {
+		return x.SupportsRunAck
+	}
+	return false
+}
+
+// Only persisted frames are acknowledged. A rejected commit is permanently stale.
+type RunAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	EventSeq      uint64                 `protobuf:"varint,2,opt,name=event_seq,json=eventSeq,proto3" json:"event_seq,omitempty"`
+	CommitVersion uint64                 `protobuf:"varint,3,opt,name=commit_version,json=commitVersion,proto3" json:"commit_version,omitempty"`
+	Rejected      bool                   `protobuf:"varint,4,opt,name=rejected,proto3" json:"rejected,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunAck) Reset() {
+	*x = RunAck{}
+	mi := &file_harness_v1_tunnel_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunAck) ProtoMessage() {}
+
+func (x *RunAck) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_tunnel_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunAck.ProtoReflect.Descriptor instead.
+func (*RunAck) Descriptor() ([]byte, []int) {
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RunAck) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RunAck) GetEventSeq() uint64 {
+	if x != nil {
+		return x.EventSeq
+	}
+	return 0
+}
+
+func (x *RunAck) GetCommitVersion() uint64 {
+	if x != nil {
+		return x.CommitVersion
+	}
+	return 0
+}
+
+func (x *RunAck) GetRejected() bool {
+	if x != nil {
+		return x.Rejected
+	}
+	return false
+}
+
 type WorkerUpdateCommand struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TargetVersion string                 `protobuf:"bytes,1,opt,name=target_version,json=targetVersion,proto3" json:"target_version,omitempty"`
@@ -290,7 +367,7 @@ type WorkerUpdateCommand struct {
 
 func (x *WorkerUpdateCommand) Reset() {
 	*x = WorkerUpdateCommand{}
-	mi := &file_harness_v1_tunnel_proto_msgTypes[3]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -302,7 +379,7 @@ func (x *WorkerUpdateCommand) String() string {
 func (*WorkerUpdateCommand) ProtoMessage() {}
 
 func (x *WorkerUpdateCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_tunnel_proto_msgTypes[3]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -315,7 +392,7 @@ func (x *WorkerUpdateCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerUpdateCommand.ProtoReflect.Descriptor instead.
 func (*WorkerUpdateCommand) Descriptor() ([]byte, []int) {
-	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{3}
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WorkerUpdateCommand) GetTargetVersion() string {
@@ -335,7 +412,7 @@ type WorkerUpdateReport struct {
 
 func (x *WorkerUpdateReport) Reset() {
 	*x = WorkerUpdateReport{}
-	mi := &file_harness_v1_tunnel_proto_msgTypes[4]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +424,7 @@ func (x *WorkerUpdateReport) String() string {
 func (*WorkerUpdateReport) ProtoMessage() {}
 
 func (x *WorkerUpdateReport) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_tunnel_proto_msgTypes[4]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +437,7 @@ func (x *WorkerUpdateReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerUpdateReport.ProtoReflect.Descriptor instead.
 func (*WorkerUpdateReport) Descriptor() ([]byte, []int) {
-	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{4}
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *WorkerUpdateReport) GetWorkerId() string {
@@ -394,7 +471,7 @@ type WorkerToControlFrame struct {
 
 func (x *WorkerToControlFrame) Reset() {
 	*x = WorkerToControlFrame{}
-	mi := &file_harness_v1_tunnel_proto_msgTypes[5]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -406,7 +483,7 @@ func (x *WorkerToControlFrame) String() string {
 func (*WorkerToControlFrame) ProtoMessage() {}
 
 func (x *WorkerToControlFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_tunnel_proto_msgTypes[5]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -419,7 +496,7 @@ func (x *WorkerToControlFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerToControlFrame.ProtoReflect.Descriptor instead.
 func (*WorkerToControlFrame) Descriptor() ([]byte, []int) {
-	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{5}
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WorkerToControlFrame) GetFrame() isWorkerToControlFrame_Frame {
@@ -534,6 +611,7 @@ type ControlToWorkerFrame struct {
 	//	*ControlToWorkerFrame_CancelRunId
 	//	*ControlToWorkerFrame_AckEventSeq
 	//	*ControlToWorkerFrame_UpdateWorker
+	//	*ControlToWorkerFrame_RunAck
 	Frame         isControlToWorkerFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -541,7 +619,7 @@ type ControlToWorkerFrame struct {
 
 func (x *ControlToWorkerFrame) Reset() {
 	*x = ControlToWorkerFrame{}
-	mi := &file_harness_v1_tunnel_proto_msgTypes[6]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +631,7 @@ func (x *ControlToWorkerFrame) String() string {
 func (*ControlToWorkerFrame) ProtoMessage() {}
 
 func (x *ControlToWorkerFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_tunnel_proto_msgTypes[6]
+	mi := &file_harness_v1_tunnel_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +644,7 @@ func (x *ControlToWorkerFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlToWorkerFrame.ProtoReflect.Descriptor instead.
 func (*ControlToWorkerFrame) Descriptor() ([]byte, []int) {
-	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{6}
+	return file_harness_v1_tunnel_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ControlToWorkerFrame) GetControlSeq() uint64 {
@@ -637,6 +715,15 @@ func (x *ControlToWorkerFrame) GetUpdateWorker() *WorkerUpdateCommand {
 	return nil
 }
 
+func (x *ControlToWorkerFrame) GetRunAck() *RunAck {
+	if x != nil {
+		if x, ok := x.Frame.(*ControlToWorkerFrame_RunAck); ok {
+			return x.RunAck
+		}
+	}
+	return nil
+}
+
 type isControlToWorkerFrame_Frame interface {
 	isControlToWorkerFrame_Frame()
 }
@@ -665,6 +752,10 @@ type ControlToWorkerFrame_UpdateWorker struct {
 	UpdateWorker *WorkerUpdateCommand `protobuf:"bytes,7,opt,name=update_worker,json=updateWorker,proto3,oneof"`
 }
 
+type ControlToWorkerFrame_RunAck struct {
+	RunAck *RunAck `protobuf:"bytes,8,opt,name=run_ack,json=runAck,proto3,oneof"`
+}
+
 func (*ControlToWorkerFrame_Welcome) isControlToWorkerFrame_Frame() {}
 
 func (*ControlToWorkerFrame_DispatchRun) isControlToWorkerFrame_Frame() {}
@@ -676,6 +767,8 @@ func (*ControlToWorkerFrame_CancelRunId) isControlToWorkerFrame_Frame() {}
 func (*ControlToWorkerFrame_AckEventSeq) isControlToWorkerFrame_Frame() {}
 
 func (*ControlToWorkerFrame_UpdateWorker) isControlToWorkerFrame_Frame() {}
+
+func (*ControlToWorkerFrame_RunAck) isControlToWorkerFrame_Frame() {}
 
 var File_harness_v1_tunnel_proto protoreflect.FileDescriptor
 
@@ -707,14 +800,20 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"\vcpu_percent\x18\x03 \x01(\x01R\n" +
 	"cpuPercent\x12!\n" +
 	"\fmemory_bytes\x18\x04 \x01(\x04R\vmemoryBytes\x12*\n" +
-	"\x11timestamp_unix_ms\x18\x05 \x01(\x03R\x0ftimestampUnixMs\"\x84\x01\n" +
+	"\x11timestamp_unix_ms\x18\x05 \x01(\x03R\x0ftimestampUnixMs\"\xae\x01\n" +
 	"\n" +
 	"WelcomeAck\x12\x1f\n" +
 	"\vapi_version\x18\x01 \x01(\tR\n" +
 	"apiVersion\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +
 	"instanceId\x124\n" +
-	"\x16heartbeat_interval_sec\x18\x03 \x01(\x05R\x14heartbeatIntervalSec\"<\n" +
+	"\x16heartbeat_interval_sec\x18\x03 \x01(\x05R\x14heartbeatIntervalSec\x12(\n" +
+	"\x10supports_run_ack\x18\x04 \x01(\bR\x0esupportsRunAck\"\x7f\n" +
+	"\x06RunAck\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1b\n" +
+	"\tevent_seq\x18\x02 \x01(\x04R\beventSeq\x12%\n" +
+	"\x0ecommit_version\x18\x03 \x01(\x04R\rcommitVersion\x12\x1a\n" +
+	"\brejected\x18\x04 \x01(\bR\brejected\"<\n" +
 	"\x13WorkerUpdateCommand\x12%\n" +
 	"\x0etarget_version\x18\x01 \x01(\tR\rtargetVersion\"c\n" +
 	"\x12WorkerUpdateReport\x12\x1b\n" +
@@ -728,7 +827,7 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"run_commit\x18\x04 \x01(\v2\x1c.harness.v1.TaskCommitBundleH\x00R\trunCommit\x12(\n" +
 	"\x0fack_control_seq\x18\x05 \x01(\x04H\x00R\rackControlSeq\x12E\n" +
 	"\rupdate_report\x18\x06 \x01(\v2\x1e.harness.v1.WorkerUpdateReportH\x00R\fupdateReportB\a\n" +
-	"\x05frame\"\x9d\x03\n" +
+	"\x05frame\"\xcc\x03\n" +
 	"\x14ControlToWorkerFrame\x12\x1f\n" +
 	"\vcontrol_seq\x18\x01 \x01(\x04R\n" +
 	"controlSeq\x122\n" +
@@ -737,7 +836,8 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"\x11resolve_interrupt\x18\x04 \x01(\v2\x1f.harness.v1.InterruptResolutionH\x00R\x10resolveInterrupt\x12$\n" +
 	"\rcancel_run_id\x18\x05 \x01(\tH\x00R\vcancelRunId\x12$\n" +
 	"\rack_event_seq\x18\x06 \x01(\x04H\x00R\vackEventSeq\x12F\n" +
-	"\rupdate_worker\x18\a \x01(\v2\x1f.harness.v1.WorkerUpdateCommandH\x00R\fupdateWorkerB\a\n" +
+	"\rupdate_worker\x18\a \x01(\v2\x1f.harness.v1.WorkerUpdateCommandH\x00R\fupdateWorker\x12-\n" +
+	"\arun_ack\x18\b \x01(\v2\x12.harness.v1.RunAckH\x00R\x06runAckB\a\n" +
 	"\x05frame2k\n" +
 	"\x13WorkerTunnelService\x12T\n" +
 	"\n" +
@@ -757,41 +857,43 @@ func file_harness_v1_tunnel_proto_rawDescGZIP() []byte {
 	return file_harness_v1_tunnel_proto_rawDescData
 }
 
-var file_harness_v1_tunnel_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_harness_v1_tunnel_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_harness_v1_tunnel_proto_goTypes = []any{
 	(*WorkerHello)(nil),          // 0: harness.v1.WorkerHello
 	(*WorkerHeartbeat)(nil),      // 1: harness.v1.WorkerHeartbeat
 	(*WelcomeAck)(nil),           // 2: harness.v1.WelcomeAck
-	(*WorkerUpdateCommand)(nil),  // 3: harness.v1.WorkerUpdateCommand
-	(*WorkerUpdateReport)(nil),   // 4: harness.v1.WorkerUpdateReport
-	(*WorkerToControlFrame)(nil), // 5: harness.v1.WorkerToControlFrame
-	(*ControlToWorkerFrame)(nil), // 6: harness.v1.ControlToWorkerFrame
-	nil,                          // 7: harness.v1.WorkerHello.LabelsEntry
-	(*UpdateStatus)(nil),         // 8: harness.v1.UpdateStatus
-	(*RunEvent)(nil),             // 9: harness.v1.RunEvent
-	(*TaskCommitBundle)(nil),     // 10: harness.v1.TaskCommitBundle
-	(*TaskDispatchBundle)(nil),   // 11: harness.v1.TaskDispatchBundle
-	(*InterruptResolution)(nil),  // 12: harness.v1.InterruptResolution
+	(*RunAck)(nil),               // 3: harness.v1.RunAck
+	(*WorkerUpdateCommand)(nil),  // 4: harness.v1.WorkerUpdateCommand
+	(*WorkerUpdateReport)(nil),   // 5: harness.v1.WorkerUpdateReport
+	(*WorkerToControlFrame)(nil), // 6: harness.v1.WorkerToControlFrame
+	(*ControlToWorkerFrame)(nil), // 7: harness.v1.ControlToWorkerFrame
+	nil,                          // 8: harness.v1.WorkerHello.LabelsEntry
+	(*UpdateStatus)(nil),         // 9: harness.v1.UpdateStatus
+	(*RunEvent)(nil),             // 10: harness.v1.RunEvent
+	(*TaskCommitBundle)(nil),     // 11: harness.v1.TaskCommitBundle
+	(*TaskDispatchBundle)(nil),   // 12: harness.v1.TaskDispatchBundle
+	(*InterruptResolution)(nil),  // 13: harness.v1.InterruptResolution
 }
 var file_harness_v1_tunnel_proto_depIdxs = []int32{
-	7,  // 0: harness.v1.WorkerHello.labels:type_name -> harness.v1.WorkerHello.LabelsEntry
-	8,  // 1: harness.v1.WorkerUpdateReport.status:type_name -> harness.v1.UpdateStatus
+	8,  // 0: harness.v1.WorkerHello.labels:type_name -> harness.v1.WorkerHello.LabelsEntry
+	9,  // 1: harness.v1.WorkerUpdateReport.status:type_name -> harness.v1.UpdateStatus
 	0,  // 2: harness.v1.WorkerToControlFrame.hello:type_name -> harness.v1.WorkerHello
 	1,  // 3: harness.v1.WorkerToControlFrame.heartbeat:type_name -> harness.v1.WorkerHeartbeat
-	9,  // 4: harness.v1.WorkerToControlFrame.run_event:type_name -> harness.v1.RunEvent
-	10, // 5: harness.v1.WorkerToControlFrame.run_commit:type_name -> harness.v1.TaskCommitBundle
-	4,  // 6: harness.v1.WorkerToControlFrame.update_report:type_name -> harness.v1.WorkerUpdateReport
+	10, // 4: harness.v1.WorkerToControlFrame.run_event:type_name -> harness.v1.RunEvent
+	11, // 5: harness.v1.WorkerToControlFrame.run_commit:type_name -> harness.v1.TaskCommitBundle
+	5,  // 6: harness.v1.WorkerToControlFrame.update_report:type_name -> harness.v1.WorkerUpdateReport
 	2,  // 7: harness.v1.ControlToWorkerFrame.welcome:type_name -> harness.v1.WelcomeAck
-	11, // 8: harness.v1.ControlToWorkerFrame.dispatch_run:type_name -> harness.v1.TaskDispatchBundle
-	12, // 9: harness.v1.ControlToWorkerFrame.resolve_interrupt:type_name -> harness.v1.InterruptResolution
-	3,  // 10: harness.v1.ControlToWorkerFrame.update_worker:type_name -> harness.v1.WorkerUpdateCommand
-	5,  // 11: harness.v1.WorkerTunnelService.OpenTunnel:input_type -> harness.v1.WorkerToControlFrame
-	6,  // 12: harness.v1.WorkerTunnelService.OpenTunnel:output_type -> harness.v1.ControlToWorkerFrame
-	12, // [12:13] is the sub-list for method output_type
-	11, // [11:12] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	12, // 8: harness.v1.ControlToWorkerFrame.dispatch_run:type_name -> harness.v1.TaskDispatchBundle
+	13, // 9: harness.v1.ControlToWorkerFrame.resolve_interrupt:type_name -> harness.v1.InterruptResolution
+	4,  // 10: harness.v1.ControlToWorkerFrame.update_worker:type_name -> harness.v1.WorkerUpdateCommand
+	3,  // 11: harness.v1.ControlToWorkerFrame.run_ack:type_name -> harness.v1.RunAck
+	6,  // 12: harness.v1.WorkerTunnelService.OpenTunnel:input_type -> harness.v1.WorkerToControlFrame
+	7,  // 13: harness.v1.WorkerTunnelService.OpenTunnel:output_type -> harness.v1.ControlToWorkerFrame
+	13, // [13:14] is the sub-list for method output_type
+	12, // [12:13] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_tunnel_proto_init() }
@@ -801,7 +903,7 @@ func file_harness_v1_tunnel_proto_init() {
 	}
 	file_harness_v1_types_proto_init()
 	file_harness_v1_execution_proto_init()
-	file_harness_v1_tunnel_proto_msgTypes[5].OneofWrappers = []any{
+	file_harness_v1_tunnel_proto_msgTypes[6].OneofWrappers = []any{
 		(*WorkerToControlFrame_Hello)(nil),
 		(*WorkerToControlFrame_Heartbeat)(nil),
 		(*WorkerToControlFrame_RunEvent)(nil),
@@ -809,13 +911,14 @@ func file_harness_v1_tunnel_proto_init() {
 		(*WorkerToControlFrame_AckControlSeq)(nil),
 		(*WorkerToControlFrame_UpdateReport)(nil),
 	}
-	file_harness_v1_tunnel_proto_msgTypes[6].OneofWrappers = []any{
+	file_harness_v1_tunnel_proto_msgTypes[7].OneofWrappers = []any{
 		(*ControlToWorkerFrame_Welcome)(nil),
 		(*ControlToWorkerFrame_DispatchRun)(nil),
 		(*ControlToWorkerFrame_ResolveInterrupt)(nil),
 		(*ControlToWorkerFrame_CancelRunId)(nil),
 		(*ControlToWorkerFrame_AckEventSeq)(nil),
 		(*ControlToWorkerFrame_UpdateWorker)(nil),
+		(*ControlToWorkerFrame_RunAck)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -823,7 +926,7 @@ func file_harness_v1_tunnel_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_tunnel_proto_rawDesc), len(file_harness_v1_tunnel_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -79,7 +79,105 @@ public object UpsertProjectRequestKt {
     public fun hasGitSecret(): kotlin.Boolean {
       return _builder.hasGitSecret()
     }
-  }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class UpdateFieldsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * ```
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * ```
+     *
+     * `repeated string update_fields = 3 [json_name = "updateFields"];`
+     * @return A list containing the updateFields.
+     */
+    public val updateFields: com.google.protobuf.kotlin.DslList<kotlin.String, UpdateFieldsProxy>
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.updateFieldsList
+      )
+    /**
+     * ```
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * ```
+     *
+     * `repeated string update_fields = 3 [json_name = "updateFields"];`
+     * @param value The updateFields to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addUpdateFields")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, UpdateFieldsProxy>.add(value: kotlin.String) {
+      _builder.addUpdateFields(value)
+    }
+    /**
+     * ```
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * ```
+     *
+     * `repeated string update_fields = 3 [json_name = "updateFields"];`
+     * @param value The updateFields to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignUpdateFields")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, UpdateFieldsProxy>.plusAssign(value: kotlin.String) {
+      add(value)
+    }
+    /**
+     * ```
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * ```
+     *
+     * `repeated string update_fields = 3 [json_name = "updateFields"];`
+     * @param values The updateFields to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllUpdateFields")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, UpdateFieldsProxy>.addAll(values: kotlin.collections.Iterable<kotlin.String>) {
+      _builder.addAllUpdateFields(values)
+    }
+    /**
+     * ```
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * ```
+     *
+     * `repeated string update_fields = 3 [json_name = "updateFields"];`
+     * @param values The updateFields to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllUpdateFields")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, UpdateFieldsProxy>.plusAssign(values: kotlin.collections.Iterable<kotlin.String>) {
+      addAll(values)
+    }
+    /**
+     * ```
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * ```
+     *
+     * `repeated string update_fields = 3 [json_name = "updateFields"];`
+     * @param index The index to set the value at.
+     * @param value The updateFields to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setUpdateFields")
+    public operator fun com.google.protobuf.kotlin.DslList<kotlin.String, UpdateFieldsProxy>.set(index: kotlin.Int, value: kotlin.String) {
+      _builder.setUpdateFields(index, value)
+    }/**
+     * ```
+     * When nonempty, only these editable Project fields are replaced (proto names).
+     * ```
+     *
+     * `repeated string update_fields = 3 [json_name = "updateFields"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setUpdateFields")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, UpdateFieldsProxy>.clear() {
+      _builder.clearUpdateFields()
+    }}
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.UpsertProjectRequest.copy(block: `com.harnessgroup.v1`.UpsertProjectRequestKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.UpsertProjectRequest =

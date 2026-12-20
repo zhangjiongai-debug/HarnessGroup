@@ -35,6 +35,7 @@ impl From<Receipt> for ArtifactMeta {
     }
 }
 
+#[derive(Clone)]
 pub struct ArtifactClient {
     pub http: reqwest::Client,
     pub base: String,

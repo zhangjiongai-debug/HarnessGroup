@@ -39,4 +39,10 @@ public interface WelcomeAckOrBuilder extends
    * @return The heartbeatIntervalSec.
    */
   int getHeartbeatIntervalSec();
+
+  /**
+   * <code>bool supports_run_ack = 4 [json_name = "supportsRunAck"];</code>
+   * @return The supportsRunAck.
+   */
+  boolean getSupportsRunAck();
 }

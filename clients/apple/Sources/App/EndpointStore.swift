@@ -86,9 +86,40 @@ final class EndpointStore: ObservableObject {
         evaluatorModels[selectedEndpointID] = id.isEmpty ? nil : id
         UserDefaults.standard.set(evaluatorModels, forKey: "settings.evaluatorModelProfileIDs")
     }
-    @Published var permissionMode: PermissionModeDTO = .ask
-    @Published var sandboxEnabled: Bool = true
-    @Published var sandboxAllowNetwork: Bool = false
+    private var projectKey: String { "\(selectedEndpointID)/\(selectedProjectID)" }
+    @Published private var permissions: [String: ExecutionPolicyDTO] = [:]
+    private var permissionOverrides: ExecutionPolicyDTO {
+        get { permissions[projectKey] ?? ExecutionPolicyDTO() }
+        set { permissions[projectKey] = newValue }
+    }
+    var permissionMode: PermissionModeDTO {
+        get { permissionOverrides.permissionMode ?? currentProject?.defaultPolicy?.permissionMode ?? .ask }
+        set { permissionOverrides.permissionMode = newValue }
+    }
+    var sandboxEnabled: Bool {
+        get {
+            if let value = permissionOverrides.sandbox?.enabled { return value }
+            guard let sandbox = currentProject?.defaultPolicy?.sandbox else { return true }
+            return sandbox.enabled ?? false
+        }
+        set {
+            var sandbox = permissionOverrides.sandbox ?? SandboxPolicyDTO()
+            sandbox.enabled = newValue
+            permissionOverrides.sandbox = sandbox
+        }
+    }
+    var sandboxAllowNetwork: Bool {
+        get { permissionOverrides.sandbox?.allowNetwork ?? currentProject?.defaultPolicy?.sandbox?.allowNetwork ?? false }
+        set {
+            var sandbox = permissionOverrides.sandbox ?? SandboxPolicyDTO()
+            sandbox.allowNetwork = newValue
+            permissionOverrides.sandbox = sandbox
+        }
+    }
+    func inheritPermissions() { permissions[projectKey] = nil }
+    var supportsProjectPolicy: Bool {
+        RunStreamSupport.supportsProjectPolicy(apiVersion: systemInfo?.apiVersion ?? "")
+    }
     @Published var targetWorkerID: String = "" // "" = auto pool scheduling
 
     @Published var activeRunID: String = ""
@@ -209,7 +240,7 @@ final class EndpointStore: ObservableObject {
 
     func setPlanMode(_ enabled: Bool, announce: Bool = true) {
         planMode = enabled
-        planModes[sessionStateKey] = enabled ? true : nil
+        planModes[sessionStateKey] = enabled
         persistComposerModes()
         if announce {
             composerNotice = enabled
@@ -239,7 +270,7 @@ final class EndpointStore: ObservableObject {
 
     func clearGoal() {
         goalCondition = nil
-        goals[sessionStateKey] = nil
+        goals[sessionStateKey] = ""
         persistComposerModes()
     }
 
@@ -258,7 +289,8 @@ final class EndpointStore: ObservableObject {
             target: targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID),
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
-            policyOverride: currentPolicy()
+            policyOverride: currentPolicy(),
+            policyOverrideFields: currentPolicyFields
         )
         req.compactContext = true
         Task {
@@ -281,8 +313,21 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    private func currentPolicy() -> ExecutionPolicyDTO {
-        ExecutionPolicyDTO(
+    private var currentPolicyFields: [String]? {
+        supportsProjectPolicy ? currentPolicy()?.explicitZeroFields : nil
+    }
+
+    private func currentPolicy() -> ExecutionPolicyDTO? {
+        if supportsProjectPolicy {
+            var policy = runtimePatch
+            policy.permissionMode = permissionOverrides.permissionMode
+            policy.sandbox = permissionOverrides.sandbox
+            policy.planMode = planModes[sessionStateKey]
+            policy.goalCondition = goals[sessionStateKey]
+            return policy == ExecutionPolicyDTO() ? nil : policy
+        }
+        // Legacy controllers replace the entire message.
+        return ExecutionPolicyDTO(
             permissionMode: permissionMode,
             sandbox: SandboxPolicyDTO(enabled: sandboxEnabled, allowNetwork: sandboxAllowNetwork),
             maxRounds: Int32(runtimeSettings.effectiveInteractiveMaxTurns),
@@ -306,9 +351,25 @@ final class EndpointStore: ObservableObject {
         showProjectEditorSheet = true
     }
 
-    @Published var runtimeSettings: RuntimeSettings = RuntimeSettings.load() {
-        didSet { runtimeSettings.save() }
+    @Published private var runtimePatches: [String: ExecutionPolicyDTO] = {
+        guard let data = UserDefaults.standard.data(forKey: "runtime.projectPatches") else { return [:] }
+        return (try? JSONDecoder().decode([String: ExecutionPolicyDTO].self, from: data)) ?? [:]
+    }()
+    private let previousSettings = RuntimeSettings.load()
+    private var runtimePatch: ExecutionPolicyDTO {
+        runtimePatches[projectKey] ?? previousSettings.changes(from: RuntimeSettings())
     }
+    private var inheritedRuntime: RuntimeSettings {
+        RuntimeSettings().applying(currentProject?.defaultPolicy)
+    }
+    var runtimeSettings: RuntimeSettings {
+        get { inheritedRuntime.applying(runtimePatch) }
+        set {
+            runtimePatches[projectKey] = newValue.changes(from: inheritedRuntime)
+            UserDefaults.standard.set(try? JSONEncoder().encode(runtimePatches), forKey: "runtime.projectPatches")
+        }
+    }
+    func inheritRuntimeSettings() { runtimeSettings = inheritedRuntime }
     var selectedModelProfile: ModelProfileDTO? {
         modelProfiles.first(where: { $0.id == selectedModelProfileID }) ?? modelProfiles.first
     }
@@ -432,8 +493,8 @@ final class EndpointStore: ObservableObject {
         compactDuration = nil
         compactRunID = ""
         composerNotice = nil
-        planMode = planModes[sessionStateKey] ?? false
-        goalCondition = goals[sessionStateKey]
+        planMode = planModes[sessionStateKey] ?? currentProject?.defaultPolicy?.planMode ?? false
+        goalCondition = (goals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalCondition).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     func selectEndpoint(_ id: String) {
@@ -603,8 +664,8 @@ final class EndpointStore: ObservableObject {
             guard revision == selectionRevision else { return }
             activeSessionDetail = detail
             pendingInterrupts = detail.pendingInterrupts
-            planMode = planModes[sessionStateKey] ?? false
-            goalCondition = goals[sessionStateKey]
+            planMode = planModes[sessionStateKey] ?? currentProject?.defaultPolicy?.planMode ?? false
+            goalCondition = (goals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalCondition).flatMap { $0.isEmpty ? nil : $0 }
             runStatus = detail.summary?.lastRunStatus ?? .unspecified
             pauseReason = detail.summary?.lastPauseReason ?? .unspecified
             pauseDetail = detail.summary?.lastPauseDetail ?? ""
@@ -647,7 +708,8 @@ final class EndpointStore: ObservableObject {
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
             evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
-            policyOverride: currentPolicy()
+            policyOverride: currentPolicy(),
+            policyOverrideFields: currentPolicyFields
         )
         req.continueRun = true
 
@@ -727,7 +789,8 @@ final class EndpointStore: ObservableObject {
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
             evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
-            policyOverride: policy
+            policyOverride: policy,
+            policyOverrideFields: currentPolicyFields
         )
 
         Task {
@@ -770,6 +833,7 @@ final class EndpointStore: ObservableObject {
                 } else if !previousRun.isEmpty && activeRunID == previousRun {
                     refreshQueue()
                 } else {
+                    activeSessionDetail?.todos = []
                     followRun(res.runId, status: res.status ?? .queued)
                 }
                 if let idx = sessions.firstIndex(where: { $0.id == res.sessionId }) {
@@ -850,6 +914,10 @@ final class EndpointStore: ObservableObject {
     private func checkRunOutcome(runID: String, client: HarnessConnectClient, sessionID: String) async -> RunStreamSupport.RunOutcome {
         var outcome: RunStreamSupport.RunOutcome = .unknown
         if !sessionID.isEmpty, let detail = try? await client.getSession(sessionID: sessionID) {
+            if !Task.isCancelled, client === activeClient, sessionID == selectedSessionID,
+               runID == activeRunID, detail.summary?.activeRunId == runID {
+                pendingInterrupts = detail.pendingInterrupts
+            }
             outcome = RunStreamSupport.outcome(runID: runID, summary: detail.summary)
         }
         if case .finished = outcome { return outcome }
@@ -909,8 +977,10 @@ final class EndpointStore: ObservableObject {
         // Keepalive frames (seq == 0, no payload) are ignored: never move the cursor or touch UI state.
         if RunStreamSupport.isKeepalive(ev) { return }
         let cursorKey = ev.runId.isEmpty ? activeRunID : ev.runId
+        if ev.seq > 0, ev.seq <= (lastSeenSeqByRun[cursorKey] ?? 0) { return }
         lastSeenSeqByRun[cursorKey] = RunStreamSupport.advanceSeq(lastSeenSeqByRun[cursorKey] ?? 0, with: ev)
 
+        if let discovery = ev.mcpDiscovery { activeSessionDetail?.mcpDiscovery = discovery }
         if let sc = ev.statusChanged {
             runStatus = sc.status
             runStatusDetail = sc.detail ?? sc.status.badgeText
@@ -1034,12 +1104,12 @@ final class EndpointStore: ObservableObject {
             allowedPrefix: prefix,
             feedback: nil
         )
-        pendingInterrupts.removeAll { $0.interruptId == req.interruptId }
+        // Keep the card until the worker confirms via interruptResolved.
         Task {
             do {
                 try await client.resolveInterrupt(res)
             } catch {
-                self.connectionError = error.localizedDescription
+                if client === activeClient && req.runId == activeRunID { connectionError = error.localizedDescription }
             }
         }
     }
@@ -1191,13 +1261,17 @@ final class EndpointStore: ObservableObject {
         mcpServers.removeAll { $0.id == id }
     }
 
-    func saveProject(_ project: ProjectDTO, gitSecret: String?) async throws {
+    func saveProject(_ project: ProjectDTO, gitSecret: String?, mcpChanged: Bool) async throws {
         guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
         let trimmedSec = gitSecret?.trimmingCharacters(in: .whitespacesAndNewlines)
+        var fields = ["name", "default_repo_url", "default_branch", "git_username"]
+        if mcpChanged { fields += ["default_mcp_ids", "use_default_mcp_ids"] }
         let saved = try await client.upsertProject(
             project,
-            gitSecret: (trimmedSec?.isEmpty == false) ? trimmedSec : nil
+            gitSecret: (trimmedSec?.isEmpty == false) ? trimmedSec : nil,
+            updateFields: supportsProjectPolicy ? fields : nil
         )
+        guard client === activeClient else { throw CancellationError() }
         if selectedProjectID != saved.id {
             switchSession(to: "")
             memories = []

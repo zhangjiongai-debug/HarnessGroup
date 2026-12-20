@@ -2,8 +2,8 @@ pub mod artifacts;
 pub mod mcp;
 pub mod permissions;
 
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -49,7 +49,6 @@ impl ToolExecutionOutput {
         }
     }
 }
-
 
 /// Ephemeral in-memory GitHub App Installation Token passed to subprocesses ONLY via env vars.
 /// Zeroized on Drop; NEVER written to disk or ~/.gitconfig.
@@ -145,12 +144,22 @@ pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> Strin
 
     let safe_label: String = label
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
         .take(32)
         .collect();
     let file_name = format!(
         "{}_{}.txt",
-        if safe_label.is_empty() { "output" } else { &safe_label },
+        if safe_label.is_empty() {
+            "output"
+        } else {
+            &safe_label
+        },
         &Uuid::new_v4().simple().to_string()[..8]
     );
     let spill_path = out_dir.join(&file_name);
@@ -183,18 +192,24 @@ pub fn head_tail_preview(raw: &str, max_chars: usize) -> String {
     format!("{head}\n... [{omitted} chars omitted] ...\n{tail}")
 }
 
+#[derive(Default)]
+struct BackgroundJobs {
+    running: usize,
+    ready: Vec<String>,
+}
+
 pub struct ToolSuite {
     pub workspace: PathBuf,
     pub runtime_dir: PathBuf,
     pub sandbox_policy: SandboxPolicy,
     pub skills: Vec<SkillBundle>,
-    pub mcp_hub: McpHub,
+    pub mcp_hub: Arc<McpHub>,
     pub proc_registry: Arc<ProcessRegistry>,
-    observed_mtimes: DashMap<PathBuf, SystemTime>,
+    observations: DashMap<PathBuf, [u8; 32]>,
     todos: Mutex<Vec<TodoItem>>,
-    bg_results: Arc<Mutex<Vec<String>>>,
-    bg_running: Arc<AtomicUsize>,
+    background: Arc<Mutex<BackgroundJobs>>,
     bg_notify: Arc<tokio::sync::Notify>,
+    stop_jobs: CancellationToken,
     pub artifacts: Option<artifacts::ArtifactClient>,
     github_auth: Option<Arc<EphemeralGitHubAuth>>,
 }
@@ -214,13 +229,13 @@ impl ToolSuite {
             runtime_dir,
             sandbox_policy,
             skills,
-            mcp_hub,
+            mcp_hub: Arc::new(mcp_hub),
             proc_registry,
-            observed_mtimes: DashMap::new(),
+            observations: DashMap::new(),
             todos: Mutex::new(initial_todos),
-            bg_results: Arc::new(Mutex::new(Vec::new())),
-            bg_running: Arc::new(AtomicUsize::new(0)),
+            background: Arc::default(),
             bg_notify: Arc::new(tokio::sync::Notify::new()),
+            stop_jobs: CancellationToken::new(),
             artifacts: None,
             github_auth: None,
         }
@@ -235,42 +250,66 @@ impl ToolSuite {
         self.todos.lock().map(|g| g.clone()).unwrap_or_default()
     }
 
+    // Each invocation owns its checklist and file versions. Processes and
+    // background delivery still belong to the enclosing run.
+    pub fn for_subagent(&self) -> Self {
+        Self {
+            workspace: self.workspace.clone(),
+            runtime_dir: self.runtime_dir.clone(),
+            sandbox_policy: self.sandbox_policy.clone(),
+            skills: self.skills.clone(),
+            mcp_hub: self.mcp_hub.clone(),
+            proc_registry: self.proc_registry.clone(),
+            observations: DashMap::new(),
+            todos: Mutex::default(),
+            background: self.background.clone(),
+            bg_notify: self.bg_notify.clone(),
+            stop_jobs: self.stop_jobs.clone(),
+            artifacts: self.artifacts.clone(),
+            github_auth: self.github_auth.clone(),
+        }
+    }
+
     pub fn drain_background_results(&self) -> Vec<String> {
-        self.bg_results
-            .lock()
-            .map(|mut g| std::mem::take(&mut *g))
-            .unwrap_or_default()
+        std::mem::take(
+            &mut self
+                .background
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .ready,
+        )
     }
 
-    pub fn has_running_background_jobs(&self) -> bool {
-        self.bg_running.load(Ordering::SeqCst) > 0
+    pub fn has_background_work(&self) -> bool {
+        let jobs = self.background.lock().unwrap_or_else(|e| e.into_inner());
+        jobs.running != 0 || !jobs.ready.is_empty()
     }
 
-    /// Waits for at least one running background job to finish (or returns immediately if results
-    /// are already buffered or no jobs are running). Respects cancellation.
     pub async fn wait_for_background_results(&self, cancel: &CancellationToken) -> Vec<String> {
         loop {
-            let ready = self.drain_background_results();
-            if !ready.is_empty() {
-                return ready;
+            {
+                let mut jobs = self.background.lock().unwrap_or_else(|e| e.into_inner());
+                if jobs.running == 0 || !jobs.ready.is_empty() {
+                    return std::mem::take(&mut jobs.ready);
+                }
             }
-            if !self.has_running_background_jobs() || cancel.is_cancelled() {
-                return Vec::new();
-            }
-            let notified = self.bg_notify.notified();
-            // Re-check after registering waiter to avoid missed wakeups.
-            let ready = self.drain_background_results();
-            if !ready.is_empty() {
-                return ready;
-            }
-            if !self.has_running_background_jobs() {
-                return Vec::new();
-            }
+            // One consumer per run. notify_one retains a permit across the
+            // gap between unlocking and polling the waiter.
             tokio::select! {
                 _ = cancel.cancelled() => return Vec::new(),
-                _ = notified => {}
+                _ = self.bg_notify.notified() => {}
             }
         }
+    }
+
+    pub async fn finish_background(&self) -> Vec<String> {
+        self.stop_jobs.cancel();
+        let mut remaining = Vec::new();
+        let wait = CancellationToken::new();
+        while self.has_background_work() {
+            remaining.extend(self.wait_for_background_results(&wait).await);
+        }
+        remaining
     }
 
     pub fn definitions(&self) -> Vec<ToolDefinition> {
@@ -391,7 +430,9 @@ impl ToolSuite {
         if !self.skills.is_empty() {
             defs.push(ToolDefinition {
                 name: "load_skill".to_string(),
-                description: "Load full SKILL.md instructions and bundled script paths for a named skill.".to_string(),
+                description:
+                    "Load full SKILL.md instructions and bundled script paths for a named skill."
+                        .to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -435,7 +476,10 @@ impl ToolSuite {
                 if d.name == "subagent" {
                     return false;
                 }
-                if readonly && matches!(d.name.as_str(), "write_file" | "edit_file") {
+                if readonly
+                    && (matches!(d.name.as_str(), "write_file" | "edit_file")
+                        || d.name.starts_with("mcp__"))
+                {
                     return false;
                 }
                 true
@@ -451,9 +495,17 @@ impl ToolSuite {
     ) -> ToolExecutionOutput {
         let mut out = match tool_name {
             "bash" => self.exec_bash(input, cancel).await,
-            "list_artifacts" => artifacts::lookup(self.artifacts.as_ref(), None, input, cancel).await,
-            "read_file" if input["path"].as_str().is_some_and(|p| p.starts_with("artifact://")) => {
-                let id = input["path"].as_str().and_then(|p| p.strip_prefix("artifact://"));
+            "list_artifacts" => {
+                artifacts::lookup(self.artifacts.as_ref(), None, input, cancel).await
+            }
+            "read_file"
+                if input["path"]
+                    .as_str()
+                    .is_some_and(|p| p.starts_with("artifact://")) =>
+            {
+                let id = input["path"]
+                    .as_str()
+                    .and_then(|p| p.strip_prefix("artifact://"));
                 artifacts::lookup(self.artifacts.as_ref(), id, input, cancel).await
             }
             "read_file" => self.exec_read_file(input),
@@ -463,10 +515,12 @@ impl ToolSuite {
             "grep" => self.exec_grep(input),
             "todo_write" => self.exec_todo_write(input),
             "load_skill" => self.exec_load_skill(input),
-            other if self.mcp_hub.has_tool(other) => match self.mcp_hub.call_tool(other, input).await {
-                Ok(out) => ToolExecutionOutput::ok(out),
-                Err(e) => ToolExecutionOutput::err(e),
-            },
+            other if self.mcp_hub.has_tool(other) => {
+                match self.mcp_hub.call_tool(other, input).await {
+                    Ok(out) => ToolExecutionOutput::ok(out),
+                    Err(e) => ToolExecutionOutput::err(e),
+                }
+            }
             other => ToolExecutionOutput::err(format!("unknown tool '{other}'")),
         };
         if let Some(ref gh) = self.github_auth {
@@ -485,27 +539,34 @@ impl ToolSuite {
         }
     }
 
-    fn record_observed(&self, path: &Path) {
-        if let Ok(meta) = std::fs::metadata(path) {
-            if let Ok(mtime) = meta.modified() {
-                self.observed_mtimes.insert(path.to_path_buf(), mtime);
+    fn observation_key(path: &Path) -> PathBuf {
+        path.canonicalize().unwrap_or_else(|_| {
+            match (
+                path.parent().and_then(|p| p.canonicalize().ok()),
+                path.file_name(),
+            ) {
+                (Some(parent), Some(name)) => parent.join(name),
+                _ => path.to_path_buf(),
             }
-        }
+        })
     }
 
-    fn check_external_conflict(&self, path: &Path, display: &str) -> Option<String> {
-        let Ok(meta) = std::fs::metadata(path) else {
-            return None; // New file
-        };
-        let Ok(disk_mtime) = meta.modified() else {
-            return None;
-        };
-        if let Some(seen) = self.observed_mtimes.get(path) {
-            if disk_mtime > *seen {
-                return Some(format!(
-                    "'{display}' was modified on disk since it was last read. Call read_file first to inspect the latest contents before overwriting."
-                ));
-            }
+    fn record_observed(&self, path: &Path, content: &str) {
+        self.observations
+            .insert(Self::observation_key(path), Sha256::digest(content).into());
+    }
+
+    fn check_external_conflict(
+        &self,
+        path: &Path,
+        display: &str,
+        current: Option<&str>,
+    ) -> Option<String> {
+        let seen = self.observations.get(&Self::observation_key(path))?;
+        if current.map(|s| <[u8; 32]>::from(Sha256::digest(s))) != Some(*seen) {
+            return Some(format!(
+                "'{display}' was modified on disk since it was last read. Call read_file first to inspect the latest contents before overwriting."
+            ));
         }
         None
     }
@@ -549,44 +610,42 @@ impl ToolSuite {
             let job_id = format!("bg_{}", &Uuid::new_v4().simple().to_string()[..8]);
             let cmd_owned = cmd.to_string();
             let reg = Arc::clone(&self.proc_registry);
-            let sink = Arc::clone(&self.bg_results);
-            let running = Arc::clone(&self.bg_running);
+            let jobs = Arc::clone(&self.background);
             let notify = Arc::clone(&self.bg_notify);
             let gh_bg = self.github_auth.clone();
             let runtime = self.runtime_dir.clone();
             let cancel_clone = cancel.clone();
+            let stop = self.stop_jobs.clone();
             let jid = job_id.clone();
-            running.fetch_add(1, Ordering::SeqCst);
+            jobs.lock().unwrap_or_else(|e| e.into_inner()).running += 1;
             tokio::spawn(async move {
-                struct BgGuard {
-                    running: Arc<AtomicUsize>,
-                    notify: Arc<tokio::sync::Notify>,
-                }
-                impl Drop for BgGuard {
-                    fn drop(&mut self) {
-                        self.running.fetch_sub(1, Ordering::SeqCst);
-                        self.notify.notify_waiters();
-                    }
-                }
-                let _guard = BgGuard { running, notify };
-                if let Ok(res) = run_shell_command(
-                    &cmd_owned,
-                    &sb_cfg,
-                    Duration::from_secs(1800),
-                    &reg,
-                    &cancel_clone,
-                )
-                .await
-                {
-                    let summary = format!(
+                let outcome = tokio::select! {
+                    biased;
+                    _ = stop.cancelled() => Err(harness_sandbox::SandboxError::Cancelled),
+                    result = run_shell_command(
+                        &cmd_owned,
+                        &sb_cfg,
+                        Duration::from_secs(1800),
+                        &reg,
+                        &cancel_clone,
+                    ) => result,
+                };
+                let summary = match outcome {
+                    Ok(res) => format!(
                         "<background-results job=\"{jid}\" exit_code=\"{}\">\n{}\n{}</background-results>",
                         res.exit_code, res.stdout, res.stderr
-                    );
-                    let safe_summary = gh_bg.as_ref().map(|g| g.redact(&summary)).unwrap_or(summary);
-                    if let Ok(mut g) = sink.lock() {
-                        g.push(persist_large_output(&runtime, "background", &safe_summary));
-                    }
-                }
+                    ),
+                    Err(err) => format!("<background-results job=\"{jid}\" exit_code=\"-1\">{err}</background-results>"),
+                };
+                let safe = gh_bg
+                    .as_ref()
+                    .map(|g| g.redact(&summary))
+                    .unwrap_or(summary);
+                let result = persist_large_output(&runtime, "background", &safe);
+                let mut state = jobs.lock().unwrap_or_else(|e| e.into_inner());
+                state.ready.push(result);
+                state.running -= 1;
+                notify.notify_one();
             });
             return ToolExecutionOutput::ok(format!(
                 "Started background job {job_id}. Its output will be injected automatically in <background-results> once it completes."
@@ -657,7 +716,7 @@ impl ToolSuite {
         let Ok(text) = String::from_utf8(bytes) else {
             return ToolExecutionOutput::err(format!("'{raw_p}' is not valid UTF-8"));
         };
-        self.record_observed(&path);
+        self.record_observed(&path, &text);
 
         let all_lines: Vec<&str> = text.split('\n').collect();
         let total = all_lines.len();
@@ -701,10 +760,10 @@ impl ToolSuite {
             return ToolExecutionOutput::err("content is required");
         };
         let path = self.resolve_path(raw_p);
-        if let Some(conflict) = self.check_external_conflict(&path, raw_p) {
+        let before = std::fs::read_to_string(&path).ok();
+        if let Some(conflict) = self.check_external_conflict(&path, raw_p, before.as_deref()) {
             return ToolExecutionOutput::err(conflict);
         }
-        let before = std::fs::read_to_string(&path).ok();
         if let Some(parent) = path.parent() {
             if let Err(e) = std::fs::create_dir_all(parent) {
                 return ToolExecutionOutput::err(format!("create parent dir: {e}"));
@@ -713,7 +772,7 @@ impl ToolSuite {
         if let Err(e) = std::fs::write(&path, content) {
             return ToolExecutionOutput::err(format!("write '{raw_p}': {e}"));
         }
-        self.record_observed(&path);
+        self.record_observed(&path, content);
 
         let change_kind = if before.is_some() {
             "modified"
@@ -753,7 +812,9 @@ impl ToolSuite {
                     return ToolExecutionOutput::err(format!("edits[{i}] missing new_text"));
                 };
                 if old_t.is_empty() {
-                    return ToolExecutionOutput::err(format!("edits[{i}] old_text cannot be empty"));
+                    return ToolExecutionOutput::err(format!(
+                        "edits[{i}] old_text cannot be empty"
+                    ));
                 }
                 let rep = item
                     .get("replace_all")
@@ -776,14 +837,14 @@ impl ToolSuite {
         }
 
         let path = self.resolve_path(raw_p);
-        if let Some(conflict) = self.check_external_conflict(&path, raw_p) {
-            return ToolExecutionOutput::err(conflict);
-        }
         let before = match std::fs::read_to_string(&path) {
             Ok(s) => s,
             Err(e) => return ToolExecutionOutput::err(format!("cannot read '{raw_p}': {e}")),
         };
 
+        if let Some(conflict) = self.check_external_conflict(&path, raw_p, Some(&before)) {
+            return ToolExecutionOutput::err(conflict);
+        }
         let mut updated = before.clone();
         for (i, (old_t, new_t, replace_all)) in pairs.iter().enumerate() {
             let matches_count = updated.matches(old_t.as_str()).count();
@@ -807,14 +868,12 @@ impl ToolSuite {
         if let Err(e) = std::fs::write(&path, &updated) {
             return ToolExecutionOutput::err(format!("write '{raw_p}': {e}"));
         }
-        self.record_observed(&path);
+        self.record_observed(&path, &updated);
 
         let rel = self.relative_display(&path, raw_p);
         let diff = build_unified_diff(&rel, &before, &updated);
-        let mut out = ToolExecutionOutput::ok(format!(
-            "Applied {} edit(s) to {raw_p}",
-            pairs.len()
-        ));
+        let mut out =
+            ToolExecutionOutput::ok(format!("Applied {} edit(s) to {raw_p}", pairs.len()));
         out.file_diff = Some(FileChangeDiff {
             path: rel,
             unified_diff: diff,
@@ -1056,7 +1115,6 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1071,9 +1129,18 @@ mod tests {
         .expect("auth");
         let env = auth.subprocess_env();
         let map: std::collections::HashMap<_, _> = env.into_iter().collect();
-        assert_eq!(map.get("GH_TOKEN").map(String::as_str), Some("ghs_secret_123456"));
-        assert_eq!(map.get("GITHUB_TOKEN").map(String::as_str), Some("ghs_secret_123456"));
-        assert_eq!(map.get("GIT_TERMINAL_PROMPT").map(String::as_str), Some("0"));
+        assert_eq!(
+            map.get("GH_TOKEN").map(String::as_str),
+            Some("ghs_secret_123456")
+        );
+        assert_eq!(
+            map.get("GITHUB_TOKEN").map(String::as_str),
+            Some("ghs_secret_123456")
+        );
+        assert_eq!(
+            map.get("GIT_TERMINAL_PROMPT").map(String::as_str),
+            Some("0")
+        );
         assert_eq!(map.get("GIT_CONFIG_COUNT").map(String::as_str), Some("3"));
         assert_eq!(
             map.get("GIT_CONFIG_KEY_0").map(String::as_str),
@@ -1109,5 +1176,89 @@ mod tests {
         assert!(persisted.contains("_TAIL_MARKER"));
         assert!(persisted.len() < 3_000);
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod isolation_tests {
+    use super::*;
+
+    fn suite(root: &Path) -> ToolSuite {
+        ToolSuite::new(
+            root.into(),
+            root.into(),
+            SandboxPolicy::default(),
+            vec![],
+            vec![],
+            McpHub::default(),
+            ProcessRegistry::new(),
+        )
+    }
+
+    #[tokio::test]
+    async fn simultaneous_results_consumed_once() -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let tools = suite(tmp.path());
+        let cancel = CancellationToken::new();
+        for i in 0..8 {
+            let result = tools
+                .exec_bash(
+                    &json!({"command":format!("echo marker{i}"),"run_in_background":true}),
+                    &cancel,
+                )
+                .await;
+            assert!(!result.is_error);
+        }
+        let mut all = Vec::new();
+        while tools.has_background_work() {
+            all.extend(
+                tokio::time::timeout(
+                    Duration::from_secs(5),
+                    tools.wait_for_background_results(&cancel),
+                )
+                .await?,
+            );
+        }
+        assert_eq!(all.len(), 8);
+        for i in 0..8 {
+            assert_eq!(
+                all.iter()
+                    .filter(|s| s.contains(&format!("marker{i}")))
+                    .count(),
+                1
+            );
+        }
+        assert!(tools.finish_background().await.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn parent_baseline_survives_child_reads_and_writes_through_aliases() -> std::io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let parent = suite(root);
+        std::fs::write(root.join("a"), "first")?;
+        std::os::unix::fs::symlink("a", root.join("alias"))?;
+        std::fs::create_dir(root.join("dir"))?;
+        assert!(!parent.exec_read_file(&json!({"path":"alias"})).is_error);
+        let child = parent.for_subagent();
+        assert!(
+            !child
+                .exec_write_file(&json!({"path":"dir/../a","content":"other"}))
+                .is_error
+        );
+        assert!(!child.exec_read_file(&json!({"path":"a"})).is_error);
+        let edit = json!({"path":"./a","old_text":"other","new_text":"done"});
+        assert!(parent.exec_edit_file(&edit).is_error);
+        assert!(
+            parent
+                .exec_write_file(&json!({"path":"alias","content":"unexpected"}))
+                .is_error
+        );
+        assert_eq!(std::fs::read_to_string(root.join("a"))?, "other");
+        assert!(!parent.exec_read_file(&json!({"path":"dir/../a"})).is_error);
+        assert!(!parent.exec_edit_file(&edit).is_error);
+        assert_eq!(std::fs::read_to_string(root.join("a"))?, "done");
+        Ok(())
     }
 }

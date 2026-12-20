@@ -176,4 +176,14 @@ public interface ProjectOrBuilder extends
    * @return The updatedAtUnixMs.
    */
   long getUpdatedAtUnixMs();
+
+  /**
+   * <pre>
+   * Explicit selection (including none). Older nonempty lists remain explicit.
+   * </pre>
+   *
+   * <code>bool use_default_mcp_ids = 15 [json_name = "useDefaultMcpIds"];</code>
+   * @return The useDefaultMcpIds.
+   */
+  boolean getUseDefaultMcpIds();
 }

@@ -712,8 +712,12 @@ type TaskCommitBundle struct {
 	PauseReason          PauseReason            `protobuf:"varint,12,opt,name=pause_reason,json=pauseReason,proto3,enum=harness.v1.PauseReason" json:"pause_reason,omitempty"`
 	PauseDetail          string                 `protobuf:"bytes,13,opt,name=pause_detail,json=pauseDetail,proto3" json:"pause_detail,omitempty"`
 	GoalUnverifiedReason string                 `protobuf:"bytes,14,opt,name=goal_unverified_reason,json=goalUnverifiedReason,proto3" json:"goal_unverified_reason,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Replace even when final_todos is empty. Legacy non-empty lists still replace.
+	ReplaceTodos bool `protobuf:"varint,15,opt,name=replace_todos,json=replaceTodos,proto3" json:"replace_todos,omitempty"`
+	// Stable across retries of this run's final submission. Zero denotes a legacy worker.
+	CommitVersion uint64 `protobuf:"varint,16,opt,name=commit_version,json=commitVersion,proto3" json:"commit_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TaskCommitBundle) Reset() {
@@ -842,6 +846,20 @@ func (x *TaskCommitBundle) GetGoalUnverifiedReason() string {
 		return x.GoalUnverifiedReason
 	}
 	return ""
+}
+
+func (x *TaskCommitBundle) GetReplaceTodos() bool {
+	if x != nil {
+		return x.ReplaceTodos
+	}
+	return false
+}
+
+func (x *TaskCommitBundle) GetCommitVersion() uint64 {
+	if x != nil {
+		return x.CommitVersion
+	}
+	return 0
 }
 
 type ToolStartDelta struct {
@@ -1594,6 +1612,110 @@ func (x *RunPaused) GetGoalUnverifiedReason() string {
 	return ""
 }
 
+type McpServerStatus struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ServerId      string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	Tools         []string               `protobuf:"bytes,2,rep,name=tools,proto3" json:"tools,omitempty"`
+	Error         string                 `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *McpServerStatus) Reset() {
+	*x = McpServerStatus{}
+	mi := &file_harness_v1_execution_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *McpServerStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*McpServerStatus) ProtoMessage() {}
+
+func (x *McpServerStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_execution_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use McpServerStatus.ProtoReflect.Descriptor instead.
+func (*McpServerStatus) Descriptor() ([]byte, []int) {
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *McpServerStatus) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
+func (x *McpServerStatus) GetTools() []string {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+func (x *McpServerStatus) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type McpDiscovery struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Servers       []*McpServerStatus     `protobuf:"bytes,1,rep,name=servers,proto3" json:"servers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *McpDiscovery) Reset() {
+	*x = McpDiscovery{}
+	mi := &file_harness_v1_execution_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *McpDiscovery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*McpDiscovery) ProtoMessage() {}
+
+func (x *McpDiscovery) ProtoReflect() protoreflect.Message {
+	mi := &file_harness_v1_execution_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use McpDiscovery.ProtoReflect.Descriptor instead.
+func (*McpDiscovery) Descriptor() ([]byte, []int) {
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *McpDiscovery) GetServers() []*McpServerStatus {
+	if x != nil {
+		return x.Servers
+	}
+	return nil
+}
+
 type RunEvent struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	RunId           string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -1615,6 +1737,7 @@ type RunEvent struct {
 	//	*RunEvent_RunCompleted
 	//	*RunEvent_RunFailed
 	//	*RunEvent_RunPaused
+	//	*RunEvent_McpDiscovery
 	Payload       isRunEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1622,7 +1745,7 @@ type RunEvent struct {
 
 func (x *RunEvent) Reset() {
 	*x = RunEvent{}
-	mi := &file_harness_v1_execution_proto_msgTypes[15]
+	mi := &file_harness_v1_execution_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1634,7 +1757,7 @@ func (x *RunEvent) String() string {
 func (*RunEvent) ProtoMessage() {}
 
 func (x *RunEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[15]
+	mi := &file_harness_v1_execution_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1647,7 +1770,7 @@ func (x *RunEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunEvent.ProtoReflect.Descriptor instead.
 func (*RunEvent) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{15}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RunEvent) GetRunId() string {
@@ -1802,6 +1925,15 @@ func (x *RunEvent) GetRunPaused() *RunPaused {
 	return nil
 }
 
+func (x *RunEvent) GetMcpDiscovery() *McpDiscovery {
+	if x != nil {
+		if x, ok := x.Payload.(*RunEvent_McpDiscovery); ok {
+			return x.McpDiscovery
+		}
+	}
+	return nil
+}
+
 type isRunEvent_Payload interface {
 	isRunEvent_Payload()
 }
@@ -1858,6 +1990,10 @@ type RunEvent_RunPaused struct {
 	RunPaused *RunPaused `protobuf:"bytes,17,opt,name=run_paused,json=runPaused,proto3,oneof"`
 }
 
+type RunEvent_McpDiscovery struct {
+	McpDiscovery *McpDiscovery `protobuf:"bytes,18,opt,name=mcp_discovery,json=mcpDiscovery,proto3,oneof"`
+}
+
 func (*RunEvent_StatusChanged) isRunEvent_Payload() {}
 
 func (*RunEvent_StreamDelta) isRunEvent_Payload() {}
@@ -1884,6 +2020,8 @@ func (*RunEvent_RunFailed) isRunEvent_Payload() {}
 
 func (*RunEvent_RunPaused) isRunEvent_Payload() {}
 
+func (*RunEvent_McpDiscovery) isRunEvent_Payload() {}
+
 type RunRecord struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	RunId                string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -1904,7 +2042,7 @@ type RunRecord struct {
 
 func (x *RunRecord) Reset() {
 	*x = RunRecord{}
-	mi := &file_harness_v1_execution_proto_msgTypes[16]
+	mi := &file_harness_v1_execution_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +2054,7 @@ func (x *RunRecord) String() string {
 func (*RunRecord) ProtoMessage() {}
 
 func (x *RunRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[16]
+	mi := &file_harness_v1_execution_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +2067,7 @@ func (x *RunRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunRecord.ProtoReflect.Descriptor instead.
 func (*RunRecord) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{16}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RunRecord) GetRunId() string {
@@ -2041,14 +2179,18 @@ type SubmitTurnRequest struct {
 	// When explicitly set (including REASONING_EFFORT_UNSPECIFIED), it overrides the profile setting.
 	LightweightReasoningEffort *ReasoningEffort `protobuf:"varint,17,opt,name=lightweight_reasoning_effort,json=lightweightReasoningEffort,proto3,enum=harness.v1.ReasoningEffort,oneof" json:"lightweight_reasoning_effort,omitempty"`
 	// Resume a paused or interrupted session without appending a new user message.
-	ContinueRun   bool `protobuf:"varint,18,opt,name=continue_run,json=continueRun,proto3" json:"continue_run,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ContinueRun bool `protobuf:"varint,18,opt,name=continue_run,json=continueRun,proto3" json:"continue_run,omitempty"`
+	// Populated policy_override fields replace project values. Also apply these
+	// leaf paths for explicit false, zero, empty string or empty list (proto names,
+	// e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+	PolicyOverrideFields []string `protobuf:"bytes,19,rep,name=policy_override_fields,json=policyOverrideFields,proto3" json:"policy_override_fields,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *SubmitTurnRequest) Reset() {
 	*x = SubmitTurnRequest{}
-	mi := &file_harness_v1_execution_proto_msgTypes[17]
+	mi := &file_harness_v1_execution_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2060,7 +2202,7 @@ func (x *SubmitTurnRequest) String() string {
 func (*SubmitTurnRequest) ProtoMessage() {}
 
 func (x *SubmitTurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[17]
+	mi := &file_harness_v1_execution_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2073,7 +2215,7 @@ func (x *SubmitTurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitTurnRequest.ProtoReflect.Descriptor instead.
 func (*SubmitTurnRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{17}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SubmitTurnRequest) GetProjectId() string {
@@ -2202,6 +2344,13 @@ func (x *SubmitTurnRequest) GetContinueRun() bool {
 	return false
 }
 
+func (x *SubmitTurnRequest) GetPolicyOverrideFields() []string {
+	if x != nil {
+		return x.PolicyOverrideFields
+	}
+	return nil
+}
+
 type SubmitTurnResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -2214,7 +2363,7 @@ type SubmitTurnResponse struct {
 
 func (x *SubmitTurnResponse) Reset() {
 	*x = SubmitTurnResponse{}
-	mi := &file_harness_v1_execution_proto_msgTypes[18]
+	mi := &file_harness_v1_execution_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2226,7 +2375,7 @@ func (x *SubmitTurnResponse) String() string {
 func (*SubmitTurnResponse) ProtoMessage() {}
 
 func (x *SubmitTurnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[18]
+	mi := &file_harness_v1_execution_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2239,7 +2388,7 @@ func (x *SubmitTurnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitTurnResponse.ProtoReflect.Descriptor instead.
 func (*SubmitTurnResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{18}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SubmitTurnResponse) GetRunId() string {
@@ -2280,7 +2429,7 @@ type SubscribeRunEventsRequest struct {
 
 func (x *SubscribeRunEventsRequest) Reset() {
 	*x = SubscribeRunEventsRequest{}
-	mi := &file_harness_v1_execution_proto_msgTypes[19]
+	mi := &file_harness_v1_execution_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2292,7 +2441,7 @@ func (x *SubscribeRunEventsRequest) String() string {
 func (*SubscribeRunEventsRequest) ProtoMessage() {}
 
 func (x *SubscribeRunEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[19]
+	mi := &file_harness_v1_execution_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2305,7 +2454,7 @@ func (x *SubscribeRunEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribeRunEventsRequest.ProtoReflect.Descriptor instead.
 func (*SubscribeRunEventsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{19}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SubscribeRunEventsRequest) GetRunId() string {
@@ -2331,7 +2480,7 @@ type ResolveInterruptRequest struct {
 
 func (x *ResolveInterruptRequest) Reset() {
 	*x = ResolveInterruptRequest{}
-	mi := &file_harness_v1_execution_proto_msgTypes[20]
+	mi := &file_harness_v1_execution_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2343,7 +2492,7 @@ func (x *ResolveInterruptRequest) String() string {
 func (*ResolveInterruptRequest) ProtoMessage() {}
 
 func (x *ResolveInterruptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[20]
+	mi := &file_harness_v1_execution_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2356,7 +2505,7 @@ func (x *ResolveInterruptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveInterruptRequest.ProtoReflect.Descriptor instead.
 func (*ResolveInterruptRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{20}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ResolveInterruptRequest) GetResolution() *InterruptResolution {
@@ -2375,7 +2524,7 @@ type ResolveInterruptResponse struct {
 
 func (x *ResolveInterruptResponse) Reset() {
 	*x = ResolveInterruptResponse{}
-	mi := &file_harness_v1_execution_proto_msgTypes[21]
+	mi := &file_harness_v1_execution_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2387,7 +2536,7 @@ func (x *ResolveInterruptResponse) String() string {
 func (*ResolveInterruptResponse) ProtoMessage() {}
 
 func (x *ResolveInterruptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[21]
+	mi := &file_harness_v1_execution_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2400,7 +2549,7 @@ func (x *ResolveInterruptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveInterruptResponse.ProtoReflect.Descriptor instead.
 func (*ResolveInterruptResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{21}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ResolveInterruptResponse) GetOk() bool {
@@ -2420,7 +2569,7 @@ type CancelRunRequest struct {
 
 func (x *CancelRunRequest) Reset() {
 	*x = CancelRunRequest{}
-	mi := &file_harness_v1_execution_proto_msgTypes[22]
+	mi := &file_harness_v1_execution_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2432,7 +2581,7 @@ func (x *CancelRunRequest) String() string {
 func (*CancelRunRequest) ProtoMessage() {}
 
 func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[22]
+	mi := &file_harness_v1_execution_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2445,7 +2594,7 @@ func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunRequest.ProtoReflect.Descriptor instead.
 func (*CancelRunRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{22}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CancelRunRequest) GetRunId() string {
@@ -2471,7 +2620,7 @@ type CancelRunResponse struct {
 
 func (x *CancelRunResponse) Reset() {
 	*x = CancelRunResponse{}
-	mi := &file_harness_v1_execution_proto_msgTypes[23]
+	mi := &file_harness_v1_execution_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2483,7 +2632,7 @@ func (x *CancelRunResponse) String() string {
 func (*CancelRunResponse) ProtoMessage() {}
 
 func (x *CancelRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[23]
+	mi := &file_harness_v1_execution_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2496,7 +2645,7 @@ func (x *CancelRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunResponse.ProtoReflect.Descriptor instead.
 func (*CancelRunResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{23}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CancelRunResponse) GetOk() bool {
@@ -2515,7 +2664,7 @@ type GetRunRequest struct {
 
 func (x *GetRunRequest) Reset() {
 	*x = GetRunRequest{}
-	mi := &file_harness_v1_execution_proto_msgTypes[24]
+	mi := &file_harness_v1_execution_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2527,7 +2676,7 @@ func (x *GetRunRequest) String() string {
 func (*GetRunRequest) ProtoMessage() {}
 
 func (x *GetRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[24]
+	mi := &file_harness_v1_execution_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2540,7 +2689,7 @@ func (x *GetRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunRequest.ProtoReflect.Descriptor instead.
 func (*GetRunRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{24}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetRunRequest) GetRunId() string {
@@ -2559,7 +2708,7 @@ type GetRunResponse struct {
 
 func (x *GetRunResponse) Reset() {
 	*x = GetRunResponse{}
-	mi := &file_harness_v1_execution_proto_msgTypes[25]
+	mi := &file_harness_v1_execution_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2571,7 +2720,7 @@ func (x *GetRunResponse) String() string {
 func (*GetRunResponse) ProtoMessage() {}
 
 func (x *GetRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[25]
+	mi := &file_harness_v1_execution_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2584,7 +2733,7 @@ func (x *GetRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunResponse.ProtoReflect.Descriptor instead.
 func (*GetRunResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{25}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetRunResponse) GetRun() *RunRecord {
@@ -2604,7 +2753,7 @@ type ListRunsRequest struct {
 
 func (x *ListRunsRequest) Reset() {
 	*x = ListRunsRequest{}
-	mi := &file_harness_v1_execution_proto_msgTypes[26]
+	mi := &file_harness_v1_execution_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2616,7 +2765,7 @@ func (x *ListRunsRequest) String() string {
 func (*ListRunsRequest) ProtoMessage() {}
 
 func (x *ListRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[26]
+	mi := &file_harness_v1_execution_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2629,7 +2778,7 @@ func (x *ListRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListRunsRequest) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{26}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListRunsRequest) GetSessionId() string {
@@ -2655,7 +2804,7 @@ type ListRunsResponse struct {
 
 func (x *ListRunsResponse) Reset() {
 	*x = ListRunsResponse{}
-	mi := &file_harness_v1_execution_proto_msgTypes[27]
+	mi := &file_harness_v1_execution_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2667,7 +2816,7 @@ func (x *ListRunsResponse) String() string {
 func (*ListRunsResponse) ProtoMessage() {}
 
 func (x *ListRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_harness_v1_execution_proto_msgTypes[27]
+	mi := &file_harness_v1_execution_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2680,7 +2829,7 @@ func (x *ListRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListRunsResponse) Descriptor() ([]byte, []int) {
-	return file_harness_v1_execution_proto_rawDescGZIP(), []int{27}
+	return file_harness_v1_execution_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListRunsResponse) GetRuns() []*RunRecord {
@@ -2742,7 +2891,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x1fgithub_token_expires_at_unix_ms\x18\x14 \x01(\x03R\x1agithubTokenExpiresAtUnixMs\x12&\n" +
 	"\x0fgithub_bot_name\x18\x15 \x01(\tR\rgithubBotName\x12(\n" +
 	"\x10github_bot_email\x18\x16 \x01(\tR\x0egithubBotEmail\x12!\n" +
-	"\fcontinue_run\x18\x17 \x01(\bR\vcontinueRun\"\xcc\x05\n" +
+	"\fcontinue_run\x18\x17 \x01(\bR\vcontinueRun\"\x98\x06\n" +
 	"\x10TaskCommitBundle\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -2761,7 +2910,9 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\ffile_changes\x18\v \x03(\v2\x1a.harness.v1.FileChangeDiffR\vfileChanges\x12:\n" +
 	"\fpause_reason\x18\f \x01(\x0e2\x17.harness.v1.PauseReasonR\vpauseReason\x12!\n" +
 	"\fpause_detail\x18\r \x01(\tR\vpauseDetail\x124\n" +
-	"\x16goal_unverified_reason\x18\x0e \x01(\tR\x14goalUnverifiedReason\"M\n" +
+	"\x16goal_unverified_reason\x18\x0e \x01(\tR\x14goalUnverifiedReason\x12#\n" +
+	"\rreplace_todos\x18\x0f \x01(\bR\freplaceTodos\x12%\n" +
+	"\x0ecommit_version\x18\x10 \x01(\x04R\rcommitVersion\"M\n" +
 	"\x0eToolStartDelta\x12\x1e\n" +
 	"\vtool_use_id\x18\x01 \x01(\tR\ttoolUseId\x12\x1b\n" +
 	"\ttool_name\x18\x02 \x01(\tR\btoolName\"S\n" +
@@ -2827,7 +2978,13 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"gitOutcome\x127\n" +
 	"\vtotal_usage\x18\x05 \x01(\v2\x16.harness.v1.TokenUsageR\n" +
 	"totalUsage\x124\n" +
-	"\x16goal_unverified_reason\x18\x06 \x01(\tR\x14goalUnverifiedReason\"\xd9\a\n" +
+	"\x16goal_unverified_reason\x18\x06 \x01(\tR\x14goalUnverifiedReason\"Z\n" +
+	"\x0fMcpServerStatus\x12\x1b\n" +
+	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x14\n" +
+	"\x05tools\x18\x02 \x03(\tR\x05tools\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"E\n" +
+	"\fMcpDiscovery\x125\n" +
+	"\aservers\x18\x01 \x03(\v2\x1b.harness.v1.McpServerStatusR\aservers\"\x9a\b\n" +
 	"\bRunEvent\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -2849,7 +3006,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\n" +
 	"run_failed\x18\x10 \x01(\v2\x15.harness.v1.RunFailedH\x00R\trunFailed\x126\n" +
 	"\n" +
-	"run_paused\x18\x11 \x01(\v2\x15.harness.v1.RunPausedH\x00R\trunPausedB\t\n" +
+	"run_paused\x18\x11 \x01(\v2\x15.harness.v1.RunPausedH\x00R\trunPaused\x12?\n" +
+	"\rmcp_discovery\x18\x12 \x01(\v2\x18.harness.v1.McpDiscoveryH\x00R\fmcpDiscoveryB\t\n" +
 	"\apayload\"\xe1\x03\n" +
 	"\tRunRecord\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
@@ -2867,7 +3025,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\fpause_reason\x18\n" +
 	" \x01(\x0e2\x17.harness.v1.PauseReasonR\vpauseReason\x12!\n" +
 	"\fpause_detail\x18\v \x01(\tR\vpauseDetail\x124\n" +
-	"\x16goal_unverified_reason\x18\f \x01(\tR\x14goalUnverifiedReason\"\xf8\a\n" +
+	"\x16goal_unverified_reason\x18\f \x01(\tR\x14goalUnverifiedReason\"\xae\b\n" +
 	"\x11SubmitTurnRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
@@ -2891,7 +3049,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x0finline_dispatch\x18\x0f \x01(\v2\x1e.harness.v1.TaskDispatchBundleR\x0einlineDispatch\x12'\n" +
 	"\x0fcompact_context\x18\x10 \x01(\bR\x0ecompactContext\x12b\n" +
 	"\x1clightweight_reasoning_effort\x18\x11 \x01(\x0e2\x1b.harness.v1.ReasoningEffortH\x00R\x1alightweightReasoningEffort\x88\x01\x01\x12!\n" +
-	"\fcontinue_run\x18\x12 \x01(\bR\vcontinueRunB\x1f\n" +
+	"\fcontinue_run\x18\x12 \x01(\bR\vcontinueRun\x124\n" +
+	"\x16policy_override_fields\x18\x13 \x03(\tR\x14policyOverrideFieldsB\x1f\n" +
 	"\x1d_lightweight_reasoning_effort\"\x9a\x01\n" +
 	"\x12SubmitTurnResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
@@ -2974,7 +3133,7 @@ func file_harness_v1_execution_proto_rawDescGZIP() []byte {
 }
 
 var file_harness_v1_execution_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_harness_v1_execution_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_harness_v1_execution_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_harness_v1_execution_proto_goTypes = []any{
 	(RunStatus)(0),                    // 0: harness.v1.RunStatus
 	(InterruptKind)(0),                // 1: harness.v1.InterruptKind
@@ -2994,109 +3153,113 @@ var file_harness_v1_execution_proto_goTypes = []any{
 	(*RunCompleted)(nil),              // 15: harness.v1.RunCompleted
 	(*RunFailed)(nil),                 // 16: harness.v1.RunFailed
 	(*RunPaused)(nil),                 // 17: harness.v1.RunPaused
-	(*RunEvent)(nil),                  // 18: harness.v1.RunEvent
-	(*RunRecord)(nil),                 // 19: harness.v1.RunRecord
-	(*SubmitTurnRequest)(nil),         // 20: harness.v1.SubmitTurnRequest
-	(*SubmitTurnResponse)(nil),        // 21: harness.v1.SubmitTurnResponse
-	(*SubscribeRunEventsRequest)(nil), // 22: harness.v1.SubscribeRunEventsRequest
-	(*ResolveInterruptRequest)(nil),   // 23: harness.v1.ResolveInterruptRequest
-	(*ResolveInterruptResponse)(nil),  // 24: harness.v1.ResolveInterruptResponse
-	(*CancelRunRequest)(nil),          // 25: harness.v1.CancelRunRequest
-	(*CancelRunResponse)(nil),         // 26: harness.v1.CancelRunResponse
-	(*GetRunRequest)(nil),             // 27: harness.v1.GetRunRequest
-	(*GetRunResponse)(nil),            // 28: harness.v1.GetRunResponse
-	(*ListRunsRequest)(nil),           // 29: harness.v1.ListRunsRequest
-	(*ListRunsResponse)(nil),          // 30: harness.v1.ListRunsResponse
-	(*ChatMessage)(nil),               // 31: harness.v1.ChatMessage
-	(*TodoItem)(nil),                  // 32: harness.v1.TodoItem
-	(*MemoryItem)(nil),                // 33: harness.v1.MemoryItem
-	(*SkillBundle)(nil),               // 34: harness.v1.SkillBundle
-	(*McpServerSpec)(nil),             // 35: harness.v1.McpServerSpec
-	(*AcpAgentSpec)(nil),              // 36: harness.v1.AcpAgentSpec
-	(*ModelRouting)(nil),              // 37: harness.v1.ModelRouting
-	(*ExecutionPolicy)(nil),           // 38: harness.v1.ExecutionPolicy
-	(*MemoryMutation)(nil),            // 39: harness.v1.MemoryMutation
-	(*GitOutcome)(nil),                // 40: harness.v1.GitOutcome
-	(*ArtifactMeta)(nil),              // 41: harness.v1.ArtifactMeta
-	(*UsageRecord)(nil),               // 42: harness.v1.UsageRecord
-	(*FileChangeDiff)(nil),            // 43: harness.v1.FileChangeDiff
-	(PauseReason)(0),                  // 44: harness.v1.PauseReason
-	(*TokenUsage)(nil),                // 45: harness.v1.TokenUsage
-	(ReasoningEffort)(0),              // 46: harness.v1.ReasoningEffort
+	(*McpServerStatus)(nil),           // 18: harness.v1.McpServerStatus
+	(*McpDiscovery)(nil),              // 19: harness.v1.McpDiscovery
+	(*RunEvent)(nil),                  // 20: harness.v1.RunEvent
+	(*RunRecord)(nil),                 // 21: harness.v1.RunRecord
+	(*SubmitTurnRequest)(nil),         // 22: harness.v1.SubmitTurnRequest
+	(*SubmitTurnResponse)(nil),        // 23: harness.v1.SubmitTurnResponse
+	(*SubscribeRunEventsRequest)(nil), // 24: harness.v1.SubscribeRunEventsRequest
+	(*ResolveInterruptRequest)(nil),   // 25: harness.v1.ResolveInterruptRequest
+	(*ResolveInterruptResponse)(nil),  // 26: harness.v1.ResolveInterruptResponse
+	(*CancelRunRequest)(nil),          // 27: harness.v1.CancelRunRequest
+	(*CancelRunResponse)(nil),         // 28: harness.v1.CancelRunResponse
+	(*GetRunRequest)(nil),             // 29: harness.v1.GetRunRequest
+	(*GetRunResponse)(nil),            // 30: harness.v1.GetRunResponse
+	(*ListRunsRequest)(nil),           // 31: harness.v1.ListRunsRequest
+	(*ListRunsResponse)(nil),          // 32: harness.v1.ListRunsResponse
+	(*ChatMessage)(nil),               // 33: harness.v1.ChatMessage
+	(*TodoItem)(nil),                  // 34: harness.v1.TodoItem
+	(*MemoryItem)(nil),                // 35: harness.v1.MemoryItem
+	(*SkillBundle)(nil),               // 36: harness.v1.SkillBundle
+	(*McpServerSpec)(nil),             // 37: harness.v1.McpServerSpec
+	(*AcpAgentSpec)(nil),              // 38: harness.v1.AcpAgentSpec
+	(*ModelRouting)(nil),              // 39: harness.v1.ModelRouting
+	(*ExecutionPolicy)(nil),           // 40: harness.v1.ExecutionPolicy
+	(*MemoryMutation)(nil),            // 41: harness.v1.MemoryMutation
+	(*GitOutcome)(nil),                // 42: harness.v1.GitOutcome
+	(*ArtifactMeta)(nil),              // 43: harness.v1.ArtifactMeta
+	(*UsageRecord)(nil),               // 44: harness.v1.UsageRecord
+	(*FileChangeDiff)(nil),            // 45: harness.v1.FileChangeDiff
+	(PauseReason)(0),                  // 46: harness.v1.PauseReason
+	(*TokenUsage)(nil),                // 47: harness.v1.TokenUsage
+	(ReasoningEffort)(0),              // 48: harness.v1.ReasoningEffort
 }
 var file_harness_v1_execution_proto_depIdxs = []int32{
 	4,  // 0: harness.v1.WorkspaceSource.git:type_name -> harness.v1.GitWorkspace
 	3,  // 1: harness.v1.TaskDispatchBundle.target:type_name -> harness.v1.ComputeTarget
 	5,  // 2: harness.v1.TaskDispatchBundle.workspace:type_name -> harness.v1.WorkspaceSource
-	31, // 3: harness.v1.TaskDispatchBundle.history_messages:type_name -> harness.v1.ChatMessage
-	32, // 4: harness.v1.TaskDispatchBundle.todos:type_name -> harness.v1.TodoItem
-	31, // 5: harness.v1.TaskDispatchBundle.user_input:type_name -> harness.v1.ChatMessage
-	33, // 6: harness.v1.TaskDispatchBundle.memories:type_name -> harness.v1.MemoryItem
-	34, // 7: harness.v1.TaskDispatchBundle.skills:type_name -> harness.v1.SkillBundle
-	35, // 8: harness.v1.TaskDispatchBundle.mcp_servers:type_name -> harness.v1.McpServerSpec
-	36, // 9: harness.v1.TaskDispatchBundle.acp_agents:type_name -> harness.v1.AcpAgentSpec
-	37, // 10: harness.v1.TaskDispatchBundle.models:type_name -> harness.v1.ModelRouting
-	38, // 11: harness.v1.TaskDispatchBundle.policy:type_name -> harness.v1.ExecutionPolicy
-	31, // 12: harness.v1.TaskCommitBundle.final_messages:type_name -> harness.v1.ChatMessage
-	32, // 13: harness.v1.TaskCommitBundle.final_todos:type_name -> harness.v1.TodoItem
-	39, // 14: harness.v1.TaskCommitBundle.memory_mutations:type_name -> harness.v1.MemoryMutation
-	40, // 15: harness.v1.TaskCommitBundle.git_outcome:type_name -> harness.v1.GitOutcome
-	41, // 16: harness.v1.TaskCommitBundle.artifacts:type_name -> harness.v1.ArtifactMeta
-	42, // 17: harness.v1.TaskCommitBundle.usage_records:type_name -> harness.v1.UsageRecord
-	43, // 18: harness.v1.TaskCommitBundle.file_changes:type_name -> harness.v1.FileChangeDiff
-	44, // 19: harness.v1.TaskCommitBundle.pause_reason:type_name -> harness.v1.PauseReason
+	33, // 3: harness.v1.TaskDispatchBundle.history_messages:type_name -> harness.v1.ChatMessage
+	34, // 4: harness.v1.TaskDispatchBundle.todos:type_name -> harness.v1.TodoItem
+	33, // 5: harness.v1.TaskDispatchBundle.user_input:type_name -> harness.v1.ChatMessage
+	35, // 6: harness.v1.TaskDispatchBundle.memories:type_name -> harness.v1.MemoryItem
+	36, // 7: harness.v1.TaskDispatchBundle.skills:type_name -> harness.v1.SkillBundle
+	37, // 8: harness.v1.TaskDispatchBundle.mcp_servers:type_name -> harness.v1.McpServerSpec
+	38, // 9: harness.v1.TaskDispatchBundle.acp_agents:type_name -> harness.v1.AcpAgentSpec
+	39, // 10: harness.v1.TaskDispatchBundle.models:type_name -> harness.v1.ModelRouting
+	40, // 11: harness.v1.TaskDispatchBundle.policy:type_name -> harness.v1.ExecutionPolicy
+	33, // 12: harness.v1.TaskCommitBundle.final_messages:type_name -> harness.v1.ChatMessage
+	34, // 13: harness.v1.TaskCommitBundle.final_todos:type_name -> harness.v1.TodoItem
+	41, // 14: harness.v1.TaskCommitBundle.memory_mutations:type_name -> harness.v1.MemoryMutation
+	42, // 15: harness.v1.TaskCommitBundle.git_outcome:type_name -> harness.v1.GitOutcome
+	43, // 16: harness.v1.TaskCommitBundle.artifacts:type_name -> harness.v1.ArtifactMeta
+	44, // 17: harness.v1.TaskCommitBundle.usage_records:type_name -> harness.v1.UsageRecord
+	45, // 18: harness.v1.TaskCommitBundle.file_changes:type_name -> harness.v1.FileChangeDiff
+	46, // 19: harness.v1.TaskCommitBundle.pause_reason:type_name -> harness.v1.PauseReason
 	8,  // 20: harness.v1.StreamDelta.tool_start:type_name -> harness.v1.ToolStartDelta
 	9,  // 21: harness.v1.StreamDelta.tool_input:type_name -> harness.v1.ToolInputDelta
 	1,  // 22: harness.v1.InterruptRequest.kind:type_name -> harness.v1.InterruptKind
 	2,  // 23: harness.v1.InterruptResolution.decision:type_name -> harness.v1.InterruptDecision
 	0,  // 24: harness.v1.RunStatusChanged.status:type_name -> harness.v1.RunStatus
-	32, // 25: harness.v1.TodosUpdated.todos:type_name -> harness.v1.TodoItem
-	40, // 26: harness.v1.RunCompleted.git_outcome:type_name -> harness.v1.GitOutcome
-	45, // 27: harness.v1.RunCompleted.total_usage:type_name -> harness.v1.TokenUsage
-	44, // 28: harness.v1.RunPaused.reason:type_name -> harness.v1.PauseReason
-	40, // 29: harness.v1.RunPaused.git_outcome:type_name -> harness.v1.GitOutcome
-	45, // 30: harness.v1.RunPaused.total_usage:type_name -> harness.v1.TokenUsage
-	13, // 31: harness.v1.RunEvent.status_changed:type_name -> harness.v1.RunStatusChanged
-	10, // 32: harness.v1.RunEvent.stream_delta:type_name -> harness.v1.StreamDelta
-	31, // 33: harness.v1.RunEvent.message_appended:type_name -> harness.v1.ChatMessage
-	14, // 34: harness.v1.RunEvent.todos_updated:type_name -> harness.v1.TodosUpdated
-	11, // 35: harness.v1.RunEvent.interrupt_raised:type_name -> harness.v1.InterruptRequest
-	12, // 36: harness.v1.RunEvent.interrupt_resolved:type_name -> harness.v1.InterruptResolution
-	43, // 37: harness.v1.RunEvent.file_changed:type_name -> harness.v1.FileChangeDiff
-	41, // 38: harness.v1.RunEvent.artifact_uploaded:type_name -> harness.v1.ArtifactMeta
-	42, // 39: harness.v1.RunEvent.usage_recorded:type_name -> harness.v1.UsageRecord
-	15, // 40: harness.v1.RunEvent.run_completed:type_name -> harness.v1.RunCompleted
-	16, // 41: harness.v1.RunEvent.run_failed:type_name -> harness.v1.RunFailed
-	17, // 42: harness.v1.RunEvent.run_paused:type_name -> harness.v1.RunPaused
-	0,  // 43: harness.v1.RunRecord.status:type_name -> harness.v1.RunStatus
-	44, // 44: harness.v1.RunRecord.pause_reason:type_name -> harness.v1.PauseReason
-	31, // 45: harness.v1.SubmitTurnRequest.user_input:type_name -> harness.v1.ChatMessage
-	3,  // 46: harness.v1.SubmitTurnRequest.target:type_name -> harness.v1.ComputeTarget
-	5,  // 47: harness.v1.SubmitTurnRequest.workspace_override:type_name -> harness.v1.WorkspaceSource
-	38, // 48: harness.v1.SubmitTurnRequest.policy_override:type_name -> harness.v1.ExecutionPolicy
-	6,  // 49: harness.v1.SubmitTurnRequest.inline_dispatch:type_name -> harness.v1.TaskDispatchBundle
-	46, // 50: harness.v1.SubmitTurnRequest.lightweight_reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	0,  // 51: harness.v1.SubmitTurnResponse.status:type_name -> harness.v1.RunStatus
-	12, // 52: harness.v1.ResolveInterruptRequest.resolution:type_name -> harness.v1.InterruptResolution
-	19, // 53: harness.v1.GetRunResponse.run:type_name -> harness.v1.RunRecord
-	19, // 54: harness.v1.ListRunsResponse.runs:type_name -> harness.v1.RunRecord
-	20, // 55: harness.v1.ExecutionService.SubmitTurn:input_type -> harness.v1.SubmitTurnRequest
-	22, // 56: harness.v1.ExecutionService.SubscribeRunEvents:input_type -> harness.v1.SubscribeRunEventsRequest
-	23, // 57: harness.v1.ExecutionService.ResolveInterrupt:input_type -> harness.v1.ResolveInterruptRequest
-	25, // 58: harness.v1.ExecutionService.CancelRun:input_type -> harness.v1.CancelRunRequest
-	27, // 59: harness.v1.ExecutionService.GetRun:input_type -> harness.v1.GetRunRequest
-	29, // 60: harness.v1.ExecutionService.ListRuns:input_type -> harness.v1.ListRunsRequest
-	21, // 61: harness.v1.ExecutionService.SubmitTurn:output_type -> harness.v1.SubmitTurnResponse
-	18, // 62: harness.v1.ExecutionService.SubscribeRunEvents:output_type -> harness.v1.RunEvent
-	24, // 63: harness.v1.ExecutionService.ResolveInterrupt:output_type -> harness.v1.ResolveInterruptResponse
-	26, // 64: harness.v1.ExecutionService.CancelRun:output_type -> harness.v1.CancelRunResponse
-	28, // 65: harness.v1.ExecutionService.GetRun:output_type -> harness.v1.GetRunResponse
-	30, // 66: harness.v1.ExecutionService.ListRuns:output_type -> harness.v1.ListRunsResponse
-	61, // [61:67] is the sub-list for method output_type
-	55, // [55:61] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	34, // 25: harness.v1.TodosUpdated.todos:type_name -> harness.v1.TodoItem
+	42, // 26: harness.v1.RunCompleted.git_outcome:type_name -> harness.v1.GitOutcome
+	47, // 27: harness.v1.RunCompleted.total_usage:type_name -> harness.v1.TokenUsage
+	46, // 28: harness.v1.RunPaused.reason:type_name -> harness.v1.PauseReason
+	42, // 29: harness.v1.RunPaused.git_outcome:type_name -> harness.v1.GitOutcome
+	47, // 30: harness.v1.RunPaused.total_usage:type_name -> harness.v1.TokenUsage
+	18, // 31: harness.v1.McpDiscovery.servers:type_name -> harness.v1.McpServerStatus
+	13, // 32: harness.v1.RunEvent.status_changed:type_name -> harness.v1.RunStatusChanged
+	10, // 33: harness.v1.RunEvent.stream_delta:type_name -> harness.v1.StreamDelta
+	33, // 34: harness.v1.RunEvent.message_appended:type_name -> harness.v1.ChatMessage
+	14, // 35: harness.v1.RunEvent.todos_updated:type_name -> harness.v1.TodosUpdated
+	11, // 36: harness.v1.RunEvent.interrupt_raised:type_name -> harness.v1.InterruptRequest
+	12, // 37: harness.v1.RunEvent.interrupt_resolved:type_name -> harness.v1.InterruptResolution
+	45, // 38: harness.v1.RunEvent.file_changed:type_name -> harness.v1.FileChangeDiff
+	43, // 39: harness.v1.RunEvent.artifact_uploaded:type_name -> harness.v1.ArtifactMeta
+	44, // 40: harness.v1.RunEvent.usage_recorded:type_name -> harness.v1.UsageRecord
+	15, // 41: harness.v1.RunEvent.run_completed:type_name -> harness.v1.RunCompleted
+	16, // 42: harness.v1.RunEvent.run_failed:type_name -> harness.v1.RunFailed
+	17, // 43: harness.v1.RunEvent.run_paused:type_name -> harness.v1.RunPaused
+	19, // 44: harness.v1.RunEvent.mcp_discovery:type_name -> harness.v1.McpDiscovery
+	0,  // 45: harness.v1.RunRecord.status:type_name -> harness.v1.RunStatus
+	46, // 46: harness.v1.RunRecord.pause_reason:type_name -> harness.v1.PauseReason
+	33, // 47: harness.v1.SubmitTurnRequest.user_input:type_name -> harness.v1.ChatMessage
+	3,  // 48: harness.v1.SubmitTurnRequest.target:type_name -> harness.v1.ComputeTarget
+	5,  // 49: harness.v1.SubmitTurnRequest.workspace_override:type_name -> harness.v1.WorkspaceSource
+	40, // 50: harness.v1.SubmitTurnRequest.policy_override:type_name -> harness.v1.ExecutionPolicy
+	6,  // 51: harness.v1.SubmitTurnRequest.inline_dispatch:type_name -> harness.v1.TaskDispatchBundle
+	48, // 52: harness.v1.SubmitTurnRequest.lightweight_reasoning_effort:type_name -> harness.v1.ReasoningEffort
+	0,  // 53: harness.v1.SubmitTurnResponse.status:type_name -> harness.v1.RunStatus
+	12, // 54: harness.v1.ResolveInterruptRequest.resolution:type_name -> harness.v1.InterruptResolution
+	21, // 55: harness.v1.GetRunResponse.run:type_name -> harness.v1.RunRecord
+	21, // 56: harness.v1.ListRunsResponse.runs:type_name -> harness.v1.RunRecord
+	22, // 57: harness.v1.ExecutionService.SubmitTurn:input_type -> harness.v1.SubmitTurnRequest
+	24, // 58: harness.v1.ExecutionService.SubscribeRunEvents:input_type -> harness.v1.SubscribeRunEventsRequest
+	25, // 59: harness.v1.ExecutionService.ResolveInterrupt:input_type -> harness.v1.ResolveInterruptRequest
+	27, // 60: harness.v1.ExecutionService.CancelRun:input_type -> harness.v1.CancelRunRequest
+	29, // 61: harness.v1.ExecutionService.GetRun:input_type -> harness.v1.GetRunRequest
+	31, // 62: harness.v1.ExecutionService.ListRuns:input_type -> harness.v1.ListRunsRequest
+	23, // 63: harness.v1.ExecutionService.SubmitTurn:output_type -> harness.v1.SubmitTurnResponse
+	20, // 64: harness.v1.ExecutionService.SubscribeRunEvents:output_type -> harness.v1.RunEvent
+	26, // 65: harness.v1.ExecutionService.ResolveInterrupt:output_type -> harness.v1.ResolveInterruptResponse
+	28, // 66: harness.v1.ExecutionService.CancelRun:output_type -> harness.v1.CancelRunResponse
+	30, // 67: harness.v1.ExecutionService.GetRun:output_type -> harness.v1.GetRunResponse
+	32, // 68: harness.v1.ExecutionService.ListRuns:output_type -> harness.v1.ListRunsResponse
+	63, // [63:69] is the sub-list for method output_type
+	57, // [57:63] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_execution_proto_init() }
@@ -3120,7 +3283,7 @@ func file_harness_v1_execution_proto_init() {
 		(*StreamDelta_ToolStart)(nil),
 		(*StreamDelta_ToolInput)(nil),
 	}
-	file_harness_v1_execution_proto_msgTypes[15].OneofWrappers = []any{
+	file_harness_v1_execution_proto_msgTypes[17].OneofWrappers = []any{
 		(*RunEvent_StatusChanged)(nil),
 		(*RunEvent_StreamDelta)(nil),
 		(*RunEvent_MessageAppended)(nil),
@@ -3134,15 +3297,16 @@ func file_harness_v1_execution_proto_init() {
 		(*RunEvent_RunCompleted)(nil),
 		(*RunEvent_RunFailed)(nil),
 		(*RunEvent_RunPaused)(nil),
+		(*RunEvent_McpDiscovery)(nil),
 	}
-	file_harness_v1_execution_proto_msgTypes[17].OneofWrappers = []any{}
+	file_harness_v1_execution_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_harness_v1_execution_proto_rawDesc), len(file_harness_v1_execution_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   28,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

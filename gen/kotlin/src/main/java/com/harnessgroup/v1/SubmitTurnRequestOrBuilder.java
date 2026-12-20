@@ -284,4 +284,53 @@ public interface SubmitTurnRequestOrBuilder extends
    * @return The continueRun.
    */
   boolean getContinueRun();
+
+  /**
+   * <pre>
+   * Populated policy_override fields replace project values. Also apply these
+   * leaf paths for explicit false, zero, empty string or empty list (proto names,
+   * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+   * </pre>
+   *
+   * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+   * @return A list containing the policyOverrideFields.
+   */
+  java.util.List<java.lang.String>
+      getPolicyOverrideFieldsList();
+  /**
+   * <pre>
+   * Populated policy_override fields replace project values. Also apply these
+   * leaf paths for explicit false, zero, empty string or empty list (proto names,
+   * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+   * </pre>
+   *
+   * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+   * @return The count of policyOverrideFields.
+   */
+  int getPolicyOverrideFieldsCount();
+  /**
+   * <pre>
+   * Populated policy_override fields replace project values. Also apply these
+   * leaf paths for explicit false, zero, empty string or empty list (proto names,
+   * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+   * </pre>
+   *
+   * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+   * @param index The index of the element to return.
+   * @return The policyOverrideFields at the given index.
+   */
+  java.lang.String getPolicyOverrideFields(int index);
+  /**
+   * <pre>
+   * Populated policy_override fields replace project values. Also apply these
+   * leaf paths for explicit false, zero, empty string or empty list (proto names,
+   * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+   * </pre>
+   *
+   * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the policyOverrideFields at the given index.
+   */
+  com.google.protobuf.ByteString
+      getPolicyOverrideFieldsBytes(int index);
 }

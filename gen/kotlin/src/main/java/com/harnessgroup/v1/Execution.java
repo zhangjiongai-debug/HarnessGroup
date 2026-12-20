@@ -102,6 +102,16 @@ public final class Execution extends com.google.protobuf.GeneratedFile {
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
       internal_static_harness_v1_RunPaused_fieldAccessorTable;
   static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_McpServerStatus_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_McpServerStatus_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
+    internal_static_harness_v1_McpDiscovery_descriptor;
+  static final 
+    com.google.protobuf.GeneratedMessage.FieldAccessorTable
+      internal_static_harness_v1_McpDiscovery_fieldAccessorTable;
+  static final com.google.protobuf.Descriptors.Descriptor
     internal_static_harness_v1_RunEvent_descriptor;
   static final 
     com.google.protobuf.GeneratedMessage.FieldAccessorTable
@@ -220,7 +230,7 @@ public final class Execution extends com.google.protobuf.GeneratedFile {
         "xMs\022&\n\017github_bot_name\030\025 \001(\tR\rgithubBotN" +
         "ame\022(\n\020github_bot_email\030\026 \001(\tR\016githubBot" +
         "Email\022!\n\014continue_run\030\027 \001(\010R\013continueRun" +
-        "\"\314\005\n\020TaskCommitBundle\022\025\n\006run_id\030\001 \001(\tR\005r" +
+        "\"\230\006\n\020TaskCommitBundle\022\025\n\006run_id\030\001 \001(\tR\005r" +
         "unId\022\035\n\nsession_id\030\002 \001(\tR\tsessionId\022\034\n\tc" +
         "ancelled\030\003 \001(\010R\tcancelled\022#\n\rerror_messa" +
         "ge\030\004 \001(\tR\014errorMessage\022>\n\016final_messages" +
@@ -237,166 +247,175 @@ public final class Execution extends com.google.protobuf.GeneratedFile {
         "ileChanges\022:\n\014pause_reason\030\014 \001(\0162\027.harne" +
         "ss.v1.PauseReasonR\013pauseReason\022!\n\014pause_" +
         "detail\030\r \001(\tR\013pauseDetail\0224\n\026goal_unveri" +
-        "fied_reason\030\016 \001(\tR\024goalUnverifiedReason\"" +
-        "M\n\016ToolStartDelta\022\036\n\013tool_use_id\030\001 \001(\tR\t" +
-        "toolUseId\022\033\n\ttool_name\030\002 \001(\tR\010toolName\"S" +
-        "\n\016ToolInputDelta\022\036\n\013tool_use_id\030\001 \001(\tR\tt" +
-        "oolUseId\022!\n\014partial_json\030\002 \001(\tR\013partialJ" +
-        "son\"\343\001\n\013StreamDelta\022\035\n\nmessage_id\030\001 \001(\tR" +
-        "\tmessageId\022\024\n\004text\030\002 \001(\tH\000R\004text\022\034\n\010thin" +
-        "king\030\003 \001(\tH\000R\010thinking\022;\n\ntool_start\030\004 \001" +
-        "(\0132\032.harness.v1.ToolStartDeltaH\000R\ttoolSt" +
-        "art\022;\n\ntool_input\030\005 \001(\0132\032.harness.v1.Too" +
-        "lInputDeltaH\000R\ttoolInputB\007\n\005delta\"\345\002\n\020In" +
-        "terruptRequest\022!\n\014interrupt_id\030\001 \001(\tR\013in" +
-        "terruptId\022\025\n\006run_id\030\002 \001(\tR\005runId\022\035\n\nsess" +
-        "ion_id\030\003 \001(\tR\tsessionId\022-\n\004kind\030\004 \001(\0162\031." +
-        "harness.v1.InterruptKindR\004kind\022\035\n\nagent_" +
-        "name\030\005 \001(\tR\tagentName\022\033\n\ttool_name\030\006 \001(\t" +
-        "R\010toolName\022\035\n\ninput_json\030\007 \001(\tR\tinputJso" +
-        "n\022\026\n\006reason\030\010 \001(\tR\006reason\022)\n\020suggested_p" +
-        "refix\030\t \001(\tR\017suggestedPrefix\022+\n\022created_" +
-        "at_unix_ms\030\n \001(\003R\017createdAtUnixMs\"\315\001\n\023In" +
-        "terruptResolution\022!\n\014interrupt_id\030\001 \001(\tR" +
-        "\013interruptId\022\025\n\006run_id\030\002 \001(\tR\005runId\0229\n\010d" +
-        "ecision\030\003 \001(\0162\035.harness.v1.InterruptDeci" +
-        "sionR\010decision\022%\n\016allowed_prefix\030\004 \001(\tR\r" +
-        "allowedPrefix\022\032\n\010feedback\030\005 \001(\tR\010feedbac" +
-        "k\"\253\001\n\020RunStatusChanged\022-\n\006status\030\001 \001(\0162\025" +
-        ".harness.v1.RunStatusR\006status\022\026\n\006detail\030" +
-        "\002 \001(\tR\006detail\022\033\n\tworker_id\030\003 \001(\tR\010worker" +
-        "Id\022\024\n\005round\030\004 \001(\005R\005round\022\035\n\nmax_rounds\030\005" +
-        " \001(\005R\tmaxRounds\":\n\014TodosUpdated\022*\n\005todos" +
-        "\030\001 \003(\0132\024.harness.v1.TodoItemR\005todos\"\320\001\n\014" +
-        "RunCompleted\0227\n\013git_outcome\030\001 \001(\0132\026.harn" +
-        "ess.v1.GitOutcomeR\ngitOutcome\0227\n\013total_u" +
-        "sage\030\002 \001(\0132\026.harness.v1.TokenUsageR\ntota" +
-        "lUsage\022\030\n\007summary\030\003 \001(\tR\007summary\0224\n\026goal" +
-        "_unverified_reason\030\004 \001(\tR\024goalUnverified" +
-        "Reason\"W\n\tRunFailed\022\022\n\004code\030\001 \001(\tR\004code\022" +
-        "\030\n\007message\030\002 \001(\tR\007message\022\034\n\tretryable\030\003" +
-        " \001(\010R\tretryable\"\245\002\n\tRunPaused\022/\n\006reason\030" +
-        "\001 \001(\0162\027.harness.v1.PauseReasonR\006reason\022\026" +
-        "\n\006detail\030\002 \001(\tR\006detail\022\'\n\017handoff_summar" +
-        "y\030\003 \001(\tR\016handoffSummary\0227\n\013git_outcome\030\004" +
-        " \001(\0132\026.harness.v1.GitOutcomeR\ngitOutcome" +
-        "\0227\n\013total_usage\030\005 \001(\0132\026.harness.v1.Token" +
-        "UsageR\ntotalUsage\0224\n\026goal_unverified_rea" +
-        "son\030\006 \001(\tR\024goalUnverifiedReason\"\331\007\n\010RunE" +
-        "vent\022\025\n\006run_id\030\001 \001(\tR\005runId\022\035\n\nsession_i" +
-        "d\030\002 \001(\tR\tsessionId\022\020\n\003seq\030\003 \001(\004R\003seq\022*\n\021" +
-        "timestamp_unix_ms\030\004 \001(\003R\017timestampUnixMs" +
-        "\022E\n\016status_changed\030\005 \001(\0132\034.harness.v1.Ru" +
-        "nStatusChangedH\000R\rstatusChanged\022<\n\014strea" +
-        "m_delta\030\006 \001(\0132\027.harness.v1.StreamDeltaH\000" +
-        "R\013streamDelta\022D\n\020message_appended\030\007 \001(\0132" +
-        "\027.harness.v1.ChatMessageH\000R\017messageAppen" +
-        "ded\022?\n\rtodos_updated\030\010 \001(\0132\030.harness.v1." +
-        "TodosUpdatedH\000R\014todosUpdated\022I\n\020interrup" +
-        "t_raised\030\t \001(\0132\034.harness.v1.InterruptReq" +
-        "uestH\000R\017interruptRaised\022P\n\022interrupt_res" +
-        "olved\030\n \001(\0132\037.harness.v1.InterruptResolu" +
-        "tionH\000R\021interruptResolved\022?\n\014file_change" +
-        "d\030\013 \001(\0132\032.harness.v1.FileChangeDiffH\000R\013f" +
-        "ileChanged\022G\n\021artifact_uploaded\030\014 \001(\0132\030." +
-        "harness.v1.ArtifactMetaH\000R\020artifactUploa" +
-        "ded\022@\n\016usage_recorded\030\r \001(\0132\027.harness.v1" +
-        ".UsageRecordH\000R\rusageRecorded\022(\n\017image_b" +
-        "uild_log\030\016 \001(\tH\000R\rimageBuildLog\022?\n\rrun_c" +
-        "ompleted\030\017 \001(\0132\030.harness.v1.RunCompleted" +
-        "H\000R\014runCompleted\0226\n\nrun_failed\030\020 \001(\0132\025.h" +
-        "arness.v1.RunFailedH\000R\trunFailed\0226\n\nrun_" +
-        "paused\030\021 \001(\0132\025.harness.v1.RunPausedH\000R\tr" +
-        "unPausedB\t\n\007payload\"\341\003\n\tRunRecord\022\025\n\006run" +
-        "_id\030\001 \001(\tR\005runId\022\035\n\nsession_id\030\002 \001(\tR\tse" +
-        "ssionId\022\035\n\nproject_id\030\003 \001(\tR\tprojectId\022\033" +
-        "\n\tworker_id\030\004 \001(\tR\010workerId\022-\n\006status\030\005 " +
-        "\001(\0162\025.harness.v1.RunStatusR\006status\022#\n\rer" +
-        "ror_message\030\006 \001(\tR\014errorMessage\022+\n\022start" +
-        "ed_at_unix_ms\030\007 \001(\003R\017startedAtUnixMs\022-\n\023" +
-        "finished_at_unix_ms\030\010 \001(\003R\020finishedAtUni" +
-        "xMs\022\035\n\nlatest_seq\030\t \001(\004R\tlatestSeq\022:\n\014pa" +
-        "use_reason\030\n \001(\0162\027.harness.v1.PauseReaso" +
-        "nR\013pauseReason\022!\n\014pause_detail\030\013 \001(\tR\013pa" +
-        "useDetail\0224\n\026goal_unverified_reason\030\014 \001(" +
-        "\tR\024goalUnverifiedReason\"\370\007\n\021SubmitTurnRe" +
-        "quest\022\035\n\nproject_id\030\001 \001(\tR\tprojectId\022\035\n\n" +
-        "session_id\030\002 \001(\tR\tsessionId\0226\n\nuser_inpu" +
-        "t\030\003 \001(\0132\027.harness.v1.ChatMessageR\tuserIn" +
-        "put\0221\n\006target\030\004 \001(\0132\031.harness.v1.Compute" +
-        "TargetR\006target\022J\n\022workspace_override\030\005 \001" +
-        "(\0132\033.harness.v1.WorkspaceSourceR\021workspa" +
-        "ceOverride\0221\n\025main_model_profile_id\030\006 \001(" +
-        "\tR\022mainModelProfileId\022;\n\032evaluator_model" +
-        "_profile_id\030\007 \001(\tR\027evaluatorModelProfile" +
-        "Id\022?\n\034lightweight_model_profile_id\030\010 \001(\t" +
-        "R\031lightweightModelProfileId\022,\n\022skill_ids" +
-        "_override\030\t \003(\tR\020skillIdsOverride\0223\n\026use" +
-        "_skill_ids_override\030\n \001(\010R\023useSkillIdsOv" +
-        "erride\022(\n\020mcp_ids_override\030\013 \003(\tR\016mcpIds" +
-        "Override\022/\n\024use_mcp_ids_override\030\014 \001(\010R\021" +
-        "useMcpIdsOverride\022D\n\017policy_override\030\r \001" +
-        "(\0132\033.harness.v1.ExecutionPolicyR\016policyO" +
-        "verride\022\037\n\013webhook_url\030\016 \001(\tR\nwebhookUrl" +
-        "\022G\n\017inline_dispatch\030\017 \001(\0132\036.harness.v1.T" +
-        "askDispatchBundleR\016inlineDispatch\022\'\n\017com" +
-        "pact_context\030\020 \001(\010R\016compactContext\022b\n\034li" +
-        "ghtweight_reasoning_effort\030\021 \001(\0162\033.harne" +
-        "ss.v1.ReasoningEffortH\000R\032lightweightReas" +
-        "oningEffort\210\001\001\022!\n\014continue_run\030\022 \001(\010R\013co" +
-        "ntinueRunB\037\n\035_lightweight_reasoning_effo" +
-        "rt\"\232\001\n\022SubmitTurnResponse\022\025\n\006run_id\030\001 \001(" +
-        "\tR\005runId\022\035\n\nsession_id\030\002 \001(\tR\tsessionId\022" +
-        "-\n\006status\030\003 \001(\0162\025.harness.v1.RunStatusR\006" +
-        "status\022\037\n\013api_version\030\004 \001(\tR\napiVersion\"" +
-        "O\n\031SubscribeRunEventsRequest\022\025\n\006run_id\030\001" +
-        " \001(\tR\005runId\022\033\n\tafter_seq\030\002 \001(\004R\010afterSeq" +
-        "\"Z\n\027ResolveInterruptRequest\022?\n\nresolutio" +
-        "n\030\001 \001(\0132\037.harness.v1.InterruptResolution" +
-        "R\nresolution\"*\n\030ResolveInterruptResponse" +
-        "\022\016\n\002ok\030\001 \001(\010R\002ok\"A\n\020CancelRunRequest\022\025\n\006" +
-        "run_id\030\001 \001(\tR\005runId\022\026\n\006reason\030\002 \001(\tR\006rea" +
-        "son\"#\n\021CancelRunResponse\022\016\n\002ok\030\001 \001(\010R\002ok" +
-        "\"&\n\rGetRunRequest\022\025\n\006run_id\030\001 \001(\tR\005runId" +
-        "\"9\n\016GetRunResponse\022\'\n\003run\030\001 \001(\0132\025.harnes" +
-        "s.v1.RunRecordR\003run\"F\n\017ListRunsRequest\022\035" +
-        "\n\nsession_id\030\001 \001(\tR\tsessionId\022\024\n\005limit\030\002" +
-        " \001(\005R\005limit\"=\n\020ListRunsResponse\022)\n\004runs\030" +
-        "\001 \003(\0132\025.harness.v1.RunRecordR\004runs*\361\002\n\tR" +
-        "unStatus\022\032\n\026RUN_STATUS_UNSPECIFIED\020\000\022\025\n\021" +
-        "RUN_STATUS_QUEUED\020\001\022\035\n\031RUN_STATUS_BUILDI" +
-        "NG_IMAGE\020\002\022\033\n\027RUN_STATUS_STARTING_POD\020\003\022" +
-        "\034\n\030RUN_STATUS_MATERIALIZING\020\004\022\026\n\022RUN_STA" +
-        "TUS_RUNNING\020\005\022\037\n\033RUN_STATUS_WAITING_APPR" +
-        "OVAL\020\006\022\031\n\025RUN_STATUS_FINALIZING\020\007\022\030\n\024RUN" +
-        "_STATUS_COMPLETED\020\010\022\025\n\021RUN_STATUS_FAILED" +
-        "\020\t\022\030\n\024RUN_STATUS_CANCELLED\020\n\022!\n\035RUN_STAT" +
-        "US_FAILED_WORKER_LOST\020\013\022\025\n\021RUN_STATUS_PA" +
-        "USED\020\014*\226\001\n\rInterruptKind\022\036\n\032INTERRUPT_KI" +
-        "ND_UNSPECIFIED\020\000\022 \n\034INTERRUPT_KIND_TOOL_" +
-        "APPROVAL\020\001\022\036\n\032INTERRUPT_KIND_PLAN_REVIEW" +
-        "\020\002\022#\n\037INTERRUPT_KIND_BROWSER_TAKEOVER\020\003*" +
-        "\301\001\n\021InterruptDecision\022\"\n\036INTERRUPT_DECIS" +
-        "ION_UNSPECIFIED\020\000\022!\n\035INTERRUPT_DECISION_" +
-        "ALLOW_ONCE\020\001\022#\n\037INTERRUPT_DECISION_ALLOW" +
-        "_ALWAYS\020\002\022#\n\037INTERRUPT_DECISION_ALLOW_PR" +
-        "EFIX\020\003\022\033\n\027INTERRUPT_DECISION_DENY\020\0042\345\003\n\020" +
-        "ExecutionService\022K\n\nSubmitTurn\022\035.harness" +
-        ".v1.SubmitTurnRequest\032\036.harness.v1.Submi" +
-        "tTurnResponse\022S\n\022SubscribeRunEvents\022%.ha" +
-        "rness.v1.SubscribeRunEventsRequest\032\024.har" +
-        "ness.v1.RunEvent0\001\022]\n\020ResolveInterrupt\022#" +
-        ".harness.v1.ResolveInterruptRequest\032$.ha" +
-        "rness.v1.ResolveInterruptResponse\022H\n\tCan" +
-        "celRun\022\034.harness.v1.CancelRunRequest\032\035.h" +
-        "arness.v1.CancelRunResponse\022?\n\006GetRun\022\031." +
-        "harness.v1.GetRunRequest\032\032.harness.v1.Ge" +
-        "tRunResponse\022E\n\010ListRuns\022\033.harness.v1.Li" +
-        "stRunsRequest\032\034.harness.v1.ListRunsRespo" +
-        "nseBr\n\023com.harnessgroup.v1P\001ZFgithub.com" +
-        "/zhangjiongai-debug/HarnessGroup/gen/go/" +
-        "harness/v1;harnessv1\252\002\nHarness.V1\272\002\003HV1b" +
-        "\006proto3"
+        "fied_reason\030\016 \001(\tR\024goalUnverifiedReason\022" +
+        "#\n\rreplace_todos\030\017 \001(\010R\014replaceTodos\022%\n\016" +
+        "commit_version\030\020 \001(\004R\rcommitVersion\"M\n\016T" +
+        "oolStartDelta\022\036\n\013tool_use_id\030\001 \001(\tR\ttool" +
+        "UseId\022\033\n\ttool_name\030\002 \001(\tR\010toolName\"S\n\016To" +
+        "olInputDelta\022\036\n\013tool_use_id\030\001 \001(\tR\ttoolU" +
+        "seId\022!\n\014partial_json\030\002 \001(\tR\013partialJson\"" +
+        "\343\001\n\013StreamDelta\022\035\n\nmessage_id\030\001 \001(\tR\tmes" +
+        "sageId\022\024\n\004text\030\002 \001(\tH\000R\004text\022\034\n\010thinking" +
+        "\030\003 \001(\tH\000R\010thinking\022;\n\ntool_start\030\004 \001(\0132\032" +
+        ".harness.v1.ToolStartDeltaH\000R\ttoolStart\022" +
+        ";\n\ntool_input\030\005 \001(\0132\032.harness.v1.ToolInp" +
+        "utDeltaH\000R\ttoolInputB\007\n\005delta\"\345\002\n\020Interr" +
+        "uptRequest\022!\n\014interrupt_id\030\001 \001(\tR\013interr" +
+        "uptId\022\025\n\006run_id\030\002 \001(\tR\005runId\022\035\n\nsession_" +
+        "id\030\003 \001(\tR\tsessionId\022-\n\004kind\030\004 \001(\0162\031.harn" +
+        "ess.v1.InterruptKindR\004kind\022\035\n\nagent_name" +
+        "\030\005 \001(\tR\tagentName\022\033\n\ttool_name\030\006 \001(\tR\010to" +
+        "olName\022\035\n\ninput_json\030\007 \001(\tR\tinputJson\022\026\n" +
+        "\006reason\030\010 \001(\tR\006reason\022)\n\020suggested_prefi" +
+        "x\030\t \001(\tR\017suggestedPrefix\022+\n\022created_at_u" +
+        "nix_ms\030\n \001(\003R\017createdAtUnixMs\"\315\001\n\023Interr" +
+        "uptResolution\022!\n\014interrupt_id\030\001 \001(\tR\013int" +
+        "erruptId\022\025\n\006run_id\030\002 \001(\tR\005runId\0229\n\010decis" +
+        "ion\030\003 \001(\0162\035.harness.v1.InterruptDecision" +
+        "R\010decision\022%\n\016allowed_prefix\030\004 \001(\tR\rallo" +
+        "wedPrefix\022\032\n\010feedback\030\005 \001(\tR\010feedback\"\253\001" +
+        "\n\020RunStatusChanged\022-\n\006status\030\001 \001(\0162\025.har" +
+        "ness.v1.RunStatusR\006status\022\026\n\006detail\030\002 \001(" +
+        "\tR\006detail\022\033\n\tworker_id\030\003 \001(\tR\010workerId\022\024" +
+        "\n\005round\030\004 \001(\005R\005round\022\035\n\nmax_rounds\030\005 \001(\005" +
+        "R\tmaxRounds\":\n\014TodosUpdated\022*\n\005todos\030\001 \003" +
+        "(\0132\024.harness.v1.TodoItemR\005todos\"\320\001\n\014RunC" +
+        "ompleted\0227\n\013git_outcome\030\001 \001(\0132\026.harness." +
+        "v1.GitOutcomeR\ngitOutcome\0227\n\013total_usage" +
+        "\030\002 \001(\0132\026.harness.v1.TokenUsageR\ntotalUsa" +
+        "ge\022\030\n\007summary\030\003 \001(\tR\007summary\0224\n\026goal_unv" +
+        "erified_reason\030\004 \001(\tR\024goalUnverifiedReas" +
+        "on\"W\n\tRunFailed\022\022\n\004code\030\001 \001(\tR\004code\022\030\n\007m" +
+        "essage\030\002 \001(\tR\007message\022\034\n\tretryable\030\003 \001(\010" +
+        "R\tretryable\"\245\002\n\tRunPaused\022/\n\006reason\030\001 \001(" +
+        "\0162\027.harness.v1.PauseReasonR\006reason\022\026\n\006de" +
+        "tail\030\002 \001(\tR\006detail\022\'\n\017handoff_summary\030\003 " +
+        "\001(\tR\016handoffSummary\0227\n\013git_outcome\030\004 \001(\013" +
+        "2\026.harness.v1.GitOutcomeR\ngitOutcome\0227\n\013" +
+        "total_usage\030\005 \001(\0132\026.harness.v1.TokenUsag" +
+        "eR\ntotalUsage\0224\n\026goal_unverified_reason\030" +
+        "\006 \001(\tR\024goalUnverifiedReason\"Z\n\017McpServer" +
+        "Status\022\033\n\tserver_id\030\001 \001(\tR\010serverId\022\024\n\005t" +
+        "ools\030\002 \003(\tR\005tools\022\024\n\005error\030\003 \001(\tR\005error\"" +
+        "E\n\014McpDiscovery\0225\n\007servers\030\001 \003(\0132\033.harne" +
+        "ss.v1.McpServerStatusR\007servers\"\232\010\n\010RunEv" +
+        "ent\022\025\n\006run_id\030\001 \001(\tR\005runId\022\035\n\nsession_id" +
+        "\030\002 \001(\tR\tsessionId\022\020\n\003seq\030\003 \001(\004R\003seq\022*\n\021t" +
+        "imestamp_unix_ms\030\004 \001(\003R\017timestampUnixMs\022" +
+        "E\n\016status_changed\030\005 \001(\0132\034.harness.v1.Run" +
+        "StatusChangedH\000R\rstatusChanged\022<\n\014stream" +
+        "_delta\030\006 \001(\0132\027.harness.v1.StreamDeltaH\000R" +
+        "\013streamDelta\022D\n\020message_appended\030\007 \001(\0132\027" +
+        ".harness.v1.ChatMessageH\000R\017messageAppend" +
+        "ed\022?\n\rtodos_updated\030\010 \001(\0132\030.harness.v1.T" +
+        "odosUpdatedH\000R\014todosUpdated\022I\n\020interrupt" +
+        "_raised\030\t \001(\0132\034.harness.v1.InterruptRequ" +
+        "estH\000R\017interruptRaised\022P\n\022interrupt_reso" +
+        "lved\030\n \001(\0132\037.harness.v1.InterruptResolut" +
+        "ionH\000R\021interruptResolved\022?\n\014file_changed" +
+        "\030\013 \001(\0132\032.harness.v1.FileChangeDiffH\000R\013fi" +
+        "leChanged\022G\n\021artifact_uploaded\030\014 \001(\0132\030.h" +
+        "arness.v1.ArtifactMetaH\000R\020artifactUpload" +
+        "ed\022@\n\016usage_recorded\030\r \001(\0132\027.harness.v1." +
+        "UsageRecordH\000R\rusageRecorded\022(\n\017image_bu" +
+        "ild_log\030\016 \001(\tH\000R\rimageBuildLog\022?\n\rrun_co" +
+        "mpleted\030\017 \001(\0132\030.harness.v1.RunCompletedH" +
+        "\000R\014runCompleted\0226\n\nrun_failed\030\020 \001(\0132\025.ha" +
+        "rness.v1.RunFailedH\000R\trunFailed\0226\n\nrun_p" +
+        "aused\030\021 \001(\0132\025.harness.v1.RunPausedH\000R\tru" +
+        "nPaused\022?\n\rmcp_discovery\030\022 \001(\0132\030.harness" +
+        ".v1.McpDiscoveryH\000R\014mcpDiscoveryB\t\n\007payl" +
+        "oad\"\341\003\n\tRunRecord\022\025\n\006run_id\030\001 \001(\tR\005runId" +
+        "\022\035\n\nsession_id\030\002 \001(\tR\tsessionId\022\035\n\nproje" +
+        "ct_id\030\003 \001(\tR\tprojectId\022\033\n\tworker_id\030\004 \001(" +
+        "\tR\010workerId\022-\n\006status\030\005 \001(\0162\025.harness.v1" +
+        ".RunStatusR\006status\022#\n\rerror_message\030\006 \001(" +
+        "\tR\014errorMessage\022+\n\022started_at_unix_ms\030\007 " +
+        "\001(\003R\017startedAtUnixMs\022-\n\023finished_at_unix" +
+        "_ms\030\010 \001(\003R\020finishedAtUnixMs\022\035\n\nlatest_se" +
+        "q\030\t \001(\004R\tlatestSeq\022:\n\014pause_reason\030\n \001(\016" +
+        "2\027.harness.v1.PauseReasonR\013pauseReason\022!" +
+        "\n\014pause_detail\030\013 \001(\tR\013pauseDetail\0224\n\026goa" +
+        "l_unverified_reason\030\014 \001(\tR\024goalUnverifie" +
+        "dReason\"\256\010\n\021SubmitTurnRequest\022\035\n\nproject" +
+        "_id\030\001 \001(\tR\tprojectId\022\035\n\nsession_id\030\002 \001(\t" +
+        "R\tsessionId\0226\n\nuser_input\030\003 \001(\0132\027.harnes" +
+        "s.v1.ChatMessageR\tuserInput\0221\n\006target\030\004 " +
+        "\001(\0132\031.harness.v1.ComputeTargetR\006target\022J" +
+        "\n\022workspace_override\030\005 \001(\0132\033.harness.v1." +
+        "WorkspaceSourceR\021workspaceOverride\0221\n\025ma" +
+        "in_model_profile_id\030\006 \001(\tR\022mainModelProf" +
+        "ileId\022;\n\032evaluator_model_profile_id\030\007 \001(" +
+        "\tR\027evaluatorModelProfileId\022?\n\034lightweigh" +
+        "t_model_profile_id\030\010 \001(\tR\031lightweightMod" +
+        "elProfileId\022,\n\022skill_ids_override\030\t \003(\tR" +
+        "\020skillIdsOverride\0223\n\026use_skill_ids_overr" +
+        "ide\030\n \001(\010R\023useSkillIdsOverride\022(\n\020mcp_id" +
+        "s_override\030\013 \003(\tR\016mcpIdsOverride\022/\n\024use_" +
+        "mcp_ids_override\030\014 \001(\010R\021useMcpIdsOverrid" +
+        "e\022D\n\017policy_override\030\r \001(\0132\033.harness.v1." +
+        "ExecutionPolicyR\016policyOverride\022\037\n\013webho" +
+        "ok_url\030\016 \001(\tR\nwebhookUrl\022G\n\017inline_dispa" +
+        "tch\030\017 \001(\0132\036.harness.v1.TaskDispatchBundl" +
+        "eR\016inlineDispatch\022\'\n\017compact_context\030\020 \001" +
+        "(\010R\016compactContext\022b\n\034lightweight_reason" +
+        "ing_effort\030\021 \001(\0162\033.harness.v1.ReasoningE" +
+        "ffortH\000R\032lightweightReasoningEffort\210\001\001\022!" +
+        "\n\014continue_run\030\022 \001(\010R\013continueRun\0224\n\026pol" +
+        "icy_override_fields\030\023 \003(\tR\024policyOverrid" +
+        "eFieldsB\037\n\035_lightweight_reasoning_effort" +
+        "\"\232\001\n\022SubmitTurnResponse\022\025\n\006run_id\030\001 \001(\tR" +
+        "\005runId\022\035\n\nsession_id\030\002 \001(\tR\tsessionId\022-\n" +
+        "\006status\030\003 \001(\0162\025.harness.v1.RunStatusR\006st" +
+        "atus\022\037\n\013api_version\030\004 \001(\tR\napiVersion\"O\n" +
+        "\031SubscribeRunEventsRequest\022\025\n\006run_id\030\001 \001" +
+        "(\tR\005runId\022\033\n\tafter_seq\030\002 \001(\004R\010afterSeq\"Z" +
+        "\n\027ResolveInterruptRequest\022?\n\nresolution\030" +
+        "\001 \001(\0132\037.harness.v1.InterruptResolutionR\n" +
+        "resolution\"*\n\030ResolveInterruptResponse\022\016" +
+        "\n\002ok\030\001 \001(\010R\002ok\"A\n\020CancelRunRequest\022\025\n\006ru" +
+        "n_id\030\001 \001(\tR\005runId\022\026\n\006reason\030\002 \001(\tR\006reaso" +
+        "n\"#\n\021CancelRunResponse\022\016\n\002ok\030\001 \001(\010R\002ok\"&" +
+        "\n\rGetRunRequest\022\025\n\006run_id\030\001 \001(\tR\005runId\"9" +
+        "\n\016GetRunResponse\022\'\n\003run\030\001 \001(\0132\025.harness." +
+        "v1.RunRecordR\003run\"F\n\017ListRunsRequest\022\035\n\n" +
+        "session_id\030\001 \001(\tR\tsessionId\022\024\n\005limit\030\002 \001" +
+        "(\005R\005limit\"=\n\020ListRunsResponse\022)\n\004runs\030\001 " +
+        "\003(\0132\025.harness.v1.RunRecordR\004runs*\361\002\n\tRun" +
+        "Status\022\032\n\026RUN_STATUS_UNSPECIFIED\020\000\022\025\n\021RU" +
+        "N_STATUS_QUEUED\020\001\022\035\n\031RUN_STATUS_BUILDING" +
+        "_IMAGE\020\002\022\033\n\027RUN_STATUS_STARTING_POD\020\003\022\034\n" +
+        "\030RUN_STATUS_MATERIALIZING\020\004\022\026\n\022RUN_STATU" +
+        "S_RUNNING\020\005\022\037\n\033RUN_STATUS_WAITING_APPROV" +
+        "AL\020\006\022\031\n\025RUN_STATUS_FINALIZING\020\007\022\030\n\024RUN_S" +
+        "TATUS_COMPLETED\020\010\022\025\n\021RUN_STATUS_FAILED\020\t" +
+        "\022\030\n\024RUN_STATUS_CANCELLED\020\n\022!\n\035RUN_STATUS" +
+        "_FAILED_WORKER_LOST\020\013\022\025\n\021RUN_STATUS_PAUS" +
+        "ED\020\014*\226\001\n\rInterruptKind\022\036\n\032INTERRUPT_KIND" +
+        "_UNSPECIFIED\020\000\022 \n\034INTERRUPT_KIND_TOOL_AP" +
+        "PROVAL\020\001\022\036\n\032INTERRUPT_KIND_PLAN_REVIEW\020\002" +
+        "\022#\n\037INTERRUPT_KIND_BROWSER_TAKEOVER\020\003*\301\001" +
+        "\n\021InterruptDecision\022\"\n\036INTERRUPT_DECISIO" +
+        "N_UNSPECIFIED\020\000\022!\n\035INTERRUPT_DECISION_AL" +
+        "LOW_ONCE\020\001\022#\n\037INTERRUPT_DECISION_ALLOW_A" +
+        "LWAYS\020\002\022#\n\037INTERRUPT_DECISION_ALLOW_PREF" +
+        "IX\020\003\022\033\n\027INTERRUPT_DECISION_DENY\020\0042\345\003\n\020Ex" +
+        "ecutionService\022K\n\nSubmitTurn\022\035.harness.v" +
+        "1.SubmitTurnRequest\032\036.harness.v1.SubmitT" +
+        "urnResponse\022S\n\022SubscribeRunEvents\022%.harn" +
+        "ess.v1.SubscribeRunEventsRequest\032\024.harne" +
+        "ss.v1.RunEvent0\001\022]\n\020ResolveInterrupt\022#.h" +
+        "arness.v1.ResolveInterruptRequest\032$.harn" +
+        "ess.v1.ResolveInterruptResponse\022H\n\tCance" +
+        "lRun\022\034.harness.v1.CancelRunRequest\032\035.har" +
+        "ness.v1.CancelRunResponse\022?\n\006GetRun\022\031.ha" +
+        "rness.v1.GetRunRequest\032\032.harness.v1.GetR" +
+        "unResponse\022E\n\010ListRuns\022\033.harness.v1.List" +
+        "RunsRequest\032\034.harness.v1.ListRunsRespons" +
+        "eBr\n\023com.harnessgroup.v1P\001ZFgithub.com/z" +
+        "hangjiongai-debug/HarnessGroup/gen/go/ha" +
+        "rness/v1;harnessv1\252\002\nHarness.V1\272\002\003HV1b\006p" +
+        "roto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -437,7 +456,7 @@ public final class Execution extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_TaskCommitBundle_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_TaskCommitBundle_descriptor,
-        new java.lang.String[] { "RunId", "SessionId", "Cancelled", "ErrorMessage", "FinalMessages", "FinalTodos", "MemoryMutations", "GitOutcome", "Artifacts", "UsageRecords", "FileChanges", "PauseReason", "PauseDetail", "GoalUnverifiedReason", });
+        new java.lang.String[] { "RunId", "SessionId", "Cancelled", "ErrorMessage", "FinalMessages", "FinalTodos", "MemoryMutations", "GitOutcome", "Artifacts", "UsageRecords", "FileChanges", "PauseReason", "PauseDetail", "GoalUnverifiedReason", "ReplaceTodos", "CommitVersion", });
     internal_static_harness_v1_ToolStartDelta_descriptor =
       getDescriptor().getMessageType(5);
     internal_static_harness_v1_ToolStartDelta_fieldAccessorTable = new
@@ -498,80 +517,92 @@ public final class Execution extends com.google.protobuf.GeneratedFile {
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_RunPaused_descriptor,
         new java.lang.String[] { "Reason", "Detail", "HandoffSummary", "GitOutcome", "TotalUsage", "GoalUnverifiedReason", });
-    internal_static_harness_v1_RunEvent_descriptor =
+    internal_static_harness_v1_McpServerStatus_descriptor =
       getDescriptor().getMessageType(15);
+    internal_static_harness_v1_McpServerStatus_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_McpServerStatus_descriptor,
+        new java.lang.String[] { "ServerId", "Tools", "Error", });
+    internal_static_harness_v1_McpDiscovery_descriptor =
+      getDescriptor().getMessageType(16);
+    internal_static_harness_v1_McpDiscovery_fieldAccessorTable = new
+      com.google.protobuf.GeneratedMessage.FieldAccessorTable(
+        internal_static_harness_v1_McpDiscovery_descriptor,
+        new java.lang.String[] { "Servers", });
+    internal_static_harness_v1_RunEvent_descriptor =
+      getDescriptor().getMessageType(17);
     internal_static_harness_v1_RunEvent_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_RunEvent_descriptor,
-        new java.lang.String[] { "RunId", "SessionId", "Seq", "TimestampUnixMs", "StatusChanged", "StreamDelta", "MessageAppended", "TodosUpdated", "InterruptRaised", "InterruptResolved", "FileChanged", "ArtifactUploaded", "UsageRecorded", "ImageBuildLog", "RunCompleted", "RunFailed", "RunPaused", "Payload", });
+        new java.lang.String[] { "RunId", "SessionId", "Seq", "TimestampUnixMs", "StatusChanged", "StreamDelta", "MessageAppended", "TodosUpdated", "InterruptRaised", "InterruptResolved", "FileChanged", "ArtifactUploaded", "UsageRecorded", "ImageBuildLog", "RunCompleted", "RunFailed", "RunPaused", "McpDiscovery", "Payload", });
     internal_static_harness_v1_RunRecord_descriptor =
-      getDescriptor().getMessageType(16);
+      getDescriptor().getMessageType(18);
     internal_static_harness_v1_RunRecord_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_RunRecord_descriptor,
         new java.lang.String[] { "RunId", "SessionId", "ProjectId", "WorkerId", "Status", "ErrorMessage", "StartedAtUnixMs", "FinishedAtUnixMs", "LatestSeq", "PauseReason", "PauseDetail", "GoalUnverifiedReason", });
     internal_static_harness_v1_SubmitTurnRequest_descriptor =
-      getDescriptor().getMessageType(17);
+      getDescriptor().getMessageType(19);
     internal_static_harness_v1_SubmitTurnRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_SubmitTurnRequest_descriptor,
-        new java.lang.String[] { "ProjectId", "SessionId", "UserInput", "Target", "WorkspaceOverride", "MainModelProfileId", "EvaluatorModelProfileId", "LightweightModelProfileId", "SkillIdsOverride", "UseSkillIdsOverride", "McpIdsOverride", "UseMcpIdsOverride", "PolicyOverride", "WebhookUrl", "InlineDispatch", "CompactContext", "LightweightReasoningEffort", "ContinueRun", });
+        new java.lang.String[] { "ProjectId", "SessionId", "UserInput", "Target", "WorkspaceOverride", "MainModelProfileId", "EvaluatorModelProfileId", "LightweightModelProfileId", "SkillIdsOverride", "UseSkillIdsOverride", "McpIdsOverride", "UseMcpIdsOverride", "PolicyOverride", "WebhookUrl", "InlineDispatch", "CompactContext", "LightweightReasoningEffort", "ContinueRun", "PolicyOverrideFields", });
     internal_static_harness_v1_SubmitTurnResponse_descriptor =
-      getDescriptor().getMessageType(18);
+      getDescriptor().getMessageType(20);
     internal_static_harness_v1_SubmitTurnResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_SubmitTurnResponse_descriptor,
         new java.lang.String[] { "RunId", "SessionId", "Status", "ApiVersion", });
     internal_static_harness_v1_SubscribeRunEventsRequest_descriptor =
-      getDescriptor().getMessageType(19);
+      getDescriptor().getMessageType(21);
     internal_static_harness_v1_SubscribeRunEventsRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_SubscribeRunEventsRequest_descriptor,
         new java.lang.String[] { "RunId", "AfterSeq", });
     internal_static_harness_v1_ResolveInterruptRequest_descriptor =
-      getDescriptor().getMessageType(20);
+      getDescriptor().getMessageType(22);
     internal_static_harness_v1_ResolveInterruptRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ResolveInterruptRequest_descriptor,
         new java.lang.String[] { "Resolution", });
     internal_static_harness_v1_ResolveInterruptResponse_descriptor =
-      getDescriptor().getMessageType(21);
+      getDescriptor().getMessageType(23);
     internal_static_harness_v1_ResolveInterruptResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ResolveInterruptResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_CancelRunRequest_descriptor =
-      getDescriptor().getMessageType(22);
+      getDescriptor().getMessageType(24);
     internal_static_harness_v1_CancelRunRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_CancelRunRequest_descriptor,
         new java.lang.String[] { "RunId", "Reason", });
     internal_static_harness_v1_CancelRunResponse_descriptor =
-      getDescriptor().getMessageType(23);
+      getDescriptor().getMessageType(25);
     internal_static_harness_v1_CancelRunResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_CancelRunResponse_descriptor,
         new java.lang.String[] { "Ok", });
     internal_static_harness_v1_GetRunRequest_descriptor =
-      getDescriptor().getMessageType(24);
+      getDescriptor().getMessageType(26);
     internal_static_harness_v1_GetRunRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GetRunRequest_descriptor,
         new java.lang.String[] { "RunId", });
     internal_static_harness_v1_GetRunResponse_descriptor =
-      getDescriptor().getMessageType(25);
+      getDescriptor().getMessageType(27);
     internal_static_harness_v1_GetRunResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_GetRunResponse_descriptor,
         new java.lang.String[] { "Run", });
     internal_static_harness_v1_ListRunsRequest_descriptor =
-      getDescriptor().getMessageType(26);
+      getDescriptor().getMessageType(28);
     internal_static_harness_v1_ListRunsRequest_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListRunsRequest_descriptor,
         new java.lang.String[] { "SessionId", "Limit", });
     internal_static_harness_v1_ListRunsResponse_descriptor =
-      getDescriptor().getMessageType(27);
+      getDescriptor().getMessageType(29);
     internal_static_harness_v1_ListRunsResponse_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ListRunsResponse_descriptor,

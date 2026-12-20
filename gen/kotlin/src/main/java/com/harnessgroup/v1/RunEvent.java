@@ -70,6 +70,7 @@ private static final long serialVersionUID = 0L;
     RUN_COMPLETED(15),
     RUN_FAILED(16),
     RUN_PAUSED(17),
+    MCP_DISCOVERY(18),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -100,6 +101,7 @@ private static final long serialVersionUID = 0L;
         case 15: return RUN_COMPLETED;
         case 16: return RUN_FAILED;
         case 17: return RUN_PAUSED;
+        case 18: return MCP_DISCOVERY;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -731,6 +733,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int MCP_DISCOVERY_FIELD_NUMBER = 18;
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+   * @return Whether the mcpDiscovery field is set.
+   */
+  @java.lang.Override
+  public boolean hasMcpDiscovery() {
+    return payloadCase_ == 18;
+  }
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+   * @return The mcpDiscovery.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.McpDiscovery getMcpDiscovery() {
+    if (payloadCase_ == 18) {
+       return (com.harnessgroup.v1.McpDiscovery) payload_;
+    }
+    return com.harnessgroup.v1.McpDiscovery.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.McpDiscoveryOrBuilder getMcpDiscoveryOrBuilder() {
+    if (payloadCase_ == 18) {
+       return (com.harnessgroup.v1.McpDiscovery) payload_;
+    }
+    return com.harnessgroup.v1.McpDiscovery.getDefaultInstance();
+  }
+  private void writeMcpDiscoveryField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.McpDiscovery tmp = (com.harnessgroup.v1.McpDiscovery) payload_;
+    output.writeUInt32NoTag(146);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -795,6 +836,9 @@ private static final long serialVersionUID = 0L;
     }
     if (payloadCase_ == 17) {
       writeRunPausedField(output);
+    }
+    if (payloadCase_ == 18) {
+      writeMcpDiscoveryField(output);
     }
     getUnknownFields().writeTo(output);
   }
@@ -864,6 +908,10 @@ private static final long serialVersionUID = 0L;
     if (payloadCase_ == 17) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(17, (com.harnessgroup.v1.RunPaused) payload_);
+    }
+    if (payloadCase_ == 18) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(18, (com.harnessgroup.v1.McpDiscovery) payload_);
     }
     return size;
   }
@@ -951,6 +999,10 @@ private static final long serialVersionUID = 0L;
         if (!getRunPaused()
             .equals(other.getRunPaused())) return false;
         break;
+      case 18:
+        if (!getMcpDiscovery()
+            .equals(other.getMcpDiscovery())) return false;
+        break;
       case 0:
       default:
     }
@@ -1027,6 +1079,10 @@ private static final long serialVersionUID = 0L;
       case 17:
         hash = (37 * hash) + RUN_PAUSED_FIELD_NUMBER;
         hash = (53 * hash) + getRunPaused().hashCode();
+        break;
+      case 18:
+        hash = (37 * hash) + MCP_DISCOVERY_FIELD_NUMBER;
+        hash = (53 * hash) + getMcpDiscovery().hashCode();
         break;
       case 0:
       default:
@@ -1202,9 +1258,12 @@ private static final long serialVersionUID = 0L;
       if (runPausedBuilder_ != null) {
         runPausedBuilder_.clear();
       }
+      if (mcpDiscoveryBuilder_ != null) {
+        mcpDiscoveryBuilder_.clear();
+      }
       payloadCase_ = 0;
       payload_ = null;
-      bitField0_ = (bitField0_ & ~0x0001fff0);
+      bitField0_ = (bitField0_ & ~0x0003fff0);
       return this;
     }
 
@@ -1339,6 +1398,13 @@ private static final long serialVersionUID = 0L;
         result.payloadCase_ = 17;
         ;
       }
+      if (((from_bitField0_ & 0x00020000) != 0)) {
+        result.payload_ = mcpDiscoveryBuilder_ == null
+            ? payload_
+            : mcpDiscoveryBuilder_.build();
+        result.payloadCase_ = 18;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00002000);
       if ((from_bitField0_ & 0x00002000) != 0) {
         result.payloadCase_ = payloadCase_;
@@ -1436,6 +1502,10 @@ private static final long serialVersionUID = 0L;
         }
         case RUN_PAUSED: {
           mergeRunPaused(other.getRunPaused());
+          break;
+        }
+        case MCP_DISCOVERY: {
+          mergeMcpDiscovery(other.getMcpDiscovery());
           break;
         }
         case PAYLOAD_NOT_SET: {
@@ -1538,6 +1608,10 @@ private static final long serialVersionUID = 0L;
               parseRunPaused(input, extensionRegistry);
               break;
             } // case 138
+            case 146: {
+              parseMcpDiscovery(input, extensionRegistry);
+              break;
+            } // case 146
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1562,7 +1636,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearPayload() {
-      bitField0_ = (bitField0_ & ~0x0001fff0);
+      bitField0_ = (bitField0_ & ~0x0003fff0);
       payloadCase_ = 0;
       payload_ = null;
       onChanged();
@@ -1571,7 +1645,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearPayloadHasBits() {
-      bitField0_ = (bitField0_ & ~0x0001fff0);
+      bitField0_ = (bitField0_ & ~0x0003fff0);
     }
 
     private int bitField0_;
@@ -4024,6 +4098,183 @@ private static final long serialVersionUID = 0L;
         payloadCase_ = 17;
         bitField0_ |= 0x00010000; // fallthrough
       case 17:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.McpDiscovery, com.harnessgroup.v1.McpDiscovery.Builder, com.harnessgroup.v1.McpDiscoveryOrBuilder> mcpDiscoveryBuilder_;
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     * @return Whether the mcpDiscovery field is set.
+     */
+    @java.lang.Override
+    public boolean hasMcpDiscovery() {
+      return payloadCase_ == 18;
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     * @return The mcpDiscovery.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.McpDiscovery getMcpDiscovery() {
+      if (mcpDiscoveryBuilder_ == null) {
+        if (payloadCase_ == 18) {
+          return (com.harnessgroup.v1.McpDiscovery) payload_;
+        }
+        return com.harnessgroup.v1.McpDiscovery.getDefaultInstance();
+      } else {
+        if (payloadCase_ == 18) {
+          return mcpDiscoveryBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.McpDiscovery.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     */
+    public Builder setMcpDiscovery(com.harnessgroup.v1.McpDiscovery value) {
+      if (mcpDiscoveryBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        payload_ = value;
+        onChanged();
+      } else {
+        mcpDiscoveryBuilder_.setMessage(value);
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 18;
+        bitField0_ |= 0x00020000; // fallthrough
+      case 18:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     */
+    public Builder setMcpDiscovery(
+        com.harnessgroup.v1.McpDiscovery.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setMcpDiscovery(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     */
+    public Builder mergeMcpDiscovery(com.harnessgroup.v1.McpDiscovery value) {
+      if (mcpDiscoveryBuilder_ == null) {
+        if (payloadCase_ == 18 &&
+            payload_ != com.harnessgroup.v1.McpDiscovery.getDefaultInstance()) {
+          payload_ = com.harnessgroup.v1.McpDiscovery.newBuilder((com.harnessgroup.v1.McpDiscovery) payload_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          payload_ = value;
+        }
+        onChanged();
+      } else {
+        if (payloadCase_ == 18) {
+          mcpDiscoveryBuilder_.mergeFrom(value);
+        } else {
+          mcpDiscoveryBuilder_.setMessage(value);
+        }
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 18;
+        bitField0_ |= 0x00020000; // fallthrough
+      case 18:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     */
+    public Builder clearMcpDiscovery() {
+      if (mcpDiscoveryBuilder_ == null) {
+        if (payloadCase_ == 18) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00020000);
+          payload_ = null;
+          onChanged();
+        }
+      } else {
+        if (payloadCase_ == 18) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00020000);
+          payload_ = null;
+        }
+        mcpDiscoveryBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     */
+    public com.harnessgroup.v1.McpDiscovery.Builder getMcpDiscoveryBuilder() {
+      return internalGetMcpDiscoveryFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.McpDiscoveryOrBuilder getMcpDiscoveryOrBuilder() {
+      if ((payloadCase_ == 18) && (mcpDiscoveryBuilder_ != null)) {
+        return mcpDiscoveryBuilder_.getMessageOrBuilder();
+      } else {
+        if (payloadCase_ == 18) {
+          return (com.harnessgroup.v1.McpDiscovery) payload_;
+        }
+        return com.harnessgroup.v1.McpDiscovery.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.McpDiscovery, com.harnessgroup.v1.McpDiscovery.Builder, com.harnessgroup.v1.McpDiscoveryOrBuilder> 
+        internalGetMcpDiscoveryFieldBuilder() {
+      if (mcpDiscoveryBuilder_ == null) {
+        if (!(payloadCase_ == 18)) {
+          payload_ = com.harnessgroup.v1.McpDiscovery.getDefaultInstance();
+        }
+        mcpDiscoveryBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.McpDiscovery, com.harnessgroup.v1.McpDiscovery.Builder, com.harnessgroup.v1.McpDiscoveryOrBuilder>(
+                (com.harnessgroup.v1.McpDiscovery) payload_,
+                getParentForChildren(),
+                isClean());
+        payload_ = null;
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 18;
+        bitField0_ |= 0x00020000; // fallthrough
+      case 18:
+        break;
+      }
+      onChanged();
+      return mcpDiscoveryBuilder_;
+    }
+    private void parseMcpDiscovery(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetMcpDiscoveryFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 18;
+        bitField0_ |= 0x00020000; // fallthrough
+      case 18:
         break;
       }
     }

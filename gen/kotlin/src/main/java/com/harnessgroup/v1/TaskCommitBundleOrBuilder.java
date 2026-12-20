@@ -245,4 +245,24 @@ public interface TaskCommitBundleOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGoalUnverifiedReasonBytes();
+
+  /**
+   * <pre>
+   * Replace even when final_todos is empty. Legacy non-empty lists still replace.
+   * </pre>
+   *
+   * <code>bool replace_todos = 15 [json_name = "replaceTodos"];</code>
+   * @return The replaceTodos.
+   */
+  boolean getReplaceTodos();
+
+  /**
+   * <pre>
+   * Stable across retries of this run's final submission. Zero denotes a legacy worker.
+   * </pre>
+   *
+   * <code>uint64 commit_version = 16 [json_name = "commitVersion"];</code>
+   * @return The commitVersion.
+   */
+  long getCommitVersion();
 }

@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	APIVersion           = "v1.2.0"
+	APIVersion           = "v1.3.0"
 	MinCompatibleVersion = "v1.0.0"
 )
 
@@ -73,7 +73,13 @@ func (s *CatalogService) UpsertProject(
 		}
 		encSecret = &enc
 	}
-	p, err := s.store.UpsertProject(ctx, req.Msg.Project, encSecret)
+	p, err := s.store.UpsertProject(ctx, req.Msg.Project, encSecret, req.Msg.UpdateFields...)
+	if errors.Is(err, store.ErrInvalidProjectField) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

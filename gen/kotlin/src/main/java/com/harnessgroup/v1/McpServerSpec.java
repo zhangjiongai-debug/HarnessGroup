@@ -249,6 +249,21 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int ENABLED_BY_DEFAULT_FIELD_NUMBER = 5;
+  private boolean enabledByDefault_ = false;
+  /**
+   * <pre>
+   * Only explicitly opted-in servers are inherited by projects.
+   * </pre>
+   *
+   * <code>bool enabled_by_default = 5 [json_name = "enabledByDefault"];</code>
+   * @return The enabledByDefault.
+   */
+  @java.lang.Override
+  public boolean getEnabledByDefault() {
+    return enabledByDefault_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -275,6 +290,9 @@ private static final long serialVersionUID = 0L;
     if (transportCase_ == 4) {
       writeHttpField(output);
     }
+    if (enabledByDefault_ != false) {
+      output.writeBool(5, enabledByDefault_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -292,6 +310,10 @@ private static final long serialVersionUID = 0L;
     if (transportCase_ == 4) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(4, (com.harnessgroup.v1.HttpMcp) transport_);
+    }
+    if (enabledByDefault_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(5, enabledByDefault_);
     }
     return size;
   }
@@ -321,6 +343,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getId())) return false;
     if (!getName()
         .equals(other.getName())) return false;
+    if (getEnabledByDefault()
+        != other.getEnabledByDefault()) return false;
     if (!getTransportCase().equals(other.getTransportCase())) return false;
     switch (transportCase_) {
       case 3:
@@ -349,6 +373,9 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getId().hashCode();
     hash = (37 * hash) + NAME_FIELD_NUMBER;
     hash = (53 * hash) + getName().hashCode();
+    hash = (37 * hash) + ENABLED_BY_DEFAULT_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getEnabledByDefault());
     switch (transportCase_) {
       case 3:
         hash = (37 * hash) + STDIO_FIELD_NUMBER;
@@ -500,9 +527,10 @@ private static final long serialVersionUID = 0L;
       if (httpBuilder_ != null) {
         httpBuilder_.clear();
       }
+      enabledByDefault_ = false;
       transportCase_ = 0;
       transport_ = null;
-      bitField0_ = (bitField0_ & ~0x0000000c);
+      bitField0_ = (bitField0_ & ~0x00000018);
       return this;
     }
 
@@ -546,13 +574,17 @@ private static final long serialVersionUID = 0L;
         ;
       }
       if (((from_bitField0_ & 0x00000004) != 0)) {
+        result.enabledByDefault_ = enabledByDefault_;
+        
+      }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
         result.transport_ = stdioBuilder_ == null
             ? transport_
             : stdioBuilder_.build();
         result.transportCase_ = 3;
         ;
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000010) != 0)) {
         result.transport_ = httpBuilder_ == null
             ? transport_
             : httpBuilder_.build();
@@ -583,6 +615,9 @@ private static final long serialVersionUID = 0L;
         name_ = other.name_;
         bitField0_ |= 0x00000002;
         onChanged();
+      }
+      if (other.getEnabledByDefault() != false) {
+        setEnabledByDefault(other.getEnabledByDefault());
       }
       switch (other.getTransportCase()) {
         case STDIO: {
@@ -639,6 +674,11 @@ private static final long serialVersionUID = 0L;
               parseHttp(input, extensionRegistry);
               break;
             } // case 34
+            case 40: {
+              enabledByDefault_ = input.readBool();
+              bitField0_ |= 0x00000004;
+              break;
+            } // case 40
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -663,7 +703,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearTransport() {
-      bitField0_ = (bitField0_ & ~0x0000000c);
+      bitField0_ = (bitField0_ & ~0x00000018);
       transportCase_ = 0;
       transport_ = null;
       onChanged();
@@ -672,7 +712,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearTransportHasBits() {
-      bitField0_ = (bitField0_ & ~0x0000000c);
+      bitField0_ = (bitField0_ & ~0x00000018);
     }
 
     private int bitField0_;
@@ -865,7 +905,7 @@ private static final long serialVersionUID = 0L;
         clearTransportHasBits(); // fallthrough
       case 0:
         transportCase_ = 3;
-        bitField0_ |= 0x00000004; // fallthrough
+        bitField0_ |= 0x00000008; // fallthrough
       case 3:
         break;
       }
@@ -904,7 +944,7 @@ private static final long serialVersionUID = 0L;
         clearTransportHasBits(); // fallthrough
       case 0:
         transportCase_ = 3;
-        bitField0_ |= 0x00000004; // fallthrough
+        bitField0_ |= 0x00000008; // fallthrough
       case 3:
         break;
       }
@@ -917,14 +957,14 @@ private static final long serialVersionUID = 0L;
       if (stdioBuilder_ == null) {
         if (transportCase_ == 3) {
           transportCase_ = 0;
-          bitField0_ = (bitField0_ & ~0x00000004);
+          bitField0_ = (bitField0_ & ~0x00000008);
           transport_ = null;
           onChanged();
         }
       } else {
         if (transportCase_ == 3) {
           transportCase_ = 0;
-          bitField0_ = (bitField0_ & ~0x00000004);
+          bitField0_ = (bitField0_ & ~0x00000008);
           transport_ = null;
         }
         stdioBuilder_.clear();
@@ -973,7 +1013,7 @@ private static final long serialVersionUID = 0L;
         clearTransportHasBits(); // fallthrough
       case 0:
         transportCase_ = 3;
-        bitField0_ |= 0x00000004; // fallthrough
+        bitField0_ |= 0x00000008; // fallthrough
       case 3:
         break;
       }
@@ -992,7 +1032,7 @@ private static final long serialVersionUID = 0L;
         clearTransportHasBits(); // fallthrough
       case 0:
         transportCase_ = 3;
-        bitField0_ |= 0x00000004; // fallthrough
+        bitField0_ |= 0x00000008; // fallthrough
       case 3:
         break;
       }
@@ -1042,7 +1082,7 @@ private static final long serialVersionUID = 0L;
         clearTransportHasBits(); // fallthrough
       case 0:
         transportCase_ = 4;
-        bitField0_ |= 0x00000008; // fallthrough
+        bitField0_ |= 0x00000010; // fallthrough
       case 4:
         break;
       }
@@ -1081,7 +1121,7 @@ private static final long serialVersionUID = 0L;
         clearTransportHasBits(); // fallthrough
       case 0:
         transportCase_ = 4;
-        bitField0_ |= 0x00000008; // fallthrough
+        bitField0_ |= 0x00000010; // fallthrough
       case 4:
         break;
       }
@@ -1094,14 +1134,14 @@ private static final long serialVersionUID = 0L;
       if (httpBuilder_ == null) {
         if (transportCase_ == 4) {
           transportCase_ = 0;
-          bitField0_ = (bitField0_ & ~0x00000008);
+          bitField0_ = (bitField0_ & ~0x00000010);
           transport_ = null;
           onChanged();
         }
       } else {
         if (transportCase_ == 4) {
           transportCase_ = 0;
-          bitField0_ = (bitField0_ & ~0x00000008);
+          bitField0_ = (bitField0_ & ~0x00000010);
           transport_ = null;
         }
         httpBuilder_.clear();
@@ -1150,7 +1190,7 @@ private static final long serialVersionUID = 0L;
         clearTransportHasBits(); // fallthrough
       case 0:
         transportCase_ = 4;
-        bitField0_ |= 0x00000008; // fallthrough
+        bitField0_ |= 0x00000010; // fallthrough
       case 4:
         break;
       }
@@ -1169,10 +1209,54 @@ private static final long serialVersionUID = 0L;
         clearTransportHasBits(); // fallthrough
       case 0:
         transportCase_ = 4;
-        bitField0_ |= 0x00000008; // fallthrough
+        bitField0_ |= 0x00000010; // fallthrough
       case 4:
         break;
       }
+    }
+
+    private boolean enabledByDefault_ ;
+    /**
+     * <pre>
+     * Only explicitly opted-in servers are inherited by projects.
+     * </pre>
+     *
+     * <code>bool enabled_by_default = 5 [json_name = "enabledByDefault"];</code>
+     * @return The enabledByDefault.
+     */
+    @java.lang.Override
+    public boolean getEnabledByDefault() {
+      return enabledByDefault_;
+    }
+    /**
+     * <pre>
+     * Only explicitly opted-in servers are inherited by projects.
+     * </pre>
+     *
+     * <code>bool enabled_by_default = 5 [json_name = "enabledByDefault"];</code>
+     * @param value The enabledByDefault to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEnabledByDefault(boolean value) {
+
+      enabledByDefault_ = value;
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Only explicitly opted-in servers are inherited by projects.
+     * </pre>
+     *
+     * <code>bool enabled_by_default = 5 [json_name = "enabledByDefault"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearEnabledByDefault() {
+      bitField0_ = (bitField0_ & ~0x00000004);
+      enabledByDefault_ = false;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.McpServerSpec)

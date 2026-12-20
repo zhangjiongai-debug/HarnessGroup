@@ -383,6 +383,40 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int MCP_DISCOVERY_FIELD_NUMBER = 8;
+  private com.harnessgroup.v1.McpDiscovery mcpDiscovery_;
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+   * @return Whether the mcpDiscovery field is set.
+   */
+  @java.lang.Override
+  public boolean hasMcpDiscovery() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+   * @return The mcpDiscovery.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.McpDiscovery getMcpDiscovery() {
+    return mcpDiscovery_ == null ? com.harnessgroup.v1.McpDiscovery.getDefaultInstance() : mcpDiscovery_;
+  }
+  /**
+   * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.McpDiscoveryOrBuilder getMcpDiscoveryOrBuilder() {
+    return mcpDiscovery_ == null ? com.harnessgroup.v1.McpDiscovery.getDefaultInstance() : mcpDiscovery_;
+  }
+  private void writeMcpDiscoveryField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.McpDiscovery tmp = getMcpDiscovery();
+    output.writeUInt32NoTag(66);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -408,6 +442,9 @@ private static final long serialVersionUID = 0L;
     writeUsageRecordsField(output);
     writeFileChangesField(output);
     writePendingInterruptsField(output);
+    if (((bitField0_ & 0x00000002) != 0)) {
+      writeMcpDiscoveryField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -464,6 +501,10 @@ private static final long serialVersionUID = 0L;
           }
           size += 1 * count;
         }
+    if (((bitField0_ & 0x00000002) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(8, getMcpDiscovery());
+    }
     return size;
   }
   @java.lang.Override
@@ -505,6 +546,11 @@ private static final long serialVersionUID = 0L;
         .equals(other.getFileChangesList())) return false;
     if (!getPendingInterruptsList()
         .equals(other.getPendingInterruptsList())) return false;
+    if (hasMcpDiscovery() != other.hasMcpDiscovery()) return false;
+    if (hasMcpDiscovery()) {
+      if (!getMcpDiscovery()
+          .equals(other.getMcpDiscovery())) return false;
+    }
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -541,6 +587,10 @@ private static final long serialVersionUID = 0L;
     if (getPendingInterruptsCount() > 0) {
       hash = (37 * hash) + PENDING_INTERRUPTS_FIELD_NUMBER;
       hash = (53 * hash) + getPendingInterruptsList().hashCode();
+    }
+    if (hasMcpDiscovery()) {
+      hash = (37 * hash) + MCP_DISCOVERY_FIELD_NUMBER;
+      hash = (53 * hash) + getMcpDiscovery().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -678,6 +728,7 @@ private static final long serialVersionUID = 0L;
         internalGetUsageRecordsFieldBuilder();
         internalGetFileChangesFieldBuilder();
         internalGetPendingInterruptsFieldBuilder();
+        internalGetMcpDiscoveryFieldBuilder();
       }
     }
     @java.lang.Override
@@ -695,14 +746,14 @@ private static final long serialVersionUID = 0L;
         messages_ = null;
         messagesBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000002);;
+      bitField0_ = (bitField0_ & ~0x00000004);;
       if (todosBuilder_ == null) {
         todos_ = emptyList(com.harnessgroup.v1.TodoItem.class);
       } else {
         todos_ = null;
         todosBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000004);;
+      bitField0_ = (bitField0_ & ~0x00000008);;
       latestDiffPatch_ = "";
       if (usageRecordsBuilder_ == null) {
         usageRecords_ = emptyList(com.harnessgroup.v1.UsageRecord.class);
@@ -710,21 +761,26 @@ private static final long serialVersionUID = 0L;
         usageRecords_ = null;
         usageRecordsBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000010);;
+      bitField0_ = (bitField0_ & ~0x00000020);;
       if (fileChangesBuilder_ == null) {
         fileChanges_ = emptyList(com.harnessgroup.v1.FileChangeDiff.class);
       } else {
         fileChanges_ = null;
         fileChangesBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000020);;
+      bitField0_ = (bitField0_ & ~0x00000040);;
       if (pendingInterruptsBuilder_ == null) {
         pendingInterrupts_ = emptyList(com.harnessgroup.v1.InterruptRequest.class);
       } else {
         pendingInterrupts_ = null;
         pendingInterruptsBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000040);;
+      bitField0_ = (bitField0_ & ~0x00000080);;
+      mcpDiscovery_ = null;
+      if (mcpDiscoveryBuilder_ != null) {
+        mcpDiscoveryBuilder_.dispose();
+        mcpDiscoveryBuilder_ = null;
+      }
       return this;
     }
 
@@ -766,6 +822,12 @@ private static final long serialVersionUID = 0L;
         to_bitField0_ |= 0x00000001;
       }
       if (((from_bitField0_ & 0x00000002) != 0)) {
+        result.mcpDiscovery_ = mcpDiscoveryBuilder_ == null
+            ? mcpDiscovery_
+            : mcpDiscoveryBuilder_.build();
+        to_bitField0_ |= 0x00000002;
+      }
+      if (((from_bitField0_ & 0x00000004) != 0)) {
       if (messagesBuilder_ == null) {
         messages_.makeImmutable();
         result.messages_ = messages_;
@@ -773,7 +835,7 @@ private static final long serialVersionUID = 0L;
         result.messages_ = messagesBuilder_.buildProtobufList();
       }
       }
-      if (((from_bitField0_ & 0x00000004) != 0)) {
+      if (((from_bitField0_ & 0x00000008) != 0)) {
       if (todosBuilder_ == null) {
         todos_.makeImmutable();
         result.todos_ = todos_;
@@ -781,11 +843,11 @@ private static final long serialVersionUID = 0L;
         result.todos_ = todosBuilder_.buildProtobufList();
       }
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000010) != 0)) {
         result.latestDiffPatch_ = latestDiffPatch_;
         ;
       }
-      if (((from_bitField0_ & 0x00000010) != 0)) {
+      if (((from_bitField0_ & 0x00000020) != 0)) {
       if (usageRecordsBuilder_ == null) {
         usageRecords_.makeImmutable();
         result.usageRecords_ = usageRecords_;
@@ -793,7 +855,7 @@ private static final long serialVersionUID = 0L;
         result.usageRecords_ = usageRecordsBuilder_.buildProtobufList();
       }
       }
-      if (((from_bitField0_ & 0x00000020) != 0)) {
+      if (((from_bitField0_ & 0x00000040) != 0)) {
       if (fileChangesBuilder_ == null) {
         fileChanges_.makeImmutable();
         result.fileChanges_ = fileChanges_;
@@ -801,7 +863,7 @@ private static final long serialVersionUID = 0L;
         result.fileChanges_ = fileChangesBuilder_.buildProtobufList();
       }
       }
-      if (((from_bitField0_ & 0x00000040) != 0)) {
+      if (((from_bitField0_ & 0x00000080) != 0)) {
       if (pendingInterruptsBuilder_ == null) {
         pendingInterrupts_.makeImmutable();
         result.pendingInterrupts_ = pendingInterrupts_;
@@ -831,7 +893,7 @@ private static final long serialVersionUID = 0L;
         if (!other.messages_.isEmpty()) {
           if (messages_.isEmpty()) {
             messages_ = other.messages_;
-            bitField0_ |= 0x00000002;
+            bitField0_ |= 0x00000004;
           } else {
             ensureMessagesIsMutable();
             messages_.addAll(other.messages_);
@@ -844,13 +906,13 @@ private static final long serialVersionUID = 0L;
             messagesBuilder_.dispose();
             messagesBuilder_ = null;
             messages_ = other.messages_;
-            bitField0_ |= 0x00000002;
+            bitField0_ |= 0x00000004;
             messagesBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetMessagesFieldBuilder() : null;
           } else {
             messagesBuilder_.addAllMessages(other.messages_);
-            bitField0_ |= 0x00000002;
+            bitField0_ |= 0x00000004;
           }
           onChanged();
         }
@@ -859,7 +921,7 @@ private static final long serialVersionUID = 0L;
         if (!other.todos_.isEmpty()) {
           if (todos_.isEmpty()) {
             todos_ = other.todos_;
-            bitField0_ |= 0x00000004;
+            bitField0_ |= 0x00000008;
           } else {
             ensureTodosIsMutable();
             todos_.addAll(other.todos_);
@@ -872,27 +934,27 @@ private static final long serialVersionUID = 0L;
             todosBuilder_.dispose();
             todosBuilder_ = null;
             todos_ = other.todos_;
-            bitField0_ |= 0x00000004;
+            bitField0_ |= 0x00000008;
             todosBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetTodosFieldBuilder() : null;
           } else {
             todosBuilder_.addAllMessages(other.todos_);
-            bitField0_ |= 0x00000004;
+            bitField0_ |= 0x00000008;
           }
           onChanged();
         }
       }
       if (!other.getLatestDiffPatch().isEmpty()) {
         latestDiffPatch_ = other.latestDiffPatch_;
-        bitField0_ |= 0x00000008;
+        bitField0_ |= 0x00000010;
         onChanged();
       }
       if (usageRecordsBuilder_ == null) {
         if (!other.usageRecords_.isEmpty()) {
           if (usageRecords_.isEmpty()) {
             usageRecords_ = other.usageRecords_;
-            bitField0_ |= 0x00000010;
+            bitField0_ |= 0x00000020;
           } else {
             ensureUsageRecordsIsMutable();
             usageRecords_.addAll(other.usageRecords_);
@@ -905,13 +967,13 @@ private static final long serialVersionUID = 0L;
             usageRecordsBuilder_.dispose();
             usageRecordsBuilder_ = null;
             usageRecords_ = other.usageRecords_;
-            bitField0_ |= 0x00000010;
+            bitField0_ |= 0x00000020;
             usageRecordsBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetUsageRecordsFieldBuilder() : null;
           } else {
             usageRecordsBuilder_.addAllMessages(other.usageRecords_);
-            bitField0_ |= 0x00000010;
+            bitField0_ |= 0x00000020;
           }
           onChanged();
         }
@@ -920,7 +982,7 @@ private static final long serialVersionUID = 0L;
         if (!other.fileChanges_.isEmpty()) {
           if (fileChanges_.isEmpty()) {
             fileChanges_ = other.fileChanges_;
-            bitField0_ |= 0x00000020;
+            bitField0_ |= 0x00000040;
           } else {
             ensureFileChangesIsMutable();
             fileChanges_.addAll(other.fileChanges_);
@@ -933,13 +995,13 @@ private static final long serialVersionUID = 0L;
             fileChangesBuilder_.dispose();
             fileChangesBuilder_ = null;
             fileChanges_ = other.fileChanges_;
-            bitField0_ |= 0x00000020;
+            bitField0_ |= 0x00000040;
             fileChangesBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetFileChangesFieldBuilder() : null;
           } else {
             fileChangesBuilder_.addAllMessages(other.fileChanges_);
-            bitField0_ |= 0x00000020;
+            bitField0_ |= 0x00000040;
           }
           onChanged();
         }
@@ -948,7 +1010,7 @@ private static final long serialVersionUID = 0L;
         if (!other.pendingInterrupts_.isEmpty()) {
           if (pendingInterrupts_.isEmpty()) {
             pendingInterrupts_ = other.pendingInterrupts_;
-            bitField0_ |= 0x00000040;
+            bitField0_ |= 0x00000080;
           } else {
             ensurePendingInterruptsIsMutable();
             pendingInterrupts_.addAll(other.pendingInterrupts_);
@@ -961,16 +1023,19 @@ private static final long serialVersionUID = 0L;
             pendingInterruptsBuilder_.dispose();
             pendingInterruptsBuilder_ = null;
             pendingInterrupts_ = other.pendingInterrupts_;
-            bitField0_ |= 0x00000040;
+            bitField0_ |= 0x00000080;
             pendingInterruptsBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetPendingInterruptsFieldBuilder() : null;
           } else {
             pendingInterruptsBuilder_.addAllMessages(other.pendingInterrupts_);
-            bitField0_ |= 0x00000040;
+            bitField0_ |= 0x00000080;
           }
           onChanged();
         }
+      }
+      if (other.hasMcpDiscovery()) {
+        mergeMcpDiscovery(other.getMcpDiscovery());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1009,7 +1074,7 @@ private static final long serialVersionUID = 0L;
                 messages_.add(m);
               } else {
                 messagesBuilder_.addMessage(m);
-                bitField0_ |= 0x00000002;
+                bitField0_ |= 0x00000004;
                 onChanged();
               }
               break;
@@ -1023,14 +1088,14 @@ private static final long serialVersionUID = 0L;
                 todos_.add(m);
               } else {
                 todosBuilder_.addMessage(m);
-                bitField0_ |= 0x00000004;
+                bitField0_ |= 0x00000008;
                 onChanged();
               }
               break;
             } // case 26
             case 34: {
               latestDiffPatch_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000008;
+              bitField0_ |= 0x00000010;
               break;
             } // case 34
             case 42: {
@@ -1042,7 +1107,7 @@ private static final long serialVersionUID = 0L;
                 usageRecords_.add(m);
               } else {
                 usageRecordsBuilder_.addMessage(m);
-                bitField0_ |= 0x00000010;
+                bitField0_ |= 0x00000020;
                 onChanged();
               }
               break;
@@ -1056,7 +1121,7 @@ private static final long serialVersionUID = 0L;
                 fileChanges_.add(m);
               } else {
                 fileChangesBuilder_.addMessage(m);
-                bitField0_ |= 0x00000020;
+                bitField0_ |= 0x00000040;
                 onChanged();
               }
               break;
@@ -1070,11 +1135,15 @@ private static final long serialVersionUID = 0L;
                 pendingInterrupts_.add(m);
               } else {
                 pendingInterruptsBuilder_.addMessage(m);
-                bitField0_ |= 0x00000040;
+                bitField0_ |= 0x00000080;
                 onChanged();
               }
               break;
             } // case 58
+            case 66: {
+              parseMcpDiscoveryField(input, extensionRegistry);
+              break;
+            } // case 66
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1226,7 +1295,7 @@ private static final long serialVersionUID = 0L;
       if (!messages_.isModifiable()) {
         messages_ = makeMutableCopy(messages_);
       }
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.ChatMessage, com.harnessgroup.v1.ChatMessage.Builder, com.harnessgroup.v1.ChatMessageOrBuilder> messagesBuilder_;
@@ -1274,7 +1343,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         messagesBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       return this;
@@ -1298,7 +1367,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         messagesBuilder_.addMessage(value);
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       return this;
@@ -1315,7 +1384,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         messagesBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       return this;
@@ -1348,7 +1417,7 @@ private static final long serialVersionUID = 0L;
         messagesBuilder_.addAllMessages(values);
       }
       if (getMessagesCount() > 0) {
-        bitField0_ |= 0x00000002;;
+        bitField0_ |= 0x00000004;;
       }
       onChanged();
       return this;
@@ -1362,7 +1431,7 @@ private static final long serialVersionUID = 0L;
       } else {
         messagesBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000002);
+      bitField0_ = (bitField0_ & ~0x00000004);
       onChanged();
       return this;
     }
@@ -1377,7 +1446,7 @@ private static final long serialVersionUID = 0L;
         messagesBuilder_.remove(index);
       }
       if (getMessagesCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00000002);;
+        bitField0_ = (bitField0_ & ~0x00000004);;
       }
       onChanged();
       return this;
@@ -1415,7 +1484,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.ChatMessage messages = 2 [json_name = "messages"];</code>
      */
     public com.harnessgroup.v1.ChatMessage.Builder addMessagesBuilder() {
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return internalGetMessagesFieldBuilder().addBuilder(
           com.harnessgroup.v1.ChatMessage.getDefaultInstance());
@@ -1425,7 +1494,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.ChatMessage.Builder addMessagesBuilder(
         int index) {
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return internalGetMessagesFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.ChatMessage.getDefaultInstance());
@@ -1449,7 +1518,7 @@ private static final long serialVersionUID = 0L;
                 isClean());
         messages_ = null;
       }
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return messagesBuilder_;
     }
@@ -1460,7 +1529,7 @@ private static final long serialVersionUID = 0L;
       if (!todos_.isModifiable()) {
         todos_ = makeMutableCopy(todos_);
       }
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.TodoItem, com.harnessgroup.v1.TodoItem.Builder, com.harnessgroup.v1.TodoItemOrBuilder> todosBuilder_;
@@ -1508,7 +1577,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         todosBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00000004;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       return this;
@@ -1532,7 +1601,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         todosBuilder_.addMessage(value);
-        bitField0_ |= 0x00000004;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       return this;
@@ -1549,7 +1618,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         todosBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00000004;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       return this;
@@ -1582,7 +1651,7 @@ private static final long serialVersionUID = 0L;
         todosBuilder_.addAllMessages(values);
       }
       if (getTodosCount() > 0) {
-        bitField0_ |= 0x00000004;;
+        bitField0_ |= 0x00000008;;
       }
       onChanged();
       return this;
@@ -1596,7 +1665,7 @@ private static final long serialVersionUID = 0L;
       } else {
         todosBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000004);
+      bitField0_ = (bitField0_ & ~0x00000008);
       onChanged();
       return this;
     }
@@ -1611,7 +1680,7 @@ private static final long serialVersionUID = 0L;
         todosBuilder_.remove(index);
       }
       if (getTodosCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00000004);;
+        bitField0_ = (bitField0_ & ~0x00000008);;
       }
       onChanged();
       return this;
@@ -1649,7 +1718,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.TodoItem todos = 3 [json_name = "todos"];</code>
      */
     public com.harnessgroup.v1.TodoItem.Builder addTodosBuilder() {
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return internalGetTodosFieldBuilder().addBuilder(
           com.harnessgroup.v1.TodoItem.getDefaultInstance());
@@ -1659,7 +1728,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.TodoItem.Builder addTodosBuilder(
         int index) {
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return internalGetTodosFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.TodoItem.getDefaultInstance());
@@ -1683,7 +1752,7 @@ private static final long serialVersionUID = 0L;
                 isClean());
         todos_ = null;
       }
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return todosBuilder_;
     }
@@ -1731,7 +1800,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       latestDiffPatch_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1741,7 +1810,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearLatestDiffPatch() {
       latestDiffPatch_ = getDefaultInstance().getLatestDiffPatch();
-      bitField0_ = (bitField0_ & ~0x00000008);
+      bitField0_ = (bitField0_ & ~0x00000010);
       onChanged();
       return this;
     }
@@ -1755,7 +1824,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       latestDiffPatch_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1766,7 +1835,7 @@ private static final long serialVersionUID = 0L;
       if (!usageRecords_.isModifiable()) {
         usageRecords_ = makeMutableCopy(usageRecords_);
       }
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.UsageRecord, com.harnessgroup.v1.UsageRecord.Builder, com.harnessgroup.v1.UsageRecordOrBuilder> usageRecordsBuilder_;
@@ -1814,7 +1883,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         usageRecordsBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00000010;
+        bitField0_ |= 0x00000020;
         onChanged();
       }
       return this;
@@ -1838,7 +1907,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         usageRecordsBuilder_.addMessage(value);
-        bitField0_ |= 0x00000010;
+        bitField0_ |= 0x00000020;
         onChanged();
       }
       return this;
@@ -1855,7 +1924,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         usageRecordsBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00000010;
+        bitField0_ |= 0x00000020;
         onChanged();
       }
       return this;
@@ -1888,7 +1957,7 @@ private static final long serialVersionUID = 0L;
         usageRecordsBuilder_.addAllMessages(values);
       }
       if (getUsageRecordsCount() > 0) {
-        bitField0_ |= 0x00000010;;
+        bitField0_ |= 0x00000020;;
       }
       onChanged();
       return this;
@@ -1902,7 +1971,7 @@ private static final long serialVersionUID = 0L;
       } else {
         usageRecordsBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000010);
+      bitField0_ = (bitField0_ & ~0x00000020);
       onChanged();
       return this;
     }
@@ -1917,7 +1986,7 @@ private static final long serialVersionUID = 0L;
         usageRecordsBuilder_.remove(index);
       }
       if (getUsageRecordsCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00000010);;
+        bitField0_ = (bitField0_ & ~0x00000020);;
       }
       onChanged();
       return this;
@@ -1955,7 +2024,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.UsageRecord usage_records = 5 [json_name = "usageRecords"];</code>
      */
     public com.harnessgroup.v1.UsageRecord.Builder addUsageRecordsBuilder() {
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return internalGetUsageRecordsFieldBuilder().addBuilder(
           com.harnessgroup.v1.UsageRecord.getDefaultInstance());
@@ -1965,7 +2034,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.UsageRecord.Builder addUsageRecordsBuilder(
         int index) {
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return internalGetUsageRecordsFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.UsageRecord.getDefaultInstance());
@@ -1989,7 +2058,7 @@ private static final long serialVersionUID = 0L;
                 isClean());
         usageRecords_ = null;
       }
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return usageRecordsBuilder_;
     }
@@ -2000,7 +2069,7 @@ private static final long serialVersionUID = 0L;
       if (!fileChanges_.isModifiable()) {
         fileChanges_ = makeMutableCopy(fileChanges_);
       }
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.FileChangeDiff, com.harnessgroup.v1.FileChangeDiff.Builder, com.harnessgroup.v1.FileChangeDiffOrBuilder> fileChangesBuilder_;
@@ -2048,7 +2117,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         fileChangesBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00000020;
+        bitField0_ |= 0x00000040;
         onChanged();
       }
       return this;
@@ -2072,7 +2141,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         fileChangesBuilder_.addMessage(value);
-        bitField0_ |= 0x00000020;
+        bitField0_ |= 0x00000040;
         onChanged();
       }
       return this;
@@ -2089,7 +2158,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         fileChangesBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00000020;
+        bitField0_ |= 0x00000040;
         onChanged();
       }
       return this;
@@ -2122,7 +2191,7 @@ private static final long serialVersionUID = 0L;
         fileChangesBuilder_.addAllMessages(values);
       }
       if (getFileChangesCount() > 0) {
-        bitField0_ |= 0x00000020;;
+        bitField0_ |= 0x00000040;;
       }
       onChanged();
       return this;
@@ -2136,7 +2205,7 @@ private static final long serialVersionUID = 0L;
       } else {
         fileChangesBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000020);
+      bitField0_ = (bitField0_ & ~0x00000040);
       onChanged();
       return this;
     }
@@ -2151,7 +2220,7 @@ private static final long serialVersionUID = 0L;
         fileChangesBuilder_.remove(index);
       }
       if (getFileChangesCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00000020);;
+        bitField0_ = (bitField0_ & ~0x00000040);;
       }
       onChanged();
       return this;
@@ -2189,7 +2258,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.FileChangeDiff file_changes = 6 [json_name = "fileChanges"];</code>
      */
     public com.harnessgroup.v1.FileChangeDiff.Builder addFileChangesBuilder() {
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return internalGetFileChangesFieldBuilder().addBuilder(
           com.harnessgroup.v1.FileChangeDiff.getDefaultInstance());
@@ -2199,7 +2268,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.FileChangeDiff.Builder addFileChangesBuilder(
         int index) {
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return internalGetFileChangesFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.FileChangeDiff.getDefaultInstance());
@@ -2223,7 +2292,7 @@ private static final long serialVersionUID = 0L;
                 isClean());
         fileChanges_ = null;
       }
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return fileChangesBuilder_;
     }
@@ -2234,7 +2303,7 @@ private static final long serialVersionUID = 0L;
       if (!pendingInterrupts_.isModifiable()) {
         pendingInterrupts_ = makeMutableCopy(pendingInterrupts_);
       }
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.InterruptRequest, com.harnessgroup.v1.InterruptRequest.Builder, com.harnessgroup.v1.InterruptRequestOrBuilder> pendingInterruptsBuilder_;
@@ -2282,7 +2351,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         pendingInterruptsBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00000040;
+        bitField0_ |= 0x00000080;
         onChanged();
       }
       return this;
@@ -2306,7 +2375,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         pendingInterruptsBuilder_.addMessage(value);
-        bitField0_ |= 0x00000040;
+        bitField0_ |= 0x00000080;
         onChanged();
       }
       return this;
@@ -2323,7 +2392,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         pendingInterruptsBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00000040;
+        bitField0_ |= 0x00000080;
         onChanged();
       }
       return this;
@@ -2356,7 +2425,7 @@ private static final long serialVersionUID = 0L;
         pendingInterruptsBuilder_.addAllMessages(values);
       }
       if (getPendingInterruptsCount() > 0) {
-        bitField0_ |= 0x00000040;;
+        bitField0_ |= 0x00000080;;
       }
       onChanged();
       return this;
@@ -2370,7 +2439,7 @@ private static final long serialVersionUID = 0L;
       } else {
         pendingInterruptsBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000040);
+      bitField0_ = (bitField0_ & ~0x00000080);
       onChanged();
       return this;
     }
@@ -2385,7 +2454,7 @@ private static final long serialVersionUID = 0L;
         pendingInterruptsBuilder_.remove(index);
       }
       if (getPendingInterruptsCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00000040);;
+        bitField0_ = (bitField0_ & ~0x00000080);;
       }
       onChanged();
       return this;
@@ -2423,7 +2492,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.InterruptRequest pending_interrupts = 7 [json_name = "pendingInterrupts"];</code>
      */
     public com.harnessgroup.v1.InterruptRequest.Builder addPendingInterruptsBuilder() {
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return internalGetPendingInterruptsFieldBuilder().addBuilder(
           com.harnessgroup.v1.InterruptRequest.getDefaultInstance());
@@ -2433,7 +2502,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.InterruptRequest.Builder addPendingInterruptsBuilder(
         int index) {
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return internalGetPendingInterruptsFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.InterruptRequest.getDefaultInstance());
@@ -2457,9 +2526,137 @@ private static final long serialVersionUID = 0L;
                 isClean());
         pendingInterrupts_ = null;
       }
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return pendingInterruptsBuilder_;
+    }
+
+    private com.harnessgroup.v1.McpDiscovery mcpDiscovery_;
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.McpDiscovery, com.harnessgroup.v1.McpDiscovery.Builder, com.harnessgroup.v1.McpDiscoveryOrBuilder> mcpDiscoveryBuilder_;
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     * @return Whether the mcpDiscovery field is set.
+     */
+    public boolean hasMcpDiscovery() {
+      return ((bitField0_ & 0x00000002) != 0);
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     * @return The mcpDiscovery.
+     */
+    public com.harnessgroup.v1.McpDiscovery getMcpDiscovery() {
+      if (mcpDiscoveryBuilder_ == null) {
+        return mcpDiscovery_ == null ? com.harnessgroup.v1.McpDiscovery.getDefaultInstance() : mcpDiscovery_;
+      } else {
+        return mcpDiscoveryBuilder_.getMessage();
+      }
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     */
+    public Builder setMcpDiscovery(com.harnessgroup.v1.McpDiscovery value) {
+      if (mcpDiscoveryBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        mcpDiscovery_ = value;
+      } else {
+        mcpDiscoveryBuilder_.setMessage(value);
+      }
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     */
+    public Builder setMcpDiscovery(
+        com.harnessgroup.v1.McpDiscovery.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setMcpDiscovery(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     */
+    public Builder mergeMcpDiscovery(com.harnessgroup.v1.McpDiscovery value) {
+      if (mcpDiscoveryBuilder_ == null) {
+        if (((bitField0_ & 0x00000002) != 0) &&
+          mcpDiscovery_ != null &&
+          mcpDiscovery_ != com.harnessgroup.v1.McpDiscovery.getDefaultInstance()) {
+          getMcpDiscoveryBuilder().mergeFrom(value);
+        } else {
+          mcpDiscovery_ = value;
+        }
+      } else {
+        mcpDiscoveryBuilder_.mergeFrom(value);
+      }
+      if (mcpDiscovery_ != null) {
+        bitField0_ |= 0x00000002;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     */
+    public Builder clearMcpDiscovery() {
+      bitField0_ = (bitField0_ & ~0x00000002);
+      mcpDiscovery_ = null;
+      if (mcpDiscoveryBuilder_ != null) {
+        mcpDiscoveryBuilder_.dispose();
+        mcpDiscoveryBuilder_ = null;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     */
+    public com.harnessgroup.v1.McpDiscovery.Builder getMcpDiscoveryBuilder() {
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return internalGetMcpDiscoveryFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     */
+    public com.harnessgroup.v1.McpDiscoveryOrBuilder getMcpDiscoveryOrBuilder() {
+      if (mcpDiscoveryBuilder_ != null) {
+        return mcpDiscoveryBuilder_.getMessageOrBuilder();
+      } else {
+        return mcpDiscovery_ == null ?
+            com.harnessgroup.v1.McpDiscovery.getDefaultInstance() : mcpDiscovery_;
+      }
+    }
+    /**
+     * <code>.harness.v1.McpDiscovery mcp_discovery = 8 [json_name = "mcpDiscovery"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.McpDiscovery, com.harnessgroup.v1.McpDiscovery.Builder, com.harnessgroup.v1.McpDiscoveryOrBuilder> 
+        internalGetMcpDiscoveryFieldBuilder() {
+      if (mcpDiscoveryBuilder_ == null) {
+        mcpDiscoveryBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.McpDiscovery, com.harnessgroup.v1.McpDiscovery.Builder, com.harnessgroup.v1.McpDiscoveryOrBuilder>(
+                getMcpDiscovery(),
+                getParentForChildren(),
+                isClean());
+        mcpDiscovery_ = null;
+      }
+      bitField0_ |= 0x00000002;
+      return mcpDiscoveryBuilder_;
+    }
+    private void parseMcpDiscoveryField(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      final int oldLimit = input.pushLimitBeforeMessage();
+      if (mcpDiscovery_ != null || mcpDiscoveryBuilder_ != null) {
+        internalGetMcpDiscoveryFieldBuilder().getBuilder()
+            .mergeFrom(input, extensionRegistry);
+      } else {
+        mcpDiscovery_ = com.harnessgroup.v1.McpDiscovery.parser().parsePartialFrom(input, extensionRegistry);
+      }
+      input.popLimitAfterMessage(oldLimit);
+      bitField0_ |= 0x00000002;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.SessionDetail)

@@ -365,6 +365,31 @@ public object ProjectKt {
     public fun clearUpdatedAtUnixMs() {
       _builder.clearUpdatedAtUnixMs()
     }
+
+    /**
+     * ```
+     * Explicit selection (including none). Older nonempty lists remain explicit.
+     * ```
+     *
+     * `bool use_default_mcp_ids = 15 [json_name = "useDefaultMcpIds"];`
+     */
+    public var useDefaultMcpIds: kotlin.Boolean
+      @kotlin.jvm.JvmName("getUseDefaultMcpIds")
+        get() = _builder.useDefaultMcpIds
+      @kotlin.jvm.JvmName("setUseDefaultMcpIds")
+        set(value) {
+        _builder.useDefaultMcpIds = value
+      }
+    /**
+     * ```
+     * Explicit selection (including none). Older nonempty lists remain explicit.
+     * ```
+     *
+     * `bool use_default_mcp_ids = 15 [json_name = "useDefaultMcpIds"];`
+     */
+    public fun clearUseDefaultMcpIds() {
+      _builder.clearUseDefaultMcpIds()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

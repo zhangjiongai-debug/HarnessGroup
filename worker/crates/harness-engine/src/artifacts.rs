@@ -102,51 +102,76 @@ async fn upload(
     client: &ArtifactClient,
     run: &str,
     name: &str,
-    file: File,
+    root: &Path,
+    path: &Path,
     limit: i64,
 ) -> Result<ArtifactMeta, Box<dyn std::error::Error + Send + Sync>> {
-    let len = file.metadata()?.len();
-    if len > limit as u64 {
-        return Err(format!("文件大小 {len} 字节超过上限 {limit} 字节").into());
-    }
-    let hash = Arc::new(Mutex::new(Sha256::new()));
-    let sink = hash.clone();
-    let stream = ReaderStream::with_capacity(tokio::fs::File::from_std(file), 128 * 1024)
-        .inspect_ok(move |chunk| sink.lock().unwrap_or_else(|e| e.into_inner()).update(chunk));
+    // The same immutable ID is reused when a response is lost. Reopen
+    // through the confined path on retry, never reuse a partially read body.
     let id = Uuid::new_v4().to_string();
-    let response = client
-        .http
-        .put(format!("{}/{id}", client.base))
-        .query(&[("run_id", run), ("filename", name)])
-        .header("Content-Length", len)
-        .body(reqwest::Body::wrap_stream(stream))
-        .send()
-        .await?
-        .error_for_status()?;
-    if response
-        .headers()
-        .get("X-Harness-Artifact-Commit")
-        .is_none_or(|v| v != "v1")
-    {
-        return Err("控制端不支持产物关联，请升级控制端".into());
+    let mut retry = true;
+    loop {
+        let file = open_file(root, path)?.ok_or("文件已移除或不再符合交付条件")?;
+        let len = file.metadata()?.len();
+        if len > limit as u64 {
+            return Err(format!("产物超过上限 {limit} 字节").into());
+        }
+        let hash = Arc::new(Mutex::new(Sha256::new()));
+        let sink = hash.clone();
+        let stream = ReaderStream::with_capacity(tokio::fs::File::from_std(file), 128 * 1024)
+            .inspect_ok(move |chunk| sink.lock().unwrap_or_else(|e| e.into_inner()).update(chunk));
+        let response = client
+            .http
+            .put(format!("{}/{id}", client.base))
+            .query(&[("run_id", run), ("filename", name)])
+            .header("Content-Length", len)
+            .body(reqwest::Body::wrap_stream(stream))
+            .send()
+            .await;
+        let response = match response {
+            Ok(r) if r.status() == reqwest::StatusCode::PAYLOAD_TOO_LARGE => {
+                return Err(format!("产物超过上限 {limit} 字节").into());
+            }
+            Ok(r) if !retry || !r.status().is_server_error() => r.error_for_status()?,
+            Err(e) if !retry => return Err(e.into()),
+            _ => {
+                retry = false;
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                continue;
+            }
+        };
+        if response
+            .headers()
+            .get("X-Harness-Artifact-Commit")
+            .is_none_or(|v| v != "v1")
+        {
+            return Err("控制端不支持产物关联，请升级控制端".into());
+        }
+        let receipt: Receipt = match response.json().await {
+            Ok(r) => r,
+            Err(_) if retry => {
+                retry = false;
+                continue;
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let digest = hash
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .finalize();
+        if receipt.id != id
+            || receipt.run_id != run
+            || receipt.filename != name
+            || receipt.size_bytes != len as i64
+            || receipt.sha256 != format!("{digest:x}")
+            || receipt.expires_at_unix_ms <= 0
+            || receipt.download_url != format!("/api/v1/artifacts/{id}")
+        {
+            return Err("控制端上传回执校验失败".into());
+        }
+        return Ok(receipt.into());
     }
-    let receipt: Receipt = response.json().await?;
-    let digest = hash
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-        .finalize();
-    if receipt.id != id
-        || receipt.run_id != run
-        || receipt.filename != name
-        || receipt.size_bytes != len as i64
-        || receipt.sha256 != format!("{digest:x}")
-        || receipt.expires_at_unix_ms <= 0
-        || receipt.download_url != format!("/api/v1/artifacts/{id}")
-    {
-        return Err("控制端上传回执校验失败".into());
-    }
-    Ok(receipt.into())
 }
 
 pub async fn deliver(
@@ -189,8 +214,8 @@ pub async fn deliver(
                 break;
             }
             let name = path.to_string_lossy();
-            let file = match open_file(root, &path) {
-                Ok(Some(file)) => file,
+            match open_file(root, &path) {
+                Ok(Some(_)) => {}
                 Ok(None) => continue,
                 Err(e) => {
                     errors.push(format!("{name}: {e}"));
@@ -203,7 +228,7 @@ pub async fn deliver(
             let result = tokio::select! {
                 biased;
                 _ = cancel.cancelled() => return (receipts,Some("任务取消，未完成的产物上传已停止".into())),
-                result = upload(client, run, &name, file, limit) => result,
+                result = upload(client, run, &name, root, &path, limit) => result,
             };
             match result {
                 Ok(m) => receipts.push(m),

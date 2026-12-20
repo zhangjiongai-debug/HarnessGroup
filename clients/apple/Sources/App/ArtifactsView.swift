@@ -7,6 +7,13 @@ struct ArtifactsView: View {
     @State private var loading = true
     @State private var refresh = UUID()
 
+    private var projectLimit: String {
+        let configured = Int64(store.currentProject?.defaultPolicy?.maxArtifactBytes ?? "") ?? 0
+        let bytes = configured > 0 ? min(configured, 2 << 30) : 512 << 20
+        if bytes % (1 << 20) == 0 { return "\(bytes >> 20) MiB" }
+        return "\(bytes) 字节"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -19,7 +26,7 @@ struct ArtifactsView: View {
                 Text("临时工作区每轮结束后清理。编辑工具写入的普通文件和 outputs/ 内的交付文件会上传。隐藏文件、链接和常见密钥文件除外。")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Text("复制引用到对话中，可在到期前继续读取。下载中断后，选回同一目录即可续传。")
+            Text("项目单文件上限 \(projectLimit)，默认保留 7 天。复制引用到对话中，可在到期前继续读取。下载中断后，选回同一目录即可续传。")
                 .font(.callout).foregroundStyle(.secondary)
             if let error {
                 Text(error).foregroundStyle(.red)
@@ -31,7 +38,7 @@ struct ArtifactsView: View {
             if let client = store.activeClient {
                 ForEach(files) { item in
                     Divider()
-                    ArtifactRow(client: client, item: item)
+                    ArtifactRow(client: client, item: item) { refresh = UUID() }
                 }
             }
         }
@@ -57,6 +64,8 @@ struct ArtifactsView: View {
 private struct ArtifactRow: View {
     let client: HarnessConnectClient
     let item: ArtifactDTO
+    let refresh: () -> Void
+    @State private var extending = false
     @State private var download: Task<Void, Never>?
     @State private var destination: URL?
     @State private var received: Int64 = 0
@@ -77,6 +86,18 @@ private struct ArtifactRow: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(item.reference, forType: .string)
                 }.help(item.reference)
+                Button("延长 7 天") {
+                    extending = true
+                    Task { @MainActor in
+                        defer { extending = false }
+                        do {
+                            _ = try await client.extendArtifact(item)
+                            refresh()
+                        } catch {
+                            status = error.localizedDescription
+                        }
+                    }
+                }.disabled(extending)
                 Spacer()
                 if let download {
                     Button("暂停") { download.cancel() }

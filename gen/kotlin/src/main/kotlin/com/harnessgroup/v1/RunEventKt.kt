@@ -408,6 +408,30 @@ public object RunEventKt {
     public fun hasRunPaused(): kotlin.Boolean {
       return _builder.hasRunPaused()
     }
+
+    /**
+     * `.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];`
+     */
+    public var mcpDiscovery: com.harnessgroup.v1.McpDiscovery
+      @kotlin.jvm.JvmName("getMcpDiscovery")
+        get() = _builder.mcpDiscovery
+      @kotlin.jvm.JvmName("setMcpDiscovery")
+        set(value) {
+        _builder.mcpDiscovery = value
+      }
+    /**
+     * `.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];`
+     */
+    public fun clearMcpDiscovery() {
+      _builder.clearMcpDiscovery()
+    }
+    /**
+     * `.harness.v1.McpDiscovery mcp_discovery = 18 [json_name = "mcpDiscovery"];`
+     * @return Whether the mcpDiscovery field is set.
+     */
+    public fun hasMcpDiscovery(): kotlin.Boolean {
+      return _builder.hasMcpDiscovery()
+    }
     public val payloadCase: com.harnessgroup.v1.RunEvent.PayloadCase
     @kotlin.jvm.JvmName("getPayloadCase")
       get() = _builder.getPayloadCase()
@@ -456,4 +480,7 @@ public val com.harnessgroup.v1.RunEventOrBuilder.runFailedOrNull: com.harnessgro
 
 public val com.harnessgroup.v1.RunEventOrBuilder.runPausedOrNull: com.harnessgroup.v1.RunPaused?
   get() = if (hasRunPaused()) getRunPaused() else null
+
+public val com.harnessgroup.v1.RunEventOrBuilder.mcpDiscoveryOrNull: com.harnessgroup.v1.McpDiscovery?
+  get() = if (hasMcpDiscovery()) getMcpDiscovery() else null
 

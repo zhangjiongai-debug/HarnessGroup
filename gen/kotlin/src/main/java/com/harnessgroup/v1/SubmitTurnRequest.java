@@ -39,6 +39,8 @@ private static final long serialVersionUID = 0L;
         com.google.protobuf.LazyStringArrayList.emptyList();
     webhookUrl_ = "";
     lightweightReasoningEffort_ = 0;
+    policyOverrideFields_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -645,6 +647,67 @@ private static final long serialVersionUID = 0L;
     return continueRun_;
   }
 
+  public static final int POLICY_OVERRIDE_FIELDS_FIELD_NUMBER = 19;
+  @SuppressWarnings("serial")
+  private com.google.protobuf.LazyStringArrayList policyOverrideFields_ =
+      com.google.protobuf.LazyStringArrayList.emptyList();
+  /**
+   * <pre>
+   * Populated policy_override fields replace project values. Also apply these
+   * leaf paths for explicit false, zero, empty string or empty list (proto names,
+   * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+   * </pre>
+   *
+   * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+   * @return A list containing the policyOverrideFields.
+   */
+  public com.google.protobuf.ProtocolStringList
+      getPolicyOverrideFieldsList() {
+    return policyOverrideFields_;
+  }
+  /**
+   * <pre>
+   * Populated policy_override fields replace project values. Also apply these
+   * leaf paths for explicit false, zero, empty string or empty list (proto names,
+   * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+   * </pre>
+   *
+   * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+   * @return The count of policyOverrideFields.
+   */
+  public int getPolicyOverrideFieldsCount() {
+    return policyOverrideFields_.size();
+  }
+  /**
+   * <pre>
+   * Populated policy_override fields replace project values. Also apply these
+   * leaf paths for explicit false, zero, empty string or empty list (proto names,
+   * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+   * </pre>
+   *
+   * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+   * @param index The index of the element to return.
+   * @return The policyOverrideFields at the given index.
+   */
+  public java.lang.String getPolicyOverrideFields(int index) {
+    return policyOverrideFields_.get(index);
+  }
+  /**
+   * <pre>
+   * Populated policy_override fields replace project values. Also apply these
+   * leaf paths for explicit false, zero, empty string or empty list (proto names,
+   * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+   * </pre>
+   *
+   * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the policyOverrideFields at the given index.
+   */
+  public com.google.protobuf.ByteString
+      getPolicyOverrideFieldsBytes(int index) {
+    return policyOverrideFields_.getByteString(index);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -712,6 +775,9 @@ private static final long serialVersionUID = 0L;
     }
     if (continueRun_ != false) {
       output.writeBool(18, continueRun_);
+    }
+    for (int i = 0; i < policyOverrideFields_.size(); i++) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 19, policyOverrideFields_.getRaw(i));
     }
     getUnknownFields().writeTo(output);
   }
@@ -791,6 +857,14 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(18, continueRun_);
     }
+    {
+      int dataSize = 0;
+      for (int i = 0; i < policyOverrideFields_.size(); i++) {
+        dataSize += computeStringSizeNoTag(policyOverrideFields_.getRaw(i));
+      }
+      size += dataSize;
+      size += 2 * getPolicyOverrideFieldsList().size();
+    }
     return size;
   }
   @java.lang.Override
@@ -868,6 +942,8 @@ private static final long serialVersionUID = 0L;
     }
     if (getContinueRun()
         != other.getContinueRun()) return false;
+    if (!getPolicyOverrideFieldsList()
+        .equals(other.getPolicyOverrideFieldsList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -935,6 +1011,10 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + CONTINUE_RUN_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getContinueRun());
+    if (getPolicyOverrideFieldsCount() > 0) {
+      hash = (37 * hash) + POLICY_OVERRIDE_FIELDS_FIELD_NUMBER;
+      hash = (53 * hash) + getPolicyOverrideFieldsList().hashCode();
+    }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1116,6 +1196,8 @@ private static final long serialVersionUID = 0L;
       compactContext_ = false;
       lightweightReasoningEffort_ = 0;
       continueRun_ = false;
+      policyOverrideFields_ =
+          com.google.protobuf.LazyStringArrayList.emptyList();
       return this;
     }
 
@@ -1232,6 +1314,10 @@ private static final long serialVersionUID = 0L;
         result.continueRun_ = continueRun_;
         
       }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
+        policyOverrideFields_.makeImmutable();
+        result.policyOverrideFields_ = policyOverrideFields_;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1326,6 +1412,16 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getContinueRun() != false) {
         setContinueRun(other.getContinueRun());
+      }
+      if (!other.policyOverrideFields_.isEmpty()) {
+        if (policyOverrideFields_.isEmpty()) {
+          policyOverrideFields_ = other.policyOverrideFields_;
+          bitField0_ |= 0x00040000;
+        } else {
+          ensurePolicyOverrideFieldsIsMutable();
+          policyOverrideFields_.addAll(other.policyOverrideFields_);
+        }
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1436,6 +1532,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00020000;
               break;
             } // case 144
+            case 154: {
+              ensurePolicyOverrideFieldsIsMutable();
+              policyOverrideFields_.add(input.readStringRequireUtf8());
+              break;
+            } // case 154
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -3026,6 +3127,171 @@ private static final long serialVersionUID = 0L;
     public Builder clearContinueRun() {
       bitField0_ = (bitField0_ & ~0x00020000);
       continueRun_ = false;
+      onChanged();
+      return this;
+    }
+
+    private com.google.protobuf.LazyStringArrayList policyOverrideFields_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+    private void ensurePolicyOverrideFieldsIsMutable() {
+      if (!policyOverrideFields_.isModifiable()) {
+        policyOverrideFields_ = new com.google.protobuf.LazyStringArrayList(policyOverrideFields_);
+      }
+      bitField0_ |= 0x00040000;
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @return A list containing the policyOverrideFields.
+     */
+    public com.google.protobuf.ProtocolStringList
+        getPolicyOverrideFieldsList() {
+      policyOverrideFields_.makeImmutable();
+      return policyOverrideFields_;
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @return The count of policyOverrideFields.
+     */
+    public int getPolicyOverrideFieldsCount() {
+      return policyOverrideFields_.size();
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @param index The index of the element to return.
+     * @return The policyOverrideFields at the given index.
+     */
+    public java.lang.String getPolicyOverrideFields(int index) {
+      return policyOverrideFields_.get(index);
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the policyOverrideFields at the given index.
+     */
+    public com.google.protobuf.ByteString
+        getPolicyOverrideFieldsBytes(int index) {
+      return policyOverrideFields_.getByteString(index);
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @param index The index to set the value at.
+     * @param value The policyOverrideFields to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPolicyOverrideFields(
+        int index, java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensurePolicyOverrideFieldsIsMutable();
+      policyOverrideFields_.set(index, value);
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @param value The policyOverrideFields to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPolicyOverrideFields(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensurePolicyOverrideFieldsIsMutable();
+      policyOverrideFields_.add(value);
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @param values The policyOverrideFields to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllPolicyOverrideFields(
+        java.lang.Iterable<java.lang.String> values) {
+      ensurePolicyOverrideFieldsIsMutable();
+      com.google.protobuf.AbstractMessageLite.Builder.addAll(
+          values, policyOverrideFields_);
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPolicyOverrideFields() {
+      policyOverrideFields_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+      bitField0_ = (bitField0_ & ~0x00040000);;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Populated policy_override fields replace project values. Also apply these
+     * leaf paths for explicit false, zero, empty string or empty list (proto names,
+     * e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+     * </pre>
+     *
+     * <code>repeated string policy_override_fields = 19 [json_name = "policyOverrideFields"];</code>
+     * @param value The bytes of the policyOverrideFields to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPolicyOverrideFieldsBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      ensurePolicyOverrideFieldsIsMutable();
+      policyOverrideFields_.add(value);
+      bitField0_ |= 0x00040000;
       onChanged();
       return this;
     }

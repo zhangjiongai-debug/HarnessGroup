@@ -132,6 +132,9 @@ public nonisolated struct HV1Project: Sendable {
 
   public var updatedAtUnixMs: Int64 = 0
 
+  /// Explicit selection (including none). Older nonempty lists remain explicit.
+  public var useDefaultMcpIds: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -161,6 +164,9 @@ public nonisolated struct HV1UpsertProjectRequest: Sendable {
   public var hasGitSecret: Bool {self._gitSecret != nil}
   /// Clears the value of `gitSecret`. Subsequent reads from it will return its default value.
   public mutating func clearGitSecret() {self._gitSecret = nil}
+
+  /// When nonempty, only these editable Project fields are replaced (proto names).
+  public var updateFields: [String] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -314,6 +320,15 @@ public nonisolated struct HV1SessionDetail: @unchecked Sendable {
     get {_storage._pendingInterrupts}
     set {_uniqueStorage()._pendingInterrupts = newValue}
   }
+
+  public var mcpDiscovery: HV1McpDiscovery {
+    get {_storage._mcpDiscovery ?? HV1McpDiscovery()}
+    set {_uniqueStorage()._mcpDiscovery = newValue}
+  }
+  /// Returns true if `mcpDiscovery` has been explicitly set.
+  public var hasMcpDiscovery: Bool {_storage._mcpDiscovery != nil}
+  /// Clears the value of `mcpDiscovery`. Subsequent reads from it will return its default value.
+  public mutating func clearMcpDiscovery() {_uniqueStorage()._mcpDiscovery = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2201,7 +2216,7 @@ nonisolated extension HV1GetSystemInfoResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Project"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}tenant_id\0\u{1}name\0\u{3}default_repo_url\0\u{3}default_branch\0\u{3}git_username\0\u{3}has_git_secret\0\u{4}\u{2}default_skill_ids\0\u{3}default_mcp_ids\0\u{3}default_model_profile_id\0\u{3}default_policy\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{b}local_dir_path\0\u{c}\u{8}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}tenant_id\0\u{1}name\0\u{3}default_repo_url\0\u{3}default_branch\0\u{3}git_username\0\u{3}has_git_secret\0\u{4}\u{2}default_skill_ids\0\u{3}default_mcp_ids\0\u{3}default_model_profile_id\0\u{3}default_policy\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{3}use_default_mcp_ids\0\u{b}local_dir_path\0\u{c}\u{8}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2222,6 +2237,7 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
       case 12: try { try decoder.decodeSingularMessageField(value: &self._defaultPolicy) }()
       case 13: try { try decoder.decodeSingularInt64Field(value: &self.createdAtUnixMs) }()
       case 14: try { try decoder.decodeSingularInt64Field(value: &self.updatedAtUnixMs) }()
+      case 15: try { try decoder.decodeSingularBoolField(value: &self.useDefaultMcpIds) }()
       default: break
       }
     }
@@ -2271,6 +2287,9 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
     if self.updatedAtUnixMs != 0 {
       try visitor.visitSingularInt64Field(value: self.updatedAtUnixMs, fieldNumber: 14)
     }
+    if self.useDefaultMcpIds != false {
+      try visitor.visitSingularBoolField(value: self.useDefaultMcpIds, fieldNumber: 15)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2288,6 +2307,7 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
     if lhs._defaultPolicy != rhs._defaultPolicy {return false}
     if lhs.createdAtUnixMs != rhs.createdAtUnixMs {return false}
     if lhs.updatedAtUnixMs != rhs.updatedAtUnixMs {return false}
+    if lhs.useDefaultMcpIds != rhs.useDefaultMcpIds {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2295,7 +2315,7 @@ nonisolated extension HV1Project: SwiftProtobuf.Message, SwiftProtobuf._MessageI
 
 nonisolated extension HV1UpsertProjectRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UpsertProjectRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}project\0\u{3}git_secret\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}project\0\u{3}git_secret\0\u{3}update_fields\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2305,6 +2325,7 @@ nonisolated extension HV1UpsertProjectRequest: SwiftProtobuf.Message, SwiftProto
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._project) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self._gitSecret) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.updateFields) }()
       default: break
       }
     }
@@ -2321,12 +2342,16 @@ nonisolated extension HV1UpsertProjectRequest: SwiftProtobuf.Message, SwiftProto
     try { if let v = self._gitSecret {
       try visitor.visitSingularStringField(value: v, fieldNumber: 2)
     } }()
+    if !self.updateFields.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.updateFields, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1UpsertProjectRequest, rhs: HV1UpsertProjectRequest) -> Bool {
     if lhs._project != rhs._project {return false}
     if lhs._gitSecret != rhs._gitSecret {return false}
+    if lhs.updateFields != rhs.updateFields {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2562,7 +2587,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionDetail"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{1}messages\0\u{1}todos\0\u{3}latest_diff_patch\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pending_interrupts\0\u{3}mcp_discovery\0")
 
   fileprivate class _StorageClass {
     var _summary: HV1SessionSummary? = nil
@@ -2572,6 +2597,7 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
     var _usageRecords: [HV1UsageRecord] = []
     var _fileChanges: [HV1FileChangeDiff] = []
     var _pendingInterrupts: [HV1InterruptRequest] = []
+    var _mcpDiscovery: HV1McpDiscovery? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2589,6 +2615,7 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
       _usageRecords = source._usageRecords
       _fileChanges = source._fileChanges
       _pendingInterrupts = source._pendingInterrupts
+      _mcpDiscovery = source._mcpDiscovery
     }
   }
 
@@ -2614,6 +2641,7 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
         case 5: try { try decoder.decodeRepeatedMessageField(value: &_storage._usageRecords) }()
         case 6: try { try decoder.decodeRepeatedMessageField(value: &_storage._fileChanges) }()
         case 7: try { try decoder.decodeRepeatedMessageField(value: &_storage._pendingInterrupts) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._mcpDiscovery) }()
         default: break
         }
       }
@@ -2647,6 +2675,9 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
       if !_storage._pendingInterrupts.isEmpty {
         try visitor.visitRepeatedMessageField(value: _storage._pendingInterrupts, fieldNumber: 7)
       }
+      try { if let v = _storage._mcpDiscovery {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2663,6 +2694,7 @@ nonisolated extension HV1SessionDetail: SwiftProtobuf.Message, SwiftProtobuf._Me
         if _storage._usageRecords != rhs_storage._usageRecords {return false}
         if _storage._fileChanges != rhs_storage._fileChanges {return false}
         if _storage._pendingInterrupts != rhs_storage._pendingInterrupts {return false}
+        if _storage._mcpDiscovery != rhs_storage._mcpDiscovery {return false}
         return true
       }
       if !storagesAreEqual {return false}

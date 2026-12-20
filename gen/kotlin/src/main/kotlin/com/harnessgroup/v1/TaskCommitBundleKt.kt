@@ -611,6 +611,56 @@ public object TaskCommitBundleKt {
     public fun clearGoalUnverifiedReason() {
       _builder.clearGoalUnverifiedReason()
     }
+
+    /**
+     * ```
+     * Replace even when final_todos is empty. Legacy non-empty lists still replace.
+     * ```
+     *
+     * `bool replace_todos = 15 [json_name = "replaceTodos"];`
+     */
+    public var replaceTodos: kotlin.Boolean
+      @kotlin.jvm.JvmName("getReplaceTodos")
+        get() = _builder.replaceTodos
+      @kotlin.jvm.JvmName("setReplaceTodos")
+        set(value) {
+        _builder.replaceTodos = value
+      }
+    /**
+     * ```
+     * Replace even when final_todos is empty. Legacy non-empty lists still replace.
+     * ```
+     *
+     * `bool replace_todos = 15 [json_name = "replaceTodos"];`
+     */
+    public fun clearReplaceTodos() {
+      _builder.clearReplaceTodos()
+    }
+
+    /**
+     * ```
+     * Stable across retries of this run's final submission. Zero denotes a legacy worker.
+     * ```
+     *
+     * `uint64 commit_version = 16 [json_name = "commitVersion"];`
+     */
+    public var commitVersion: kotlin.Long
+      @kotlin.jvm.JvmName("getCommitVersion")
+        get() = _builder.commitVersion
+      @kotlin.jvm.JvmName("setCommitVersion")
+        set(value) {
+        _builder.commitVersion = value
+      }
+    /**
+     * ```
+     * Stable across retries of this run's final submission. Zero denotes a legacy worker.
+     * ```
+     *
+     * `uint64 commit_version = 16 [json_name = "commitVersion"];`
+     */
+    public fun clearCommitVersion() {
+      _builder.clearCommitVersion()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

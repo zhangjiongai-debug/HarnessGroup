@@ -208,6 +208,9 @@ pub struct McpServerSpec {
     pub id: ::prost::alloc::string::String,
     #[prost(string, tag="2")]
     pub name: ::prost::alloc::string::String,
+    /// Only explicitly opted-in servers are inherited by projects.
+    #[prost(bool, tag="5")]
+    pub enabled_by_default: bool,
     #[prost(oneof="mcp_server_spec::Transport", tags="3, 4")]
     pub transport: ::core::option::Option<mcp_server_spec::Transport>,
 }
@@ -883,6 +886,12 @@ pub struct TaskCommitBundle {
     pub pause_detail: ::prost::alloc::string::String,
     #[prost(string, tag="14")]
     pub goal_unverified_reason: ::prost::alloc::string::String,
+    /// Replace even when final_todos is empty. Legacy non-empty lists still replace.
+    #[prost(bool, tag="15")]
+    pub replace_todos: bool,
+    /// Stable across retries of this run's final submission. Zero denotes a legacy worker.
+    #[prost(uint64, tag="16")]
+    pub commit_version: u64,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ToolStartDelta {
@@ -1008,6 +1017,20 @@ pub struct RunPaused {
     #[prost(string, tag="6")]
     pub goal_unverified_reason: ::prost::alloc::string::String,
 }
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct McpServerStatus {
+    #[prost(string, tag="1")]
+    pub server_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag="2")]
+    pub tools: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="3")]
+    pub error: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct McpDiscovery {
+    #[prost(message, repeated, tag="1")]
+    pub servers: ::prost::alloc::vec::Vec<McpServerStatus>,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RunEvent {
     #[prost(string, tag="1")]
@@ -1018,7 +1041,7 @@ pub struct RunEvent {
     pub seq: u64,
     #[prost(int64, tag="4")]
     pub timestamp_unix_ms: i64,
-    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17")]
+    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18")]
     pub payload: ::core::option::Option<run_event::Payload>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -1051,6 +1074,8 @@ pub mod run_event {
         RunFailed(super::RunFailed),
         #[prost(message, tag="17")]
         RunPaused(super::RunPaused),
+        #[prost(message, tag="18")]
+        McpDiscovery(super::McpDiscovery),
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1124,6 +1149,11 @@ pub struct SubmitTurnRequest {
     /// Resume a paused or interrupted session without appending a new user message.
     #[prost(bool, tag="18")]
     pub continue_run: bool,
+    /// Populated policy_override fields replace project values. Also apply these
+    /// leaf paths for explicit false, zero, empty string or empty list (proto names,
+    /// e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
+    #[prost(string, repeated, tag="19")]
+    pub policy_override_fields: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {
@@ -1367,6 +1397,9 @@ pub struct Project {
     pub created_at_unix_ms: i64,
     #[prost(int64, tag="14")]
     pub updated_at_unix_ms: i64,
+    /// Explicit selection (including none). Older nonempty lists remain explicit.
+    #[prost(bool, tag="15")]
+    pub use_default_mcp_ids: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpsertProjectRequest {
@@ -1374,6 +1407,9 @@ pub struct UpsertProjectRequest {
     pub project: ::core::option::Option<Project>,
     #[prost(string, optional, tag="2")]
     pub git_secret: ::core::option::Option<::prost::alloc::string::String>,
+    /// When nonempty, only these editable Project fields are replaced (proto names).
+    #[prost(string, repeated, tag="3")]
+    pub update_fields: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpsertProjectResponse {
@@ -1441,6 +1477,8 @@ pub struct SessionDetail {
     pub file_changes: ::prost::alloc::vec::Vec<FileChangeDiff>,
     #[prost(message, repeated, tag="7")]
     pub pending_interrupts: ::prost::alloc::vec::Vec<InterruptRequest>,
+    #[prost(message, optional, tag="8")]
+    pub mcp_discovery: ::core::option::Option<McpDiscovery>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateSessionRequest {
@@ -2196,6 +2234,20 @@ pub struct WelcomeAck {
     pub instance_id: ::prost::alloc::string::String,
     #[prost(int32, tag="3")]
     pub heartbeat_interval_sec: i32,
+    #[prost(bool, tag="4")]
+    pub supports_run_ack: bool,
+}
+/// Only persisted frames are acknowledged. A rejected commit is permanently stale.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RunAck {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(uint64, tag="2")]
+    pub event_seq: u64,
+    #[prost(uint64, tag="3")]
+    pub commit_version: u64,
+    #[prost(bool, tag="4")]
+    pub rejected: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct WorkerUpdateCommand {
@@ -2236,7 +2288,7 @@ pub mod worker_to_control_frame {
 pub struct ControlToWorkerFrame {
     #[prost(uint64, tag="1")]
     pub control_seq: u64,
-    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7")]
+    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8")]
     pub frame: ::core::option::Option<control_to_worker_frame::Frame>,
 }
 /// Nested message and enum types in `ControlToWorkerFrame`.
@@ -2255,6 +2307,8 @@ pub mod control_to_worker_frame {
         AckEventSeq(u64),
         #[prost(message, tag="7")]
         UpdateWorker(super::WorkerUpdateCommand),
+        #[prost(message, tag="8")]
+        RunAck(super::RunAck),
     }
 }
 include!("harness.v1.serde.rs");

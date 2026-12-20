@@ -83,6 +83,27 @@ public nonisolated struct HV1WelcomeAck: Sendable {
 
   public var heartbeatIntervalSec: Int32 = 0
 
+  public var supportsRunAck: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Only persisted frames are acknowledged. A rejected commit is permanently stale.
+public nonisolated struct HV1RunAck: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var runID: String = String()
+
+  public var eventSeq: UInt64 = 0
+
+  public var commitVersion: UInt64 = 0
+
+  public var rejected: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -250,6 +271,14 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     set {frame = .updateWorker(newValue)}
   }
 
+  public var runAck: HV1RunAck {
+    get {
+      if case .runAck(let v)? = frame {return v}
+      return HV1RunAck()
+    }
+    set {frame = .runAck(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Frame: Equatable, Sendable {
@@ -259,6 +288,7 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     case cancelRunID(String)
     case ackEventSeq(UInt64)
     case updateWorker(HV1WorkerUpdateCommand)
+    case runAck(HV1RunAck)
 
   }
 
@@ -401,7 +431,7 @@ nonisolated extension HV1WorkerHeartbeat: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension HV1WelcomeAck: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WelcomeAck"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}api_version\0\u{3}instance_id\0\u{3}heartbeat_interval_sec\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}api_version\0\u{3}instance_id\0\u{3}heartbeat_interval_sec\0\u{3}supports_run_ack\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -412,6 +442,7 @@ nonisolated extension HV1WelcomeAck: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 1: try { try decoder.decodeSingularStringField(value: &self.apiVersion) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.instanceID) }()
       case 3: try { try decoder.decodeSingularInt32Field(value: &self.heartbeatIntervalSec) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.supportsRunAck) }()
       default: break
       }
     }
@@ -427,6 +458,9 @@ nonisolated extension HV1WelcomeAck: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if self.heartbeatIntervalSec != 0 {
       try visitor.visitSingularInt32Field(value: self.heartbeatIntervalSec, fieldNumber: 3)
     }
+    if self.supportsRunAck != false {
+      try visitor.visitSingularBoolField(value: self.supportsRunAck, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -434,6 +468,52 @@ nonisolated extension HV1WelcomeAck: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.apiVersion != rhs.apiVersion {return false}
     if lhs.instanceID != rhs.instanceID {return false}
     if lhs.heartbeatIntervalSec != rhs.heartbeatIntervalSec {return false}
+    if lhs.supportsRunAck != rhs.supportsRunAck {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RunAck: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RunAck"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}event_seq\0\u{3}commit_version\0\u{1}rejected\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.eventSeq) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.commitVersion) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.rejected) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 1)
+    }
+    if self.eventSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.eventSeq, fieldNumber: 2)
+    }
+    if self.commitVersion != 0 {
+      try visitor.visitSingularUInt64Field(value: self.commitVersion, fieldNumber: 3)
+    }
+    if self.rejected != false {
+      try visitor.visitSingularBoolField(value: self.rejected, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RunAck, rhs: HV1RunAck) -> Bool {
+    if lhs.runID != rhs.runID {return false}
+    if lhs.eventSeq != rhs.eventSeq {return false}
+    if lhs.commitVersion != rhs.commitVersion {return false}
+    if lhs.rejected != rhs.rejected {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -640,7 +720,7 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ControlToWorkerFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0\u{3}run_ack\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -717,6 +797,19 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
           self.frame = .updateWorker(v)
         }
       }()
+      case 8: try {
+        var v: HV1RunAck?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .runAck(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .runAck(v)
+        }
+      }()
       default: break
       }
     }
@@ -754,6 +847,10 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
     case .updateWorker?: try {
       guard case .updateWorker(let v)? = self.frame else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    }()
+    case .runAck?: try {
+      guard case .runAck(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
     }()
     case nil: break
     }

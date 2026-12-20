@@ -117,13 +117,32 @@ struct InspectorColumnView: View {
         VStack(spacing: 2) {
             link(.memory, "\(store.memories.count) 条")
             link(.skills, "\(store.skills.count) 个")
-            DisclosureGroup("MCP 服务（\(store.mcpServers.count)）") {
-                if store.mcpServers.isEmpty {
-                    Text("暂无服务").foregroundStyle(.secondary)
-                }
-                ForEach(store.mcpServers) { server in
-                    LabeledContent(server.name, value: server.http == nil ? "stdio" : "HTTP")
-                }
+            let enabled = store.currentProject?.enabledServers(store.mcpServers) ?? []
+            DisclosureGroup("MCP 服务（\(enabled.count)）") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Button("选择工作区服务…") { store.editProject(new: false) }
+                    if !store.supportsProjectPolicy {
+                        Text("旧版控制端，无法确认启用范围")
+                    } else if enabled.isEmpty {
+                        Text("当前未启用服务").foregroundStyle(.secondary)
+                    } else {
+                        Text("当前会话最近一次工具发现").font(.caption).foregroundStyle(.secondary)
+                        ForEach(enabled) { server in
+                            Text(server.name).fontWeight(.medium)
+                            if let status = detail?.mcpDiscovery?.servers?.first(where: { $0.serverId == server.id }) {
+                                if let error = status.error, !error.isEmpty {
+                                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                                } else if let tools = status.tools, !tools.isEmpty {
+                                    Text(tools.joined(separator: "\n")).font(.caption.monospaced()).textSelection(.enabled)
+                                } else {
+                                    Text("已连接，未发现工具").foregroundStyle(.secondary)
+                                }
+                            } else {
+                                Text("暂无发现记录").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
             .font(.callout).padding(9)
         }

@@ -64,5 +64,15 @@ public interface McpServerSpecOrBuilder extends
    */
   com.harnessgroup.v1.HttpMcpOrBuilder getHttpOrBuilder();
 
+  /**
+   * <pre>
+   * Only explicitly opted-in servers are inherited by projects.
+   * </pre>
+   *
+   * <code>bool enabled_by_default = 5 [json_name = "enabledByDefault"];</code>
+   * @return The enabledByDefault.
+   */
+  boolean getEnabledByDefault();
+
   com.harnessgroup.v1.McpServerSpec.TransportCase getTransportCase();
 }

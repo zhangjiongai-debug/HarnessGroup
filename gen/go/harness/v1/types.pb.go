@@ -1692,9 +1692,11 @@ type McpServerSpec struct {
 	//
 	//	*McpServerSpec_Stdio
 	//	*McpServerSpec_Http
-	Transport     isMcpServerSpec_Transport `protobuf_oneof:"transport"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Transport isMcpServerSpec_Transport `protobuf_oneof:"transport"`
+	// Only explicitly opted-in servers are inherited by projects.
+	EnabledByDefault bool `protobuf:"varint,5,opt,name=enabled_by_default,json=enabledByDefault,proto3" json:"enabled_by_default,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *McpServerSpec) Reset() {
@@ -1764,6 +1766,13 @@ func (x *McpServerSpec) GetHttp() *HttpMcp {
 		}
 	}
 	return nil
+}
+
+func (x *McpServerSpec) GetEnabledByDefault() bool {
+	if x != nil {
+		return x.EnabledByDefault
+	}
+	return false
 }
 
 type isMcpServerSpec_Transport interface {
@@ -2900,12 +2909,13 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\aheaders\x18\x02 \x03(\v2 .harness.v1.HttpMcp.HeadersEntryR\aheaders\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x99\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc7\x01\n" +
 	"\rMcpServerSpec\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12,\n" +
 	"\x05stdio\x18\x03 \x01(\v2\x14.harness.v1.StdioMcpH\x00R\x05stdio\x12)\n" +
-	"\x04http\x18\x04 \x01(\v2\x13.harness.v1.HttpMcpH\x00R\x04httpB\v\n" +
+	"\x04http\x18\x04 \x01(\v2\x13.harness.v1.HttpMcpH\x00R\x04http\x12,\n" +
+	"\x12enabled_by_default\x18\x05 \x01(\bR\x10enabledByDefaultB\v\n" +
 	"\ttransport\"\xcd\x01\n" +
 	"\fAcpAgentSpec\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +

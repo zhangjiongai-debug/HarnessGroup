@@ -32,7 +32,7 @@ struct McpSettingsView: View {
                         Image(systemName: server.http == nil ? "terminal" : "network").font(.title2)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(server.name).fontWeight(.medium)
-                            Text(server.http == nil ? "stdio" : "HTTP").font(.caption).foregroundStyle(.secondary)
+                            Text((server.http == nil ? "stdio" : "HTTP") + (server.enabledByDefault == true ? " · 默认启用" : "")).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button("编辑…") { editing = server }
@@ -46,7 +46,7 @@ struct McpSettingsView: View {
                 }
             }
             Divider()
-            Text("这些服务由当前控制层共享。未单独指定 MCP 服务的工作区默认使用全部服务。")
+            Text(store.supportsProjectPolicy ? "服务库由当前控制层共享。请在「编辑工作区」选择服务。勾选默认启用会影响所有继承默认设置的工作区。" : "旧版控制端可能会向所有工作区下发服务，请升级后设置范围。")
                 .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding()
         }
         .disabled(store.isConnecting)
@@ -104,6 +104,11 @@ private struct McpEditor: View {
                     TextField("参数", text: $arguments, prompt: Text("每行一个参数"), axis: .vertical)
                         .lineLimit(3...6).font(.callout.monospaced())
                 }
+                if store.supportsProjectPolicy {
+                    Toggle("在继承默认设置的工作区启用", isOn: Binding(
+                        get: { server.enabledByDefault == true }, set: { server.enabledByDefault = $0 }
+                    ))
+                }
                 Text("配置保存在控制层。请勿在地址或命令参数中填写密钥。").font(.caption).foregroundStyle(.secondary)
             }.formStyle(.grouped)
             if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
@@ -114,7 +119,7 @@ private struct McpEditor: View {
                     .disabled(server.name.trimmed.isEmpty || (http ? !address.isServiceURL : command.trimmed.isEmpty))
             }
         }
-        .padding(20).frame(width: 520, height: 390)
+        .padding(20).frame(width: 520, height: 440)
         .disabled(saving)
         .onAppear {
             http = server.stdio == nil
