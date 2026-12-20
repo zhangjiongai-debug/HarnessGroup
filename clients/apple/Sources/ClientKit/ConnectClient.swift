@@ -172,12 +172,12 @@ final class HarnessConnectClient: Sendable {
         return res.sessions ?? []
     }
 
-    func createSession(projectID: String, title: String = "新会话") async throws -> SessionDetailDTO {
-        struct Req: Encodable { var projectId: String; var title: String }
+    func createSession(projectID: String, title: String = "新会话", chatOnly: Bool = false) async throws -> SessionDetailDTO {
+        struct Req: Encodable { var projectId: String; var title: String; var chatOnly: Bool? }
         struct Res: Decodable { var session: SessionDetailDTO }
         let res: Res = try await callUnary(
             procedure: "/harness.v1.CatalogService/CreateSession",
-            request: Req(projectId: projectID, title: title)
+            request: Req(projectId: projectID, title: title, chatOnly: chatOnly ? true : nil)
         )
         return res.session
     }
@@ -190,6 +190,48 @@ final class HarnessConnectClient: Sendable {
             request: Req(sessionId: sessionID)
         )
         return res.session
+    }
+
+    func updateSession(_ req: UpdateSessionRequestDTO) async throws -> SessionSummaryDTO {
+        struct Res: Decodable { var summary: SessionSummaryDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/UpdateSession",
+            request: req
+        )
+        return res.summary
+    }
+
+    func duplicateSession(sessionID: String, title: String = "") async throws -> SessionDetailDTO {
+        struct Req: Encodable { var sessionId: String; var title: String }
+        struct Res: Decodable { var session: SessionDetailDTO }
+        let res: Res = try await callUnary(
+            procedure: "/harness.v1.CatalogService/DuplicateSession",
+            request: Req(sessionId: sessionID, title: title)
+        )
+        return res.session
+    }
+
+    func generateSessionTitle(
+        sessionID: String,
+        runID: String = "",
+        auxiliaryModelProfileID: String = "",
+        mainModelProfileID: String = ""
+    ) async throws -> GenerateSessionTitleResponseDTO {
+        struct Req: Encodable {
+            var sessionId: String
+            var runId: String
+            var auxiliaryModelProfileId: String
+            var mainModelProfileId: String
+        }
+        return try await callUnary(
+            procedure: "/harness.v1.CatalogService/GenerateSessionTitle",
+            request: Req(
+                sessionId: sessionID,
+                runId: runID,
+                auxiliaryModelProfileId: auxiliaryModelProfileID,
+                mainModelProfileId: mainModelProfileID
+            )
+        )
     }
 
     func deleteSession(sessionID: String) async throws {

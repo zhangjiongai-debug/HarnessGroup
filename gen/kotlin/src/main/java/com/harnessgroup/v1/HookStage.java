@@ -124,7 +124,7 @@ public enum HookStage
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(8);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(10);
   }
 
   private static final HookStage[] VALUES = values();

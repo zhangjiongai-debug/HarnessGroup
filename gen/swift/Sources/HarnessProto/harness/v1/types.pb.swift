@@ -129,6 +129,130 @@ public nonisolated enum HV1UsageCategory: SwiftProtobuf.Enum, Swift.CaseIterable
 
 }
 
+public nonisolated enum HV1GoalStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case active // = 1
+  case paused // = 2
+  case met // = 3
+  case impossible // = 4
+  case unverified // = 5
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .active
+    case 2: self = .paused
+    case 3: self = .met
+    case 4: self = .impossible
+    case 5: self = .unverified
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .active: return 1
+    case .paused: return 2
+    case .met: return 3
+    case .impossible: return 4
+    case .unverified: return 5
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1GoalStatus] = [
+    .unspecified,
+    .active,
+    .paused,
+    .met,
+    .impossible,
+    .unverified,
+  ]
+
+}
+
+public nonisolated enum HV1ActivityCategory: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case hook // = 1
+  case compaction // = 2
+  case background // = 3
+  case memory // = 4
+  case subagent // = 5
+  case goal // = 6
+  case title // = 7
+  case mcp // = 8
+  case session // = 9
+  case workflow // = 10
+  case team // = 11
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .hook
+    case 2: self = .compaction
+    case 3: self = .background
+    case 4: self = .memory
+    case 5: self = .subagent
+    case 6: self = .goal
+    case 7: self = .title
+    case 8: self = .mcp
+    case 9: self = .session
+    case 10: self = .workflow
+    case 11: self = .team
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .hook: return 1
+    case .compaction: return 2
+    case .background: return 3
+    case .memory: return 4
+    case .subagent: return 5
+    case .goal: return 6
+    case .title: return 7
+    case .mcp: return 8
+    case .session: return 9
+    case .workflow: return 10
+    case .team: return 11
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1ActivityCategory] = [
+    .unspecified,
+    .hook,
+    .compaction,
+    .background,
+    .memory,
+    .subagent,
+    .goal,
+    .title,
+    .mcp,
+    .session,
+    .workflow,
+    .team,
+  ]
+
+}
+
 public nonisolated enum HV1MemoryMutationOp: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -859,11 +983,61 @@ public nonisolated struct HV1UsageRecord: Sendable {
 
   public var recordedAtUnixMs: Int64 = 0
 
+  public var runID: String = String()
+
+  public var sessionID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _usage: HV1TokenUsage? = nil
+}
+
+public nonisolated struct HV1GoalReviewEntry: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var runID: String = String()
+
+  public var outcome: HV1GoalStatus = .unspecified
+
+  public var reason: String = String()
+
+  public var blockCount: Int32 = 0
+
+  public var createdAtUnixMs: Int64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1ActivityEntry: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  public var sessionID: String = String()
+
+  public var runID: String = String()
+
+  public var category: HV1ActivityCategory = .unspecified
+
+  public var source: String = String()
+
+  public var summary: String = String()
+
+  public var detail: String = String()
+
+  public var createdAtUnixMs: Int64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// Project memory item dispatched to stateless workers.
@@ -1937,6 +2111,14 @@ nonisolated extension HV1UsageCategory: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0USAGE_CATEGORY_UNSPECIFIED\0\u{1}USAGE_CATEGORY_MAIN\0\u{1}USAGE_CATEGORY_MEMORY\0\u{1}USAGE_CATEGORY_COMPACTION\0\u{1}USAGE_CATEGORY_TITLE\0\u{1}USAGE_CATEGORY_WORKFLOW\0\u{1}USAGE_CATEGORY_SUBAGENT\0\u{1}USAGE_CATEGORY_TEAMMATE\0\u{1}USAGE_CATEGORY_EVALUATOR\0")
 }
 
+nonisolated extension HV1GoalStatus: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0GOAL_STATUS_UNSPECIFIED\0\u{1}GOAL_STATUS_ACTIVE\0\u{1}GOAL_STATUS_PAUSED\0\u{1}GOAL_STATUS_MET\0\u{1}GOAL_STATUS_IMPOSSIBLE\0\u{1}GOAL_STATUS_UNVERIFIED\0")
+}
+
+nonisolated extension HV1ActivityCategory: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ACTIVITY_CATEGORY_UNSPECIFIED\0\u{1}ACTIVITY_CATEGORY_HOOK\0\u{1}ACTIVITY_CATEGORY_COMPACTION\0\u{1}ACTIVITY_CATEGORY_BACKGROUND\0\u{1}ACTIVITY_CATEGORY_MEMORY\0\u{1}ACTIVITY_CATEGORY_SUBAGENT\0\u{1}ACTIVITY_CATEGORY_GOAL\0\u{1}ACTIVITY_CATEGORY_TITLE\0\u{1}ACTIVITY_CATEGORY_MCP\0\u{1}ACTIVITY_CATEGORY_SESSION\0\u{1}ACTIVITY_CATEGORY_WORKFLOW\0\u{1}ACTIVITY_CATEGORY_TEAM\0")
+}
+
 nonisolated extension HV1MemoryMutationOp: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0MEMORY_MUTATION_OP_UNSPECIFIED\0\u{1}MEMORY_MUTATION_OP_UPSERT\0\u{1}MEMORY_MUTATION_OP_DELETE\0")
 }
@@ -2443,7 +2625,7 @@ nonisolated extension HV1TokenUsage: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 nonisolated extension HV1UsageRecord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UsageRecord"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}category\0\u{3}provider_name\0\u{1}model\0\u{1}usage\0\u{3}recorded_at_unix_ms\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}category\0\u{3}provider_name\0\u{1}model\0\u{1}usage\0\u{3}recorded_at_unix_ms\0\u{3}run_id\0\u{3}session_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2457,6 +2639,8 @@ nonisolated extension HV1UsageRecord: SwiftProtobuf.Message, SwiftProtobuf._Mess
       case 4: try { try decoder.decodeSingularStringField(value: &self.model) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._usage) }()
       case 6: try { try decoder.decodeSingularInt64Field(value: &self.recordedAtUnixMs) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
       default: break
       }
     }
@@ -2485,6 +2669,12 @@ nonisolated extension HV1UsageRecord: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if self.recordedAtUnixMs != 0 {
       try visitor.visitSingularInt64Field(value: self.recordedAtUnixMs, fieldNumber: 6)
     }
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 7)
+    }
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2495,6 +2685,123 @@ nonisolated extension HV1UsageRecord: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if lhs.model != rhs.model {return false}
     if lhs._usage != rhs._usage {return false}
     if lhs.recordedAtUnixMs != rhs.recordedAtUnixMs {return false}
+    if lhs.runID != rhs.runID {return false}
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1GoalReviewEntry: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GoalReviewEntry"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{1}outcome\0\u{1}reason\0\u{3}block_count\0\u{3}created_at_unix_ms\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.outcome) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.reason) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.blockCount) }()
+      case 5: try { try decoder.decodeSingularInt64Field(value: &self.createdAtUnixMs) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 1)
+    }
+    if self.outcome != .unspecified {
+      try visitor.visitSingularEnumField(value: self.outcome, fieldNumber: 2)
+    }
+    if !self.reason.isEmpty {
+      try visitor.visitSingularStringField(value: self.reason, fieldNumber: 3)
+    }
+    if self.blockCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.blockCount, fieldNumber: 4)
+    }
+    if self.createdAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.createdAtUnixMs, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1GoalReviewEntry, rhs: HV1GoalReviewEntry) -> Bool {
+    if lhs.runID != rhs.runID {return false}
+    if lhs.outcome != rhs.outcome {return false}
+    if lhs.reason != rhs.reason {return false}
+    if lhs.blockCount != rhs.blockCount {return false}
+    if lhs.createdAtUnixMs != rhs.createdAtUnixMs {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ActivityEntry: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ActivityEntry"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}session_id\0\u{3}run_id\0\u{1}category\0\u{1}source\0\u{1}summary\0\u{1}detail\0\u{3}created_at_unix_ms\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 4: try { try decoder.decodeSingularEnumField(value: &self.category) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.source) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.summary) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.detail) }()
+      case 8: try { try decoder.decodeSingularInt64Field(value: &self.createdAtUnixMs) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 2)
+    }
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 3)
+    }
+    if self.category != .unspecified {
+      try visitor.visitSingularEnumField(value: self.category, fieldNumber: 4)
+    }
+    if !self.source.isEmpty {
+      try visitor.visitSingularStringField(value: self.source, fieldNumber: 5)
+    }
+    if !self.summary.isEmpty {
+      try visitor.visitSingularStringField(value: self.summary, fieldNumber: 6)
+    }
+    if !self.detail.isEmpty {
+      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 7)
+    }
+    if self.createdAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.createdAtUnixMs, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ActivityEntry, rhs: HV1ActivityEntry) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.runID != rhs.runID {return false}
+    if lhs.category != rhs.category {return false}
+    if lhs.source != rhs.source {return false}
+    if lhs.summary != rhs.summary {return false}
+    if lhs.detail != rhs.detail {return false}
+    if lhs.createdAtUnixMs != rhs.createdAtUnixMs {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

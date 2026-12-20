@@ -382,4 +382,63 @@ public interface TaskCommitBundleOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGoalReviewsBytes(int index);
+
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 21 [json_name = "goalStatus"];</code>
+   * @return The enum numeric value on the wire for goalStatus.
+   */
+  int getGoalStatusValue();
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 21 [json_name = "goalStatus"];</code>
+   * @return The goalStatus.
+   */
+  com.harnessgroup.v1.GoalStatus getGoalStatus();
+
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.GoalReviewEntry> 
+      getGoalReviewEntriesList();
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];</code>
+   */
+  com.harnessgroup.v1.GoalReviewEntry getGoalReviewEntries(int index);
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];</code>
+   */
+  int getGoalReviewEntriesCount();
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.GoalReviewEntryOrBuilder> 
+      getGoalReviewEntriesOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];</code>
+   */
+  com.harnessgroup.v1.GoalReviewEntryOrBuilder getGoalReviewEntriesOrBuilder(
+      int index);
+
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.ActivityEntry> 
+      getActivityLogsList();
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];</code>
+   */
+  com.harnessgroup.v1.ActivityEntry getActivityLogs(int index);
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];</code>
+   */
+  int getActivityLogsCount();
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.ActivityEntryOrBuilder> 
+      getActivityLogsOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];</code>
+   */
+  com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLogsOrBuilder(
+      int index);
 }

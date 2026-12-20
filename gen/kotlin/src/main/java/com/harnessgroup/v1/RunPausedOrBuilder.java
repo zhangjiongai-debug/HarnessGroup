@@ -86,4 +86,15 @@ public interface RunPausedOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGoalUnverifiedReasonBytes();
+
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 7 [json_name = "goalStatus"];</code>
+   * @return The enum numeric value on the wire for goalStatus.
+   */
+  int getGoalStatusValue();
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 7 [json_name = "goalStatus"];</code>
+   * @return The goalStatus.
+   */
+  com.harnessgroup.v1.GoalStatus getGoalStatus();
 }

@@ -679,7 +679,68 @@ public object SubmitTurnRequestKt {
 @kotlin.jvm.JvmName("setPolicyOverrideFields")
     public fun com.google.protobuf.kotlin.DslList<kotlin.String, PolicyOverrideFieldsProxy>.clear() {
       _builder.clearPolicyOverrideFields()
-    }}
+    }
+    /**
+     * ```
+     * Explicit chat-only mode override for this turn (S10).
+     * ```
+     *
+     * `optional bool chat_only = 20 [json_name = "chatOnly"];`
+     */
+    public var chatOnly: kotlin.Boolean
+      @kotlin.jvm.JvmName("getChatOnly")
+        get() = _builder.chatOnly
+      @kotlin.jvm.JvmName("setChatOnly")
+        set(value) {
+        _builder.chatOnly = value
+      }
+    /**
+     * ```
+     * Explicit chat-only mode override for this turn (S10).
+     * ```
+     *
+     * `optional bool chat_only = 20 [json_name = "chatOnly"];`
+     */
+    public fun clearChatOnly() {
+      _builder.clearChatOnly()
+    }
+    /**
+     * ```
+     * Explicit chat-only mode override for this turn (S10).
+     * ```
+     *
+     * `optional bool chat_only = 20 [json_name = "chatOnly"];`
+     * @return Whether the chatOnly field is set.
+     */
+    public fun hasChatOnly(): kotlin.Boolean {
+      return _builder.hasChatOnly()
+    }
+
+    /**
+     * ```
+     * Opt into asynchronous model-summarized title refresh after run completion (S12).
+     * ```
+     *
+     * `bool auto_title = 21 [json_name = "autoTitle"];`
+     */
+    public var autoTitle: kotlin.Boolean
+      @kotlin.jvm.JvmName("getAutoTitle")
+        get() = _builder.autoTitle
+      @kotlin.jvm.JvmName("setAutoTitle")
+        set(value) {
+        _builder.autoTitle = value
+      }
+    /**
+     * ```
+     * Opt into asynchronous model-summarized title refresh after run completion (S12).
+     * ```
+     *
+     * `bool auto_title = 21 [json_name = "autoTitle"];`
+     */
+    public fun clearAutoTitle() {
+      _builder.clearAutoTitle()
+    }
+  }
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.SubmitTurnRequest.copy(block: `com.harnessgroup.v1`.SubmitTurnRequestKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.SubmitTurnRequest =

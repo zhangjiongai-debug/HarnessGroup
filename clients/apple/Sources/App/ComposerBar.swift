@@ -8,7 +8,15 @@ struct ComposerBar: View {
     @AppStorage("composer.editorHeight") private var height = 74.0
     @GestureState private var drag: CGFloat = 0
     @FocusState private var focused: Bool
+    private struct PendingScopeChange: Identifiable {
+        let id = UUID()
+        let projectID: String?
+        let projectName: String
+        let toChatOnly: Bool
+    }
+
     @State private var showProjectPicker = false
+    @State private var pendingScopeChange: PendingScopeChange?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -50,7 +58,9 @@ struct ComposerBar: View {
                         if store.composerText.isEmpty {
                             Text(store.isRunningTurn
                                     ? (store.supportsSessionQueue ? "输入下一条消息，⌘↩ 加入队列…" : "任务运行中，可以先写下一个问题…")
-                                    : (store.planMode ? "计划模式（只读）：描述需求，模型将先输出方案供你确认…" : "输入任务，⌘↩ 发送"))
+                                    : (store.isChatOnly
+                                        ? "纯聊天模式（无工具与项目资源）：输入问题，⌘↩ 发送"
+                                        : (store.planMode ? "计划模式（只读）：描述需求，模型将先输出方案供你确认…" : "输入任务，⌘↩ 发送")))
                                 .font(.system(size: 14)).foregroundStyle(.tertiary).padding(.leading, 5).allowsHitTesting(
                                     false)
                         }
@@ -58,15 +68,24 @@ struct ComposerBar: View {
                     .padding(.horizontal, 10)
                 HStack(spacing: 8) {
                     ComposerPlusButton(showComposerMenu: $showComposerMenu, showModelPicker: $showModelPicker)
-                    Menu {
-                        Picker("权限", selection: $store.permissionMode) {
-                            ForEach(PermissionModeDTO.allCases) { mode in Text(mode.displayName).tag(mode) }
-                        }.pickerStyle(.inline)
-                    } label: {
-                        chip("hand.raised", store.permissionMode.displayName)
-                            .foregroundStyle(store.permissionMode == .autoApprove ? Color.orange : .secondary)
+                    if store.isChatOnly {
+                        HStack(spacing: 5) {
+                            Image(systemName: "bubble.left")
+                            Text("纯聊天 · 无工具")
+                        }
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    } else {
+                        Menu {
+                            Picker("权限", selection: $store.permissionMode) {
+                                ForEach(PermissionModeDTO.allCases) { mode in Text(mode.displayName).tag(mode) }
+                            }.pickerStyle(.inline)
+                        } label: {
+                            chip("hand.raised", store.permissionMode.displayName)
+                                .foregroundStyle(store.permissionMode == .autoApprove ? Color.orange : .secondary)
+                        }
+                        .fixedSize()
                     }
-                    .fixedSize()
                     Spacer(minLength: 8)
                     if let profile = store.modelProfiles.first(where: { $0.id == store.selectedModelProfileID }),
                        profile.kind == .chatGPT {
@@ -98,17 +117,57 @@ struct ComposerBar: View {
         .onChange(of: store.selectedSessionID) { showProjectPicker = false }
         .onChange(of: showModelPicker) { if showModelPicker { showProjectPicker = false } }
         .onChange(of: showComposerMenu) { if showComposerMenu { showProjectPicker = false } }
+        .alert(
+            pendingScopeChange?.toChatOnly == true ? "切换为纯聊天模式？" : "确认项目资源范围",
+            isPresented: Binding(get: { pendingScopeChange != nil }, set: { if !$0 { pendingScopeChange = nil } }),
+            presenting: pendingScopeChange
+        ) { target in
+            Button("确认切换") {
+                store.bindCurrentSession(toProjectID: target.projectID, chatOnly: target.toChatOnly)
+                pendingScopeChange = nil
+            }
+            Button("取消", role: .cancel) { pendingScopeChange = nil }
+        } message: { target in
+            if target.toChatOnly {
+                Text("将保留当前对话记录，但不再向模型提供工具、仓库、项目规则、技能、记忆或 MCP，并清除原工作区快照与会话授权。")
+            } else if store.isChatOnly {
+                Text("将当前纯聊天对话绑定到项目「\(target.projectName)」？将保留全部聊天记录，后续轮次将启用该项目的仓库工作区、规则、记忆、技能和 MCP 工具。")
+            } else {
+                Text("将当前会话切换到项目「\(target.projectName)」？将保留聊天记录，但会清除原项目的工作区快照、MCP 状态与会话临时授权，改用新项目的资源范围。")
+            }
+        }
     }
 
-    /// 当前会话是否绑定了非默认项目（默认项目按 HarnessStudio 的做法显示为「选择项目」）。
+    /// 当前会话是否绑定了非默认项目（纯聊天或默认项目显示对应状态）。
     private var assignedProject: ProjectDTO? {
-        guard let p = store.currentProject, !SidebarCatalog.isDefaultProject(id: p.id, name: p.name) else { return nil }
+        guard !store.isChatOnly, let p = store.currentProject, !SidebarCatalog.isDefaultProject(id: p.id, name: p.name) else { return nil }
         return p
     }
 
-    /// 输入框上方的项目选择条：左侧项目按钮，右侧输入/输出 token 统计。
+    private func requestProjectBinding(projectID: String?, chatOnly: Bool) {
+        if chatOnly == store.isChatOnly && (chatOnly || projectID == store.selectedProjectID) {
+            return
+        }
+        if !store.supportsSessionState {
+            if let projectID, !chatOnly, projectID != store.selectedProjectID {
+                store.selectProject(projectID)
+            }
+            return
+        }
+        let hasMessages = !(store.activeSessionDetail?.messages.isEmpty ?? true)
+        let projectName = projectID.flatMap { pid in store.projects.first(where: { $0.id == pid })?.name } ?? "默认工作区"
+        if hasMessages || (!store.isChatOnly && !chatOnly) {
+            pendingScopeChange = PendingScopeChange(projectID: projectID, projectName: projectName, toChatOnly: chatOnly)
+        } else {
+            store.bindCurrentSession(toProjectID: projectID, chatOnly: chatOnly)
+        }
+    }
+
+    /// 输入框上方的项目选择条：左侧项目/纯聊天按钮，右侧输入/输出 token 统计。
     private var projectBar: some View {
         let assigned = assignedProject
+        let pillTitle = store.isChatOnly ? "纯聊天" : (assigned?.name ?? "选择项目")
+        let pillIcon = store.isChatOnly ? "bubble.left" : "folder"
         return HStack(spacing: 8) {
             Button {
                 showModelPicker = false
@@ -116,9 +175,9 @@ struct ComposerBar: View {
                 showProjectPicker.toggle()
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "folder")
+                    Image(systemName: pillIcon)
                         .font(.system(size: 12, weight: .medium))
-                    Text(assigned?.name ?? "选择项目")
+                    Text(pillTitle)
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -134,16 +193,27 @@ struct ComposerBar: View {
             }
             .buttonStyle(.plain)
             .layoutPriority(1)
-            .disabled(!store.isConnected)
-            .help(assigned.map { "项目：\($0.name)\n点击切换" } ?? "选择项目（可选）")
+            .disabled(!store.isConnected || store.isRunningTurn || store.submitting)
+            .help(
+                store.isRunningTurn
+                    ? "任务运行中，结束后可绑定或切换项目"
+                    : (store.isChatOnly
+                        ? "纯聊天模式（点击绑定项目并保留对话）"
+                        : (assigned.map { "项目：\($0.name)\n点击切换项目或纯聊天" } ?? "选择项目（可选）"))
+            )
             .accessibilityIdentifier("composer-project-button")
             .overlay(alignment: .bottomLeading) {
                 if showProjectPicker {
                     ComposerProjectPopover(
                         selectedProjectID: assigned?.id,
+                        isChatOnly: store.isChatOnly,
+                        onSelectChatOnly: store.supportsSessionState ? {
+                            showProjectPicker = false
+                            requestProjectBinding(projectID: nil, chatOnly: true)
+                        } : nil,
                         onSelect: { id in
                             showProjectPicker = false
-                            if id != store.selectedProjectID { store.selectProject(id) }
+                            requestProjectBinding(projectID: id, chatOnly: false)
                         },
                         onCreateProject: {
                             showProjectPicker = false
@@ -179,11 +249,14 @@ struct ComposerBar: View {
         let cachePart = cacheRead > 0 ? "（缓存 \(SidebarCatalog.tokenText(cacheRead))）" : ""
         var help = "当前阶段主对话：输入 \(input) / 输出 \(output)（缓存读 \(cacheRead)，缓存写 \(cacheWrite)）"
         if current.estimated { help += "\n压缩后文本估算，不含图片及系统提示；下一轮使用实际用量。" }
-        if total > 0 {
-            let compact = auxiliary.filter(\.isCompaction)
-            let cin = compact.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
-            let cout = compact.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
-            help += "\n辅助调用历史累计：共 \(total) tokens · 压缩输入 \(cin) / 输出 \(cout)"
+        if current.historyMainInput + current.historyMainOutput > input + output {
+            help += "\n历史累计主对话（含压缩前）：输入 \(current.historyMainInput) / 输出 \(current.historyMainOutput)"
+        }
+        if !current.auxiliaryBreakdown.isEmpty {
+            let parts = current.auxiliaryBreakdown.map {
+                "\($0.label) \($0.callCount)次(\($0.inputTokens)/\($0.outputTokens))"
+            }.joined(separator: " · ")
+            help += "\n辅助调用历史累计（共 \(total) tokens）：\(parts)"
         }
         if let last = current.lastModel, !last.model.isEmpty {
             help += "\n最近模型：" + (last.providerName.isEmpty ? "" : "\(last.providerName) · ") + last.model

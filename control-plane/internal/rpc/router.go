@@ -77,11 +77,21 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	clusPath, clusH := harnessv1connect.NewClusterAdminServiceHandler(NewClusterAdminService(st, vault, hub, cfg.WorkerBinDir, cfg.PublicURL, updMgr))
 	mux.Handle(clusPath, clusH)
 
-	execPath, execH := harnessv1connect.NewExecutionServiceHandler(NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr))
+	execSvc := NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr)
+	execPath, execH := harnessv1connect.NewExecutionServiceHandler(execSvc)
 	mux.Handle(execPath, execH)
 
 	tunnel := NewWorkerTunnelService(st, eb, hub)
 	tunnel.oauth = oauthMgr
+	tunnel.onRunComplete = func(runID, sessionID string) {
+		plan, ok := execSvc.takeAutoTitle(runID)
+		if !ok {
+			return
+		}
+		go func() {
+			_, _ = catalog.generateSessionTitleInternal(context.Background(), sessionID, runID, plan.auxiliaryID, plan.mainID, plan.peerAddr)
+		}()
+	}
 	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(tunnel)
 	mux.Handle(tunPath, tunH)
 

@@ -62,6 +62,23 @@ public object CreateSessionRequestKt {
     public fun clearTitle() {
       _builder.clearTitle()
     }
+
+    /**
+     * `bool chat_only = 3 [json_name = "chatOnly"];`
+     */
+    public var chatOnly: kotlin.Boolean
+      @kotlin.jvm.JvmName("getChatOnly")
+        get() = _builder.chatOnly
+      @kotlin.jvm.JvmName("setChatOnly")
+        set(value) {
+        _builder.chatOnly = value
+      }
+    /**
+     * `bool chat_only = 3 [json_name = "chatOnly"];`
+     */
+    public fun clearChatOnly() {
+      _builder.clearChatOnly()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

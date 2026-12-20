@@ -147,6 +147,40 @@ public object UsageRecordKt {
     public fun clearRecordedAtUnixMs() {
       _builder.clearRecordedAtUnixMs()
     }
+
+    /**
+     * `string run_id = 7 [json_name = "runId"];`
+     */
+    public var runId: kotlin.String
+      @kotlin.jvm.JvmName("getRunId")
+        get() = _builder.runId
+      @kotlin.jvm.JvmName("setRunId")
+        set(value) {
+        _builder.runId = value
+      }
+    /**
+     * `string run_id = 7 [json_name = "runId"];`
+     */
+    public fun clearRunId() {
+      _builder.clearRunId()
+    }
+
+    /**
+     * `string session_id = 8 [json_name = "sessionId"];`
+     */
+    public var sessionId: kotlin.String
+      @kotlin.jvm.JvmName("getSessionId")
+        get() = _builder.sessionId
+      @kotlin.jvm.JvmName("setSessionId")
+        set(value) {
+        _builder.sessionId = value
+      }
+    /**
+     * `string session_id = 8 [json_name = "sessionId"];`
+     */
+    public fun clearSessionId() {
+      _builder.clearSessionId()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

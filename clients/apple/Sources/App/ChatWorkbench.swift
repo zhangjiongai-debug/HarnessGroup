@@ -10,7 +10,7 @@ struct ChatWorkbenchColumn: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let goal = store.goalCondition { GoalBar(goal: goal) }
+            if !store.isChatOnly, let goal = store.goalCondition { GoalBar(goal: goal) }
             if let error = store.connectionError, store.isConnected || store.activeSessionDetail?.messages.isEmpty == false
             {
                 HStack {

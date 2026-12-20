@@ -157,6 +157,30 @@ public object RunPausedKt {
     public fun clearGoalUnverifiedReason() {
       _builder.clearGoalUnverifiedReason()
     }
+
+    /**
+     * `.harness.v1.GoalStatus goal_status = 7 [json_name = "goalStatus"];`
+     */
+    public var goalStatus: com.harnessgroup.v1.GoalStatus
+      @kotlin.jvm.JvmName("getGoalStatus")
+        get() = _builder.goalStatus
+      @kotlin.jvm.JvmName("setGoalStatus")
+        set(value) {
+        _builder.goalStatus = value
+      }
+    public var goalStatusValue: kotlin.Int
+      @kotlin.jvm.JvmName("getGoalStatusValue")
+        get() = _builder.goalStatusValue
+      @kotlin.jvm.JvmName("setGoalStatusValue")
+        set(value) {
+        _builder.goalStatusValue = value
+      }
+    /**
+     * `.harness.v1.GoalStatus goal_status = 7 [json_name = "goalStatus"];`
+     */
+    public fun clearGoalStatus() {
+      _builder.clearGoalStatus()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -457,13 +457,53 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
     var providerName: String = ""
     var model: String = ""
     var usage: TokenUsageDTO = TokenUsageDTO()
+    var recordedAtUnixMs: Int64 = 0
+    var runId: String = ""
+    var sessionId: String = ""
 
     var category: String
     static let categories = ["UNSPECIFIED", "MAIN", "MEMORY", "COMPACTION", "TITLE", "WORKFLOW", "SUBAGENT", "TEAMMATE", "EVALUATOR"].map { "USAGE_CATEGORY_" + $0 }
     var isMain: Bool { category == Self.categories[0] || category == Self.categories[1] }
     var isCompaction: Bool { category == "USAGE_CATEGORY_COMPACTION" }
 
-    enum CodingKeys: String, CodingKey { case id, providerName, model, usage, category }
+    var categoryDisplayName: String {
+        Self.displayName(for: category)
+    }
+
+    static func displayName(for category: String) -> String {
+        switch category {
+        case "USAGE_CATEGORY_MAIN", "USAGE_CATEGORY_UNSPECIFIED", "": return "主对话"
+        case "USAGE_CATEGORY_EVALUATOR": return "目标评估"
+        case "USAGE_CATEGORY_TITLE": return "自动标题"
+        case "USAGE_CATEGORY_COMPACTION": return "上下文压缩"
+        case "USAGE_CATEGORY_MEMORY": return "记忆筛选"
+        case "USAGE_CATEGORY_SUBAGENT": return "子智能体"
+        case "USAGE_CATEGORY_WORKFLOW": return "工作流"
+        case "USAGE_CATEGORY_TEAMMATE": return "队友"
+        default: return category
+        }
+    }
+
+    enum CodingKeys: String, CodingKey { case id, providerName, model, usage, category, recordedAtUnixMs, runId, sessionId }
+    init(
+        id: String = UUID().uuidString,
+        category: String = "USAGE_CATEGORY_MAIN",
+        providerName: String = "",
+        model: String = "",
+        usage: TokenUsageDTO = TokenUsageDTO(),
+        recordedAtUnixMs: Int64 = 0,
+        runId: String = "",
+        sessionId: String = ""
+    ) {
+        self.id = id
+        self.category = category
+        self.providerName = providerName
+        self.model = model
+        self.usage = usage
+        self.recordedAtUnixMs = recordedAtUnixMs
+        self.runId = runId
+        self.sessionId = sessionId
+    }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
@@ -475,6 +515,159 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
         providerName = (try? c.decodeIfPresent(String.self, forKey: .providerName)) ?? ""
         model = (try? c.decodeIfPresent(String.self, forKey: .model)) ?? ""
         usage = (try? c.decodeIfPresent(TokenUsageDTO.self, forKey: .usage)) ?? TokenUsageDTO()
+        recordedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .recordedAtUnixMs)
+        runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+    }
+}
+
+enum GoalStatusDTO: String, Codable, Equatable, Sendable {
+    case unspecified = "GOAL_STATUS_UNSPECIFIED"
+    case active = "GOAL_STATUS_ACTIVE"
+    case paused = "GOAL_STATUS_PAUSED"
+    case met = "GOAL_STATUS_MET"
+    case impossible = "GOAL_STATUS_IMPOSSIBLE"
+    case unverified = "GOAL_STATUS_UNVERIFIED"
+
+    var displayName: String {
+        switch self {
+        case .unspecified: return ""
+        case .active: return "评估中"
+        case .paused: return "已暂停"
+        case .met: return "已达成"
+        case .impossible: return "无法完成"
+        case .unverified: return "未验证"
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            switch n {
+            case 1: self = .active
+            case 2: self = .paused
+            case 3: self = .met
+            case 4: self = .impossible
+            case 5: self = .unverified
+            default: self = .unspecified
+            }
+            return
+        }
+        self = .unspecified
+    }
+}
+
+struct GoalReviewEntryDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { "\(runId)-\(createdAtUnixMs)-\(blockCount)" }
+    var runId: String = ""
+    var outcome: GoalStatusDTO = .unspecified
+    var reason: String = ""
+    var blockCount: Int32 = 0
+    var createdAtUnixMs: Int64 = 0
+
+    enum CodingKeys: String, CodingKey { case runId, outcome, reason, blockCount, createdAtUnixMs }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
+        outcome = (try? c.decodeIfPresent(GoalStatusDTO.self, forKey: .outcome)) ?? .unspecified
+        reason = (try? c.decodeIfPresent(String.self, forKey: .reason)) ?? ""
+        blockCount = (try? c.decodeIfPresent(Int32.self, forKey: .blockCount)) ?? 0
+        createdAtUnixMs = ProtoNum.decodeInt64(c, forKey: .createdAtUnixMs)
+    }
+}
+
+enum ActivityCategoryDTO: String, Codable, CaseIterable, Equatable, Identifiable, Sendable {
+    case unspecified = "ACTIVITY_CATEGORY_UNSPECIFIED"
+    case hook = "ACTIVITY_CATEGORY_HOOK"
+    case compaction = "ACTIVITY_CATEGORY_COMPACTION"
+    case background = "ACTIVITY_CATEGORY_BACKGROUND"
+    case memory = "ACTIVITY_CATEGORY_MEMORY"
+    case subagent = "ACTIVITY_CATEGORY_SUBAGENT"
+    case goal = "ACTIVITY_CATEGORY_GOAL"
+    case title = "ACTIVITY_CATEGORY_TITLE"
+    case mcp = "ACTIVITY_CATEGORY_MCP"
+    case session = "ACTIVITY_CATEGORY_SESSION"
+    case workflow = "ACTIVITY_CATEGORY_WORKFLOW"
+    case team = "ACTIVITY_CATEGORY_TEAM"
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .hook: return "钩子"
+        case .compaction: return "压缩"
+        case .background: return "后台"
+        case .memory: return "记忆"
+        case .subagent: return "委派"
+        case .goal: return "目标"
+        case .title: return "标题"
+        case .mcp: return "MCP"
+        case .session: return "会话"
+        case .workflow: return "工作流"
+        case .team: return "队友"
+        case .unspecified: return "其他"
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self), let v = Self(rawValue: s) { self = v; return }
+        if let n = try? c.decode(Int.self) {
+            let table: [Int: Self] = [
+                1: .hook, 2: .compaction, 3: .background, 4: .memory, 5: .subagent,
+                6: .goal, 7: .title, 8: .mcp, 9: .session, 10: .workflow, 11: .team,
+            ]
+            self = table[n] ?? .unspecified
+            return
+        }
+        self = .unspecified
+    }
+}
+
+struct ActivityEntryDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String = UUID().uuidString
+    var sessionId: String = ""
+    var runId: String = ""
+    var category: ActivityCategoryDTO = .unspecified
+    var source: String = ""
+    var summary: String = ""
+    var detail: String = ""
+    var createdAtUnixMs: Int64 = 0
+
+    var createdDate: Date { Date(timeIntervalSince1970: Double(createdAtUnixMs) / 1000.0) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, sessionId, runId, category, source, summary, detail, createdAtUnixMs
+    }
+    init(
+        id: String = UUID().uuidString,
+        sessionId: String = "",
+        runId: String = "",
+        category: ActivityCategoryDTO = .unspecified,
+        source: String = "",
+        summary: String = "",
+        detail: String = "",
+        createdAtUnixMs: Int64 = 0
+    ) {
+        self.id = id
+        self.sessionId = sessionId
+        self.runId = runId
+        self.category = category
+        self.source = source
+        self.summary = summary
+        self.detail = detail
+        self.createdAtUnixMs = createdAtUnixMs
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
+        category = (try? c.decodeIfPresent(ActivityCategoryDTO.self, forKey: .category)) ?? .unspecified
+        source = (try? c.decodeIfPresent(String.self, forKey: .source)) ?? ""
+        summary = (try? c.decodeIfPresent(String.self, forKey: .summary)) ?? ""
+        detail = (try? c.decodeIfPresent(String.self, forKey: .detail)) ?? ""
+        createdAtUnixMs = ProtoNum.decodeInt64(c, forKey: .createdAtUnixMs)
     }
 }
 
@@ -1334,10 +1527,18 @@ struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
     var lastPauseDetail: String = ""
     var lastGoalUnverifiedReason: String = ""
     var pendingInterruptCount: Int32 = 0
+    var chatOnly: Bool = false
+    var planMode: Bool = false
+    var planPendingApproval: Bool = false
+    var goalCondition: String = ""
+    var goalStatus: GoalStatusDTO = .unspecified
+    var goalPaused: Bool = false
+    var manualTitle: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, projectId, title, activeRunId, lastRunStatus, messageCount, warmWorkerId, updatedAtUnixMs
         case lastPauseReason, lastPauseDetail, lastGoalUnverifiedReason, pendingInterruptCount
+        case chatOnly, planMode, planPendingApproval, goalCondition, goalStatus, goalPaused, manualTitle
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1353,6 +1554,13 @@ struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
         lastPauseDetail = (try? c.decodeIfPresent(String.self, forKey: .lastPauseDetail)) ?? ""
         lastGoalUnverifiedReason = (try? c.decodeIfPresent(String.self, forKey: .lastGoalUnverifiedReason)) ?? ""
         pendingInterruptCount = (try? c.decodeIfPresent(Int32.self, forKey: .pendingInterruptCount)) ?? 0
+        chatOnly = (try? c.decodeIfPresent(Bool.self, forKey: .chatOnly)) ?? false
+        planMode = (try? c.decodeIfPresent(Bool.self, forKey: .planMode)) ?? false
+        planPendingApproval = (try? c.decodeIfPresent(Bool.self, forKey: .planPendingApproval)) ?? false
+        goalCondition = (try? c.decodeIfPresent(String.self, forKey: .goalCondition)) ?? ""
+        goalStatus = (try? c.decodeIfPresent(GoalStatusDTO.self, forKey: .goalStatus)) ?? .unspecified
+        goalPaused = (try? c.decodeIfPresent(Bool.self, forKey: .goalPaused)) ?? false
+        manualTitle = (try? c.decodeIfPresent(Bool.self, forKey: .manualTitle)) ?? false
     }
 }
 
@@ -1368,13 +1576,15 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
     var sessionGrants: [SessionGrantDTO] = []
     var sandboxStatus: SandboxStatusDTO?
     var goalReviews: [String] = []
+    var goalReviewEntries: [GoalReviewEntryDTO] = []
+    var activityLogs: [ActivityEntryDTO] = []
     var checkpointCount: Int32 = 0
     var lastPushError: String = ""
 
     enum CodingKeys: String, CodingKey {
         case summary, messages, todos, latestDiffPatch, usageRecords, fileChanges
         case pendingInterrupts, mcpDiscovery, sessionGrants, sandboxStatus
-        case checkpointCount, lastPushError, goalReviews
+        case checkpointCount, lastPushError, goalReviews, goalReviewEntries, activityLogs
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1389,8 +1599,38 @@ struct SessionDetailDTO: Codable, Equatable, Sendable {
         sessionGrants = (try? c.decodeIfPresent([SessionGrantDTO].self, forKey: .sessionGrants)) ?? []
         sandboxStatus = try? c.decodeIfPresent(SandboxStatusDTO.self, forKey: .sandboxStatus)
         goalReviews = (try? c.decodeIfPresent([String].self, forKey: .goalReviews)) ?? []
+        goalReviewEntries = (try? c.decodeIfPresent([GoalReviewEntryDTO].self, forKey: .goalReviewEntries)) ?? []
+        activityLogs = (try? c.decodeIfPresent([ActivityEntryDTO].self, forKey: .activityLogs)) ?? []
         checkpointCount = (try? c.decodeIfPresent(Int32.self, forKey: .checkpointCount)) ?? 0
         lastPushError = (try? c.decodeIfPresent(String.self, forKey: .lastPushError)) ?? ""
+    }
+}
+
+struct UpdateSessionRequestDTO: Encodable, Sendable {
+    var sessionId: String
+    var title: String?
+    var manualTitle: Bool?
+    var projectId: String?
+    var chatOnly: Bool?
+    var planMode: Bool?
+    var goalCondition: String?
+    var goalPaused: Bool?
+    var goalStatus: GoalStatusDTO?
+}
+
+struct GenerateSessionTitleResponseDTO: Decodable, Sendable {
+    var summary: SessionSummaryDTO?
+    var generatedTitle: String = ""
+    var updated: Bool = false
+    var usageRecord: UsageRecordDTO?
+
+    enum CodingKeys: String, CodingKey { case summary, generatedTitle, updated, usageRecord }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        summary = try? c.decodeIfPresent(SessionSummaryDTO.self, forKey: .summary)
+        generatedTitle = (try? c.decodeIfPresent(String.self, forKey: .generatedTitle)) ?? ""
+        updated = (try? c.decodeIfPresent(Bool.self, forKey: .updated)) ?? false
+        usageRecord = try? c.decodeIfPresent(UsageRecordDTO.self, forKey: .usageRecord)
     }
 }
 
@@ -1714,6 +1954,8 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var mcpIdsOverride: [String]?
     var compactContext: Bool?
     var continueRun: Bool?
+    var chatOnly: Bool?
+    var autoTitle: Bool?
 }
 
 struct SubmitTurnResponseDTO: Codable, Sendable {
@@ -1822,6 +2064,7 @@ struct RunCompletedDTO: Codable, Equatable, Sendable {
     var totalUsage: TokenUsageDTO?
     var summary: String?
     var goalUnverifiedReason: String?
+    var goalStatus: GoalStatusDTO?
 }
 
 struct RunFailedDTO: Codable, Equatable, Sendable {
@@ -1837,6 +2080,7 @@ struct RunPausedDTO: Codable, Equatable, Sendable {
     var gitOutcome: GitOutcomeDTO?
     var totalUsage: TokenUsageDTO?
     var goalUnverifiedReason: String?
+    var goalStatus: GoalStatusDTO?
 }
 
 struct McpServerStatusDTO: Codable, Equatable, Sendable {
@@ -1873,13 +2117,14 @@ struct RunEventDTO: Codable, Equatable, Sendable {
     var sandboxStatus: SandboxStatusDTO?
     var checkpointCreated: CheckpointRecordDTO?
     var browserState: BrowserPageStateDTO?
+    var activityLogged: ActivityEntryDTO?
 
     enum CodingKeys: String, CodingKey {
         case runId, sessionId, seq, timestampUnixMs
         case statusChanged, streamDelta, messageAppended, todosUpdated
         case interruptRaised, interruptResolved, fileChanged, usageRecorded
         case imageBuildLog, runCompleted, runFailed, runPaused, mcpDiscovery, sandboxStatus
-        case checkpointCreated, browserState
+        case checkpointCreated, browserState, activityLogged
     }
 
     init(from decoder: Decoder) throws {
@@ -1904,6 +2149,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         runPaused = try? c.decodeIfPresent(RunPausedDTO.self, forKey: .runPaused)
         checkpointCreated = try? c.decodeIfPresent(CheckpointRecordDTO.self, forKey: .checkpointCreated)
         browserState = try? c.decodeIfPresent(BrowserPageStateDTO.self, forKey: .browserState)
+        activityLogged = try? c.decodeIfPresent(ActivityEntryDTO.self, forKey: .activityLogged)
     }
 }
 

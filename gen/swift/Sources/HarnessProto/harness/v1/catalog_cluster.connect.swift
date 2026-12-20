@@ -37,6 +37,12 @@ public protocol HV1CatalogServiceClientInterface: Sendable {
     func `updateSession`(request: HV1UpdateSessionRequest, headers: Connect.Headers) async -> ResponseMessage<HV1UpdateSessionResponse>
 
     @available(iOS 13, *)
+    func `duplicateSession`(request: HV1DuplicateSessionRequest, headers: Connect.Headers) async -> ResponseMessage<HV1DuplicateSessionResponse>
+
+    @available(iOS 13, *)
+    func `generateSessionTitle`(request: HV1GenerateSessionTitleRequest, headers: Connect.Headers) async -> ResponseMessage<HV1GenerateSessionTitleResponse>
+
+    @available(iOS 13, *)
     func `deleteSession`(request: HV1DeleteSessionRequest, headers: Connect.Headers) async -> ResponseMessage<HV1DeleteSessionResponse>
 
     @available(iOS 13, *)
@@ -155,6 +161,16 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
     @available(iOS 13, *)
     public func `updateSession`(request: HV1UpdateSessionRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1UpdateSessionResponse> {
         return await self.client.unary(path: "/harness.v1.CatalogService/UpdateSession", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `duplicateSession`(request: HV1DuplicateSessionRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1DuplicateSessionResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/DuplicateSession", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `generateSessionTitle`(request: HV1GenerateSessionTitleRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1GenerateSessionTitleResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/GenerateSessionTitle", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
     @available(iOS 13, *)
@@ -287,6 +303,8 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
             public static let getSession = Connect.MethodSpec(name: "GetSession", service: "harness.v1.CatalogService", type: .unary)
             public static let listSessions = Connect.MethodSpec(name: "ListSessions", service: "harness.v1.CatalogService", type: .unary)
             public static let updateSession = Connect.MethodSpec(name: "UpdateSession", service: "harness.v1.CatalogService", type: .unary)
+            public static let duplicateSession = Connect.MethodSpec(name: "DuplicateSession", service: "harness.v1.CatalogService", type: .unary)
+            public static let generateSessionTitle = Connect.MethodSpec(name: "GenerateSessionTitle", service: "harness.v1.CatalogService", type: .unary)
             public static let deleteSession = Connect.MethodSpec(name: "DeleteSession", service: "harness.v1.CatalogService", type: .unary)
             public static let upsertModelProfile = Connect.MethodSpec(name: "UpsertModelProfile", service: "harness.v1.CatalogService", type: .unary)
             public static let listModelProfiles = Connect.MethodSpec(name: "ListModelProfiles", service: "harness.v1.CatalogService", type: .unary)

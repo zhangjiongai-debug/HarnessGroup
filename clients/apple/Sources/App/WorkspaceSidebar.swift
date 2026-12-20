@@ -116,6 +116,8 @@ struct WorkspaceSidebar: View {
     @State private var showAll: Set<String> = []
     @State private var showAllRecent = false
     @State private var deleting: SessionSummaryDTO?
+    @State private var renaming: SessionSummaryDTO?
+    @State private var renameDraft = ""
     @State private var hoveredProject: String?
     @State private var hoveredSession: String?
     @State private var settingsHovered = false
@@ -161,6 +163,21 @@ struct WorkspaceSidebar: View {
         } message: {
             Text("将从控制层删除「\($0.title)」及其消息。")
         }
+        .alert(
+            "重命名会话",
+            isPresented: .init(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+            presenting: renaming
+        ) { item in
+            TextField("输入新标题", text: $renameDraft)
+            Button("保存") {
+                store.renameSession(item.id, title: renameDraft)
+                renaming = nil
+            }
+            .disabled(renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("取消", role: .cancel) { renaming = nil }
+        } message: { _ in
+            Text("手动重命名后，自动标题将不再覆盖该会话标题。")
+        }
     }
 
     // MARK: 新会话
@@ -186,6 +203,12 @@ struct WorkspaceSidebar: View {
         .buttonStyle(.plain)
         .help("新建会话（⌘N）")
         .disabled(!store.isConnected || store.isConnecting)
+        .contextMenu {
+            Button("在当前工作区新建会话") { store.createNewSession() }
+            if store.supportsSessionState {
+                Button("新建纯聊天会话（不绑定项目）") { store.createChatOnlySession() }
+            }
+        }
     }
 
     private var searchField: some View {
@@ -379,7 +402,20 @@ struct WorkspaceSidebar: View {
                 Task { await store.selectSession(session.id) }
             }
         } label: {
-            HStack {
+            HStack(spacing: 5) {
+                if session.chatOnly {
+                    Image(systemName: "bubble.left")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                } else if session.planPendingApproval {
+                    Image(systemName: "map.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.accentColor)
+                } else if !session.goalCondition.isEmpty && session.goalStatus == .met {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.green)
+                }
                 Text(session.title)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -413,6 +449,14 @@ struct WorkspaceSidebar: View {
                 + (session.warmWorkerId.isEmpty ? "" : " · \(session.warmWorkerId)")
         )
         .contextMenu {
+            Button("重命名…") {
+                renameDraft = session.title
+                renaming = session
+            }
+            if store.supportsSessionState {
+                Button("复制会话") { store.duplicateSession(session.id) }
+            }
+            Divider()
             Button("删除会话…", role: .destructive) { deleting = session }
         }
     }

@@ -39,6 +39,8 @@ private static final long serialVersionUID = 0L;
     goalReviews_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
     lastPushError_ = "";
+    goalReviewEntries_ = emptyList(com.harnessgroup.v1.GoalReviewEntry.class);
+    activityLogs_ = emptyList(com.harnessgroup.v1.ActivityEntry.class);
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -645,6 +647,108 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int GOAL_REVIEW_ENTRIES_FIELD_NUMBER = 15;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.GoalReviewEntry> goalReviewEntries_ =
+      emptyList(com.harnessgroup.v1.GoalReviewEntry.class);
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.GoalReviewEntry> getGoalReviewEntriesList() {
+    return goalReviewEntries_;
+  }
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.GoalReviewEntryOrBuilder> 
+      getGoalReviewEntriesOrBuilderList() {
+    return goalReviewEntries_;
+  }
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  @java.lang.Override
+  public int getGoalReviewEntriesCount() {
+    return goalReviewEntries_.size();
+  }
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.GoalReviewEntry getGoalReviewEntries(int index) {
+    return goalReviewEntries_.get(index);
+  }
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.GoalReviewEntryOrBuilder getGoalReviewEntriesOrBuilder(
+      int index) {
+    return goalReviewEntries_.get(index);
+  }
+  private void writeGoalReviewEntriesField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < goalReviewEntries_.size(); i++) {
+      com.harnessgroup.v1.GoalReviewEntry tmp = goalReviewEntries_.get(i);
+      output.writeUInt32NoTag(122);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
+  public static final int ACTIVITY_LOGS_FIELD_NUMBER = 16;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.ActivityEntry> activityLogs_ =
+      emptyList(com.harnessgroup.v1.ActivityEntry.class);
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.ActivityEntry> getActivityLogsList() {
+    return activityLogs_;
+  }
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.ActivityEntryOrBuilder> 
+      getActivityLogsOrBuilderList() {
+    return activityLogs_;
+  }
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  @java.lang.Override
+  public int getActivityLogsCount() {
+    return activityLogs_.size();
+  }
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ActivityEntry getActivityLogs(int index) {
+    return activityLogs_.get(index);
+  }
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLogsOrBuilder(
+      int index) {
+    return activityLogs_.get(index);
+  }
+  private void writeActivityLogsField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < activityLogs_.size(); i++) {
+      com.harnessgroup.v1.ActivityEntry tmp = activityLogs_.get(i);
+      output.writeUInt32NoTag(130);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -687,6 +791,8 @@ private static final long serialVersionUID = 0L;
     for (int i = 0; i < goalReviews_.size(); i++) {
       com.google.protobuf.GeneratedMessage.writeString(output, 14, goalReviews_.getRaw(i));
     }
+    writeGoalReviewEntriesField(output);
+    writeActivityLogsField(output);
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -784,6 +890,24 @@ private static final long serialVersionUID = 0L;
       size += dataSize;
       size += 1 * getGoalReviewsList().size();
     }
+
+        {
+          final int count = goalReviewEntries_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(goalReviewEntries_.get(i));
+          }
+          size += 1 * count;
+        }
+
+        {
+          final int count = activityLogs_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(activityLogs_.get(i));
+          }
+          size += 2 * count;
+        }
     return size;
   }
   @java.lang.Override
@@ -845,6 +969,10 @@ private static final long serialVersionUID = 0L;
         .equals(other.getGoalReviewsList())) return false;
     if (!getLastPushError()
         .equals(other.getLastPushError())) return false;
+    if (!getGoalReviewEntriesList()
+        .equals(other.getGoalReviewEntriesList())) return false;
+    if (!getActivityLogsList()
+        .equals(other.getActivityLogsList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -906,6 +1034,14 @@ private static final long serialVersionUID = 0L;
     }
     hash = (37 * hash) + LAST_PUSH_ERROR_FIELD_NUMBER;
     hash = (53 * hash) + getLastPushError().hashCode();
+    if (getGoalReviewEntriesCount() > 0) {
+      hash = (37 * hash) + GOAL_REVIEW_ENTRIES_FIELD_NUMBER;
+      hash = (53 * hash) + getGoalReviewEntriesList().hashCode();
+    }
+    if (getActivityLogsCount() > 0) {
+      hash = (37 * hash) + ACTIVITY_LOGS_FIELD_NUMBER;
+      hash = (53 * hash) + getActivityLogsList().hashCode();
+    }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1046,6 +1182,8 @@ private static final long serialVersionUID = 0L;
         internalGetSessionGrantsFieldBuilder();
         internalGetSandboxStatusFieldBuilder();
         internalGetArchiveFieldBuilder();
+        internalGetGoalReviewEntriesFieldBuilder();
+        internalGetActivityLogsFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1121,6 +1259,20 @@ private static final long serialVersionUID = 0L;
       goalReviews_ =
           com.google.protobuf.LazyStringArrayList.emptyList();
       lastPushError_ = "";
+      if (goalReviewEntriesBuilder_ == null) {
+        goalReviewEntries_ = emptyList(com.harnessgroup.v1.GoalReviewEntry.class);
+      } else {
+        goalReviewEntries_ = null;
+        goalReviewEntriesBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00004000);;
+      if (activityLogsBuilder_ == null) {
+        activityLogs_ = emptyList(com.harnessgroup.v1.ActivityEntry.class);
+      } else {
+        activityLogs_ = null;
+        activityLogsBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00008000);;
       return this;
     }
 
@@ -1244,6 +1396,22 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x00002000) != 0)) {
         result.lastPushError_ = lastPushError_;
         ;
+      }
+      if (((from_bitField0_ & 0x00004000) != 0)) {
+      if (goalReviewEntriesBuilder_ == null) {
+        goalReviewEntries_.makeImmutable();
+        result.goalReviewEntries_ = goalReviewEntries_;
+      } else {
+        result.goalReviewEntries_ = goalReviewEntriesBuilder_.buildProtobufList();
+      }
+      }
+      if (((from_bitField0_ & 0x00008000) != 0)) {
+      if (activityLogsBuilder_ == null) {
+        activityLogs_.makeImmutable();
+        result.activityLogs_ = activityLogs_;
+      } else {
+        result.activityLogs_ = activityLogsBuilder_.buildProtobufList();
+      }
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1488,6 +1656,62 @@ private static final long serialVersionUID = 0L;
         bitField0_ |= 0x00002000;
         onChanged();
       }
+      if (goalReviewEntriesBuilder_ == null) {
+        if (!other.goalReviewEntries_.isEmpty()) {
+          if (goalReviewEntries_.isEmpty()) {
+            goalReviewEntries_ = other.goalReviewEntries_;
+            bitField0_ |= 0x00004000;
+          } else {
+            ensureGoalReviewEntriesIsMutable();
+            goalReviewEntries_.addAll(other.goalReviewEntries_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.goalReviewEntries_.isEmpty()) {
+          if (goalReviewEntriesBuilder_.isEmpty()) {
+            goalReviewEntriesBuilder_.dispose();
+            goalReviewEntriesBuilder_ = null;
+            goalReviewEntries_ = other.goalReviewEntries_;
+            bitField0_ |= 0x00004000;
+            goalReviewEntriesBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetGoalReviewEntriesFieldBuilder() : null;
+          } else {
+            goalReviewEntriesBuilder_.addAllMessages(other.goalReviewEntries_);
+            bitField0_ |= 0x00004000;
+          }
+          onChanged();
+        }
+      }
+      if (activityLogsBuilder_ == null) {
+        if (!other.activityLogs_.isEmpty()) {
+          if (activityLogs_.isEmpty()) {
+            activityLogs_ = other.activityLogs_;
+            bitField0_ |= 0x00008000;
+          } else {
+            ensureActivityLogsIsMutable();
+            activityLogs_.addAll(other.activityLogs_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.activityLogs_.isEmpty()) {
+          if (activityLogsBuilder_.isEmpty()) {
+            activityLogsBuilder_.dispose();
+            activityLogsBuilder_ = null;
+            activityLogs_ = other.activityLogs_;
+            bitField0_ |= 0x00008000;
+            activityLogsBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetActivityLogsFieldBuilder() : null;
+          } else {
+            activityLogsBuilder_.addAllMessages(other.activityLogs_);
+            bitField0_ |= 0x00008000;
+          }
+          onChanged();
+        }
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1642,6 +1866,34 @@ private static final long serialVersionUID = 0L;
               goalReviews_.add(input.readStringRequireUtf8());
               break;
             } // case 114
+            case 122: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.GoalReviewEntry m = com.harnessgroup.v1.GoalReviewEntry.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (goalReviewEntriesBuilder_ == null) {
+                ensureGoalReviewEntriesIsMutable();
+                goalReviewEntries_.add(m);
+              } else {
+                goalReviewEntriesBuilder_.addMessage(m);
+                bitField0_ |= 0x00004000;
+                onChanged();
+              }
+              break;
+            } // case 122
+            case 130: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.ActivityEntry m = com.harnessgroup.v1.ActivityEntry.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (activityLogsBuilder_ == null) {
+                ensureActivityLogsIsMutable();
+                activityLogs_.add(m);
+              } else {
+                activityLogsBuilder_.addMessage(m);
+                bitField0_ |= 0x00008000;
+                onChanged();
+              }
+              break;
+            } // case 130
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -3966,6 +4218,474 @@ private static final long serialVersionUID = 0L;
       bitField0_ |= 0x00002000;
       onChanged();
       return this;
+    }
+
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.GoalReviewEntry> goalReviewEntries_ =
+        emptyList(com.harnessgroup.v1.GoalReviewEntry.class);
+    private void ensureGoalReviewEntriesIsMutable() {
+      if (!goalReviewEntries_.isModifiable()) {
+        goalReviewEntries_ = makeMutableCopy(goalReviewEntries_);
+      }
+      bitField0_ |= 0x00004000;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.GoalReviewEntry, com.harnessgroup.v1.GoalReviewEntry.Builder, com.harnessgroup.v1.GoalReviewEntryOrBuilder> goalReviewEntriesBuilder_;
+
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.GoalReviewEntry> getGoalReviewEntriesList() {
+      if (goalReviewEntriesBuilder_ == null) {
+        goalReviewEntries_.makeImmutable();
+        return goalReviewEntries_;
+      } else {
+        return goalReviewEntriesBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public int getGoalReviewEntriesCount() {
+      if (goalReviewEntriesBuilder_ == null) {
+        return goalReviewEntries_.size();
+      } else {
+        return goalReviewEntriesBuilder_.getCount();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public com.harnessgroup.v1.GoalReviewEntry getGoalReviewEntries(int index) {
+      if (goalReviewEntriesBuilder_ == null) {
+        return goalReviewEntries_.get(index);
+      } else {
+        return goalReviewEntriesBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder setGoalReviewEntries(
+        int index, com.harnessgroup.v1.GoalReviewEntry value) {
+      if (goalReviewEntriesBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureGoalReviewEntriesIsMutable();
+        goalReviewEntries_.set(index, value);
+        onChanged();
+      } else {
+        goalReviewEntriesBuilder_.setMessage(index, value);
+        bitField0_ |= 0x00004000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder setGoalReviewEntries(
+        int index, com.harnessgroup.v1.GoalReviewEntry.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setGoalReviewEntries(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder addGoalReviewEntries(com.harnessgroup.v1.GoalReviewEntry value) {
+      if (goalReviewEntriesBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureGoalReviewEntriesIsMutable();
+        goalReviewEntries_.add(value);
+        onChanged();
+      } else {
+        goalReviewEntriesBuilder_.addMessage(value);
+        bitField0_ |= 0x00004000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder addGoalReviewEntries(
+        int index, com.harnessgroup.v1.GoalReviewEntry value) {
+      if (goalReviewEntriesBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureGoalReviewEntriesIsMutable();
+        goalReviewEntries_.add(index, value);
+        onChanged();
+      } else {
+        goalReviewEntriesBuilder_.addMessage(index, value);
+        bitField0_ |= 0x00004000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder addGoalReviewEntries(
+        com.harnessgroup.v1.GoalReviewEntry.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addGoalReviewEntries(builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder addGoalReviewEntries(
+        int index, com.harnessgroup.v1.GoalReviewEntry.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addGoalReviewEntries(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder addAllGoalReviewEntries(
+        java.lang.Iterable<? extends com.harnessgroup.v1.GoalReviewEntry> values) {
+      if (goalReviewEntriesBuilder_ == null) {
+        goalReviewEntries_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            goalReviewEntries_, values);
+      } else {
+        goalReviewEntriesBuilder_.addAllMessages(values);
+      }
+      if (getGoalReviewEntriesCount() > 0) {
+        bitField0_ |= 0x00004000;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder clearGoalReviewEntries() {
+      if (goalReviewEntriesBuilder_ == null) {
+        goalReviewEntries_ = emptyList(com.harnessgroup.v1.GoalReviewEntry.class);
+      } else {
+        goalReviewEntriesBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00004000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public Builder removeGoalReviewEntries(int index) {
+      if (goalReviewEntriesBuilder_ == null) {
+        ensureGoalReviewEntriesIsMutable();
+        goalReviewEntries_.remove(index);
+      } else {
+        goalReviewEntriesBuilder_.remove(index);
+      }
+      if (getGoalReviewEntriesCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x00004000);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public com.harnessgroup.v1.GoalReviewEntry.Builder getGoalReviewEntriesBuilder(
+        int index) {
+      return internalGetGoalReviewEntriesFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public com.harnessgroup.v1.GoalReviewEntryOrBuilder getGoalReviewEntriesOrBuilder(
+        int index) {
+      if (goalReviewEntriesBuilder_ == null) {
+        return goalReviewEntries_.get(index);  } else {
+        return goalReviewEntriesBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.GoalReviewEntryOrBuilder> 
+         getGoalReviewEntriesOrBuilderList() {
+      if (goalReviewEntriesBuilder_ != null) {
+        return goalReviewEntriesBuilder_.getMessageOrBuilderList();
+      } else {
+        goalReviewEntries_.makeImmutable();
+        return goalReviewEntries_;
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public com.harnessgroup.v1.GoalReviewEntry.Builder addGoalReviewEntriesBuilder() {
+      bitField0_ |= 0x00004000;
+      onChanged();
+      return internalGetGoalReviewEntriesFieldBuilder().addBuilder(
+          com.harnessgroup.v1.GoalReviewEntry.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public com.harnessgroup.v1.GoalReviewEntry.Builder addGoalReviewEntriesBuilder(
+        int index) {
+      bitField0_ |= 0x00004000;
+      onChanged();
+      return internalGetGoalReviewEntriesFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.GoalReviewEntry.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.GoalReviewEntry.Builder> 
+         getGoalReviewEntriesBuilderList() {
+      return internalGetGoalReviewEntriesFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.GoalReviewEntry, com.harnessgroup.v1.GoalReviewEntry.Builder, com.harnessgroup.v1.GoalReviewEntryOrBuilder> 
+        internalGetGoalReviewEntriesFieldBuilder() {
+      if (goalReviewEntriesBuilder_ == null) {
+        goalReviewEntriesBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.GoalReviewEntry, com.harnessgroup.v1.GoalReviewEntry.Builder, com.harnessgroup.v1.GoalReviewEntryOrBuilder>(
+                goalReviewEntries_,
+                goalReviewEntries_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        goalReviewEntries_ = null;
+      }
+      bitField0_ |= 0x00004000;
+      onChanged();
+      return goalReviewEntriesBuilder_;
+    }
+
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.ActivityEntry> activityLogs_ =
+        emptyList(com.harnessgroup.v1.ActivityEntry.class);
+    private void ensureActivityLogsIsMutable() {
+      if (!activityLogs_.isModifiable()) {
+        activityLogs_ = makeMutableCopy(activityLogs_);
+      }
+      bitField0_ |= 0x00008000;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.ActivityEntry, com.harnessgroup.v1.ActivityEntry.Builder, com.harnessgroup.v1.ActivityEntryOrBuilder> activityLogsBuilder_;
+
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.ActivityEntry> getActivityLogsList() {
+      if (activityLogsBuilder_ == null) {
+        activityLogs_.makeImmutable();
+        return activityLogs_;
+      } else {
+        return activityLogsBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public int getActivityLogsCount() {
+      if (activityLogsBuilder_ == null) {
+        return activityLogs_.size();
+      } else {
+        return activityLogsBuilder_.getCount();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public com.harnessgroup.v1.ActivityEntry getActivityLogs(int index) {
+      if (activityLogsBuilder_ == null) {
+        return activityLogs_.get(index);
+      } else {
+        return activityLogsBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder setActivityLogs(
+        int index, com.harnessgroup.v1.ActivityEntry value) {
+      if (activityLogsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureActivityLogsIsMutable();
+        activityLogs_.set(index, value);
+        onChanged();
+      } else {
+        activityLogsBuilder_.setMessage(index, value);
+        bitField0_ |= 0x00008000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder setActivityLogs(
+        int index, com.harnessgroup.v1.ActivityEntry.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setActivityLogs(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder addActivityLogs(com.harnessgroup.v1.ActivityEntry value) {
+      if (activityLogsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureActivityLogsIsMutable();
+        activityLogs_.add(value);
+        onChanged();
+      } else {
+        activityLogsBuilder_.addMessage(value);
+        bitField0_ |= 0x00008000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder addActivityLogs(
+        int index, com.harnessgroup.v1.ActivityEntry value) {
+      if (activityLogsBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensureActivityLogsIsMutable();
+        activityLogs_.add(index, value);
+        onChanged();
+      } else {
+        activityLogsBuilder_.addMessage(index, value);
+        bitField0_ |= 0x00008000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder addActivityLogs(
+        com.harnessgroup.v1.ActivityEntry.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addActivityLogs(builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder addActivityLogs(
+        int index, com.harnessgroup.v1.ActivityEntry.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addActivityLogs(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder addAllActivityLogs(
+        java.lang.Iterable<? extends com.harnessgroup.v1.ActivityEntry> values) {
+      if (activityLogsBuilder_ == null) {
+        activityLogs_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            activityLogs_, values);
+      } else {
+        activityLogsBuilder_.addAllMessages(values);
+      }
+      if (getActivityLogsCount() > 0) {
+        bitField0_ |= 0x00008000;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder clearActivityLogs() {
+      if (activityLogsBuilder_ == null) {
+        activityLogs_ = emptyList(com.harnessgroup.v1.ActivityEntry.class);
+      } else {
+        activityLogsBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x00008000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public Builder removeActivityLogs(int index) {
+      if (activityLogsBuilder_ == null) {
+        ensureActivityLogsIsMutable();
+        activityLogs_.remove(index);
+      } else {
+        activityLogsBuilder_.remove(index);
+      }
+      if (getActivityLogsCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x00008000);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public com.harnessgroup.v1.ActivityEntry.Builder getActivityLogsBuilder(
+        int index) {
+      return internalGetActivityLogsFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLogsOrBuilder(
+        int index) {
+      if (activityLogsBuilder_ == null) {
+        return activityLogs_.get(index);  } else {
+        return activityLogsBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.ActivityEntryOrBuilder> 
+         getActivityLogsOrBuilderList() {
+      if (activityLogsBuilder_ != null) {
+        return activityLogsBuilder_.getMessageOrBuilderList();
+      } else {
+        activityLogs_.makeImmutable();
+        return activityLogs_;
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public com.harnessgroup.v1.ActivityEntry.Builder addActivityLogsBuilder() {
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return internalGetActivityLogsFieldBuilder().addBuilder(
+          com.harnessgroup.v1.ActivityEntry.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public com.harnessgroup.v1.ActivityEntry.Builder addActivityLogsBuilder(
+        int index) {
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return internalGetActivityLogsFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.ActivityEntry.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.ActivityEntry.Builder> 
+         getActivityLogsBuilderList() {
+      return internalGetActivityLogsFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.ActivityEntry, com.harnessgroup.v1.ActivityEntry.Builder, com.harnessgroup.v1.ActivityEntryOrBuilder> 
+        internalGetActivityLogsFieldBuilder() {
+      if (activityLogsBuilder_ == null) {
+        activityLogsBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.ActivityEntry, com.harnessgroup.v1.ActivityEntry.Builder, com.harnessgroup.v1.ActivityEntryOrBuilder>(
+                activityLogs_,
+                activityLogs_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        activityLogs_ = null;
+      }
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return activityLogsBuilder_;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.SessionDetail)

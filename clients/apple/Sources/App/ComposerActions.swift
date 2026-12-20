@@ -42,11 +42,13 @@ struct ComposerActionsCard: View {
         VStack(spacing: 2) {
             composerAction("添加图片…", symbol: "photo") { pickImages() }
             Divider().padding(.vertical, 3)
-            composerAction("计划", symbol: "map", selected: store.planMode) {
-                store.setPlanMode(!store.planMode)
+            if !store.isChatOnly {
+                composerAction("计划", symbol: "map", selected: store.planMode) {
+                    store.setPlanMode(!store.planMode)
+                }
+                .accessibilityIdentifier("composer-plan-mode-button")
+                composerAction("目标…", symbol: "target") { showGoalEditor = true }
             }
-            .accessibilityIdentifier("composer-plan-mode-button")
-            composerAction("目标…", symbol: "target") { showGoalEditor = true }
             composerAction("压缩上下文", symbol: "rectangle.compress.vertical") { store.compactContext() }
                 .disabled(!store.canCompactContext)
                 .opacity(store.canCompactContext ? 1 : 0.45)
@@ -146,25 +148,56 @@ struct GoalEditorSheet: View {
     }
 }
 
-/// Orange goal bar shown at the top of the chat column.
+/// Goal bar shown at the top of the chat column (S11 server-synced status & reviews).
 struct GoalBar: View {
     @EnvironmentObject private var store: EndpointStore
     let goal: String
 
+    private var isMet: Bool { store.goalStatus == .met }
+    private var barTint: Color {
+        switch store.goalStatus {
+        case .met: return .green
+        case .impossible: return .red
+        case .paused: return .secondary
+        default: return .orange
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Image(systemName: "target").foregroundStyle(.orange)
+                Image(systemName: isMet ? "checkmark.circle.fill" : "target").foregroundStyle(barTint)
                 Text("目标：").bold()
                 Text(goal).lineLimit(2)
+                if !store.goalStatus.displayName.isEmpty {
+                    Text(store.goalStatus.displayName)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(barTint)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(barTint.opacity(0.15), in: Capsule())
+                }
                 Spacer()
-                if let reviews = store.activeSessionDetail?.goalReviews, !reviews.isEmpty {
+                let entries = store.activeSessionDetail?.goalReviewEntries ?? []
+                let reviews = store.activeSessionDetail?.goalReviews ?? []
+                if !entries.isEmpty || !reviews.isEmpty {
                     Menu("评估记录") {
-                        ForEach(reviews.indices.reversed(), id: \.self) { index in Text(reviews[index]) }
+                        if !entries.isEmpty {
+                            ForEach(entries.reversed()) { entry in
+                                Text("[\(entry.outcome.displayName)] \(entry.reason)（阻止 \(entry.blockCount) 次）")
+                            }
+                        } else {
+                            ForEach(reviews.indices.reversed(), id: \.self) { index in Text(reviews[index]) }
+                        }
                     }.fixedSize()
                 }
-                Button(store.goalPaused ? "恢复评估" : "暂停评估") { store.goalPaused.toggle() }
-                    .help("从下次提交或继续起生效")
+                if isMet {
+                    Button("重新启用") { store.reactivateGoal() }
+                        .help("已达标的目标不会自动再次启动，如需重新验证可点击重新启用")
+                } else {
+                    Button(store.goalPaused ? "恢复评估" : "暂停评估") { store.goalPaused.toggle() }
+                        .help("状态保存在控制层，跨客户端生效")
+                }
                 Button("清除") { store.clearGoal() }.help("清除目标，保留历史评估记录")
             }
             if !store.goalUnverifiedReason.isEmpty {
@@ -178,7 +211,7 @@ struct GoalBar: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(Color.orange.opacity(0.12))
+        .background(barTint.opacity(0.12))
     }
 }
 

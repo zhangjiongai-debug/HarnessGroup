@@ -130,6 +130,42 @@ pub struct UsageRecord {
     pub usage: ::core::option::Option<TokenUsage>,
     #[prost(int64, tag="6")]
     pub recorded_at_unix_ms: i64,
+    #[prost(string, tag="7")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="8")]
+    pub session_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GoalReviewEntry {
+    #[prost(string, tag="1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(enumeration="GoalStatus", tag="2")]
+    pub outcome: i32,
+    #[prost(string, tag="3")]
+    pub reason: ::prost::alloc::string::String,
+    #[prost(int32, tag="4")]
+    pub block_count: i32,
+    #[prost(int64, tag="5")]
+    pub created_at_unix_ms: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ActivityEntry {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(enumeration="ActivityCategory", tag="4")]
+    pub category: i32,
+    #[prost(string, tag="5")]
+    pub source: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub summary: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub detail: ::prost::alloc::string::String,
+    #[prost(int64, tag="8")]
+    pub created_at_unix_ms: i64,
 }
 /// Project memory item dispatched to stateless workers.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -817,6 +853,100 @@ impl UsageCategory {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
+pub enum GoalStatus {
+    Unspecified = 0,
+    Active = 1,
+    Paused = 2,
+    Met = 3,
+    Impossible = 4,
+    Unverified = 5,
+}
+impl GoalStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "GOAL_STATUS_UNSPECIFIED",
+            Self::Active => "GOAL_STATUS_ACTIVE",
+            Self::Paused => "GOAL_STATUS_PAUSED",
+            Self::Met => "GOAL_STATUS_MET",
+            Self::Impossible => "GOAL_STATUS_IMPOSSIBLE",
+            Self::Unverified => "GOAL_STATUS_UNVERIFIED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "GOAL_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "GOAL_STATUS_ACTIVE" => Some(Self::Active),
+            "GOAL_STATUS_PAUSED" => Some(Self::Paused),
+            "GOAL_STATUS_MET" => Some(Self::Met),
+            "GOAL_STATUS_IMPOSSIBLE" => Some(Self::Impossible),
+            "GOAL_STATUS_UNVERIFIED" => Some(Self::Unverified),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ActivityCategory {
+    Unspecified = 0,
+    Hook = 1,
+    Compaction = 2,
+    Background = 3,
+    Memory = 4,
+    Subagent = 5,
+    Goal = 6,
+    Title = 7,
+    Mcp = 8,
+    Session = 9,
+    Workflow = 10,
+    Team = 11,
+}
+impl ActivityCategory {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "ACTIVITY_CATEGORY_UNSPECIFIED",
+            Self::Hook => "ACTIVITY_CATEGORY_HOOK",
+            Self::Compaction => "ACTIVITY_CATEGORY_COMPACTION",
+            Self::Background => "ACTIVITY_CATEGORY_BACKGROUND",
+            Self::Memory => "ACTIVITY_CATEGORY_MEMORY",
+            Self::Subagent => "ACTIVITY_CATEGORY_SUBAGENT",
+            Self::Goal => "ACTIVITY_CATEGORY_GOAL",
+            Self::Title => "ACTIVITY_CATEGORY_TITLE",
+            Self::Mcp => "ACTIVITY_CATEGORY_MCP",
+            Self::Session => "ACTIVITY_CATEGORY_SESSION",
+            Self::Workflow => "ACTIVITY_CATEGORY_WORKFLOW",
+            Self::Team => "ACTIVITY_CATEGORY_TEAM",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "ACTIVITY_CATEGORY_UNSPECIFIED" => Some(Self::Unspecified),
+            "ACTIVITY_CATEGORY_HOOK" => Some(Self::Hook),
+            "ACTIVITY_CATEGORY_COMPACTION" => Some(Self::Compaction),
+            "ACTIVITY_CATEGORY_BACKGROUND" => Some(Self::Background),
+            "ACTIVITY_CATEGORY_MEMORY" => Some(Self::Memory),
+            "ACTIVITY_CATEGORY_SUBAGENT" => Some(Self::Subagent),
+            "ACTIVITY_CATEGORY_GOAL" => Some(Self::Goal),
+            "ACTIVITY_CATEGORY_TITLE" => Some(Self::Title),
+            "ACTIVITY_CATEGORY_MCP" => Some(Self::Mcp),
+            "ACTIVITY_CATEGORY_SESSION" => Some(Self::Session),
+            "ACTIVITY_CATEGORY_WORKFLOW" => Some(Self::Workflow),
+            "ACTIVITY_CATEGORY_TEAM" => Some(Self::Team),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
 pub enum MemoryMutationOp {
     Unspecified = 0,
     Upsert = 1,
@@ -1296,6 +1426,9 @@ pub struct TaskDispatchBundle {
     /// Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
     #[prost(message, repeated, tag="25")]
     pub archive: ::prost::alloc::vec::Vec<ChatMessage>,
+    /// Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+    #[prost(bool, tag="26")]
+    pub chat_only: bool,
 }
 /// Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1343,6 +1476,12 @@ pub struct TaskCommitBundle {
     pub archive_delta: ::prost::alloc::vec::Vec<ChatMessage>,
     #[prost(string, repeated, tag="20")]
     pub goal_reviews: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(enumeration="GoalStatus", tag="21")]
+    pub goal_status: i32,
+    #[prost(message, repeated, tag="22")]
+    pub goal_review_entries: ::prost::alloc::vec::Vec<GoalReviewEntry>,
+    #[prost(message, repeated, tag="23")]
+    pub activity_logs: ::prost::alloc::vec::Vec<ActivityEntry>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ToolStartDelta {
@@ -1443,6 +1582,8 @@ pub struct RunCompleted {
     pub summary: ::prost::alloc::string::String,
     #[prost(string, tag="4")]
     pub goal_unverified_reason: ::prost::alloc::string::String,
+    #[prost(enumeration="GoalStatus", tag="5")]
+    pub goal_status: i32,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunFailed {
@@ -1467,6 +1608,8 @@ pub struct RunPaused {
     pub total_usage: ::core::option::Option<TokenUsage>,
     #[prost(string, tag="6")]
     pub goal_unverified_reason: ::prost::alloc::string::String,
+    #[prost(enumeration="GoalStatus", tag="7")]
+    pub goal_status: i32,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct McpServerStatus {
@@ -1496,7 +1639,7 @@ pub struct RunEvent {
     pub seq: u64,
     #[prost(int64, tag="4")]
     pub timestamp_unix_ms: i64,
-    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21")]
+    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22")]
     pub payload: ::core::option::Option<run_event::Payload>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -1537,6 +1680,8 @@ pub mod run_event {
         CheckpointCreated(super::CheckpointRecord),
         #[prost(message, tag="21")]
         BrowserState(super::BrowserPageState),
+        #[prost(message, tag="22")]
+        ActivityLogged(super::ActivityEntry),
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1617,6 +1762,12 @@ pub struct SubmitTurnRequest {
     /// e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
     #[prost(string, repeated, tag="19")]
     pub policy_override_fields: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Explicit chat-only mode override for this turn (S10).
+    #[prost(bool, optional, tag="20")]
+    pub chat_only: ::core::option::Option<bool>,
+    /// Opt into asynchronous model-summarized title refresh after run completion (S12).
+    #[prost(bool, tag="21")]
+    pub auto_title: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {
@@ -2330,6 +2481,20 @@ pub struct SessionSummary {
     pub last_goal_unverified_reason: ::prost::alloc::string::String,
     #[prost(int32, tag="13")]
     pub pending_interrupt_count: i32,
+    #[prost(bool, tag="14")]
+    pub chat_only: bool,
+    #[prost(bool, tag="15")]
+    pub plan_mode: bool,
+    #[prost(bool, tag="16")]
+    pub plan_pending_approval: bool,
+    #[prost(string, tag="17")]
+    pub goal_condition: ::prost::alloc::string::String,
+    #[prost(enumeration="GoalStatus", tag="18")]
+    pub goal_status: i32,
+    #[prost(bool, tag="19")]
+    pub goal_paused: bool,
+    #[prost(bool, tag="20")]
+    pub manual_title: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SessionDetail {
@@ -2361,6 +2526,10 @@ pub struct SessionDetail {
     pub goal_reviews: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, tag="12")]
     pub last_push_error: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="15")]
+    pub goal_review_entries: ::prost::alloc::vec::Vec<GoalReviewEntry>,
+    #[prost(message, repeated, tag="16")]
+    pub activity_logs: ::prost::alloc::vec::Vec<ActivityEntry>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CreateSessionRequest {
@@ -2368,6 +2537,8 @@ pub struct CreateSessionRequest {
     pub project_id: ::prost::alloc::string::String,
     #[prost(string, tag="2")]
     pub title: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub chat_only: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateSessionResponse {
@@ -2403,11 +2574,59 @@ pub struct UpdateSessionRequest {
     pub session_id: ::prost::alloc::string::String,
     #[prost(string, tag="2")]
     pub title: ::prost::alloc::string::String,
+    #[prost(bool, optional, tag="3")]
+    pub manual_title: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="4")]
+    pub project_id: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="5")]
+    pub chat_only: ::core::option::Option<bool>,
+    #[prost(bool, optional, tag="6")]
+    pub plan_mode: ::core::option::Option<bool>,
+    #[prost(string, optional, tag="7")]
+    pub goal_condition: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(bool, optional, tag="8")]
+    pub goal_paused: ::core::option::Option<bool>,
+    #[prost(enumeration="GoalStatus", optional, tag="9")]
+    pub goal_status: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct UpdateSessionResponse {
     #[prost(message, optional, tag="1")]
     pub summary: ::core::option::Option<SessionSummary>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DuplicateSessionRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub title: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DuplicateSessionResponse {
+    #[prost(message, optional, tag="1")]
+    pub session: ::core::option::Option<SessionDetail>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GenerateSessionTitleRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub auxiliary_model_profile_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub main_model_profile_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GenerateSessionTitleResponse {
+    #[prost(message, optional, tag="1")]
+    pub summary: ::core::option::Option<SessionSummary>,
+    #[prost(string, tag="2")]
+    pub generated_title: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub updated: bool,
+    #[prost(message, optional, tag="4")]
+    pub usage_record: ::core::option::Option<UsageRecord>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DeleteSessionRequest {

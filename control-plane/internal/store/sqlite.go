@@ -216,6 +216,13 @@ CREATE TABLE IF NOT EXISTS committed_artifacts (
     run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_committed_artifacts_run ON committed_artifacts(run_id);
+CREATE TABLE IF NOT EXISTS session_artifact_refs (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    artifact_id TEXT NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,
+    copied_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (session_id, artifact_id)
+);
+CREATE INDEX IF NOT EXISTS idx_session_artifact_refs_session ON session_artifact_refs(session_id);
 
 CREATE TABLE IF NOT EXISTS ssh_hosts (
 	id TEXT PRIMARY KEY,
@@ -495,8 +502,9 @@ func (s *SQLiteStore) DeleteProject(ctx context.Context, projectID string) error
 
 // --- Sessions ---
 
-func (s *SQLiteStore) CreateSession(ctx context.Context, projectID, title string) (*v1.SessionDetail, error) {
+func (s *SQLiteStore) CreateSession(ctx context.Context, projectID, title string, chatOnly ...bool) (*v1.SessionDetail, error) {
 	now := time.Now().UnixMilli()
+	isChatOnly := len(chatOnly) > 0 && chatOnly[0]
 	if projectID == "" {
 		projectID = "default"
 	}
@@ -508,6 +516,7 @@ func (s *SQLiteStore) CreateSession(ctx context.Context, projectID, title string
 			Id:              uuid.NewString(),
 			ProjectId:       projectID,
 			Title:           title,
+			ChatOnly:        isChatOnly,
 			CreatedAtUnixMs: now,
 			UpdatedAtUnixMs: now,
 		},
@@ -638,21 +647,10 @@ func (s *SQLiteStore) ListSessions(ctx context.Context, projectID string) ([]*v1
 }
 
 func (s *SQLiteStore) UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	detail, err := readSession(ctx, tx, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	detail.Summary.Title = title
-	detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
-	if err := saveSession(ctx, tx, detail); err != nil {
-		return nil, err
-	}
-	return detail.Summary, tx.Commit()
+	return s.UpdateSession(ctx, &v1.UpdateSessionRequest{
+		SessionId: sessionID,
+		Title:     title,
+	})
 }
 
 func (s *SQLiteStore) GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error) {
@@ -1574,6 +1572,28 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	if len(commit.GoalReviews) > 0 {
 		detail.GoalReviews = append(detail.GoalReviews, commit.GoalReviews...)
 	}
+	if len(commit.GoalReviewEntries) > 0 {
+		for _, entry := range commit.GoalReviewEntries {
+			if entry == nil {
+				continue
+			}
+			cl := proto.Clone(entry).(*v1.GoalReviewEntry)
+			if cl.RunId == "" {
+				cl.RunId = commit.RunId
+			}
+			if cl.CreatedAtUnixMs == 0 {
+				cl.CreatedAtUnixMs = now
+			}
+			detail.GoalReviewEntries = append(detail.GoalReviewEntries, cl)
+		}
+	}
+	if commit.GoalStatus != v1.GoalStatus_GOAL_STATUS_UNSPECIFIED && detail.Summary.GoalCondition != "" {
+		detail.Summary.GoalStatus = commit.GoalStatus
+		if commit.GoalStatus == v1.GoalStatus_GOAL_STATUS_MET {
+			detail.Summary.GoalPaused = false
+			detail.Summary.LastGoalUnverifiedReason = ""
+		}
+	}
 	if commit.ReplaceTodos || len(commit.FinalTodos) != 0 {
 		detail.Todos = commit.FinalTodos
 	}
@@ -1595,7 +1615,8 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 			return nil, err
 		}
 	}
-	detail.UsageRecords = append(detail.UsageRecords, commit.UsageRecords...)
+	detail.UsageRecords = appendUniqueUsageRecords(detail.UsageRecords, commit.UsageRecords, commit.RunId, sessionID)
+	detail.ActivityLogs = appendUniqueActivityLogs(detail.ActivityLogs, commit.ActivityLogs, commit.RunId, sessionID)
 	detail.FileChanges = append(detail.FileChanges, commit.FileChanges...)
 	detail.Summary.LastRunStatus = finalStatus
 	detail.Summary.LastPauseReason = pauseReason
@@ -1607,6 +1628,11 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	next, err := finishTurn(ctx, tx, detail)
 	if err != nil {
 		return nil, err
+	}
+	if finalStatus == v1.RunStatus_RUN_STATUS_COMPLETED {
+		detail.Summary.PlanPendingApproval = computePlanPendingApproval(detail)
+	} else {
+		detail.Summary.PlanPendingApproval = false
 	}
 	newRaw, err := marshalJSON(detail)
 	if err != nil {
@@ -1704,11 +1730,35 @@ func (s *SQLiteStore) ListArtifacts(ctx context.Context, sessionID, runID string
 	if sessionID == "" && runID == "" {
 		return nil, errors.New("session_id or run_id required")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT a.proto_json FROM committed_artifacts c
+	now := time.Now().UnixMilli()
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if runID != "" {
+		rows, err = s.db.QueryContext(ctx, `SELECT a.proto_json FROM committed_artifacts c
         JOIN artifacts a ON a.id=c.artifact_id JOIN runs r ON r.id=c.run_id
         JOIN sessions s ON s.id=r.session_id
-        WHERE (?='' OR r.session_id=?) AND (?='' OR r.id=?) AND a.expires_at_ms>?
-        ORDER BY r.started_at_ms DESC, c.rowid DESC`, sessionID, sessionID, runID, runID, time.Now().UnixMilli())
+        WHERE (?='' OR r.session_id=?) AND r.id=? AND a.expires_at_ms>?
+        ORDER BY r.started_at_ms DESC, c.rowid DESC`, sessionID, sessionID, runID, now)
+	} else {
+		rows, err = s.db.QueryContext(ctx, `
+		SELECT proto_json FROM (
+			SELECT a.id AS artifact_id, a.proto_json, r.started_at_ms AS sort_ts, c.rowid AS sort_ord
+			FROM committed_artifacts c
+			JOIN artifacts a ON a.id=c.artifact_id
+			JOIN runs r ON r.id=c.run_id
+			JOIN sessions s ON s.id=r.session_id
+			WHERE r.session_id=? AND a.expires_at_ms>?
+			UNION ALL
+			SELECT a.id AS artifact_id, a.proto_json, sar.copied_at_ms AS sort_ts, sar.rowid AS sort_ord
+			FROM session_artifact_refs sar
+			JOIN artifacts a ON a.id=sar.artifact_id
+			WHERE sar.session_id=? AND a.expires_at_ms>?
+		)
+		GROUP BY artifact_id
+		ORDER BY MAX(sort_ts) DESC, MAX(sort_ord) DESC`, sessionID, now, sessionID, now)
+	}
 	if err != nil {
 		return nil, err
 	}

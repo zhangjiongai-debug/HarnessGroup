@@ -129,6 +129,17 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int CHAT_ONLY_FIELD_NUMBER = 3;
+  private boolean chatOnly_ = false;
+  /**
+   * <code>bool chat_only = 3 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  @java.lang.Override
+  public boolean getChatOnly() {
+    return chatOnly_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -149,6 +160,9 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(title_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 2, title_);
     }
+    if (chatOnly_ != false) {
+      output.writeBool(3, chatOnly_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -158,6 +172,10 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(title_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(2, title_);
+    }
+    if (chatOnly_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(3, chatOnly_);
     }
     return size;
   }
@@ -187,6 +205,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getProjectId())) return false;
     if (!getTitle()
         .equals(other.getTitle())) return false;
+    if (getChatOnly()
+        != other.getChatOnly()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -202,6 +222,9 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getProjectId().hashCode();
     hash = (37 * hash) + TITLE_FIELD_NUMBER;
     hash = (53 * hash) + getTitle().hashCode();
+    hash = (37 * hash) + CHAT_ONLY_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getChatOnly());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -335,6 +358,7 @@ private static final long serialVersionUID = 0L;
       bitField0_ = 0;
       projectId_ = "";
       title_ = "";
+      chatOnly_ = false;
       return this;
     }
 
@@ -377,6 +401,10 @@ private static final long serialVersionUID = 0L;
         result.title_ = title_;
         ;
       }
+      if (((from_bitField0_ & 0x00000004) != 0)) {
+        result.chatOnly_ = chatOnly_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -401,6 +429,9 @@ private static final long serialVersionUID = 0L;
         title_ = other.title_;
         bitField0_ |= 0x00000002;
         onChanged();
+      }
+      if (other.getChatOnly() != false) {
+        setChatOnly(other.getChatOnly());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -436,6 +467,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000002;
               break;
             } // case 18
+            case 24: {
+              chatOnly_ = input.readBool();
+              bitField0_ |= 0x00000004;
+              break;
+            } // case 24
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -593,6 +629,38 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       title_ = value;
       bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+
+    private boolean chatOnly_ ;
+    /**
+     * <code>bool chat_only = 3 [json_name = "chatOnly"];</code>
+     * @return The chatOnly.
+     */
+    @java.lang.Override
+    public boolean getChatOnly() {
+      return chatOnly_;
+    }
+    /**
+     * <code>bool chat_only = 3 [json_name = "chatOnly"];</code>
+     * @param value The chatOnly to set.
+     * @return This builder for chaining.
+     */
+    public Builder setChatOnly(boolean value) {
+
+      chatOnly_ = value;
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool chat_only = 3 [json_name = "chatOnly"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearChatOnly() {
+      bitField0_ = (bitField0_ & ~0x00000004);
+      chatOnly_ = false;
       onChanged();
       return this;
     }

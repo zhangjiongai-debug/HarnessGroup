@@ -658,6 +658,12 @@ public nonisolated struct HV1TaskDispatchBundle: @unchecked Sendable {
     set {_uniqueStorage()._archive = newValue}
   }
 
+  /// Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+  public var chatOnly: Bool {
+    get {_storage._chatOnly}
+    set {_uniqueStorage()._chatOnly = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -776,6 +782,21 @@ public nonisolated struct HV1TaskCommitBundle: @unchecked Sendable {
   public var goalReviews: [String] {
     get {_storage._goalReviews}
     set {_uniqueStorage()._goalReviews = newValue}
+  }
+
+  public var goalStatus: HV1GoalStatus {
+    get {_storage._goalStatus}
+    set {_uniqueStorage()._goalStatus = newValue}
+  }
+
+  public var goalReviewEntries: [HV1GoalReviewEntry] {
+    get {_storage._goalReviewEntries}
+    set {_uniqueStorage()._goalReviewEntries = newValue}
+  }
+
+  public var activityLogs: [HV1ActivityEntry] {
+    get {_storage._activityLogs}
+    set {_uniqueStorage()._activityLogs = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -976,6 +997,8 @@ public nonisolated struct HV1RunCompleted: Sendable {
 
   public var goalUnverifiedReason: String = String()
 
+  public var goalStatus: HV1GoalStatus = .unspecified
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1000,43 +1023,59 @@ public nonisolated struct HV1RunFailed: Sendable {
   public init() {}
 }
 
-public nonisolated struct HV1RunPaused: Sendable {
+public nonisolated struct HV1RunPaused: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var reason: HV1PauseReason = .unspecified
+  public var reason: HV1PauseReason {
+    get {_storage._reason}
+    set {_uniqueStorage()._reason = newValue}
+  }
 
-  public var detail: String = String()
+  public var detail: String {
+    get {_storage._detail}
+    set {_uniqueStorage()._detail = newValue}
+  }
 
-  public var handoffSummary: String = String()
+  public var handoffSummary: String {
+    get {_storage._handoffSummary}
+    set {_uniqueStorage()._handoffSummary = newValue}
+  }
 
   public var gitOutcome: HV1GitOutcome {
-    get {_gitOutcome ?? HV1GitOutcome()}
-    set {_gitOutcome = newValue}
+    get {_storage._gitOutcome ?? HV1GitOutcome()}
+    set {_uniqueStorage()._gitOutcome = newValue}
   }
   /// Returns true if `gitOutcome` has been explicitly set.
-  public var hasGitOutcome: Bool {self._gitOutcome != nil}
+  public var hasGitOutcome: Bool {_storage._gitOutcome != nil}
   /// Clears the value of `gitOutcome`. Subsequent reads from it will return its default value.
-  public mutating func clearGitOutcome() {self._gitOutcome = nil}
+  public mutating func clearGitOutcome() {_uniqueStorage()._gitOutcome = nil}
 
   public var totalUsage: HV1TokenUsage {
-    get {_totalUsage ?? HV1TokenUsage()}
-    set {_totalUsage = newValue}
+    get {_storage._totalUsage ?? HV1TokenUsage()}
+    set {_uniqueStorage()._totalUsage = newValue}
   }
   /// Returns true if `totalUsage` has been explicitly set.
-  public var hasTotalUsage: Bool {self._totalUsage != nil}
+  public var hasTotalUsage: Bool {_storage._totalUsage != nil}
   /// Clears the value of `totalUsage`. Subsequent reads from it will return its default value.
-  public mutating func clearTotalUsage() {self._totalUsage = nil}
+  public mutating func clearTotalUsage() {_uniqueStorage()._totalUsage = nil}
 
-  public var goalUnverifiedReason: String = String()
+  public var goalUnverifiedReason: String {
+    get {_storage._goalUnverifiedReason}
+    set {_uniqueStorage()._goalUnverifiedReason = newValue}
+  }
+
+  public var goalStatus: HV1GoalStatus {
+    get {_storage._goalStatus}
+    set {_uniqueStorage()._goalStatus = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _gitOutcome: HV1GitOutcome? = nil
-  fileprivate var _totalUsage: HV1TokenUsage? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct HV1McpServerStatus: Sendable {
@@ -1237,6 +1276,14 @@ public nonisolated struct HV1RunEvent: @unchecked Sendable {
     set {_uniqueStorage()._payload = .browserState(newValue)}
   }
 
+  public var activityLogged: HV1ActivityEntry {
+    get {
+      if case .activityLogged(let v)? = _storage._payload {return v}
+      return HV1ActivityEntry()
+    }
+    set {_uniqueStorage()._payload = .activityLogged(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Payload: Equatable, Sendable {
@@ -1257,6 +1304,7 @@ public nonisolated struct HV1RunEvent: @unchecked Sendable {
     case sandboxStatus(HV1SandboxStatus)
     case checkpointCreated(HV1CheckpointRecord)
     case browserState(HV1BrowserPageState)
+    case activityLogged(HV1ActivityEntry)
 
   }
 
@@ -1435,6 +1483,22 @@ public nonisolated struct HV1SubmitTurnRequest: @unchecked Sendable {
   public var policyOverrideFields: [String] {
     get {_storage._policyOverrideFields}
     set {_uniqueStorage()._policyOverrideFields = newValue}
+  }
+
+  /// Explicit chat-only mode override for this turn (S10).
+  public var chatOnly: Bool {
+    get {_storage._chatOnly ?? false}
+    set {_uniqueStorage()._chatOnly = newValue}
+  }
+  /// Returns true if `chatOnly` has been explicitly set.
+  public var hasChatOnly: Bool {_storage._chatOnly != nil}
+  /// Clears the value of `chatOnly`. Subsequent reads from it will return its default value.
+  public mutating func clearChatOnly() {_uniqueStorage()._chatOnly = nil}
+
+  /// Opt into asynchronous model-summarized title refresh after run completion (S12).
+  public var autoTitle: Bool {
+    get {_storage._autoTitle}
+    set {_uniqueStorage()._autoTitle = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -2364,7 +2428,7 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskDispatchBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0\u{3}session_grants\0\u{1}archive\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0\u{3}session_grants\0\u{1}archive\0\u{3}chat_only\0")
 
   fileprivate class _StorageClass {
     var _tenantID: String = String()
@@ -2392,6 +2456,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
     var _continueRun: Bool = false
     var _sessionGrants: [HV1SessionGrant] = []
     var _archive: [HV1ChatMessage] = []
+    var _chatOnly: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2427,6 +2492,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       _continueRun = source._continueRun
       _sessionGrants = source._sessionGrants
       _archive = source._archive
+      _chatOnly = source._chatOnly
     }
   }
 
@@ -2470,6 +2536,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         case 23: try { try decoder.decodeSingularBoolField(value: &_storage._continueRun) }()
         case 24: try { try decoder.decodeRepeatedMessageField(value: &_storage._sessionGrants) }()
         case 25: try { try decoder.decodeRepeatedMessageField(value: &_storage._archive) }()
+        case 26: try { try decoder.decodeSingularBoolField(value: &_storage._chatOnly) }()
         default: break
         }
       }
@@ -2557,6 +2624,9 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       if !_storage._archive.isEmpty {
         try visitor.visitRepeatedMessageField(value: _storage._archive, fieldNumber: 25)
       }
+      if _storage._chatOnly != false {
+        try visitor.visitSingularBoolField(value: _storage._chatOnly, fieldNumber: 26)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2591,6 +2661,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         if _storage._continueRun != rhs_storage._continueRun {return false}
         if _storage._sessionGrants != rhs_storage._sessionGrants {return false}
         if _storage._archive != rhs_storage._archive {return false}
+        if _storage._chatOnly != rhs_storage._chatOnly {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -2602,7 +2673,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskCommitBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}cancelled\0\u{3}error_message\0\u{3}final_messages\0\u{3}final_todos\0\u{3}memory_mutations\0\u{3}git_outcome\0\u{1}artifacts\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pause_reason\0\u{3}pause_detail\0\u{3}goal_unverified_reason\0\u{3}replace_todos\0\u{3}commit_version\0\u{1}checkpoints\0\u{3}checkpoint_blobs\0\u{3}archive_delta\0\u{3}goal_reviews\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}cancelled\0\u{3}error_message\0\u{3}final_messages\0\u{3}final_todos\0\u{3}memory_mutations\0\u{3}git_outcome\0\u{1}artifacts\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pause_reason\0\u{3}pause_detail\0\u{3}goal_unverified_reason\0\u{3}replace_todos\0\u{3}commit_version\0\u{1}checkpoints\0\u{3}checkpoint_blobs\0\u{3}archive_delta\0\u{3}goal_reviews\0\u{3}goal_status\0\u{3}goal_review_entries\0\u{3}activity_logs\0")
 
   fileprivate class _StorageClass {
     var _runID: String = String()
@@ -2625,6 +2696,9 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
     var _checkpointBlobs: [HV1CheckpointBlob] = []
     var _archiveDelta: [HV1ChatMessage] = []
     var _goalReviews: [String] = []
+    var _goalStatus: HV1GoalStatus = .unspecified
+    var _goalReviewEntries: [HV1GoalReviewEntry] = []
+    var _activityLogs: [HV1ActivityEntry] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2655,6 +2729,9 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
       _checkpointBlobs = source._checkpointBlobs
       _archiveDelta = source._archiveDelta
       _goalReviews = source._goalReviews
+      _goalStatus = source._goalStatus
+      _goalReviewEntries = source._goalReviewEntries
+      _activityLogs = source._activityLogs
     }
   }
 
@@ -2693,6 +2770,9 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
         case 18: try { try decoder.decodeRepeatedMessageField(value: &_storage._checkpointBlobs) }()
         case 19: try { try decoder.decodeRepeatedMessageField(value: &_storage._archiveDelta) }()
         case 20: try { try decoder.decodeRepeatedStringField(value: &_storage._goalReviews) }()
+        case 21: try { try decoder.decodeSingularEnumField(value: &_storage._goalStatus) }()
+        case 22: try { try decoder.decodeRepeatedMessageField(value: &_storage._goalReviewEntries) }()
+        case 23: try { try decoder.decodeRepeatedMessageField(value: &_storage._activityLogs) }()
         default: break
         }
       }
@@ -2765,6 +2845,15 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
       if !_storage._goalReviews.isEmpty {
         try visitor.visitRepeatedStringField(value: _storage._goalReviews, fieldNumber: 20)
       }
+      if _storage._goalStatus != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._goalStatus, fieldNumber: 21)
+      }
+      if !_storage._goalReviewEntries.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._goalReviewEntries, fieldNumber: 22)
+      }
+      if !_storage._activityLogs.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._activityLogs, fieldNumber: 23)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2794,6 +2883,9 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
         if _storage._checkpointBlobs != rhs_storage._checkpointBlobs {return false}
         if _storage._archiveDelta != rhs_storage._archiveDelta {return false}
         if _storage._goalReviews != rhs_storage._goalReviews {return false}
+        if _storage._goalStatus != rhs_storage._goalStatus {return false}
+        if _storage._goalReviewEntries != rhs_storage._goalReviewEntries {return false}
+        if _storage._activityLogs != rhs_storage._activityLogs {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -3176,7 +3268,7 @@ nonisolated extension HV1TodosUpdated: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1RunCompleted: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RunCompleted"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}git_outcome\0\u{3}total_usage\0\u{1}summary\0\u{3}goal_unverified_reason\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}git_outcome\0\u{3}total_usage\0\u{1}summary\0\u{3}goal_unverified_reason\0\u{3}goal_status\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3188,6 +3280,7 @@ nonisolated extension HV1RunCompleted: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 2: try { try decoder.decodeSingularMessageField(value: &self._totalUsage) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.summary) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.goalUnverifiedReason) }()
+      case 5: try { try decoder.decodeSingularEnumField(value: &self.goalStatus) }()
       default: break
       }
     }
@@ -3210,6 +3303,9 @@ nonisolated extension HV1RunCompleted: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if !self.goalUnverifiedReason.isEmpty {
       try visitor.visitSingularStringField(value: self.goalUnverifiedReason, fieldNumber: 4)
     }
+    if self.goalStatus != .unspecified {
+      try visitor.visitSingularEnumField(value: self.goalStatus, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3218,6 +3314,7 @@ nonisolated extension HV1RunCompleted: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs._totalUsage != rhs._totalUsage {return false}
     if lhs.summary != rhs.summary {return false}
     if lhs.goalUnverifiedReason != rhs.goalUnverifiedReason {return false}
+    if lhs.goalStatus != rhs.goalStatus {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3265,58 +3362,111 @@ nonisolated extension HV1RunFailed: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension HV1RunPaused: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RunPaused"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reason\0\u{1}detail\0\u{3}handoff_summary\0\u{3}git_outcome\0\u{3}total_usage\0\u{3}goal_unverified_reason\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reason\0\u{1}detail\0\u{3}handoff_summary\0\u{3}git_outcome\0\u{3}total_usage\0\u{3}goal_unverified_reason\0\u{3}goal_status\0")
+
+  fileprivate class _StorageClass {
+    var _reason: HV1PauseReason = .unspecified
+    var _detail: String = String()
+    var _handoffSummary: String = String()
+    var _gitOutcome: HV1GitOutcome? = nil
+    var _totalUsage: HV1TokenUsage? = nil
+    var _goalUnverifiedReason: String = String()
+    var _goalStatus: HV1GoalStatus = .unspecified
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _reason = source._reason
+      _detail = source._detail
+      _handoffSummary = source._handoffSummary
+      _gitOutcome = source._gitOutcome
+      _totalUsage = source._totalUsage
+      _goalUnverifiedReason = source._goalUnverifiedReason
+      _goalStatus = source._goalStatus
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularEnumField(value: &self.reason) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.detail) }()
-      case 3: try { try decoder.decodeSingularStringField(value: &self.handoffSummary) }()
-      case 4: try { try decoder.decodeSingularMessageField(value: &self._gitOutcome) }()
-      case 5: try { try decoder.decodeSingularMessageField(value: &self._totalUsage) }()
-      case 6: try { try decoder.decodeSingularStringField(value: &self.goalUnverifiedReason) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularEnumField(value: &_storage._reason) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._detail) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._handoffSummary) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._gitOutcome) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._totalUsage) }()
+        case 6: try { try decoder.decodeSingularStringField(value: &_storage._goalUnverifiedReason) }()
+        case 7: try { try decoder.decodeSingularEnumField(value: &_storage._goalStatus) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if self.reason != .unspecified {
-      try visitor.visitSingularEnumField(value: self.reason, fieldNumber: 1)
-    }
-    if !self.detail.isEmpty {
-      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 2)
-    }
-    if !self.handoffSummary.isEmpty {
-      try visitor.visitSingularStringField(value: self.handoffSummary, fieldNumber: 3)
-    }
-    try { if let v = self._gitOutcome {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
-    } }()
-    try { if let v = self._totalUsage {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
-    } }()
-    if !self.goalUnverifiedReason.isEmpty {
-      try visitor.visitSingularStringField(value: self.goalUnverifiedReason, fieldNumber: 6)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if _storage._reason != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._reason, fieldNumber: 1)
+      }
+      if !_storage._detail.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._detail, fieldNumber: 2)
+      }
+      if !_storage._handoffSummary.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._handoffSummary, fieldNumber: 3)
+      }
+      try { if let v = _storage._gitOutcome {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
+      try { if let v = _storage._totalUsage {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      if !_storage._goalUnverifiedReason.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._goalUnverifiedReason, fieldNumber: 6)
+      }
+      if _storage._goalStatus != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._goalStatus, fieldNumber: 7)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1RunPaused, rhs: HV1RunPaused) -> Bool {
-    if lhs.reason != rhs.reason {return false}
-    if lhs.detail != rhs.detail {return false}
-    if lhs.handoffSummary != rhs.handoffSummary {return false}
-    if lhs._gitOutcome != rhs._gitOutcome {return false}
-    if lhs._totalUsage != rhs._totalUsage {return false}
-    if lhs.goalUnverifiedReason != rhs.goalUnverifiedReason {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._reason != rhs_storage._reason {return false}
+        if _storage._detail != rhs_storage._detail {return false}
+        if _storage._handoffSummary != rhs_storage._handoffSummary {return false}
+        if _storage._gitOutcome != rhs_storage._gitOutcome {return false}
+        if _storage._totalUsage != rhs_storage._totalUsage {return false}
+        if _storage._goalUnverifiedReason != rhs_storage._goalUnverifiedReason {return false}
+        if _storage._goalStatus != rhs_storage._goalStatus {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3404,7 +3554,7 @@ nonisolated extension HV1McpDiscovery: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RunEvent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0\u{3}mcp_discovery\0\u{3}sandbox_status\0\u{3}checkpoint_created\0\u{3}browser_state\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0\u{3}mcp_discovery\0\u{3}sandbox_status\0\u{3}checkpoint_created\0\u{3}browser_state\0\u{3}activity_logged\0")
 
   fileprivate class _StorageClass {
     var _runID: String = String()
@@ -3665,6 +3815,19 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
             _storage._payload = .browserState(v)
           }
         }()
+        case 22: try {
+          var v: HV1ActivityEntry?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .activityLogged(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .activityLogged(v)
+          }
+        }()
         default: break
         }
       }
@@ -3757,6 +3920,10 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
       case .browserState?: try {
         guard case .browserState(let v)? = _storage._payload else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 21)
+      }()
+      case .activityLogged?: try {
+        guard case .activityLogged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 22)
       }()
       case nil: break
       }
@@ -3870,7 +4037,7 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitTurnRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0\u{3}continue_run\0\u{3}policy_override_fields\0\u{4}\u{15}auxiliary_model_profile_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0\u{3}continue_run\0\u{3}policy_override_fields\0\u{3}chat_only\0\u{3}auto_title\0\u{4}\u{13}auxiliary_model_profile_id\0")
 
   fileprivate class _StorageClass {
     var _projectID: String = String()
@@ -3893,6 +4060,8 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
     var _auxiliaryModelProfileID: String = String()
     var _continueRun: Bool = false
     var _policyOverrideFields: [String] = []
+    var _chatOnly: Bool? = nil
+    var _autoTitle: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3923,6 +4092,8 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       _auxiliaryModelProfileID = source._auxiliaryModelProfileID
       _continueRun = source._continueRun
       _policyOverrideFields = source._policyOverrideFields
+      _chatOnly = source._chatOnly
+      _autoTitle = source._autoTitle
     }
   }
 
@@ -3960,6 +4131,8 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         case 17: try { try decoder.decodeSingularEnumField(value: &_storage._lightweightReasoningEffort) }()
         case 18: try { try decoder.decodeSingularBoolField(value: &_storage._continueRun) }()
         case 19: try { try decoder.decodeRepeatedStringField(value: &_storage._policyOverrideFields) }()
+        case 20: try { try decoder.decodeSingularBoolField(value: &_storage._chatOnly) }()
+        case 21: try { try decoder.decodeSingularBoolField(value: &_storage._autoTitle) }()
         case 40: try { try decoder.decodeSingularStringField(value: &_storage._auxiliaryModelProfileID) }()
         default: break
         }
@@ -4030,6 +4203,12 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       if !_storage._policyOverrideFields.isEmpty {
         try visitor.visitRepeatedStringField(value: _storage._policyOverrideFields, fieldNumber: 19)
       }
+      try { if let v = _storage._chatOnly {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 20)
+      } }()
+      if _storage._autoTitle != false {
+        try visitor.visitSingularBoolField(value: _storage._autoTitle, fieldNumber: 21)
+      }
       if !_storage._auxiliaryModelProfileID.isEmpty {
         try visitor.visitSingularStringField(value: _storage._auxiliaryModelProfileID, fieldNumber: 40)
       }
@@ -4062,6 +4241,8 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._auxiliaryModelProfileID != rhs_storage._auxiliaryModelProfileID {return false}
         if _storage._continueRun != rhs_storage._continueRun {return false}
         if _storage._policyOverrideFields != rhs_storage._policyOverrideFields {return false}
+        if _storage._chatOnly != rhs_storage._chatOnly {return false}
+        if _storage._autoTitle != rhs_storage._autoTitle {return false}
         return true
       }
       if !storagesAreEqual {return false}

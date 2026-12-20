@@ -112,6 +112,30 @@ public class CatalogServiceClient(
   )
 
 
+  override suspend fun duplicateSession(request: DuplicateSessionRequest, headers: Headers): ResponseMessage<DuplicateSessionResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/DuplicateSession",
+      com.harnessgroup.v1.DuplicateSessionRequest::class,
+      com.harnessgroup.v1.DuplicateSessionResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun generateSessionTitle(request: GenerateSessionTitleRequest, headers: Headers): ResponseMessage<GenerateSessionTitleResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/GenerateSessionTitle",
+      com.harnessgroup.v1.GenerateSessionTitleRequest::class,
+      com.harnessgroup.v1.GenerateSessionTitleResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun deleteSession(request: DeleteSessionRequest, headers: Headers): ResponseMessage<DeleteSessionResponse> = client.unary(
     request,
     headers,

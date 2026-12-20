@@ -115,7 +115,7 @@ public enum PermissionMode
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(5);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(7);
   }
 
   private static final PermissionMode[] VALUES = values();

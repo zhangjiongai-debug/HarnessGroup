@@ -37,6 +37,8 @@ private static final long serialVersionUID = 0L;
     lastPauseReason_ = 0;
     lastPauseDetail_ = "";
     lastGoalUnverifiedReason_ = "";
+    goalCondition_ = "";
+    goalStatus_ = 0;
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -411,6 +413,118 @@ private static final long serialVersionUID = 0L;
     return pendingInterruptCount_;
   }
 
+  public static final int CHAT_ONLY_FIELD_NUMBER = 14;
+  private boolean chatOnly_ = false;
+  /**
+   * <code>bool chat_only = 14 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  @java.lang.Override
+  public boolean getChatOnly() {
+    return chatOnly_;
+  }
+
+  public static final int PLAN_MODE_FIELD_NUMBER = 15;
+  private boolean planMode_ = false;
+  /**
+   * <code>bool plan_mode = 15 [json_name = "planMode"];</code>
+   * @return The planMode.
+   */
+  @java.lang.Override
+  public boolean getPlanMode() {
+    return planMode_;
+  }
+
+  public static final int PLAN_PENDING_APPROVAL_FIELD_NUMBER = 16;
+  private boolean planPendingApproval_ = false;
+  /**
+   * <code>bool plan_pending_approval = 16 [json_name = "planPendingApproval"];</code>
+   * @return The planPendingApproval.
+   */
+  @java.lang.Override
+  public boolean getPlanPendingApproval() {
+    return planPendingApproval_;
+  }
+
+  public static final int GOAL_CONDITION_FIELD_NUMBER = 17;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object goalCondition_ = "";
+  /**
+   * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+   * @return The goalCondition.
+   */
+  @java.lang.Override
+  public java.lang.String getGoalCondition() {
+    java.lang.Object ref = goalCondition_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      goalCondition_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+   * @return The bytes for goalCondition.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGoalConditionBytes() {
+    java.lang.Object ref = goalCondition_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      goalCondition_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int GOAL_STATUS_FIELD_NUMBER = 18;
+  private int goalStatus_ = 0;
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+   * @return The enum numeric value on the wire for goalStatus.
+   */
+  @java.lang.Override public int getGoalStatusValue() {
+    return goalStatus_;
+  }
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+   * @return The goalStatus.
+   */
+  @java.lang.Override public com.harnessgroup.v1.GoalStatus getGoalStatus() {
+    com.harnessgroup.v1.GoalStatus result = com.harnessgroup.v1.GoalStatus.forNumber(goalStatus_);
+    return result == null ? com.harnessgroup.v1.GoalStatus.UNRECOGNIZED : result;
+  }
+
+  public static final int GOAL_PAUSED_FIELD_NUMBER = 19;
+  private boolean goalPaused_ = false;
+  /**
+   * <code>bool goal_paused = 19 [json_name = "goalPaused"];</code>
+   * @return The goalPaused.
+   */
+  @java.lang.Override
+  public boolean getGoalPaused() {
+    return goalPaused_;
+  }
+
+  public static final int MANUAL_TITLE_FIELD_NUMBER = 20;
+  private boolean manualTitle_ = false;
+  /**
+   * <code>bool manual_title = 20 [json_name = "manualTitle"];</code>
+   * @return The manualTitle.
+   */
+  @java.lang.Override
+  public boolean getManualTitle() {
+    return manualTitle_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -464,6 +578,27 @@ private static final long serialVersionUID = 0L;
     if (pendingInterruptCount_ != 0) {
       output.writeInt32(13, pendingInterruptCount_);
     }
+    if (chatOnly_ != false) {
+      output.writeBool(14, chatOnly_);
+    }
+    if (planMode_ != false) {
+      output.writeBool(15, planMode_);
+    }
+    if (planPendingApproval_ != false) {
+      output.writeBool(16, planPendingApproval_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalCondition_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 17, goalCondition_);
+    }
+    if (goalStatus_ != com.harnessgroup.v1.GoalStatus.GOAL_STATUS_UNSPECIFIED.getNumber()) {
+      output.writeEnum(18, goalStatus_);
+    }
+    if (goalPaused_ != false) {
+      output.writeBool(19, goalPaused_);
+    }
+    if (manualTitle_ != false) {
+      output.writeBool(20, manualTitle_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -513,6 +648,33 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeInt32Size(13, pendingInterruptCount_);
     }
+    if (chatOnly_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(14, chatOnly_);
+    }
+    if (planMode_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(15, planMode_);
+    }
+    if (planPendingApproval_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(16, planPendingApproval_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalCondition_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(17, goalCondition_);
+    }
+    if (goalStatus_ != com.harnessgroup.v1.GoalStatus.GOAL_STATUS_UNSPECIFIED.getNumber()) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeEnumSize(18, goalStatus_);
+    }
+    if (goalPaused_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(19, goalPaused_);
+    }
+    if (manualTitle_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(20, manualTitle_);
+    }
     return size;
   }
   @java.lang.Override
@@ -561,6 +723,19 @@ private static final long serialVersionUID = 0L;
         .equals(other.getLastGoalUnverifiedReason())) return false;
     if (getPendingInterruptCount()
         != other.getPendingInterruptCount()) return false;
+    if (getChatOnly()
+        != other.getChatOnly()) return false;
+    if (getPlanMode()
+        != other.getPlanMode()) return false;
+    if (getPlanPendingApproval()
+        != other.getPlanPendingApproval()) return false;
+    if (!getGoalCondition()
+        .equals(other.getGoalCondition())) return false;
+    if (goalStatus_ != other.goalStatus_) return false;
+    if (getGoalPaused()
+        != other.getGoalPaused()) return false;
+    if (getManualTitle()
+        != other.getManualTitle()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -600,6 +775,25 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getLastGoalUnverifiedReason().hashCode();
     hash = (37 * hash) + PENDING_INTERRUPT_COUNT_FIELD_NUMBER;
     hash = (53 * hash) + getPendingInterruptCount();
+    hash = (37 * hash) + CHAT_ONLY_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getChatOnly());
+    hash = (37 * hash) + PLAN_MODE_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getPlanMode());
+    hash = (37 * hash) + PLAN_PENDING_APPROVAL_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getPlanPendingApproval());
+    hash = (37 * hash) + GOAL_CONDITION_FIELD_NUMBER;
+    hash = (53 * hash) + getGoalCondition().hashCode();
+    hash = (37 * hash) + GOAL_STATUS_FIELD_NUMBER;
+    hash = (53 * hash) + goalStatus_;
+    hash = (37 * hash) + GOAL_PAUSED_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getGoalPaused());
+    hash = (37 * hash) + MANUAL_TITLE_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getManualTitle());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -744,6 +938,13 @@ private static final long serialVersionUID = 0L;
       lastPauseDetail_ = "";
       lastGoalUnverifiedReason_ = "";
       pendingInterruptCount_ = 0;
+      chatOnly_ = false;
+      planMode_ = false;
+      planPendingApproval_ = false;
+      goalCondition_ = "";
+      goalStatus_ = 0;
+      goalPaused_ = false;
+      manualTitle_ = false;
       return this;
     }
 
@@ -830,6 +1031,34 @@ private static final long serialVersionUID = 0L;
         result.pendingInterruptCount_ = pendingInterruptCount_;
         
       }
+      if (((from_bitField0_ & 0x00002000) != 0)) {
+        result.chatOnly_ = chatOnly_;
+        
+      }
+      if (((from_bitField0_ & 0x00004000) != 0)) {
+        result.planMode_ = planMode_;
+        
+      }
+      if (((from_bitField0_ & 0x00008000) != 0)) {
+        result.planPendingApproval_ = planPendingApproval_;
+        
+      }
+      if (((from_bitField0_ & 0x00010000) != 0)) {
+        result.goalCondition_ = goalCondition_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00020000) != 0)) {
+        result.goalStatus_ = goalStatus_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
+        result.goalPaused_ = goalPaused_;
+        
+      }
+      if (((from_bitField0_ & 0x00080000) != 0)) {
+        result.manualTitle_ = manualTitle_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -897,6 +1126,29 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getPendingInterruptCount() != 0) {
         setPendingInterruptCount(other.getPendingInterruptCount());
+      }
+      if (other.getChatOnly() != false) {
+        setChatOnly(other.getChatOnly());
+      }
+      if (other.getPlanMode() != false) {
+        setPlanMode(other.getPlanMode());
+      }
+      if (other.getPlanPendingApproval() != false) {
+        setPlanPendingApproval(other.getPlanPendingApproval());
+      }
+      if (!other.getGoalCondition().isEmpty()) {
+        goalCondition_ = other.goalCondition_;
+        bitField0_ |= 0x00010000;
+        onChanged();
+      }
+      if (other.goalStatus_ != 0) {
+        setGoalStatusValue(other.getGoalStatusValue());
+      }
+      if (other.getGoalPaused() != false) {
+        setGoalPaused(other.getGoalPaused());
+      }
+      if (other.getManualTitle() != false) {
+        setManualTitle(other.getManualTitle());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -987,6 +1239,41 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00001000;
               break;
             } // case 104
+            case 112: {
+              chatOnly_ = input.readBool();
+              bitField0_ |= 0x00002000;
+              break;
+            } // case 112
+            case 120: {
+              planMode_ = input.readBool();
+              bitField0_ |= 0x00004000;
+              break;
+            } // case 120
+            case 128: {
+              planPendingApproval_ = input.readBool();
+              bitField0_ |= 0x00008000;
+              break;
+            } // case 128
+            case 138: {
+              goalCondition_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00010000;
+              break;
+            } // case 138
+            case 144: {
+              goalStatus_ = input.readEnum();
+              bitField0_ |= 0x00020000;
+              break;
+            } // case 144
+            case 152: {
+              goalPaused_ = input.readBool();
+              bitField0_ |= 0x00040000;
+              break;
+            } // case 152
+            case 160: {
+              manualTitle_ = input.readBool();
+              bitField0_ |= 0x00080000;
+              break;
+            } // case 160
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1736,6 +2023,290 @@ private static final long serialVersionUID = 0L;
     public Builder clearPendingInterruptCount() {
       bitField0_ = (bitField0_ & ~0x00001000);
       pendingInterruptCount_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean chatOnly_ ;
+    /**
+     * <code>bool chat_only = 14 [json_name = "chatOnly"];</code>
+     * @return The chatOnly.
+     */
+    @java.lang.Override
+    public boolean getChatOnly() {
+      return chatOnly_;
+    }
+    /**
+     * <code>bool chat_only = 14 [json_name = "chatOnly"];</code>
+     * @param value The chatOnly to set.
+     * @return This builder for chaining.
+     */
+    public Builder setChatOnly(boolean value) {
+
+      chatOnly_ = value;
+      bitField0_ |= 0x00002000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool chat_only = 14 [json_name = "chatOnly"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearChatOnly() {
+      bitField0_ = (bitField0_ & ~0x00002000);
+      chatOnly_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean planMode_ ;
+    /**
+     * <code>bool plan_mode = 15 [json_name = "planMode"];</code>
+     * @return The planMode.
+     */
+    @java.lang.Override
+    public boolean getPlanMode() {
+      return planMode_;
+    }
+    /**
+     * <code>bool plan_mode = 15 [json_name = "planMode"];</code>
+     * @param value The planMode to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPlanMode(boolean value) {
+
+      planMode_ = value;
+      bitField0_ |= 0x00004000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool plan_mode = 15 [json_name = "planMode"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPlanMode() {
+      bitField0_ = (bitField0_ & ~0x00004000);
+      planMode_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean planPendingApproval_ ;
+    /**
+     * <code>bool plan_pending_approval = 16 [json_name = "planPendingApproval"];</code>
+     * @return The planPendingApproval.
+     */
+    @java.lang.Override
+    public boolean getPlanPendingApproval() {
+      return planPendingApproval_;
+    }
+    /**
+     * <code>bool plan_pending_approval = 16 [json_name = "planPendingApproval"];</code>
+     * @param value The planPendingApproval to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPlanPendingApproval(boolean value) {
+
+      planPendingApproval_ = value;
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool plan_pending_approval = 16 [json_name = "planPendingApproval"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPlanPendingApproval() {
+      bitField0_ = (bitField0_ & ~0x00008000);
+      planPendingApproval_ = false;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object goalCondition_ = "";
+    /**
+     * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+     * @return The goalCondition.
+     */
+    public java.lang.String getGoalCondition() {
+      java.lang.Object ref = goalCondition_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        goalCondition_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+     * @return The bytes for goalCondition.
+     */
+    public com.google.protobuf.ByteString
+        getGoalConditionBytes() {
+      java.lang.Object ref = goalCondition_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        goalCondition_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+     * @param value The goalCondition to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalCondition(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      goalCondition_ = value;
+      bitField0_ |= 0x00010000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalCondition() {
+      goalCondition_ = getDefaultInstance().getGoalCondition();
+      bitField0_ = (bitField0_ & ~0x00010000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+     * @param value The bytes for goalCondition to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalConditionBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      goalCondition_ = value;
+      bitField0_ |= 0x00010000;
+      onChanged();
+      return this;
+    }
+
+    private int goalStatus_ = 0;
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+     * @return The enum numeric value on the wire for goalStatus.
+     */
+    @java.lang.Override public int getGoalStatusValue() {
+      return goalStatus_;
+    }
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+     * @param value The enum numeric value on the wire for goalStatus to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalStatusValue(int value) {
+      goalStatus_ = value;
+      bitField0_ |= 0x00020000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+     * @return The goalStatus.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.GoalStatus getGoalStatus() {
+      com.harnessgroup.v1.GoalStatus result = com.harnessgroup.v1.GoalStatus.forNumber(goalStatus_);
+      return result == null ? com.harnessgroup.v1.GoalStatus.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+     * @param value The goalStatus to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalStatus(com.harnessgroup.v1.GoalStatus value) {
+      java.util.Objects.requireNonNull(value);
+      bitField0_ |= 0x00020000;
+      goalStatus_ = value.getNumber();
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalStatus() {
+      bitField0_ = (bitField0_ & ~0x00020000);
+      goalStatus_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean goalPaused_ ;
+    /**
+     * <code>bool goal_paused = 19 [json_name = "goalPaused"];</code>
+     * @return The goalPaused.
+     */
+    @java.lang.Override
+    public boolean getGoalPaused() {
+      return goalPaused_;
+    }
+    /**
+     * <code>bool goal_paused = 19 [json_name = "goalPaused"];</code>
+     * @param value The goalPaused to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalPaused(boolean value) {
+
+      goalPaused_ = value;
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool goal_paused = 19 [json_name = "goalPaused"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalPaused() {
+      bitField0_ = (bitField0_ & ~0x00040000);
+      goalPaused_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean manualTitle_ ;
+    /**
+     * <code>bool manual_title = 20 [json_name = "manualTitle"];</code>
+     * @return The manualTitle.
+     */
+    @java.lang.Override
+    public boolean getManualTitle() {
+      return manualTitle_;
+    }
+    /**
+     * <code>bool manual_title = 20 [json_name = "manualTitle"];</code>
+     * @param value The manualTitle to set.
+     * @return This builder for chaining.
+     */
+    public Builder setManualTitle(boolean value) {
+
+      manualTitle_ = value;
+      bitField0_ |= 0x00080000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool manual_title = 20 [json_name = "manualTitle"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearManualTitle() {
+      bitField0_ = (bitField0_ & ~0x00080000);
+      manualTitle_ = false;
       onChanged();
       return this;
     }

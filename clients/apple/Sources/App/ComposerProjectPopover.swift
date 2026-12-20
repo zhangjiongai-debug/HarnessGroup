@@ -4,6 +4,8 @@ import SwiftUI
 struct ComposerProjectPopover: View {
     @EnvironmentObject private var store: EndpointStore
     var selectedProjectID: String?
+    var isChatOnly: Bool = false
+    var onSelectChatOnly: (() -> Void)? = nil
     var onSelect: (String) -> Void
     var onCreateProject: () -> Void
     var onClose: () -> Void
@@ -27,6 +29,10 @@ struct ComposerProjectPopover: View {
         VStack(alignment: .leading, spacing: 0) {
             searchField
             hairline.padding(.vertical, 6)
+            if let onSelectChatOnly {
+                chatOnlyRow(onSelectChatOnly)
+                hairline.padding(.vertical, 6)
+            }
             newProjectRow
             hairline.padding(.vertical, 6)
             projectList
@@ -67,6 +73,40 @@ struct ComposerProjectPopover: View {
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.06)))
         .padding(.bottom, 4)
         .onAppear { searchFocused = true }
+    }
+
+    private func chatOnlyRow(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: isChatOnly ? "bubble.left.fill" : "bubble.left")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(isChatOnly ? Color.white : Self.pickerSecondary)
+                    .frame(width: 20)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("纯聊天（不绑定项目）")
+                        .font(.callout)
+                        .foregroundStyle(Self.pickerText)
+                    Text("不载入工具、仓库、规则、技能、记忆与 MCP")
+                        .font(.caption2)
+                        .foregroundStyle(Self.pickerSecondary)
+                }
+                Spacer(minLength: 8)
+                if isChatOnly {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(isChatOnly ? Color.white.opacity(0.11) : .clear)
+            )
+            .contentShape(Rectangle())
+            .hoverFill(RoundedRectangle(cornerRadius: 7, style: .continuous), opacity: 0.08)
+        }
+        .buttonStyle(.plain)
     }
 
     private var newProjectRow: some View {

@@ -5,6 +5,7 @@ struct ClientKitTestRunner {
     static func main() async throws {
         try await testArtifactDownload()
         try testDesktopFeatures()
+        try testS10ToS13SessionAndActivityFeatures()
         var policy = ExecutionPolicyDTO(goalBlockLimit: 3, goalPaused: false)
         policy.toolFeatures = ToolFeaturePolicyDTO(mcpEnabled: false, subagentEnabled: false)
         assert(policy.explicitZeroFields?.contains("goal_paused") == true)
@@ -1120,5 +1121,67 @@ extension ClientKitTestRunner {
             precondition(silent.consume(a, status: status, enabled: true, active: false) == nil)
         }
         print("U01–U03 desktop feature tests passed!")
+    }
+
+    static func testS10ToS13SessionAndActivityFeatures() throws {
+        // S10 & S11: SessionSummaryDTO decodes chatOnly, planMode, planPendingApproval, goalStatus, goalPaused, manualTitle.
+        let detailJSON = """
+        {
+          "summary": {
+            "id": "sess-10",
+            "projectId": "proj-1",
+            "title": "修复鉴权问题",
+            "chatOnly": true,
+            "planMode": true,
+            "planPendingApproval": true,
+            "goalCondition": "全部单测通过",
+            "goalStatus": "GOAL_STATUS_MET",
+            "goalPaused": false,
+            "manualTitle": true
+          },
+          "messages": [
+            {"id":"c1","role":"user","synthetic":true,"blocks":[{"text":"[Manual compact]\\n摘要"}]}
+          ],
+          "goalReviewEntries": [
+            {"runId":"r1","outcome":"GOAL_STATUS_MET","reason":"全部通过","blockCount":1,"createdAtUnixMs":"1734500001000"}
+          ],
+          "activityLogs": [
+            {"id":"act-1","sessionId":"sess-10","runId":"r1","category":"ACTIVITY_CATEGORY_COMPACTION","source":"压缩","summary":"上下文压缩完成","createdAtUnixMs":"1734500002000"},
+            {"id":"act-2","sessionId":"sess-10","runId":"r1","category":"ACTIVITY_CATEGORY_SUBAGENT","source":"委派","summary":"子智能体完成","createdAtUnixMs":"1734500003000"}
+          ],
+          "usageRecords": [
+            {"id":"u1","category":"USAGE_CATEGORY_MAIN","providerName":"P","model":"m","runId":"r1","sessionId":"sess-10","usage":{"inputTokens":"1000","outputTokens":"200"}},
+            {"id":"u2","category":"USAGE_CATEGORY_EVALUATOR","providerName":"P","model":"m","runId":"r1","sessionId":"sess-10","usage":{"inputTokens":"400","outputTokens":"40"}},
+            {"id":"u3","category":"USAGE_CATEGORY_TITLE","providerName":"Aux","model":"mini","runId":"r1","sessionId":"sess-10","usage":{"inputTokens":"150","outputTokens":"15"}},
+            {"id":"u3","category":"USAGE_CATEGORY_TITLE","providerName":"Aux","model":"mini","runId":"r1","sessionId":"sess-10","usage":{"inputTokens":"150","outputTokens":"15"}},
+            {"id":"u4","category":"USAGE_CATEGORY_COMPACTION","providerName":"Aux","model":"mini","runId":"r2","sessionId":"sess-10","usage":{"inputTokens":"900","outputTokens":"100"}}
+          ]
+        }
+        """
+        let detail = try JSONDecoder().decode(SessionDetailDTO.self, from: Data(detailJSON.utf8))
+        guard let sum = detail.summary else { fatalError("missing summary") }
+        precondition(sum.chatOnly && sum.planMode && sum.planPendingApproval && sum.manualTitle)
+        precondition(sum.goalCondition == "全部单测通过" && sum.goalStatus == .met && !sum.goalPaused)
+        precondition(detail.goalReviewEntries.count == 1 && detail.goalReviewEntries[0].outcome == .met)
+        precondition(detail.activityLogs.count == 2 && detail.activityLogs[0].category == .compaction && detail.activityLogs[1].category == .subagent)
+
+        // S13: ConversationUsage deduplicates u3, preserves pre-compaction main + all auxiliary categories!
+        let cu = ConversationUsage(detail)
+        precondition(cu.allRecords.count == 4, "duplicate usage record u3 must be deduplicated")
+        precondition(cu.historyMainInput == 1000 && cu.historyMainOutput == 200)
+        precondition(cu.totalHistoryTokens == 1000 + 200 + 400 + 40 + 150 + 15 + 900 + 100)
+        precondition(cu.auxiliaryBreakdown.count == 3)
+        precondition(cu.auxiliaryBreakdown.contains { $0.category == "USAGE_CATEGORY_EVALUATOR" && $0.label == "目标评估" })
+        precondition(cu.auxiliaryBreakdown.contains { $0.category == "USAGE_CATEGORY_TITLE" && $0.label == "自动标题" && $0.callCount == 1 })
+        precondition(cu.auxiliaryBreakdown.contains { $0.category == "USAGE_CATEGORY_COMPACTION" && $0.label == "上下文压缩" })
+
+        // Keepalive detection & API version feature gate.
+        let actEvent = try JSONDecoder().decode(RunEventDTO.self, from: Data(#"{"runId":"r1","sessionId":"sess-10","seq":"0","activityLogged":{"id":"a1","category":"ACTIVITY_CATEGORY_MEMORY","source":"记忆","summary":"筛选记忆"}}"#.utf8))
+        precondition(!RunStreamSupport.isKeepalive(actEvent))
+        precondition(actEvent.activityLogged?.category == .memory)
+        precondition(RunStreamSupport.supportsSessionState(apiVersion: "v1.5.0"))
+        precondition(!RunStreamSupport.supportsSessionState(apiVersion: "v1.4.0"))
+
+        print("S10–S13 ClientKit DTO, usage & activity tests passed!")
     }
 }

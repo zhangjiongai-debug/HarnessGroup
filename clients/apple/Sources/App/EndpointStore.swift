@@ -60,8 +60,12 @@ final class EndpointStore: ObservableObject {
     @Published var composerAttachments: [ComposerAttachment] = []
     /// Plan mode (read-only planning) of the selected session.
     @Published private(set) var planMode = false
-    /// Goal condition of the selected session, sent as policy.goal_condition on every turn.
+    /// Server-tracked pending plan approval flag (S11).
+    @Published private(set) var planPendingApproval = false
+    /// Goal condition of the selected session, persisted on the Control Plane (S11).
     @Published private(set) var goalCondition: String?
+    /// Server-tracked goal evaluation status (S11).
+    @Published private(set) var goalStatus: GoalStatusDTO = .unspecified
     /// Short status line shown above the composer (plan/goal/compaction notices).
     @Published var composerNotice: String?
     /// When the running compaction started, nil when no compaction is running.
@@ -95,10 +99,31 @@ final class EndpointStore: ObservableObject {
         set { permissionOverrides.goalBlockLimit = Int32(newValue) }
     }
     var goalPaused: Bool {
-        get { pausedGoals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalPaused ?? false }
+        get {
+            if supportsSessionState, let summary = activeSessionDetail?.summary {
+                return summary.goalPaused || summary.goalStatus == .paused
+            }
+            return pausedGoals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalPaused ?? false
+        }
         set {
             pausedGoals[sessionStateKey] = newValue
             UserDefaults.standard.set(pausedGoals, forKey: "composer.pausedGoals")
+            if supportsSessionState, let client = activeClient, !selectedSessionID.isEmpty, !isChatOnly {
+                let sid = selectedSessionID
+                activeSessionDetail?.summary?.goalPaused = newValue
+                if newValue {
+                    if goalStatus != .met { goalStatus = .paused }
+                } else if goalStatus == .paused || goalStatus == .unverified {
+                    goalStatus = .active
+                }
+                Task {
+                    if let updated = try? await client.updateSession(
+                        UpdateSessionRequestDTO(sessionId: sid, goalPaused: newValue)
+                    ), client === activeClient {
+                        applyUpdatedSessionSummary(updated)
+                    }
+                }
+            }
         }
     }
 
@@ -257,6 +282,12 @@ final class EndpointStore: ObservableObject {
     }
     var supportsProjectPolicy: Bool {
         RunStreamSupport.supportsProjectPolicy(apiVersion: systemInfo?.apiVersion ?? "")
+    }
+    var supportsSessionState: Bool {
+        RunStreamSupport.supportsSessionState(apiVersion: systemInfo?.apiVersion ?? "")
+    }
+    var isChatOnly: Bool {
+        activeSessionDetail?.summary?.chatOnly ?? false
     }
     @Published var targetWorkerID: String = "" // "" = auto pool scheduling
 
@@ -524,9 +555,38 @@ final class EndpointStore: ObservableObject {
 
     /// HarnessStudio: plan mode is on, idle, and the last message is a finished assistant reply.
     var canApprovePlan: Bool {
-        guard planMode, !isRunningTurn, !submitting, let last = activeSessionDetail?.messages.last else { return false }
+        guard !isChatOnly, !isRunningTurn, !submitting else { return false }
+        if supportsSessionState && planPendingApproval { return true }
+        guard planMode, let last = activeSessionDetail?.messages.last else { return false }
         return last.role == "assistant" && !last.blocks.contains { $0.toolUse != nil }
             && !last.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func applyServerSessionState(_ summary: SessionSummaryDTO?) {
+        if supportsSessionState, let summary {
+            planMode = summary.chatOnly ? false : summary.planMode
+            planPendingApproval = summary.chatOnly ? false : summary.planPendingApproval
+            goalCondition = (summary.chatOnly || summary.goalCondition.isEmpty) ? nil : summary.goalCondition
+            goalStatus = summary.chatOnly ? .unspecified : summary.goalStatus
+            pausedGoals[sessionStateKey] = summary.goalPaused
+            goalUnverifiedReason = summary.lastGoalUnverifiedReason
+        } else {
+            planMode = planModes[sessionStateKey] ?? currentProject?.defaultPolicy?.planMode ?? false
+            planPendingApproval = false
+            goalCondition = (goals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalCondition).flatMap { $0.isEmpty ? nil : $0 }
+            goalStatus = goalCondition != nil ? .active : .unspecified
+            goalUnverifiedReason = summary?.lastGoalUnverifiedReason ?? ""
+        }
+    }
+
+    private func applyUpdatedSessionSummary(_ summary: SessionSummaryDTO) {
+        if let idx = sessions.firstIndex(where: { $0.id == summary.id }) {
+            sessions[idx] = summary
+        }
+        if activeSessionDetail?.summary?.id == summary.id {
+            activeSessionDetail?.summary = summary
+            applyServerSessionState(summary)
+        }
     }
 
     // MARK: - Composer attachments
@@ -546,10 +606,12 @@ final class EndpointStore: ObservableObject {
         composerAttachments.removeAll { $0 == ref }
     }
 
-    // MARK: - Plan mode / goal / compaction
+    // MARK: - Plan mode / goal / compaction (S11 server-synced)
 
     func setPlanMode(_ enabled: Bool, announce: Bool = true) {
+        guard !isChatOnly else { return }
         planMode = enabled
+        if !enabled { planPendingApproval = false }
         planModes[sessionStateKey] = enabled
         persistComposerModes()
         if announce {
@@ -557,9 +619,22 @@ final class EndpointStore: ObservableObject {
                 ? "🗺 已进入计划模式（只读）：模型将先输出方案，待你批准后再修改文件或执行命令"
                 : "已退出计划模式，恢复正常执行"
         }
+        if supportsSessionState, let client = activeClient, !selectedSessionID.isEmpty {
+            let sid = selectedSessionID
+            activeSessionDetail?.summary?.planMode = enabled
+            if !enabled { activeSessionDetail?.summary?.planPendingApproval = false }
+            Task {
+                if let updated = try? await client.updateSession(
+                    UpdateSessionRequestDTO(sessionId: sid, planMode: enabled)
+                ), client === activeClient {
+                    applyUpdatedSessionSummary(updated)
+                }
+            }
+        }
     }
 
     func approvePlan() {
+        guard !isChatOnly else { return }
         setPlanMode(false, announce: false)
         composerNotice = "已批准计划，退出只读模式并开始执行"
         submitTurn(text: "已批准上述计划，请直接按计划开始执行。", attachments: [])
@@ -567,24 +642,76 @@ final class EndpointStore: ObservableObject {
 
     /// Sets a goal and starts working toward it (HarnessStudio "设定并开始").
     func startGoal(_ text: String) {
+        guard !isChatOnly else { return }
         let arg = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !arg.isEmpty else { return }
-        goalPaused = false
         goalCondition = arg
+        goalStatus = .active
+        goalUnverifiedReason = ""
+        pausedGoals[sessionStateKey] = false
         goals[sessionStateKey] = arg
         persistComposerModes()
         composerNotice = "🎯 已设定目标：\(arg)"
-        if !isRunningTurn {
+        if supportsSessionState, let client = activeClient, !selectedSessionID.isEmpty {
+            let sid = selectedSessionID
+            activeSessionDetail?.summary?.goalCondition = arg
+            activeSessionDetail?.summary?.goalStatus = .active
+            activeSessionDetail?.summary?.goalPaused = false
+            Task {
+                if let updated = try? await client.updateSession(
+                    UpdateSessionRequestDTO(sessionId: sid, goalCondition: arg, goalPaused: false, goalStatus: .active)
+                ), client === activeClient {
+                    applyUpdatedSessionSummary(updated)
+                }
+                if !isRunningTurn {
+                    submitTurn(text: "Work toward this goal: \(arg)", attachments: [])
+                }
+            }
+        } else if !isRunningTurn {
             submitTurn(text: "Work toward this goal: \(arg)", attachments: [])
         }
     }
 
+    func reactivateGoal() {
+        guard !isChatOnly, let arg = goalCondition, !arg.isEmpty else { return }
+        goalStatus = .active
+        goalUnverifiedReason = ""
+        pausedGoals[sessionStateKey] = false
+        composerNotice = "🎯 已重新启用目标评估：\(arg)"
+        if supportsSessionState, let client = activeClient, !selectedSessionID.isEmpty {
+            let sid = selectedSessionID
+            activeSessionDetail?.summary?.goalStatus = .active
+            activeSessionDetail?.summary?.goalPaused = false
+            Task {
+                if let updated = try? await client.updateSession(
+                    UpdateSessionRequestDTO(sessionId: sid, goalPaused: false, goalStatus: .active)
+                ), client === activeClient {
+                    applyUpdatedSessionSummary(updated)
+                }
+            }
+        }
+    }
+
     func clearGoal() {
-        goalPaused = false
         goalUnverifiedReason = ""
         goalCondition = nil
+        goalStatus = .unspecified
+        pausedGoals[sessionStateKey] = false
         goals[sessionStateKey] = ""
         persistComposerModes()
+        if supportsSessionState, let client = activeClient, !selectedSessionID.isEmpty {
+            let sid = selectedSessionID
+            activeSessionDetail?.summary?.goalCondition = ""
+            activeSessionDetail?.summary?.goalStatus = .unspecified
+            activeSessionDetail?.summary?.goalPaused = false
+            Task {
+                if let updated = try? await client.updateSession(
+                    UpdateSessionRequestDTO(sessionId: sid, goalCondition: "", goalPaused: false, goalStatus: .unspecified)
+                ), client === activeClient {
+                    applyUpdatedSessionSummary(updated)
+                }
+            }
+        }
     }
 
     /// Manually compresses the conversation context on the worker.
@@ -643,9 +770,11 @@ final class EndpointStore: ObservableObject {
             policy.deniedCommandPrefixes = permissionOverrides.deniedCommandPrefixes
             policy.checkpointsEnabled = permissionOverrides.checkpointsEnabled
             policy.toolFeatures = permissionOverrides.toolFeatures
-            policy.planMode = planModes[sessionStateKey]
-            policy.goalCondition = goals[sessionStateKey]
-            policy.goalPaused = pausedGoals[sessionStateKey]
+            if !supportsSessionState {
+                policy.planMode = planModes[sessionStateKey]
+                policy.goalCondition = goals[sessionStateKey]
+                policy.goalPaused = pausedGoals[sessionStateKey]
+            }
             policy.goalBlockLimit = permissionOverrides.goalBlockLimit
             return policy == ExecutionPolicyDTO() ? nil : policy
         }
@@ -834,7 +963,9 @@ final class EndpointStore: ObservableObject {
         compactRunID = ""
         composerNotice = nil
         planMode = planModes[sessionStateKey] ?? currentProject?.defaultPolicy?.planMode ?? false
+        planPendingApproval = false
         goalCondition = (goals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalCondition).flatMap { $0.isEmpty ? nil : $0 }
+        goalStatus = .unspecified
         stopBrowserStream()
         browserWindow.hide()
         browserFloating = false
@@ -1004,7 +1135,8 @@ final class EndpointStore: ObservableObject {
             let first = list.first { $0.projectId == pid }
             var id = preferredSession ?? selectedSessionID
             if create || first == nil {
-                let created = try await client.createSession(projectID: pid, title: "新会话")
+                let defaultChatOnly = supportsSessionState && SidebarCatalog.isDefaultProject(id: pid)
+                let created = try await client.createSession(projectID: pid, title: "新会话", chatOnly: defaultChatOnly)
                 guard current(), let summary = created.summary else { return }
                 list.insert(summary, at: 0)
                 id = summary.id
@@ -1041,6 +1173,110 @@ final class EndpointStore: ObservableObject {
         selectProject(selectedProjectID, create: true)
     }
 
+    func createChatOnlySession() {
+        guard let client = activeClient, isConnected else { return }
+        let revision = selectionRevision
+        Task {
+            do {
+                let created = try await client.createSession(
+                    projectID: SidebarCatalog.defaultProjectID,
+                    title: "新会话",
+                    chatOnly: true
+                )
+                guard client === activeClient, revision == selectionRevision, let summary = created.summary else { return }
+                selectedProjectID = summary.projectId
+                sessions.removeAll { $0.id == summary.id }
+                sessions.insert(summary, at: 0)
+                await selectSession(summary.id)
+            } catch {
+                if client === activeClient { connectionError = error.localizedDescription }
+            }
+        }
+    }
+
+    /// S10: Bind an idle chat-only session to a project, switch projects, or switch back to chat-only,
+    /// preserving conversation history.
+    func bindCurrentSession(toProjectID projectID: String?, chatOnly: Bool) {
+        guard let client = activeClient, !selectedSessionID.isEmpty else { return }
+        guard !isRunningTurn && !submitting else {
+            connectionError = "任务运行中，请在当前任务结束后再绑定或切换项目。"
+            return
+        }
+        let sid = selectedSessionID
+        let targetPID = chatOnly ? SidebarCatalog.defaultProjectID : (projectID ?? SidebarCatalog.defaultProjectID)
+        Task {
+            do {
+                let summary = try await client.updateSession(
+                    UpdateSessionRequestDTO(
+                        sessionId: sid,
+                        projectId: targetPID,
+                        chatOnly: chatOnly
+                    )
+                )
+                guard client === activeClient else { return }
+                selectedProjectID = summary.projectId
+                applyUpdatedSessionSummary(summary)
+                let refreshed = try await client.getSession(sessionID: sid)
+                let list = try? await client.listSessions()
+                let mems = chatOnly ? [] : ((try? await client.listMemories(projectID: summary.projectId)) ?? [])
+                let sks = chatOnly ? [] : ((try? await client.listSkills(projectID: summary.projectId)) ?? [])
+                guard client === activeClient, sid == selectedSessionID else { return }
+                activeSessionDetail = refreshed
+                applyServerSessionState(refreshed.summary)
+                if let list { sessions = list }
+                memories = mems
+                skills = sks
+                if chatOnly {
+                    composerNotice = "已切换为纯聊天模式（保留对话历史，不载入工具、仓库与项目资源）"
+                } else {
+                    let pname = projects.first(where: { $0.id == summary.projectId })?.name ?? summary.projectId
+                    composerNotice = "当前会话已绑定项目「\(pname)」（已保留对话历史）"
+                }
+            } catch {
+                if client === activeClient { connectionError = error.localizedDescription }
+            }
+        }
+    }
+
+    /// S12: Rename a session manually (locks manual_title so auto-title never overwrites it).
+    func renameSession(_ id: String, title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let client = activeClient else { return }
+        Task {
+            do {
+                let summary = try await client.updateSession(
+                    UpdateSessionRequestDTO(sessionId: id, title: trimmed, manualTitle: true)
+                )
+                guard client === activeClient else { return }
+                applyUpdatedSessionSummary(summary)
+            } catch {
+                if client === activeClient { connectionError = error.localizedDescription }
+            }
+        }
+    }
+
+    /// S12: Duplicate a session into an independent copy (preserving history & usable refs, excluding active runs & grants).
+    func duplicateSession(_ id: String) {
+        guard let client = activeClient else { return }
+        Task {
+            do {
+                let duplicated = try await client.duplicateSession(sessionID: id)
+                guard client === activeClient, let summary = duplicated.summary else { return }
+                sessions.removeAll { $0.id == summary.id }
+                sessions.insert(summary, at: 0)
+                if selectedProjectID != summary.projectId {
+                    selectedProjectID = summary.projectId
+                    memories = summary.chatOnly ? [] : ((try? await client.listMemories(projectID: summary.projectId)) ?? [])
+                    skills = summary.chatOnly ? [] : ((try? await client.listSkills(projectID: summary.projectId)) ?? [])
+                }
+                await selectSession(summary.id)
+                composerNotice = "已复制会话「\(summary.title)」（已排除活跃任务与临时授权）"
+            } catch {
+                if client === activeClient { connectionError = error.localizedDescription }
+            }
+        }
+    }
+
     func deleteSession(_ id: String) {
         guard let client = activeClient else { return }
         Task {
@@ -1066,12 +1302,10 @@ final class EndpointStore: ObservableObject {
             guard revision == selectionRevision else { return }
             activeSessionDetail = detail
             pendingInterrupts = detail.pendingInterrupts
-            planMode = planModes[sessionStateKey] ?? currentProject?.defaultPolicy?.planMode ?? false
-            goalCondition = (goals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalCondition).flatMap { $0.isEmpty ? nil : $0 }
+            applyServerSessionState(detail.summary)
             runStatus = detail.summary?.lastRunStatus ?? .unspecified
             pauseReason = detail.summary?.lastPauseReason ?? .unspecified
             pauseDetail = detail.summary?.lastPauseDetail ?? ""
-            goalUnverifiedReason = detail.summary?.lastGoalUnverifiedReason ?? ""
             if let activeRun = detail.summary?.activeRunId, !activeRun.isEmpty {
                 followRun(activeRun, status: runStatus)
             }
@@ -1370,9 +1604,11 @@ final class EndpointStore: ObservableObject {
         let list = try? await client.listSessions()
         let mems = try? await client.listMemories(projectID: selectedProjectID)
         guard !Task.isCancelled, selectionRevision == revision, activeRunID == runID else { return }
+        let wasCompactRun = (compactRunID == runID)
         if let refreshed {
             activeSessionDetail = refreshed
             pendingInterrupts = refreshed.pendingInterrupts
+            applyServerSessionState(refreshed.summary)
             if let last = refreshed.summary?.lastRunStatus, last.isTerminal,
                !runStatus.isTerminal || (runStatus == .completed && last != .completed) {
                 runStatus = last
@@ -1380,7 +1616,6 @@ final class EndpointStore: ObservableObject {
             if let summary = refreshed.summary {
                 pauseReason = summary.lastPauseReason
                 pauseDetail = summary.lastPauseDetail
-                goalUnverifiedReason = summary.lastGoalUnverifiedReason
             }
         }
         if let list { sessions = list }
@@ -1402,6 +1637,35 @@ final class EndpointStore: ObservableObject {
         }
         self.activeRunID = ""
         handleBrowserOnRunEnded()
+        // S12: Asynchronous model-summarized auto-title after clean turn completion.
+        if runStatus == .completed && !wasCompactRun && supportsSessionState,
+           let summary = refreshed?.summary, !summary.manualTitle,
+           !(refreshed?.messages.isEmpty ?? true) {
+            let auxID = auxiliaryID
+            let mainID = selectedModelProfileID
+            Task {
+                guard let resp = try? await client.generateSessionTitle(
+                    sessionID: sessionID,
+                    runID: runID,
+                    auxiliaryModelProfileID: auxID,
+                    mainModelProfileID: mainID
+                ), client === activeClient else { return }
+                if let updatedSummary = resp.summary {
+                    applyUpdatedSessionSummary(updatedSummary)
+                }
+                if let usageRec = resp.usageRecord, activeSessionDetail?.summary?.id == sessionID {
+                    if !(activeSessionDetail?.usageRecords.contains(where: { $0.id == usageRec.id }) ?? false) {
+                        activeSessionDetail?.usageRecords.append(usageRec)
+                    }
+                }
+                if activeSessionDetail?.summary?.id == sessionID,
+                   let latest = try? await client.getSession(sessionID: sessionID),
+                   client === activeClient, selectedSessionID == sessionID {
+                    activeSessionDetail?.activityLogs = latest.activityLogs
+                    activeSessionDetail?.usageRecords = latest.usageRecords
+                }
+            }
+        }
         if let summary = refreshed?.summary, !summary.activeRunId.isEmpty, summary.activeRunId != runID {
             followRun(summary.activeRunId, status: summary.lastRunStatus)
         } else {
@@ -1490,7 +1754,15 @@ final class EndpointStore: ObservableObject {
         }
 
         if let usage = ev.usageRecorded {
-            activeSessionDetail?.usageRecords.append(usage)
+            if !(activeSessionDetail?.usageRecords.contains(where: { !usage.id.isEmpty && $0.id == usage.id }) ?? false) {
+                activeSessionDetail?.usageRecords.append(usage)
+            }
+        }
+
+        if let activity = ev.activityLogged {
+            if !(activeSessionDetail?.activityLogs.contains(where: { !activity.id.isEmpty && $0.id == activity.id }) ?? false) {
+                activeSessionDetail?.activityLogs.append(activity)
+            }
         }
 
         if let raised = ev.interruptRaised {
@@ -1533,6 +1805,9 @@ final class EndpointStore: ObservableObject {
             if let gu = paused.goalUnverifiedReason, !gu.isEmpty {
                 goalUnverifiedReason = gu
             }
+            if let gs = paused.goalStatus, gs != .unspecified {
+                goalStatus = gs
+            }
             liveDraft = nil
             runEndedAt = Date()
         }
@@ -1541,6 +1816,10 @@ final class EndpointStore: ObservableObject {
             runStatus = .completed
             pauseReason = .unspecified
             pauseDetail = ""
+            if let gs = completed.goalStatus, gs != .unspecified {
+                goalStatus = gs
+                if gs == .met { goalUnverifiedReason = "" }
+            }
             if let gu = completed.goalUnverifiedReason, !gu.isEmpty {
                 goalUnverifiedReason = gu
                 runStatusDetail = gu

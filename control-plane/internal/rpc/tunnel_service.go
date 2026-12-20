@@ -17,11 +17,12 @@ import (
 const warmAffinityTTLms = 15 * 60 * 1000 // 15 minutes soft affinity cache hint
 
 type WorkerTunnelService struct {
-	oauth      *ChatGPTOAuthManager
-	store      store.Store
-	bus        *bus.EventBus
-	hub        *scheduler.Hub
-	reconGrace time.Duration
+	oauth         *ChatGPTOAuthManager
+	store         store.Store
+	bus           *bus.EventBus
+	hub           *scheduler.Hub
+	reconGrace    time.Duration
+	onRunComplete func(runID, sessionID string)
 }
 
 func NewWorkerTunnelService(st store.Store, eb *bus.EventBus, hub *scheduler.Hub) *WorkerTunnelService {
@@ -313,6 +314,9 @@ func (s *WorkerTunnelService) commit(ctx context.Context, workerID string, verif
 		s.bus.Publish(ev)
 	}
 	s.hub.CompleteRun(workerID, c.RunId, next)
+	if s.onRunComplete != nil && !c.Cancelled && c.ErrorMessage == "" && c.PauseReason == v1.PauseReason_PAUSE_REASON_UNSPECIFIED && c.PauseDetail == "" {
+		s.onRunComplete(c.RunId, c.SessionId)
+	}
 	return a, nil
 }
 

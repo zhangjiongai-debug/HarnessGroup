@@ -972,7 +972,173 @@ public object TaskCommitBundleKt {
 @kotlin.jvm.JvmName("setGoalReviews")
     public fun com.google.protobuf.kotlin.DslList<kotlin.String, GoalReviewsProxy>.clear() {
       _builder.clearGoalReviews()
-    }}
+    }
+    /**
+     * `.harness.v1.GoalStatus goal_status = 21 [json_name = "goalStatus"];`
+     */
+    public var goalStatus: com.harnessgroup.v1.GoalStatus
+      @kotlin.jvm.JvmName("getGoalStatus")
+        get() = _builder.goalStatus
+      @kotlin.jvm.JvmName("setGoalStatus")
+        set(value) {
+        _builder.goalStatus = value
+      }
+    public var goalStatusValue: kotlin.Int
+      @kotlin.jvm.JvmName("getGoalStatusValue")
+        get() = _builder.goalStatusValue
+      @kotlin.jvm.JvmName("setGoalStatusValue")
+        set(value) {
+        _builder.goalStatusValue = value
+      }
+    /**
+     * `.harness.v1.GoalStatus goal_status = 21 [json_name = "goalStatus"];`
+     */
+    public fun clearGoalStatus() {
+      _builder.clearGoalStatus()
+    }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class GoalReviewEntriesProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];`
+     */
+     public val goalReviewEntries: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.GoalReviewEntry, GoalReviewEntriesProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.goalReviewEntriesList
+      )
+    /**
+     * `repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];`
+     * @param value The goalReviewEntries to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addGoalReviewEntries")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.GoalReviewEntry, GoalReviewEntriesProxy>.add(value: com.harnessgroup.v1.GoalReviewEntry) {
+      _builder.addGoalReviewEntries(value)
+    }
+    /**
+     * `repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];`
+     * @param value The goalReviewEntries to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignGoalReviewEntries")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.GoalReviewEntry, GoalReviewEntriesProxy>.plusAssign(value: com.harnessgroup.v1.GoalReviewEntry) {
+      add(value)
+    }
+    /**
+     * `repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];`
+     * @param values The goalReviewEntries to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllGoalReviewEntries")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.GoalReviewEntry, GoalReviewEntriesProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.GoalReviewEntry>) {
+      _builder.addAllGoalReviewEntries(values)
+    }
+    /**
+     * `repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];`
+     * @param values The goalReviewEntries to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllGoalReviewEntries")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.GoalReviewEntry, GoalReviewEntriesProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.GoalReviewEntry>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];`
+     * @param index The index to set the value at.
+     * @param value The goalReviewEntries to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setGoalReviewEntries")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.GoalReviewEntry, GoalReviewEntriesProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.GoalReviewEntry) {
+      _builder.setGoalReviewEntries(index, value)
+    }
+    /**
+     * `repeated .harness.v1.GoalReviewEntry goal_review_entries = 22 [json_name = "goalReviewEntries"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearGoalReviewEntries")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.GoalReviewEntry, GoalReviewEntriesProxy>.clear() {
+      _builder.clearGoalReviewEntries()
+    }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class ActivityLogsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];`
+     */
+     public val activityLogs: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ActivityEntry, ActivityLogsProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.activityLogsList
+      )
+    /**
+     * `repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];`
+     * @param value The activityLogs to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addActivityLogs")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ActivityEntry, ActivityLogsProxy>.add(value: com.harnessgroup.v1.ActivityEntry) {
+      _builder.addActivityLogs(value)
+    }
+    /**
+     * `repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];`
+     * @param value The activityLogs to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignActivityLogs")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ActivityEntry, ActivityLogsProxy>.plusAssign(value: com.harnessgroup.v1.ActivityEntry) {
+      add(value)
+    }
+    /**
+     * `repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];`
+     * @param values The activityLogs to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllActivityLogs")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ActivityEntry, ActivityLogsProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.ActivityEntry>) {
+      _builder.addAllActivityLogs(values)
+    }
+    /**
+     * `repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];`
+     * @param values The activityLogs to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllActivityLogs")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ActivityEntry, ActivityLogsProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.ActivityEntry>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];`
+     * @param index The index to set the value at.
+     * @param value The activityLogs to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setActivityLogs")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ActivityEntry, ActivityLogsProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.ActivityEntry) {
+      _builder.setActivityLogs(index, value)
+    }
+    /**
+     * `repeated .harness.v1.ActivityEntry activity_logs = 23 [json_name = "activityLogs"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearActivityLogs")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ActivityEntry, ActivityLogsProxy>.clear() {
+      _builder.clearActivityLogs()
+    }
+  }
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.TaskCommitBundle.copy(block: `com.harnessgroup.v1`.TaskCommitBundleKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.TaskCommitBundle =

@@ -723,7 +723,9 @@ type TaskDispatchBundle struct {
 	// Active session-scoped grants persisted by the Control Plane.
 	SessionGrants []*SessionGrant `protobuf:"bytes,24,rep,name=session_grants,json=sessionGrants,proto3" json:"session_grants,omitempty"`
 	// Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
-	Archive       []*ChatMessage `protobuf:"bytes,25,rep,name=archive,proto3" json:"archive,omitempty"`
+	Archive []*ChatMessage `protobuf:"bytes,25,rep,name=archive,proto3" json:"archive,omitempty"`
+	// Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+	ChatOnly      bool `protobuf:"varint,26,opt,name=chat_only,json=chatOnly,proto3" json:"chat_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -933,6 +935,13 @@ func (x *TaskDispatchBundle) GetArchive() []*ChatMessage {
 	return nil
 }
 
+func (x *TaskDispatchBundle) GetChatOnly() bool {
+	if x != nil {
+		return x.ChatOnly
+	}
+	return false
+}
+
 // Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
 type TaskCommitBundle struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
@@ -955,12 +964,15 @@ type TaskCommitBundle struct {
 	// Stable across retries of this run's final submission. Zero denotes a legacy worker.
 	CommitVersion uint64 `protobuf:"varint,16,opt,name=commit_version,json=commitVersion,proto3" json:"commit_version,omitempty"`
 	// Content-addressed checkpoints and deduplicated blobs captured during this run (F02).
-	Checkpoints     []*CheckpointRecord `protobuf:"bytes,17,rep,name=checkpoints,proto3" json:"checkpoints,omitempty"`
-	CheckpointBlobs []*CheckpointBlob   `protobuf:"bytes,18,rep,name=checkpoint_blobs,json=checkpointBlobs,proto3" json:"checkpoint_blobs,omitempty"`
-	ArchiveDelta    []*ChatMessage      `protobuf:"bytes,19,rep,name=archive_delta,json=archiveDelta,proto3" json:"archive_delta,omitempty"`
-	GoalReviews     []string            `protobuf:"bytes,20,rep,name=goal_reviews,json=goalReviews,proto3" json:"goal_reviews,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	Checkpoints       []*CheckpointRecord `protobuf:"bytes,17,rep,name=checkpoints,proto3" json:"checkpoints,omitempty"`
+	CheckpointBlobs   []*CheckpointBlob   `protobuf:"bytes,18,rep,name=checkpoint_blobs,json=checkpointBlobs,proto3" json:"checkpoint_blobs,omitempty"`
+	ArchiveDelta      []*ChatMessage      `protobuf:"bytes,19,rep,name=archive_delta,json=archiveDelta,proto3" json:"archive_delta,omitempty"`
+	GoalReviews       []string            `protobuf:"bytes,20,rep,name=goal_reviews,json=goalReviews,proto3" json:"goal_reviews,omitempty"`
+	GoalStatus        GoalStatus          `protobuf:"varint,21,opt,name=goal_status,json=goalStatus,proto3,enum=harness.v1.GoalStatus" json:"goal_status,omitempty"`
+	GoalReviewEntries []*GoalReviewEntry  `protobuf:"bytes,22,rep,name=goal_review_entries,json=goalReviewEntries,proto3" json:"goal_review_entries,omitempty"`
+	ActivityLogs      []*ActivityEntry    `protobuf:"bytes,23,rep,name=activity_logs,json=activityLogs,proto3" json:"activity_logs,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *TaskCommitBundle) Reset() {
@@ -1129,6 +1141,27 @@ func (x *TaskCommitBundle) GetArchiveDelta() []*ChatMessage {
 func (x *TaskCommitBundle) GetGoalReviews() []string {
 	if x != nil {
 		return x.GoalReviews
+	}
+	return nil
+}
+
+func (x *TaskCommitBundle) GetGoalStatus() GoalStatus {
+	if x != nil {
+		return x.GoalStatus
+	}
+	return GoalStatus_GOAL_STATUS_UNSPECIFIED
+}
+
+func (x *TaskCommitBundle) GetGoalReviewEntries() []*GoalReviewEntry {
+	if x != nil {
+		return x.GoalReviewEntries
+	}
+	return nil
+}
+
+func (x *TaskCommitBundle) GetActivityLogs() []*ActivityEntry {
+	if x != nil {
+		return x.ActivityLogs
 	}
 	return nil
 }
@@ -1677,6 +1710,7 @@ type RunCompleted struct {
 	TotalUsage           *TokenUsage            `protobuf:"bytes,2,opt,name=total_usage,json=totalUsage,proto3" json:"total_usage,omitempty"`
 	Summary              string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
 	GoalUnverifiedReason string                 `protobuf:"bytes,4,opt,name=goal_unverified_reason,json=goalUnverifiedReason,proto3" json:"goal_unverified_reason,omitempty"`
+	GoalStatus           GoalStatus             `protobuf:"varint,5,opt,name=goal_status,json=goalStatus,proto3,enum=harness.v1.GoalStatus" json:"goal_status,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -1737,6 +1771,13 @@ func (x *RunCompleted) GetGoalUnverifiedReason() string {
 		return x.GoalUnverifiedReason
 	}
 	return ""
+}
+
+func (x *RunCompleted) GetGoalStatus() GoalStatus {
+	if x != nil {
+		return x.GoalStatus
+	}
+	return GoalStatus_GOAL_STATUS_UNSPECIFIED
 }
 
 type RunFailed struct {
@@ -1807,6 +1848,7 @@ type RunPaused struct {
 	GitOutcome           *GitOutcome            `protobuf:"bytes,4,opt,name=git_outcome,json=gitOutcome,proto3" json:"git_outcome,omitempty"`
 	TotalUsage           *TokenUsage            `protobuf:"bytes,5,opt,name=total_usage,json=totalUsage,proto3" json:"total_usage,omitempty"`
 	GoalUnverifiedReason string                 `protobuf:"bytes,6,opt,name=goal_unverified_reason,json=goalUnverifiedReason,proto3" json:"goal_unverified_reason,omitempty"`
+	GoalStatus           GoalStatus             `protobuf:"varint,7,opt,name=goal_status,json=goalStatus,proto3,enum=harness.v1.GoalStatus" json:"goal_status,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -1881,6 +1923,13 @@ func (x *RunPaused) GetGoalUnverifiedReason() string {
 		return x.GoalUnverifiedReason
 	}
 	return ""
+}
+
+func (x *RunPaused) GetGoalStatus() GoalStatus {
+	if x != nil {
+		return x.GoalStatus
+	}
+	return GoalStatus_GOAL_STATUS_UNSPECIFIED
 }
 
 type McpServerStatus struct {
@@ -2028,6 +2077,7 @@ type RunEvent struct {
 	//	*RunEvent_SandboxStatus
 	//	*RunEvent_CheckpointCreated
 	//	*RunEvent_BrowserState
+	//	*RunEvent_ActivityLogged
 	Payload       isRunEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2251,6 +2301,15 @@ func (x *RunEvent) GetBrowserState() *BrowserPageState {
 	return nil
 }
 
+func (x *RunEvent) GetActivityLogged() *ActivityEntry {
+	if x != nil {
+		if x, ok := x.Payload.(*RunEvent_ActivityLogged); ok {
+			return x.ActivityLogged
+		}
+	}
+	return nil
+}
+
 type isRunEvent_Payload interface {
 	isRunEvent_Payload()
 }
@@ -2323,6 +2382,10 @@ type RunEvent_BrowserState struct {
 	BrowserState *BrowserPageState `protobuf:"bytes,21,opt,name=browser_state,json=browserState,proto3,oneof"`
 }
 
+type RunEvent_ActivityLogged struct {
+	ActivityLogged *ActivityEntry `protobuf:"bytes,22,opt,name=activity_logged,json=activityLogged,proto3,oneof"`
+}
+
 func (*RunEvent_StatusChanged) isRunEvent_Payload() {}
 
 func (*RunEvent_StreamDelta) isRunEvent_Payload() {}
@@ -2356,6 +2419,8 @@ func (*RunEvent_SandboxStatus) isRunEvent_Payload() {}
 func (*RunEvent_CheckpointCreated) isRunEvent_Payload() {}
 
 func (*RunEvent_BrowserState) isRunEvent_Payload() {}
+
+func (*RunEvent_ActivityLogged) isRunEvent_Payload() {}
 
 type RunRecord struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
@@ -2520,8 +2585,12 @@ type SubmitTurnRequest struct {
 	// leaf paths for explicit false, zero, empty string or empty list (proto names,
 	// e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
 	PolicyOverrideFields []string `protobuf:"bytes,19,rep,name=policy_override_fields,json=policyOverrideFields,proto3" json:"policy_override_fields,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Explicit chat-only mode override for this turn (S10).
+	ChatOnly *bool `protobuf:"varint,20,opt,name=chat_only,json=chatOnly,proto3,oneof" json:"chat_only,omitempty"`
+	// Opt into asynchronous model-summarized title refresh after run completion (S12).
+	AutoTitle     bool `protobuf:"varint,21,opt,name=auto_title,json=autoTitle,proto3" json:"auto_title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubmitTurnRequest) Reset() {
@@ -2692,6 +2761,20 @@ func (x *SubmitTurnRequest) GetPolicyOverrideFields() []string {
 		return x.PolicyOverrideFields
 	}
 	return nil
+}
+
+func (x *SubmitTurnRequest) GetChatOnly() bool {
+	if x != nil && x.ChatOnly != nil {
+		return *x.ChatOnly
+	}
+	return false
+}
+
+func (x *SubmitTurnRequest) GetAutoTitle() bool {
+	if x != nil {
+		return x.AutoTitle
+	}
+	return false
 }
 
 type SubmitTurnResponse struct {
@@ -4832,7 +4915,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x0fWorkspaceSource\x12,\n" +
 	"\x03git\x18\x01 \x01(\v2\x18.harness.v1.GitWorkspaceH\x00R\x03git\x12%\n" +
 	"\rempty_scratch\x18\x03 \x01(\bH\x00R\femptyScratchB\x06\n" +
-	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xd1\t\n" +
+	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xee\t\n" +
 	"\x12TaskDispatchBundle\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x1d\n" +
 	"\n" +
@@ -4864,7 +4947,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x10github_bot_email\x18\x16 \x01(\tR\x0egithubBotEmail\x12!\n" +
 	"\fcontinue_run\x18\x17 \x01(\bR\vcontinueRun\x12?\n" +
 	"\x0esession_grants\x18\x18 \x03(\v2\x18.harness.v1.SessionGrantR\rsessionGrants\x121\n" +
-	"\aarchive\x18\x19 \x03(\v2\x17.harness.v1.ChatMessageR\aarchive\"\x80\b\n" +
+	"\aarchive\x18\x19 \x03(\v2\x17.harness.v1.ChatMessageR\aarchive\x12\x1b\n" +
+	"\tchat_only\x18\x1a \x01(\bR\bchatOnly\"\xc6\t\n" +
 	"\x10TaskCommitBundle\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -4889,7 +4973,11 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\vcheckpoints\x18\x11 \x03(\v2\x1c.harness.v1.CheckpointRecordR\vcheckpoints\x12E\n" +
 	"\x10checkpoint_blobs\x18\x12 \x03(\v2\x1a.harness.v1.CheckpointBlobR\x0fcheckpointBlobs\x12<\n" +
 	"\rarchive_delta\x18\x13 \x03(\v2\x17.harness.v1.ChatMessageR\farchiveDelta\x12!\n" +
-	"\fgoal_reviews\x18\x14 \x03(\tR\vgoalReviews\"M\n" +
+	"\fgoal_reviews\x18\x14 \x03(\tR\vgoalReviews\x127\n" +
+	"\vgoal_status\x18\x15 \x01(\x0e2\x16.harness.v1.GoalStatusR\n" +
+	"goalStatus\x12K\n" +
+	"\x13goal_review_entries\x18\x16 \x03(\v2\x1b.harness.v1.GoalReviewEntryR\x11goalReviewEntries\x12>\n" +
+	"\ractivity_logs\x18\x17 \x03(\v2\x19.harness.v1.ActivityEntryR\factivityLogs\"M\n" +
 	"\x0eToolStartDelta\x12\x1e\n" +
 	"\vtool_use_id\x18\x01 \x01(\tR\ttoolUseId\x12\x1b\n" +
 	"\ttool_name\x18\x02 \x01(\tR\btoolName\"S\n" +
@@ -4935,18 +5023,20 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\n" +
 	"max_rounds\x18\x05 \x01(\x05R\tmaxRounds\":\n" +
 	"\fTodosUpdated\x12*\n" +
-	"\x05todos\x18\x01 \x03(\v2\x14.harness.v1.TodoItemR\x05todos\"\xd0\x01\n" +
+	"\x05todos\x18\x01 \x03(\v2\x14.harness.v1.TodoItemR\x05todos\"\x89\x02\n" +
 	"\fRunCompleted\x127\n" +
 	"\vgit_outcome\x18\x01 \x01(\v2\x16.harness.v1.GitOutcomeR\n" +
 	"gitOutcome\x127\n" +
 	"\vtotal_usage\x18\x02 \x01(\v2\x16.harness.v1.TokenUsageR\n" +
 	"totalUsage\x12\x18\n" +
 	"\asummary\x18\x03 \x01(\tR\asummary\x124\n" +
-	"\x16goal_unverified_reason\x18\x04 \x01(\tR\x14goalUnverifiedReason\"W\n" +
+	"\x16goal_unverified_reason\x18\x04 \x01(\tR\x14goalUnverifiedReason\x127\n" +
+	"\vgoal_status\x18\x05 \x01(\x0e2\x16.harness.v1.GoalStatusR\n" +
+	"goalStatus\"W\n" +
 	"\tRunFailed\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1c\n" +
-	"\tretryable\x18\x03 \x01(\bR\tretryable\"\xa5\x02\n" +
+	"\tretryable\x18\x03 \x01(\bR\tretryable\"\xde\x02\n" +
 	"\tRunPaused\x12/\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x17.harness.v1.PauseReasonR\x06reason\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12'\n" +
@@ -4955,7 +5045,9 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"gitOutcome\x127\n" +
 	"\vtotal_usage\x18\x05 \x01(\v2\x16.harness.v1.TokenUsageR\n" +
 	"totalUsage\x124\n" +
-	"\x16goal_unverified_reason\x18\x06 \x01(\tR\x14goalUnverifiedReason\"\xb1\x01\n" +
+	"\x16goal_unverified_reason\x18\x06 \x01(\tR\x14goalUnverifiedReason\x127\n" +
+	"\vgoal_status\x18\a \x01(\x0e2\x16.harness.v1.GoalStatusR\n" +
+	"goalStatus\"\xb1\x01\n" +
 	"\x0fMcpServerStatus\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x14\n" +
 	"\x05tools\x18\x02 \x03(\tR\x05tools\x12\x14\n" +
@@ -4964,7 +5056,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"serverName\x124\n" +
 	"\x05state\x18\x05 \x01(\x0e2\x1e.harness.v1.McpConnectionStateR\x05state\"E\n" +
 	"\fMcpDiscovery\x125\n" +
-	"\aservers\x18\x01 \x03(\v2\x1b.harness.v1.McpServerStatusR\aservers\"\xf2\t\n" +
+	"\aservers\x18\x01 \x03(\v2\x1b.harness.v1.McpServerStatusR\aservers\"\xb8\n" +
+	"\n" +
 	"\bRunEvent\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -4990,7 +5083,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\rmcp_discovery\x18\x12 \x01(\v2\x18.harness.v1.McpDiscoveryH\x00R\fmcpDiscovery\x12B\n" +
 	"\x0esandbox_status\x18\x13 \x01(\v2\x19.harness.v1.SandboxStatusH\x00R\rsandboxStatus\x12M\n" +
 	"\x12checkpoint_created\x18\x14 \x01(\v2\x1c.harness.v1.CheckpointRecordH\x00R\x11checkpointCreated\x12C\n" +
-	"\rbrowser_state\x18\x15 \x01(\v2\x1c.harness.v1.BrowserPageStateH\x00R\fbrowserStateB\t\n" +
+	"\rbrowser_state\x18\x15 \x01(\v2\x1c.harness.v1.BrowserPageStateH\x00R\fbrowserState\x12D\n" +
+	"\x0factivity_logged\x18\x16 \x01(\v2\x19.harness.v1.ActivityEntryH\x00R\x0eactivityLoggedB\t\n" +
 	"\apayload\"\xe1\x03\n" +
 	"\tRunRecord\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
@@ -5008,7 +5102,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\fpause_reason\x18\n" +
 	" \x01(\x0e2\x17.harness.v1.PauseReasonR\vpauseReason\x12!\n" +
 	"\fpause_detail\x18\v \x01(\tR\vpauseDetail\x124\n" +
-	"\x16goal_unverified_reason\x18\f \x01(\tR\x14goalUnverifiedReason\"\xeb\b\n" +
+	"\x16goal_unverified_reason\x18\f \x01(\tR\x14goalUnverifiedReason\"\xba\t\n" +
 	"\x11SubmitTurnRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
@@ -5034,8 +5128,13 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x1clightweight_reasoning_effort\x18\x11 \x01(\x0e2\x1b.harness.v1.ReasoningEffortH\x00R\x1alightweightReasoningEffort\x88\x01\x01\x12;\n" +
 	"\x1aauxiliary_model_profile_id\x18( \x01(\tR\x17auxiliaryModelProfileId\x12!\n" +
 	"\fcontinue_run\x18\x12 \x01(\bR\vcontinueRun\x124\n" +
-	"\x16policy_override_fields\x18\x13 \x03(\tR\x14policyOverrideFieldsB\x1f\n" +
-	"\x1d_lightweight_reasoning_effort\"\x9a\x01\n" +
+	"\x16policy_override_fields\x18\x13 \x03(\tR\x14policyOverrideFields\x12 \n" +
+	"\tchat_only\x18\x14 \x01(\bH\x01R\bchatOnly\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"auto_title\x18\x15 \x01(\bR\tautoTitleB\x1f\n" +
+	"\x1d_lightweight_reasoning_effortB\f\n" +
+	"\n" +
+	"_chat_only\"\x9a\x01\n" +
 	"\x12SubmitTurnResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -5387,14 +5486,17 @@ var file_harness_v1_execution_proto_goTypes = []any{
 	(PauseReason)(0),                       // 77: harness.v1.PauseReason
 	(*CheckpointRecord)(nil),               // 78: harness.v1.CheckpointRecord
 	(*CheckpointBlob)(nil),                 // 79: harness.v1.CheckpointBlob
-	(*TokenUsage)(nil),                     // 80: harness.v1.TokenUsage
-	(*SandboxStatus)(nil),                  // 81: harness.v1.SandboxStatus
-	(*BrowserPageState)(nil),               // 82: harness.v1.BrowserPageState
-	(ReasoningEffort)(0),                   // 83: harness.v1.ReasoningEffort
-	(*SessionFileChangeSummary)(nil),       // 84: harness.v1.SessionFileChangeSummary
-	(*FileUnifiedDiff)(nil),                // 85: harness.v1.FileUnifiedDiff
-	(*GitWorkspaceStatus)(nil),             // 86: harness.v1.GitWorkspaceStatus
-	(BrowserController)(0),                 // 87: harness.v1.BrowserController
+	(GoalStatus)(0),                        // 80: harness.v1.GoalStatus
+	(*GoalReviewEntry)(nil),                // 81: harness.v1.GoalReviewEntry
+	(*ActivityEntry)(nil),                  // 82: harness.v1.ActivityEntry
+	(*TokenUsage)(nil),                     // 83: harness.v1.TokenUsage
+	(*SandboxStatus)(nil),                  // 84: harness.v1.SandboxStatus
+	(*BrowserPageState)(nil),               // 85: harness.v1.BrowserPageState
+	(ReasoningEffort)(0),                   // 86: harness.v1.ReasoningEffort
+	(*SessionFileChangeSummary)(nil),       // 87: harness.v1.SessionFileChangeSummary
+	(*FileUnifiedDiff)(nil),                // 88: harness.v1.FileUnifiedDiff
+	(*GitWorkspaceStatus)(nil),             // 89: harness.v1.GitWorkspaceStatus
+	(BrowserController)(0),                 // 90: harness.v1.BrowserController
 }
 var file_harness_v1_execution_proto_depIdxs = []int32{
 	7,   // 0: harness.v1.WorkspaceSource.git:type_name -> harness.v1.GitWorkspace
@@ -5422,109 +5524,115 @@ var file_harness_v1_execution_proto_depIdxs = []int32{
 	78,  // 22: harness.v1.TaskCommitBundle.checkpoints:type_name -> harness.v1.CheckpointRecord
 	79,  // 23: harness.v1.TaskCommitBundle.checkpoint_blobs:type_name -> harness.v1.CheckpointBlob
 	63,  // 24: harness.v1.TaskCommitBundle.archive_delta:type_name -> harness.v1.ChatMessage
-	11,  // 25: harness.v1.StreamDelta.tool_start:type_name -> harness.v1.ToolStartDelta
-	12,  // 26: harness.v1.StreamDelta.tool_input:type_name -> harness.v1.ToolInputDelta
-	1,   // 27: harness.v1.InterruptRequest.kind:type_name -> harness.v1.InterruptKind
-	2,   // 28: harness.v1.InterruptResolution.decision:type_name -> harness.v1.InterruptDecision
-	0,   // 29: harness.v1.RunStatusChanged.status:type_name -> harness.v1.RunStatus
-	64,  // 30: harness.v1.TodosUpdated.todos:type_name -> harness.v1.TodoItem
-	73,  // 31: harness.v1.RunCompleted.git_outcome:type_name -> harness.v1.GitOutcome
-	80,  // 32: harness.v1.RunCompleted.total_usage:type_name -> harness.v1.TokenUsage
-	77,  // 33: harness.v1.RunPaused.reason:type_name -> harness.v1.PauseReason
-	73,  // 34: harness.v1.RunPaused.git_outcome:type_name -> harness.v1.GitOutcome
-	80,  // 35: harness.v1.RunPaused.total_usage:type_name -> harness.v1.TokenUsage
-	3,   // 36: harness.v1.McpServerStatus.state:type_name -> harness.v1.McpConnectionState
-	21,  // 37: harness.v1.McpDiscovery.servers:type_name -> harness.v1.McpServerStatus
-	16,  // 38: harness.v1.RunEvent.status_changed:type_name -> harness.v1.RunStatusChanged
-	13,  // 39: harness.v1.RunEvent.stream_delta:type_name -> harness.v1.StreamDelta
-	63,  // 40: harness.v1.RunEvent.message_appended:type_name -> harness.v1.ChatMessage
-	17,  // 41: harness.v1.RunEvent.todos_updated:type_name -> harness.v1.TodosUpdated
-	14,  // 42: harness.v1.RunEvent.interrupt_raised:type_name -> harness.v1.InterruptRequest
-	15,  // 43: harness.v1.RunEvent.interrupt_resolved:type_name -> harness.v1.InterruptResolution
-	76,  // 44: harness.v1.RunEvent.file_changed:type_name -> harness.v1.FileChangeDiff
-	74,  // 45: harness.v1.RunEvent.artifact_uploaded:type_name -> harness.v1.ArtifactMeta
-	75,  // 46: harness.v1.RunEvent.usage_recorded:type_name -> harness.v1.UsageRecord
-	18,  // 47: harness.v1.RunEvent.run_completed:type_name -> harness.v1.RunCompleted
-	19,  // 48: harness.v1.RunEvent.run_failed:type_name -> harness.v1.RunFailed
-	20,  // 49: harness.v1.RunEvent.run_paused:type_name -> harness.v1.RunPaused
-	22,  // 50: harness.v1.RunEvent.mcp_discovery:type_name -> harness.v1.McpDiscovery
-	81,  // 51: harness.v1.RunEvent.sandbox_status:type_name -> harness.v1.SandboxStatus
-	78,  // 52: harness.v1.RunEvent.checkpoint_created:type_name -> harness.v1.CheckpointRecord
-	82,  // 53: harness.v1.RunEvent.browser_state:type_name -> harness.v1.BrowserPageState
-	0,   // 54: harness.v1.RunRecord.status:type_name -> harness.v1.RunStatus
-	77,  // 55: harness.v1.RunRecord.pause_reason:type_name -> harness.v1.PauseReason
-	63,  // 56: harness.v1.SubmitTurnRequest.user_input:type_name -> harness.v1.ChatMessage
-	6,   // 57: harness.v1.SubmitTurnRequest.target:type_name -> harness.v1.ComputeTarget
-	8,   // 58: harness.v1.SubmitTurnRequest.workspace_override:type_name -> harness.v1.WorkspaceSource
-	70,  // 59: harness.v1.SubmitTurnRequest.policy_override:type_name -> harness.v1.ExecutionPolicy
-	9,   // 60: harness.v1.SubmitTurnRequest.inline_dispatch:type_name -> harness.v1.TaskDispatchBundle
-	83,  // 61: harness.v1.SubmitTurnRequest.lightweight_reasoning_effort:type_name -> harness.v1.ReasoningEffort
-	0,   // 62: harness.v1.SubmitTurnResponse.status:type_name -> harness.v1.RunStatus
-	15,  // 63: harness.v1.ResolveInterruptRequest.resolution:type_name -> harness.v1.InterruptResolution
-	24,  // 64: harness.v1.GetRunResponse.run:type_name -> harness.v1.RunRecord
-	24,  // 65: harness.v1.ListRunsResponse.runs:type_name -> harness.v1.RunRecord
-	14,  // 66: harness.v1.ListPendingInterruptsResponse.interrupts:type_name -> harness.v1.InterruptRequest
-	71,  // 67: harness.v1.RevokeSessionGrantResponse.grants:type_name -> harness.v1.SessionGrant
-	78,  // 68: harness.v1.ListCheckpointsResponse.checkpoints:type_name -> harness.v1.CheckpointRecord
-	84,  // 69: harness.v1.ListCheckpointsResponse.session_changes:type_name -> harness.v1.SessionFileChangeSummary
-	6,   // 70: harness.v1.CreateManualCheckpointRequest.target:type_name -> harness.v1.ComputeTarget
-	78,  // 71: harness.v1.CreateManualCheckpointResponse.checkpoint:type_name -> harness.v1.CheckpointRecord
-	85,  // 72: harness.v1.GetCheckpointDiffResponse.diffs:type_name -> harness.v1.FileUnifiedDiff
-	6,   // 73: harness.v1.RestoreCheckpointRequest.target:type_name -> harness.v1.ComputeTarget
-	6,   // 74: harness.v1.RevertSessionFilesRequest.target:type_name -> harness.v1.ComputeTarget
-	4,   // 75: harness.v1.RunGitActionRequest.action:type_name -> harness.v1.GitActionKind
-	6,   // 76: harness.v1.RunGitActionRequest.target:type_name -> harness.v1.ComputeTarget
-	86,  // 77: harness.v1.RunGitActionResponse.status:type_name -> harness.v1.GitWorkspaceStatus
-	85,  // 78: harness.v1.RunGitActionResponse.diffs:type_name -> harness.v1.FileUnifiedDiff
-	5,   // 79: harness.v1.BrowserInputEvent.kind:type_name -> harness.v1.BrowserInputKind
-	82,  // 80: harness.v1.BrowserStreamEvent.state:type_name -> harness.v1.BrowserPageState
-	87,  // 81: harness.v1.SetBrowserControllerRequest.controller:type_name -> harness.v1.BrowserController
-	82,  // 82: harness.v1.SetBrowserControllerResponse.state:type_name -> harness.v1.BrowserPageState
-	54,  // 83: harness.v1.SendBrowserInputRequest.input:type_name -> harness.v1.BrowserInputEvent
-	82,  // 84: harness.v1.GetBrowserStateResponse.state:type_name -> harness.v1.BrowserPageState
-	25,  // 85: harness.v1.ExecutionService.SubmitTurn:input_type -> harness.v1.SubmitTurnRequest
-	27,  // 86: harness.v1.ExecutionService.SubscribeRunEvents:input_type -> harness.v1.SubscribeRunEventsRequest
-	28,  // 87: harness.v1.ExecutionService.ResolveInterrupt:input_type -> harness.v1.ResolveInterruptRequest
-	30,  // 88: harness.v1.ExecutionService.CancelRun:input_type -> harness.v1.CancelRunRequest
-	32,  // 89: harness.v1.ExecutionService.GetRun:input_type -> harness.v1.GetRunRequest
-	34,  // 90: harness.v1.ExecutionService.ListRuns:input_type -> harness.v1.ListRunsRequest
-	36,  // 91: harness.v1.ExecutionService.ListPendingInterrupts:input_type -> harness.v1.ListPendingInterruptsRequest
-	38,  // 92: harness.v1.ExecutionService.RevokeSessionGrant:input_type -> harness.v1.RevokeSessionGrantRequest
-	40,  // 93: harness.v1.ExecutionService.RetryMcpServer:input_type -> harness.v1.RetryMcpServerRequest
-	42,  // 94: harness.v1.ExecutionService.ListCheckpoints:input_type -> harness.v1.ListCheckpointsRequest
-	44,  // 95: harness.v1.ExecutionService.CreateManualCheckpoint:input_type -> harness.v1.CreateManualCheckpointRequest
-	46,  // 96: harness.v1.ExecutionService.GetCheckpointDiff:input_type -> harness.v1.GetCheckpointDiffRequest
-	48,  // 97: harness.v1.ExecutionService.RestoreCheckpoint:input_type -> harness.v1.RestoreCheckpointRequest
-	50,  // 98: harness.v1.ExecutionService.RevertSessionFiles:input_type -> harness.v1.RevertSessionFilesRequest
-	52,  // 99: harness.v1.ExecutionService.RunGitAction:input_type -> harness.v1.RunGitActionRequest
-	55,  // 100: harness.v1.ExecutionService.SubscribeBrowser:input_type -> harness.v1.SubscribeBrowserRequest
-	57,  // 101: harness.v1.ExecutionService.SetBrowserController:input_type -> harness.v1.SetBrowserControllerRequest
-	59,  // 102: harness.v1.ExecutionService.SendBrowserInput:input_type -> harness.v1.SendBrowserInputRequest
-	61,  // 103: harness.v1.ExecutionService.GetBrowserState:input_type -> harness.v1.GetBrowserStateRequest
-	26,  // 104: harness.v1.ExecutionService.SubmitTurn:output_type -> harness.v1.SubmitTurnResponse
-	23,  // 105: harness.v1.ExecutionService.SubscribeRunEvents:output_type -> harness.v1.RunEvent
-	29,  // 106: harness.v1.ExecutionService.ResolveInterrupt:output_type -> harness.v1.ResolveInterruptResponse
-	31,  // 107: harness.v1.ExecutionService.CancelRun:output_type -> harness.v1.CancelRunResponse
-	33,  // 108: harness.v1.ExecutionService.GetRun:output_type -> harness.v1.GetRunResponse
-	35,  // 109: harness.v1.ExecutionService.ListRuns:output_type -> harness.v1.ListRunsResponse
-	37,  // 110: harness.v1.ExecutionService.ListPendingInterrupts:output_type -> harness.v1.ListPendingInterruptsResponse
-	39,  // 111: harness.v1.ExecutionService.RevokeSessionGrant:output_type -> harness.v1.RevokeSessionGrantResponse
-	41,  // 112: harness.v1.ExecutionService.RetryMcpServer:output_type -> harness.v1.RetryMcpServerResponse
-	43,  // 113: harness.v1.ExecutionService.ListCheckpoints:output_type -> harness.v1.ListCheckpointsResponse
-	45,  // 114: harness.v1.ExecutionService.CreateManualCheckpoint:output_type -> harness.v1.CreateManualCheckpointResponse
-	47,  // 115: harness.v1.ExecutionService.GetCheckpointDiff:output_type -> harness.v1.GetCheckpointDiffResponse
-	49,  // 116: harness.v1.ExecutionService.RestoreCheckpoint:output_type -> harness.v1.RestoreCheckpointResponse
-	51,  // 117: harness.v1.ExecutionService.RevertSessionFiles:output_type -> harness.v1.RevertSessionFilesResponse
-	53,  // 118: harness.v1.ExecutionService.RunGitAction:output_type -> harness.v1.RunGitActionResponse
-	56,  // 119: harness.v1.ExecutionService.SubscribeBrowser:output_type -> harness.v1.BrowserStreamEvent
-	58,  // 120: harness.v1.ExecutionService.SetBrowserController:output_type -> harness.v1.SetBrowserControllerResponse
-	60,  // 121: harness.v1.ExecutionService.SendBrowserInput:output_type -> harness.v1.SendBrowserInputResponse
-	62,  // 122: harness.v1.ExecutionService.GetBrowserState:output_type -> harness.v1.GetBrowserStateResponse
-	104, // [104:123] is the sub-list for method output_type
-	85,  // [85:104] is the sub-list for method input_type
-	85,  // [85:85] is the sub-list for extension type_name
-	85,  // [85:85] is the sub-list for extension extendee
-	0,   // [0:85] is the sub-list for field type_name
+	80,  // 25: harness.v1.TaskCommitBundle.goal_status:type_name -> harness.v1.GoalStatus
+	81,  // 26: harness.v1.TaskCommitBundle.goal_review_entries:type_name -> harness.v1.GoalReviewEntry
+	82,  // 27: harness.v1.TaskCommitBundle.activity_logs:type_name -> harness.v1.ActivityEntry
+	11,  // 28: harness.v1.StreamDelta.tool_start:type_name -> harness.v1.ToolStartDelta
+	12,  // 29: harness.v1.StreamDelta.tool_input:type_name -> harness.v1.ToolInputDelta
+	1,   // 30: harness.v1.InterruptRequest.kind:type_name -> harness.v1.InterruptKind
+	2,   // 31: harness.v1.InterruptResolution.decision:type_name -> harness.v1.InterruptDecision
+	0,   // 32: harness.v1.RunStatusChanged.status:type_name -> harness.v1.RunStatus
+	64,  // 33: harness.v1.TodosUpdated.todos:type_name -> harness.v1.TodoItem
+	73,  // 34: harness.v1.RunCompleted.git_outcome:type_name -> harness.v1.GitOutcome
+	83,  // 35: harness.v1.RunCompleted.total_usage:type_name -> harness.v1.TokenUsage
+	80,  // 36: harness.v1.RunCompleted.goal_status:type_name -> harness.v1.GoalStatus
+	77,  // 37: harness.v1.RunPaused.reason:type_name -> harness.v1.PauseReason
+	73,  // 38: harness.v1.RunPaused.git_outcome:type_name -> harness.v1.GitOutcome
+	83,  // 39: harness.v1.RunPaused.total_usage:type_name -> harness.v1.TokenUsage
+	80,  // 40: harness.v1.RunPaused.goal_status:type_name -> harness.v1.GoalStatus
+	3,   // 41: harness.v1.McpServerStatus.state:type_name -> harness.v1.McpConnectionState
+	21,  // 42: harness.v1.McpDiscovery.servers:type_name -> harness.v1.McpServerStatus
+	16,  // 43: harness.v1.RunEvent.status_changed:type_name -> harness.v1.RunStatusChanged
+	13,  // 44: harness.v1.RunEvent.stream_delta:type_name -> harness.v1.StreamDelta
+	63,  // 45: harness.v1.RunEvent.message_appended:type_name -> harness.v1.ChatMessage
+	17,  // 46: harness.v1.RunEvent.todos_updated:type_name -> harness.v1.TodosUpdated
+	14,  // 47: harness.v1.RunEvent.interrupt_raised:type_name -> harness.v1.InterruptRequest
+	15,  // 48: harness.v1.RunEvent.interrupt_resolved:type_name -> harness.v1.InterruptResolution
+	76,  // 49: harness.v1.RunEvent.file_changed:type_name -> harness.v1.FileChangeDiff
+	74,  // 50: harness.v1.RunEvent.artifact_uploaded:type_name -> harness.v1.ArtifactMeta
+	75,  // 51: harness.v1.RunEvent.usage_recorded:type_name -> harness.v1.UsageRecord
+	18,  // 52: harness.v1.RunEvent.run_completed:type_name -> harness.v1.RunCompleted
+	19,  // 53: harness.v1.RunEvent.run_failed:type_name -> harness.v1.RunFailed
+	20,  // 54: harness.v1.RunEvent.run_paused:type_name -> harness.v1.RunPaused
+	22,  // 55: harness.v1.RunEvent.mcp_discovery:type_name -> harness.v1.McpDiscovery
+	84,  // 56: harness.v1.RunEvent.sandbox_status:type_name -> harness.v1.SandboxStatus
+	78,  // 57: harness.v1.RunEvent.checkpoint_created:type_name -> harness.v1.CheckpointRecord
+	85,  // 58: harness.v1.RunEvent.browser_state:type_name -> harness.v1.BrowserPageState
+	82,  // 59: harness.v1.RunEvent.activity_logged:type_name -> harness.v1.ActivityEntry
+	0,   // 60: harness.v1.RunRecord.status:type_name -> harness.v1.RunStatus
+	77,  // 61: harness.v1.RunRecord.pause_reason:type_name -> harness.v1.PauseReason
+	63,  // 62: harness.v1.SubmitTurnRequest.user_input:type_name -> harness.v1.ChatMessage
+	6,   // 63: harness.v1.SubmitTurnRequest.target:type_name -> harness.v1.ComputeTarget
+	8,   // 64: harness.v1.SubmitTurnRequest.workspace_override:type_name -> harness.v1.WorkspaceSource
+	70,  // 65: harness.v1.SubmitTurnRequest.policy_override:type_name -> harness.v1.ExecutionPolicy
+	9,   // 66: harness.v1.SubmitTurnRequest.inline_dispatch:type_name -> harness.v1.TaskDispatchBundle
+	86,  // 67: harness.v1.SubmitTurnRequest.lightweight_reasoning_effort:type_name -> harness.v1.ReasoningEffort
+	0,   // 68: harness.v1.SubmitTurnResponse.status:type_name -> harness.v1.RunStatus
+	15,  // 69: harness.v1.ResolveInterruptRequest.resolution:type_name -> harness.v1.InterruptResolution
+	24,  // 70: harness.v1.GetRunResponse.run:type_name -> harness.v1.RunRecord
+	24,  // 71: harness.v1.ListRunsResponse.runs:type_name -> harness.v1.RunRecord
+	14,  // 72: harness.v1.ListPendingInterruptsResponse.interrupts:type_name -> harness.v1.InterruptRequest
+	71,  // 73: harness.v1.RevokeSessionGrantResponse.grants:type_name -> harness.v1.SessionGrant
+	78,  // 74: harness.v1.ListCheckpointsResponse.checkpoints:type_name -> harness.v1.CheckpointRecord
+	87,  // 75: harness.v1.ListCheckpointsResponse.session_changes:type_name -> harness.v1.SessionFileChangeSummary
+	6,   // 76: harness.v1.CreateManualCheckpointRequest.target:type_name -> harness.v1.ComputeTarget
+	78,  // 77: harness.v1.CreateManualCheckpointResponse.checkpoint:type_name -> harness.v1.CheckpointRecord
+	88,  // 78: harness.v1.GetCheckpointDiffResponse.diffs:type_name -> harness.v1.FileUnifiedDiff
+	6,   // 79: harness.v1.RestoreCheckpointRequest.target:type_name -> harness.v1.ComputeTarget
+	6,   // 80: harness.v1.RevertSessionFilesRequest.target:type_name -> harness.v1.ComputeTarget
+	4,   // 81: harness.v1.RunGitActionRequest.action:type_name -> harness.v1.GitActionKind
+	6,   // 82: harness.v1.RunGitActionRequest.target:type_name -> harness.v1.ComputeTarget
+	89,  // 83: harness.v1.RunGitActionResponse.status:type_name -> harness.v1.GitWorkspaceStatus
+	88,  // 84: harness.v1.RunGitActionResponse.diffs:type_name -> harness.v1.FileUnifiedDiff
+	5,   // 85: harness.v1.BrowserInputEvent.kind:type_name -> harness.v1.BrowserInputKind
+	85,  // 86: harness.v1.BrowserStreamEvent.state:type_name -> harness.v1.BrowserPageState
+	90,  // 87: harness.v1.SetBrowserControllerRequest.controller:type_name -> harness.v1.BrowserController
+	85,  // 88: harness.v1.SetBrowserControllerResponse.state:type_name -> harness.v1.BrowserPageState
+	54,  // 89: harness.v1.SendBrowserInputRequest.input:type_name -> harness.v1.BrowserInputEvent
+	85,  // 90: harness.v1.GetBrowserStateResponse.state:type_name -> harness.v1.BrowserPageState
+	25,  // 91: harness.v1.ExecutionService.SubmitTurn:input_type -> harness.v1.SubmitTurnRequest
+	27,  // 92: harness.v1.ExecutionService.SubscribeRunEvents:input_type -> harness.v1.SubscribeRunEventsRequest
+	28,  // 93: harness.v1.ExecutionService.ResolveInterrupt:input_type -> harness.v1.ResolveInterruptRequest
+	30,  // 94: harness.v1.ExecutionService.CancelRun:input_type -> harness.v1.CancelRunRequest
+	32,  // 95: harness.v1.ExecutionService.GetRun:input_type -> harness.v1.GetRunRequest
+	34,  // 96: harness.v1.ExecutionService.ListRuns:input_type -> harness.v1.ListRunsRequest
+	36,  // 97: harness.v1.ExecutionService.ListPendingInterrupts:input_type -> harness.v1.ListPendingInterruptsRequest
+	38,  // 98: harness.v1.ExecutionService.RevokeSessionGrant:input_type -> harness.v1.RevokeSessionGrantRequest
+	40,  // 99: harness.v1.ExecutionService.RetryMcpServer:input_type -> harness.v1.RetryMcpServerRequest
+	42,  // 100: harness.v1.ExecutionService.ListCheckpoints:input_type -> harness.v1.ListCheckpointsRequest
+	44,  // 101: harness.v1.ExecutionService.CreateManualCheckpoint:input_type -> harness.v1.CreateManualCheckpointRequest
+	46,  // 102: harness.v1.ExecutionService.GetCheckpointDiff:input_type -> harness.v1.GetCheckpointDiffRequest
+	48,  // 103: harness.v1.ExecutionService.RestoreCheckpoint:input_type -> harness.v1.RestoreCheckpointRequest
+	50,  // 104: harness.v1.ExecutionService.RevertSessionFiles:input_type -> harness.v1.RevertSessionFilesRequest
+	52,  // 105: harness.v1.ExecutionService.RunGitAction:input_type -> harness.v1.RunGitActionRequest
+	55,  // 106: harness.v1.ExecutionService.SubscribeBrowser:input_type -> harness.v1.SubscribeBrowserRequest
+	57,  // 107: harness.v1.ExecutionService.SetBrowserController:input_type -> harness.v1.SetBrowserControllerRequest
+	59,  // 108: harness.v1.ExecutionService.SendBrowserInput:input_type -> harness.v1.SendBrowserInputRequest
+	61,  // 109: harness.v1.ExecutionService.GetBrowserState:input_type -> harness.v1.GetBrowserStateRequest
+	26,  // 110: harness.v1.ExecutionService.SubmitTurn:output_type -> harness.v1.SubmitTurnResponse
+	23,  // 111: harness.v1.ExecutionService.SubscribeRunEvents:output_type -> harness.v1.RunEvent
+	29,  // 112: harness.v1.ExecutionService.ResolveInterrupt:output_type -> harness.v1.ResolveInterruptResponse
+	31,  // 113: harness.v1.ExecutionService.CancelRun:output_type -> harness.v1.CancelRunResponse
+	33,  // 114: harness.v1.ExecutionService.GetRun:output_type -> harness.v1.GetRunResponse
+	35,  // 115: harness.v1.ExecutionService.ListRuns:output_type -> harness.v1.ListRunsResponse
+	37,  // 116: harness.v1.ExecutionService.ListPendingInterrupts:output_type -> harness.v1.ListPendingInterruptsResponse
+	39,  // 117: harness.v1.ExecutionService.RevokeSessionGrant:output_type -> harness.v1.RevokeSessionGrantResponse
+	41,  // 118: harness.v1.ExecutionService.RetryMcpServer:output_type -> harness.v1.RetryMcpServerResponse
+	43,  // 119: harness.v1.ExecutionService.ListCheckpoints:output_type -> harness.v1.ListCheckpointsResponse
+	45,  // 120: harness.v1.ExecutionService.CreateManualCheckpoint:output_type -> harness.v1.CreateManualCheckpointResponse
+	47,  // 121: harness.v1.ExecutionService.GetCheckpointDiff:output_type -> harness.v1.GetCheckpointDiffResponse
+	49,  // 122: harness.v1.ExecutionService.RestoreCheckpoint:output_type -> harness.v1.RestoreCheckpointResponse
+	51,  // 123: harness.v1.ExecutionService.RevertSessionFiles:output_type -> harness.v1.RevertSessionFilesResponse
+	53,  // 124: harness.v1.ExecutionService.RunGitAction:output_type -> harness.v1.RunGitActionResponse
+	56,  // 125: harness.v1.ExecutionService.SubscribeBrowser:output_type -> harness.v1.BrowserStreamEvent
+	58,  // 126: harness.v1.ExecutionService.SetBrowserController:output_type -> harness.v1.SetBrowserControllerResponse
+	60,  // 127: harness.v1.ExecutionService.SendBrowserInput:output_type -> harness.v1.SendBrowserInputResponse
+	62,  // 128: harness.v1.ExecutionService.GetBrowserState:output_type -> harness.v1.GetBrowserStateResponse
+	110, // [110:129] is the sub-list for method output_type
+	91,  // [91:110] is the sub-list for method input_type
+	91,  // [91:91] is the sub-list for extension type_name
+	91,  // [91:91] is the sub-list for extension extendee
+	0,   // [0:91] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_execution_proto_init() }
@@ -5566,6 +5674,7 @@ func file_harness_v1_execution_proto_init() {
 		(*RunEvent_SandboxStatus)(nil),
 		(*RunEvent_CheckpointCreated)(nil),
 		(*RunEvent_BrowserState)(nil),
+		(*RunEvent_ActivityLogged)(nil),
 	}
 	file_harness_v1_execution_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}

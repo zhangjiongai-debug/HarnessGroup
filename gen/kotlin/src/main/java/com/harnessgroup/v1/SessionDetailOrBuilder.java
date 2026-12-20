@@ -277,4 +277,52 @@ public interface SessionDetailOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLastPushErrorBytes();
+
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.GoalReviewEntry> 
+      getGoalReviewEntriesList();
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  com.harnessgroup.v1.GoalReviewEntry getGoalReviewEntries(int index);
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  int getGoalReviewEntriesCount();
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.GoalReviewEntryOrBuilder> 
+      getGoalReviewEntriesOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.GoalReviewEntry goal_review_entries = 15 [json_name = "goalReviewEntries"];</code>
+   */
+  com.harnessgroup.v1.GoalReviewEntryOrBuilder getGoalReviewEntriesOrBuilder(
+      int index);
+
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.ActivityEntry> 
+      getActivityLogsList();
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  com.harnessgroup.v1.ActivityEntry getActivityLogs(int index);
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  int getActivityLogsCount();
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.ActivityEntryOrBuilder> 
+      getActivityLogsOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.ActivityEntry activity_logs = 16 [json_name = "activityLogs"];</code>
+   */
+  com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLogsOrBuilder(
+      int index);
 }

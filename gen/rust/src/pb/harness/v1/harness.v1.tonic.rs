@@ -2074,6 +2074,58 @@ pub mod catalog_service_client {
                 .insert(GrpcMethod::new("harness.v1.CatalogService", "UpdateSession"));
             self.inner.unary(req, path, codec).await
         }
+        pub async fn duplicate_session(
+            &mut self,
+            request: impl tonic::IntoRequest<super::DuplicateSessionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DuplicateSessionResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/DuplicateSession",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "DuplicateSession"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn generate_session_title(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GenerateSessionTitleRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GenerateSessionTitleResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/GenerateSessionTitle",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "GenerateSessionTitle"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn delete_session(
             &mut self,
             request: impl tonic::IntoRequest<super::DeleteSessionRequest>,
@@ -2753,6 +2805,20 @@ pub mod catalog_service_server {
             tonic::Response<super::UpdateSessionResponse>,
             tonic::Status,
         >;
+        async fn duplicate_session(
+            &self,
+            request: tonic::Request<super::DuplicateSessionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::DuplicateSessionResponse>,
+            tonic::Status,
+        >;
+        async fn generate_session_title(
+            &self,
+            request: tonic::Request<super::GenerateSessionTitleRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::GenerateSessionTitleResponse>,
+            tonic::Status,
+        >;
         async fn delete_session(
             &self,
             request: tonic::Request<super::DeleteSessionRequest>,
@@ -3344,6 +3410,101 @@ pub mod catalog_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = UpdateSessionSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/DuplicateSession" => {
+                    #[allow(non_camel_case_types)]
+                    struct DuplicateSessionSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::DuplicateSessionRequest>
+                    for DuplicateSessionSvc<T> {
+                        type Response = super::DuplicateSessionResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::DuplicateSessionRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::duplicate_session(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = DuplicateSessionSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/GenerateSessionTitle" => {
+                    #[allow(non_camel_case_types)]
+                    struct GenerateSessionTitleSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::GenerateSessionTitleRequest>
+                    for GenerateSessionTitleSvc<T> {
+                        type Response = super::GenerateSessionTitleResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GenerateSessionTitleRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::generate_session_title(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GenerateSessionTitleSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

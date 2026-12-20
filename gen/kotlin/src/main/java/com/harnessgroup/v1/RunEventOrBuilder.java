@@ -303,5 +303,20 @@ public interface RunEventOrBuilder extends
    */
   com.harnessgroup.v1.BrowserPageStateOrBuilder getBrowserStateOrBuilder();
 
+  /**
+   * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+   * @return Whether the activityLogged field is set.
+   */
+  boolean hasActivityLogged();
+  /**
+   * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+   * @return The activityLogged.
+   */
+  com.harnessgroup.v1.ActivityEntry getActivityLogged();
+  /**
+   * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+   */
+  com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLoggedOrBuilder();
+
   com.harnessgroup.v1.RunEvent.PayloadCase getPayloadCase();
 }

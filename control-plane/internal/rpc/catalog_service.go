@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	APIVersion           = "v1.4.0"
+	APIVersion           = "v1.5.0"
 	MinCompatibleVersion = "v1.0.0"
 )
 
@@ -123,7 +123,7 @@ func (s *CatalogService) CreateSession(
 	ctx context.Context,
 	req *connect.Request[v1.CreateSessionRequest],
 ) (*connect.Response[v1.CreateSessionResponse], error) {
-	sess, err := s.store.CreateSession(ctx, req.Msg.ProjectId, req.Msg.Title)
+	sess, err := s.store.CreateSession(ctx, req.Msg.ProjectId, req.Msg.Title, req.Msg.ChatOnly)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -167,14 +167,37 @@ func (s *CatalogService) UpdateSession(
 	ctx context.Context,
 	req *connect.Request[v1.UpdateSessionRequest],
 ) (*connect.Response[v1.UpdateSessionResponse], error) {
-	sum, err := s.store.UpdateSessionTitle(ctx, req.Msg.SessionId, req.Msg.Title)
+	sum, err := s.store.UpdateSession(ctx, req.Msg)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	if errors.Is(err, store.ErrSessionBusy) {
+		return nil, connect.NewError(connect.CodeAborted, err)
+	}
+	if errors.Is(err, store.ErrChatOnlyUnsupported) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.UpdateSessionResponse{Summary: sum}), nil
+}
+
+func (s *CatalogService) DuplicateSession(
+	ctx context.Context,
+	req *connect.Request[v1.DuplicateSessionRequest],
+) (*connect.Response[v1.DuplicateSessionResponse], error) {
+	if strings.TrimSpace(req.Msg.SessionId) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id is required"))
+	}
+	dup, err := s.store.DuplicateSession(ctx, req.Msg.SessionId, req.Msg.Title)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.UpdateSessionResponse{Summary: sum}), nil
+	return connect.NewResponse(&v1.DuplicateSessionResponse{Session: dup}), nil
 }
 
 func (s *CatalogService) DeleteSession(

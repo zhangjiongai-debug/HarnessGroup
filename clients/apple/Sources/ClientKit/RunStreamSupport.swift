@@ -22,6 +22,12 @@ enum RunStreamSupport {
         return major > 1 || (major == 1 && minor >= 3)
     }
 
+    static func supportsSessionState(apiVersion: String) -> Bool {
+        let parts = apiVersion.drop(while: { $0 == "v" }).split(separator: ".")
+        guard parts.count >= 2, let major = Int(parts[0]), let minor = Int(parts[1]) else { return false }
+        return major > 1 || (major == 1 && minor >= 5)
+    }
+
     /// Control-plane keepalive frames carry seq == 0 and no payload. They only keep the connection alive.
     static func isKeepalive(_ ev: RunEventDTO) -> Bool {
         guard ev.seq == 0 else { return false }
@@ -30,6 +36,7 @@ enum RunStreamSupport {
             && ev.fileChanged == nil && ev.usageRecorded == nil && ev.imageBuildLog == nil
             && ev.runCompleted == nil && ev.runFailed == nil && ev.runPaused == nil && ev.mcpDiscovery == nil
             && ev.sandboxStatus == nil && ev.checkpointCreated == nil && ev.browserState == nil
+            && ev.activityLogged == nil
     }
 
     /// Advances the per-run cursor; keepalive frames (seq 0) never change it.

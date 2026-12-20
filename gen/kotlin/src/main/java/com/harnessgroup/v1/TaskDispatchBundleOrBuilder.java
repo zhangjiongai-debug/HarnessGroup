@@ -458,4 +458,14 @@ public interface TaskDispatchBundleOrBuilder extends
    */
   com.harnessgroup.v1.ChatMessageOrBuilder getArchiveOrBuilder(
       int index);
+
+  /**
+   * <pre>
+   * Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+   * </pre>
+   *
+   * <code>bool chat_only = 26 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  boolean getChatOnly();
 }

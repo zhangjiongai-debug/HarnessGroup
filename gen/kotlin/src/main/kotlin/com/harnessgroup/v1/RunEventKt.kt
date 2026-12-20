@@ -504,6 +504,30 @@ public object RunEventKt {
     public fun hasBrowserState(): kotlin.Boolean {
       return _builder.hasBrowserState()
     }
+
+    /**
+     * `.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];`
+     */
+    public var activityLogged: com.harnessgroup.v1.ActivityEntry
+      @kotlin.jvm.JvmName("getActivityLogged")
+        get() = _builder.activityLogged
+      @kotlin.jvm.JvmName("setActivityLogged")
+        set(value) {
+        _builder.activityLogged = value
+      }
+    /**
+     * `.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];`
+     */
+    public fun clearActivityLogged() {
+      _builder.clearActivityLogged()
+    }
+    /**
+     * `.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];`
+     * @return Whether the activityLogged field is set.
+     */
+    public fun hasActivityLogged(): kotlin.Boolean {
+      return _builder.hasActivityLogged()
+    }
     public val payloadCase: com.harnessgroup.v1.RunEvent.PayloadCase
     @kotlin.jvm.JvmName("getPayloadCase")
       get() = _builder.getPayloadCase()
@@ -564,4 +588,7 @@ public val com.harnessgroup.v1.RunEventOrBuilder.checkpointCreatedOrNull: com.ha
 
 public val com.harnessgroup.v1.RunEventOrBuilder.browserStateOrNull: com.harnessgroup.v1.BrowserPageState?
   get() = if (hasBrowserState()) getBrowserState() else null
+
+public val com.harnessgroup.v1.RunEventOrBuilder.activityLoggedOrNull: com.harnessgroup.v1.ActivityEntry?
+  get() = if (hasActivityLogged()) getActivityLogged() else null
 

@@ -139,4 +139,57 @@ public interface SessionSummaryOrBuilder extends
    * @return The pendingInterruptCount.
    */
   int getPendingInterruptCount();
+
+  /**
+   * <code>bool chat_only = 14 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  boolean getChatOnly();
+
+  /**
+   * <code>bool plan_mode = 15 [json_name = "planMode"];</code>
+   * @return The planMode.
+   */
+  boolean getPlanMode();
+
+  /**
+   * <code>bool plan_pending_approval = 16 [json_name = "planPendingApproval"];</code>
+   * @return The planPendingApproval.
+   */
+  boolean getPlanPendingApproval();
+
+  /**
+   * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+   * @return The goalCondition.
+   */
+  java.lang.String getGoalCondition();
+  /**
+   * <code>string goal_condition = 17 [json_name = "goalCondition"];</code>
+   * @return The bytes for goalCondition.
+   */
+  com.google.protobuf.ByteString
+      getGoalConditionBytes();
+
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+   * @return The enum numeric value on the wire for goalStatus.
+   */
+  int getGoalStatusValue();
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];</code>
+   * @return The goalStatus.
+   */
+  com.harnessgroup.v1.GoalStatus getGoalStatus();
+
+  /**
+   * <code>bool goal_paused = 19 [json_name = "goalPaused"];</code>
+   * @return The goalPaused.
+   */
+  boolean getGoalPaused();
+
+  /**
+   * <code>bool manual_title = 20 [json_name = "manualTitle"];</code>
+   * @return The manualTitle.
+   */
+  boolean getManualTitle();
 }

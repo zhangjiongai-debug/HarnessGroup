@@ -30,6 +30,7 @@ private static final long serialVersionUID = 0L;
   private RunCompleted() {
     summary_ = "";
     goalUnverifiedReason_ = "";
+    goalStatus_ = 0;
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -197,6 +198,24 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int GOAL_STATUS_FIELD_NUMBER = 5;
+  private int goalStatus_ = 0;
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 5 [json_name = "goalStatus"];</code>
+   * @return The enum numeric value on the wire for goalStatus.
+   */
+  @java.lang.Override public int getGoalStatusValue() {
+    return goalStatus_;
+  }
+  /**
+   * <code>.harness.v1.GoalStatus goal_status = 5 [json_name = "goalStatus"];</code>
+   * @return The goalStatus.
+   */
+  @java.lang.Override public com.harnessgroup.v1.GoalStatus getGoalStatus() {
+    com.harnessgroup.v1.GoalStatus result = com.harnessgroup.v1.GoalStatus.forNumber(goalStatus_);
+    return result == null ? com.harnessgroup.v1.GoalStatus.UNRECOGNIZED : result;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -223,6 +242,9 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalUnverifiedReason_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 4, goalUnverifiedReason_);
     }
+    if (goalStatus_ != com.harnessgroup.v1.GoalStatus.GOAL_STATUS_UNSPECIFIED.getNumber()) {
+      output.writeEnum(5, goalStatus_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -240,6 +262,10 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(goalUnverifiedReason_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(4, goalUnverifiedReason_);
+    }
+    if (goalStatus_ != com.harnessgroup.v1.GoalStatus.GOAL_STATUS_UNSPECIFIED.getNumber()) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeEnumSize(5, goalStatus_);
     }
     return size;
   }
@@ -279,6 +305,7 @@ private static final long serialVersionUID = 0L;
         .equals(other.getSummary())) return false;
     if (!getGoalUnverifiedReason()
         .equals(other.getGoalUnverifiedReason())) return false;
+    if (goalStatus_ != other.goalStatus_) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -302,6 +329,8 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getSummary().hashCode();
     hash = (37 * hash) + GOAL_UNVERIFIED_REASON_FIELD_NUMBER;
     hash = (53 * hash) + getGoalUnverifiedReason().hashCode();
+    hash = (37 * hash) + GOAL_STATUS_FIELD_NUMBER;
+    hash = (53 * hash) + goalStatus_;
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -452,6 +481,7 @@ private static final long serialVersionUID = 0L;
       }
       summary_ = "";
       goalUnverifiedReason_ = "";
+      goalStatus_ = 0;
       return this;
     }
 
@@ -506,6 +536,10 @@ private static final long serialVersionUID = 0L;
         result.goalUnverifiedReason_ = goalUnverifiedReason_;
         ;
       }
+      if (((from_bitField0_ & 0x00000010) != 0)) {
+        result.goalStatus_ = goalStatus_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -536,6 +570,9 @@ private static final long serialVersionUID = 0L;
         goalUnverifiedReason_ = other.goalUnverifiedReason_;
         bitField0_ |= 0x00000008;
         onChanged();
+      }
+      if (other.goalStatus_ != 0) {
+        setGoalStatusValue(other.getGoalStatusValue());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -579,6 +616,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000008;
               break;
             } // case 34
+            case 40: {
+              goalStatus_ = input.readEnum();
+              bitField0_ |= 0x00000010;
+              break;
+            } // case 40
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -992,6 +1034,58 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       goalUnverifiedReason_ = value;
       bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+
+    private int goalStatus_ = 0;
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 5 [json_name = "goalStatus"];</code>
+     * @return The enum numeric value on the wire for goalStatus.
+     */
+    @java.lang.Override public int getGoalStatusValue() {
+      return goalStatus_;
+    }
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 5 [json_name = "goalStatus"];</code>
+     * @param value The enum numeric value on the wire for goalStatus to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalStatusValue(int value) {
+      goalStatus_ = value;
+      bitField0_ |= 0x00000010;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 5 [json_name = "goalStatus"];</code>
+     * @return The goalStatus.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.GoalStatus getGoalStatus() {
+      com.harnessgroup.v1.GoalStatus result = com.harnessgroup.v1.GoalStatus.forNumber(goalStatus_);
+      return result == null ? com.harnessgroup.v1.GoalStatus.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 5 [json_name = "goalStatus"];</code>
+     * @param value The goalStatus to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setGoalStatus(com.harnessgroup.v1.GoalStatus value) {
+      java.util.Objects.requireNonNull(value);
+      bitField0_ |= 0x00000010;
+      goalStatus_ = value.getNumber();
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.GoalStatus goal_status = 5 [json_name = "goalStatus"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoalStatus() {
+      bitField0_ = (bitField0_ & ~0x00000010);
+      goalStatus_ = 0;
       onChanged();
       return this;
     }

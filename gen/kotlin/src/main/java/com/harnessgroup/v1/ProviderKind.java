@@ -124,7 +124,7 @@ public enum ProviderKind
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(3);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(5);
   }
 
   private static final ProviderKind[] VALUES = values();

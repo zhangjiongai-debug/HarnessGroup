@@ -67,11 +67,15 @@ type Store interface {
 	DeleteProject(ctx context.Context, projectID string) error
 
 	// Sessions
-	CreateSession(ctx context.Context, projectID, title string) (*v1.SessionDetail, error)
+	CreateSession(ctx context.Context, projectID, title string, chatOnly ...bool) (*v1.SessionDetail, error)
 	GetSession(ctx context.Context, sessionID string) (*v1.SessionDetail, error)
 	HasGitCapture(ctx context.Context, sessionID string) (bool, error)
 	ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error)
 	UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error)
+	UpdateSession(ctx context.Context, req *v1.UpdateSessionRequest) (*v1.SessionSummary, error)
+	DuplicateSession(ctx context.Context, sessionID, title string) (*v1.SessionDetail, error)
+	ApplyGeneratedTitle(ctx context.Context, sessionID, expectedLastMsgID, title string, usage *v1.UsageRecord, activity *v1.ActivityEntry) (*v1.SessionSummary, bool, error)
+	RecordSessionActivityAndUsage(ctx context.Context, sessionID string, usage []*v1.UsageRecord, activities []*v1.ActivityEntry) error
 	// EnqueueTurn reserves the session or queues the input. Only the owner gets a snapshot.
 	EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v1.SubmitTurnRequest, encryptedOptions string) (*ReadyTurn, error)
 	CancelWaitingTurn(ctx context.Context, runID string) (bool, error)

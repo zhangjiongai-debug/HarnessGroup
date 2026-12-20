@@ -6,6 +6,7 @@ import (
 	"log"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -18,6 +19,13 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+type autoTitlePlan struct {
+	sessionID   string
+	auxiliaryID string
+	mainID      string
+	peerAddr    string
+}
+
 type ExecutionService struct {
 	store     store.Store
 	vault     *crypto.Vault
@@ -29,6 +37,8 @@ type ExecutionService struct {
 	// runEventKeepalive is the idle interval between keepalive frames on SubscribeRunEvents.
 	// Zero means defaultRunEventKeepalive.
 	runEventKeepalive time.Duration
+	autoTitleMu       sync.Mutex
+	autoTitles        map[string]autoTitlePlan
 }
 
 // defaultRunEventKeepalive keeps server-streaming SubscribeRunEvents connections alive while a run
@@ -141,13 +151,21 @@ func (s *ExecutionService) SubmitTurn(
 		}
 	}
 	if sessionID == "" {
-		sess, err := s.store.CreateSession(ctx, projectID, title)
+		sess, err := s.store.CreateSession(ctx, projectID, title, msg.GetChatOnly())
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 		sessionID = sess.Summary.Id
 	}
 	rec := &v1.RunRecord{RunId: uuid.NewString(), SessionId: sessionID, Status: v1.RunStatus_RUN_STATUS_QUEUED, StartedAtUnixMs: now}
+	if msg.AutoTitle && !msg.CompactContext {
+		s.registerAutoTitle(rec.RunId, autoTitlePlan{
+			sessionID:   sessionID,
+			auxiliaryID: msg.AuxiliaryModelProfileId,
+			mainID:      msg.MainModelProfileId,
+			peerAddr:    req.Peer().Addr,
+		})
+	}
 	turn, err := s.store.EnqueueTurn(ctx, rec, msg, options)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -203,13 +221,25 @@ func (s *ExecutionService) failDispatch(turn *store.ReadyTurn, cause error) {
 func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTurn, msg *v1.SubmitTurnRequest) (v1.RunStatus, error) {
 	sess := turn.Session
 	sessionID, projectID := sess.Summary.Id, sess.Summary.ProjectId
-	proj, err := s.store.GetProject(ctx, projectID)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return 0, connect.NewError(connect.CodeInternal, err)
+	chatOnly := sess.Summary.GetChatOnly()
+	if msg.ChatOnly != nil {
+		chatOnly = *msg.ChatOnly
+	}
+	if msg.InlineDispatch != nil && msg.InlineDispatch.ChatOnly {
+		chatOnly = true
+	}
+	var proj *store.StoredProject
+	if !chatOnly {
+		var err error
+		proj, err = s.store.GetProject(ctx, projectID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return 0, connect.NewError(connect.CodeInternal, err)
+		}
 	}
 	bundle := msg.InlineDispatch
 	if bundle != nil {
 		bundle.ProjectId, bundle.SessionId, bundle.RunId = projectID, sessionID, turn.RunID
+		bundle.ChatOnly = chatOnly
 		// Inline endpoints are caller supplied and cannot claim a stored OAuth grant.
 		m := bundle.Models
 		for _, ep := range []*v1.ModelEndpoint{m.GetMain(), m.GetEvaluator(), m.GetAuxiliary(), m.GetLightweight()} {
@@ -220,7 +250,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		bundle.HistoryMessages, bundle.UserInput, bundle.Todos = sess.Messages, turn.Input, sess.Todos
 		// An inline bundle may narrow the selection, but must not substitute
 		// a different executable or URL for a managed project's server ID.
-		if len(bundle.McpServers) != 0 && proj != nil {
+		if !chatOnly && len(bundle.McpServers) != 0 && proj != nil {
 			authorized, err := s.resolveMcpServers(ctx, msg, proj)
 			if err != nil {
 				return 0, connect.NewError(connect.CodeInternal, err)
@@ -240,21 +270,30 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			bundle.Policy = resolvePolicy(msg.PolicyOverride, proj, msg.PolicyOverrideFields...)
 		}
 	} else {
-		ws, err := s.resolveWorkspace(msg, proj, sess)
-		if err != nil {
-			return 0, connect.NewError(connect.CodeInternal, err)
-		}
 		routing, err := s.resolveModelRouting(ctx, msg, proj)
 		if err != nil {
 			return 0, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
-		memories, _ := s.store.ListMemories(ctx, projectID)
-		skills, _ := s.resolveSkills(ctx, projectID, msg, proj)
-		mcps, err := s.resolveMcpServers(ctx, msg, proj)
-		if err != nil {
-			return 0, connect.NewError(connect.CodeInternal, err)
+		var (
+			ws       *v1.WorkspaceSource
+			memories []*v1.MemoryItem
+			skills   []*v1.SkillBundle
+			mcps     []*v1.McpServerSpec
+			grants   []*v1.SessionGrant
+		)
+		if !chatOnly {
+			ws, err = s.resolveWorkspace(msg, proj, sess)
+			if err != nil {
+				return 0, connect.NewError(connect.CodeInternal, err)
+			}
+			memories, _ = s.store.ListMemories(ctx, projectID)
+			skills, _ = s.resolveSkills(ctx, projectID, msg, proj)
+			mcps, err = s.resolveMcpServers(ctx, msg, proj)
+			if err != nil {
+				return 0, connect.NewError(connect.CodeInternal, err)
+			}
+			grants, _ = s.store.ListSessionGrants(ctx, sessionID)
 		}
-		grants, _ := s.store.ListSessionGrants(ctx, sessionID)
 		bundle = &v1.TaskDispatchBundle{
 			TenantId:        "default",
 			ProjectId:       projectID,
@@ -273,7 +312,31 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			CompactContext:  msg.CompactContext,
 			ContinueRun:     msg.ContinueRun,
 			SessionGrants:   grants,
+			ChatOnly:        chatOnly,
 		}
+	}
+	if chatOnly {
+		// S10: Strict pure-chat isolation — no workspace, tools, rules, skills, memory, MCP, plan, or goal.
+		bundle.ChatOnly = true
+		bundle.Workspace = nil
+		bundle.Memories = nil
+		bundle.Skills = nil
+		bundle.McpServers = nil
+		bundle.AcpAgents = nil
+		bundle.SessionGrants = nil
+		bundle.Todos = nil
+		if bundle.Policy == nil {
+			bundle.Policy = defaultPolicy()
+		}
+		bundle.Policy.CustomSystemPrompt = ""
+		bundle.Policy.Hooks = nil
+		bundle.Policy.PlanMode = false
+		bundle.Policy.GoalCondition = ""
+		bundle.Policy.GoalPaused = false
+		bundle.Policy.CheckpointsEnabled = false
+		bundle.Policy.ToolFeatures = nil
+	} else if bundle.Policy != nil {
+		applySessionPlanAndGoalToPolicy(bundle.Policy, sess.Summary, msg.PolicyOverride, msg.PolicyOverrideFields)
 	}
 	// Do not send credentials or executable specs to a worker that cannot
 	// use MCP in this run. This also protects older workers during upgrades.
@@ -285,7 +348,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		}
 	}
 	features := bundle.Policy.GetToolFeatures()
-	if (features != nil && features.McpEnabled != nil && !features.GetMcpEnabled()) || bundle.CompactContext || bundle.Policy.GetPlanMode() ||
+	if chatOnly || (features != nil && features.McpEnabled != nil && !features.GetMcpEnabled()) || bundle.CompactContext || bundle.Policy.GetPlanMode() ||
 		bundle.Policy.GetPermissionMode() == v1.PermissionMode_PERMISSION_MODE_READ_ONLY {
 		bundle.McpServers = nil
 	}
@@ -294,9 +357,11 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 	bundle.ArtifactUploadToken = ""
 	// Apply the committed snapshot after resolving all request paths, including
 	// inline and queued overrides. Never let a stale client replace a newer base.
-	if git := bundle.GetWorkspace().GetGit(); git != nil && !bundle.CompactContext {
-		if err := s.resolveGitSnapshot(ctx, sess, git); err != nil {
-			return 0, err
+	if !chatOnly {
+		if git := bundle.GetWorkspace().GetGit(); git != nil && !bundle.CompactContext {
+			if err := s.resolveGitSnapshot(ctx, sess, git); err != nil {
+				return 0, err
+			}
 		}
 	}
 	bundle.Policy.MaxArtifactBytes = store.EffectiveArtifactLimit(bundle.Policy.MaxArtifactBytes)
@@ -304,7 +369,9 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		return 0, connect.NewError(connect.CodeInternal, err)
 	}
 	warmWorkerID, _ := s.store.GetSessionWarmWorker(ctx, sessionID, time.Now().UnixMilli())
-	s.githubApp.InjectIntoBundle(ctx, bundle)
+	if !chatOnly {
+		s.githubApp.InjectIntoBundle(ctx, bundle)
+	}
 	workerID, queued := s.hub.Dispatch(bundle, warmWorkerID)
 	if queued {
 		return v1.RunStatus_RUN_STATUS_QUEUED, nil
@@ -944,4 +1011,63 @@ func mergeEventsBySeq(a, b []*v1.RunEvent) []*v1.RunEvent {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
 	return out
+}
+
+func (s *ExecutionService) registerAutoTitle(runID string, plan autoTitlePlan) {
+	s.autoTitleMu.Lock()
+	defer s.autoTitleMu.Unlock()
+	if s.autoTitles == nil {
+		s.autoTitles = make(map[string]autoTitlePlan)
+	}
+	s.autoTitles[runID] = plan
+}
+
+func (s *ExecutionService) takeAutoTitle(runID string) (autoTitlePlan, bool) {
+	s.autoTitleMu.Lock()
+	defer s.autoTitleMu.Unlock()
+	if s.autoTitles == nil {
+		return autoTitlePlan{}, false
+	}
+	plan, ok := s.autoTitles[runID]
+	delete(s.autoTitles, runID)
+	return plan, ok
+}
+
+func hasExplicitField(fields []string, name string) bool {
+	for _, f := range fields {
+		if f == name {
+			return true
+		}
+	}
+	return false
+}
+
+// applySessionPlanAndGoalToPolicy applies server-persisted session plan mode and goal state
+// onto the resolved execution policy (S11), ensuring a MET goal never re-triggers.
+func applySessionPlanAndGoalToPolicy(policy *v1.ExecutionPolicy, sum *v1.SessionSummary, ov *v1.ExecutionPolicy, fields []string) {
+	if policy == nil || sum == nil {
+		return
+	}
+	if !ov.GetPlanMode() && !hasExplicitField(fields, "plan_mode") {
+		policy.PlanMode = sum.PlanMode
+	}
+	if sum.GoalStatus == v1.GoalStatus_GOAL_STATUS_MET {
+		// Never re-trigger an already-met goal unless the caller supplied a brand-new different goal.
+		reqGoal := strings.TrimSpace(ov.GetGoalCondition())
+		if reqGoal == "" || reqGoal == sum.GoalCondition {
+			policy.GoalCondition = ""
+			policy.GoalPaused = false
+			return
+		}
+	}
+	if strings.TrimSpace(ov.GetGoalCondition()) == "" && !hasExplicitField(fields, "goal_condition") {
+		if sum.GoalCondition != "" {
+			policy.GoalCondition = sum.GoalCondition
+		}
+	}
+	if !ov.GetGoalPaused() && !hasExplicitField(fields, "goal_paused") {
+		if sum.GoalPaused || sum.GoalStatus == v1.GoalStatus_GOAL_STATUS_PAUSED {
+			policy.GoalPaused = true
+		}
+	}
 }

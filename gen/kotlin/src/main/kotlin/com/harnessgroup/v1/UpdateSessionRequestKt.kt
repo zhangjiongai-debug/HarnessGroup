@@ -62,6 +62,181 @@ public object UpdateSessionRequestKt {
     public fun clearTitle() {
       _builder.clearTitle()
     }
+
+    /**
+     * `optional bool manual_title = 3 [json_name = "manualTitle"];`
+     */
+    public var manualTitle: kotlin.Boolean
+      @kotlin.jvm.JvmName("getManualTitle")
+        get() = _builder.manualTitle
+      @kotlin.jvm.JvmName("setManualTitle")
+        set(value) {
+        _builder.manualTitle = value
+      }
+    /**
+     * `optional bool manual_title = 3 [json_name = "manualTitle"];`
+     */
+    public fun clearManualTitle() {
+      _builder.clearManualTitle()
+    }
+    /**
+     * `optional bool manual_title = 3 [json_name = "manualTitle"];`
+     * @return Whether the manualTitle field is set.
+     */
+    public fun hasManualTitle(): kotlin.Boolean {
+      return _builder.hasManualTitle()
+    }
+
+    /**
+     * `optional string project_id = 4 [json_name = "projectId"];`
+     */
+    public var projectId: kotlin.String
+      @kotlin.jvm.JvmName("getProjectId")
+        get() = _builder.projectId
+      @kotlin.jvm.JvmName("setProjectId")
+        set(value) {
+        _builder.projectId = value
+      }
+    /**
+     * `optional string project_id = 4 [json_name = "projectId"];`
+     */
+    public fun clearProjectId() {
+      _builder.clearProjectId()
+    }
+    /**
+     * `optional string project_id = 4 [json_name = "projectId"];`
+     * @return Whether the projectId field is set.
+     */
+    public fun hasProjectId(): kotlin.Boolean {
+      return _builder.hasProjectId()
+    }
+
+    /**
+     * `optional bool chat_only = 5 [json_name = "chatOnly"];`
+     */
+    public var chatOnly: kotlin.Boolean
+      @kotlin.jvm.JvmName("getChatOnly")
+        get() = _builder.chatOnly
+      @kotlin.jvm.JvmName("setChatOnly")
+        set(value) {
+        _builder.chatOnly = value
+      }
+    /**
+     * `optional bool chat_only = 5 [json_name = "chatOnly"];`
+     */
+    public fun clearChatOnly() {
+      _builder.clearChatOnly()
+    }
+    /**
+     * `optional bool chat_only = 5 [json_name = "chatOnly"];`
+     * @return Whether the chatOnly field is set.
+     */
+    public fun hasChatOnly(): kotlin.Boolean {
+      return _builder.hasChatOnly()
+    }
+
+    /**
+     * `optional bool plan_mode = 6 [json_name = "planMode"];`
+     */
+    public var planMode: kotlin.Boolean
+      @kotlin.jvm.JvmName("getPlanMode")
+        get() = _builder.planMode
+      @kotlin.jvm.JvmName("setPlanMode")
+        set(value) {
+        _builder.planMode = value
+      }
+    /**
+     * `optional bool plan_mode = 6 [json_name = "planMode"];`
+     */
+    public fun clearPlanMode() {
+      _builder.clearPlanMode()
+    }
+    /**
+     * `optional bool plan_mode = 6 [json_name = "planMode"];`
+     * @return Whether the planMode field is set.
+     */
+    public fun hasPlanMode(): kotlin.Boolean {
+      return _builder.hasPlanMode()
+    }
+
+    /**
+     * `optional string goal_condition = 7 [json_name = "goalCondition"];`
+     */
+    public var goalCondition: kotlin.String
+      @kotlin.jvm.JvmName("getGoalCondition")
+        get() = _builder.goalCondition
+      @kotlin.jvm.JvmName("setGoalCondition")
+        set(value) {
+        _builder.goalCondition = value
+      }
+    /**
+     * `optional string goal_condition = 7 [json_name = "goalCondition"];`
+     */
+    public fun clearGoalCondition() {
+      _builder.clearGoalCondition()
+    }
+    /**
+     * `optional string goal_condition = 7 [json_name = "goalCondition"];`
+     * @return Whether the goalCondition field is set.
+     */
+    public fun hasGoalCondition(): kotlin.Boolean {
+      return _builder.hasGoalCondition()
+    }
+
+    /**
+     * `optional bool goal_paused = 8 [json_name = "goalPaused"];`
+     */
+    public var goalPaused: kotlin.Boolean
+      @kotlin.jvm.JvmName("getGoalPaused")
+        get() = _builder.goalPaused
+      @kotlin.jvm.JvmName("setGoalPaused")
+        set(value) {
+        _builder.goalPaused = value
+      }
+    /**
+     * `optional bool goal_paused = 8 [json_name = "goalPaused"];`
+     */
+    public fun clearGoalPaused() {
+      _builder.clearGoalPaused()
+    }
+    /**
+     * `optional bool goal_paused = 8 [json_name = "goalPaused"];`
+     * @return Whether the goalPaused field is set.
+     */
+    public fun hasGoalPaused(): kotlin.Boolean {
+      return _builder.hasGoalPaused()
+    }
+
+    /**
+     * `optional .harness.v1.GoalStatus goal_status = 9 [json_name = "goalStatus"];`
+     */
+    public var goalStatus: com.harnessgroup.v1.GoalStatus
+      @kotlin.jvm.JvmName("getGoalStatus")
+        get() = _builder.goalStatus
+      @kotlin.jvm.JvmName("setGoalStatus")
+        set(value) {
+        _builder.goalStatus = value
+      }
+    public var goalStatusValue: kotlin.Int
+      @kotlin.jvm.JvmName("getGoalStatusValue")
+        get() = _builder.goalStatusValue
+      @kotlin.jvm.JvmName("setGoalStatusValue")
+        set(value) {
+        _builder.goalStatusValue = value
+      }
+    /**
+     * `optional .harness.v1.GoalStatus goal_status = 9 [json_name = "goalStatus"];`
+     */
+    public fun clearGoalStatus() {
+      _builder.clearGoalStatus()
+    }
+    /**
+     * `optional .harness.v1.GoalStatus goal_status = 9 [json_name = "goalStatus"];`
+     * @return Whether the goalStatus field is set.
+     */
+    public fun hasGoalStatus(): kotlin.Boolean {
+      return _builder.hasGoalStatus()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -124,7 +124,7 @@ public enum ReasoningEffort
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(4);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(6);
   }
 
   private static final ReasoningEffort[] VALUES = values();

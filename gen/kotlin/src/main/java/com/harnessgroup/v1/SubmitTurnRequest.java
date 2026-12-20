@@ -748,6 +748,48 @@ private static final long serialVersionUID = 0L;
     return policyOverrideFields_.getByteString(index);
   }
 
+  public static final int CHAT_ONLY_FIELD_NUMBER = 20;
+  private boolean chatOnly_ = false;
+  /**
+   * <pre>
+   * Explicit chat-only mode override for this turn (S10).
+   * </pre>
+   *
+   * <code>optional bool chat_only = 20 [json_name = "chatOnly"];</code>
+   * @return Whether the chatOnly field is set.
+   */
+  @java.lang.Override
+  public boolean hasChatOnly() {
+    return ((bitField0_ & 0x00000040) != 0);
+  }
+  /**
+   * <pre>
+   * Explicit chat-only mode override for this turn (S10).
+   * </pre>
+   *
+   * <code>optional bool chat_only = 20 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  @java.lang.Override
+  public boolean getChatOnly() {
+    return chatOnly_;
+  }
+
+  public static final int AUTO_TITLE_FIELD_NUMBER = 21;
+  private boolean autoTitle_ = false;
+  /**
+   * <pre>
+   * Opt into asynchronous model-summarized title refresh after run completion (S12).
+   * </pre>
+   *
+   * <code>bool auto_title = 21 [json_name = "autoTitle"];</code>
+   * @return The autoTitle.
+   */
+  @java.lang.Override
+  public boolean getAutoTitle() {
+    return autoTitle_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -818,6 +860,12 @@ private static final long serialVersionUID = 0L;
     }
     for (int i = 0; i < policyOverrideFields_.size(); i++) {
       com.google.protobuf.GeneratedMessage.writeString(output, 19, policyOverrideFields_.getRaw(i));
+    }
+    if (((bitField0_ & 0x00000040) != 0)) {
+      output.writeBool(20, chatOnly_);
+    }
+    if (autoTitle_ != false) {
+      output.writeBool(21, autoTitle_);
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 40, auxiliaryModelProfileId_);
@@ -908,6 +956,14 @@ private static final long serialVersionUID = 0L;
       size += dataSize;
       size += 2 * getPolicyOverrideFieldsList().size();
     }
+    if (((bitField0_ & 0x00000040) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(20, chatOnly_);
+    }
+    if (autoTitle_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(21, autoTitle_);
+    }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(40, auxiliaryModelProfileId_);
     }
@@ -992,6 +1048,13 @@ private static final long serialVersionUID = 0L;
         != other.getContinueRun()) return false;
     if (!getPolicyOverrideFieldsList()
         .equals(other.getPolicyOverrideFieldsList())) return false;
+    if (hasChatOnly() != other.hasChatOnly()) return false;
+    if (hasChatOnly()) {
+      if (getChatOnly()
+          != other.getChatOnly()) return false;
+    }
+    if (getAutoTitle()
+        != other.getAutoTitle()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1065,6 +1128,14 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + POLICY_OVERRIDE_FIELDS_FIELD_NUMBER;
       hash = (53 * hash) + getPolicyOverrideFieldsList().hashCode();
     }
+    if (hasChatOnly()) {
+      hash = (37 * hash) + CHAT_ONLY_FIELD_NUMBER;
+      hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+          getChatOnly());
+    }
+    hash = (37 * hash) + AUTO_TITLE_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getAutoTitle());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1249,6 +1320,8 @@ private static final long serialVersionUID = 0L;
       continueRun_ = false;
       policyOverrideFields_ =
           com.google.protobuf.LazyStringArrayList.emptyList();
+      chatOnly_ = false;
+      autoTitle_ = false;
       return this;
     }
 
@@ -1318,60 +1391,68 @@ private static final long serialVersionUID = 0L;
         to_bitField0_ |= 0x00000020;
       }
       if (((from_bitField0_ & 0x00000040) != 0)) {
+        result.chatOnly_ = chatOnly_;
+        to_bitField0_ |= 0x00000040;
+      }
+      if (((from_bitField0_ & 0x00000080) != 0)) {
         result.projectId_ = projectId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000080) != 0)) {
+      if (((from_bitField0_ & 0x00000100) != 0)) {
         result.sessionId_ = sessionId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000100) != 0)) {
+      if (((from_bitField0_ & 0x00000200) != 0)) {
         result.mainModelProfileId_ = mainModelProfileId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000200) != 0)) {
+      if (((from_bitField0_ & 0x00000400) != 0)) {
         result.evaluatorModelProfileId_ = evaluatorModelProfileId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000400) != 0)) {
+      if (((from_bitField0_ & 0x00000800) != 0)) {
         result.lightweightModelProfileId_ = lightweightModelProfileId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000800) != 0)) {
+      if (((from_bitField0_ & 0x00001000) != 0)) {
         skillIdsOverride_.makeImmutable();
         result.skillIdsOverride_ = skillIdsOverride_;
       }
-      if (((from_bitField0_ & 0x00001000) != 0)) {
+      if (((from_bitField0_ & 0x00002000) != 0)) {
         result.useSkillIdsOverride_ = useSkillIdsOverride_;
         
       }
-      if (((from_bitField0_ & 0x00002000) != 0)) {
+      if (((from_bitField0_ & 0x00004000) != 0)) {
         mcpIdsOverride_.makeImmutable();
         result.mcpIdsOverride_ = mcpIdsOverride_;
       }
-      if (((from_bitField0_ & 0x00004000) != 0)) {
+      if (((from_bitField0_ & 0x00008000) != 0)) {
         result.useMcpIdsOverride_ = useMcpIdsOverride_;
         
       }
-      if (((from_bitField0_ & 0x00008000) != 0)) {
+      if (((from_bitField0_ & 0x00010000) != 0)) {
         result.webhookUrl_ = webhookUrl_;
         ;
       }
-      if (((from_bitField0_ & 0x00010000) != 0)) {
+      if (((from_bitField0_ & 0x00020000) != 0)) {
         result.compactContext_ = compactContext_;
         
       }
-      if (((from_bitField0_ & 0x00020000) != 0)) {
+      if (((from_bitField0_ & 0x00040000) != 0)) {
         result.auxiliaryModelProfileId_ = auxiliaryModelProfileId_;
         ;
       }
-      if (((from_bitField0_ & 0x00040000) != 0)) {
+      if (((from_bitField0_ & 0x00080000) != 0)) {
         result.continueRun_ = continueRun_;
         
       }
-      if (((from_bitField0_ & 0x00080000) != 0)) {
+      if (((from_bitField0_ & 0x00100000) != 0)) {
         policyOverrideFields_.makeImmutable();
         result.policyOverrideFields_ = policyOverrideFields_;
+      }
+      if (((from_bitField0_ & 0x00200000) != 0)) {
+        result.autoTitle_ = autoTitle_;
+        
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1390,12 +1471,12 @@ private static final long serialVersionUID = 0L;
       if (other == com.harnessgroup.v1.SubmitTurnRequest.getDefaultInstance()) return this;
       if (!other.getProjectId().isEmpty()) {
         projectId_ = other.projectId_;
-        bitField0_ |= 0x00000040;
+        bitField0_ |= 0x00000080;
         onChanged();
       }
       if (!other.getSessionId().isEmpty()) {
         sessionId_ = other.sessionId_;
-        bitField0_ |= 0x00000080;
+        bitField0_ |= 0x00000100;
         onChanged();
       }
       if (other.hasUserInput()) {
@@ -1409,23 +1490,23 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getMainModelProfileId().isEmpty()) {
         mainModelProfileId_ = other.mainModelProfileId_;
-        bitField0_ |= 0x00000100;
+        bitField0_ |= 0x00000200;
         onChanged();
       }
       if (!other.getEvaluatorModelProfileId().isEmpty()) {
         evaluatorModelProfileId_ = other.evaluatorModelProfileId_;
-        bitField0_ |= 0x00000200;
+        bitField0_ |= 0x00000400;
         onChanged();
       }
       if (!other.getLightweightModelProfileId().isEmpty()) {
         lightweightModelProfileId_ = other.lightweightModelProfileId_;
-        bitField0_ |= 0x00000400;
+        bitField0_ |= 0x00000800;
         onChanged();
       }
       if (!other.skillIdsOverride_.isEmpty()) {
         if (skillIdsOverride_.isEmpty()) {
           skillIdsOverride_ = other.skillIdsOverride_;
-          bitField0_ |= 0x00000800;
+          bitField0_ |= 0x00001000;
         } else {
           ensureSkillIdsOverrideIsMutable();
           skillIdsOverride_.addAll(other.skillIdsOverride_);
@@ -1438,7 +1519,7 @@ private static final long serialVersionUID = 0L;
       if (!other.mcpIdsOverride_.isEmpty()) {
         if (mcpIdsOverride_.isEmpty()) {
           mcpIdsOverride_ = other.mcpIdsOverride_;
-          bitField0_ |= 0x00002000;
+          bitField0_ |= 0x00004000;
         } else {
           ensureMcpIdsOverrideIsMutable();
           mcpIdsOverride_.addAll(other.mcpIdsOverride_);
@@ -1453,7 +1534,7 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getWebhookUrl().isEmpty()) {
         webhookUrl_ = other.webhookUrl_;
-        bitField0_ |= 0x00008000;
+        bitField0_ |= 0x00010000;
         onChanged();
       }
       if (other.hasInlineDispatch()) {
@@ -1467,7 +1548,7 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getAuxiliaryModelProfileId().isEmpty()) {
         auxiliaryModelProfileId_ = other.auxiliaryModelProfileId_;
-        bitField0_ |= 0x00020000;
+        bitField0_ |= 0x00040000;
         onChanged();
       }
       if (other.getContinueRun() != false) {
@@ -1476,12 +1557,18 @@ private static final long serialVersionUID = 0L;
       if (!other.policyOverrideFields_.isEmpty()) {
         if (policyOverrideFields_.isEmpty()) {
           policyOverrideFields_ = other.policyOverrideFields_;
-          bitField0_ |= 0x00080000;
+          bitField0_ |= 0x00100000;
         } else {
           ensurePolicyOverrideFieldsIsMutable();
           policyOverrideFields_.addAll(other.policyOverrideFields_);
         }
         onChanged();
+      }
+      if (other.hasChatOnly()) {
+        setChatOnly(other.getChatOnly());
+      }
+      if (other.getAutoTitle() != false) {
+        setAutoTitle(other.getAutoTitle());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1509,12 +1596,12 @@ private static final long serialVersionUID = 0L;
               break;
             case 10: {
               projectId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000040;
+              bitField0_ |= 0x00000080;
               break;
             } // case 10
             case 18: {
               sessionId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000080;
+              bitField0_ |= 0x00000100;
               break;
             } // case 18
             case 26: {
@@ -1531,17 +1618,17 @@ private static final long serialVersionUID = 0L;
             } // case 42
             case 50: {
               mainModelProfileId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000100;
+              bitField0_ |= 0x00000200;
               break;
             } // case 50
             case 58: {
               evaluatorModelProfileId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000200;
+              bitField0_ |= 0x00000400;
               break;
             } // case 58
             case 66: {
               lightweightModelProfileId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000400;
+              bitField0_ |= 0x00000800;
               break;
             } // case 66
             case 74: {
@@ -1551,7 +1638,7 @@ private static final long serialVersionUID = 0L;
             } // case 74
             case 80: {
               useSkillIdsOverride_ = input.readBool();
-              bitField0_ |= 0x00001000;
+              bitField0_ |= 0x00002000;
               break;
             } // case 80
             case 90: {
@@ -1561,7 +1648,7 @@ private static final long serialVersionUID = 0L;
             } // case 90
             case 96: {
               useMcpIdsOverride_ = input.readBool();
-              bitField0_ |= 0x00004000;
+              bitField0_ |= 0x00008000;
               break;
             } // case 96
             case 106: {
@@ -1570,7 +1657,7 @@ private static final long serialVersionUID = 0L;
             } // case 106
             case 114: {
               webhookUrl_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00008000;
+              bitField0_ |= 0x00010000;
               break;
             } // case 114
             case 122: {
@@ -1579,7 +1666,7 @@ private static final long serialVersionUID = 0L;
             } // case 122
             case 128: {
               compactContext_ = input.readBool();
-              bitField0_ |= 0x00010000;
+              bitField0_ |= 0x00020000;
               break;
             } // case 128
             case 136: {
@@ -1589,7 +1676,7 @@ private static final long serialVersionUID = 0L;
             } // case 136
             case 144: {
               continueRun_ = input.readBool();
-              bitField0_ |= 0x00040000;
+              bitField0_ |= 0x00080000;
               break;
             } // case 144
             case 154: {
@@ -1597,9 +1684,19 @@ private static final long serialVersionUID = 0L;
               policyOverrideFields_.add(input.readStringRequireUtf8());
               break;
             } // case 154
+            case 160: {
+              chatOnly_ = input.readBool();
+              bitField0_ |= 0x00000040;
+              break;
+            } // case 160
+            case 168: {
+              autoTitle_ = input.readBool();
+              bitField0_ |= 0x00200000;
+              break;
+            } // case 168
             case 322: {
               auxiliaryModelProfileId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00020000;
+              bitField0_ |= 0x00040000;
               break;
             } // case 322
             default: {
@@ -1662,7 +1759,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       projectId_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1672,7 +1769,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearProjectId() {
       projectId_ = getDefaultInstance().getProjectId();
-      bitField0_ = (bitField0_ & ~0x00000040);
+      bitField0_ = (bitField0_ & ~0x00000080);
       onChanged();
       return this;
     }
@@ -1686,7 +1783,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       projectId_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1734,7 +1831,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       sessionId_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1744,7 +1841,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearSessionId() {
       sessionId_ = getDefaultInstance().getSessionId();
-      bitField0_ = (bitField0_ & ~0x00000080);
+      bitField0_ = (bitField0_ & ~0x00000100);
       onChanged();
       return this;
     }
@@ -1758,7 +1855,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       sessionId_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -2190,7 +2287,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       mainModelProfileId_ = value;
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -2200,7 +2297,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearMainModelProfileId() {
       mainModelProfileId_ = getDefaultInstance().getMainModelProfileId();
-      bitField0_ = (bitField0_ & ~0x00000100);
+      bitField0_ = (bitField0_ & ~0x00000200);
       onChanged();
       return this;
     }
@@ -2214,7 +2311,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       mainModelProfileId_ = value;
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -2262,7 +2359,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       evaluatorModelProfileId_ = value;
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -2272,7 +2369,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearEvaluatorModelProfileId() {
       evaluatorModelProfileId_ = getDefaultInstance().getEvaluatorModelProfileId();
-      bitField0_ = (bitField0_ & ~0x00000200);
+      bitField0_ = (bitField0_ & ~0x00000400);
       onChanged();
       return this;
     }
@@ -2286,7 +2383,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       evaluatorModelProfileId_ = value;
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -2334,7 +2431,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       lightweightModelProfileId_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -2344,7 +2441,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearLightweightModelProfileId() {
       lightweightModelProfileId_ = getDefaultInstance().getLightweightModelProfileId();
-      bitField0_ = (bitField0_ & ~0x00000400);
+      bitField0_ = (bitField0_ & ~0x00000800);
       onChanged();
       return this;
     }
@@ -2358,7 +2455,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       lightweightModelProfileId_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -2369,7 +2466,7 @@ private static final long serialVersionUID = 0L;
       if (!skillIdsOverride_.isModifiable()) {
         skillIdsOverride_ = new com.google.protobuf.LazyStringArrayList(skillIdsOverride_);
       }
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
     }
     /**
      * <code>repeated string skill_ids_override = 9 [json_name = "skillIdsOverride"];</code>
@@ -2415,7 +2512,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureSkillIdsOverrideIsMutable();
       skillIdsOverride_.set(index, value);
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -2429,7 +2526,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureSkillIdsOverrideIsMutable();
       skillIdsOverride_.add(value);
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -2443,7 +2540,7 @@ private static final long serialVersionUID = 0L;
       ensureSkillIdsOverrideIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, skillIdsOverride_);
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -2454,7 +2551,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearSkillIdsOverride() {
       skillIdsOverride_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000800);;
+      bitField0_ = (bitField0_ & ~0x00001000);;
       onChanged();
       return this;
     }
@@ -2469,7 +2566,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureSkillIdsOverrideIsMutable();
       skillIdsOverride_.add(value);
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -2491,7 +2588,7 @@ private static final long serialVersionUID = 0L;
     public Builder setUseSkillIdsOverride(boolean value) {
 
       useSkillIdsOverride_ = value;
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00002000;
       onChanged();
       return this;
     }
@@ -2500,7 +2597,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearUseSkillIdsOverride() {
-      bitField0_ = (bitField0_ & ~0x00001000);
+      bitField0_ = (bitField0_ & ~0x00002000);
       useSkillIdsOverride_ = false;
       onChanged();
       return this;
@@ -2512,7 +2609,7 @@ private static final long serialVersionUID = 0L;
       if (!mcpIdsOverride_.isModifiable()) {
         mcpIdsOverride_ = new com.google.protobuf.LazyStringArrayList(mcpIdsOverride_);
       }
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
     }
     /**
      * <code>repeated string mcp_ids_override = 11 [json_name = "mcpIdsOverride"];</code>
@@ -2558,7 +2655,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureMcpIdsOverrideIsMutable();
       mcpIdsOverride_.set(index, value);
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }
@@ -2572,7 +2669,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureMcpIdsOverrideIsMutable();
       mcpIdsOverride_.add(value);
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }
@@ -2586,7 +2683,7 @@ private static final long serialVersionUID = 0L;
       ensureMcpIdsOverrideIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, mcpIdsOverride_);
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }
@@ -2597,7 +2694,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearMcpIdsOverride() {
       mcpIdsOverride_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00002000);;
+      bitField0_ = (bitField0_ & ~0x00004000);;
       onChanged();
       return this;
     }
@@ -2612,7 +2709,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureMcpIdsOverrideIsMutable();
       mcpIdsOverride_.add(value);
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }
@@ -2634,7 +2731,7 @@ private static final long serialVersionUID = 0L;
     public Builder setUseMcpIdsOverride(boolean value) {
 
       useMcpIdsOverride_ = value;
-      bitField0_ |= 0x00004000;
+      bitField0_ |= 0x00008000;
       onChanged();
       return this;
     }
@@ -2643,7 +2740,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearUseMcpIdsOverride() {
-      bitField0_ = (bitField0_ & ~0x00004000);
+      bitField0_ = (bitField0_ & ~0x00008000);
       useMcpIdsOverride_ = false;
       onChanged();
       return this;
@@ -2820,7 +2917,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       webhookUrl_ = value;
-      bitField0_ |= 0x00008000;
+      bitField0_ |= 0x00010000;
       onChanged();
       return this;
     }
@@ -2830,7 +2927,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearWebhookUrl() {
       webhookUrl_ = getDefaultInstance().getWebhookUrl();
-      bitField0_ = (bitField0_ & ~0x00008000);
+      bitField0_ = (bitField0_ & ~0x00010000);
       onChanged();
       return this;
     }
@@ -2844,7 +2941,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       webhookUrl_ = value;
-      bitField0_ |= 0x00008000;
+      bitField0_ |= 0x00010000;
       onChanged();
       return this;
     }
@@ -3038,7 +3135,7 @@ private static final long serialVersionUID = 0L;
     public Builder setCompactContext(boolean value) {
 
       compactContext_ = value;
-      bitField0_ |= 0x00010000;
+      bitField0_ |= 0x00020000;
       onChanged();
       return this;
     }
@@ -3051,7 +3148,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearCompactContext() {
-      bitField0_ = (bitField0_ & ~0x00010000);
+      bitField0_ = (bitField0_ & ~0x00020000);
       compactContext_ = false;
       onChanged();
       return this;
@@ -3195,7 +3292,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       auxiliaryModelProfileId_ = value;
-      bitField0_ |= 0x00020000;
+      bitField0_ |= 0x00040000;
       onChanged();
       return this;
     }
@@ -3205,7 +3302,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearAuxiliaryModelProfileId() {
       auxiliaryModelProfileId_ = getDefaultInstance().getAuxiliaryModelProfileId();
-      bitField0_ = (bitField0_ & ~0x00020000);
+      bitField0_ = (bitField0_ & ~0x00040000);
       onChanged();
       return this;
     }
@@ -3219,7 +3316,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       auxiliaryModelProfileId_ = value;
-      bitField0_ |= 0x00020000;
+      bitField0_ |= 0x00040000;
       onChanged();
       return this;
     }
@@ -3249,7 +3346,7 @@ private static final long serialVersionUID = 0L;
     public Builder setContinueRun(boolean value) {
 
       continueRun_ = value;
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
       onChanged();
       return this;
     }
@@ -3262,7 +3359,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearContinueRun() {
-      bitField0_ = (bitField0_ & ~0x00040000);
+      bitField0_ = (bitField0_ & ~0x00080000);
       continueRun_ = false;
       onChanged();
       return this;
@@ -3274,7 +3371,7 @@ private static final long serialVersionUID = 0L;
       if (!policyOverrideFields_.isModifiable()) {
         policyOverrideFields_ = new com.google.protobuf.LazyStringArrayList(policyOverrideFields_);
       }
-      bitField0_ |= 0x00080000;
+      bitField0_ |= 0x00100000;
     }
     /**
      * <pre>
@@ -3350,7 +3447,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensurePolicyOverrideFieldsIsMutable();
       policyOverrideFields_.set(index, value);
-      bitField0_ |= 0x00080000;
+      bitField0_ |= 0x00100000;
       onChanged();
       return this;
     }
@@ -3370,7 +3467,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensurePolicyOverrideFieldsIsMutable();
       policyOverrideFields_.add(value);
-      bitField0_ |= 0x00080000;
+      bitField0_ |= 0x00100000;
       onChanged();
       return this;
     }
@@ -3390,7 +3487,7 @@ private static final long serialVersionUID = 0L;
       ensurePolicyOverrideFieldsIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, policyOverrideFields_);
-      bitField0_ |= 0x00080000;
+      bitField0_ |= 0x00100000;
       onChanged();
       return this;
     }
@@ -3407,7 +3504,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearPolicyOverrideFields() {
       policyOverrideFields_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00080000);;
+      bitField0_ = (bitField0_ & ~0x00100000);;
       onChanged();
       return this;
     }
@@ -3428,7 +3525,107 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensurePolicyOverrideFieldsIsMutable();
       policyOverrideFields_.add(value);
-      bitField0_ |= 0x00080000;
+      bitField0_ |= 0x00100000;
+      onChanged();
+      return this;
+    }
+
+    private boolean chatOnly_ ;
+    /**
+     * <pre>
+     * Explicit chat-only mode override for this turn (S10).
+     * </pre>
+     *
+     * <code>optional bool chat_only = 20 [json_name = "chatOnly"];</code>
+     * @return Whether the chatOnly field is set.
+     */
+    @java.lang.Override
+    public boolean hasChatOnly() {
+      return ((bitField0_ & 0x00000040) != 0);
+    }
+    /**
+     * <pre>
+     * Explicit chat-only mode override for this turn (S10).
+     * </pre>
+     *
+     * <code>optional bool chat_only = 20 [json_name = "chatOnly"];</code>
+     * @return The chatOnly.
+     */
+    @java.lang.Override
+    public boolean getChatOnly() {
+      return chatOnly_;
+    }
+    /**
+     * <pre>
+     * Explicit chat-only mode override for this turn (S10).
+     * </pre>
+     *
+     * <code>optional bool chat_only = 20 [json_name = "chatOnly"];</code>
+     * @param value The chatOnly to set.
+     * @return This builder for chaining.
+     */
+    public Builder setChatOnly(boolean value) {
+
+      chatOnly_ = value;
+      bitField0_ |= 0x00000040;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Explicit chat-only mode override for this turn (S10).
+     * </pre>
+     *
+     * <code>optional bool chat_only = 20 [json_name = "chatOnly"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearChatOnly() {
+      bitField0_ = (bitField0_ & ~0x00000040);
+      chatOnly_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean autoTitle_ ;
+    /**
+     * <pre>
+     * Opt into asynchronous model-summarized title refresh after run completion (S12).
+     * </pre>
+     *
+     * <code>bool auto_title = 21 [json_name = "autoTitle"];</code>
+     * @return The autoTitle.
+     */
+    @java.lang.Override
+    public boolean getAutoTitle() {
+      return autoTitle_;
+    }
+    /**
+     * <pre>
+     * Opt into asynchronous model-summarized title refresh after run completion (S12).
+     * </pre>
+     *
+     * <code>bool auto_title = 21 [json_name = "autoTitle"];</code>
+     * @param value The autoTitle to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAutoTitle(boolean value) {
+
+      autoTitle_ = value;
+      bitField0_ |= 0x00200000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Opt into asynchronous model-summarized title refresh after run completion (S12).
+     * </pre>
+     *
+     * <code>bool auto_title = 21 [json_name = "autoTitle"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAutoTitle() {
+      bitField0_ = (bitField0_ & ~0x00200000);
+      autoTitle_ = false;
       onChanged();
       return this;
     }

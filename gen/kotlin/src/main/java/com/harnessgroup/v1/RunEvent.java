@@ -74,6 +74,7 @@ private static final long serialVersionUID = 0L;
     SANDBOX_STATUS(19),
     CHECKPOINT_CREATED(20),
     BROWSER_STATE(21),
+    ACTIVITY_LOGGED(22),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -108,6 +109,7 @@ private static final long serialVersionUID = 0L;
         case 19: return SANDBOX_STATUS;
         case 20: return CHECKPOINT_CREATED;
         case 21: return BROWSER_STATE;
+        case 22: return ACTIVITY_LOGGED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -895,6 +897,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int ACTIVITY_LOGGED_FIELD_NUMBER = 22;
+  /**
+   * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+   * @return Whether the activityLogged field is set.
+   */
+  @java.lang.Override
+  public boolean hasActivityLogged() {
+    return payloadCase_ == 22;
+  }
+  /**
+   * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+   * @return The activityLogged.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ActivityEntry getActivityLogged() {
+    if (payloadCase_ == 22) {
+       return (com.harnessgroup.v1.ActivityEntry) payload_;
+    }
+    return com.harnessgroup.v1.ActivityEntry.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLoggedOrBuilder() {
+    if (payloadCase_ == 22) {
+       return (com.harnessgroup.v1.ActivityEntry) payload_;
+    }
+    return com.harnessgroup.v1.ActivityEntry.getDefaultInstance();
+  }
+  private void writeActivityLoggedField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.ActivityEntry tmp = (com.harnessgroup.v1.ActivityEntry) payload_;
+    output.writeUInt32NoTag(178);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -971,6 +1012,9 @@ private static final long serialVersionUID = 0L;
     }
     if (payloadCase_ == 21) {
       writeBrowserStateField(output);
+    }
+    if (payloadCase_ == 22) {
+      writeActivityLoggedField(output);
     }
     getUnknownFields().writeTo(output);
   }
@@ -1056,6 +1100,10 @@ private static final long serialVersionUID = 0L;
     if (payloadCase_ == 21) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(21, (com.harnessgroup.v1.BrowserPageState) payload_);
+    }
+    if (payloadCase_ == 22) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(22, (com.harnessgroup.v1.ActivityEntry) payload_);
     }
     return size;
   }
@@ -1159,6 +1207,10 @@ private static final long serialVersionUID = 0L;
         if (!getBrowserState()
             .equals(other.getBrowserState())) return false;
         break;
+      case 22:
+        if (!getActivityLogged()
+            .equals(other.getActivityLogged())) return false;
+        break;
       case 0:
       default:
     }
@@ -1251,6 +1303,10 @@ private static final long serialVersionUID = 0L;
       case 21:
         hash = (37 * hash) + BROWSER_STATE_FIELD_NUMBER;
         hash = (53 * hash) + getBrowserState().hashCode();
+        break;
+      case 22:
+        hash = (37 * hash) + ACTIVITY_LOGGED_FIELD_NUMBER;
+        hash = (53 * hash) + getActivityLogged().hashCode();
         break;
       case 0:
       default:
@@ -1438,9 +1494,12 @@ private static final long serialVersionUID = 0L;
       if (browserStateBuilder_ != null) {
         browserStateBuilder_.clear();
       }
+      if (activityLoggedBuilder_ != null) {
+        activityLoggedBuilder_.clear();
+      }
       payloadCase_ = 0;
       payload_ = null;
-      bitField0_ = (bitField0_ & ~0x001ffff0);
+      bitField0_ = (bitField0_ & ~0x003ffff0);
       return this;
     }
 
@@ -1603,6 +1662,13 @@ private static final long serialVersionUID = 0L;
         result.payloadCase_ = 21;
         ;
       }
+      if (((from_bitField0_ & 0x00200000) != 0)) {
+        result.payload_ = activityLoggedBuilder_ == null
+            ? payload_
+            : activityLoggedBuilder_.build();
+        result.payloadCase_ = 22;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00002000);
       if ((from_bitField0_ & 0x00002000) != 0) {
         result.payloadCase_ = payloadCase_;
@@ -1716,6 +1782,10 @@ private static final long serialVersionUID = 0L;
         }
         case BROWSER_STATE: {
           mergeBrowserState(other.getBrowserState());
+          break;
+        }
+        case ACTIVITY_LOGGED: {
+          mergeActivityLogged(other.getActivityLogged());
           break;
         }
         case PAYLOAD_NOT_SET: {
@@ -1834,6 +1904,10 @@ private static final long serialVersionUID = 0L;
               parseBrowserState(input, extensionRegistry);
               break;
             } // case 170
+            case 178: {
+              parseActivityLogged(input, extensionRegistry);
+              break;
+            } // case 178
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1858,7 +1932,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearPayload() {
-      bitField0_ = (bitField0_ & ~0x001ffff0);
+      bitField0_ = (bitField0_ & ~0x003ffff0);
       payloadCase_ = 0;
       payload_ = null;
       onChanged();
@@ -1867,7 +1941,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearPayloadHasBits() {
-      bitField0_ = (bitField0_ & ~0x001ffff0);
+      bitField0_ = (bitField0_ & ~0x003ffff0);
     }
 
     private int bitField0_;
@@ -5028,6 +5102,183 @@ private static final long serialVersionUID = 0L;
         payloadCase_ = 21;
         bitField0_ |= 0x00100000; // fallthrough
       case 21:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.ActivityEntry, com.harnessgroup.v1.ActivityEntry.Builder, com.harnessgroup.v1.ActivityEntryOrBuilder> activityLoggedBuilder_;
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     * @return Whether the activityLogged field is set.
+     */
+    @java.lang.Override
+    public boolean hasActivityLogged() {
+      return payloadCase_ == 22;
+    }
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     * @return The activityLogged.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.ActivityEntry getActivityLogged() {
+      if (activityLoggedBuilder_ == null) {
+        if (payloadCase_ == 22) {
+          return (com.harnessgroup.v1.ActivityEntry) payload_;
+        }
+        return com.harnessgroup.v1.ActivityEntry.getDefaultInstance();
+      } else {
+        if (payloadCase_ == 22) {
+          return activityLoggedBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.ActivityEntry.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     */
+    public Builder setActivityLogged(com.harnessgroup.v1.ActivityEntry value) {
+      if (activityLoggedBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        payload_ = value;
+        onChanged();
+      } else {
+        activityLoggedBuilder_.setMessage(value);
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 22;
+        bitField0_ |= 0x00200000; // fallthrough
+      case 22:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     */
+    public Builder setActivityLogged(
+        com.harnessgroup.v1.ActivityEntry.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setActivityLogged(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     */
+    public Builder mergeActivityLogged(com.harnessgroup.v1.ActivityEntry value) {
+      if (activityLoggedBuilder_ == null) {
+        if (payloadCase_ == 22 &&
+            payload_ != com.harnessgroup.v1.ActivityEntry.getDefaultInstance()) {
+          payload_ = com.harnessgroup.v1.ActivityEntry.newBuilder((com.harnessgroup.v1.ActivityEntry) payload_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          payload_ = value;
+        }
+        onChanged();
+      } else {
+        if (payloadCase_ == 22) {
+          activityLoggedBuilder_.mergeFrom(value);
+        } else {
+          activityLoggedBuilder_.setMessage(value);
+        }
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 22;
+        bitField0_ |= 0x00200000; // fallthrough
+      case 22:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     */
+    public Builder clearActivityLogged() {
+      if (activityLoggedBuilder_ == null) {
+        if (payloadCase_ == 22) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00200000);
+          payload_ = null;
+          onChanged();
+        }
+      } else {
+        if (payloadCase_ == 22) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00200000);
+          payload_ = null;
+        }
+        activityLoggedBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     */
+    public com.harnessgroup.v1.ActivityEntry.Builder getActivityLoggedBuilder() {
+      return internalGetActivityLoggedFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLoggedOrBuilder() {
+      if ((payloadCase_ == 22) && (activityLoggedBuilder_ != null)) {
+        return activityLoggedBuilder_.getMessageOrBuilder();
+      } else {
+        if (payloadCase_ == 22) {
+          return (com.harnessgroup.v1.ActivityEntry) payload_;
+        }
+        return com.harnessgroup.v1.ActivityEntry.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.ActivityEntry activity_logged = 22 [json_name = "activityLogged"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.ActivityEntry, com.harnessgroup.v1.ActivityEntry.Builder, com.harnessgroup.v1.ActivityEntryOrBuilder> 
+        internalGetActivityLoggedFieldBuilder() {
+      if (activityLoggedBuilder_ == null) {
+        if (!(payloadCase_ == 22)) {
+          payload_ = com.harnessgroup.v1.ActivityEntry.getDefaultInstance();
+        }
+        activityLoggedBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.ActivityEntry, com.harnessgroup.v1.ActivityEntry.Builder, com.harnessgroup.v1.ActivityEntryOrBuilder>(
+                (com.harnessgroup.v1.ActivityEntry) payload_,
+                getParentForChildren(),
+                isClean());
+        payload_ = null;
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 22;
+        bitField0_ |= 0x00200000; // fallthrough
+      case 22:
+        break;
+      }
+      onChanged();
+      return activityLoggedBuilder_;
+    }
+    private void parseActivityLogged(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetActivityLoggedFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 22;
+        bitField0_ |= 0x00200000; // fallthrough
+      case 22:
         break;
       }
     }

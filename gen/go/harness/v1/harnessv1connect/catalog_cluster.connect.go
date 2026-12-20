@@ -59,6 +59,12 @@ const (
 	// CatalogServiceUpdateSessionProcedure is the fully-qualified name of the CatalogService's
 	// UpdateSession RPC.
 	CatalogServiceUpdateSessionProcedure = "/harness.v1.CatalogService/UpdateSession"
+	// CatalogServiceDuplicateSessionProcedure is the fully-qualified name of the CatalogService's
+	// DuplicateSession RPC.
+	CatalogServiceDuplicateSessionProcedure = "/harness.v1.CatalogService/DuplicateSession"
+	// CatalogServiceGenerateSessionTitleProcedure is the fully-qualified name of the CatalogService's
+	// GenerateSessionTitle RPC.
+	CatalogServiceGenerateSessionTitleProcedure = "/harness.v1.CatalogService/GenerateSessionTitle"
 	// CatalogServiceDeleteSessionProcedure is the fully-qualified name of the CatalogService's
 	// DeleteSession RPC.
 	CatalogServiceDeleteSessionProcedure = "/harness.v1.CatalogService/DeleteSession"
@@ -188,6 +194,8 @@ type CatalogServiceClient interface {
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	UpdateSession(context.Context, *connect.Request[v1.UpdateSessionRequest]) (*connect.Response[v1.UpdateSessionResponse], error)
+	DuplicateSession(context.Context, *connect.Request[v1.DuplicateSessionRequest]) (*connect.Response[v1.DuplicateSessionResponse], error)
+	GenerateSessionTitle(context.Context, *connect.Request[v1.GenerateSessionTitleRequest]) (*connect.Response[v1.GenerateSessionTitleResponse], error)
 	DeleteSession(context.Context, *connect.Request[v1.DeleteSessionRequest]) (*connect.Response[v1.DeleteSessionResponse], error)
 	UpsertModelProfile(context.Context, *connect.Request[v1.UpsertModelProfileRequest]) (*connect.Response[v1.UpsertModelProfileResponse], error)
 	ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error)
@@ -271,6 +279,18 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+CatalogServiceUpdateSessionProcedure,
 			connect.WithSchema(catalogServiceMethods.ByName("UpdateSession")),
+			connect.WithClientOptions(opts...),
+		),
+		duplicateSession: connect.NewClient[v1.DuplicateSessionRequest, v1.DuplicateSessionResponse](
+			httpClient,
+			baseURL+CatalogServiceDuplicateSessionProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("DuplicateSession")),
+			connect.WithClientOptions(opts...),
+		),
+		generateSessionTitle: connect.NewClient[v1.GenerateSessionTitleRequest, v1.GenerateSessionTitleResponse](
+			httpClient,
+			baseURL+CatalogServiceGenerateSessionTitleProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("GenerateSessionTitle")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteSession: connect.NewClient[v1.DeleteSessionRequest, v1.DeleteSessionResponse](
@@ -430,6 +450,8 @@ type catalogServiceClient struct {
 	getSession               *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
 	listSessions             *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	updateSession            *connect.Client[v1.UpdateSessionRequest, v1.UpdateSessionResponse]
+	duplicateSession         *connect.Client[v1.DuplicateSessionRequest, v1.DuplicateSessionResponse]
+	generateSessionTitle     *connect.Client[v1.GenerateSessionTitleRequest, v1.GenerateSessionTitleResponse]
 	deleteSession            *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
 	upsertModelProfile       *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
 	listModelProfiles        *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
@@ -494,6 +516,16 @@ func (c *catalogServiceClient) ListSessions(ctx context.Context, req *connect.Re
 // UpdateSession calls harness.v1.CatalogService.UpdateSession.
 func (c *catalogServiceClient) UpdateSession(ctx context.Context, req *connect.Request[v1.UpdateSessionRequest]) (*connect.Response[v1.UpdateSessionResponse], error) {
 	return c.updateSession.CallUnary(ctx, req)
+}
+
+// DuplicateSession calls harness.v1.CatalogService.DuplicateSession.
+func (c *catalogServiceClient) DuplicateSession(ctx context.Context, req *connect.Request[v1.DuplicateSessionRequest]) (*connect.Response[v1.DuplicateSessionResponse], error) {
+	return c.duplicateSession.CallUnary(ctx, req)
+}
+
+// GenerateSessionTitle calls harness.v1.CatalogService.GenerateSessionTitle.
+func (c *catalogServiceClient) GenerateSessionTitle(ctx context.Context, req *connect.Request[v1.GenerateSessionTitleRequest]) (*connect.Response[v1.GenerateSessionTitleResponse], error) {
+	return c.generateSessionTitle.CallUnary(ctx, req)
 }
 
 // DeleteSession calls harness.v1.CatalogService.DeleteSession.
@@ -626,6 +658,8 @@ type CatalogServiceHandler interface {
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	UpdateSession(context.Context, *connect.Request[v1.UpdateSessionRequest]) (*connect.Response[v1.UpdateSessionResponse], error)
+	DuplicateSession(context.Context, *connect.Request[v1.DuplicateSessionRequest]) (*connect.Response[v1.DuplicateSessionResponse], error)
+	GenerateSessionTitle(context.Context, *connect.Request[v1.GenerateSessionTitleRequest]) (*connect.Response[v1.GenerateSessionTitleResponse], error)
 	DeleteSession(context.Context, *connect.Request[v1.DeleteSessionRequest]) (*connect.Response[v1.DeleteSessionResponse], error)
 	UpsertModelProfile(context.Context, *connect.Request[v1.UpsertModelProfileRequest]) (*connect.Response[v1.UpsertModelProfileResponse], error)
 	ListModelProfiles(context.Context, *connect.Request[v1.ListModelProfilesRequest]) (*connect.Response[v1.ListModelProfilesResponse], error)
@@ -705,6 +739,18 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		CatalogServiceUpdateSessionProcedure,
 		svc.UpdateSession,
 		connect.WithSchema(catalogServiceMethods.ByName("UpdateSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceDuplicateSessionHandler := connect.NewUnaryHandler(
+		CatalogServiceDuplicateSessionProcedure,
+		svc.DuplicateSession,
+		connect.WithSchema(catalogServiceMethods.ByName("DuplicateSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceGenerateSessionTitleHandler := connect.NewUnaryHandler(
+		CatalogServiceGenerateSessionTitleProcedure,
+		svc.GenerateSessionTitle,
+		connect.WithSchema(catalogServiceMethods.ByName("GenerateSessionTitle")),
 		connect.WithHandlerOptions(opts...),
 	)
 	catalogServiceDeleteSessionHandler := connect.NewUnaryHandler(
@@ -869,6 +915,10 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceListSessionsHandler.ServeHTTP(w, r)
 		case CatalogServiceUpdateSessionProcedure:
 			catalogServiceUpdateSessionHandler.ServeHTTP(w, r)
+		case CatalogServiceDuplicateSessionProcedure:
+			catalogServiceDuplicateSessionHandler.ServeHTTP(w, r)
+		case CatalogServiceGenerateSessionTitleProcedure:
+			catalogServiceGenerateSessionTitleHandler.ServeHTTP(w, r)
 		case CatalogServiceDeleteSessionProcedure:
 			catalogServiceDeleteSessionHandler.ServeHTTP(w, r)
 		case CatalogServiceUpsertModelProfileProcedure:
@@ -956,6 +1006,14 @@ func (UnimplementedCatalogServiceHandler) ListSessions(context.Context, *connect
 
 func (UnimplementedCatalogServiceHandler) UpdateSession(context.Context, *connect.Request[v1.UpdateSessionRequest]) (*connect.Response[v1.UpdateSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.UpdateSession is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) DuplicateSession(context.Context, *connect.Request[v1.DuplicateSessionRequest]) (*connect.Response[v1.DuplicateSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.DuplicateSession is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) GenerateSessionTitle(context.Context, *connect.Request[v1.GenerateSessionTitleRequest]) (*connect.Response[v1.GenerateSessionTitleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.GenerateSessionTitle is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) DeleteSession(context.Context, *connect.Request[v1.DeleteSessionRequest]) (*connect.Response[v1.DeleteSessionResponse], error) {

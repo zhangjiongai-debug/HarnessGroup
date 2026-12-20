@@ -33,4 +33,98 @@ public interface UpdateSessionRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTitleBytes();
+
+  /**
+   * <code>optional bool manual_title = 3 [json_name = "manualTitle"];</code>
+   * @return Whether the manualTitle field is set.
+   */
+  boolean hasManualTitle();
+  /**
+   * <code>optional bool manual_title = 3 [json_name = "manualTitle"];</code>
+   * @return The manualTitle.
+   */
+  boolean getManualTitle();
+
+  /**
+   * <code>optional string project_id = 4 [json_name = "projectId"];</code>
+   * @return Whether the projectId field is set.
+   */
+  boolean hasProjectId();
+  /**
+   * <code>optional string project_id = 4 [json_name = "projectId"];</code>
+   * @return The projectId.
+   */
+  java.lang.String getProjectId();
+  /**
+   * <code>optional string project_id = 4 [json_name = "projectId"];</code>
+   * @return The bytes for projectId.
+   */
+  com.google.protobuf.ByteString
+      getProjectIdBytes();
+
+  /**
+   * <code>optional bool chat_only = 5 [json_name = "chatOnly"];</code>
+   * @return Whether the chatOnly field is set.
+   */
+  boolean hasChatOnly();
+  /**
+   * <code>optional bool chat_only = 5 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  boolean getChatOnly();
+
+  /**
+   * <code>optional bool plan_mode = 6 [json_name = "planMode"];</code>
+   * @return Whether the planMode field is set.
+   */
+  boolean hasPlanMode();
+  /**
+   * <code>optional bool plan_mode = 6 [json_name = "planMode"];</code>
+   * @return The planMode.
+   */
+  boolean getPlanMode();
+
+  /**
+   * <code>optional string goal_condition = 7 [json_name = "goalCondition"];</code>
+   * @return Whether the goalCondition field is set.
+   */
+  boolean hasGoalCondition();
+  /**
+   * <code>optional string goal_condition = 7 [json_name = "goalCondition"];</code>
+   * @return The goalCondition.
+   */
+  java.lang.String getGoalCondition();
+  /**
+   * <code>optional string goal_condition = 7 [json_name = "goalCondition"];</code>
+   * @return The bytes for goalCondition.
+   */
+  com.google.protobuf.ByteString
+      getGoalConditionBytes();
+
+  /**
+   * <code>optional bool goal_paused = 8 [json_name = "goalPaused"];</code>
+   * @return Whether the goalPaused field is set.
+   */
+  boolean hasGoalPaused();
+  /**
+   * <code>optional bool goal_paused = 8 [json_name = "goalPaused"];</code>
+   * @return The goalPaused.
+   */
+  boolean getGoalPaused();
+
+  /**
+   * <code>optional .harness.v1.GoalStatus goal_status = 9 [json_name = "goalStatus"];</code>
+   * @return Whether the goalStatus field is set.
+   */
+  boolean hasGoalStatus();
+  /**
+   * <code>optional .harness.v1.GoalStatus goal_status = 9 [json_name = "goalStatus"];</code>
+   * @return The enum numeric value on the wire for goalStatus.
+   */
+  int getGoalStatusValue();
+  /**
+   * <code>optional .harness.v1.GoalStatus goal_status = 9 [json_name = "goalStatus"];</code>
+   * @return The goalStatus.
+   */
+  com.harnessgroup.v1.GoalStatus getGoalStatus();
 }

@@ -104,6 +104,51 @@ message UsageRecord {
   string model = 4;
   TokenUsage usage = 5;
   int64 recorded_at_unix_ms = 6;
+  string run_id = 7;
+  string session_id = 8;
+}
+
+enum GoalStatus {
+  GOAL_STATUS_UNSPECIFIED = 0;
+  GOAL_STATUS_ACTIVE = 1;
+  GOAL_STATUS_PAUSED = 2;
+  GOAL_STATUS_MET = 3;
+  GOAL_STATUS_IMPOSSIBLE = 4;
+  GOAL_STATUS_UNVERIFIED = 5;
+}
+
+message GoalReviewEntry {
+  string run_id = 1;
+  GoalStatus outcome = 2;
+  string reason = 3;
+  int32 block_count = 4;
+  int64 created_at_unix_ms = 5;
+}
+
+enum ActivityCategory {
+  ACTIVITY_CATEGORY_UNSPECIFIED = 0;
+  ACTIVITY_CATEGORY_HOOK = 1;
+  ACTIVITY_CATEGORY_COMPACTION = 2;
+  ACTIVITY_CATEGORY_BACKGROUND = 3;
+  ACTIVITY_CATEGORY_MEMORY = 4;
+  ACTIVITY_CATEGORY_SUBAGENT = 5;
+  ACTIVITY_CATEGORY_GOAL = 6;
+  ACTIVITY_CATEGORY_TITLE = 7;
+  ACTIVITY_CATEGORY_MCP = 8;
+  ACTIVITY_CATEGORY_SESSION = 9;
+  ACTIVITY_CATEGORY_WORKFLOW = 10;
+  ACTIVITY_CATEGORY_TEAM = 11;
+}
+
+message ActivityEntry {
+  string id = 1;
+  string session_id = 2;
+  string run_id = 3;
+  ActivityCategory category = 4;
+  string source = 5;
+  string summary = 6;
+  string detail = 7;
+  int64 created_at_unix_ms = 8;
 }
 
 // Project memory item dispatched to stateless workers.

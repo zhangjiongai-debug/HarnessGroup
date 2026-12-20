@@ -91,6 +91,13 @@ message SessionSummary {
   string last_pause_detail = 11;
   string last_goal_unverified_reason = 12;
   int32 pending_interrupt_count = 13;
+  bool chat_only = 14;
+  bool plan_mode = 15;
+  bool plan_pending_approval = 16;
+  string goal_condition = 17;
+  GoalStatus goal_status = 18;
+  bool goal_paused = 19;
+  bool manual_title = 20;
 }
 
 message SessionDetail {
@@ -108,11 +115,14 @@ message SessionDetail {
   repeated ChatMessage archive = 13;
   repeated string goal_reviews = 14;
   string last_push_error = 12;
+  repeated GoalReviewEntry goal_review_entries = 15;
+  repeated ActivityEntry activity_logs = 16;
 }
 
 message CreateSessionRequest {
   string project_id = 1;
   string title = 2;
+  bool chat_only = 3;
 }
 
 message CreateSessionResponse {
@@ -140,10 +150,40 @@ message ListSessionsResponse {
 message UpdateSessionRequest {
   string session_id = 1;
   string title = 2;
+  optional bool manual_title = 3;
+  optional string project_id = 4;
+  optional bool chat_only = 5;
+  optional bool plan_mode = 6;
+  optional string goal_condition = 7;
+  optional bool goal_paused = 8;
+  optional GoalStatus goal_status = 9;
 }
 
 message UpdateSessionResponse {
   SessionSummary summary = 1;
+}
+
+message DuplicateSessionRequest {
+  string session_id = 1;
+  string title = 2;
+}
+
+message DuplicateSessionResponse {
+  SessionDetail session = 1;
+}
+
+message GenerateSessionTitleRequest {
+  string session_id = 1;
+  string run_id = 2;
+  string auxiliary_model_profile_id = 3;
+  string main_model_profile_id = 4;
+}
+
+message GenerateSessionTitleResponse {
+  SessionSummary summary = 1;
+  string generated_title = 2;
+  bool updated = 3;
+  UsageRecord usage_record = 4;
 }
 
 message DeleteSessionRequest {
@@ -422,6 +462,8 @@ service CatalogService {
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   rpc UpdateSession(UpdateSessionRequest) returns (UpdateSessionResponse);
+  rpc DuplicateSession(DuplicateSessionRequest) returns (DuplicateSessionResponse);
+  rpc GenerateSessionTitle(GenerateSessionTitleRequest) returns (GenerateSessionTitleResponse);
   rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
 
   rpc UpsertModelProfile(UpsertModelProfileRequest) returns (UpsertModelProfileResponse);

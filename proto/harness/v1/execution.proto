@@ -71,6 +71,8 @@ message TaskDispatchBundle {
   repeated SessionGrant session_grants = 24;
   // Large sessions carry ID-only entries. Workers fetch their bodies via GetSession.
   repeated ChatMessage archive = 25;
+  // Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+  bool chat_only = 26;
 }
 
 // Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
@@ -98,6 +100,9 @@ message TaskCommitBundle {
   repeated CheckpointBlob checkpoint_blobs = 18;
   repeated ChatMessage archive_delta = 19;
   repeated string goal_reviews = 20;
+  GoalStatus goal_status = 21;
+  repeated GoalReviewEntry goal_review_entries = 22;
+  repeated ActivityEntry activity_logs = 23;
 }
 
 enum RunStatus {
@@ -194,6 +199,7 @@ message RunCompleted {
   TokenUsage total_usage = 2;
   string summary = 3;
   string goal_unverified_reason = 4;
+  GoalStatus goal_status = 5;
 }
 
 message RunFailed {
@@ -209,6 +215,7 @@ message RunPaused {
   GitOutcome git_outcome = 4;
   TokenUsage total_usage = 5;
   string goal_unverified_reason = 6;
+  GoalStatus goal_status = 7;
 }
 
 enum McpConnectionState {
@@ -255,6 +262,7 @@ message RunEvent {
     SandboxStatus sandbox_status = 19;
     CheckpointRecord checkpoint_created = 20;
     BrowserPageState browser_state = 21;
+    ActivityEntry activity_logged = 22;
   }
 }
 
@@ -303,6 +311,10 @@ message SubmitTurnRequest {
   // leaf paths for explicit false, zero, empty string or empty list (proto names,
   // e.g. sandbox.enabled). Unspecified fields inherit. Lists replace, never append.
   repeated string policy_override_fields = 19;
+  // Explicit chat-only mode override for this turn (S10).
+  optional bool chat_only = 20;
+  // Opt into asynchronous model-summarized title refresh after run completion (S12).
+  bool auto_title = 21;
 }
 
 message SubmitTurnResponse {

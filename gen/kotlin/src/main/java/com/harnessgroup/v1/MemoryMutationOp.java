@@ -106,7 +106,7 @@ public enum MemoryMutationOp
   }
   public static com.google.protobuf.Descriptors.EnumDescriptor
       getDescriptor() {
-    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(2);
+    return com.harnessgroup.v1.Types.getDescriptor().getEnumType(4);
   }
 
   private static final MemoryMutationOp[] VALUES = values();

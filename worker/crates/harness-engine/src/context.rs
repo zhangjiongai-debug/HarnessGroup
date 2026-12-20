@@ -193,15 +193,7 @@ pub(super) async fn summarize<S: Fn(RunEvent) + Send + Sync>(
             .await
             .map_err(|e| e.to_string())?;
         accumulate_usage(total, &resp.usage);
-        let record = UsageRecord {
-            id: Uuid::new_v4().to_string(),
-            category: UsageCategory::Compaction as i32,
-            provider_name: ep.name.clone(),
-            model: ep.model.clone(),
-            usage: Some(resp.usage),
-            recorded_at_unix_ms: now_ms(),
-        };
-        seq.emit(run_event::Payload::UsageRecorded(record.clone()));
+        let record = seq.emit_usage(UsageCategory::Compaction, &ep.name, &ep.model, resp.usage);
         records.push(record);
         let text = resp
             .blocks
@@ -283,15 +275,7 @@ pub(super) async fn rank_memories<S: Fn(RunEvent) + Send + Sync>(
         return;
     };
     accumulate_usage(total, &resp.usage);
-    let record = UsageRecord {
-        id: Uuid::new_v4().to_string(),
-        category: UsageCategory::Memory as i32,
-        provider_name: ep.name.clone(),
-        model: ep.model.clone(),
-        usage: Some(resp.usage),
-        recorded_at_unix_ms: now_ms(),
-    };
-    seq.emit(run_event::Payload::UsageRecorded(record.clone()));
+    let record = seq.emit_usage(UsageCategory::Memory, &ep.name, &ep.model, resp.usage);
     records.push(record);
     let text = resp.blocks.iter().map(block_text).collect::<String>();
     if let Ok(ids) = serde_json::from_str::<Vec<usize>>(&text) {
@@ -300,11 +284,24 @@ pub(super) async fn rank_memories<S: Fn(RunEvent) + Send + Sync>(
             .take(8)
             .filter_map(|i| memories.get(i).map(|m| m.slug.clone()))
             .collect();
+        seq.emit_activity(
+            ActivityCategory::Memory,
+            "记忆",
+            format!("辅助模型筛选相关记忆：{} / {} 条", slugs.len(), memories.len()),
+            slugs.join(", "),
+        );
         memories.sort_by_key(|m| {
             slugs
                 .iter()
                 .position(|s| s == &m.slug)
                 .unwrap_or(usize::MAX)
         });
+    } else {
+        seq.emit_activity(
+            ActivityCategory::Memory,
+            "记忆",
+            format!("记忆筛选返回无效索引，保持原有顺序（{} 条）", memories.len()),
+            "",
+        );
     }
 }

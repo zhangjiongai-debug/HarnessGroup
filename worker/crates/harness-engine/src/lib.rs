@@ -17,13 +17,14 @@ use harness_llm::{
     LlmError, LlmRequest, LlmResponse, LlmStreamDelta,
 };
 use harness_proto::harness::v1::{
-    content_block, run_event, stream_delta, BrowserController, ChatMessage, ContentBlock,
-    ExecutionPolicy, FileChangeDiff, GrantKind, ImageRef, InterruptDecision, InterruptKind,
-    InterruptRequest, InterruptResolution, McpConnectionState, MemoryItem, ModelEndpoint,
-    PauseReason, PermissionMode, RevokeSessionGrantCommand, RunCompleted, RunEvent, RunFailed,
-    RunPaused, RunStatus, RunStatusChanged, SandboxPolicy, SandboxStatus, SessionGrant,
-    SkillBundle, StreamDelta, TaskCommitBundle, TaskDispatchBundle, TodosUpdated, TokenUsage,
-    ToolInputDelta, ToolResult, ToolStartDelta, ToolUse, UsageCategory, UsageRecord,
+    content_block, run_event, stream_delta, ActivityCategory, ActivityEntry, BrowserController,
+    ChatMessage, ContentBlock, ExecutionPolicy, FileChangeDiff, GoalReviewEntry, GoalStatus,
+    GrantKind, ImageRef, InterruptDecision, InterruptKind, InterruptRequest, InterruptResolution,
+    McpConnectionState, MemoryItem, ModelEndpoint, PauseReason, PermissionMode,
+    RevokeSessionGrantCommand, RunCompleted, RunEvent, RunFailed, RunPaused, RunStatus,
+    RunStatusChanged, SandboxPolicy, SandboxStatus, SessionGrant, SkillBundle, StreamDelta,
+    TaskCommitBundle, TaskDispatchBundle, TodosUpdated, TokenUsage, ToolInputDelta, ToolResult,
+    ToolStartDelta, ToolUse, UsageCategory, UsageRecord,
 };
 use harness_sandbox::ProcessRegistry;
 use harness_tools::mcp::McpHub;
@@ -122,6 +123,7 @@ struct EventSequencer<F> {
     run_id: String,
     session_id: String,
     seq: std::sync::Mutex<u64>,
+    activities: std::sync::Mutex<Vec<ActivityEntry>>,
     sink: F,
 }
 
@@ -134,6 +136,7 @@ where
             run_id,
             session_id,
             seq: std::sync::Mutex::new(0),
+            activities: std::sync::Mutex::new(Vec::new()),
             sink,
         }
     }
@@ -151,6 +154,61 @@ where
         };
         (self.sink)(ev);
     }
+
+    fn emit_usage(
+        &self,
+        category: UsageCategory,
+        provider_name: &str,
+        model: &str,
+        usage: TokenUsage,
+    ) -> UsageRecord {
+        let rec = UsageRecord {
+            id: Uuid::new_v4().to_string(),
+            category: category as i32,
+            provider_name: provider_name.to_string(),
+            model: model.to_string(),
+            usage: Some(usage),
+            recorded_at_unix_ms: now_ms(),
+            run_id: self.run_id.clone(),
+            session_id: self.session_id.clone(),
+        };
+        self.emit(run_event::Payload::UsageRecorded(rec.clone()));
+        rec
+    }
+
+    fn emit_activity(
+        &self,
+        category: ActivityCategory,
+        source: &str,
+        summary: impl Into<String>,
+        detail: impl Into<String>,
+    ) {
+        let summary_str = summary.into();
+        if summary_str.trim().is_empty() {
+            return;
+        }
+        let entry = ActivityEntry {
+            id: Uuid::new_v4().to_string(),
+            session_id: self.session_id.clone(),
+            run_id: self.run_id.clone(),
+            category: category as i32,
+            source: source.to_string(),
+            summary: summary_str,
+            detail: detail.into(),
+            created_at_unix_ms: now_ms(),
+        };
+        if let Ok(mut list) = self.activities.lock() {
+            list.push(entry.clone());
+        }
+        self.emit(run_event::Payload::ActivityLogged(entry));
+    }
+
+    fn take_activities(&self) -> Vec<ActivityEntry> {
+        self.activities
+            .lock()
+            .map(|mut list| std::mem::take(&mut *list))
+            .unwrap_or_default()
+    }
 }
 
 fn append_background<F: Fn(RunEvent) + Send + Sync>(
@@ -159,6 +217,17 @@ fn append_background<F: Fn(RunEvent) + Send + Sync>(
     bg_done: Vec<String>,
 ) {
     if !bg_done.is_empty() {
+        let count = bg_done.len();
+        let preview: String = bg_done
+            .first()
+            .map(|s| s.chars().take(120).collect())
+            .unwrap_or_default();
+        seq.emit_activity(
+            ActivityCategory::Background,
+            "后台",
+            format!("收到 {count} 条后台任务结果"),
+            preview,
+        );
         let bg_msg = ChatMessage {
             id: Uuid::new_v4().to_string(),
             role: "user".to_string(),
@@ -600,6 +669,10 @@ where
         return compact_context_run(bundle, worker_id, llm, cancel, seq).await;
     }
 
+    if bundle.chat_only {
+        return execute_chat_only_run(bundle, worker_id, llm, cancel, seq).await;
+    }
+
     // The commit is a complete snapshot, including when setup fails before the first model call.
     let mut messages = bundle.history_messages;
     let mut archive = context::Archive::new(bundle.archive);
@@ -742,7 +815,48 @@ where
         } else {
             McpHub::connect_all(&bundle.mcp_servers, &proc_registry).await
         };
-    seq.emit(run_event::Payload::McpDiscovery(discovery));
+    seq.emit(run_event::Payload::McpDiscovery(discovery.clone()));
+    for srv in &discovery.servers {
+        let name = if srv.server_name.is_empty() {
+            srv.server_id.as_str()
+        } else {
+            srv.server_name.as_str()
+        };
+        if !srv.error.is_empty() {
+            seq.emit_activity(
+                ActivityCategory::Mcp,
+                "MCP",
+                format!("服务「{name}」连接失败"),
+                srv.error.clone(),
+            );
+        } else if !srv.tools.is_empty() {
+            seq.emit_activity(
+                ActivityCategory::Mcp,
+                "MCP",
+                format!("服务「{name}」已连接（{} 个工具）", srv.tools.len()),
+                srv.tools.join(", "),
+            );
+        }
+    }
+    if !policy.hooks.is_empty() {
+        seq.emit_activity(
+            ActivityCategory::Hook,
+            "钩子",
+            format!("本轮配置了 {} 个 Shell 钩子", policy.hooks.len()),
+            policy
+                .hooks
+                .iter()
+                .map(|h| {
+                    if h.matcher.is_empty() {
+                        h.command.clone()
+                    } else {
+                        format!("{}: {}", h.matcher, h.command)
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" ; "),
+        );
+    }
     let sandbox_policy = policy.sandbox.clone().unwrap_or(SandboxPolicy {
         enabled: true,
         allow_network: false,
@@ -831,6 +945,14 @@ where
         )
         .await;
     }
+    if !bundle.memories.is_empty() && auxiliary.is_none() {
+        seq.emit_activity(
+            ActivityCategory::Memory,
+            "记忆",
+            format!("已加载 {} 条项目记忆目录", bundle.memories.len()),
+            "",
+        );
+    }
     let mut system_prompt = build_system_prompt(
         &prepared.workspace_dir,
         &policy,
@@ -899,6 +1021,7 @@ where
     let mut pause_state: Option<(PauseReason, String, String)> = None;
     let mut goal_unverified_reason = String::new();
     let mut goal_reviews = Vec::<String>::new();
+    let mut goal_review_entries = Vec::<GoalReviewEntry>::new();
     let mut goal_blocks = 0;
     let goal_limit = if policy.goal_block_limit > 0 {
         policy.goal_block_limit
@@ -906,10 +1029,18 @@ where
         8
     };
     let has_goal = has_active_goal(&policy);
+    let mut goal_status = if has_goal {
+        GoalStatus::Active as i32
+    } else if policy.goal_paused && !policy.goal_condition.is_empty() {
+        GoalStatus::Paused as i32
+    } else {
+        GoalStatus::Unspecified as i32
+    };
     if has_goal {
         goal_reviews.push(format!("目标：{}", policy.goal_condition));
     } else if policy.goal_paused && !policy.goal_condition.is_empty() {
         goal_reviews.push("本轮暂停目标评估".into());
+        seq.emit_activity(ActivityCategory::Goal, "目标", "本轮暂停目标评估", "");
     }
     let mut last_todo = 0;
     let mut initial_reminder = false;
@@ -1038,6 +1169,17 @@ where
                 .await
                 {
                     Ok(summary) => {
+                        let label = if requested {
+                            "模型主动压缩上下文完成"
+                        } else {
+                            "自动压缩上下文完成"
+                        };
+                        seq.emit_activity(
+                            ActivityCategory::Compaction,
+                            "压缩",
+                            format!("{label}（保留前段归档 {} 条）", messages.len()),
+                            "",
+                        );
                         messages = build_compacted_history_with_label(
                             &messages,
                             &summary,
@@ -1046,6 +1188,12 @@ where
                         last_usage_snapshot = None;
                     }
                     Err(e) => {
+                        seq.emit_activity(
+                            ActivityCategory::Compaction,
+                            "压缩",
+                            "自动压缩上下文失败，保留原历史",
+                            e.clone(),
+                        );
                         pending_stall_warning = Some(format!(
                             "Compaction failed. Original history preserved: {e}"
                         ));
@@ -1146,12 +1294,24 @@ where
                 )
                 .await;
                 if let Ok(summary) = summary {
+                    seq.emit_activity(
+                        ActivityCategory::Compaction,
+                        "压缩",
+                        "输入超长，已执行被动上下文压缩并重试",
+                        "",
+                    );
                     messages =
                         build_compacted_history_with_label(&messages, &summary, "Reactive compact");
                     last_usage_snapshot = None;
                     advance_round = false;
                     continue;
                 }
+                seq.emit_activity(
+                    ActivityCategory::Compaction,
+                    "压缩",
+                    "被动上下文压缩失败",
+                    e.to_string(),
+                );
                 error_message = format!("提示超过模型上下文上限，被动压缩未能缩减：{e}");
                 break;
             }
@@ -1177,15 +1337,12 @@ where
                 message_chars: outgoing_chars,
             });
         }
-        let u_rec = UsageRecord {
-            id: Uuid::new_v4().to_string(),
-            category: UsageCategory::Main as i32,
-            provider_name: main_model.name.clone(),
-            model: main_model.model.clone(),
-            usage: Some(resp.usage),
-            recorded_at_unix_ms: now_ms(),
-        };
-        seq.emit(run_event::Payload::UsageRecorded(u_rec.clone()));
+        let u_rec = seq.emit_usage(
+            UsageCategory::Main,
+            &main_model.name,
+            &main_model.model,
+            resp.usage,
+        );
         usage_records.push(u_rec);
 
         let mut tool_uses: Vec<ToolUse> = Vec::new();
@@ -1469,8 +1626,22 @@ where
                 .await
                 {
                     GoalEvalOutcome::Met(reason) => {
+                        goal_status = GoalStatus::Met as i32;
                         goal_reviews
                             .push(format!("目标已达成（此前阻止 {goal_blocks} 次）：{reason}"));
+                        goal_review_entries.push(GoalReviewEntry {
+                            run_id: bundle.run_id.clone(),
+                            outcome: GoalStatus::Met as i32,
+                            reason: reason.clone(),
+                            block_count: goal_blocks,
+                            created_at_unix_ms: now_ms(),
+                        });
+                        seq.emit_activity(
+                            ActivityCategory::Goal,
+                            "目标",
+                            format!("目标已达成（此前阻止 {goal_blocks} 次）"),
+                            reason.clone(),
+                        );
                         goal_unverified_reason.clear();
                         seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
                             status: RunStatus::Running as i32,
@@ -1485,7 +1656,26 @@ where
                         goal_reviews.push(format!(
                             "目标未达成，阻止 {goal_blocks}/{goal_limit}：{feedback}"
                         ));
-                        if goal_blocks >= goal_limit {
+                        let hit_limit = goal_blocks >= goal_limit;
+                        goal_review_entries.push(GoalReviewEntry {
+                            run_id: bundle.run_id.clone(),
+                            outcome: if hit_limit {
+                                GoalStatus::Unverified as i32
+                            } else {
+                                GoalStatus::Active as i32
+                            },
+                            reason: feedback.clone(),
+                            block_count: goal_blocks,
+                            created_at_unix_ms: now_ms(),
+                        });
+                        seq.emit_activity(
+                            ActivityCategory::Goal,
+                            "目标",
+                            format!("目标未达成（阻止 {goal_blocks}/{goal_limit}）"),
+                            feedback.clone(),
+                        );
+                        if hit_limit {
+                            goal_status = GoalStatus::Unverified as i32;
                             goal_unverified_reason =
                                 format!("目标评估已达连续阻止上限 {goal_limit} 次：{feedback}");
                             goal_reviews.push(goal_unverified_reason.clone());
@@ -1524,11 +1714,25 @@ where
                         continue;
                     }
                     GoalEvalOutcome::Impossible(reason) => {
+                        goal_status = GoalStatus::Impossible as i32;
                         goal_unverified_reason = format!("目标无法完成：{reason}");
                         goal_reviews.push(format!(
                             "{}（此前阻止 {goal_blocks} 次）",
                             goal_unverified_reason
                         ));
+                        goal_review_entries.push(GoalReviewEntry {
+                            run_id: bundle.run_id.clone(),
+                            outcome: GoalStatus::Impossible as i32,
+                            reason: reason.clone(),
+                            block_count: goal_blocks,
+                            created_at_unix_ms: now_ms(),
+                        });
+                        seq.emit_activity(
+                            ActivityCategory::Goal,
+                            "目标",
+                            format!("目标无法完成（此前阻止 {goal_blocks} 次）"),
+                            reason.clone(),
+                        );
                         seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
                             status: RunStatus::Running as i32,
                             detail: format!("目标无法完成：{reason}"),
@@ -1538,8 +1742,22 @@ where
                         }));
                     }
                     GoalEvalOutcome::Unverified(reason) => {
+                        goal_status = GoalStatus::Unverified as i32;
                         let msg = format!("目标未验证：{reason}");
                         goal_reviews.push(format!("{msg}（此前阻止 {goal_blocks} 次）"));
+                        goal_review_entries.push(GoalReviewEntry {
+                            run_id: bundle.run_id.clone(),
+                            outcome: GoalStatus::Unverified as i32,
+                            reason: reason.clone(),
+                            block_count: goal_blocks,
+                            created_at_unix_ms: now_ms(),
+                        });
+                        seq.emit_activity(
+                            ActivityCategory::Goal,
+                            "目标",
+                            msg.clone(),
+                            format!("此前阻止 {goal_blocks} 次"),
+                        );
                         goal_unverified_reason = msg.clone();
                         seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
                             status: RunStatus::Running as i32,
@@ -1674,15 +1892,28 @@ where
                         let out = match tu.name.as_str() {
                             "compact" => {
                                 compact_requested = true;
+                                seq.emit_activity(
+                                    ActivityCategory::Compaction,
+                                    "压缩",
+                                    "模型主动请求在下一轮前压缩上下文",
+                                    "",
+                                );
                                 harness_tools::ToolExecutionOutput::ok("Compaction scheduled before the next request. The entire pending batch will be retained.")
                             }
                             "read_archive" => {
+                                let pos = parsed_input["position"].as_u64().unwrap_or(1);
+                                seq.emit_activity(
+                                    ActivityCategory::Compaction,
+                                    "压缩",
+                                    format!("回查归档记录（位置 {pos}）"),
+                                    "",
+                                );
                                 archive
                                     .read(&parsed_input, tools.artifacts.as_ref(), &cancel)
                                     .await
                             }
                             _ => {
-                                approvals
+                                let res = approvals
                                     .execute_tool_call(
                                         "main",
                                         &tools,
@@ -1691,7 +1922,25 @@ where
                                         &policy,
                                         None,
                                     )
-                                    .await
+                                    .await;
+                                if tu.name == "bash"
+                                    && parsed_input["run_in_background"].as_bool() == Some(true)
+                                    && !res.is_error
+                                {
+                                    let cmd_preview: String = parsed_input["command"]
+                                        .as_str()
+                                        .unwrap_or_default()
+                                        .chars()
+                                        .take(80)
+                                        .collect();
+                                    seq.emit_activity(
+                                        ActivityCategory::Background,
+                                        "后台",
+                                        format!("已启动后台命令：{cmd_preview}"),
+                                        res.content.chars().take(120).collect::<String>(),
+                                    );
+                                }
+                                res
                             }
                         };
                         for diff in out.file_diffs {
@@ -2033,6 +2282,7 @@ where
             git_outcome: git_outcome.clone(),
             total_usage: Some(total_usage),
             goal_unverified_reason: goal_unverified_reason.clone(),
+            goal_status,
         }));
         (p_reason as i32, p_detail)
     } else {
@@ -2046,11 +2296,13 @@ where
             total_usage: Some(total_usage),
             summary,
             goal_unverified_reason: goal_unverified_reason.clone(),
+            goal_status,
         }));
         (PauseReason::Unspecified as i32, String::new())
     };
 
     let (checkpoints, checkpoint_blobs) = tools.checkpoints.snapshot_for_commit();
+    let activity_logs = seq.take_activities();
 
     TaskCommitBundle {
         run_id: bundle.run_id,
@@ -2058,6 +2310,9 @@ where
         cancelled: was_cancelled,
         error_message,
         goal_reviews,
+        goal_status,
+        goal_review_entries,
+        activity_logs,
         archive_delta: archive.delta(),
         final_messages: messages,
         replace_todos: true,
@@ -2919,15 +3174,12 @@ where
         .await
         .ok()?;
     accumulate_usage(total_usage, &resp.usage);
-    let record = UsageRecord {
-        id: Uuid::new_v4().to_string(),
-        category: UsageCategory::Main as i32,
-        provider_name: endpoint.name.clone(),
-        model: endpoint.model.clone(),
-        usage: Some(resp.usage),
-        recorded_at_unix_ms: now_ms(),
-    };
-    seq.emit(run_event::Payload::UsageRecorded(record.clone()));
+    let record = seq.emit_usage(
+        UsageCategory::Main,
+        &endpoint.name,
+        &endpoint.model,
+        resp.usage,
+    );
     usage_records.push(record);
     let text = resp
         .blocks
@@ -3008,6 +3260,17 @@ where
         workspace_dir.display(),
         if readonly { " You are in READ-ONLY mode: do not modify files or run mutating commands." } else { "" },
         timeout_secs
+    );
+    let prompt_preview: String = prompt.chars().take(80).collect();
+    seq.emit_activity(
+        ActivityCategory::Subagent,
+        "委派",
+        format!(
+            "启动{}子智能体（{}）",
+            if readonly { "只读" } else { "读写" },
+            model.model
+        ),
+        prompt_preview,
     );
     let tools = tools.for_subagent().with_model_vision(
         model.model.clone(),
@@ -3135,15 +3398,12 @@ where
                 message_chars: outgoing_chars,
             });
         }
-        let u_rec = UsageRecord {
-            id: Uuid::new_v4().to_string(),
-            category: UsageCategory::Subagent as i32,
-            provider_name: model.name.clone(),
-            model: model.model.clone(),
-            usage: Some(resp.usage),
-            recorded_at_unix_ms: now_ms(),
-        };
-        seq.emit(run_event::Payload::UsageRecorded(u_rec.clone()));
+        let u_rec = seq.emit_usage(
+            UsageCategory::Subagent,
+            &model.name,
+            &model.model,
+            resp.usage,
+        );
         usage_records.push(u_rec);
 
         let mut tool_uses = Vec::new();
@@ -3284,6 +3544,12 @@ where
 
         if tool_uses.is_empty() {
             let final_text = joined_text.trim().to_string();
+            seq.emit_activity(
+                ActivityCategory::Subagent,
+                "委派",
+                format!("子智能体完成（第 {round} 轮）"),
+                final_text.chars().take(120).collect::<String>(),
+            );
             return harness_tools::ToolExecutionOutput::ok(if final_text.is_empty() {
                 "(subagent returned empty response)".to_string()
             } else {
@@ -3858,15 +4124,12 @@ where
     };
 
     accumulate_usage(total_usage, &resp.usage);
-    let record = UsageRecord {
-        id: Uuid::new_v4().to_string(),
-        category: UsageCategory::Evaluator as i32,
-        provider_name: endpoint.name.clone(),
-        model: endpoint.model.clone(),
-        usage: Some(resp.usage),
-        recorded_at_unix_ms: now_ms(),
-    };
-    seq.emit(run_event::Payload::UsageRecorded(record.clone()));
+    let record = seq.emit_usage(
+        UsageCategory::Evaluator,
+        &endpoint.name,
+        &endpoint.model,
+        resp.usage,
+    );
     usage_records.push(record);
 
     if resp.is_max_tokens_stop() {
@@ -4113,6 +4376,12 @@ where
     };
     let compacted = build_compacted_history(&history, &summary);
     let done = format!("上下文压缩完成（{}）", duration_text(started));
+    seq.emit_activity(
+        ActivityCategory::Compaction,
+        "压缩",
+        done.clone(),
+        format!("已归档 {} 条历史消息", history.len()),
+    );
     seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
         status: RunStatus::Finalizing as i32,
         detail: done.clone(),
@@ -4125,6 +4394,7 @@ where
         total_usage: Some(usage),
         summary: done,
         goal_unverified_reason: String::new(),
+        goal_status: GoalStatus::Unspecified as i32,
     }));
     TaskCommitBundle {
         run_id: bundle.run_id,
@@ -4132,8 +4402,395 @@ where
         final_messages: compacted,
         archive_delta: archive.delta(),
         usage_records: records,
+        activity_logs: seq.take_activities(),
         commit_version: 1,
         final_todos: bundle.todos,
+        ..Default::default()
+    }
+}
+
+/// S10: Explicit pure-chat execution path.
+/// Never materializes a workspace or Git repo, never connects MCP servers, never loads project rules,
+/// skills, memory, hooks, or tools, and sends an empty tools list to the model.
+async fn execute_chat_only_run<F>(
+    mut bundle: TaskDispatchBundle,
+    worker_id: String,
+    llm: LlmClient,
+    cancel: CancellationToken,
+    seq: Arc<EventSequencer<F>>,
+) -> TaskCommitBundle
+where
+    F: Fn(RunEvent) + Send + Sync + 'static,
+{
+    let mut messages = bundle.history_messages;
+    let mut archive = context::Archive::new(bundle.archive);
+    repair_dangling_tool_uses(&mut messages);
+    let anchor_message_count = messages.len() as i32;
+
+    let is_continue = bundle.continue_run && bundle.user_input.is_none();
+    if let Some(mut user_in) = bundle.user_input {
+        if user_in.id.is_empty() {
+            user_in.id = Uuid::new_v4().to_string();
+        }
+        if user_in.role.is_empty() {
+            user_in.role = "user".to_string();
+        }
+        if user_in.created_at_unix_ms == 0 {
+            user_in.created_at_unix_ms = now_ms();
+        }
+        messages.push(user_in);
+    }
+
+    struct ChatModelGuard(ModelEndpoint);
+    impl std::ops::Deref for ChatModelGuard {
+        type Target = ModelEndpoint;
+        fn deref(&self) -> &Self::Target {
+            &self.0
+        }
+    }
+    impl Drop for ChatModelGuard {
+        fn drop(&mut self) {
+            zeroize::Zeroize::zeroize(&mut self.0.api_key);
+        }
+    }
+    let (extracted_main, extracted_lightweight) = match bundle.models.as_mut() {
+        Some(m) => (m.main.take(), m.lightweight.take()),
+        None => (None, None),
+    };
+    let lightweight_model = extracted_lightweight.map(ChatModelGuard);
+    let Some(main_model) = extracted_main.map(ChatModelGuard) else {
+        let msg = "未配置主模型 (ModelRouting.main 为空)".to_string();
+        seq.emit(run_event::Payload::RunFailed(RunFailed {
+            code: "MISSING_MODEL".to_string(),
+            message: msg.clone(),
+            retryable: false,
+        }));
+        return TaskCommitBundle {
+            run_id: bundle.run_id,
+            session_id: bundle.session_id,
+            error_message: msg,
+            final_messages: messages,
+            commit_version: 1,
+            ..Default::default()
+        };
+    };
+
+    if !harness_llm::model_accepts_images(&main_model.0.model)
+        && (messages.len() as i32) > anchor_message_count
+        && messages
+            .last()
+            .is_some_and(|m| m.role == "user" && !message_images(m).is_empty())
+    {
+        let msg = format!(
+            "当前模型 {} 不支持图片输入：请切换到支持图片的模型",
+            main_model.0.model
+        );
+        seq.emit(run_event::Payload::RunFailed(RunFailed {
+            code: "IMAGE_NOT_SUPPORTED".to_string(),
+            message: msg.clone(),
+            retryable: false,
+        }));
+        return TaskCommitBundle {
+            run_id: bundle.run_id,
+            session_id: bundle.session_id,
+            error_message: msg,
+            final_messages: messages,
+            commit_version: 1,
+            ..Default::default()
+        };
+    }
+
+    let policy = bundle.policy.clone().unwrap_or_else(default_policy);
+    let system_prompt = "You are HarnessGroup. Answer in the user's language. No project is bound to this conversation (chat-only mode). You cannot access files, repositories, tools, memory, skills, MCP servers, or workflows. If a task requires these capabilities, ask the user to bind a project to this conversation.".to_string();
+    let prompt_cache_key = Some(format!("hg-chat-{}", bundle.session_id));
+    let compaction_cfg = CompactionConfig::from_policy(&policy, &main_model.model);
+
+    if is_continue {
+        prepare_continue_history(&mut messages, &[], &seq);
+    }
+
+    let mut usage_records: Vec<UsageRecord> = Vec::new();
+    let mut total_usage = TokenUsage::default();
+    let mut error_message = String::new();
+    let mut pause_state: Option<(PauseReason, String, String)> = None;
+    let mut last_usage_snapshot: Option<UsageSnapshot> = None;
+    let mut reactive_retries: usize = 0;
+    let mut max_tokens_continuations: usize = 0;
+    let mut thinking_only_retries: usize = 0;
+    let mut correction: Option<&'static str> = None;
+
+    seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
+        status: RunStatus::Running as i32,
+        detail: "纯聊天模式，正在生成回复…".to_string(),
+        worker_id: worker_id.clone(),
+        round: 1,
+        max_rounds: 0,
+    }));
+
+    loop {
+        if cancel.is_cancelled() {
+            break;
+        }
+        if compaction_cfg.exceeds_budget(&messages, last_usage_snapshot) && messages.len() > 1 {
+            archive.capture(&messages);
+            let mut candidate = messages.clone();
+            context::age_images(&mut candidate);
+            let end = context::pending_start(&candidate);
+            if end > 0 {
+                let ep = lightweight_model.as_deref().unwrap_or(&main_model);
+                if let Ok(summary) = context::summarize(
+                    &llm,
+                    ep,
+                    &messages[..end],
+                    &cancel,
+                    &seq,
+                    &mut usage_records,
+                    &mut total_usage,
+                    80000,
+                    Some(&archive),
+                )
+                .await
+                {
+                    seq.emit_activity(
+                        ActivityCategory::Compaction,
+                        "压缩",
+                        "纯聊天自动压缩上下文完成",
+                        "",
+                    );
+                    messages = build_compacted_history_with_label(
+                        &messages,
+                        &summary,
+                        "Context compacted",
+                    );
+                    last_usage_snapshot = None;
+                }
+            }
+        }
+
+        let mut outgoing = messages.clone();
+        append_correction(&mut outgoing, correction.take());
+        let outgoing_chars = estimate_message_chars(&outgoing);
+        let assistant_msg_id = Uuid::new_v4().to_string();
+        let req = LlmRequest {
+            system: system_prompt.clone(),
+            messages: outgoing,
+            tools: Vec::new(),
+            prompt_cache_key: prompt_cache_key.clone(),
+        };
+
+        let resp = match complete_model_with_retry(
+            &llm,
+            &main_model,
+            &req,
+            &cancel,
+            &seq,
+            &assistant_msg_id,
+        )
+        .await
+        {
+            Ok(r) => r,
+            Err(LlmError::Cancelled) => break,
+            Err(e) if e.is_context_exceeded() && reactive_retries < 1 => {
+                reactive_retries += 1;
+                let comp_ep = lightweight_model.as_deref().unwrap_or(&main_model);
+                archive.capture(&messages);
+                let end = context::pending_start(&messages);
+                if let Ok(summary) = context::summarize(
+                    &llm,
+                    comp_ep,
+                    &messages[..end],
+                    &cancel,
+                    &seq,
+                    &mut usage_records,
+                    &mut total_usage,
+                    24000,
+                    Some(&archive),
+                )
+                .await
+                {
+                    seq.emit_activity(
+                        ActivityCategory::Compaction,
+                        "压缩",
+                        "纯聊天输入超长，已执行被动压缩并重试",
+                        "",
+                    );
+                    messages = build_compacted_history_with_label(
+                        &messages,
+                        &summary,
+                        "Reactive compact",
+                    );
+                    last_usage_snapshot = None;
+                    continue;
+                }
+                error_message = format!("提示超过模型上下文上限，被动压缩未能缩减：{e}");
+                break;
+            }
+            Err(e) => {
+                error_message = e.to_string();
+                break;
+            }
+        };
+
+        if response_is_empty(&resp) {
+            error_message = "模型返回了空回复（无文本内容），任务未正常完成".to_string();
+            break;
+        }
+
+        accumulate_usage(&mut total_usage, &resp.usage);
+        if resp.usage.input_tokens > 0 {
+            last_usage_snapshot = Some(UsageSnapshot {
+                input_tokens: resp.usage.input_tokens,
+                message_chars: outgoing_chars,
+            });
+        }
+        let u_rec = seq.emit_usage(
+            UsageCategory::Main,
+            &main_model.name,
+            &main_model.model,
+            resp.usage,
+        );
+        usage_records.push(u_rec);
+
+        let mut plain_texts: Vec<String> = Vec::new();
+        let mut has_tool_use = false;
+        for b in &resp.blocks {
+            match &b.kind {
+                Some(content_block::Kind::Text(t)) => plain_texts.push(t.clone()),
+                Some(content_block::Kind::ToolUse(_)) => has_tool_use = true,
+                _ => {}
+            }
+        }
+        let joined_text = plain_texts.join("\n");
+
+        if resp.is_max_tokens_stop() {
+            let assistant_msg = ChatMessage {
+                id: assistant_msg_id,
+                role: "assistant".to_string(),
+                blocks: resp.blocks,
+                created_at_unix_ms: now_ms(),
+                ..Default::default()
+            };
+            seq.emit(run_event::Payload::MessageAppended(assistant_msg.clone()));
+            messages.push(assistant_msg);
+            if max_tokens_continuations < MAX_TOKENS_CONTINUATION_CAP {
+                max_tokens_continuations += 1;
+                let cont_msg = ChatMessage {
+                    id: Uuid::new_v4().to_string(),
+                    role: "user".to_string(),
+                    blocks: vec![ContentBlock {
+                        kind: Some(content_block::Kind::Text(
+                            "[Max tokens reached] Continue directly from where you stopped without repeating already-written content.".to_string(),
+                        )),
+                    }],
+                    created_at_unix_ms: now_ms(),
+                    synthetic: true,
+                    ..Default::default()
+                };
+                seq.emit(run_event::Payload::MessageAppended(cont_msg.clone()));
+                messages.push(cont_msg);
+                continue;
+            }
+            let detail = format!(
+                "自动续写 {MAX_TOKENS_CONTINUATION_CAP} 次后仍达到 token 上限，已暂停"
+            );
+            pause_state = Some((PauseReason::MaxTokens, detail, joined_text));
+            break;
+        }
+
+        if !has_tool_use && response_is_thinking_only(&resp) {
+            if thinking_only_retries < THINKING_ONLY_RETRY_CAP {
+                thinking_only_retries += 1;
+                correction = Some(THINKING_ONLY_PROMPT);
+                continue;
+            }
+            let detail = "模型仅返回思考过程而未输出可见答复，已暂停".to_string();
+            pause_state = Some((PauseReason::MalformedToolCall, detail.clone(), detail));
+            break;
+        }
+
+        // Never execute any hallucinated tool calls in chat-only mode; strip ToolUse blocks if any.
+        let clean_blocks: Vec<ContentBlock> = if has_tool_use {
+            let mut kept: Vec<ContentBlock> = resp
+                .blocks
+                .into_iter()
+                .filter(|b| !matches!(b.kind, Some(content_block::Kind::ToolUse(_))))
+                .collect();
+            if kept.is_empty() {
+                kept.push(ContentBlock {
+                    kind: Some(content_block::Kind::Text(
+                        "当前为纯聊天模式，未绑定项目，无法调用工具。如需操作文件或执行命令，请先为会话绑定项目。".to_string(),
+                    )),
+                });
+            }
+            kept
+        } else {
+            resp.blocks
+        };
+
+        let assistant_msg = ChatMessage {
+            id: assistant_msg_id,
+            role: "assistant".to_string(),
+            blocks: clean_blocks,
+            created_at_unix_ms: now_ms(),
+            ..Default::default()
+        };
+        seq.emit(run_event::Payload::MessageAppended(assistant_msg.clone()));
+        messages.push(assistant_msg);
+        break;
+    }
+
+    let was_cancelled = cancel.is_cancelled();
+    let (commit_pause_reason, commit_pause_detail) = if was_cancelled {
+        let cancel_detail = "用户已停止任务".to_string();
+        seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
+            status: RunStatus::Cancelled as i32,
+            detail: cancel_detail.clone(),
+            worker_id,
+            round: 0,
+            max_rounds: 0,
+        }));
+        (PauseReason::UserStopped as i32, cancel_detail)
+    } else if !error_message.is_empty() {
+        seq.emit(run_event::Payload::RunFailed(RunFailed {
+            code: "LLM_OR_RUNTIME_ERROR".to_string(),
+            message: error_message.clone(),
+            retryable: true,
+        }));
+        (PauseReason::Unspecified as i32, String::new())
+    } else if let Some((p_reason, p_detail, handoff_summary)) = pause_state {
+        seq.emit(run_event::Payload::RunPaused(RunPaused {
+            reason: p_reason as i32,
+            detail: p_detail.clone(),
+            handoff_summary,
+            git_outcome: None,
+            total_usage: Some(total_usage),
+            goal_unverified_reason: String::new(),
+            goal_status: GoalStatus::Unspecified as i32,
+        }));
+        (p_reason as i32, p_detail)
+    } else {
+        seq.emit(run_event::Payload::RunCompleted(RunCompleted {
+            git_outcome: None,
+            total_usage: Some(total_usage),
+            summary: "Completed".to_string(),
+            goal_unverified_reason: String::new(),
+            goal_status: GoalStatus::Unspecified as i32,
+        }));
+        (PauseReason::Unspecified as i32, String::new())
+    };
+
+    TaskCommitBundle {
+        run_id: bundle.run_id,
+        session_id: bundle.session_id,
+        cancelled: was_cancelled,
+        error_message,
+        archive_delta: archive.delta(),
+        final_messages: messages,
+        commit_version: 1,
+        usage_records,
+        activity_logs: seq.take_activities(),
+        pause_reason: commit_pause_reason,
+        pause_detail: commit_pause_detail,
         ..Default::default()
     }
 }

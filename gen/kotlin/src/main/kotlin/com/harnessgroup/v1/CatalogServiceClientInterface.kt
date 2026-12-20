@@ -27,6 +27,10 @@ public interface CatalogServiceClientInterface {
 
   public suspend fun updateSession(request: UpdateSessionRequest, headers: Headers = emptyMap()): ResponseMessage<UpdateSessionResponse>
 
+  public suspend fun duplicateSession(request: DuplicateSessionRequest, headers: Headers = emptyMap()): ResponseMessage<DuplicateSessionResponse>
+
+  public suspend fun generateSessionTitle(request: GenerateSessionTitleRequest, headers: Headers = emptyMap()): ResponseMessage<GenerateSessionTitleResponse>
+
   public suspend fun deleteSession(request: DeleteSessionRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteSessionResponse>
 
   public suspend fun upsertModelProfile(request: UpsertModelProfileRequest, headers: Headers = emptyMap()): ResponseMessage<UpsertModelProfileResponse>

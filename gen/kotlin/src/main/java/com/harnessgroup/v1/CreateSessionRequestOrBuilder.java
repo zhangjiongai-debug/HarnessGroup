@@ -33,4 +33,10 @@ public interface CreateSessionRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTitleBytes();
+
+  /**
+   * <code>bool chat_only = 3 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  boolean getChatOnly();
 }

@@ -345,4 +345,33 @@ public interface SubmitTurnRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPolicyOverrideFieldsBytes(int index);
+
+  /**
+   * <pre>
+   * Explicit chat-only mode override for this turn (S10).
+   * </pre>
+   *
+   * <code>optional bool chat_only = 20 [json_name = "chatOnly"];</code>
+   * @return Whether the chatOnly field is set.
+   */
+  boolean hasChatOnly();
+  /**
+   * <pre>
+   * Explicit chat-only mode override for this turn (S10).
+   * </pre>
+   *
+   * <code>optional bool chat_only = 20 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  boolean getChatOnly();
+
+  /**
+   * <pre>
+   * Opt into asynchronous model-summarized title refresh after run completion (S12).
+   * </pre>
+   *
+   * <code>bool auto_title = 21 [json_name = "autoTitle"];</code>
+   * @return The autoTitle.
+   */
+  boolean getAutoTitle();
 }

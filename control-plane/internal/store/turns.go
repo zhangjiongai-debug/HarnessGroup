@@ -85,6 +85,7 @@ func activateTurn(detail *v1.SessionDetail, runID string, input *v1.ChatMessage)
 	summary.LastPauseReason = v1.PauseReason_PAUSE_REASON_UNSPECIFIED
 	summary.LastPauseDetail = ""
 	summary.LastGoalUnverifiedReason = ""
+	summary.PlanPendingApproval = false
 	summary.UpdatedAtUnixMs = time.Now().UnixMilli()
 	// Keep a snapshot of the previous history while persisting the current input
 	// for clients reconnecting or following the next run from another device.
@@ -98,7 +99,7 @@ func activateTurn(detail *v1.SessionDetail, runID string, input *v1.ChatMessage)
 		// promotion. Continue, compaction and setup retries keep the old one.
 		detail.Todos = nil
 		detail.Messages = append(detail.Messages, input)
-		if summary.Title == "新会话" {
+		if summary.Title == "新会话" && !summary.ManualTitle {
 			for _, b := range input.Blocks {
 				title := []rune(strings.TrimSpace(strings.ReplaceAll(b.GetText(), "\n", " ")))
 				if len(title) > 0 {
@@ -113,11 +114,13 @@ func activateTurn(detail *v1.SessionDetail, runID string, input *v1.ChatMessage)
 		RunID: runID,
 		Input: input,
 		Session: &v1.SessionDetail{
-			Summary:  summary,
-			Messages: history,
-			Archive:  detail.Archive, GoalReviews: detail.GoalReviews,
-			Todos:           detail.Todos,
-			LatestDiffPatch: detail.LatestDiffPatch,
+			Summary:           proto.Clone(summary).(*v1.SessionSummary),
+			Messages:          history,
+			Archive:           detail.Archive,
+			GoalReviews:       detail.GoalReviews,
+			GoalReviewEntries: detail.GoalReviewEntries,
+			Todos:             detail.Todos,
+			LatestDiffPatch:   detail.LatestDiffPatch,
 		},
 	}
 }
@@ -169,6 +172,9 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 		}
 	} else if (req.CompactContext || req.ContinueRun) && len(detail.Messages) == 0 {
 		return nil, ErrEmptySession
+	}
+	if !detail.Summary.ChatOnly && req.PolicyOverride != nil {
+		syncSessionPlanAndGoalFromRequest(detail.Summary, req.PolicyOverride, req.PolicyOverrideFields)
 	}
 	ready := activateTurn(detail, rec.RunId, input)
 	// An inline retry may supply either the refreshed snapshot or the original
@@ -231,4 +237,68 @@ func (s *SQLiteStore) CancelWaitingTurn(ctx context.Context, id string) (bool, e
 		return false, err
 	}
 	return true, tx.Commit()
+}
+
+func hasPolicyOverrideField(fields []string, name string) bool {
+	for _, f := range fields {
+		if f == name {
+			return true
+		}
+	}
+	return false
+}
+
+// syncSessionPlanAndGoalFromRequest keeps server-held session plan & goal state in sync
+// when a turn explicitly supplies policy_override fields (e.g. legacy clients or API callers),
+// while guaranteeing that an already-MET goal is never silently re-activated.
+func syncSessionPlanAndGoalFromRequest(sum *v1.SessionSummary, ov *v1.ExecutionPolicy, fields []string) {
+	if sum == nil || ov == nil {
+		return
+	}
+	if ov.PlanMode {
+		sum.PlanMode = true
+	} else if hasPolicyOverrideField(fields, "plan_mode") {
+		sum.PlanMode = false
+		sum.PlanPendingApproval = false
+	}
+
+	trimmedGoal := strings.TrimSpace(ov.GoalCondition)
+	if trimmedGoal != "" {
+		if trimmedGoal != sum.GoalCondition {
+			// A genuinely new goal replaces the previous goal and activates evaluation.
+			sum.GoalCondition = trimmedGoal
+			sum.GoalPaused = ov.GoalPaused
+			if ov.GoalPaused {
+				sum.GoalStatus = v1.GoalStatus_GOAL_STATUS_PAUSED
+			} else {
+				sum.GoalStatus = v1.GoalStatus_GOAL_STATUS_ACTIVE
+			}
+		} else if sum.GoalStatus != v1.GoalStatus_GOAL_STATUS_MET {
+			// Same goal that has NOT been met yet: sync pause toggle if provided.
+			if ov.GoalPaused {
+				sum.GoalPaused = true
+				sum.GoalStatus = v1.GoalStatus_GOAL_STATUS_PAUSED
+			} else if hasPolicyOverrideField(fields, "goal_paused") {
+				sum.GoalPaused = false
+				if sum.GoalStatus == v1.GoalStatus_GOAL_STATUS_PAUSED || sum.GoalStatus == v1.GoalStatus_GOAL_STATUS_UNSPECIFIED {
+					sum.GoalStatus = v1.GoalStatus_GOAL_STATUS_ACTIVE
+				}
+			}
+		}
+	} else if hasPolicyOverrideField(fields, "goal_condition") {
+		sum.GoalCondition = ""
+		sum.GoalPaused = false
+		sum.GoalStatus = v1.GoalStatus_GOAL_STATUS_UNSPECIFIED
+		sum.LastGoalUnverifiedReason = ""
+	} else if sum.GoalCondition != "" && sum.GoalStatus != v1.GoalStatus_GOAL_STATUS_MET {
+		if ov.GoalPaused {
+			sum.GoalPaused = true
+			sum.GoalStatus = v1.GoalStatus_GOAL_STATUS_PAUSED
+		} else if hasPolicyOverrideField(fields, "goal_paused") {
+			sum.GoalPaused = false
+			if sum.GoalStatus == v1.GoalStatus_GOAL_STATUS_PAUSED || sum.GoalStatus == v1.GoalStatus_GOAL_STATUS_UNSPECIFIED {
+				sum.GoalStatus = v1.GoalStatus_GOAL_STATUS_ACTIVE
+			}
+		}
+	}
 }

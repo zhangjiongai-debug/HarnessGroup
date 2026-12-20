@@ -1088,6 +1088,21 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int CHAT_ONLY_FIELD_NUMBER = 26;
+  private boolean chatOnly_ = false;
+  /**
+   * <pre>
+   * Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+   * </pre>
+   *
+   * <code>bool chat_only = 26 [json_name = "chatOnly"];</code>
+   * @return The chatOnly.
+   */
+  @java.lang.Override
+  public boolean getChatOnly() {
+    return chatOnly_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -1161,6 +1176,9 @@ private static final long serialVersionUID = 0L;
     }
     writeSessionGrantsField(output);
     writeArchiveField(output);
+    if (chatOnly_ != false) {
+      output.writeBool(26, chatOnly_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -1296,6 +1314,10 @@ private static final long serialVersionUID = 0L;
           }
           size += 2 * count;
         }
+    if (chatOnly_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(26, chatOnly_);
+    }
     return size;
   }
   @java.lang.Override
@@ -1385,6 +1407,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getSessionGrantsList())) return false;
     if (!getArchiveList()
         .equals(other.getArchiveList())) return false;
+    if (getChatOnly()
+        != other.getChatOnly()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1475,6 +1499,9 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + ARCHIVE_FIELD_NUMBER;
       hash = (53 * hash) + getArchiveList().hashCode();
     }
+    hash = (37 * hash) + CHAT_ONLY_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getChatOnly());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1721,6 +1748,7 @@ private static final long serialVersionUID = 0L;
         archiveBuilder_.clear();
       }
       bitField0_ = (bitField0_ & ~0x01000000);;
+      chatOnly_ = false;
       return this;
     }
 
@@ -1896,6 +1924,10 @@ private static final long serialVersionUID = 0L;
       } else {
         result.archive_ = archiveBuilder_.buildProtobufList();
       }
+      }
+      if (((from_bitField0_ & 0x02000000) != 0)) {
+        result.chatOnly_ = chatOnly_;
+        
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -2205,6 +2237,9 @@ private static final long serialVersionUID = 0L;
           onChanged();
         }
       }
+      if (other.getChatOnly() != false) {
+        setChatOnly(other.getChatOnly());
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -2421,6 +2456,11 @@ private static final long serialVersionUID = 0L;
               }
               break;
             } // case 202
+            case 208: {
+              chatOnly_ = input.readBool();
+              bitField0_ |= 0x02000000;
+              break;
+            } // case 208
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -5880,6 +5920,50 @@ private static final long serialVersionUID = 0L;
       bitField0_ |= 0x01000000;
       onChanged();
       return archiveBuilder_;
+    }
+
+    private boolean chatOnly_ ;
+    /**
+     * <pre>
+     * Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+     * </pre>
+     *
+     * <code>bool chat_only = 26 [json_name = "chatOnly"];</code>
+     * @return The chatOnly.
+     */
+    @java.lang.Override
+    public boolean getChatOnly() {
+      return chatOnly_;
+    }
+    /**
+     * <pre>
+     * Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+     * </pre>
+     *
+     * <code>bool chat_only = 26 [json_name = "chatOnly"];</code>
+     * @param value The chatOnly to set.
+     * @return This builder for chaining.
+     */
+    public Builder setChatOnly(boolean value) {
+
+      chatOnly_ = value;
+      bitField0_ |= 0x02000000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+     * </pre>
+     *
+     * <code>bool chat_only = 26 [json_name = "chatOnly"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearChatOnly() {
+      bitField0_ = (bitField0_ & ~0x02000000);
+      chatOnly_ = false;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.TaskDispatchBundle)

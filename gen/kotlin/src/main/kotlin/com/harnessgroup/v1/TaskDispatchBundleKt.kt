@@ -1019,6 +1019,31 @@ public object TaskDispatchBundleKt {
     public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ChatMessage, ArchiveProxy>.clear() {
       _builder.clearArchive()
     }
+
+    /**
+     * ```
+     * Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+     * ```
+     *
+     * `bool chat_only = 26 [json_name = "chatOnly"];`
+     */
+    public var chatOnly: kotlin.Boolean
+      @kotlin.jvm.JvmName("getChatOnly")
+        get() = _builder.chatOnly
+      @kotlin.jvm.JvmName("setChatOnly")
+        set(value) {
+        _builder.chatOnly = value
+      }
+    /**
+     * ```
+     * Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
+     * ```
+     *
+     * `bool chat_only = 26 [json_name = "chatOnly"];`
+     */
+    public fun clearChatOnly() {
+      _builder.clearChatOnly()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -81,6 +81,14 @@ namespace Harness.V1 {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.UpdateSessionResponse> __Marshaller_harness_v1_UpdateSessionResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.UpdateSessionResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.DuplicateSessionRequest> __Marshaller_harness_v1_DuplicateSessionRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.DuplicateSessionRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.DuplicateSessionResponse> __Marshaller_harness_v1_DuplicateSessionResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.DuplicateSessionResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GenerateSessionTitleRequest> __Marshaller_harness_v1_GenerateSessionTitleRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GenerateSessionTitleRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.GenerateSessionTitleResponse> __Marshaller_harness_v1_GenerateSessionTitleResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GenerateSessionTitleResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.DeleteSessionRequest> __Marshaller_harness_v1_DeleteSessionRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.DeleteSessionRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.DeleteSessionResponse> __Marshaller_harness_v1_DeleteSessionResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.DeleteSessionResponse.Parser));
@@ -240,6 +248,22 @@ namespace Harness.V1 {
         "UpdateSession",
         __Marshaller_harness_v1_UpdateSessionRequest,
         __Marshaller_harness_v1_UpdateSessionResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.DuplicateSessionRequest, global::Harness.V1.DuplicateSessionResponse> __Method_DuplicateSession = new grpc::Method<global::Harness.V1.DuplicateSessionRequest, global::Harness.V1.DuplicateSessionResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "DuplicateSession",
+        __Marshaller_harness_v1_DuplicateSessionRequest,
+        __Marshaller_harness_v1_DuplicateSessionResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.GenerateSessionTitleRequest, global::Harness.V1.GenerateSessionTitleResponse> __Method_GenerateSessionTitle = new grpc::Method<global::Harness.V1.GenerateSessionTitleRequest, global::Harness.V1.GenerateSessionTitleResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "GenerateSessionTitle",
+        __Marshaller_harness_v1_GenerateSessionTitleRequest,
+        __Marshaller_harness_v1_GenerateSessionTitleResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.DeleteSessionRequest, global::Harness.V1.DeleteSessionResponse> __Method_DeleteSession = new grpc::Method<global::Harness.V1.DeleteSessionRequest, global::Harness.V1.DeleteSessionResponse>(
@@ -487,6 +511,18 @@ namespace Harness.V1 {
 
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.UpdateSessionResponse> UpdateSession(global::Harness.V1.UpdateSessionRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.DuplicateSessionResponse> DuplicateSession(global::Harness.V1.DuplicateSessionRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.GenerateSessionTitleResponse> GenerateSessionTitle(global::Harness.V1.GenerateSessionTitleRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -823,6 +859,46 @@ namespace Harness.V1 {
       public virtual grpc::AsyncUnaryCall<global::Harness.V1.UpdateSessionResponse> UpdateSessionAsync(global::Harness.V1.UpdateSessionRequest request, grpc::CallOptions options)
       {
         return CallInvoker.AsyncUnaryCall(__Method_UpdateSession, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.DuplicateSessionResponse DuplicateSession(global::Harness.V1.DuplicateSessionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return DuplicateSession(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.DuplicateSessionResponse DuplicateSession(global::Harness.V1.DuplicateSessionRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_DuplicateSession, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.DuplicateSessionResponse> DuplicateSessionAsync(global::Harness.V1.DuplicateSessionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return DuplicateSessionAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.DuplicateSessionResponse> DuplicateSessionAsync(global::Harness.V1.DuplicateSessionRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_DuplicateSession, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GenerateSessionTitleResponse GenerateSessionTitle(global::Harness.V1.GenerateSessionTitleRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GenerateSessionTitle(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.GenerateSessionTitleResponse GenerateSessionTitle(global::Harness.V1.GenerateSessionTitleRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_GenerateSessionTitle, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GenerateSessionTitleResponse> GenerateSessionTitleAsync(global::Harness.V1.GenerateSessionTitleRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GenerateSessionTitleAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.GenerateSessionTitleResponse> GenerateSessionTitleAsync(global::Harness.V1.GenerateSessionTitleRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_GenerateSessionTitle, null, options, request);
       }
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::Harness.V1.DeleteSessionResponse DeleteSession(global::Harness.V1.DeleteSessionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
@@ -1326,6 +1402,8 @@ namespace Harness.V1 {
           .AddMethod(__Method_GetSession, serviceImpl.GetSession)
           .AddMethod(__Method_ListSessions, serviceImpl.ListSessions)
           .AddMethod(__Method_UpdateSession, serviceImpl.UpdateSession)
+          .AddMethod(__Method_DuplicateSession, serviceImpl.DuplicateSession)
+          .AddMethod(__Method_GenerateSessionTitle, serviceImpl.GenerateSessionTitle)
           .AddMethod(__Method_DeleteSession, serviceImpl.DeleteSession)
           .AddMethod(__Method_UpsertModelProfile, serviceImpl.UpsertModelProfile)
           .AddMethod(__Method_ListModelProfiles, serviceImpl.ListModelProfiles)
@@ -1367,6 +1445,8 @@ namespace Harness.V1 {
       serviceBinder.AddMethod(__Method_GetSession, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.GetSessionRequest, global::Harness.V1.GetSessionResponse>(serviceImpl.GetSession));
       serviceBinder.AddMethod(__Method_ListSessions, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListSessionsRequest, global::Harness.V1.ListSessionsResponse>(serviceImpl.ListSessions));
       serviceBinder.AddMethod(__Method_UpdateSession, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.UpdateSessionRequest, global::Harness.V1.UpdateSessionResponse>(serviceImpl.UpdateSession));
+      serviceBinder.AddMethod(__Method_DuplicateSession, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DuplicateSessionRequest, global::Harness.V1.DuplicateSessionResponse>(serviceImpl.DuplicateSession));
+      serviceBinder.AddMethod(__Method_GenerateSessionTitle, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.GenerateSessionTitleRequest, global::Harness.V1.GenerateSessionTitleResponse>(serviceImpl.GenerateSessionTitle));
       serviceBinder.AddMethod(__Method_DeleteSession, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeleteSessionRequest, global::Harness.V1.DeleteSessionResponse>(serviceImpl.DeleteSession));
       serviceBinder.AddMethod(__Method_UpsertModelProfile, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.UpsertModelProfileRequest, global::Harness.V1.UpsertModelProfileResponse>(serviceImpl.UpsertModelProfile));
       serviceBinder.AddMethod(__Method_ListModelProfiles, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListModelProfilesRequest, global::Harness.V1.ListModelProfilesResponse>(serviceImpl.ListModelProfiles));

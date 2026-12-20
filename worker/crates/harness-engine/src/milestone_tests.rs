@@ -503,3 +503,163 @@ fn m01_old_images_age_but_latest_and_pending_are_retained() {
     assert_eq!(compacted[0].compacted_images[0].filename, "latest.png");
     assert_eq!(compacted[1..], ms[2..]);
 }
+
+#[tokio::test]
+async fn s10_chat_only_sends_zero_tools_no_workspace_and_no_project_context() {
+    let (url, count, requests) = serve_http_replies(vec![chat_reply("纯聊天回复成功", &[])]).await;
+    let mut b = chat_bundle(url);
+    b.chat_only = true;
+    // Deliberately attach a bogus git repo, custom prompt, memories, skills, hooks:
+    // chat-only must ignore all of them and never fail on the unreachable git URL.
+    b.workspace = Some(harness_proto::harness::v1::WorkspaceSource {
+        kind: Some(harness_proto::harness::v1::workspace_source::Kind::Git(
+            harness_proto::harness::v1::GitWorkspace {
+                repo_url: "file:///nonexistent/repo-that-must-not-be-cloned".into(),
+                r#ref: "main".into(),
+                ..Default::default()
+            },
+        )),
+    });
+    b.memories.push(MemoryItem {
+        slug: "secret-mem".into(),
+        name: "Secret".into(),
+        description: "SECRET_MEM_MARKER".into(),
+        body: "SECRET_MEM_BODY".into(),
+        ..Default::default()
+    });
+    b.skills.push(SkillBundle {
+        id: "sk1".into(),
+        name: "secret-skill".into(),
+        description: "SECRET_SKILL_MARKER".into(),
+        skill_md: "instructions".into(),
+        ..Default::default()
+    });
+    b.policy = Some(ExecutionPolicy {
+        custom_system_prompt: "SECRET_PROMPT_MARKER".into(),
+        plan_mode: true,
+        goal_condition: "SECRET_GOAL".into(),
+        ..default_policy()
+    });
+    let (c, _) = run_bundle(b).await;
+    assert!(c.error_message.is_empty(), "chat-only should succeed: {}", c.error_message);
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+    assert!(c.git_outcome.is_none());
+    assert!(c.artifacts.is_empty());
+    assert!(c.checkpoints.is_empty());
+    assert!(!c.run_id.is_empty() && !c.session_id.is_empty());
+    assert_eq!(c.usage_records.len(), 1);
+    assert_eq!(c.usage_records[0].run_id, c.run_id);
+    assert_eq!(c.usage_records[0].session_id, c.session_id);
+
+    let raw = requests.lock().unwrap();
+    let req_body = &raw[0];
+    assert!(!req_body.contains("\"tools\""), "chat-only must send zero tools: {req_body}");
+    assert!(!req_body.contains("SECRET_MEM_MARKER"));
+    assert!(!req_body.contains("SECRET_SKILL_MARKER"));
+    assert!(!req_body.contains("SECRET_PROMPT_MARKER"));
+    assert!(req_body.contains("chat-only mode"));
+}
+
+#[tokio::test]
+async fn s11_s13_main_as_evaluator_records_both_usages_and_goal_met_status() {
+    let (url, count, _) = serve_http_replies(vec![
+        chat_reply("任务已经完成。", &[]),
+        chat_reply(r#"{"ok":true,"reason":"证据充分，已达标","impossible":false}"#, &[]),
+    ])
+    .await;
+    let mut b = chat_bundle(url);
+    // No separate evaluator model: main model serves as fallback evaluator.
+    b.policy = Some(ExecutionPolicy {
+        goal_condition: "完成验证".into(),
+        ..default_policy()
+    });
+    let (c, events) = run_bundle(b).await;
+    assert!(c.error_message.is_empty(), "{}", c.error_message);
+    assert_eq!(count.load(Ordering::SeqCst), 2);
+    assert_eq!(c.goal_status, GoalStatus::Met as i32);
+    assert_eq!(c.goal_review_entries.len(), 1);
+    assert_eq!(c.goal_review_entries[0].outcome, GoalStatus::Met as i32);
+    // S13: Main + Evaluator must produce 2 distinct UsageRecords with run_id and session_id!
+    assert_eq!(c.usage_records.len(), 2);
+    assert_eq!(c.usage_records[0].category, UsageCategory::Main as i32);
+    assert_eq!(c.usage_records[1].category, UsageCategory::Evaluator as i32);
+    assert!(!c.run_id.is_empty() && !c.session_id.is_empty());
+    for u in &c.usage_records {
+        assert_eq!(u.run_id, c.run_id);
+        assert_eq!(u.session_id, c.session_id);
+    }
+    assert!(c
+        .activity_logs
+        .iter()
+        .any(|a| a.category == ActivityCategory::Goal as i32 && a.summary.contains("已达成")));
+    assert!(events
+        .iter()
+        .any(|e| matches!(e.payload, Some(run_event::Payload::ActivityLogged(_)))));
+}
+
+#[tokio::test]
+async fn s13_activity_logs_capture_hooks_memory_subagent_background_and_compaction() {
+    let (url, _, _) = serve_http_replies(vec![
+        chat_reply(
+            "",
+            &[
+                (
+                    "bash",
+                    serde_json::json!({"command": "echo bg-hello", "run_in_background": true}),
+                ),
+                (
+                    "subagent",
+                    serde_json::json!({"prompt": "inspect", "readonly": true}),
+                ),
+                ("compact", serde_json::json!({})),
+            ],
+        ),
+        // Subagent response
+        chat_reply("subagent finding", &[]),
+        // Compaction summary response
+        chat_reply("compacted summary", &[]),
+        // Final main reply
+        chat_reply("all done", &[]),
+    ])
+    .await;
+    let (aux, _, _) = serve_http_replies(vec![chat_reply("[0]", &[])]).await;
+    let mut b = chat_bundle(url);
+    b.models.as_mut().unwrap().auxiliary = chat_bundle(aux).models.unwrap().main;
+    b.memories = ["m1", "m2"]
+        .into_iter()
+        .map(|n| MemoryItem {
+            slug: n.into(),
+            name: n.into(),
+            description: n.into(),
+            ..Default::default()
+        })
+        .collect();
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::AutoApprove as i32,
+        hooks: vec![harness_proto::harness::v1::ShellHookSpec {
+            stage: harness_proto::harness::v1::HookStage::PreToolUse as i32,
+            matcher: "bash".into(),
+            command: "echo hook".into(),
+            timeout_sec: 5,
+        }],
+        ..default_policy()
+    });
+    let (c, _) = run_bundle(b).await;
+    assert!(c.error_message.is_empty(), "{}", c.error_message);
+    let cats: Vec<i32> = c.activity_logs.iter().map(|a| a.category).collect();
+    assert!(cats.contains(&(ActivityCategory::Hook as i32)), "missing hook activity: {:?}", c.activity_logs);
+    assert!(cats.contains(&(ActivityCategory::Memory as i32)), "missing memory activity: {:?}", c.activity_logs);
+    assert!(cats.contains(&(ActivityCategory::Background as i32)), "missing background activity: {:?}", c.activity_logs);
+    assert!(cats.contains(&(ActivityCategory::Subagent as i32)), "missing subagent activity: {:?}", c.activity_logs);
+    assert!(cats.contains(&(ActivityCategory::Compaction as i32)), "missing compaction activity: {:?}", c.activity_logs);
+    assert!(!c.run_id.is_empty() && !c.session_id.is_empty());
+    for u in &c.usage_records {
+        assert_eq!(u.run_id, c.run_id);
+        assert_eq!(u.session_id, c.session_id);
+    }
+    let usage_cats: Vec<i32> = c.usage_records.iter().map(|u| u.category).collect();
+    assert!(usage_cats.contains(&(UsageCategory::Memory as i32)));
+    assert!(usage_cats.contains(&(UsageCategory::Subagent as i32)));
+    assert!(usage_cats.contains(&(UsageCategory::Compaction as i32)));
+    assert!(usage_cats.contains(&(UsageCategory::Main as i32)));
+}

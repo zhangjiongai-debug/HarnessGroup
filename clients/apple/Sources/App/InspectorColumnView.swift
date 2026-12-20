@@ -3,6 +3,7 @@ import SwiftUI
 enum InspectorTab: String, CaseIterable {
     case overview = "工作区"
     case approvals = "审批"
+    case activity = "活动"
     case tasks = "待办"
     case changes = "变更"
     case artifacts = "产物"
@@ -14,6 +15,7 @@ enum InspectorTab: String, CaseIterable {
         switch self {
         case .overview: "square.grid.2x2"
         case .approvals: "hand.raised"
+        case .activity: "list.bullet.rectangle"
         case .tasks: "checklist"
         case .changes: "arrow.triangle.branch"
         case .artifacts: "arrow.down.doc"
@@ -27,6 +29,7 @@ enum InspectorTab: String, CaseIterable {
 struct InspectorColumnView: View {
     @EnvironmentObject private var store: EndpointStore
     @Binding var tab: InspectorTab
+    @State private var activityFilter: ActivityCategoryDTO? = nil
     @State private var newMemSlug = ""
     @State private var newMemName = ""
     @State private var newMemBody = ""
@@ -97,6 +100,7 @@ struct InspectorColumnView: View {
                             switch tab {
                             case .overview: overview
                             case .approvals: approvalsSection
+                            case .activity: activitySection
                             case .tasks: todosSection
                             case .changes: changesSection
                             case .artifacts:
@@ -122,7 +126,29 @@ struct InspectorColumnView: View {
     }
 
     @ViewBuilder private var overview: some View {
-        if let project = store.currentProject {
+        if store.isChatOnly {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("纯聊天模式（未绑定项目）", systemImage: "bubble.left.fill")
+                    .font(.headline)
+                Text("当前会话不向模型提供工具、不克隆仓库、不载入项目规则、技能、记忆或 MCP 服务。会话空闲时可随时绑定项目并保留对话记录。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                let visible = SidebarCatalog.visibleProjects(store.projects)
+                if !visible.isEmpty {
+                    Menu("绑定到项目…") {
+                        ForEach(visible) { p in
+                            Button(p.name) {
+                                store.bindCurrentSession(toProjectID: p.id, chatOnly: false)
+                            }
+                        }
+                    }
+                    .disabled(store.isRunningTurn || store.submitting)
+                }
+            }
+            .padding(10)
+            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            Divider()
+        } else if let project = store.currentProject {
             HStack {
                 Label(project.name, systemImage: "folder").font(.headline).lineLimit(2)
                 Spacer()
@@ -149,6 +175,9 @@ struct InspectorColumnView: View {
             let pendingCount = store.pendingInterrupts.count + store.otherSessionPendingInterrupts.count
             let grantsCount = detail?.sessionGrants.count ?? 0
             link(.approvals, pendingCount > 0 ? "\(pendingCount) 待审 · \(grantsCount) 授权" : "\(grantsCount) 项授权")
+            let actCount = detail?.activityLogs.count ?? 0
+            let auxCount = ConversationUsage(detail).auxiliary.count
+            link(.activity, auxCount > 0 ? "\(actCount) 条 · \(auxCount) 次辅助" : "\(actCount) 条记录")
             link(.artifacts, "下载与续用")
             link(.tasks, "\(completed) / \(detail?.todos.count ?? 0)")
             let changeFilesCount = !store.sessionChanges.isEmpty ? store.sessionChanges.count : Set(detail?.fileChanges.map(\.path) ?? []).count
@@ -343,6 +372,141 @@ struct InspectorColumnView: View {
             .padding(.top, 4)
         }
         .font(.callout)
+    }
+
+    @ViewBuilder
+    private var activitySection: some View {
+        let detail = store.activeSessionDetail
+        let usage = ConversationUsage(detail)
+        let allLogs = detail?.activityLogs ?? []
+        let filteredLogs = activityFilter == nil ? allLogs : allLogs.filter { $0.category == activityFilter }
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text("活动日志").font(.headline)
+            Text("汇总钩子、压缩、后台、记忆、委派、目标、标题与辅助调用事件")
+                .font(.caption).foregroundStyle(.secondary)
+
+            // Configured hooks summary (aligned with HarnessStudio ActivityPanel)
+            let hooks = store.currentProject?.defaultPolicy?.hooks ?? []
+            Text(
+                hooks.isEmpty
+                    ? "已配置钩子：无"
+                    : "已配置钩子：" + hooks.map { "\($0.stage ?? "HOOK"):\($0.matcher ?? "*")" }.joined(separator: "  ")
+            )
+            .font(.caption2.monospaced())
+            .foregroundStyle(.secondary)
+
+            // Cumulative Usage Breakdown (S13: never loses history across compactions)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("会话用量明细（含压缩前历史）").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("\(SidebarCatalog.tokenText(usage.totalHistoryTokens)) tokens")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                if usage.categoryBreakdown.isEmpty {
+                    Text("尚无模型调用记录").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ForEach(usage.categoryBreakdown) { item in
+                        HStack(spacing: 6) {
+                            Text(item.label)
+                                .font(.caption.weight(.medium))
+                                .frame(width: 68, alignment: .leading)
+                            Text("\(item.callCount) 次")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: 34, alignment: .trailing)
+                            Spacer()
+                            Text("入 \(SidebarCatalog.tokenText(item.inputTokens)) / 出 \(SidebarCatalog.tokenText(item.outputTokens))")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .padding(9)
+            .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+
+            // Category filter pills
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    activityFilterChip(title: "全部", category: nil)
+                    ForEach([
+                        ActivityCategoryDTO.compaction,
+                        .background,
+                        .memory,
+                        .subagent,
+                        .hook,
+                        .goal,
+                        .title,
+                        .mcp,
+                        .session,
+                    ], id: \.self) { cat in
+                        activityFilterChip(title: cat.displayName, category: cat)
+                    }
+                }
+            }
+
+            Divider()
+
+            if filteredLogs.isEmpty {
+                Text(allLogs.isEmpty ? "当前会话暂无活动记录" : "该分类下暂无记录")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(filteredLogs.reversed()) { entry in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(entry.source.isEmpty ? entry.category.displayName : entry.source)
+                                .font(.caption.bold())
+                                .foregroundStyle(Color.accentColor)
+                            if !entry.runId.isEmpty {
+                                Text(String(entry.runId.prefix(8)))
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.tertiary)
+                            }
+                            Spacer()
+                            if entry.createdAtUnixMs > 0 {
+                                Text(entry.createdDate, format: .dateTime.hour().minute().second())
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Text(entry.summary)
+                            .font(.caption)
+                            .textSelection(.enabled)
+                        if !entry.detail.isEmpty {
+                            Text(entry.detail)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(3)
+                                .textSelection(.enabled)
+                        }
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+                }
+            }
+        }
+    }
+
+    private func activityFilterChip(title: String, category: ActivityCategoryDTO?) -> some View {
+        let selected = activityFilter == category
+        return Button {
+            activityFilter = category
+        } label: {
+            Text(title)
+                .font(.caption2.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.white : Color.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    Capsule().fill(selected ? Color.accentColor : Color.secondary.opacity(0.12))
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     private func link(_ item: InspectorTab, _ value: String) -> some View {

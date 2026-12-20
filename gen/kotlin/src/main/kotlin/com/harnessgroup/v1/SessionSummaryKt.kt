@@ -263,6 +263,132 @@ public object SessionSummaryKt {
     public fun clearPendingInterruptCount() {
       _builder.clearPendingInterruptCount()
     }
+
+    /**
+     * `bool chat_only = 14 [json_name = "chatOnly"];`
+     */
+    public var chatOnly: kotlin.Boolean
+      @kotlin.jvm.JvmName("getChatOnly")
+        get() = _builder.chatOnly
+      @kotlin.jvm.JvmName("setChatOnly")
+        set(value) {
+        _builder.chatOnly = value
+      }
+    /**
+     * `bool chat_only = 14 [json_name = "chatOnly"];`
+     */
+    public fun clearChatOnly() {
+      _builder.clearChatOnly()
+    }
+
+    /**
+     * `bool plan_mode = 15 [json_name = "planMode"];`
+     */
+    public var planMode: kotlin.Boolean
+      @kotlin.jvm.JvmName("getPlanMode")
+        get() = _builder.planMode
+      @kotlin.jvm.JvmName("setPlanMode")
+        set(value) {
+        _builder.planMode = value
+      }
+    /**
+     * `bool plan_mode = 15 [json_name = "planMode"];`
+     */
+    public fun clearPlanMode() {
+      _builder.clearPlanMode()
+    }
+
+    /**
+     * `bool plan_pending_approval = 16 [json_name = "planPendingApproval"];`
+     */
+    public var planPendingApproval: kotlin.Boolean
+      @kotlin.jvm.JvmName("getPlanPendingApproval")
+        get() = _builder.planPendingApproval
+      @kotlin.jvm.JvmName("setPlanPendingApproval")
+        set(value) {
+        _builder.planPendingApproval = value
+      }
+    /**
+     * `bool plan_pending_approval = 16 [json_name = "planPendingApproval"];`
+     */
+    public fun clearPlanPendingApproval() {
+      _builder.clearPlanPendingApproval()
+    }
+
+    /**
+     * `string goal_condition = 17 [json_name = "goalCondition"];`
+     */
+    public var goalCondition: kotlin.String
+      @kotlin.jvm.JvmName("getGoalCondition")
+        get() = _builder.goalCondition
+      @kotlin.jvm.JvmName("setGoalCondition")
+        set(value) {
+        _builder.goalCondition = value
+      }
+    /**
+     * `string goal_condition = 17 [json_name = "goalCondition"];`
+     */
+    public fun clearGoalCondition() {
+      _builder.clearGoalCondition()
+    }
+
+    /**
+     * `.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];`
+     */
+    public var goalStatus: com.harnessgroup.v1.GoalStatus
+      @kotlin.jvm.JvmName("getGoalStatus")
+        get() = _builder.goalStatus
+      @kotlin.jvm.JvmName("setGoalStatus")
+        set(value) {
+        _builder.goalStatus = value
+      }
+    public var goalStatusValue: kotlin.Int
+      @kotlin.jvm.JvmName("getGoalStatusValue")
+        get() = _builder.goalStatusValue
+      @kotlin.jvm.JvmName("setGoalStatusValue")
+        set(value) {
+        _builder.goalStatusValue = value
+      }
+    /**
+     * `.harness.v1.GoalStatus goal_status = 18 [json_name = "goalStatus"];`
+     */
+    public fun clearGoalStatus() {
+      _builder.clearGoalStatus()
+    }
+
+    /**
+     * `bool goal_paused = 19 [json_name = "goalPaused"];`
+     */
+    public var goalPaused: kotlin.Boolean
+      @kotlin.jvm.JvmName("getGoalPaused")
+        get() = _builder.goalPaused
+      @kotlin.jvm.JvmName("setGoalPaused")
+        set(value) {
+        _builder.goalPaused = value
+      }
+    /**
+     * `bool goal_paused = 19 [json_name = "goalPaused"];`
+     */
+    public fun clearGoalPaused() {
+      _builder.clearGoalPaused()
+    }
+
+    /**
+     * `bool manual_title = 20 [json_name = "manualTitle"];`
+     */
+    public var manualTitle: kotlin.Boolean
+      @kotlin.jvm.JvmName("getManualTitle")
+        get() = _builder.manualTitle
+      @kotlin.jvm.JvmName("setManualTitle")
+        set(value) {
+        _builder.manualTitle = value
+      }
+    /**
+     * `bool manual_title = 20 [json_name = "manualTitle"];`
+     */
+    public fun clearManualTitle() {
+      _builder.clearManualTitle()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic
