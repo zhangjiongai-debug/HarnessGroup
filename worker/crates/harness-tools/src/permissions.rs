@@ -506,6 +506,16 @@ pub fn evaluate_permission(
                 suggested_prefix: suggested_prefix(cmd).unwrap_or_default(),
             };
         }
+    } else if tool_name == "web_fetch" {
+        if let Some(sandbox) = &policy.sandbox {
+            if sandbox.enabled && !sandbox.allow_network {
+                return Deny(
+                    "当前沙箱策略禁止网络访问，无法执行 web_fetch（请在沙箱设置中开启「允许联网」）"
+                        .into(),
+                );
+            }
+        }
+        return Allow;
     } else if write || matches!(tool_name, "read_file" | "read_image" | "grep" | "glob") {
         if let Some(raw) = input["path"].as_str() {
             if matches!(tool_name, "read_file" | "read_image") && raw.starts_with("artifact://") {

@@ -51,6 +51,9 @@ final class EndpointStore: ObservableObject {
 
     @Published var memories: [MemoryItemDTO] = []
     @Published var skills: [SkillBundleDTO] = []
+    /// Per-session explicit skill ID selection override for the next turn (F10).
+    /// `nil` inherits project defaults / all available skills; empty set disables all control-plane skills for this turn.
+    @Published var turnSkillOverrides: [String: Set<String>] = [:]
     @Published var mcpServers: [McpServerSpecDTO] = []
     @Published var workers: [WorkerNodeInfoDTO] = []
 
@@ -1354,6 +1357,7 @@ final class EndpointStore: ObservableObject {
             policyOverrideFields: currentPolicyFields
         )
         req.continueRun = true
+        applyTurnSkillSelection(to: &req)
         let key = draftKey
 
         Task {
@@ -1429,7 +1433,7 @@ final class EndpointStore: ObservableObject {
 
         let policy = currentPolicy()
 
-        let req = SubmitTurnRequestDTO(
+        var req = SubmitTurnRequestDTO(
             projectId: selectedProjectID,
             sessionId: selectedSessionID,
             userInput: userMsg,
@@ -1442,6 +1446,7 @@ final class EndpointStore: ObservableObject {
             policyOverride: policy,
             policyOverrideFields: currentPolicyFields
         )
+        applyTurnSkillSelection(to: &req)
 
         Task {
             do {
@@ -2107,12 +2112,91 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    func saveSkill(_ skill: SkillBundleDTO, projectID: String) async throws {
-        guard let client = activeClient, selectedProjectID == projectID else { throw URLError(.notConnectedToInternet) }
-        let saved = try await client.upsertSkill(projectID: projectID, skill: skill)
-        guard client === activeClient, selectedProjectID == projectID else { return }
+    // MARK: - Skills management & per-turn selection (F10)
+
+    var hasCustomTurnSkillSelection: Bool {
+        turnSkillOverrides[sessionStateKey] != nil
+    }
+
+    var effectiveSelectedSkillIDs: Set<String> {
+        let validIDs = Set(skills.map(\.id))
+        if let custom = turnSkillOverrides[sessionStateKey] {
+            return custom.intersection(validIDs)
+        }
+        if let defaults = currentProject?.defaultSkillIds, !defaults.isEmpty {
+            return Set(defaults).intersection(validIDs)
+        }
+        return validIDs
+    }
+
+    func isTurnSkillSelected(_ skillID: String) -> Bool {
+        effectiveSelectedSkillIDs.contains(skillID)
+    }
+
+    func toggleTurnSkill(_ skillID: String) {
+        var current = effectiveSelectedSkillIDs
+        if current.contains(skillID) {
+            current.remove(skillID)
+        } else {
+            current.insert(skillID)
+        }
+        turnSkillOverrides[sessionStateKey] = current
+    }
+
+    func selectAllTurnSkills() {
+        turnSkillOverrides[sessionStateKey] = Set(skills.map(\.id))
+    }
+
+    func clearTurnSkills() {
+        turnSkillOverrides[sessionStateKey] = []
+    }
+
+    func resetTurnSkillSelection() {
+        turnSkillOverrides.removeValue(forKey: sessionStateKey)
+    }
+
+    private func applyTurnSkillSelection(to req: inout SubmitTurnRequestDTO) {
+        guard !isChatOnly else { return }
+        if let custom = turnSkillOverrides[sessionStateKey] {
+            let valid = Set(skills.map(\.id))
+            req.useSkillIdsOverride = true
+            req.skillIdsOverride = custom.intersection(valid).sorted()
+        }
+    }
+
+    func refreshSkills() async {
+        guard let client = activeClient else { return }
+        let pid = selectedProjectID
+        do {
+            let list = try await client.listSkills(projectID: pid)
+            guard client === activeClient, selectedProjectID == pid else { return }
+            skills = list
+        } catch {
+            if client === activeClient { connectionError = error.localizedDescription }
+        }
+    }
+
+    func saveSkill(_ skill: SkillBundleDTO, projectID: String, replaceBundledFiles: Bool = true) async throws {
+        guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
+        let effectiveProjectID = skill.scope == "global" ? "" : projectID
+        let saved = try await client.upsertSkill(
+            projectID: effectiveProjectID,
+            skill: skill,
+            replaceBundledFiles: replaceBundledFiles
+        )
+        guard client === activeClient, selectedProjectID == projectID || skill.scope == "global" else { return }
         skills.removeAll { $0.id == saved.id }
         skills.insert(saved, at: 0)
+    }
+
+    func deleteSkill(skillID: String) async throws {
+        guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
+        try await client.deleteSkill(skillID: skillID)
+        guard client === activeClient else { return }
+        skills.removeAll { $0.id == skillID }
+        for key in turnSkillOverrides.keys {
+            turnSkillOverrides[key]?.remove(skillID)
+        }
     }
 }
 

@@ -1121,15 +1121,40 @@ struct MemoryItemDTO: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+struct SkillFileDTO: Codable, Equatable, Identifiable, Sendable {
+    var id: String { relPath }
+    var relPath: String = ""
+    var content: Data = Data()
+    var executable: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case relPath, content, executable
+    }
+
+    init(relPath: String = "", content: Data = Data(), executable: Bool = false) {
+        self.relPath = relPath
+        self.content = content
+        self.executable = executable
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        relPath = try c.decodeIfPresent(String.self, forKey: .relPath) ?? ""
+        content = try c.decodeIfPresent(Data.self, forKey: .content) ?? Data()
+        executable = try c.decodeIfPresent(Bool.self, forKey: .executable) ?? false
+    }
+}
+
 struct SkillBundleDTO: Codable, Equatable, Identifiable, Sendable {
     var id: String = ""
     var scope: String = "global"
     var name: String = ""
     var description: String = ""
     var skillMd: String = ""
+    var bundledFiles: [SkillFileDTO] = []
 }
 
-// ProtoJSON omits empty strings, including an optional skill description.
+// ProtoJSON omits empty strings and empty repeated fields.
 extension SkillBundleDTO {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1138,6 +1163,7 @@ extension SkillBundleDTO {
         name = try c.decode(String.self, forKey: .name)
         description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
         skillMd = try c.decodeIfPresent(String.self, forKey: .skillMd) ?? ""
+        bundledFiles = try c.decodeIfPresent([SkillFileDTO].self, forKey: .bundledFiles) ?? []
     }
 }
 
@@ -1950,6 +1976,8 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var lightweightReasoningEffort: String?
     var policyOverride: ExecutionPolicyDTO?
     var policyOverrideFields: [String]?
+    var useSkillIdsOverride: Bool?
+    var skillIdsOverride: [String]?
     var useMcpIdsOverride: Bool?
     var mcpIdsOverride: [String]?
     var compactContext: Bool?

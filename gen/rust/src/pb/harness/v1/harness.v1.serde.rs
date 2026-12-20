@@ -32450,12 +32450,18 @@ impl serde::Serialize for UpsertSkillRequest {
         if self.skill.is_some() {
             len += 1;
         }
+        if self.replace_bundled_files {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.UpsertSkillRequest", len)?;
         if !self.project_id.is_empty() {
             struct_ser.serialize_field("projectId", &self.project_id)?;
         }
         if let Some(v) = self.skill.as_ref() {
             struct_ser.serialize_field("skill", v)?;
+        }
+        if self.replace_bundled_files {
+            struct_ser.serialize_field("replaceBundledFiles", &self.replace_bundled_files)?;
         }
         struct_ser.end()
     }
@@ -32470,12 +32476,15 @@ impl<'de> serde::Deserialize<'de> for UpsertSkillRequest {
             "project_id",
             "projectId",
             "skill",
+            "replace_bundled_files",
+            "replaceBundledFiles",
         ];
 
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             ProjectId,
             Skill,
+            ReplaceBundledFiles,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -32499,6 +32508,7 @@ impl<'de> serde::Deserialize<'de> for UpsertSkillRequest {
                         match value {
                             "projectId" | "project_id" => Ok(GeneratedField::ProjectId),
                             "skill" => Ok(GeneratedField::Skill),
+                            "replaceBundledFiles" | "replace_bundled_files" => Ok(GeneratedField::ReplaceBundledFiles),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -32520,6 +32530,7 @@ impl<'de> serde::Deserialize<'de> for UpsertSkillRequest {
             {
                 let mut project_id__ = None;
                 let mut skill__ = None;
+                let mut replace_bundled_files__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::ProjectId => {
@@ -32534,11 +32545,18 @@ impl<'de> serde::Deserialize<'de> for UpsertSkillRequest {
                             }
                             skill__ = map_.next_value()?;
                         }
+                        GeneratedField::ReplaceBundledFiles => {
+                            if replace_bundled_files__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("replaceBundledFiles"));
+                            }
+                            replace_bundled_files__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(UpsertSkillRequest {
                     project_id: project_id__.unwrap_or_default(),
                     skill: skill__,
+                    replace_bundled_files: replace_bundled_files__.unwrap_or_default(),
                 })
             }
         }

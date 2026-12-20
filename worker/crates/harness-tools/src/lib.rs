@@ -4,7 +4,9 @@ pub mod checkpoints;
 pub mod images;
 pub mod mcp;
 pub mod permissions;
+pub mod skills;
 pub mod tool_access;
+pub mod web_fetch;
 
 use sha2::{Digest, Sha256};
 use std::future::Future;
@@ -16,11 +18,11 @@ use dashmap::DashMap;
 use harness_llm::ToolDefinition;
 use harness_proto::harness::v1::{
     BrowserPageState, CheckpointRecord, FileChangeDiff, ImageRef, McpDiscovery, SandboxPolicy,
-    SkillBundle, TodoItem, TodoStatus,
+    TodoItem, TodoStatus,
 };
 use harness_sandbox::{run_shell_command, ProcessRegistry, SandboxConfig};
 use ignore::WalkBuilder;
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -28,6 +30,7 @@ use uuid::Uuid;
 use crate::browser::BrowserManager;
 use crate::checkpoints::CheckpointTracker;
 use crate::mcp::McpHub;
+use crate::skills::ResolvedSkill;
 use crate::tool_access::{classify_tool, ToolAccessConfig};
 
 #[derive(Debug, Clone)]
@@ -219,7 +222,7 @@ pub struct ToolSuite {
     pub workspace: PathBuf,
     pub runtime_dir: PathBuf,
     pub sandbox_policy: SandboxPolicy,
-    pub skills: Vec<SkillBundle>,
+    pub skills: Vec<ResolvedSkill>,
     pub mcp_hub: Arc<McpHub>,
     pub proc_registry: Arc<ProcessRegistry>,
     observations: DashMap<PathBuf, [u8; 32]>,
@@ -244,7 +247,7 @@ impl ToolSuite {
         workspace: PathBuf,
         runtime_dir: PathBuf,
         sandbox_policy: SandboxPolicy,
-        skills: Vec<SkillBundle>,
+        skills: Vec<ResolvedSkill>,
         initial_todos: Vec<TodoItem>,
         mcp_hub: McpHub,
         proc_registry: Arc<ProcessRegistry>,
@@ -490,25 +493,45 @@ impl ToolSuite {
             },
             ToolDefinition {
                 name: "glob".to_string(),
-                description: "Find files in the workspace matching a substring or glob suffix/pattern.".to_string(),
+                description: "Find files matching a glob pattern; ** matches recursively.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "pattern": { "type": "string", "description": "Glob or filename pattern (e.g. '*.rs' or 'src/')" }
+                        "pattern": { "type": "string", "description": "Glob pattern (e.g. '*.rs', 'src/**/*.rs')" },
+                        "path": { "type": "string", "description": "Optional directory path to search within (defaults to workspace root)" },
+                        "limit": { "type": "integer", "description": "Max matches to return (1-1000, default 200)" }
                     },
                     "required": ["pattern"]
                 }),
             },
             ToolDefinition {
                 name: "grep".to_string(),
-                description: "Search file contents in the workspace using a regular expression.".to_string(),
+                description: "Search file contents by regex or literal text (skips binaries, .git, .build, node_modules). Prefer this over bash grep/rg.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "pattern": { "type": "string", "description": "Regular expression pattern" },
-                        "path": { "type": "string", "description": "Optional subdirectory or file path" }
+                        "pattern": { "type": "string", "description": "Regular expression or literal search text" },
+                        "path": { "type": "string", "description": "Optional file or directory path (defaults to workspace root)" },
+                        "include": { "type": "string", "description": "Optional file glob filter, e.g. '*.rs' or 'src/**/*.rs'" },
+                        "case_insensitive": { "type": "boolean", "description": "Case-insensitive search, default false" },
+                        "literal": { "type": "boolean", "description": "Match pattern as literal text instead of regex, default false" },
+                        "context": { "type": "integer", "description": "Surrounding context lines (0-5), default 0" },
+                        "limit": { "type": "integer", "description": "Max matches to return (1-500), default 100" }
                     },
                     "required": ["pattern"]
+                }),
+            },
+            ToolDefinition {
+                name: "web_fetch".to_string(),
+                description: "Fetch an HTTP/HTTPS URL (documentation, API JSON, or web page) and return readable text without requiring any API key.".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "url": { "type": "string", "description": "HTTP or HTTPS URL to fetch" },
+                        "max_chars": { "type": "integer", "description": "Maximum characters to return (500-100000, default 25000)" },
+                        "raw": { "type": "boolean", "description": "Return raw body instead of converting HTML to readable text, default false" }
+                    },
+                    "required": ["url"]
                 }),
             },
             ToolDefinition {
@@ -861,6 +884,7 @@ impl ToolSuite {
             "edit_file" => self.exec_edit_file(input),
             "glob" => self.exec_glob(input),
             "grep" => self.exec_grep(input),
+            "web_fetch" => self.exec_web_fetch(input, cancel).await,
             "todo_write" => self.exec_todo_write(input),
             "load_skill" => self.exec_load_skill(input),
             "connect_mcp" => self.exec_connect_mcp(input).await,
@@ -1367,100 +1391,391 @@ impl ToolSuite {
     }
 
     fn exec_glob(&self, input: &Value) -> ToolExecutionOutput {
-        let Some(pattern) = input.get("pattern").and_then(Value::as_str) else {
+        let Some(raw_pattern) = input.get("pattern").and_then(Value::as_str) else {
             return ToolExecutionOutput::err("pattern is required");
         };
-        let regex_pat = glob_to_regex(pattern);
-        let matcher = Regex::new(&regex_pat).ok();
-        let mut matches = Vec::new();
-
-        for entry in WalkBuilder::new(&self.workspace)
-            .hidden(false)
-            .git_ignore(true)
-            .max_depth(Some(12))
-            .build()
-            .flatten()
-        {
-            if entry.file_type().is_some_and(|ft| ft.is_file()) {
-                if let Ok(rel) = entry.path().strip_prefix(&self.workspace) {
-                    let rel_str = rel.to_string_lossy();
-                    if rel_str.starts_with(".git/") || rel_str.starts_with(".harness_runtime/") {
-                        continue;
-                    }
-                    let matched = match &matcher {
-                        Some(re) => re.is_match(&rel_str),
-                        None => rel_str.contains(pattern),
-                    };
-                    if matched {
-                        matches.push(rel_str.into_owned());
-                        if matches.len() >= 500 {
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        matches.sort();
-        if matches.is_empty() {
-            ToolExecutionOutput::ok("(no matching files)")
-        } else {
-            ToolExecutionOutput::ok(matches.join("\n"))
-        }
-    }
-
-    fn exec_grep(&self, input: &Value) -> ToolExecutionOutput {
-        let Some(pattern) = input.get("pattern").and_then(Value::as_str) else {
+        let pattern = raw_pattern.trim();
+        if pattern.is_empty() {
             return ToolExecutionOutput::err("pattern is required");
-        };
-        let re = match Regex::new(pattern) {
-            Ok(r) => r,
-            Err(e) => return ToolExecutionOutput::err(format!("invalid regex: {e}")),
-        };
-        let root = input
+        }
+        let target = input
             .get("path")
             .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
             .map(|p| self.resolve_path(p))
             .unwrap_or_else(|| self.workspace.clone());
+        if !target.exists() {
+            return ToolExecutionOutput::err(format!("path not found: {}", target.display()));
+        }
 
-        let mut hits = Vec::new();
-        for entry in WalkBuilder::new(&root)
-            .hidden(false)
+        let cap = input
+            .get("limit")
+            .and_then(Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .unwrap_or(200)
+            .clamp(1, 1000);
+
+        let normalized_pat = if pattern.ends_with('/') {
+            format!("{}**", pattern.trim_start_matches("./"))
+        } else if pattern.contains('/') {
+            pattern.trim_start_matches("./").to_string()
+        } else if pattern.starts_with('*') || pattern.contains('?') {
+            format!("**/{pattern}")
+        } else {
+            format!("**/*{pattern}*")
+        };
+        let regex_pat = glob_to_regex(&normalized_pat, true);
+        let matcher = Regex::new(&regex_pat).ok();
+
+        let include_hidden = pattern.starts_with('.')
+            || pattern.contains("/.")
+            || target
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with('.'));
+
+        const MAX_VISITED: usize = 100_000;
+        const MAX_COLLECTED: usize = 10_000;
+        let mut visited = 0usize;
+        let mut walk_truncated = false;
+        let mut matches = Vec::new();
+        let mut total_matches = 0usize;
+
+        for entry in WalkBuilder::new(&target)
+            .hidden(!include_hidden)
             .git_ignore(true)
-            .max_depth(Some(12))
+            .filter_entry(|e| {
+                if e.depth() == 0 {
+                    return true;
+                }
+                !is_skipped_search_dir(e.path())
+            })
             .build()
             .flatten()
         {
+            visited += 1;
+            if visited > MAX_VISITED {
+                walk_truncated = true;
+                break;
+            }
             if !entry.file_type().is_some_and(|ft| ft.is_file()) {
                 continue;
             }
-            let p = entry.path();
-            let rel_str = p
-                .strip_prefix(&self.workspace)
-                .unwrap_or(p)
-                .to_string_lossy()
-                .into_owned();
-            if rel_str.starts_with(".git/") || rel_str.starts_with(".harness_runtime/") {
-                continue;
-            }
-            let Ok(content) = std::fs::read_to_string(p) else {
-                continue;
+            let rel_from_ws = display_rel_path(entry.path(), &self.workspace);
+            let rel_from_target = entry
+                .path()
+                .strip_prefix(&target)
+                .ok()
+                .map(path_to_posix)
+                .unwrap_or_else(|| rel_from_ws.clone());
+            let matched = match &matcher {
+                Some(re) => re.is_match(&rel_from_target) || re.is_match(&rel_from_ws),
+                None => rel_from_target.contains(pattern) || rel_from_ws.contains(pattern),
             };
-            for (idx, line) in content.lines().enumerate() {
-                if re.is_match(line) {
-                    let snippet: String = line.chars().take(240).collect();
-                    hits.push(format!("{}:{}: {}", rel_str, idx + 1, snippet));
-                    if hits.len() >= 250 {
-                        hits.push("... (truncated at 250 matches)".to_string());
-                        return ToolExecutionOutput::ok(hits.join("\n"));
-                    }
+            if matched {
+                total_matches += 1;
+                if matches.len() < MAX_COLLECTED {
+                    matches.push(rel_from_ws);
                 }
             }
         }
-        if hits.is_empty() {
-            ToolExecutionOutput::ok("(no matches)")
-        } else {
-            ToolExecutionOutput::ok(hits.join("\n"))
+
+        matches.sort();
+        if matches.is_empty() {
+            if walk_truncated {
+                return ToolExecutionOutput::ok(
+                    "(no matches; traversal stopped after 100000 entries — narrow pattern or path)",
+                );
+            }
+            return ToolExecutionOutput::ok("(no matches)");
         }
+
+        let mut shown: Vec<String> = matches.into_iter().take(cap).collect();
+        if total_matches > cap {
+            let omitted = total_matches - cap;
+            if walk_truncated {
+                shown.push(format!(
+                    "... (at least {omitted} more matches omitted; traversal capped at {MAX_VISITED} entries — narrow the pattern or pass a narrower path)"
+                ));
+            } else {
+                shown.push(format!(
+                    "... ({omitted} more matches omitted out of {total_matches}; narrow the pattern or pass a narrower path)"
+                ));
+            }
+        } else if walk_truncated {
+            shown.push(format!(
+                "... (traversal stopped at {MAX_VISITED} entries; narrow the pattern or pass a narrower path)"
+            ));
+        }
+        ToolExecutionOutput::ok(shown.join("\n"))
+    }
+
+    fn exec_grep(&self, input: &Value) -> ToolExecutionOutput {
+        let Some(raw_pattern) = input.get("pattern").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("pattern is required");
+        };
+        if raw_pattern.is_empty() {
+            return ToolExecutionOutput::err("pattern is required");
+        }
+        let case_insensitive = input
+            .get("case_insensitive")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let literal = input
+            .get("literal")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let ctx_lines = input
+            .get("context")
+            .and_then(Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .unwrap_or(0)
+            .min(5);
+        let cap = input
+            .get("limit")
+            .and_then(Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .unwrap_or(100)
+            .clamp(1, 500);
+        let include_raw = input
+            .get("include")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
+        let mut fell_back_to_literal = false;
+        let re = if literal {
+            match RegexBuilder::new(&regex::escape(raw_pattern))
+                .case_insensitive(case_insensitive)
+                .build()
+            {
+                Ok(r) => r,
+                Err(e) => return ToolExecutionOutput::err(format!("invalid search pattern: {e}")),
+            }
+        } else {
+            match RegexBuilder::new(raw_pattern)
+                .case_insensitive(case_insensitive)
+                .build()
+            {
+                Ok(r) => r,
+                Err(_) => match RegexBuilder::new(&regex::escape(raw_pattern))
+                    .case_insensitive(case_insensitive)
+                    .build()
+                {
+                    Ok(fallback) => {
+                        fell_back_to_literal = true;
+                        fallback
+                    }
+                    Err(e) => {
+                        return ToolExecutionOutput::err(format!(
+                            "invalid regular expression '{raw_pattern}': {e}"
+                        ));
+                    }
+                },
+            }
+        };
+
+        let include_filter = include_raw.and_then(|inc| {
+            let norm = if inc.contains('/') {
+                inc.trim_start_matches("./").to_string()
+            } else {
+                format!("**/{inc}")
+            };
+            Regex::new(&glob_to_regex(&norm, false)).ok()
+        });
+
+        let target = input
+            .get("path")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|p| self.resolve_path(p))
+            .unwrap_or_else(|| self.workspace.clone());
+        if !target.exists() {
+            return ToolExecutionOutput::err(format!("path not found: {}", target.display()));
+        }
+
+        const MAX_VISITED: usize = 100_000;
+        const MAX_FILE_BYTES: u64 = 2_000_000;
+        let mut walk_truncated = false;
+        let mut candidate_files: Vec<PathBuf> = Vec::new();
+
+        if target.is_dir() {
+            let include_hidden = include_raw.is_some_and(|i| i.starts_with('.') || i.contains("/."))
+                || target
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with('.'));
+            let mut visited = 0usize;
+            for entry in WalkBuilder::new(&target)
+                .hidden(!include_hidden)
+                .git_ignore(true)
+                .filter_entry(|e| {
+                    if e.depth() == 0 {
+                        return true;
+                    }
+                    !is_skipped_search_dir(e.path())
+                })
+                .build()
+                .flatten()
+            {
+                visited += 1;
+                if visited > MAX_VISITED {
+                    walk_truncated = true;
+                    break;
+                }
+                if !entry.file_type().is_some_and(|ft| ft.is_file()) {
+                    continue;
+                }
+                let p = entry.path();
+                if let Ok(meta) = entry.metadata() {
+                    if meta.len() > MAX_FILE_BYTES {
+                        continue;
+                    }
+                }
+                if let Some(ref inc_re) = include_filter {
+                    let rel = display_rel_path(p, &self.workspace);
+                    if !inc_re.is_match(&rel) {
+                        continue;
+                    }
+                }
+                candidate_files.push(p.to_path_buf());
+            }
+            candidate_files.sort_by(|a, b| {
+                display_rel_path(a, &self.workspace).cmp(&display_rel_path(b, &self.workspace))
+            });
+        } else {
+            candidate_files.push(target);
+        }
+
+        let mut output_lines: Vec<String> = Vec::new();
+        if fell_back_to_literal {
+            output_lines.push(format!(
+                "(note: invalid regex '{raw_pattern}', matched literally)"
+            ));
+        }
+
+        let mut total_matches = 0usize;
+        let mut shown_matches = 0usize;
+        let mut matched_files = 0usize;
+        let mut emitted_context_block = false;
+
+        for file_path in candidate_files {
+            let Ok(bytes) = std::fs::read(&file_path) else {
+                continue;
+            };
+            if bytes.is_empty() || bytes[..bytes.len().min(4096)].contains(&0) {
+                continue;
+            }
+            let Ok(text) = String::from_utf8(bytes) else {
+                continue;
+            };
+            let lines: Vec<&str> = text
+                .split('\n')
+                .map(|l| l.strip_suffix('\r').unwrap_or(l))
+                .collect();
+            let mut matched_indices: Vec<usize> = Vec::new();
+            for (idx, line) in lines.iter().enumerate() {
+                if re.is_match(line) {
+                    matched_indices.push(idx);
+                }
+            }
+            if matched_indices.is_empty() {
+                continue;
+            }
+            matched_files += 1;
+            let label = display_rel_path(&file_path, &self.workspace);
+
+            if shown_matches < cap {
+                let allowed = matched_indices.len().min(cap - shown_matches);
+                let slice = &matched_indices[..allowed];
+                if ctx_lines == 0 {
+                    for &idx in slice {
+                        output_lines.push(format!(
+                            "{}:{}: {}",
+                            label,
+                            idx + 1,
+                            clip_search_line(lines[idx])
+                        ));
+                    }
+                } else {
+                    let match_set: std::collections::HashSet<usize> =
+                        slice.iter().copied().collect();
+                    let mut windows: Vec<(usize, usize)> = Vec::new();
+                    for &idx in slice {
+                        let lo = idx.saturating_sub(ctx_lines);
+                        let hi = (idx + ctx_lines).min(lines.len().saturating_sub(1));
+                        if let Some(last) = windows.last_mut() {
+                            if lo <= last.1 + 1 {
+                                last.1 = last.1.max(hi);
+                                continue;
+                            }
+                        }
+                        windows.push((lo, hi));
+                    }
+                    for (w_idx, (lo, hi)) in windows.into_iter().enumerate() {
+                        if emitted_context_block || w_idx > 0 {
+                            output_lines.push("--".to_string());
+                        }
+                        for (i, line) in lines.iter().enumerate().take(hi + 1).skip(lo) {
+                            let sep = if match_set.contains(&i) { ':' } else { '-' };
+                            output_lines.push(format!(
+                                "{label}{sep}{}{sep} {}",
+                                i + 1,
+                                clip_search_line(line)
+                            ));
+                        }
+                        emitted_context_block = true;
+                    }
+                }
+                shown_matches += allowed;
+            }
+            total_matches += matched_indices.len();
+        }
+
+        if total_matches == 0 {
+            if walk_truncated {
+                return ToolExecutionOutput::ok(
+                    "(no matches; traversal stopped after 100000 entries — narrow path or include)",
+                );
+            }
+            return ToolExecutionOutput::ok("(no matches)");
+        }
+        if total_matches > cap {
+            let omitted = total_matches - cap;
+            if walk_truncated {
+                output_lines.push(format!(
+                    "... (at least {omitted} more matches across {matched_files} files; traversal capped at {MAX_VISITED} entries — narrow pattern, path, or include)"
+                ));
+            } else {
+                output_lines.push(format!(
+                    "... ({omitted} more matches across {matched_files} files; narrow pattern, path, or include)"
+                ));
+            }
+        } else if walk_truncated {
+            output_lines.push(format!(
+                "... (traversal stopped at {MAX_VISITED} entries; narrow path or include)"
+            ));
+        }
+        ToolExecutionOutput::ok(output_lines.join("\n"))
+    }
+
+    async fn exec_web_fetch(&self, input: &Value, cancel: &CancellationToken) -> ToolExecutionOutput {
+        let Some(url) = input.get("url").and_then(Value::as_str) else {
+            return ToolExecutionOutput::err("url is required");
+        };
+        let max_chars = input
+            .get("max_chars")
+            .and_then(Value::as_u64)
+            .and_then(|v| usize::try_from(v).ok())
+            .unwrap_or(web_fetch::DEFAULT_MAX_CHARS);
+        let raw = input.get("raw").and_then(Value::as_bool).unwrap_or(false);
+        let cfg = web_fetch::WebFetchConfig::from_sandbox(
+            self.sandbox_policy.enabled,
+            self.sandbox_policy.allow_network,
+        );
+        web_fetch::fetch(url, max_chars, raw, &cfg, cancel).await
     }
 
     fn exec_todo_write(&self, input: &Value) -> ToolExecutionOutput {
@@ -1525,40 +1840,103 @@ impl ToolSuite {
             .iter()
             .find(|s| s.name.eq_ignore_ascii_case(name.trim()))
         else {
-            return ToolExecutionOutput::err(format!("skill '{name}' is not enabled for this run"));
+            let available: Vec<&str> = self.skills.iter().map(|s| s.name.as_str()).collect();
+            let avail_str = if available.is_empty() {
+                "none".to_string()
+            } else {
+                available.join(", ")
+            };
+            return ToolExecutionOutput::err(format!(
+                "skill '{name}' is not enabled for this run (available: {avail_str})"
+            ));
         };
-        let skill_dir = self.runtime_dir.join("skills").join(&sk.name);
         let mut out = format!(
-            "# Skill: {}\nBase directory: {}\n\n{}",
+            "# Skill: {}\nSource: {}\nBase directory: {}\n\n{}",
             sk.name,
-            skill_dir.display(),
+            sk.source.as_str(),
+            sk.base_dir.display(),
             sk.skill_md
         );
         if !sk.bundled_files.is_empty() {
             out.push_str("\n\n## Bundled Files\n");
-            for f in &sk.bundled_files {
-                out.push_str(&format!("- {}\n", skill_dir.join(&f.rel_path).display()));
+            for rel in &sk.bundled_files {
+                out.push_str(&format!("- {}\n", sk.base_dir.join(rel).display()));
             }
         }
         ToolExecutionOutput::ok(out)
     }
 }
 
-fn glob_to_regex(pat: &str) -> String {
-    let mut re = String::from("(?i)");
+fn is_skipped_search_dir(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|name| {
+            matches!(
+                name,
+                ".git"
+                    | ".harness_runtime"
+                    | ".build"
+                    | "node_modules"
+                    | ".transcripts"
+                    | ".task_outputs"
+                    | ".checkpoints"
+                    | "DerivedData"
+            )
+        })
+}
+
+fn path_to_posix(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+fn display_rel_path(path: &Path, workspace: &Path) -> String {
+    if let Ok(rel) = path.strip_prefix(workspace) {
+        let s = path_to_posix(rel);
+        if !s.is_empty() {
+            return s;
+        }
+    }
+    if let (Ok(cp), Ok(cw)) = (path.canonicalize(), workspace.canonicalize()) {
+        if let Ok(rel) = cp.strip_prefix(&cw) {
+            let s = path_to_posix(rel);
+            if !s.is_empty() {
+                return s;
+            }
+        }
+    }
+    path_to_posix(path)
+}
+
+fn clip_search_line(line: &str) -> String {
+    let mut chars = line.chars();
+    let clipped: String = chars.by_ref().take(500).collect();
+    if chars.next().is_some() {
+        format!("{clipped}…")
+    } else {
+        clipped
+    }
+}
+
+fn glob_to_regex(pat: &str, case_insensitive: bool) -> String {
+    let mut re = String::from(if case_insensitive { "(?i)^" } else { "^" });
     let chars: Vec<char> = pat.chars().collect();
     let mut i = 0;
     while i < chars.len() {
         match chars[i] {
             '*' => {
                 if i + 1 < chars.len() && chars[i + 1] == '*' {
+                    if i + 2 < chars.len() && chars[i + 2] == '/' {
+                        re.push_str("(?:.*/)?");
+                        i += 3;
+                        continue;
+                    }
                     re.push_str(".*");
                     i += 2;
                     continue;
                 }
                 re.push_str("[^/]*");
             }
-            '?' => re.push('.'),
+            '?' => re.push_str("[^/]"),
             '.' | '+' | '(' | ')' | '|' | '^' | '$' | '{' | '}' | '[' | ']' | '\\' => {
                 re.push('\\');
                 re.push(chars[i]);
@@ -1567,11 +1945,8 @@ fn glob_to_regex(pat: &str) -> String {
         }
         i += 1;
     }
-    if !pat.contains('/') && !pat.starts_with('*') {
-        format!("(^|/){re}")
-    } else {
-        re
-    }
+    re.push('$');
+    re
 }
 
 /// The 11 built-in AI browser tools (X03/X04), aligned 1:1 with HarnessStudio BrowserTools.swift.
@@ -1950,6 +2325,99 @@ mod isolation_tests {
         assert!(denied.is_error);
         assert!(denied.images.is_empty());
         assert!(denied.content.contains("does not support image input"));
+        Ok(())
+    }
+
+    #[test]
+    fn f07_grep_filters_literal_context_and_truncation_feedback() -> std::io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("src"))?;
+        std::fs::create_dir_all(root.join("docs"))?;
+        std::fs::write(
+            root.join("src/app.rs"),
+            "line1\nfn special(a: [i32; 2]) {\n    let x = a[0] + (1 * 2)?;\n    println!(\"HELLO_MIXED\");\n}\nline6\n",
+        )?;
+        std::fs::write(
+            root.join("docs/notes.md"),
+            "hello_mixed in docs\nfn special(a: [i32; 2]) in docs\n",
+        )?;
+        // File with many matches for truncation test
+        let many = (1..=15)
+            .map(|i| format!("hit_marker_{i}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        std::fs::write(root.join("src/many.rs"), &many)?;
+
+        let tools = suite(root);
+
+        // 1. literal=true matches regex metacharacters cleanly
+        let lit = tools.exec_grep(&json!({
+            "pattern": "a[0] + (1 * 2)?",
+            "literal": true,
+            "include": "*.rs"
+        }));
+        assert!(!lit.is_error);
+        assert!(lit.content.contains("src/app.rs:3:"));
+        assert!(!lit.content.contains("invalid regex"));
+
+        // 2. case_insensitive + include filter
+        let ci = tools.exec_grep(&json!({
+            "pattern": "hello_mixed",
+            "case_insensitive": true,
+            "include": "*.rs"
+        }));
+        assert!(!ci.is_error);
+        assert!(ci.content.contains("src/app.rs:4:"));
+        assert!(!ci.content.contains("docs/notes.md"));
+
+        // 3. context lines use '-' separator for neighbors and ':' for match
+        let ctx = tools.exec_grep(&json!({
+            "pattern": "HELLO_MIXED",
+            "path": "src/app.rs",
+            "context": 1
+        }));
+        assert!(!ctx.is_error);
+        assert!(ctx.content.contains("src/app.rs-3-"));
+        assert!(ctx.content.contains("src/app.rs:4:"));
+        assert!(ctx.content.contains("src/app.rs-5-"));
+
+        // 4. limit truncation explicitly reports remaining matches and how to narrow
+        let capped = tools.exec_grep(&json!({
+            "pattern": "hit_marker_",
+            "limit": 5
+        }));
+        assert!(!capped.is_error);
+        assert!(capped.content.contains("10 more matches"));
+        assert!(capped.content.contains("narrow"));
+        Ok(())
+    }
+
+    #[test]
+    fn f07_glob_deep_nesting_and_truncation_feedback() -> std::io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        // Deeper than legacy max_depth(12)
+        let mut deep = root.to_path_buf();
+        for i in 1..=15 {
+            deep = deep.join(format!("d{i}"));
+        }
+        std::fs::create_dir_all(&deep)?;
+        std::fs::write(deep.join("deep_leaf.txt"), "found")?;
+
+        for i in 0..12 {
+            std::fs::write(root.join(format!("item_{i:02}.log")), "x")?;
+        }
+
+        let tools = suite(root);
+        let deep_res = tools.exec_glob(&json!({"pattern": "**/deep_leaf.txt"}));
+        assert!(!deep_res.is_error);
+        assert!(deep_res.content.contains("deep_leaf.txt"));
+
+        let capped = tools.exec_glob(&json!({"pattern": "*.log", "limit": 5}));
+        assert!(!capped.is_error);
+        assert!(capped.content.contains("7 more matches omitted"));
+        assert!(capped.content.contains("narrow"));
         Ok(())
     }
 }

@@ -467,12 +467,12 @@ final class HarnessConnectClient: Sendable {
         return res.skills ?? []
     }
 
-    func upsertSkill(projectID: String, skill: SkillBundleDTO) async throws -> SkillBundleDTO {
-        struct Req: Encodable { var projectId: String; var skill: SkillBundleDTO }
+    func upsertSkill(projectID: String, skill: SkillBundleDTO, replaceBundledFiles: Bool = true) async throws -> SkillBundleDTO {
+        struct Req: Encodable { var projectId: String; var skill: SkillBundleDTO; var replaceBundledFiles: Bool }
         struct Res: Decodable { var skill: SkillBundleDTO }
         let res: Res = try await callUnary(
             procedure: "/harness.v1.CatalogService/UpsertSkill",
-            request: Req(projectId: projectID, skill: skill)
+            request: Req(projectId: projectID, skill: skill, replaceBundledFiles: replaceBundledFiles)
         )
         return res.skill
     }

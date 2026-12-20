@@ -1,3 +1,5 @@
+use harness_proto::harness::v1::SkillBundle;
+
 fn chat_bundle(url: String) -> TaskDispatchBundle {
     let mut b = bundle(url);
     let m = b.models.as_mut().unwrap().main.as_mut().unwrap();
@@ -662,4 +664,125 @@ async fn s13_activity_logs_capture_hooks_memory_subagent_background_and_compacti
     assert!(usage_cats.contains(&(UsageCategory::Subagent as i32)));
     assert!(usage_cats.contains(&(UsageCategory::Compaction as i32)));
     assert!(usage_cats.contains(&(UsageCategory::Main as i32)));
+}
+
+#[test]
+fn f08_project_instructions_dedup_caps_and_agent_cwd() -> std::io::Result<()> {
+    let ws = tempfile::tempdir()?;
+    let root = ws.path();
+    std::fs::create_dir_all(root.join(".claude"))?;
+    std::fs::create_dir_all(root.join("subpkg"))?;
+    std::fs::write(root.join("AGENTS.md"), "ROOT_AGENTS_RULE")?;
+    // Symlink CLAUDE.md -> AGENTS.md must be deduplicated by canonical path
+    std::os::unix::fs::symlink(root.join("AGENTS.md"), root.join("CLAUDE.md"))?;
+    std::fs::write(root.join(".claude/CLAUDE.md"), "DOT_CLAUDE_RULE")?;
+    std::fs::write(root.join("subpkg/AGENTS.md"), "SUBPKG_AGENTS_RULE")?;
+
+    let loaded = load_project_instructions(root, &root.join("subpkg"));
+    assert_eq!(loaded.matches("ROOT_AGENTS_RULE").count(), 1);
+    assert!(loaded.contains("Project instructions (AGENTS.md):"));
+    assert!(loaded.contains("Project instructions (.claude/CLAUDE.md):"));
+    assert!(loaded.contains("DOT_CLAUDE_RULE"));
+    assert!(loaded.contains("Project instructions (subpkg/AGENTS.md):"));
+    assert!(loaded.contains("SUBPKG_AGENTS_RULE"));
+
+    // Per-file (16,000) and total (24,000) truncation caps
+    let cap_ws = tempfile::tempdir()?;
+    std::fs::write(cap_ws.path().join("AGENTS.md"), "A".repeat(20_000))?;
+    std::fs::write(cap_ws.path().join("CLAUDE.md"), "B".repeat(20_000))?;
+    let capped = load_project_instructions(cap_ws.path(), cap_ws.path());
+    assert!(capped.contains("…(truncated)"));
+    assert!(capped.chars().count() < 25_000);
+    Ok(())
+}
+
+#[tokio::test]
+async fn f08_f09_repo_rules_and_skill_precedence_end_to_end() {
+    let repo_dir = tempfile::tempdir().unwrap();
+    let repo = repo_dir.path();
+    std::fs::create_dir_all(repo.join("skills/deploy-repo")).unwrap();
+    std::fs::create_dir_all(repo.join("skills/broken")).unwrap();
+    std::fs::write(repo.join("AGENTS.md"), "UNIQUE_AGENTS_MARKER_F08").unwrap();
+    std::fs::write(
+        repo.join("skills/deploy-repo/SKILL.md"),
+        "---\nname: deploy\ndescription: REPO_DEPLOY_DESC_F09\n---\nREPO_DEPLOY_INSTRUCTIONS_F09\n",
+    )
+    .unwrap();
+    std::fs::write(
+        repo.join("skills/broken/SKILL.md"),
+        "missing yaml frontmatter",
+    )
+    .unwrap();
+
+    // Initialize local git repo
+    for args in [
+        vec!["init", "-b", "main"],
+        vec!["config", "user.email", "test@example.com"],
+        vec!["config", "user.name", "Test"],
+        vec!["add", "."],
+        vec!["commit", "-m", "init"],
+    ] {
+        let st = std::process::Command::new("git")
+            .args(&args)
+            .current_dir(repo)
+            .status()
+            .unwrap();
+        assert!(st.success(), "git {args:?} failed");
+    }
+
+    let (url, _, requests) = serve_http_replies(vec![
+        chat_reply("", &[("load_skill", serde_json::json!({"name": "deploy"}))]),
+        chat_reply("loaded deploy skill", &[]),
+    ])
+    .await;
+
+    let mut b = chat_bundle(url);
+    b.workspace = Some(harness_proto::harness::v1::WorkspaceSource {
+        kind: Some(harness_proto::harness::v1::workspace_source::Kind::Git(
+            harness_proto::harness::v1::GitWorkspace {
+                repo_url: format!("file://{}", repo.display()),
+                r#ref: "main".into(),
+                ..Default::default()
+            },
+        )),
+    });
+    b.skills = vec![
+        SkillBundle {
+            id: "global-deploy".into(),
+            scope: "global".into(),
+            name: "deploy".into(),
+            description: "GLOBAL_DEPLOY_DESC".into(),
+            skill_md: "---\nname: deploy\ndescription: GLOBAL_DEPLOY_DESC\n---\nGLOBAL_BODY\n"
+                .into(),
+            bundled_files: vec![],
+        },
+        SkillBundle {
+            id: "project-deploy".into(),
+            scope: "project".into(),
+            name: "deploy".into(),
+            description: "PROJECT_DEPLOY_DESC".into(),
+            skill_md: "---\nname: deploy\ndescription: PROJECT_DEPLOY_DESC\n---\nPROJECT_BODY\n"
+                .into(),
+            bundled_files: vec![],
+        },
+    ];
+
+    let (c, _) = run_bundle(b).await;
+    assert!(c.error_message.is_empty(), "{}", c.error_message);
+    let reqs = requests.lock().unwrap();
+    assert!(reqs.len() >= 2);
+    // F08: First request contains AGENTS.md marker
+    assert!(reqs[0].contains("UNIQUE_AGENTS_MARKER_F08"));
+    // F09: Catalog lists repo skill, not overridden global/project descriptions
+    assert!(reqs[0].contains("REPO_DEPLOY_DESC_F09"));
+    assert!(!reqs[0].contains("PROJECT_DEPLOY_DESC"));
+    assert!(!reqs[0].contains("GLOBAL_DEPLOY_DESC"));
+    // F09: load_skill returns the exact same repo source & body
+    assert!(reqs[1].contains("Source: repo"));
+    assert!(reqs[1].contains("REPO_DEPLOY_INSTRUCTIONS_F09"));
+    // F09: Invalid repo skill logged in activity
+    assert!(c
+        .activity_logs
+        .iter()
+        .any(|a| a.summary.contains("skills/broken/SKILL.md")));
 }

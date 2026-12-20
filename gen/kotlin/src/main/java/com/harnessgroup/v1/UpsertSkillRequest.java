@@ -123,6 +123,22 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int REPLACE_BUNDLED_FILES_FIELD_NUMBER = 3;
+  private boolean replaceBundledFiles_ = false;
+  /**
+   * <pre>
+   * When true, replace stored bundled_files even when skill.bundled_files is empty.
+   * When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+   * </pre>
+   *
+   * <code>bool replace_bundled_files = 3 [json_name = "replaceBundledFiles"];</code>
+   * @return The replaceBundledFiles.
+   */
+  @java.lang.Override
+  public boolean getReplaceBundledFiles() {
+    return replaceBundledFiles_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -143,6 +159,9 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000001) != 0)) {
       writeSkillField(output);
     }
+    if (replaceBundledFiles_ != false) {
+      output.writeBool(3, replaceBundledFiles_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -153,6 +172,10 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000001) != 0)) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(2, getSkill());
+    }
+    if (replaceBundledFiles_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(3, replaceBundledFiles_);
     }
     return size;
   }
@@ -185,6 +208,8 @@ private static final long serialVersionUID = 0L;
       if (!getSkill()
           .equals(other.getSkill())) return false;
     }
+    if (getReplaceBundledFiles()
+        != other.getReplaceBundledFiles()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -202,6 +227,9 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + SKILL_FIELD_NUMBER;
       hash = (53 * hash) + getSkill().hashCode();
     }
+    hash = (37 * hash) + REPLACE_BUNDLED_FILES_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getReplaceBundledFiles());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -345,6 +373,7 @@ private static final long serialVersionUID = 0L;
         skillBuilder_.dispose();
         skillBuilder_ = null;
       }
+      replaceBundledFiles_ = false;
       return this;
     }
 
@@ -389,6 +418,10 @@ private static final long serialVersionUID = 0L;
         result.projectId_ = projectId_;
         ;
       }
+      if (((from_bitField0_ & 0x00000004) != 0)) {
+        result.replaceBundledFiles_ = replaceBundledFiles_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -411,6 +444,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.hasSkill()) {
         mergeSkill(other.getSkill());
+      }
+      if (other.getReplaceBundledFiles() != false) {
+        setReplaceBundledFiles(other.getReplaceBundledFiles());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -445,6 +481,11 @@ private static final long serialVersionUID = 0L;
               parseSkillField(input, extensionRegistry);
               break;
             } // case 18
+            case 24: {
+              replaceBundledFiles_ = input.readBool();
+              bitField0_ |= 0x00000004;
+              break;
+            } // case 24
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -660,6 +701,53 @@ private static final long serialVersionUID = 0L;
       }
       input.popLimitAfterMessage(oldLimit);
       bitField0_ |= 0x00000001;
+    }
+
+    private boolean replaceBundledFiles_ ;
+    /**
+     * <pre>
+     * When true, replace stored bundled_files even when skill.bundled_files is empty.
+     * When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+     * </pre>
+     *
+     * <code>bool replace_bundled_files = 3 [json_name = "replaceBundledFiles"];</code>
+     * @return The replaceBundledFiles.
+     */
+    @java.lang.Override
+    public boolean getReplaceBundledFiles() {
+      return replaceBundledFiles_;
+    }
+    /**
+     * <pre>
+     * When true, replace stored bundled_files even when skill.bundled_files is empty.
+     * When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+     * </pre>
+     *
+     * <code>bool replace_bundled_files = 3 [json_name = "replaceBundledFiles"];</code>
+     * @param value The replaceBundledFiles to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReplaceBundledFiles(boolean value) {
+
+      replaceBundledFiles_ = value;
+      bitField0_ |= 0x00000004;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * When true, replace stored bundled_files even when skill.bundled_files is empty.
+     * When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+     * </pre>
+     *
+     * <code>bool replace_bundled_files = 3 [json_name = "replaceBundledFiles"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReplaceBundledFiles() {
+      bitField0_ = (bitField0_ & ~0x00000004);
+      replaceBundledFiles_ = false;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.UpsertSkillRequest)

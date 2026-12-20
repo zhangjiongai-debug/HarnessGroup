@@ -112,7 +112,7 @@ type Store interface {
 
 	// Skills
 	ListSkills(ctx context.Context, projectID string) ([]*v1.SkillBundle, error)
-	UpsertSkill(ctx context.Context, projectID string, skill *v1.SkillBundle) (*v1.SkillBundle, error)
+	UpsertSkill(ctx context.Context, projectID string, skill *v1.SkillBundle, replaceBundledFiles ...bool) (*v1.SkillBundle, error)
 	DeleteSkill(ctx context.Context, skillID string) error
 
 	// MCP Servers

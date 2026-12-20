@@ -895,14 +895,36 @@ func (s *ExecutionService) resolveSkills(
 	} else if proj != nil && proj.Project != nil && len(proj.Project.DefaultSkillIds) > 0 {
 		filter = toSet(proj.Project.DefaultSkillIds)
 	}
-	if filter == nil {
-		return all, nil
-	}
-	var out []*v1.SkillBundle
-	for _, sk := range all {
-		if _, ok := filter[sk.Id]; ok {
-			out = append(out, sk)
+	candidates := all
+	if filter != nil {
+		candidates = make([]*v1.SkillBundle, 0, len(filter))
+		for _, sk := range all {
+			if _, ok := filter[sk.Id]; ok {
+				candidates = append(candidates, sk)
+			}
 		}
+	}
+	// F09: Deduplicate same-name skills with deterministic priority: project > global.
+	byName := make(map[string]*v1.SkillBundle, len(candidates))
+	order := make([]string, 0, len(candidates))
+	for _, sk := range candidates {
+		key := strings.ToLower(strings.TrimSpace(sk.Name))
+		if key == "" {
+			key = sk.Id
+		}
+		existing, exists := byName[key]
+		if !exists {
+			order = append(order, key)
+			byName[key] = sk
+			continue
+		}
+		if strings.EqualFold(sk.Scope, "project") && !strings.EqualFold(existing.Scope, "project") {
+			byName[key] = sk
+		}
+	}
+	out := make([]*v1.SkillBundle, 0, len(order))
+	for _, key := range order {
+		out = append(out, byName[key])
 	}
 	return out, nil
 }

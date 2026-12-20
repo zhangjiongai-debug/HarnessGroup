@@ -2,7 +2,7 @@ use super::*;
 use futures_util::{stream, StreamExt};
 use harness_tools::ToolExecutionOutput;
 
-const READS: [&str; 4] = ["read_file", "read_image", "glob", "grep"];
+const READS: [&str; 5] = ["read_file", "read_image", "glob", "grep", "web_fetch"];
 
 pub(super) fn safe_group(
     calls: &[ToolUse],

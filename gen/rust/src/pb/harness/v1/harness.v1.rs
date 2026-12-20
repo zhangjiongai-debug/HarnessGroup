@@ -2956,6 +2956,10 @@ pub struct UpsertSkillRequest {
     pub project_id: ::prost::alloc::string::String,
     #[prost(message, optional, tag="2")]
     pub skill: ::core::option::Option<SkillBundle>,
+    /// When true, replace stored bundled_files even when skill.bundled_files is empty.
+    /// When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+    #[prost(bool, tag="3")]
+    pub replace_bundled_files: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpsertSkillResponse {

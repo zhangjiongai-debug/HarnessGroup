@@ -33,9 +33,6 @@ struct InspectorColumnView: View {
     @State private var newMemSlug = ""
     @State private var newMemName = ""
     @State private var newMemBody = ""
-    @State private var newSkillName = ""
-    @State private var newSkillDesc = ""
-    @State private var newSkillMd = ""
     @State private var saving = false
     @State private var saveError: String?
 
@@ -106,7 +103,7 @@ struct InspectorColumnView: View {
                             case .artifacts:
                                 ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
                             case .memory: memoriesSection
-                            case .skills: skillsSection
+                            case .skills: SkillsPanelView()
                             case .browser: EmptyView()
                             }
                         }
@@ -619,51 +616,5 @@ struct InspectorColumnView: View {
         }
         .disabled(saving || newMemBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
-
-    @ViewBuilder
-    private var skillsSection: some View {
-        Text("执行任务时，技能会自动加载到沙箱中。")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-
-        ForEach(store.skills) { sk in
-            VStack(alignment: .leading, spacing: 3) {
-                Text(sk.name).font(.callout.weight(.semibold))
-                Text(sk.description).font(.callout).foregroundStyle(.secondary)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
-        }
-
-        Divider()
-        Text("新增技能包").font(.callout.weight(.semibold))
-        TextField("技能名称 (如 deploy-check)", text: $newSkillName)
-            .textFieldStyle(.roundedBorder)
-            .controlSize(.small)
-        TextField("简短描述", text: $newSkillDesc)
-            .textFieldStyle(.roundedBorder)
-            .controlSize(.small)
-        TextEditor(text: $newSkillMd)
-            .font(.callout.monospaced())
-            .frame(height: 80)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.12)))
-        Button("添加技能") {
-            let skill = SkillBundleDTO(scope: "project", name: newSkillName, description: newSkillDesc, skillMd: newSkillMd)
-            let pid = store.selectedProjectID
-            saving = true
-            Task {
-                defer { saving = false }
-                do {
-                    try await store.saveSkill(skill, projectID: pid)
-                    newSkillName = ""
-                    newSkillDesc = ""
-                    newSkillMd = ""
-                } catch { saveError = error.localizedDescription }
-            }
-        }
-        .disabled(saving || newSkillName.isEmpty || newSkillMd.isEmpty)
-    }
-
 
 }

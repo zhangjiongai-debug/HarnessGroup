@@ -22,13 +22,14 @@ use harness_proto::harness::v1::{
     GrantKind, ImageRef, InterruptDecision, InterruptKind, InterruptRequest, InterruptResolution,
     McpConnectionState, MemoryItem, ModelEndpoint, PauseReason, PermissionMode,
     RevokeSessionGrantCommand, RunCompleted, RunEvent, RunFailed, RunPaused, RunStatus,
-    RunStatusChanged, SandboxPolicy, SandboxStatus, SessionGrant, SkillBundle, StreamDelta,
+    RunStatusChanged, SandboxPolicy, SandboxStatus, SessionGrant, StreamDelta,
     TaskCommitBundle, TaskDispatchBundle, TodosUpdated, TokenUsage, ToolInputDelta, ToolResult,
     ToolStartDelta, ToolUse, UsageCategory, UsageRecord,
 };
 use harness_sandbox::ProcessRegistry;
 use harness_tools::mcp::McpHub;
 use harness_tools::permissions::{evaluate_permission, is_read_only_shell, PermissionOutcome};
+use harness_tools::skills::{materialize_resolved_skills, resolve_skills, ResolvedSkill};
 use harness_tools::tool_access::{AgentRole, ToolAccessConfig};
 use harness_tools::{EphemeralGitHubAuth, ToolSuite};
 use serde_json::Value;
@@ -708,11 +709,11 @@ where
         max_rounds,
     }));
 
-    // 1. Materialize stateless workspace & skills.
+    // 1. Materialize stateless workspace & resolve skills (F09: repo > project > global).
     let prepared = match PreparedWorkspace::materialize(
         &bundle.run_id,
         bundle.workspace.take().as_ref(),
-        &bundle.skills,
+        &[],
     )
     .await
     {
@@ -895,13 +896,36 @@ where
     );
     checkpoint_tracker.set_anchor_message_count(anchor_message_count);
 
+    let (resolved_skills, skill_issues) = resolve_skills(
+        &prepared.workspace_dir,
+        &prepared.runtime_dir,
+        &bundle.skills,
+    );
+    if let Err(e) = materialize_resolved_skills(&resolved_skills) {
+        tracing::warn!(run_id = %bundle.run_id, error = %e, "failed to materialize skills");
+    }
+    for issue in &skill_issues {
+        tracing::warn!(
+            run_id = %bundle.run_id,
+            location = %issue.location,
+            reason = %issue.reason,
+            "skipped invalid skill"
+        );
+        seq.emit_activity(
+            ActivityCategory::Session,
+            "技能校验",
+            format!("跳过无效技能 {}", issue.location),
+            issue.reason.clone(),
+        );
+    }
+
     let tool_access = ToolAccessConfig::from_policy(&policy, AgentRole::Main);
     let seq_for_mcp = Arc::clone(&seq);
     let mut tools = ToolSuite::new(
         prepared.workspace_dir.clone(),
         prepared.runtime_dir.clone(),
         sandbox_policy,
-        bundle.skills.clone(),
+        resolved_skills.clone(),
         bundle.todos.clone(),
         mcp_hub,
         Arc::clone(&proc_registry),
@@ -955,9 +979,10 @@ where
     }
     let mut system_prompt = build_system_prompt(
         &prepared.workspace_dir,
+        &prepared.workspace_dir,
         &policy,
         &bundle.memories,
-        &bundle.skills,
+        &resolved_skills,
         &effective_sandbox,
         &tools.mcp_hub,
     );
@@ -2577,11 +2602,94 @@ fn effective_subagent_timeout_secs(policy: &ExecutionPolicy, override_val: Optio
         .clamp(60, 7200) as u64
 }
 
+const PROJECT_INSTRUCTION_CANDIDATES: [&str; 3] = [
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".claude/CLAUDE.md",
+];
+const PROJECT_INSTRUCTION_PER_FILE_CAP: usize = 16_000;
+const PROJECT_INSTRUCTION_TOTAL_CAP: usize = 24_000;
+
+/// Auto-loads repository instruction files (AGENTS.md, CLAUDE.md, .claude/CLAUDE.md)
+/// from workspace and agent working directory with canonical-path deduplication and caps (F08).
+pub(crate) fn load_project_instructions(workspace: &std::path::Path, agent_cwd: &std::path::Path) -> String {
+    let ws_canon = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
+    let cwd_canon = std::fs::canonicalize(agent_cwd).unwrap_or_else(|_| agent_cwd.to_path_buf());
+    let mut roots: Vec<std::path::PathBuf> = vec![ws_canon.clone()];
+    if cwd_canon != ws_canon {
+        roots.push(cwd_canon);
+    }
+
+    let mut seen_paths: std::collections::HashSet<std::path::PathBuf> =
+        std::collections::HashSet::new();
+    let mut sections: Vec<String> = Vec::new();
+    let mut total_chars = 0usize;
+
+    for root in &roots {
+        for rel in PROJECT_INSTRUCTION_CANDIDATES {
+            let candidate = root.join(rel);
+            let Ok(canonical) = std::fs::canonicalize(&candidate) else {
+                continue;
+            };
+            if !canonical.starts_with(root) || !canonical.is_file() || !seen_paths.insert(canonical.clone()) {
+                continue;
+            }
+            let Ok(raw) = std::fs::read_to_string(&canonical) else {
+                continue;
+            };
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let remaining = PROJECT_INSTRUCTION_TOTAL_CAP.saturating_sub(total_chars);
+            let budget = PROJECT_INSTRUCTION_PER_FILE_CAP.min(remaining);
+            if budget == 0 {
+                break;
+            }
+            let mut chars = trimmed.chars();
+            let prefix: String = chars.by_ref().take(budget).collect();
+            let truncated = chars.next().is_some();
+            let body = if truncated {
+                format!("{prefix}\n…(truncated)")
+            } else {
+                prefix
+            };
+            let label = if root == &ws_canon {
+                rel.to_string()
+            } else if let Ok(rel_root) = root.strip_prefix(&ws_canon) {
+                let rr = rel_root.to_string_lossy().replace('\\', "/");
+                if rr.is_empty() {
+                    rel.to_string()
+                } else {
+                    format!("{rr}/{rel}")
+                }
+            } else {
+                let dir_name = root
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("cwd");
+                format!("{dir_name}/{rel}")
+            };
+            total_chars += body.chars().count();
+            sections.push(format!("Project instructions ({label}):\n{body}"));
+            if total_chars >= PROJECT_INSTRUCTION_TOTAL_CAP {
+                break;
+            }
+        }
+        if total_chars >= PROJECT_INSTRUCTION_TOTAL_CAP {
+            break;
+        }
+    }
+
+    sections.join("\n\n")
+}
+
 fn build_system_prompt(
     workspace: &std::path::Path,
+    agent_cwd: &std::path::Path,
     policy: &ExecutionPolicy,
     memories: &[MemoryItem],
-    skills: &[SkillBundle],
+    skills: &[ResolvedSkill],
     sandbox_status: &harness_sandbox::EffectiveSandboxStatus,
     mcp_hub: &McpHub,
 ) -> String {
@@ -2602,10 +2710,15 @@ fn build_system_prompt(
     let guidance = [
         "Planning: for multi-step work, track steps with todo_write in the user's language, ALWAYS batching todo_write in the same turn alongside real tool calls (e.g. load_skill, grep, glob, read_file, edit_file, bash) — never spend a standalone turn calling only todo_write. When all work is verified, reply directly with your final summary without an extra todo_write-only closing turn.",
         "Investigation: before calling tools, briefly state what you already confirmed and what specific gap the next call resolves. Do not re-read the same file range or re-run searches already confirmed; once you have enough facts to implement the change, edit the code and verify.",
-        "Efficiency: batch independent read-only lookups (grep, glob, read_file) — and any todo_write update — in the same turn rather than one tool call per turn. Prefer the native grep tool over shell grep/rg, read complete relevant sections (200-400 lines) instead of tiny slices, and pass unique old_text to edit_file.",
+        "Efficiency: batch independent read-only lookups (grep, glob, read_file, web_fetch) — and any todo_write update — in the same turn rather than one tool call per turn. Prefer the native grep tool over shell grep/rg, read complete relevant sections (200-400 lines) instead of tiny slices, and pass unique old_text to edit_file.",
         sandbox_line.as_str(),
     ];
     parts.push(guidance.join("\n"));
+
+    let repo_instructions = load_project_instructions(workspace, agent_cwd);
+    if !repo_instructions.is_empty() {
+        parts.push(repo_instructions);
+    }
 
     let mcp_summary = mcp_hub.configured_servers_summary();
     if !mcp_summary.is_empty() {
@@ -2641,7 +2754,12 @@ fn build_system_prompt(
                 .to_string(),
         ];
         for s in skills {
-            sk_lines.push(format!("- {}: {}", s.name, s.description));
+            sk_lines.push(format!(
+                "- {} [{}]: {}",
+                s.name,
+                s.source.as_str(),
+                s.description
+            ));
         }
         parts.push(sk_lines.join("\n"));
     }
@@ -3255,12 +3373,17 @@ where
         sub_policy.permission_mode = PermissionMode::ReadOnly as i32;
     }
 
-    let sub_system = format!(
+    let mut sub_system = format!(
         "You are an isolated subagent of HarnessGroup working at {}. Complete the delegated subtask concisely and return your final findings directly.{} Turn limit: {max_turns}, timeout: {}s.",
         workspace_dir.display(),
         if readonly { " You are in READ-ONLY mode: do not modify files or run mutating commands." } else { "" },
         timeout_secs
     );
+    let sub_instructions = load_project_instructions(workspace_dir, &tools.workspace);
+    if !sub_instructions.is_empty() {
+        sub_system.push_str("\n\n");
+        sub_system.push_str(&sub_instructions);
+    }
     let prompt_preview: String = prompt.chars().take(80).collect();
     seq.emit_activity(
         ActivityCategory::Subagent,
@@ -3790,7 +3913,7 @@ impl InvestigationStallTracker {
         for (name, input, is_error) in calls {
             let is_readonly = matches!(
                 name.as_str(),
-                "read_file" | "read_image" | "glob" | "grep" | "load_skill"
+                "read_file" | "read_image" | "glob" | "grep" | "web_fetch" | "load_skill"
             ) || (name == "bash"
                 && is_read_only_shell(input.get("command").and_then(Value::as_str).unwrap_or("")));
             if is_readonly {

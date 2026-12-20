@@ -72,6 +72,33 @@ public object UpsertSkillRequestKt {
 
     public val UpsertSkillRequestKt.Dsl.skillOrNull: com.harnessgroup.v1.SkillBundle?
       get() = _builder.skillOrNull
+
+    /**
+     * ```
+     * When true, replace stored bundled_files even when skill.bundled_files is empty.
+     * When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+     * ```
+     *
+     * `bool replace_bundled_files = 3 [json_name = "replaceBundledFiles"];`
+     */
+    public var replaceBundledFiles: kotlin.Boolean
+      @kotlin.jvm.JvmName("getReplaceBundledFiles")
+        get() = _builder.replaceBundledFiles
+      @kotlin.jvm.JvmName("setReplaceBundledFiles")
+        set(value) {
+        _builder.replaceBundledFiles = value
+      }
+    /**
+     * ```
+     * When true, replace stored bundled_files even when skill.bundled_files is empty.
+     * When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+     * ```
+     *
+     * `bool replace_bundled_files = 3 [json_name = "replaceBundledFiles"];`
+     */
+    public fun clearReplaceBundledFiles() {
+      _builder.clearReplaceBundledFiles()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

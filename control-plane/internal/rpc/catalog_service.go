@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	APIVersion           = "v1.5.0"
+	APIVersion           = "v1.6.0"
 	MinCompatibleVersion = "v1.0.0"
 )
 
@@ -383,7 +383,10 @@ func (s *CatalogService) UpsertSkill(
 	if req.Msg.Skill == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("skill is required"))
 	}
-	saved, err := s.store.UpsertSkill(ctx, req.Msg.ProjectId, req.Msg.Skill)
+	if err := ValidateAndNormalizeSkill(req.Msg.ProjectId, req.Msg.Skill); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	saved, err := s.store.UpsertSkill(ctx, req.Msg.ProjectId, req.Msg.Skill, req.Msg.ReplaceBundledFiles)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -394,6 +397,9 @@ func (s *CatalogService) DeleteSkill(
 	ctx context.Context,
 	req *connect.Request[v1.DeleteSkillRequest],
 ) (*connect.Response[v1.DeleteSkillResponse], error) {
+	if strings.TrimSpace(req.Msg.SkillId) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("skill_id is required"))
+	}
 	if err := s.store.DeleteSkill(ctx, req.Msg.SkillId); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

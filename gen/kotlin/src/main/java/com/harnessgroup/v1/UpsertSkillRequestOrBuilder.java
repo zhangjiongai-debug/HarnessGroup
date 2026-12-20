@@ -36,4 +36,15 @@ public interface UpsertSkillRequestOrBuilder extends
    * <code>.harness.v1.SkillBundle skill = 2 [json_name = "skill"];</code>
    */
   com.harnessgroup.v1.SkillBundleOrBuilder getSkillOrBuilder();
+
+  /**
+   * <pre>
+   * When true, replace stored bundled_files even when skill.bundled_files is empty.
+   * When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+   * </pre>
+   *
+   * <code>bool replace_bundled_files = 3 [json_name = "replaceBundledFiles"];</code>
+   * @return The replaceBundledFiles.
+   */
+  boolean getReplaceBundledFiles();
 }

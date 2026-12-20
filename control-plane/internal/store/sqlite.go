@@ -1066,8 +1066,9 @@ func (s *SQLiteStore) ListSkills(ctx context.Context, projectID string) ([]*v1.S
 	return out, rows.Err()
 }
 
-func (s *SQLiteStore) UpsertSkill(ctx context.Context, projectID string, skill *v1.SkillBundle) (*v1.SkillBundle, error) {
+func (s *SQLiteStore) UpsertSkill(ctx context.Context, projectID string, skill *v1.SkillBundle, replaceBundledFiles ...bool) (*v1.SkillBundle, error) {
 	clone := proto.Clone(skill).(*v1.SkillBundle)
+	isUpdate := clone.Id != ""
 	if clone.Id == "" {
 		clone.Id = uuid.NewString()
 	}
@@ -1078,6 +1079,21 @@ func (s *SQLiteStore) UpsertSkill(ctx context.Context, projectID string, skill *
 			clone.Scope = "project"
 		}
 	}
+	storedProjectID := projectID
+	if clone.Scope == "global" {
+		storedProjectID = ""
+	}
+	replaceBundled := len(replaceBundledFiles) > 0 && replaceBundledFiles[0]
+	if isUpdate && !replaceBundled && len(clone.BundledFiles) == 0 {
+		var existingBlob []byte
+		err := s.db.QueryRowContext(ctx, `SELECT proto_blob FROM skills WHERE id = ?`, clone.Id).Scan(&existingBlob)
+		if err == nil {
+			var existing v1.SkillBundle
+			if proto.Unmarshal(existingBlob, &existing) == nil && len(existing.BundledFiles) > 0 {
+				clone.BundledFiles = existing.BundledFiles
+			}
+		}
+	}
 	blob, err := proto.Marshal(clone)
 	if err != nil {
 		return nil, err
@@ -1085,7 +1101,7 @@ func (s *SQLiteStore) UpsertSkill(ctx context.Context, projectID string, skill *
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO skills(id, project_id, scope, proto_blob) VALUES(?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET project_id=excluded.project_id, scope=excluded.scope, proto_blob=excluded.proto_blob`,
-		clone.Id, projectID, clone.Scope, blob,
+		clone.Id, storedProjectID, clone.Scope, blob,
 	)
 	return clone, err
 }

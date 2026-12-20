@@ -3939,11 +3939,14 @@ func (x *ListSkillsResponse) GetSkills() []*SkillBundle {
 }
 
 type UpsertSkillRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Skill         *SkillBundle           `protobuf:"bytes,2,opt,name=skill,proto3" json:"skill,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Skill     *SkillBundle           `protobuf:"bytes,2,opt,name=skill,proto3" json:"skill,omitempty"`
+	// When true, replace stored bundled_files even when skill.bundled_files is empty.
+	// When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+	ReplaceBundledFiles bool `protobuf:"varint,3,opt,name=replace_bundled_files,json=replaceBundledFiles,proto3" json:"replace_bundled_files,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *UpsertSkillRequest) Reset() {
@@ -3988,6 +3991,13 @@ func (x *UpsertSkillRequest) GetSkill() *SkillBundle {
 		return x.Skill
 	}
 	return nil
+}
+
+func (x *UpsertSkillRequest) GetReplaceBundledFiles() bool {
+	if x != nil {
+		return x.ReplaceBundledFiles
+	}
+	return false
 }
 
 type UpsertSkillResponse struct {
@@ -6661,11 +6671,12 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\"E\n" +
 	"\x12ListSkillsResponse\x12/\n" +
-	"\x06skills\x18\x01 \x03(\v2\x17.harness.v1.SkillBundleR\x06skills\"b\n" +
+	"\x06skills\x18\x01 \x03(\v2\x17.harness.v1.SkillBundleR\x06skills\"\x96\x01\n" +
 	"\x12UpsertSkillRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12-\n" +
-	"\x05skill\x18\x02 \x01(\v2\x17.harness.v1.SkillBundleR\x05skill\"D\n" +
+	"\x05skill\x18\x02 \x01(\v2\x17.harness.v1.SkillBundleR\x05skill\x122\n" +
+	"\x15replace_bundled_files\x18\x03 \x01(\bR\x13replaceBundledFiles\"D\n" +
 	"\x13UpsertSkillResponse\x12-\n" +
 	"\x05skill\x18\x01 \x01(\v2\x17.harness.v1.SkillBundleR\x05skill\"/\n" +
 	"\x12DeleteSkillRequest\x12\x19\n" +

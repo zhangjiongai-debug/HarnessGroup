@@ -6,6 +6,7 @@ struct ClientKitTestRunner {
         try await testArtifactDownload()
         try testDesktopFeatures()
         try testS10ToS13SessionAndActivityFeatures()
+        try testF10SkillsDocumentBundledFilesAndImport()
         var policy = ExecutionPolicyDTO(goalBlockLimit: 3, goalPaused: false)
         policy.toolFeatures = ToolFeaturePolicyDTO(mcpEnabled: false, subagentEnabled: false)
         assert(policy.explicitZeroFields?.contains("goal_paused") == true)
@@ -1183,5 +1184,96 @@ extension ClientKitTestRunner {
         precondition(!RunStreamSupport.supportsSessionState(apiVersion: "v1.4.0"))
 
         print("S10–S13 ClientKit DTO, usage & activity tests passed!")
+    }
+
+    static func testF10SkillsDocumentBundledFilesAndImport() throws {
+        // 1. SkillBundleDTO & SkillFileDTO roundtrip preserves bundled files + executable bit.
+        let bundle = SkillBundleDTO(
+            id: "sk-f10",
+            scope: "project",
+            name: "deploy-check",
+            description: "Run deploy verification",
+            skillMd: "---\nname: deploy-check\ndescription: Run deploy verification\n---\n\n# Steps\n",
+            bundledFiles: [
+                SkillFileDTO(relPath: "scripts/check.sh", content: Data("#!/bin/sh\necho ok\n".utf8), executable: true),
+                SkillFileDTO(relPath: "README.txt", content: Data("notes".utf8), executable: false),
+            ]
+        )
+        let encoded = try JSONEncoder().encode(bundle)
+        let decoded = try JSONDecoder().decode(SkillBundleDTO.self, from: encoded)
+        precondition(decoded == bundle, "SkillBundleDTO must roundtrip bundledFiles & executable bit")
+        precondition(decoded.bundledFiles.count == 2 && decoded.bundledFiles[0].executable && !decoded.bundledFiles[1].executable)
+
+        // Legacy ProtoJSON omitting bundledFiles still decodes cleanly.
+        let legacy = try JSONDecoder().decode(
+            SkillBundleDTO.self,
+            from: Data(#"{"id":"sk-old","name":"legacy","skillMd":"body"}"#.utf8)
+        )
+        precondition(legacy.bundledFiles.isEmpty && legacy.scope == "global")
+
+        // 2. SubmitTurnRequestDTO encodes useSkillIdsOverride and skillIdsOverride (including empty override).
+        var req = SubmitTurnRequestDTO(projectId: "p1", sessionId: "s1")
+        req.useSkillIdsOverride = true
+        req.skillIdsOverride = []
+        let reqData = try JSONEncoder().encode(req)
+        let reqObj = try JSONSerialization.jsonObject(with: reqData) as? [String: Any]
+        precondition(reqObj?["useSkillIdsOverride"] as? Bool == true)
+        precondition((reqObj?["skillIdsOverride"] as? [String])?.isEmpty == true)
+
+        // 3. SkillDocument validation rules.
+        precondition(SkillDocument.validateMarkdown(SkillDocument.template(name: "valid_skill-1")) == nil)
+        precondition(SkillDocument.validateMarkdown("missing frontmatter") != nil)
+        precondition(SkillDocument.validateMarkdown("---\nname: 1bad\ndescription: x\n---\n") != nil)
+        precondition(SkillDocument.validateMarkdown("---\nname: good\n---\n") != nil)
+        if case .success = SkillDocument.normalizeBundledRelPath("../evil.sh") {
+            fatalError("Expected path traversal to be rejected")
+        }
+        if case .success = SkillDocument.normalizeBundledRelPath("SKILL.md") {
+            fatalError("Expected SKILL.md collision to be rejected")
+        }
+
+        // 4. Import from single SKILL.md, directory, and .zip archive preserving +x bit.
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("hg-f10-test-\(UUID().uuidString)")
+        let skillDir = tmp.appendingPathComponent("pkg-skill")
+        let scriptsDir = skillDir.appendingPathComponent("scripts")
+        try fm.createDirectory(at: scriptsDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmp) }
+
+        let mdFile = skillDir.appendingPathComponent("SKILL.md")
+        try "---\nname: zip-demo\ndescription: Imported from zip\n---\n\n# Demo\n".write(to: mdFile, atomically: true, encoding: .utf8)
+        let scriptFile = scriptsDir.appendingPathComponent("run.sh")
+        try "#!/bin/sh\necho hi\n".write(to: scriptFile, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptFile.path)
+        let dataFile = skillDir.appendingPathComponent("data.txt")
+        try "plain".write(to: dataFile, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: dataFile.path)
+
+        let fromMd = try SkillDocument.importPackage(from: mdFile, scope: "global")
+        precondition(fromMd.name == "zip-demo" && fromMd.scope == "global" && fromMd.bundledFiles.isEmpty)
+
+        let fromDir = try SkillDocument.importPackage(from: skillDir, scope: "project")
+        precondition(fromDir.name == "zip-demo" && fromDir.bundledFiles.count == 2)
+        let dirScript = fromDir.bundledFiles.first { $0.relPath == "scripts/run.sh" }
+        let dirData = fromDir.bundledFiles.first { $0.relPath == "data.txt" }
+        precondition(dirScript?.executable == true && dirData?.executable == false)
+
+        // Create ZIP archive using ditto -c -k --keepParent and import it.
+        let zipURL = tmp.appendingPathComponent("pkg-skill.zip")
+        let zipProc = Process()
+        zipProc.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        zipProc.arguments = ["-c", "-k", "--keepParent", skillDir.path, zipURL.path]
+        try zipProc.run()
+        zipProc.waitUntilExit()
+        precondition(zipProc.terminationStatus == 0, "ditto zip creation failed")
+
+        let fromZip = try SkillDocument.importPackage(from: zipURL, scope: "project")
+        precondition(fromZip.name == "zip-demo" && fromZip.description == "Imported from zip")
+        precondition(fromZip.bundledFiles.count == 2)
+        let zipScript = fromZip.bundledFiles.first { $0.relPath == "scripts/run.sh" }
+        let zipData = fromZip.bundledFiles.first { $0.relPath == "data.txt" }
+        precondition(zipScript?.executable == true && zipData?.executable == false)
+
+        print("F10 SkillDocument, bundled files & ZIP import tests passed!")
     }
 }

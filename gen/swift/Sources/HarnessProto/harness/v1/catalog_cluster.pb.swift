@@ -1584,6 +1584,10 @@ public nonisolated struct HV1UpsertSkillRequest: Sendable {
   /// Clears the value of `skill`. Subsequent reads from it will return its default value.
   public mutating func clearSkill() {self._skill = nil}
 
+  /// When true, replace stored bundled_files even when skill.bundled_files is empty.
+  /// When false and skill.bundled_files is empty on an update, preserve existing bundled_files and executable bits (F10).
+  public var replaceBundledFiles: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -5316,7 +5320,7 @@ nonisolated extension HV1ListSkillsResponse: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension HV1UpsertSkillRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UpsertSkillRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{1}skill\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{1}skill\0\u{3}replace_bundled_files\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5326,6 +5330,7 @@ nonisolated extension HV1UpsertSkillRequest: SwiftProtobuf.Message, SwiftProtobu
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._skill) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.replaceBundledFiles) }()
       default: break
       }
     }
@@ -5342,12 +5347,16 @@ nonisolated extension HV1UpsertSkillRequest: SwiftProtobuf.Message, SwiftProtobu
     try { if let v = self._skill {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
     } }()
+    if self.replaceBundledFiles != false {
+      try visitor.visitSingularBoolField(value: self.replaceBundledFiles, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1UpsertSkillRequest, rhs: HV1UpsertSkillRequest) -> Bool {
     if lhs.projectID != rhs.projectID {return false}
     if lhs._skill != rhs._skill {return false}
+    if lhs.replaceBundledFiles != rhs.replaceBundledFiles {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
