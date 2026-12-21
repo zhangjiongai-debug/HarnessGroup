@@ -40,6 +40,13 @@ pub async fn execute_workspace_action(req: WorkspaceActionRequest) -> WorkspaceA
 }
 
 async fn execute_inner(req: WorkspaceActionRequest) -> Result<WorkspaceActionResponse, String> {
+    if req.session_id == crate::acp::ACP_PROBE_SESSION_ID {
+        let json = crate::acp::handle_probe_action(&req.checkpoint_title).await?;
+        return Ok(WorkspaceActionResponse {
+            git_message: json,
+            ..Default::default()
+        });
+    }
     let run_tag = format!("act-{}", &Uuid::new_v4().simple().to_string()[..12]);
     let mut prepared = PreparedWorkspace::materialize(&run_tag, req.workspace.as_ref(), &[])
         .await

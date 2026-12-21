@@ -91,6 +91,33 @@ CREATE TABLE IF NOT EXISTS project_boards (
 CREATE TRIGGER IF NOT EXISTS delete_project_board AFTER DELETE ON projects
 BEGIN DELETE FROM project_boards WHERE project_id=OLD.id; END;
 
+CREATE TABLE IF NOT EXISTS acp_agents (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL UNIQUE,
+	config_json TEXT NOT NULL,
+	encrypted_env TEXT NOT NULL DEFAULT '',
+	updated_at_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS acp_audit (
+	id TEXT PRIMARY KEY,
+	project_id TEXT NOT NULL,
+	session_id TEXT NOT NULL,
+	run_id TEXT NOT NULL,
+	agent TEXT NOT NULL,
+	acp_session_id TEXT NOT NULL,
+	started_at_ms INTEGER NOT NULL,
+	duration_ms INTEGER NOT NULL,
+	tool_calls INTEGER NOT NULL,
+	files_changed_json TEXT NOT NULL DEFAULT '[]',
+	stop_reason TEXT NOT NULL,
+	error TEXT NOT NULL DEFAULT '',
+	worktree TEXT NOT NULL DEFAULT '',
+	created_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_acp_audit_project ON acp_audit(project_id, started_at_ms DESC);
+CREATE INDEX IF NOT EXISTS idx_acp_audit_session ON acp_audit(session_id, started_at_ms DESC);
+
 CREATE TABLE IF NOT EXISTS sessions (
 	id TEXT PRIMARY KEY,
 	project_id TEXT NOT NULL,

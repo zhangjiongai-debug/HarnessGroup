@@ -133,6 +133,14 @@ type Store interface {
 	UpsertStoredMcpServer(ctx context.Context, spec *v1.McpServerSpec, encryptedSecrets string) (*v1.McpServerSpec, error)
 	DeleteMcpServer(ctx context.Context, mcpID string) error
 
+	// External ACP Agents & Audit (X01-X02)
+	ListAcpAgents(ctx context.Context) ([]*StoredAcpAgent, error)
+	GetAcpAgent(ctx context.Context, id string) (*StoredAcpAgent, error)
+	UpsertAcpAgent(ctx context.Context, item *StoredAcpAgent) (*StoredAcpAgent, error)
+	DeleteAcpAgent(ctx context.Context, id string) error
+	AppendAcpAudit(ctx context.Context, rec *AcpAuditRecord) error
+	ListAcpAudit(ctx context.Context, projectID, sessionID string, limit int) ([]*AcpAuditRecord, error)
+
 	// Session Grants & Cross-session Interrupts (S08)
 	ListSessionGrants(ctx context.Context, sessionID string) ([]*v1.SessionGrant, error)
 	RevokeSessionGrant(ctx context.Context, sessionID, grantID string, revokeAll bool) ([]*v1.SessionGrant, *v1.SessionGrant, error)

@@ -6,6 +6,7 @@ struct BackgroundTaskCard: View {
     @State private var prompt = ""
     private var running: Bool { task.status == "running" }
     private var child: Bool { task.kind == "subagent" }
+    private var isAcp: Bool { task.kind == "acp" }
     private var status: String {
         ["running": "运行中", "completed": "已完成", "cancelled": "已取消",
          "failed": "失败", "paused": "待继续", "interrupted": "已中断"][task.status] ?? task.status
@@ -14,7 +15,10 @@ struct BackgroundTaskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label(child ? "子任务" : "后台命令", systemImage: child ? "person.2" : "terminal")
+                Label(
+                    isAcp ? "外部智能体" : (child ? "子任务" : "后台命令"),
+                    systemImage: isAcp ? "person.badge.shield.checkmark" : (child ? "person.2" : "terminal")
+                )
                 Text(status).foregroundStyle(task.status == "failed" ? Color.red : Color.secondary)
                 Spacer()
                 TimelineView(.periodic(from: .now, by: running ? 1 : 3600)) { time in
@@ -23,7 +27,7 @@ struct BackgroundTaskCard: View {
                 }
                 if running {
                     Button("取消") { Task { await store.cancelTask(task) } }
-                } else if !child { Text("退出码 \(task.exitCode ?? 0)") }
+                } else if !child && !isAcp { Text("退出码 \(task.exitCode ?? 0)") }
             }
             Text(task.id).font(.caption.monospaced()).foregroundStyle(.secondary)
             if let step = task.steps?.last { Text(step) }

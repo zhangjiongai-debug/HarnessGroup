@@ -684,13 +684,17 @@ impl ToolSuite {
         }
         defs.push(ToolDefinition {
             name: "subagent".to_string(),
-            description: "Delegate a focused task. Inspect agents/*.md for available roles. Pass agent_id with a new prompt to resume a previous child. Isolated worktrees return a review patch, never merged automatically.".to_string(),
+            description: "Delegate a focused task. Inspect agents/*.md for available roles, or pass agent=\"acp:<name>\" to delegate to a configured external ACP agent. Pass agent_id with a new prompt to resume a previous child. Isolated worktrees return a review patch, never merged automatically.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "prompt": { "type": "string", "description": "Clear task description and expected output for the subagent" },
-                    "role":{"type":"string","description":"Profile from agents/<role>.md"},
+                    "role":{"type":"string","description":"Profile from agents/<role>.md or acp:<name> for an external ACP agent"},
+                    "agent":{"type":"string","description":"Alias for role: profile name or acp:<name> for an external ACP agent"},
                     "agent_id":{"type":"string","description":"Resume a previous agent in this session"},
+                    "session_id":{"type":"string","description":"For acp:<name>: continue that external ACP agent session"},
+                    "mode":{"type":"string","description":"For acp:<name>: optional ACP session mode id"},
+                    "description":{"type":"string","description":"Short title shown on the task card"},
                     "model":{"type":"string","enum":["light","main"]},
                     "token_budget":{"type":"integer","minimum":1},
                     "worktree":{"type":"string","description":"auto or a unique name for independent edits. Inspect patch via subagent_status."},
@@ -701,6 +705,24 @@ impl ToolSuite {
                     "timeout_seconds": { "type": "integer", "description": "Optional wall-clock timeout in seconds (defaults to policy subagent_timeout_seconds)" }
                 },
                 "required": ["prompt"]
+            }),
+        });
+        defs.push(ToolDefinition {
+            name: "delegate_agent".to_string(),
+            description: "Delegate a task to an external coding agent over the Agent Client Protocol (ACP), e.g. Gemini CLI, Claude Code, or Codex. Pass session_id from an earlier result to continue the same external session.".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "agent": { "type": "string", "description": "Configured ACP agent name" },
+                    "prompt": { "type": "string", "description": "Full instructions for the external agent" },
+                    "session_id": { "type": "string", "description": "Continue an existing external ACP session" },
+                    "mode": { "type": "string", "description": "Optional ACP session mode id" },
+                    "description": { "type": "string", "description": "Short title for the task card" },
+                    "worktree": { "type": "string", "description": "auto or a unique name: run in an isolated git worktree" },
+                    "run_in_background": { "type": "boolean", "description": "Return immediately and deliver the result later" },
+                    "timeout_seconds": { "type": "integer", "description": "Optional wall-clock timeout in seconds (30-7200)" }
+                },
+                "required": ["agent", "prompt"]
             }),
         });
 

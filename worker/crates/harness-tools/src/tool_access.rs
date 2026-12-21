@@ -48,6 +48,7 @@ pub struct ToolAccessConfig {
     pub workflow_tools_enabled: bool,
     pub allow_mcp: bool,
     pub allow_browser: bool,
+    pub acp_enabled: bool,
     pub only_tools: Option<HashSet<String>>,
     pub excluded_tools: HashSet<String>,
 }
@@ -64,6 +65,7 @@ impl Default for ToolAccessConfig {
             workflow_tools_enabled: false,
             allow_mcp: true,
             allow_browser: true,
+            acp_enabled: false,
             only_tools: None,
             excluded_tools: HashSet::new(),
         }
@@ -85,12 +87,14 @@ impl ToolAccessConfig {
             workflow_tools_enabled: tf.is_some_and(|f| f.workflow_tools_enabled),
             allow_mcp: !read_only && tf.and_then(|f| f.mcp_enabled).unwrap_or(true),
             allow_browser: tf.is_some_and(|f| f.browser_enabled),
+            acp_enabled: false,
             only_tools: None,
             excluded_tools: if tf.and_then(|f| f.subagent_enabled) == Some(false) {
                 HashSet::from([
                     "create_worktree".into(),
                     "remove_worktree".into(),
                     "subagent".into(),
+                    "delegate_agent".into(),
                     "subagent_status".into(),
                     "cancel_subagent".into(),
                 ])
@@ -105,7 +109,9 @@ impl ToolAccessConfig {
         cfg.role = AgentRole::Subagent;
         cfg.read_only = self.read_only || readonly;
         cfg.allow_mcp = !cfg.read_only && self.allow_mcp;
+        cfg.acp_enabled = false;
         cfg.excluded_tools.insert("subagent".to_string());
+        cfg.excluded_tools.insert("delegate_agent".to_string());
         cfg
     }
 
@@ -157,6 +163,9 @@ impl ToolAccessConfig {
         if self.excluded_tools.contains(name) {
             return false;
         }
+        if name == "delegate_agent" && (!self.acp_enabled || self.role != AgentRole::Main) {
+            return false;
+        }
         if matches!(
             name,
             "create_worktree"
@@ -166,6 +175,7 @@ impl ToolAccessConfig {
                 | "subagent_status"
                 | "cancel_subagent"
                 | "subagent"
+                | "delegate_agent"
                 | "compact"
                 | "read_archive"
         ) && self.role != AgentRole::Main
@@ -250,7 +260,7 @@ pub fn classify_tool(name: &str) -> (ToolCategory, bool) {
         | "request_shutdown" => (ToolCategory::Team, true),
         "write_file" | "edit_file" | "save_memory" => (ToolCategory::Core, true),
         "create_worktree" | "remove_worktree" => (ToolCategory::Subagent, true),
-        "subagent" => (ToolCategory::Subagent, false),
+        "subagent" | "delegate_agent" => (ToolCategory::Subagent, false),
         "browser_click" | "browser_type" | "browser_press_key" => (ToolCategory::Browser, true),
         "browser_navigate" | "browser_snapshot" | "browser_scroll" | "browser_screenshot"
         | "browser_wait" | "browser_back" | "browser_handoff" | "browser_close" => {

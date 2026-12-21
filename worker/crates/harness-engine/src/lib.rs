@@ -1,3 +1,4 @@
+pub mod acp;
 mod agents;
 mod artifacts;
 mod batch;
@@ -978,6 +979,11 @@ where
         bundle.memories.clone()
     };
 
+    let acp_manager = Arc::new(acp::AcpManager::new(
+        &bundle.acp_agents,
+        &bundle.mcp_servers,
+    ));
+
     let mut tool_access = ToolAccessConfig::from_policy(
         &policy,
         if teammate {
@@ -986,6 +992,7 @@ where
             AgentRole::Main
         },
     );
+    tool_access.acp_enabled = !teammate && !acp_manager.configured_names().is_empty();
     if planning {
         // Even read-only shell commands are forbidden until a new approved turn.
         tool_access.allow_mcp = false;
@@ -1150,6 +1157,15 @@ where
         &tools.mcp_hub,
     );
 
+    if !teammate {
+        let acp_names = acp_manager.configured_names();
+        if !acp_names.is_empty() {
+            system_prompt.push_str(&format!(
+                "\nConfigured external ACP agents: {}. Use delegate_agent(agent=\"<name>\", prompt=...) or subagent(agent=\"acp:<name>\", prompt=...) to delegate tasks; pass session_id to continue an earlier external session.",
+                acp_names.join(", ")
+            ));
+        }
+    }
     if tools.artifacts.is_some() {
         system_prompt.push_str("\nUse list_artifacts to find previous session files or full tool logs, then read_file with artifact://ID. Old absolute tool paths expire after each run.");
         if prepared.is_scratch() {
@@ -2130,7 +2146,80 @@ where
             denied |= allowed.is_err();
             let (mut tool_result, attached_images) = match allowed {
                 Ok(()) => {
-                    if tu.name == "subagent" {
+                    let acp_routed = if tu.name == "delegate_agent" {
+                        Some(acp::AcpDelegateRequest::from_delegate_input(&parsed_input))
+                    } else if tu.name == "subagent" {
+                        acp::AcpDelegateRequest::from_subagent_input(&parsed_input)
+                    } else {
+                        None
+                    };
+                    if let Some(acp_req_res) = acp_routed {
+                        let out = match acp_req_res {
+                            Err(e) => harness_tools::ToolExecutionOutput::err(e),
+                            Ok(acp_req) if acp_req.background => {
+                                let acp_mgr = Arc::clone(&acp_manager);
+                                let tools_bg = tools.clone();
+                                let seq_bg = Arc::clone(&seq);
+                                let policy_bg = policy.clone();
+                                let worker_id_bg = worker_id.clone();
+                                let interrupts_bg = interrupts.clone();
+                                let cancel_bg = cancel.clone();
+                                let agent_name = acp_req.agent.clone();
+                                tools.begin_child();
+                                children.spawn(async move {
+                                    let parent = agents::Parent {
+                                        interrupts: &interrupts_bg,
+                                        worker_id: &worker_id_bg,
+                                        round,
+                                        max_rounds,
+                                        isolated: false,
+                                    };
+                                    let mut bg_changes = Vec::new();
+                                    let out = acp_mgr
+                                        .delegate(
+                                            acp_req,
+                                            &policy_bg,
+                                            &tools_bg,
+                                            parent,
+                                            &seq_bg,
+                                            &cancel_bg,
+                                            &mut bg_changes,
+                                        )
+                                        .await;
+                                    tools_bg.finish_child(format!(
+                                        "<background-results owner=\"main\">{}\n</background-results>",
+                                        out.content
+                                    ));
+                                    (Vec::new(), TokenUsage::default())
+                                });
+                                harness_tools::ToolExecutionOutput::ok(format!(
+                                    "Started background ACP delegation to '{agent_name}'. Check subagent_status for progress and agent_id."
+                                ))
+                            }
+                            Ok(acp_req) => {
+                                acp_manager
+                                    .delegate(
+                                        acp_req,
+                                        &policy,
+                                        &tools,
+                                        (&approvals).into(),
+                                        &seq,
+                                        &cancel,
+                                        &mut file_changes,
+                                    )
+                                    .await
+                            }
+                        };
+                        (
+                            ToolResult {
+                                tool_use_id: tu.id,
+                                content: out.content,
+                                is_error: out.is_error,
+                                images: out.images,
+                            },
+                            Vec::new(),
+                        )
+                    } else if tu.name == "subagent" {
                         let mut child_pause = None;
                         let out = match agents::Child::start(&parsed_input, &tools, &cancel) {
                             Err(e) => harness_tools::ToolExecutionOutput::err(e),
@@ -2578,6 +2667,7 @@ where
         }
     }
     let mut remaining = tools.finish_background().await;
+    acp_manager.shutdown().await;
     agents::release_clean(&seq).await;
     proc_registry.kill_all_now();
     let (git_outcome, capture_error) = match prepared.capture_git_outcome().await {

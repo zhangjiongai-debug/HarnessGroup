@@ -80,6 +80,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 
 	execSvc := NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr)
 	mux.HandleFunc("/api/v1/collaboration", execSvc.collaboration)
+	mux.HandleFunc(acpPath, execSvc.acpHandler)
 	go execSvc.runTeam(ctx)
 	go execSvc.runSchedules(ctx)
 	execPath, execH := harnessv1connect.NewExecutionServiceHandler(execSvc)

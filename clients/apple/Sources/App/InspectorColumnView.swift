@@ -41,6 +41,8 @@ struct InspectorColumnView: View {
     @State private var newMemBody = ""
     @State private var saving = false
     @State private var saveError: String?
+    @State private var acpAudits: [AcpAuditRecordDTO] = []
+    @State private var loadingAcpAudits = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -415,6 +417,52 @@ struct InspectorColumnView: View {
             .font(.caption2.monospaced())
             .foregroundStyle(.secondary)
 
+            // ACP Delegation Audit Log (X02)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("外部智能体审计（ACP）").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Button {
+                        Task { await loadAcpAudits() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(loadingAcpAudits)
+                    .help("刷新 ACP 审计记录")
+                }
+                if acpAudits.isEmpty {
+                    Text("暂无外部智能体委派记录").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ForEach(acpAudits.prefix(15)) { rec in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text("acp:\(rec.agent)").font(.caption.weight(.medium))
+                                Text(rec.stopReason)
+                                    .font(.caption2)
+                                    .foregroundStyle(rec.error?.isEmpty == false ? Color.red : Color.secondary)
+                                Spacer()
+                                Text("\(max(0, rec.durationMs / 1000))s")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text("会话 \(rec.acpSessionID) · 工具 \(rec.toolCalls) 次 · 改动 \(rec.filesChanged.count) 个文件" + ((rec.worktree ?? "").isEmpty ? "" : " · 工作树 \(rec.worktree!)"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            if let err = rec.error, !err.isEmpty {
+                                Text(err).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                            }
+                        }
+                        .padding(6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+            }
+            .task(id: "\(store.selectedEndpointID)-\(store.selectedProjectID ?? "")-\(store.selectedSessionID ?? "")-\(allLogs.count)") {
+                await loadAcpAudits()
+            }
+
             // Cumulative Usage Breakdown (S13: never loses history across compactions)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -581,6 +629,22 @@ struct InspectorColumnView: View {
     @ViewBuilder
     private var memoriesSection: some View {
         MemoryPanelView()
+    }
+
+    private func loadAcpAudits() async {
+        guard store.isConnected else {
+            acpAudits = []
+            return
+        }
+        loadingAcpAudits = true
+        defer { loadingAcpAudits = false }
+        if let list = try? await store.client.listAcpAudit(
+            projectID: store.selectedProjectID,
+            sessionID: store.selectedSessionID,
+            limit: 50
+        ) {
+            acpAudits = list
+        }
     }
 
 }

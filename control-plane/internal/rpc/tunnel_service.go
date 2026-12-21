@@ -225,6 +225,17 @@ func (s *WorkerTunnelService) OpenTunnel(
 				if ev.TimestampUnixMs == 0 {
 					ev.TimestampUnixMs = time.Now().UnixMilli()
 				}
+				if al := ev.GetActivityLogged(); al != nil && strings.HasPrefix(al.Detail, acpAuditActivityPrefix) {
+					var projID string
+					if sess, err := s.store.GetSession(durable, ev.SessionId); err == nil && sess != nil && sess.Summary != nil {
+						projID = sess.Summary.ProjectId
+					}
+					persistAcpAuditsFromCommit(durable, s.store, projID, &v1.TaskCommitBundle{
+						RunId:        ev.RunId,
+						SessionId:    ev.SessionId,
+						ActivityLogs: []*v1.ActivityEntry{al},
+					})
+				}
 				if bus.IsTerminalEvent(ev) {
 					if !scoped {
 						// Older implementations may send the commit first.
@@ -283,6 +294,13 @@ func (s *WorkerTunnelService) OpenTunnel(
 func (s *WorkerTunnelService) commit(ctx context.Context, workerID string, verified bool, c *v1.TaskCommitBundle, ev *v1.RunEvent) (*v1.RunAck, error) {
 	if err := s.checkGitCapture(ctx, verified, c, ev); err != nil {
 		return nil, err
+	}
+	if len(c.ActivityLogs) > 0 {
+		var projID string
+		if sess, err := s.store.GetSession(ctx, c.SessionId); err == nil && sess != nil && sess.Summary != nil {
+			projID = sess.Summary.ProjectId
+		}
+		persistAcpAuditsFromCommit(ctx, s.store, projID, c)
 	}
 	persist := func() (*store.ReadyTurn, error) {
 		return s.store.CommitWorkerRun(ctx, workerID, c, warmAffinityTTLms, ev)

@@ -306,6 +306,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			memories []*v1.MemoryItem
 			skills   []*v1.SkillBundle
 			mcps     []*v1.McpServerSpec
+			acps     []*v1.AcpAgentSpec
 			grants   []*v1.SessionGrant
 		)
 		if !chatOnly {
@@ -318,6 +319,12 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			mcps, err = s.resolveMcpServers(ctx, msg, proj)
 			if err != nil {
 				return 0, connect.NewError(connect.CodeInternal, err)
+			}
+			if !msg.CompactContext {
+				acps, err = s.resolveAcpAgents(ctx)
+				if err != nil {
+					return 0, connect.NewError(connect.CodeInternal, err)
+				}
 			}
 			grants, _ = s.store.ListSessionGrants(ctx, sessionID)
 		}
@@ -334,6 +341,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			Memories:        memories,
 			Skills:          skills,
 			McpServers:      mcps,
+			AcpAgents:       acps,
 			Models:          routing,
 			Policy:          resolvePolicy(msg.PolicyOverride, proj, msg.PolicyOverrideFields...),
 			CompactContext:  msg.CompactContext,

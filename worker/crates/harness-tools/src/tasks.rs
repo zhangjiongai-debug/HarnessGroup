@@ -106,13 +106,16 @@ impl Tasks {
             .or(input["job_id"].as_str())
             .or(input["id"].as_str())
             .unwrap_or("");
-        let kind = if name.ends_with("subagent") || name == "subagent_status" {
-            "subagent"
-        } else {
-            "bash"
+        let is_subagent = name.ends_with("subagent") || name == "subagent_status";
+        let matches_kind = |k: &str| {
+            if is_subagent {
+                k == "subagent" || k == "acp"
+            } else {
+                k == "bash"
+            }
         };
         if name.starts_with("cancel") || input["cancel"] == true {
-            if self.get(id).is_some_and(|t| t.kind == kind) && self.cancel(id) {
+            if self.get(id).is_some_and(|t| matches_kind(&t.kind)) && self.cancel(id) {
                 return ToolExecutionOutput::ok(format!("Cancellation requested: {id}"));
             }
             return ToolExecutionOutput::err("Unknown or finished task");
@@ -120,7 +123,7 @@ impl Tasks {
         let entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         let rows: Vec<_> = entries
             .values()
-            .filter(|(t, _)| t.kind == kind && (id.is_empty() || t.id == id))
+            .filter(|(t, _)| matches_kind(&t.kind) && (id.is_empty() || t.id == id))
             .map(|(t, _)| {
                 let end = if t.finished_at_ms == 0 {
                     timestamp()
@@ -128,7 +131,7 @@ impl Tasks {
                     t.finished_at_ms
                 };
                 json!({
-                    "id":t.id, "owner":t.owner, "status":t.status,
+                    "id":t.id, "kind":t.kind, "owner":t.owner, "status":t.status,
                     "duration_ms":end-t.started_at_ms,
                     "exit_code":(t.kind=="bash" && t.finished_at_ms!=0).then_some(t.exit_code),
                     "output":t.output, "steps":t.steps, "worktree":t.worktree,
