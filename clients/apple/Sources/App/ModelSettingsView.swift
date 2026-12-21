@@ -25,7 +25,8 @@ struct ModelSettingsView: View {
     @State private var fetchTask: Task<Void, Never>?
     @State private var fetched = false
 
-    private var current: ModelProfileDTO? { store.modelProfiles.first { $0.id == profile.id } }
+    private var endpointProfiles: [ModelProfileDTO] { store.modelProfiles(for: endpointID) }
+    private var current: ModelProfileDTO? { endpointProfiles.first { $0.id == profile.id } }
     private var changed: Bool { profile != original || !apiKey.isEmpty || parsedHeaders == nil }
     private var canSave: Bool {
         !profile.name.trimmed.isEmpty && !profile.model.trimmed.isEmpty && profile.baseUrl.isServiceURL
@@ -107,7 +108,7 @@ struct ModelSettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(spacing: 4) {
-                    ForEach(store.modelProfiles) { item in
+                    ForEach(endpointProfiles) { item in
                         Button {
                             if profile.id != item.id { select(item) }
                         } label: {
@@ -234,7 +235,7 @@ struct ModelSettingsView: View {
             }
             if let vendor = profile.billingVendor {
                 if let current, current.baseUrl == profile.baseUrl, current.kind == profile.kind {
-                    BillingSection(profile: current, vendor: vendor).id([current.id, current.baseUrl])
+                    BillingSection(endpointID: endpointID, profile: current, vendor: vendor).id([current.id, current.baseUrl])
                 } else {
                     Text("保存模型后，可为它单独配置余额查询凭据。").foregroundStyle(.secondary)
                 }
@@ -454,8 +455,9 @@ struct ModelSettingsView: View {
     }
 
     private func selectActiveProfile() {
-        if let item = store.modelProfiles.first(where: { $0.id == store.selectedModelProfileID })
-            ?? store.modelProfiles.first
+        if let item = (endpointID == store.selectedEndpointID ? endpointProfiles.first(where: { $0.id == store.selectedModelProfileID }) : nil)
+            ?? endpointProfiles.first(where: \.isDefault)
+            ?? endpointProfiles.first
         {
             load(item)
         } else {
@@ -464,7 +466,7 @@ struct ModelSettingsView: View {
     }
 
     private func add(_ name: String, _ kind: ProviderKindDTO, _ url: String, _ model: String = "") {
-        select(ModelProfileDTO(name: name, kind: kind, baseUrl: url, model: model, isDefault: store.modelProfiles.isEmpty))
+        select(ModelProfileDTO(name: name, kind: kind, baseUrl: url, model: model, isDefault: endpointProfiles.isEmpty))
     }
 
     private func load(_ item: ModelProfileDTO) {
@@ -550,6 +552,7 @@ private struct ModelOptionsView: View {
 }
 
 private struct BillingSection: View {
+    let endpointID: String
     let profile: ModelProfileDTO
     let vendor: BillingVendor
     @EnvironmentObject private var store: EndpointStore
@@ -583,7 +586,7 @@ private struct BillingSection: View {
     }
 
     private func update(_ action: String) async {
-        guard let client = store.activeClient, !busy else { return }
+        guard let client = store.client(for: endpointID), !busy else { return }
         busy = true
         defer { busy = false }
         do {

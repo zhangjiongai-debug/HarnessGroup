@@ -18,7 +18,7 @@ struct AcpSettingsView: View {
     @State private var detectMessage = ""
 
     private var onlineWorkers: [WorkerNodeInfoDTO] {
-        store.workers.filter(\.online)
+        store.workers(for: endpointID).filter(\.online)
     }
 
     var body: some View {

@@ -20,14 +20,15 @@ struct McpSettingsView: View {
                 }
             }.padding()
             Divider()
-            if store.mcpServers.isEmpty {
+            let servers = store.mcpServers(for: endpointID)
+            if servers.isEmpty {
                 ContentUnavailableView(
                     "暂无 MCP 服务", systemImage: "puzzlepiece.extension",
                     description: Text("可添加 HTTP 或标准输入输出（stdio）服务。")
                 )
                 .frame(maxHeight: .infinity)
             } else {
-                List(store.mcpServers) { server in
+                List(servers) { server in
                     HStack(spacing: 12) {
                         Image(systemName: server.http == nil ? "terminal" : "network").font(.title2)
                         VStack(alignment: .leading, spacing: 3) {
@@ -109,7 +110,7 @@ private struct McpEditor: View {
     }
 
     private var collisionWarning: String? {
-        McpValidation.collisionError(name: server.name, editingID: server.id, existing: store.mcpServers)
+        McpValidation.collisionError(name: server.name, editingID: server.id, existing: store.mcpServers(for: endpointID))
     }
 
     var body: some View {

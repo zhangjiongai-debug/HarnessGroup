@@ -154,7 +154,7 @@ struct HarnessGroupApp: App {
                 .environmentObject(store)
                 .environmentObject(updater)
                 .environmentObject(clusterUpdater)
-                .frame(width: 800, height: 600)
+                .frame(width: 880, height: 640)
         }
     }
 }

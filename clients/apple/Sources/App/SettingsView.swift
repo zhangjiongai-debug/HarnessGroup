@@ -1,10 +1,11 @@
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable {
-    case models, github, general, endpoints, workers, permissions, hooks, mcp, acp
+    case projects, models, github, general, endpoints, workers, permissions, hooks, mcp, acp
 
     var label: (title: String, symbol: String) {
         switch self {
+        case .projects: ("项目", "folder")
         case .models: ("模型", "cpu")
         case .github: ("GitHub", "arrow.triangle.branch")
         case .general: ("通用", "gearshape")
@@ -36,6 +37,17 @@ struct ModelSettingsButton<Label: View>: View {
 struct SettingsView: View {
     @EnvironmentObject private var store: EndpointStore
     @AppStorage("settings.selectedTab") private var tab = SettingsTab.models
+    @State private var settingsEndpointID: String = ""
+
+    private var effectiveEndpointID: String {
+        if !settingsEndpointID.isEmpty, store.endpoints.contains(where: { $0.id == settingsEndpointID }) {
+            return settingsEndpointID
+        }
+        if store.isEndpointConnected(store.selectedEndpointID) {
+            return store.selectedEndpointID
+        }
+        return store.endpoints.first(where: { store.isEndpointConnected($0.id) })?.id ?? store.selectedEndpointID
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,7 +60,7 @@ struct SettingsView: View {
                             Image(systemName: item.label.symbol).font(.system(size: 18)).frame(height: 21)
                             Text(item.label.title).font(.callout)
                         }
-                        .frame(width: 88, height: 52)
+                        .frame(width: 80, height: 52)
                         .foregroundStyle(tab == item ? Color.accentColor : .secondary)
                         .background(
                             Color.accentColor.opacity(tab == item ? 0.11 : 0), in: RoundedRectangle(cornerRadius: 10)
@@ -62,40 +74,76 @@ struct SettingsView: View {
             Divider()
             ZStack {
                 // Retain unsaved model edits when visiting another tab on the same control plane.
-                catalog { ModelSettingsView(endpointID: store.selectedEndpointID) }
+                catalog { epID in ModelSettingsView(endpointID: epID) }
                     .opacity(tab == .models ? 1 : 0)
                     .disabled(tab != .models)
-                    .allowsHitTesting(tab == .models)
+                    .allowsHitTesting(tab != .models)
                     .accessibilityHidden(tab != .models)
                 switch tab {
+                case .projects: ProjectSettingsView()
                 case .models: EmptyView()
-                case .github: catalog { GitHubAppSettingsView(endpointID: store.selectedEndpointID) }
+                case .github: catalog { epID in GitHubAppSettingsView(endpointID: epID) }
                 case .general: GeneralSettingsView()
                 case .endpoints: EndpointSettingsView()
                 case .workers: WorkerSettingsView()
                 case .permissions: PermissionSettingsView()
-                case .hooks: catalog { HooksSettingsView(endpointID: store.selectedEndpointID) }
-                case .mcp: catalog { McpSettingsView(endpointID: store.selectedEndpointID) }
-                case .acp: catalog { AcpSettingsView(endpointID: store.selectedEndpointID) }
+                case .hooks: catalog { epID in HooksSettingsView(endpointID: epID) }
+                case .mcp: catalog { epID in McpSettingsView(endpointID: epID) }
+                case .acp: catalog { epID in AcpSettingsView(endpointID: epID) }
                 }
+            }
+        }
+        .onAppear {
+            if settingsEndpointID.isEmpty {
+                settingsEndpointID = store.selectedEndpointID
             }
         }
     }
 
-    @ViewBuilder private func catalog<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        if store.isConnected {
-            content().id(store.selectedEndpointID)
-        } else {
-            VStack(spacing: 12) {
-                if store.isConnecting {
-                    ProgressView("正在连接控制层…")
-                } else {
-                    Label("尚未连接控制层", systemImage: "network.slash").font(.headline)
-                    Text(store.currentEndpoint.baseURL).foregroundStyle(.secondary)
-                    Button("管理控制层") { tab = .endpoints }
+    @ViewBuilder private func catalog<Content: View>(@ViewBuilder content: @escaping (String) -> Content) -> some View {
+        let epID = effectiveEndpointID
+        VStack(spacing: 0) {
+            if store.endpoints.count > 1 {
+                HStack(spacing: 10) {
+                    Text("目标控制层")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Picker("", selection: Binding(
+                        get: { effectiveEndpointID },
+                        set: { settingsEndpointID = $0 }
+                    )) {
+                        ForEach(store.endpoints) { ep in
+                            let status = store.isEndpointConnected(ep.id)
+                                ? ""
+                                : (store.isEndpointConnecting(ep.id) ? "（连接中）" : "（未连接）")
+                            Text(ep.name + status).tag(ep.id)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 280)
+                    Spacer()
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                Divider()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if store.isEndpointConnected(epID) {
+                content(epID).id(epID)
+            } else {
+                VStack(spacing: 12) {
+                    if store.isEndpointConnecting(epID) {
+                        ProgressView("正在连接控制层…")
+                    } else {
+                        Label("尚未连接控制层", systemImage: "network.slash").font(.headline)
+                        Text(store.endpoint(for: epID)?.baseURL ?? store.currentEndpoint.baseURL).foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            Button("重试连接") { Task { await store.connectEndpoint(epID, focus: false) } }
+                            Button("管理控制层") { tab = .endpoints }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
     }
 }
@@ -552,50 +600,73 @@ private struct EndpointSettingsView: View {
 
     var body: some View {
         Form {
-            Section("控制层地址") {
+            Section {
                 ForEach(store.endpoints) { endpoint in
-                    HStack(spacing: 12) {
-                        Image(systemName: "server.rack").font(.title2).foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(endpoint.name).fontWeight(.medium)
-                            Text(endpoint.baseURL).font(.callout.monospaced()).foregroundStyle(.secondary)
+                    let connected = store.isEndpointConnected(endpoint.id)
+                    let connecting = store.isEndpointConnecting(endpoint.id)
+                    let info = store.systemInfo(for: endpoint.id)
+                    let err = store.endpointError(endpoint.id)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(connecting ? Color.orange : (connected ? Color.green : Color.red))
+                                .frame(width: 8, height: 8)
+                            Image(systemName: "server.rack").font(.title3).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(endpoint.name).fontWeight(.medium)
+                                Text(endpoint.baseURL).font(.callout.monospaced()).foregroundStyle(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                            .lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            Text(connecting ? "连接中" : connected ? "已连接" : "未连接")
+                                .foregroundStyle(connected ? Color.green : Color.secondary)
+                                .font(.callout)
+                            Button(connected ? "刷新" : "重试") {
+                                Task { await store.connectEndpoint(endpoint.id, focus: false) }
+                            }
+                            .disabled(connecting)
+                            Button(role: .destructive) {
+                                removing = endpoint
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless).help("移除地址")
+                            .disabled(store.endpoints == [.defaultControlPlane])
+                        }
+                        if let info {
+                            Text("API \(info.apiVersion) · \(info.os)/\(info.arch) · 在线节点 \(info.onlineWorkers) 个")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, 20)
+                        } else if let err {
+                            Text(err)
+                                .font(.caption)
+                                .foregroundStyle(.red)
                                 .textSelection(.enabled)
+                                .padding(.leading, 20)
                         }
-                        .lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        if endpoint.id == store.selectedEndpointID {
-                            Text(store.isConnecting ? "连接中" : store.isConnected ? "已连接" : "未连接").foregroundStyle(.secondary).font(.callout)
-                            Button(store.isConnected ? "刷新" : "重试") {
-                                Task { await store.connectToSelectedEndpoint() }
-                            }.disabled(store.isConnecting)
-                        } else {
-                            Button("切换") { store.selectEndpoint(endpoint.id) }
-                        }
-                        Button(role: .destructive) {
-                            removing = endpoint
-                        } label: {
-                            Image(systemName: "trash")
-                        }
-                        .buttonStyle(.borderless).help("移除地址")
-                        .disabled(store.endpoints == [.defaultControlPlane])
                     }
+                    .padding(.vertical, 2)
                 }
-                Button {
-                    adding = true
-                } label: {
-                    Label("添加控制层…", systemImage: "plus")
+                HStack {
+                    Button {
+                        adding = true
+                    } label: {
+                        Label("添加控制层…", systemImage: "plus")
+                    }
+                    Spacer()
+                    Button("全部刷新") {
+                        Task { await store.connectAllEndpoints() }
+                    }
+                    .disabled(store.isAnyEndpointConnecting)
                 }
+            } header: {
+                Text("控制层地址")
+            } footer: {
+                Text("客户端会同时连接所有已配置的控制层，无需手动切换。可在「设置 → 项目」中为每个项目分别指定控制层与工作节点。")
             }
             ControlUpdateSettingsSection()
-            if let info = store.systemInfo {
-                Section("当前连接") {
-                    LabeledContent("API 版本", value: info.apiVersion)
-                    LabeledContent("系统", value: "\(info.os) / \(info.arch)")
-                    LabeledContent("在线节点", value: "\(info.onlineWorkers)")
-                }
-            } else if let error = store.connectionError {
-                Text(error).foregroundStyle(.red).textSelection(.enabled)
-            }
         }
         .formStyle(.grouped)
         .sheet(isPresented: $adding) { AddRemoteEndpointSheet() }

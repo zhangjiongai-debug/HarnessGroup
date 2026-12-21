@@ -170,7 +170,7 @@ struct GitHubAppSettingsView: View {
     }
 
     private var rpcClient: HarnessConnectClient {
-        store.activeClient ?? HarnessConnectClient(baseURL: store.currentEndpoint.baseURL)
+        store.client(for: endpointID) ?? HarnessConnectClient(baseURL: store.endpoint(for: endpointID)?.baseURL ?? store.currentEndpoint.baseURL)
     }
 
     private func pickPEMFile() {

@@ -3,10 +3,11 @@ import SwiftUI
 /// 项目选择器：从输入框上方按钮向上弹出的深色卡片（搜索 + 新建项目 + 项目列表），与 HarnessStudio 的工作区选择器一致。
 struct ComposerProjectPopover: View {
     @EnvironmentObject private var store: EndpointStore
+    var selectedEndpointID: String
     var selectedProjectID: String?
     var isChatOnly: Bool = false
     var onSelectChatOnly: (() -> Void)? = nil
-    var onSelect: (String) -> Void
+    var onSelect: (String, String) -> Void
     var onCreateProject: () -> Void
     var onClose: () -> Void
 
@@ -18,11 +19,14 @@ struct ComposerProjectPopover: View {
     private static let pickerText = Color.white
     private static let pickerSecondary = Color(white: 0.56)
 
-    private var filteredProjects: [ProjectDTO] {
-        let visible = SidebarCatalog.visibleProjects(store.projects)
+    private var filteredProjects: [ScopedProject] {
+        let visible = store.allVisibleProjects
         let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return visible }
-        return visible.filter { $0.name.localizedCaseInsensitiveContains(keyword) }
+        return visible.filter {
+            $0.project.name.localizedCaseInsensitiveContains(keyword)
+                || $0.endpointName.localizedCaseInsensitiveContains(keyword)
+        }
     }
 
     var body: some View {
@@ -151,10 +155,11 @@ struct ComposerProjectPopover: View {
         }
     }
 
-    private func projectRow(_ project: ProjectDTO) -> some View {
-        let selected = selectedProjectID == project.id
+    private func projectRow(_ scoped: ScopedProject) -> some View {
+        let project = scoped.project
+        let selected = selectedEndpointID == scoped.endpointID && selectedProjectID == project.id
         return Button {
-            onSelect(project.id)
+            onSelect(scoped.endpointID, project.id)
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: selected ? "folder.fill" : "folder")
@@ -167,6 +172,12 @@ struct ComposerProjectPopover: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 8)
+                if store.endpoints.count > 1 {
+                    Text(scoped.endpointName)
+                        .font(.caption2)
+                        .foregroundStyle(Self.pickerSecondary)
+                        .lineLimit(1)
+                }
                 if selected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .semibold))

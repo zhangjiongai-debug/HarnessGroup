@@ -29,10 +29,41 @@ struct LiveStreamingDraft: Equatable {
     var activeTools: [StreamingToolDraft] = []
 }
 
+struct EndpointConnectionState {
+    var client: HarnessConnectClient?
+    var isConnecting: Bool = false
+    var connectionError: String?
+    var systemInfo: SystemInfoDTO?
+    var projects: [ProjectDTO] = []
+    var sessions: [SessionSummaryDTO] = []
+    var workers: [WorkerNodeInfoDTO] = []
+    var modelProfiles: [ModelProfileDTO] = []
+    var mcpServers: [McpServerSpecDTO] = []
+
+    var isConnected: Bool { client != nil }
+}
+
+struct ScopedProject: Identifiable {
+    let endpointID: String
+    let endpointName: String
+    let project: ProjectDTO
+
+    var id: String { "\(endpointID)/\(project.id)" }
+}
+
+struct ScopedSession: Identifiable {
+    let endpointID: String
+    let endpointName: String
+    let session: SessionSummaryDTO
+
+    var id: String { "\(endpointID)/\(session.id)" }
+}
+
 @MainActor
 final class EndpointStore: ObservableObject {
     @Published var endpoints: [EndpointConfig] = [.defaultControlPlane]
     @Published var selectedEndpointID: String = EndpointConfig.defaultID
+    @Published var endpointStates: [String: EndpointConnectionState] = [:]
 
     @Published var isConnecting: Bool = false
     @Published var connectionError: String?
@@ -311,7 +342,29 @@ final class EndpointStore: ObservableObject {
     var isChatOnly: Bool {
         activeSessionDetail?.summary?.chatOnly ?? false
     }
-    @Published var targetWorkerID: String = "" // "" = auto pool scheduling
+    @Published private var projectTargetWorkers: [String: String] =
+        UserDefaults.standard.dictionary(forKey: "project.targetWorkers") as? [String: String] ?? [:]
+
+    /// 当前选中项目的目标工作节点（"" 表示自动调度）。
+    var targetWorkerID: String {
+        get { targetWorkerID(endpointID: selectedEndpointID, projectID: selectedProjectID) }
+        set { setTargetWorkerID(newValue, endpointID: selectedEndpointID, projectID: selectedProjectID) }
+    }
+
+    func targetWorkerID(endpointID: String, projectID: String) -> String {
+        projectTargetWorkers["\(endpointID)/\(projectID)"] ?? ""
+    }
+
+    func setTargetWorkerID(_ workerID: String, endpointID: String, projectID: String) {
+        let key = "\(endpointID)/\(projectID)"
+        let trimmed = workerID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            projectTargetWorkers.removeValue(forKey: key)
+        } else {
+            projectTargetWorkers[key] = trimmed
+        }
+        UserDefaults.standard.set(projectTargetWorkers, forKey: "project.targetWorkers")
+    }
 
     @Published var activeRunID: String = ""
     @Published var runStatus: RunStatusDTO = .unspecified
@@ -600,13 +653,22 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    private func applyUpdatedSessionSummary(_ summary: SessionSummaryDTO) {
-        if let idx = sessions.firstIndex(where: { $0.id == summary.id }) {
-            sessions[idx] = summary
+    private func applyUpdatedSessionSummary(_ summary: SessionSummaryDTO, endpointID: String? = nil) {
+        let epID = endpointID ?? selectedEndpointID
+        if var state = endpointStates[epID] {
+            if let idx = state.sessions.firstIndex(where: { $0.id == summary.id }) {
+                state.sessions[idx] = summary
+            }
+            endpointStates[epID] = state
         }
-        if activeSessionDetail?.summary?.id == summary.id {
-            activeSessionDetail?.summary = summary
-            applyServerSessionState(summary)
+        if epID == selectedEndpointID {
+            if let idx = sessions.firstIndex(where: { $0.id == summary.id }) {
+                sessions[idx] = summary
+            }
+            if activeSessionDetail?.summary?.id == summary.id {
+                activeSessionDetail?.summary = summary
+                applyServerSessionState(summary)
+            }
         }
     }
 
@@ -879,6 +941,127 @@ final class EndpointStore: ObservableObject {
         !activeRunID.isEmpty && !runStatus.isTerminal
     }
 
+    // MARK: - Multi-Control-Plane Accessors
+
+    func endpoint(for id: String) -> EndpointConfig? {
+        endpoints.first(where: { $0.id == id })
+    }
+
+    func endpointName(for id: String) -> String {
+        endpoint(for: id)?.name ?? id
+    }
+
+    func client(for endpointID: String) -> HarnessConnectClient? {
+        if let c = endpointStates[endpointID]?.client { return c }
+        return endpointID == selectedEndpointID ? activeClient : nil
+    }
+
+    func isEndpointConnected(_ endpointID: String) -> Bool {
+        client(for: endpointID) != nil
+    }
+
+    func isEndpointConnecting(_ endpointID: String) -> Bool {
+        endpointStates[endpointID]?.isConnecting ?? (endpointID == selectedEndpointID ? isConnecting : false)
+    }
+
+    func endpointError(_ endpointID: String) -> String? {
+        endpointStates[endpointID]?.connectionError
+    }
+
+    func systemInfo(for endpointID: String) -> SystemInfoDTO? {
+        endpointStates[endpointID]?.systemInfo ?? (endpointID == selectedEndpointID ? systemInfo : nil)
+    }
+
+    func supportsProjectPolicy(for endpointID: String) -> Bool {
+        RunStreamSupport.supportsProjectPolicy(apiVersion: systemInfo(for: endpointID)?.apiVersion ?? "")
+    }
+
+    func supportsSessionState(for endpointID: String) -> Bool {
+        RunStreamSupport.supportsSessionState(apiVersion: systemInfo(for: endpointID)?.apiVersion ?? "")
+    }
+
+    func projects(for endpointID: String) -> [ProjectDTO] {
+        endpointStates[endpointID]?.projects ?? (endpointID == selectedEndpointID ? projects : [])
+    }
+
+    func sessions(for endpointID: String) -> [SessionSummaryDTO] {
+        endpointStates[endpointID]?.sessions ?? (endpointID == selectedEndpointID ? sessions : [])
+    }
+
+    func workers(for endpointID: String) -> [WorkerNodeInfoDTO] {
+        endpointStates[endpointID]?.workers ?? (endpointID == selectedEndpointID ? workers : [])
+    }
+
+    func modelProfiles(for endpointID: String) -> [ModelProfileDTO] {
+        endpointStates[endpointID]?.modelProfiles ?? (endpointID == selectedEndpointID ? modelProfiles : [])
+    }
+
+    func mcpServers(for endpointID: String) -> [McpServerSpecDTO] {
+        endpointStates[endpointID]?.mcpServers ?? (endpointID == selectedEndpointID ? mcpServers : [])
+    }
+
+    var hasAnyConnectedEndpoint: Bool {
+        endpoints.contains { isEndpointConnected($0.id) }
+    }
+
+    var isAnyEndpointConnecting: Bool {
+        endpoints.contains { isEndpointConnecting($0.id) }
+    }
+
+    var allVisibleProjects: [ScopedProject] {
+        endpoints.flatMap { ep in
+            SidebarCatalog.visibleProjects(projects(for: ep.id)).map {
+                ScopedProject(endpointID: ep.id, endpointName: ep.name, project: $0)
+            }
+        }
+    }
+
+    var allSessions: [ScopedSession] {
+        endpoints.flatMap { ep in
+            sessions(for: ep.id).map {
+                ScopedSession(endpointID: ep.id, endpointName: ep.name, session: $0)
+            }
+        }
+    }
+
+    func allRecentSessions(query: String) -> [ScopedSession] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered = allSessions.filter { item in
+            if q.isEmpty { return true }
+            return item.session.title.localizedCaseInsensitiveContains(q)
+        }
+        return filtered.sorted { lhs, rhs in
+            if lhs.session.updatedAtMs != rhs.session.updatedAtMs {
+                return lhs.session.updatedAtMs > rhs.session.updatedAtMs
+            }
+            return lhs.session.id > rhs.session.id
+        }
+    }
+
+    private func updateEndpointState(_ endpointID: String, _ mutate: (inout EndpointConnectionState) -> Void) {
+        var state = endpointStates[endpointID] ?? EndpointConnectionState()
+        mutate(&state)
+        endpointStates[endpointID] = state
+        if endpointID == selectedEndpointID {
+            mirrorStateToActive(state)
+        }
+    }
+
+    private func mirrorStateToActive(_ state: EndpointConnectionState) {
+        activeClient = state.client
+        isConnecting = state.isConnecting
+        connectionError = state.connectionError
+        systemInfo = state.systemInfo
+        projects = state.projects
+        sessions = state.sessions
+        workers = state.workers
+        modelProfiles = state.modelProfiles
+        mcpServers = state.mcpServers
+        if !modelProfiles.contains(where: { $0.id == selectedModelProfileID }) {
+            selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
+        }
+    }
+
     init(endpoints initial: [EndpointConfig]? = nil) {
         if let initial, let first = initial.first {
             endpoints = initial
@@ -901,18 +1084,23 @@ final class EndpointStore: ObservableObject {
     }
 
     func bootstrap() {
-        guard let userKey, !isConnecting else { return }
+        guard let userKey, !isAnyEndpointConnecting else { return }
         let revision = connectionRevision
         let available = endpoints
-        isConnecting = true
+        for ep in available {
+            updateEndpointState(ep.id) {
+                $0.isConnecting = true
+                $0.connectionError = nil
+            }
+        }
         Task {
-            // Query configured servers in parallel. A notification or explicit
-            // endpoint switch during discovery takes precedence over restoration.
-            let (latest, complete) = await withTaskGroup(of: (Int, ClientPosition?)?.self) { group in
+            // Connect to all configured control planes simultaneously while discovering
+            // the most recently opened position.
+            async let positionResult: ((Int, ClientPosition?)?, Bool) = withTaskGroup(of: (Int, ClientPosition?)?.self) { group in
                 for (index, ep) in available.enumerated() {
                     group.addTask {
                         do { return (index, try await ClientPosition.read(baseURL: ep.baseURL, userKey: userKey)) }
-                        catch { return nil } // Offline or pre-bookmark control plane.
+                        catch { return nil }
                     }
                 }
                 var best: (Int, ClientPosition?)?
@@ -927,15 +1115,42 @@ final class EndpointStore: ObservableObject {
                 }
                 return (best, responses == available.count)
             }
-            guard revision == connectionRevision else { return }
-            if let (index, position) = latest {
-                selectedEndpointID = available[index].id
-                evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
-                lastOpenedAtMs = position?.openedAtMs ?? 0
+
+            await withTaskGroup(of: Void.self) { group in
+                for ep in available {
+                    group.addTask { @MainActor in
+                        await self.connectEndpoint(ep.id, focus: false)
+                    }
+                }
             }
-            // An unreachable server might hold a newer position. Opening a
-            // fallback automatically must not make it the most recent one.
-            await connectToSelectedEndpoint(restoring: latest?.1, recordSelection: complete)
+
+            let (latest, complete) = await positionResult
+            guard revision == connectionRevision else { return }
+            let targetEndpointID: String
+            if let (index, position) = latest, isEndpointConnected(available[index].id) {
+                targetEndpointID = available[index].id
+                lastOpenedAtMs = position?.openedAtMs ?? 0
+            } else if let firstConnected = available.first(where: { isEndpointConnected($0.id) }) {
+                targetEndpointID = firstConnected.id
+            } else {
+                targetEndpointID = available.first?.id ?? selectedEndpointID
+            }
+            selectedEndpointID = targetEndpointID
+            evaluatorModelProfileID = evaluatorModels[targetEndpointID] ?? ""
+            if let state = endpointStates[targetEndpointID] {
+                mirrorStateToActive(state)
+                if let pos = latest?.1, available[latest!.0].id == targetEndpointID,
+                   state.projects.contains(where: { $0.id == pos.projectId }) {
+                    selectedProjectID = pos.projectId
+                } else if !state.projects.contains(where: { $0.id == selectedProjectID }) {
+                    selectedProjectID = state.projects.first?.id ?? "default"
+                }
+                if state.isConnected {
+                    Task { await self.refreshPendingInterrupts() }
+                    let preferred = (latest != nil && available[latest!.0].id == targetEndpointID) ? latest?.1?.sessionId : nil
+                    await reloadProjectScopedData(preferredSession: preferred, knownSessions: state.sessions, recordSelection: complete)
+                }
+            }
         }
     }
 
@@ -995,18 +1210,25 @@ final class EndpointStore: ObservableObject {
         let ep = EndpointConfig(id: UUID().uuidString, name: display, baseURL: cleanURL)
         endpoints.append(ep)
         saveEndpoints()
-        selectEndpoint(ep.id)
+        let shouldFocus = !isConnected
+        Task {
+            await connectEndpoint(ep.id, focus: shouldFocus)
+        }
     }
 
     func removeRemoteEndpoint(_ id: String) {
         notifications.removeEndpoint(id)
         endpoints.removeAll { $0.id == id }
+        endpointStates.removeValue(forKey: id)
         if endpoints.isEmpty {
             endpoints = [.defaultControlPlane]
         }
         saveEndpoints()
-        if selectedEndpointID == id, let first = endpoints.first {
-            selectEndpoint(first.id)
+        if selectedEndpointID == id {
+            let next = endpoints.first(where: { isEndpointConnected($0.id) }) ?? endpoints.first
+            if let next {
+                selectEndpoint(next.id)
+            }
         }
     }
 
@@ -1106,52 +1328,176 @@ final class EndpointStore: ObservableObject {
         selectedProjectID = "default"
         selectedModelProfileID = ""
         evaluatorModelProfileID = evaluatorModels[id] ?? ""
-        targetWorkerID = ""
+        memories = []
+        skills = []
+        let revision = connectionRevision
+        if let state = endpointStates[id], state.isConnected {
+            mirrorStateToActive(state)
+            if !state.projects.contains(where: { $0.id == selectedProjectID }) {
+                selectedProjectID = state.projects.first?.id ?? "default"
+            }
+            Task {
+                guard revision == connectionRevision else { return }
+                if let notification, let client = state.client {
+                    await loadNotificationSession(notification, client: client)
+                } else {
+                    await reloadProjectScopedData(knownSessions: state.sessions)
+                }
+            }
+            return
+        }
         activeClient = nil
         systemInfo = nil
         projects = []
         modelProfiles = []
         mcpServers = []
-        memories = []
-        skills = []
         sessions = []
         workers = []
-        let revision = connectionRevision
         isConnecting = true
         Task {
             guard revision == connectionRevision else { return }
-            await connectToSelectedEndpoint(notification: notification)
+            await connectEndpoint(id, focus: true, notification: notification)
+        }
+    }
+
+    /// 无感聚焦到任意已连接控制层上的某个项目（不断开其他控制层）。
+    func focusProject(endpointID: String, projectID: String, session: String? = nil, create: Bool = false) {
+        if endpointID == selectedEndpointID {
+            selectProject(projectID, session: session, create: create)
+            return
+        }
+        guard endpoints.contains(where: { $0.id == endpointID }) else { return }
+        connectionRevision += 1
+        switchSession(to: "")
+        lastSeenSeqByRun.removeAll()
+        selectedEndpointID = endpointID
+        selectedProjectID = projectID
+        selectedModelProfileID = ""
+        evaluatorModelProfileID = evaluatorModels[endpointID] ?? ""
+        memories = []
+        skills = []
+        let revision = selectionRevision
+        if let state = endpointStates[endpointID], state.isConnected {
+            mirrorStateToActive(state)
+            Task {
+                guard revision == selectionRevision else { return }
+                await reloadProjectScopedData(preferredSession: session, create: create, knownSessions: state.sessions)
+            }
+        } else {
+            activeClient = nil
+            systemInfo = nil
+            projects = []
+            modelProfiles = []
+            mcpServers = []
+            sessions = []
+            workers = []
+            isConnecting = true
+            Task {
+                await connectEndpoint(endpointID, focus: true)
+                if isConnected && selectedEndpointID == endpointID {
+                    selectedProjectID = projectID
+                    await reloadProjectScopedData(preferredSession: session, create: create)
+                }
+            }
+        }
+    }
+
+    /// 无感聚焦到任意已连接控制层上的某个会话。
+    func focusSession(endpointID: String, projectID: String, sessionID: String) {
+        if endpointID == selectedEndpointID {
+            if projectID != selectedProjectID || selectedSessionID.isEmpty {
+                selectProject(projectID, session: sessionID)
+            } else if sessionID != selectedSessionID {
+                Task { await selectSession(sessionID) }
+            }
+        } else {
+            focusProject(endpointID: endpointID, projectID: projectID, session: sessionID)
         }
     }
 
     // MARK: - Endpoint Connection & Refresh
 
-    func connectToSelectedEndpoint(notification: RunNotice? = nil, restoring position: ClientPosition? = nil, recordSelection: Bool = true) async {
-        connectionRevision += 1
-        let revision = connectionRevision
-        isConnecting = true
-        connectionError = nil
-        systemInfo = nil
-
-        do {
-            let ep = currentEndpoint
-            let client = activeClient ?? HarnessConnectClient(baseURL: ep.baseURL)
-            let info = try await client.getSystemInfo()
-            guard revision == connectionRevision else { return }
-            self.activeClient = client
-            self.systemInfo = info
-            if let position { selectedProjectID = position.projectId }
-            await reloadCatalogData(notification: notification, preferredSession: position?.sessionId, recordSelection: recordSelection)
-        } catch {
-            guard revision == connectionRevision else { return }
-            self.activeClient = nil
-            self.connectionError = error.localizedDescription
+    func connectAllEndpoints() async {
+        let list = endpoints
+        await withTaskGroup(of: Void.self) { group in
+            for ep in list {
+                group.addTask { @MainActor in
+                    await self.connectEndpoint(ep.id, focus: ep.id == self.selectedEndpointID && self.activeSessionDetail == nil)
+                }
+            }
         }
-        if revision == connectionRevision { isConnecting = false }
+    }
+
+    func connectEndpoint(
+        _ id: String,
+        focus: Bool = false,
+        notification: RunNotice? = nil,
+        restoring position: ClientPosition? = nil,
+        recordSelection: Bool = true
+    ) async {
+        guard let ep = endpoint(for: id) else { return }
+        updateEndpointState(id) {
+            $0.isConnecting = true
+            $0.connectionError = nil
+        }
+        do {
+            let client = endpointStates[id]?.client ?? HarnessConnectClient(baseURL: ep.baseURL)
+            let info = try await client.getSystemInfo()
+            async let projsTask = client.listProjects()
+            async let profsTask = client.listModelProfiles()
+            async let mcpsTask = client.listMcpServers()
+            async let workersTask = client.listWorkers()
+            async let sessTask = client.listSessions()
+
+            let (projs, profs, mcps, nodes, sessList) = try await (projsTask, profsTask, mcpsTask, workersTask, sessTask)
+            guard endpoints.contains(where: { $0.id == id }) else { return }
+            updateEndpointState(id) {
+                $0.client = client
+                $0.systemInfo = info
+                $0.projects = projs
+                $0.modelProfiles = profs
+                $0.mcpServers = mcps
+                $0.workers = nodes
+                $0.sessions = sessList
+                $0.connectionError = nil
+                $0.isConnecting = false
+            }
+            if focus {
+                selectedEndpointID = id
+                evaluatorModelProfileID = evaluatorModels[id] ?? ""
+                if let state = endpointStates[id] {
+                    mirrorStateToActive(state)
+                }
+                if let position {
+                    selectedProjectID = position.projectId
+                } else if !projs.contains(where: { $0.id == selectedProjectID }) {
+                    selectedProjectID = projs.first?.id ?? "default"
+                }
+                Task { await self.refreshPendingInterrupts() }
+                if let notification {
+                    await loadNotificationSession(notification, client: client)
+                } else {
+                    await reloadProjectScopedData(preferredSession: position?.sessionId, knownSessions: sessList, recordSelection: recordSelection)
+                }
+            }
+        } catch {
+            guard endpoints.contains(where: { $0.id == id }) else { return }
+            updateEndpointState(id) {
+                $0.client = nil
+                $0.systemInfo = nil
+                $0.connectionError = error.localizedDescription
+                $0.isConnecting = false
+            }
+        }
+    }
+
+    func connectToSelectedEndpoint(notification: RunNotice? = nil, restoring position: ClientPosition? = nil, recordSelection: Bool = true) async {
+        await connectEndpoint(selectedEndpointID, focus: true, notification: notification, restoring: position, recordSelection: recordSelection)
     }
 
     func reloadCatalogData(notification: RunNotice? = nil, preferredSession: String? = nil, recordSelection: Bool = true) async {
         guard let client = activeClient else { return }
+        let epID = selectedEndpointID
         do {
             async let projsTask = client.listProjects()
             async let profsTask = client.listModelProfiles()
@@ -1159,18 +1505,16 @@ final class EndpointStore: ObservableObject {
 
             let (projs, profs, mcps) = try await (projsTask, profsTask, mcpsTask)
             guard client === activeClient else { return }
-            self.projects = projs
+            updateEndpointState(epID) {
+                $0.projects = projs
+                $0.modelProfiles = profs
+                $0.mcpServers = mcps
+            }
             if !projs.contains(where: { $0.id == selectedProjectID }) {
                 selectedProjectID = projs.first?.id ?? "default"
             }
             Task { await self.refreshPendingInterrupts() }
-
-            self.modelProfiles = profs
-            if !profs.contains(where: { $0.id == selectedModelProfileID }) {
-                selectedModelProfileID = profs.first(where: \.isDefault)?.id ?? profs.first?.id ?? ""
-            }
-            self.mcpServers = mcps
-            await refreshWorkers()
+            await refreshWorkers(endpointID: epID)
             guard client === activeClient else { return }
             if let notification {
                 await loadNotificationSession(notification, client: client)
@@ -1182,17 +1526,20 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    func refreshWorkers() async {
-        guard let client = activeClient else { return }
+    func refreshWorkers(endpointID: String? = nil) async {
+        let epID = endpointID ?? selectedEndpointID
+        guard let client = client(for: epID) else { return }
         do {
             async let info = client.getSystemInfo()
             let nodes = try await client.listWorkers()
             let system = try await info
-            guard client === activeClient else { return }
-            workers = nodes
-            systemInfo = system
+            guard self.client(for: epID) === client else { return }
+            updateEndpointState(epID) {
+                $0.workers = nodes
+                $0.systemInfo = system
+            }
         } catch {
-            if client === activeClient { connectionError = error.localizedDescription }
+            if epID == selectedEndpointID && client === activeClient { connectionError = error.localizedDescription }
         }
     }
 
@@ -1227,6 +1574,7 @@ final class EndpointStore: ObservableObject {
                 id = first?.id ?? ""
             }
             sessions = list
+            updateEndpointState(selectedEndpointID) { $0.sessions = list }
             memories = memList
             skills = skList
             if id == selectedSessionID && (isRunningTurn || submitting) { return }
@@ -1322,54 +1670,67 @@ final class EndpointStore: ObservableObject {
     }
 
     /// S12: Rename a session manually (locks manual_title so auto-title never overwrites it).
-    func renameSession(_ id: String, title: String) {
+    func renameSession(_ id: String, title: String, endpointID: String? = nil) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let client = activeClient else { return }
+        let epID = endpointID ?? selectedEndpointID
+        guard !trimmed.isEmpty, let client = client(for: epID) else { return }
         Task {
             do {
                 let summary = try await client.updateSession(
                     UpdateSessionRequestDTO(sessionId: id, title: trimmed, manualTitle: true)
                 )
-                guard client === activeClient else { return }
-                applyUpdatedSessionSummary(summary)
+                guard self.client(for: epID) === client else { return }
+                applyUpdatedSessionSummary(summary, endpointID: epID)
             } catch {
-                if client === activeClient { connectionError = error.localizedDescription }
+                if epID == selectedEndpointID && client === activeClient { connectionError = error.localizedDescription }
             }
         }
     }
 
     /// S12: Duplicate a session into an independent copy (preserving history & usable refs, excluding active runs & grants).
-    func duplicateSession(_ id: String) {
-        guard let client = activeClient else { return }
+    func duplicateSession(_ id: String, endpointID: String? = nil) {
+        let epID = endpointID ?? selectedEndpointID
+        guard let client = client(for: epID) else { return }
         Task {
             do {
                 let duplicated = try await client.duplicateSession(sessionID: id)
-                guard client === activeClient, let summary = duplicated.summary else { return }
-                sessions.removeAll { $0.id == summary.id }
-                sessions.insert(summary, at: 0)
-                if selectedProjectID != summary.projectId {
-                    selectedProjectID = summary.projectId
-                    memories = summary.chatOnly ? [] : ((try? await client.listMemories(projectID: summary.projectId)) ?? [])
-                    skills = summary.chatOnly ? [] : ((try? await client.listSkills(projectID: summary.projectId)) ?? [])
+                guard self.client(for: epID) === client, let summary = duplicated.summary else { return }
+                updateEndpointState(epID) {
+                    $0.sessions.removeAll { $0.id == summary.id }
+                    $0.sessions.insert(summary, at: 0)
                 }
-                await selectSession(summary.id)
-                composerNotice = "已复制会话「\(summary.title)」（已排除活跃任务与临时授权）"
+                if epID == selectedEndpointID {
+                    if selectedProjectID != summary.projectId {
+                        selectedProjectID = summary.projectId
+                        memories = summary.chatOnly ? [] : ((try? await client.listMemories(projectID: summary.projectId)) ?? [])
+                        skills = summary.chatOnly ? [] : ((try? await client.listSkills(projectID: summary.projectId)) ?? [])
+                    }
+                    await selectSession(summary.id)
+                    composerNotice = "已复制会话「\(summary.title)」（已排除活跃任务与临时授权）"
+                } else {
+                    focusProject(endpointID: epID, projectID: summary.projectId, session: summary.id)
+                }
             } catch {
-                if client === activeClient { connectionError = error.localizedDescription }
+                if epID == selectedEndpointID && client === activeClient { connectionError = error.localizedDescription }
             }
         }
     }
 
-    func deleteSession(_ id: String) {
-        guard let client = activeClient else { return }
+    func deleteSession(_ id: String, endpointID: String? = nil) {
+        let epID = endpointID ?? selectedEndpointID
+        guard let client = client(for: epID) else { return }
         Task {
             do {
                 try await client.deleteSession(sessionID: id)
-                guard client === activeClient else { return }
-                await reloadProjectScopedData()
-                drafts[DraftKey(endpoint: selectedEndpointID, session: id)] = nil
+                guard self.client(for: epID) === client else { return }
+                drafts[DraftKey(endpoint: epID, session: id)] = nil
+                if epID == selectedEndpointID {
+                    await reloadProjectScopedData()
+                } else if let list = try? await client.listSessions() {
+                    updateEndpointState(epID) { $0.sessions = list }
+                }
             } catch {
-                if client === activeClient { connectionError = error.localizedDescription }
+                if epID == selectedEndpointID && client === activeClient { connectionError = error.localizedDescription }
             }
         }
     }
@@ -2056,9 +2417,9 @@ final class EndpointStore: ObservableObject {
 
     // MARK: - Catalog Mutations
 
-    // A separate Settings window can outlive a change of control plane in the main window.
+    // A separate Settings window can configure any simultaneously connected control plane.
     private func settingsClient(for endpointID: String) throws -> HarnessConnectClient {
-        guard selectedEndpointID == endpointID, let client = activeClient else {
+        guard let client = client(for: endpointID) else {
             throw URLError(.notConnectedToInternet)
         }
         return client
@@ -2067,13 +2428,13 @@ final class EndpointStore: ObservableObject {
     func testModel(_ id: String, endpointID: String) async throws {
         let client = try settingsClient(for: endpointID)
         try await client.testModel(id)
-        guard client === activeClient else { throw CancellationError() }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
     }
 
     func listProviderModels(_ source: ModelCatalog.Source, endpointID: String) async throws -> [CatalogModel] {
         let client = try settingsClient(for: endpointID)
         let models = try await client.listProviderModels(source)
-        guard activeClient === client else { throw CancellationError() }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
         return models
     }
 
@@ -2136,16 +2497,18 @@ final class EndpointStore: ObservableObject {
         let client = try settingsClient(for: endpointID)
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = try await client.upsertModelProfile(profile, apiKey: key.isEmpty ? nil : key)
-        guard activeClient === client else { throw CancellationError() }
-        if saved.isDefault {
-            for index in modelProfiles.indices { modelProfiles[index].isDefault = false }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        updateEndpointState(endpointID) { state in
+            if saved.isDefault {
+                for index in state.modelProfiles.indices { state.modelProfiles[index].isDefault = false }
+            }
+            if let index = state.modelProfiles.firstIndex(where: { $0.id == saved.id }) {
+                state.modelProfiles[index] = saved
+            } else {
+                state.modelProfiles.append(saved)
+            }
         }
-        if let index = modelProfiles.firstIndex(where: { $0.id == saved.id }) {
-            modelProfiles[index] = saved
-        } else {
-            modelProfiles.append(saved)
-        }
-        if selectedModelProfileID.isEmpty { selectedModelProfileID = saved.id }
+        if endpointID == selectedEndpointID && selectedModelProfileID.isEmpty { selectedModelProfileID = saved.id }
         return saved
     }
 
@@ -2157,7 +2520,7 @@ final class EndpointStore: ObservableObject {
     ) async throws -> (authorizeURL: URL, state: String) {
         let client = try settingsClient(for: endpointID)
         let res = try await client.startChatGptOAuth(profileID: profileID, redirectURI: redirectURI, forceConsent: forceConsent)
-        guard activeClient === client else { throw CancellationError() }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
         return res
     }
 
@@ -2177,11 +2540,13 @@ final class EndpointStore: ObservableObject {
             clientID: clientID,
             scope: scope
         )
-        guard activeClient === client else { throw CancellationError() }
-        if let index = modelProfiles.firstIndex(where: { $0.id == updated.id }) {
-            modelProfiles[index] = updated
-        } else {
-            modelProfiles.append(updated)
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        updateEndpointState(endpointID) { st in
+            if let index = st.modelProfiles.firstIndex(where: { $0.id == updated.id }) {
+                st.modelProfiles[index] = updated
+            } else {
+                st.modelProfiles.append(updated)
+            }
         }
         return updated
     }
@@ -2192,9 +2557,11 @@ final class EndpointStore: ObservableObject {
     ) async throws -> (profile: ModelProfileDTO, remoteRevoked: Bool) {
         let client = try settingsClient(for: endpointID)
         let res = try await client.signOutChatGptOAuth(profileID: profileID)
-        guard activeClient === client else { throw CancellationError() }
-        if let index = modelProfiles.firstIndex(where: { $0.id == res.profile.id }) {
-            modelProfiles[index] = res.profile
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        updateEndpointState(endpointID) { st in
+            if let index = st.modelProfiles.firstIndex(where: { $0.id == res.profile.id }) {
+                st.modelProfiles[index] = res.profile
+            }
         }
         return res
     }
@@ -2202,12 +2569,14 @@ final class EndpointStore: ObservableObject {
     func deleteModelProfile(_ id: String, endpointID: String) async throws {
         let client = try settingsClient(for: endpointID)
         try await client.deleteModelProfile(id)
-        guard activeClient === client else { throw CancellationError() }
-        if let item = modelProfiles.first(where: { $0.id == id }) {
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        if let item = modelProfiles(for: endpointID).first(where: { $0.id == id }) {
             ModelCatalog.cache([], endpointID: endpointID, profile: item)
         }
-        modelProfiles.removeAll { $0.id == id }
-        if selectedModelProfileID == id {
+        updateEndpointState(endpointID) { st in
+            st.modelProfiles.removeAll { $0.id == id }
+        }
+        if endpointID == selectedEndpointID && selectedModelProfileID == id {
             sessionEffort = nil
             selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
         }
@@ -2216,16 +2585,20 @@ final class EndpointStore: ObservableObject {
     func saveMcpServer(_ server: McpServerSpecDTO, preserveSecretKeys: [String] = [], endpointID: String) async throws {
         let client = try settingsClient(for: endpointID)
         let saved = try await client.upsertMcpServer(server, preserveSecretKeys: preserveSecretKeys)
-        guard activeClient === client else { throw CancellationError() }
-        mcpServers.removeAll { $0.id == saved.id }
-        mcpServers.append(saved)
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        updateEndpointState(endpointID) { st in
+            st.mcpServers.removeAll { $0.id == saved.id }
+            st.mcpServers.append(saved)
+        }
     }
 
     func deleteMcpServer(_ id: String, endpointID: String) async throws {
         let client = try settingsClient(for: endpointID)
         try await client.deleteMcpServer(id)
-        guard activeClient === client else { throw CancellationError() }
-        mcpServers.removeAll { $0.id == id }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        updateEndpointState(endpointID) { st in
+            st.mcpServers.removeAll { $0.id == id }
+        }
     }
 
     // MARK: - External ACP Agents (X01–X02)
@@ -2233,55 +2606,134 @@ final class EndpointStore: ObservableObject {
     func listAcpAgents(endpointID: String) async throws -> [AcpAgentConfigDTO] {
         let client = try settingsClient(for: endpointID)
         let list = try await client.listAcpAgents()
-        guard activeClient === client else { throw CancellationError() }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
         return list
     }
 
     func upsertAcpAgent(_ agent: AcpAgentConfigDTO, endpointID: String) async throws -> AcpAgentConfigDTO {
         let client = try settingsClient(for: endpointID)
         let saved = try await client.upsertAcpAgent(agent)
-        guard activeClient === client else { throw CancellationError() }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
         return saved
     }
 
     func deleteAcpAgent(id: String, endpointID: String) async throws {
         let client = try settingsClient(for: endpointID)
         try await client.deleteAcpAgent(id: id)
-        guard activeClient === client else { throw CancellationError() }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
     }
 
     func detectAcpAgents(workerID: String?, save: Bool = true, endpointID: String) async throws -> AcpDetectResponseDTO {
         let client = try settingsClient(for: endpointID)
         let res = try await client.detectAcpAgents(workerID: workerID, save: save)
-        guard activeClient === client else { throw CancellationError() }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
         return res
     }
 
     func testAcpAgent(_ agent: AcpAgentConfigDTO, workerID: String?, endpointID: String) async throws -> AcpTestResponseDTO {
         let client = try settingsClient(for: endpointID)
         let res = try await client.testAcpAgent(agent, workerID: workerID)
-        guard activeClient === client else { throw CancellationError() }
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
         return res
     }
 
-    func saveProject(_ project: ProjectDTO, gitSecret: String?, mcpChanged: Bool) async throws {
-        guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
+    @discardableResult
+    func saveProject(
+        _ project: ProjectDTO,
+        endpointID: String? = nil,
+        gitSecret: String?,
+        mcpChanged: Bool,
+        targetWorkerID: String? = nil,
+        focusAfterSave: Bool = true
+    ) async throws -> ProjectDTO {
+        let epID = endpointID ?? selectedEndpointID
+        guard let client = client(for: epID) else { throw URLError(.notConnectedToInternet) }
         let trimmedSec = gitSecret?.trimmingCharacters(in: .whitespacesAndNewlines)
         var fields = ["name", "default_repo_url", "default_branch", "git_username"]
         if mcpChanged { fields += ["default_mcp_ids", "use_default_mcp_ids"] }
         let saved = try await client.upsertProject(
             project,
             gitSecret: (trimmedSec?.isEmpty == false) ? trimmedSec : nil,
-            updateFields: supportsProjectPolicy ? fields : nil
+            updateFields: supportsProjectPolicy(for: epID) ? fields : nil
         )
-        guard client === activeClient else { throw CancellationError() }
-        if selectedProjectID != saved.id {
-            switchSession(to: "")
-            memories = []
-            skills = []
+        guard self.client(for: epID) === client else { throw CancellationError() }
+        if let targetWorkerID {
+            setTargetWorkerID(targetWorkerID, endpointID: epID, projectID: saved.id)
         }
-        selectedProjectID = saved.id
-        await reloadCatalogData()
+        updateEndpointState(epID) { st in
+            if let idx = st.projects.firstIndex(where: { $0.id == saved.id }) {
+                st.projects[idx] = saved
+            } else {
+                st.projects.append(saved)
+            }
+        }
+        if focusAfterSave {
+            if epID == selectedEndpointID {
+                if selectedProjectID != saved.id {
+                    switchSession(to: "")
+                    memories = []
+                    skills = []
+                }
+                selectedProjectID = saved.id
+                await reloadCatalogData()
+            } else {
+                await connectEndpoint(epID, focus: false)
+                focusProject(endpointID: epID, projectID: saved.id)
+            }
+        } else {
+            if let projs = try? await client.listProjects() {
+                updateEndpointState(epID) { $0.projects = projs }
+            }
+        }
+        return saved
+    }
+
+    /// 将项目配置同步/迁移到目标控制层，并保存对应的工作节点绑定（原控制层上的历史会话保留不变）。
+    @discardableResult
+    func migrateProject(
+        _ project: ProjectDTO,
+        fromEndpointID: String,
+        toEndpointID: String,
+        gitSecret: String?,
+        mcpChanged: Bool,
+        targetWorkerID: String
+    ) async throws -> ProjectDTO {
+        if fromEndpointID == toEndpointID {
+            return try await saveProject(
+                project,
+                endpointID: toEndpointID,
+                gitSecret: gitSecret,
+                mcpChanged: mcpChanged,
+                targetWorkerID: targetWorkerID,
+                focusAfterSave: false
+            )
+        }
+        var copy = project
+        copy.id = ""
+        let saved = try await saveProject(
+            copy,
+            endpointID: toEndpointID,
+            gitSecret: gitSecret,
+            mcpChanged: mcpChanged,
+            targetWorkerID: targetWorkerID,
+            focusAfterSave: false
+        )
+        return saved
+    }
+
+    func deleteProject(endpointID: String, projectID: String) async throws {
+        guard let client = client(for: endpointID) else { throw URLError(.notConnectedToInternet) }
+        try await client.deleteProject(projectID)
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        setTargetWorkerID("", endpointID: endpointID, projectID: projectID)
+        updateEndpointState(endpointID) { st in
+            st.projects.removeAll { $0.id == projectID }
+            st.sessions.removeAll { $0.projectId == projectID }
+        }
+        if endpointID == selectedEndpointID && selectedProjectID == projectID {
+            selectedProjectID = projects.first?.id ?? "default"
+            await reloadCatalogData()
+        }
     }
 
     func saveMemory(_ memory: MemoryItemDTO, projectID: String) async throws {

@@ -57,6 +57,7 @@ struct ProjectEditorSheet: View {
     @State private var selectedServers: Set<String> = []
     @State private var original: ProjectDTO = ProjectDTO()
     @State private var endpointID = ""
+    @State private var targetWorkerID = ""
 
     private var selection: Set<String>? {
         switch mcpMode {
@@ -66,13 +67,44 @@ struct ProjectEditorSheet: View {
         }
     }
 
+    private var currentWorkers: [WorkerNodeInfoDTO] {
+        store.workers(for: endpointID)
+    }
+
+    private var currentMcpServers: [McpServerSpecDTO] {
+        store.mcpServers(for: endpointID)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(store.newProject ? "新建工作区" : "编辑工作区", systemImage: "folder")
+            Label(store.newProject ? "新建项目" : "编辑项目", systemImage: "folder")
                 .font(.headline)
             Form {
+                Section("运行环境") {
+                    if store.newProject || store.endpoints.count > 1 {
+                        Picker("控制层", selection: $endpointID) {
+                            ForEach(store.endpoints) { ep in
+                                Text(ep.name + (store.isEndpointConnected(ep.id) ? "" : "（未连接）")).tag(ep.id)
+                            }
+                        }
+                        .disabled(!store.newProject)
+                        .onChange(of: endpointID) {
+                            targetWorkerID = ""
+                            selectedServers = Set(store.mcpServers(for: endpointID).filter { $0.enabledByDefault == true }.map(\.id))
+                        }
+                    }
+                    Picker("工作节点", selection: $targetWorkerID) {
+                        Text("自动调度").tag("")
+                        if !targetWorkerID.isEmpty && !currentWorkers.contains(where: { $0.workerId == targetWorkerID }) {
+                            Text("\(targetWorkerID)（离线）").tag(targetWorkerID)
+                        }
+                        ForEach(currentWorkers) { worker in
+                            Text(worker.workerId + (worker.online ? "" : "（离线）")).tag(worker.workerId)
+                        }
+                    }
+                }
                 Section {
-                    TextField("工作区名称", text: $name)
+                    TextField("项目名称", text: $name)
                     TextField("Git 仓库", text: $repoURL, prompt: Text("留空使用临时工作区"))
                     TextField("默认分支", text: $branch)
                 }
@@ -81,30 +113,30 @@ struct ProjectEditorSheet: View {
                     SecureField("Token 或 SSH 私钥", text: $gitSecret, prompt: Text("留空保留原凭据"))
                 }
                 Section("MCP 服务") {
-                    if store.supportsProjectPolicy {
+                    if store.supportsProjectPolicy(for: endpointID) {
                         Picker("启用范围", selection: $mcpMode) {
                             Text("继承默认").tag(McpMode.inherit)
                             Text("指定服务").tag(McpMode.selected)
                             Text("全部关闭").tag(McpMode.off)
                         }.pickerStyle(.segmented)
                         if mcpMode == .selected {
-                            ForEach(store.mcpServers) { server in
+                            ForEach(currentMcpServers) { server in
                                 Toggle(server.name, isOn: Binding(
                                     get: { selectedServers.contains(server.id) },
                                     set: { if $0 { selectedServers.insert(server.id) } else { selectedServers.remove(server.id) } }
                                 ))
                             }
-                            ForEach(selectedServers.subtracting(store.mcpServers.map(\.id)).sorted(), id: \.self) { id in
+                            ForEach(selectedServers.subtracting(currentMcpServers.map(\.id)).sorted(), id: \.self) { id in
                                 LabeledContent("已失效 · \(id)") { Button("移除") { selectedServers.remove(id) } }
                             }
                             if selectedServers.isEmpty {
                                 Text("未勾选服务，保存后将全部关闭。可在「设置 → MCP」添加服务。").foregroundStyle(.secondary)
                             }
                         } else if mcpMode == .inherit {
-                            let names = store.mcpServers.filter { $0.enabledByDefault == true }.map(\.name)
+                            let names = currentMcpServers.filter { $0.enabledByDefault == true }.map(\.name)
                             Text(names.isEmpty ? "服务库没有默认启用的服务" : names.joined(separator: "、")).foregroundStyle(.secondary)
                         }
-                        Text("仅影响本工作区的新运行。只读和计划模式不会启动外部服务。").font(.caption).foregroundStyle(.secondary)
+                        Text("仅影响本项目的新运行。只读和计划模式不会启动外部服务。").font(.caption).foregroundStyle(.secondary)
                     } else {
                         Text("请升级控制端至 API v1.3 或更高版本以选择服务。")
                     }
@@ -117,7 +149,7 @@ struct ProjectEditorSheet: View {
                 Button("保存") {
                     saving = true
                     var project = original
-                    let mcpChanged = store.supportsProjectPolicy && selection != original.mcpSelection
+                    let mcpChanged = store.supportsProjectPolicy(for: endpointID) && selection != original.mcpSelection
                     if mcpChanged { project.mcpSelection = selection }
                     project.name = name
                     project.defaultRepoUrl = repoURL
@@ -126,7 +158,13 @@ struct ProjectEditorSheet: View {
                     Task {
                         defer { saving = false }
                         do {
-                            try await store.saveProject(project, gitSecret: gitSecret, mcpChanged: mcpChanged)
+                            try await store.saveProject(
+                                project,
+                                endpointID: endpointID,
+                                gitSecret: gitSecret,
+                                mcpChanged: mcpChanged,
+                                targetWorkerID: targetWorkerID
+                            )
                             dismiss()
                         } catch {
                             self.error = error.localizedDescription
@@ -134,16 +172,21 @@ struct ProjectEditorSheet: View {
                     }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(saving || endpointID != store.selectedEndpointID || !store.isConnected || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(saving || !store.isEndpointConnected(endpointID) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(20)
-        .frame(width: 560, height: 600)
+        .frame(width: 560, height: 640)
         .onAppear {
-            endpointID = store.selectedEndpointID
-            selectedServers = Set(store.mcpServers.filter { $0.enabledByDefault == true }.map(\.id))
+            if store.isEndpointConnected(store.selectedEndpointID) {
+                endpointID = store.selectedEndpointID
+            } else {
+                endpointID = store.endpoints.first(where: { store.isEndpointConnected($0.id) })?.id ?? store.selectedEndpointID
+            }
+            selectedServers = Set(store.mcpServers(for: endpointID).filter { $0.enabledByDefault == true }.map(\.id))
             if !store.newProject, let cur = store.currentProject {
                 populate(from: cur)
+                targetWorkerID = store.targetWorkerID(endpointID: endpointID, projectID: cur.id)
             }
         }
     }

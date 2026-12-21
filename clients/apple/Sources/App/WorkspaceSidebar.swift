@@ -115,8 +115,8 @@ struct WorkspaceSidebar: View {
     @State private var collapsed: Set<String> = []
     @State private var showAll: Set<String> = []
     @State private var showAllRecent = false
-    @State private var deleting: SessionSummaryDTO?
-    @State private var renaming: SessionSummaryDTO?
+    @State private var deleting: ScopedSession?
+    @State private var renaming: ScopedSession?
     @State private var renameDraft = ""
     @State private var hoveredProject: String?
     @State private var hoveredSession: String?
@@ -146,22 +146,16 @@ struct WorkspaceSidebar: View {
         }
         // Needed on the sidebar column AND on the split view: each owns a system toggle.
         .modifier(UseCustomSidebarToggle())
-        .onChange(of: store.selectedEndpointID) {
-            search = ""
-            collapsed = []
-            showAll = []
-            showAllRecent = false
-        }
         .onChange(of: store.selectedSessionID) {
-            collapsed.remove(store.selectedProjectID)
+            collapsed.remove("\(store.selectedEndpointID)/\(store.selectedProjectID)")
         }
         .alert(
             "删除会话？", isPresented: .init(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting
         ) { item in
-            Button("删除", role: .destructive) { store.deleteSession(item.id) }
+            Button("删除", role: .destructive) { store.deleteSession(item.session.id, endpointID: item.endpointID) }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("将从控制层删除「\($0.title)」及其消息。")
+            Text("将从控制层删除「\($0.session.title)」及其消息。")
         }
         .alert(
             "重命名会话",
@@ -170,7 +164,7 @@ struct WorkspaceSidebar: View {
         ) { item in
             TextField("输入新标题", text: $renameDraft)
             Button("保存") {
-                store.renameSession(item.id, title: renameDraft)
+                store.renameSession(item.session.id, title: renameDraft, endpointID: item.endpointID)
                 renaming = nil
             }
             .disabled(renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -234,52 +228,57 @@ struct WorkspaceSidebar: View {
 
     // MARK: 项目
 
-    private var visibleProjects: [ProjectDTO] {
-        SidebarCatalog.visibleProjects(store.projects)
+    private var visibleProjects: [ScopedProject] {
+        store.allVisibleProjects
     }
 
     @ViewBuilder private var projectsSection: some View {
         SidebarSectionHeader(
             title: "项目", expanded: $projectsExpanded, addTitle: "新建项目",
-            addDisabled: !store.isConnected
+            addDisabled: !store.hasAnyConnectedEndpoint
         ) {
             store.editProject(new: true)
         }
         if projectsExpanded || !query.isEmpty {
-            let grouped = Dictionary(grouping: store.sessions, by: \.projectId)
             let q = query
-            let projects = visibleProjects.compactMap { project -> (ProjectDTO, [SessionSummaryDTO])? in
-                let items = grouped[project.id] ?? []
-                if q.isEmpty || project.name.localizedCaseInsensitiveContains(q) { return (project, items) }
-                let matches = items.filter { $0.title.localizedCaseInsensitiveContains(q) }
-                return matches.isEmpty ? nil : (project, matches)
+            let projects = visibleProjects.compactMap { scoped -> (ScopedProject, [ScopedSession])? in
+                let items = store.sessions(for: scoped.endpointID)
+                    .filter { $0.projectId == scoped.project.id }
+                    .map { ScopedSession(endpointID: scoped.endpointID, endpointName: scoped.endpointName, session: $0) }
+                if q.isEmpty || scoped.project.name.localizedCaseInsensitiveContains(q) || scoped.endpointName.localizedCaseInsensitiveContains(q) {
+                    return (scoped, items)
+                }
+                let matches = items.filter { $0.session.title.localizedCaseInsensitiveContains(q) }
+                return matches.isEmpty ? nil : (scoped, matches)
             }
             if projects.isEmpty {
                 Text(
                     !q.isEmpty
-                        ? "没有匹配的项目" : store.isConnecting ? "正在连接…" : store.isConnected ? "暂无项目" : "等待连接控制层"
+                        ? "没有匹配的项目" : store.isAnyEndpointConnecting ? "正在连接…" : store.hasAnyConnectedEndpoint ? "暂无项目" : "等待连接控制层"
                 )
                     .font(.callout).foregroundStyle(.tertiary)
                     .padding(.leading, 8).frame(minHeight: 27)
             }
-            ForEach(projects, id: \.0.id) { project, items in
-                projectRow(project)
-                if !query.isEmpty || !collapsed.contains(project.id) {
-                    projectSessions(project, items: items)
+            ForEach(projects, id: \.0.id) { scoped, items in
+                projectRow(scoped)
+                if !query.isEmpty || !collapsed.contains(scoped.id) {
+                    projectSessions(scoped, items: items)
                 }
             }
         }
     }
 
-    private func projectRow(_ project: ProjectDTO) -> some View {
-        let active = store.selectedProjectID == project.id
-        let expanded = !collapsed.contains(project.id)
-        let hovered = hoveredProject == project.id
+    private func projectRow(_ scoped: ScopedProject) -> some View {
+        let project = scoped.project
+        let active = store.selectedEndpointID == scoped.endpointID && store.selectedProjectID == project.id
+        let expanded = !collapsed.contains(scoped.id)
+        let hovered = hoveredProject == scoped.id
+        let showEndpointBadge = store.endpoints.count > 1
         return HStack(spacing: 0) {
             Button {
-                if !active { store.selectProject(project.id) }
+                if !active { store.focusProject(endpointID: scoped.endpointID, projectID: project.id) }
                 withAnimation(.easeInOut(duration: 0.15)) {
-                    if expanded { collapsed.insert(project.id) } else { collapsed.remove(project.id) }
+                    if expanded { collapsed.insert(scoped.id) } else { collapsed.remove(scoped.id) }
                 }
             } label: {
                 HStack(spacing: 8) {
@@ -298,6 +297,14 @@ struct WorkspaceSidebar: View {
                         .fontWeight(active ? .semibold : .regular)
                         .lineLimit(1)
                     Spacer(minLength: 4)
+                    if showEndpointBadge && !hovered {
+                        Text(scoped.endpointName)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: 68, alignment: .trailing)
+                    }
                 }
                 .foregroundStyle(SidebarRowText.color(emphasized: active || hovered))
                 .padding(.leading, 8)
@@ -309,8 +316,8 @@ struct WorkspaceSidebar: View {
             .accessibilityValue(expanded ? "已展开" : "已折叠")
             if hovered {
                 Button {
-                    collapsed.remove(project.id)
-                    store.selectProject(project.id, create: true)
+                    collapsed.remove(scoped.id)
+                    store.focusProject(endpointID: scoped.endpointID, projectID: project.id, create: true)
                 } label: {
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 13))
@@ -332,38 +339,41 @@ struct WorkspaceSidebar: View {
         .contentShape(Rectangle())
         .onHover { inside in
             if inside {
-                hoveredProject = project.id
-            } else if hoveredProject == project.id {
+                hoveredProject = scoped.id
+            } else if hoveredProject == scoped.id {
                 hoveredProject = nil
             }
         }
+        .help(showEndpointBadge ? "\(project.name) · 控制层：\(scoped.endpointName)" : project.name)
         .contextMenu {
-            Button("在此项目新建会话") { store.selectProject(project.id, create: true) }
+            Button("在此项目新建会话") { store.focusProject(endpointID: scoped.endpointID, projectID: project.id, create: true) }
             Button(expanded ? "折叠会话" : "展开会话") {
-                if expanded { collapsed.insert(project.id) } else { collapsed.remove(project.id) }
+                if expanded { collapsed.insert(scoped.id) } else { collapsed.remove(scoped.id) }
             }
-            Button("切换到此项目") { store.selectProject(project.id) }
+            Button("切换到此项目") { store.focusProject(endpointID: scoped.endpointID, projectID: project.id) }
         }
     }
 
-    @ViewBuilder private func projectSessions(_ project: ProjectDTO, items: [SessionSummaryDTO]) -> some View {
+    @ViewBuilder private func projectSessions(_ scoped: ScopedProject, items: [ScopedSession]) -> some View {
         if items.isEmpty {
             Text("暂无聊天").foregroundStyle(.tertiary)
                 .font(.callout)
                 .padding(.leading, 25).frame(minHeight: 27)
         } else {
             let selectedHidden =
-                items.dropFirst(collapsedSessionLimit).contains { $0.id == store.selectedSessionID }
+                items.dropFirst(collapsedSessionLimit).contains {
+                    $0.endpointID == store.selectedEndpointID && $0.session.id == store.selectedSessionID
+                }
             let showAllHere =
-                showAll.contains(project.id) || items.count <= collapsedSessionLimit || selectedHidden
-            ForEach(showAllHere ? items : Array(items.prefix(collapsedSessionLimit))) { session in
-                sessionRow(session, nested: true)
+                showAll.contains(scoped.id) || items.count <= collapsedSessionLimit || selectedHidden
+            ForEach(showAllHere ? items : Array(items.prefix(collapsedSessionLimit))) { item in
+                sessionRow(item, nested: true)
             }
             if items.count > collapsedSessionLimit && !selectedHidden {
                 listToggleRow(
                     total: items.count, expanded: showAllHere, leading: 25
                 ) {
-                    if showAllHere { showAll.remove(project.id) } else { showAll.insert(project.id) }
+                    if showAllHere { showAll.remove(scoped.id) } else { showAll.insert(scoped.id) }
                 }
             }
         }
@@ -372,13 +382,13 @@ struct WorkspaceSidebar: View {
     // MARK: 最近会话
 
     @ViewBuilder private var recentSection: some View {
-        let recent = SidebarCatalog.recentSessions(store.sessions, query: query)
+        let recent = store.allRecentSessions(query: query)
         if !recent.isEmpty {
             SidebarSectionHeader(title: "最近会话", expanded: $recentExpanded)
             if recentExpanded {
                 let visible = showAllRecent ? recent : Array(recent.prefix(recentLimit))
-                ForEach(visible) { session in
-                    sessionRow(session, nested: false)
+                ForEach(visible) { item in
+                    sessionRow(item, nested: false)
                 }
                 if recent.count > recentLimit {
                     listToggleRow(total: recent.count, expanded: showAllRecent, leading: 6) {
@@ -389,16 +399,14 @@ struct WorkspaceSidebar: View {
         }
     }
 
-    private func sessionRow(_ session: SessionSummaryDTO, nested: Bool) -> some View {
-        let selected = session.id == store.selectedSessionID
-        let hovered = hoveredSession == session.id + (nested ? "#n" : "#r")
+    private func sessionRow(_ scoped: ScopedSession, nested: Bool) -> some View {
+        let session = scoped.session
+        let selected = scoped.endpointID == store.selectedEndpointID && session.id == store.selectedSessionID
+        let hoverKey = scoped.id + (nested ? "#n" : "#r")
+        let hovered = hoveredSession == hoverKey
         let running = selected ? store.isRunningTurn : !session.activeRunId.isEmpty
         return Button {
-            if session.projectId != store.selectedProjectID || store.selectedSessionID.isEmpty {
-                store.selectProject(session.projectId, session: session.id)
-            } else if !selected {
-                Task { await store.selectSession(session.id) }
-            }
+            store.focusSession(endpointID: scoped.endpointID, projectID: session.projectId, sessionID: session.id)
         } label: {
             HStack(spacing: 5) {
                 if session.chatOnly {
@@ -435,27 +443,27 @@ struct WorkspaceSidebar: View {
         }
         .buttonStyle(.plain)
         .onHover { inside in
-            let key = session.id + (nested ? "#n" : "#r")
             if inside {
-                hoveredSession = key
-            } else if hoveredSession == key {
+                hoveredSession = hoverKey
+            } else if hoveredSession == hoverKey {
                 hoveredSession = nil
             }
         }
         .help(
             "\(session.title) · \(session.messageCount) 条消息"
+                + (store.endpoints.count > 1 ? " · \(scoped.endpointName)" : "")
                 + (session.warmWorkerId.isEmpty ? "" : " · \(session.warmWorkerId)")
         )
         .contextMenu {
             Button("重命名…") {
                 renameDraft = session.title
-                renaming = session
+                renaming = scoped
             }
-            if store.supportsSessionState {
-                Button("复制会话") { store.duplicateSession(session.id) }
+            if store.supportsSessionState(for: scoped.endpointID) {
+                Button("复制会话") { store.duplicateSession(session.id, endpointID: scoped.endpointID) }
             }
             Divider()
-            Button("删除会话…", role: .destructive) { deleting = session }
+            Button("删除会话…", role: .destructive) { deleting = scoped }
         }
     }
 

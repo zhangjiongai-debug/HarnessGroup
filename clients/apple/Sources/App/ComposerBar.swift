@@ -193,7 +193,7 @@ struct ComposerBar: View {
             }
             .buttonStyle(.plain)
             .layoutPriority(1)
-            .disabled(!store.isConnected || store.isRunningTurn || store.submitting)
+            .disabled(!store.hasAnyConnectedEndpoint || store.isRunningTurn || store.submitting)
             .help(
                 store.isRunningTurn
                     ? "任务运行中，结束后可绑定或切换项目"
@@ -205,15 +205,20 @@ struct ComposerBar: View {
             .overlay(alignment: .bottomLeading) {
                 if showProjectPicker {
                     ComposerProjectPopover(
+                        selectedEndpointID: store.selectedEndpointID,
                         selectedProjectID: assigned?.id,
                         isChatOnly: store.isChatOnly,
                         onSelectChatOnly: store.supportsSessionState ? {
                             showProjectPicker = false
                             requestProjectBinding(projectID: nil, chatOnly: true)
                         } : nil,
-                        onSelect: { id in
+                        onSelect: { epID, id in
                             showProjectPicker = false
-                            requestProjectBinding(projectID: id, chatOnly: false)
+                            if epID == store.selectedEndpointID {
+                                requestProjectBinding(projectID: id, chatOnly: false)
+                            } else {
+                                store.focusProject(endpointID: epID, projectID: id)
+                            }
                         },
                         onCreateProject: {
                             showProjectPicker = false

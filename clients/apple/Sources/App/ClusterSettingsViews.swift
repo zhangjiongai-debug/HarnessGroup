@@ -6,9 +6,29 @@ import SwiftUI
 struct ControlUpdateSettingsSection: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
+    @State private var targetEndpointID: String = ""
+
+    private var effectiveEndpointID: String {
+        if !targetEndpointID.isEmpty, store.endpoints.contains(where: { $0.id == targetEndpointID }) {
+            return targetEndpointID
+        }
+        return store.endpoints.first(where: { store.isEndpointConnected($0.id) })?.id ?? store.selectedEndpointID
+    }
+
+    private var connected: Bool { store.isEndpointConnected(effectiveEndpointID) }
 
     var body: some View {
         Section {
+            if store.endpoints.count > 1 {
+                Picker("目标控制层", selection: Binding(
+                    get: { effectiveEndpointID },
+                    set: { targetEndpointID = $0 }
+                )) {
+                    ForEach(store.endpoints) { ep in
+                        Text(ep.name + (store.isEndpointConnected(ep.id) ? "" : "（未连接）")).tag(ep.id)
+                    }
+                }
+            }
             HStack(spacing: 10) {
                 Label("控制端", systemImage: "server.rack").fontWeight(.medium)
                 if let st = clusterUpdater.controlStatus {
@@ -19,19 +39,19 @@ struct ControlUpdateSettingsSection: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Button("检查更新") {
-                        Task { await clusterUpdater.checkControlUpdate(store: store, checkRemote: true) }
+                        Task { await clusterUpdater.checkControlUpdate(store: store, endpointID: effectiveEndpointID, checkRemote: true) }
                     }
-                    .disabled(!store.isConnected || clusterUpdater.controlStatus?.phase.isActive == true)
+                    .disabled(!connected || clusterUpdater.controlStatus?.phase.isActive == true)
                 }
                 if let st = clusterUpdater.controlStatus, !st.latestVersion.isEmpty, !st.phase.isActive {
                     Button(ClusterUpdateDecision.controlButtonTitle(current: st.currentVersion, latest: st.latestVersion)) {
-                        clusterUpdater.triggerControlUpdate(store: store)
+                        clusterUpdater.triggerControlUpdate(store: store, endpointID: effectiveEndpointID)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!store.isConnected)
+                    .disabled(!connected)
                 }
             }
-            if !store.isConnected && clusterUpdater.controlStatus?.phase.isActive != true {
+            if !connected && clusterUpdater.controlStatus?.phase.isActive != true {
                 Text("未连接到控制端，连接后即可检查并一键更新。").foregroundStyle(.secondary)
             } else if let err = clusterUpdater.controlError {
                 Label(err, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
@@ -54,9 +74,9 @@ struct ControlUpdateSettingsSection: View {
         } footer: {
             Text("更新时控制端会下载新版本、校验后替换并自动重启，重启期间会自动重连。")
         }
-        .task(id: store.selectedEndpointID + "\(store.isConnected)") {
-            if store.isConnected {
-                await clusterUpdater.checkControlUpdate(store: store, checkRemote: true)
+        .task(id: effectiveEndpointID + "\(connected)") {
+            if connected {
+                await clusterUpdater.checkControlUpdate(store: store, endpointID: effectiveEndpointID, checkRemote: true)
             }
         }
     }
@@ -65,6 +85,21 @@ struct ControlUpdateSettingsSection: View {
 struct WorkerSettingsView: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
+    @State private var targetEndpointID: String = ""
+
+    private var effectiveEndpointID: String {
+        if !targetEndpointID.isEmpty, store.endpoints.contains(where: { $0.id == targetEndpointID }) {
+            return targetEndpointID
+        }
+        if store.isEndpointConnected(store.selectedEndpointID) {
+            return store.selectedEndpointID
+        }
+        return store.endpoints.first(where: { store.isEndpointConnected($0.id) })?.id ?? store.selectedEndpointID
+    }
+
+    private var connected: Bool { store.isEndpointConnected(effectiveEndpointID) }
+    private var endpointWorkers: [WorkerNodeInfoDTO] { store.workers(for: effectiveEndpointID) }
+    private var endpointBaseURL: String { store.endpoint(for: effectiveEndpointID)?.baseURL ?? store.currentEndpoint.baseURL }
 
     private struct Row: Identifiable {
         let id: String
@@ -73,36 +108,53 @@ struct WorkerSettingsView: View {
     }
 
     private var rows: [Row] {
-        var ids = store.workers.map(\.workerId)
+        var ids = endpointWorkers.map(\.workerId)
         for e in clusterUpdater.workerEntries where !ids.contains(e.workerId) { ids.append(e.workerId) }
-        if !store.targetWorkerID.isEmpty && !ids.contains(store.targetWorkerID) { ids.append(store.targetWorkerID) }
+        if effectiveEndpointID == store.selectedEndpointID && !store.targetWorkerID.isEmpty && !ids.contains(store.targetWorkerID) {
+            ids.append(store.targetWorkerID)
+        }
         return ids.sorted().map { id in
             Row(
                 id: id,
-                worker: store.workers.first { $0.workerId == id },
+                worker: endpointWorkers.first { $0.workerId == id },
                 entry: clusterUpdater.workerEntries.first { $0.workerId == id })
         }
     }
 
     var body: some View {
         Form {
-            Section {
-                Picker("调度策略", selection: $store.targetWorkerID) {
-                    Text("自动调度").tag("")
-                    ForEach(rows) { row in
-                        let online = row.worker?.online ?? row.entry?.online ?? false
-                        Text(row.id + (online ? "" : "（离线）")).tag(row.id)
+            if store.endpoints.count > 1 {
+                Section("控制层") {
+                    Picker("查看控制层", selection: Binding(
+                        get: { effectiveEndpointID },
+                        set: { targetEndpointID = $0 }
+                    )) {
+                        ForEach(store.endpoints) { ep in
+                            Text(ep.name + (store.isEndpointConnected(ep.id) ? "" : "（未连接）")).tag(ep.id)
+                        }
                     }
                 }
-            } header: {
-                Text("任务调度")
-            } footer: {
-                Text("自动调度由控制端把任务分配给可用的工作节点；指定节点后，之后提交的任务只发送到该节点。")
+            }
+
+            if effectiveEndpointID == store.selectedEndpointID {
+                Section {
+                    Picker("当前项目调度策略", selection: $store.targetWorkerID) {
+                        Text("自动调度").tag("")
+                        ForEach(rows) { row in
+                            let online = row.worker?.online ?? row.entry?.online ?? false
+                            Text(row.id + (online ? "" : "（离线）")).tag(row.id)
+                        }
+                    }
+                } header: {
+                    Text("任务调度 · " + (store.currentProject?.name ?? "默认"))
+                } footer: {
+                    Text("工作节点按项目独立配置；也可以在「设置 → 项目」中为每个项目分别指定控制层与工作节点。")
+                }
             }
 
             Section {
                 HStack {
-                    Text("在线节点 \(store.workers.filter(\.online).count) 个").foregroundStyle(.secondary)
+                    Text("在线节点 \(endpointWorkers.filter(\.online).count) 个").foregroundStyle(.secondary)
                     if !clusterUpdater.workerLatestVersion.isEmpty {
                         Text("· 最新版本 v\(AppBuildVersion.normalizeVersionString(clusterUpdater.workerLatestVersion))")
                             .foregroundStyle(.secondary)
@@ -113,18 +165,18 @@ struct WorkerSettingsView: View {
                     } else {
                         Button("检查更新") {
                             Task {
-                                await store.refreshWorkers()
-                                await clusterUpdater.checkWorkerUpdates(store: store, checkRemote: true)
+                                await store.refreshWorkers(endpointID: effectiveEndpointID)
+                                await clusterUpdater.checkWorkerUpdates(store: store, endpointID: effectiveEndpointID, checkRemote: true)
                             }
                         }
-                        .disabled(!store.isConnected)
+                        .disabled(!connected)
                     }
                     Button("全部更新") {
-                        clusterUpdater.triggerWorkerUpdate(store: store)
+                        clusterUpdater.triggerWorkerUpdate(store: store, endpointID: effectiveEndpointID)
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(
-                        !store.isConnected || clusterUpdater.workerEntries.isEmpty
+                        !connected || clusterUpdater.workerEntries.isEmpty
                             || clusterUpdater.workerEntries.allSatisfy { !$0.online }
                             || (!clusterUpdater.workerLatestVersion.isEmpty
                                 && !ClusterUpdateDecision.anyWorkerOutdated(
@@ -133,10 +185,10 @@ struct WorkerSettingsView: View {
                 if let err = clusterUpdater.workersError {
                     Label(err, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                 }
-                if !store.isConnected {
+                if !connected {
                     Text("未连接到控制端。").foregroundStyle(.secondary)
                 } else if rows.isEmpty {
-                    Text("暂无工作节点。可在节点机器上运行：\n./bin/harnessd worker --control-url \(store.currentEndpoint.baseURL)")
+                    Text("暂无工作节点。可在节点机器上运行：\n./bin/harnessd worker --control-url \(endpointBaseURL)")
                         .foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 ForEach(rows) { row in workerRow(row) }
@@ -145,10 +197,10 @@ struct WorkerSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .task(id: store.selectedEndpointID + "\(store.isConnected)") {
-            if store.isConnected {
-                await store.refreshWorkers()
-                await clusterUpdater.checkWorkerUpdates(store: store, checkRemote: true)
+        .task(id: effectiveEndpointID + "\(connected)") {
+            if connected {
+                await store.refreshWorkers(endpointID: effectiveEndpointID)
+                await clusterUpdater.checkWorkerUpdates(store: store, endpointID: effectiveEndpointID, checkRemote: true)
             }
         }
     }
@@ -169,7 +221,7 @@ struct WorkerSettingsView: View {
                 let workerLatest = (status?.latestVersion.isEmpty == false ? status!.latestVersion : clusterUpdater.workerLatestVersion)
                 let outdated = ClusterUpdateDecision.updateAvailable(current: version, latest: workerLatest)
                 Button(outdated || workerLatest.isEmpty ? "更新" : "重新安装") {
-                    clusterUpdater.triggerWorkerUpdate(store: store, workerIDs: [row.id])
+                    clusterUpdater.triggerWorkerUpdate(store: store, endpointID: effectiveEndpointID, workerIDs: [row.id])
                 }
                 .controlSize(.small)
                 .disabled(!online || status?.phase.isActive == true)

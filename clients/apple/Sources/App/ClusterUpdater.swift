@@ -16,6 +16,7 @@ final class ClusterUpdater: ObservableObject {
     private var pollTask: Task<Void, Never>?
     private var expectedControlTarget: String = ""
     private var controlRestartGraceStarted: Date?
+    private var pollingEndpointID: String?
     private weak var activeStore: EndpointStore?
 
     func attach(store: EndpointStore) {
@@ -27,18 +28,19 @@ final class ClusterUpdater: ObservableObject {
         return workerEntries.contains { ($0.status?.phase.isActive) == true }
     }
 
-    func checkAll(store: EndpointStore, checkRemote: Bool = true) {
+    func checkAll(store: EndpointStore, endpointID: String? = nil, checkRemote: Bool = true) {
         self.activeStore = store
         Task {
-            await checkControlUpdate(store: store, checkRemote: checkRemote)
-            await checkWorkerUpdates(store: store, checkRemote: checkRemote)
-            ensurePollingIfNeeded(store: store)
+            await checkControlUpdate(store: store, endpointID: endpointID, checkRemote: checkRemote)
+            await checkWorkerUpdates(store: store, endpointID: endpointID, checkRemote: checkRemote)
+            ensurePollingIfNeeded(store: store, endpointID: endpointID)
         }
     }
 
-    func checkControlUpdate(store: EndpointStore, checkRemote: Bool = true) async {
+    func checkControlUpdate(store: EndpointStore, endpointID: String? = nil, checkRemote: Bool = true) async {
         self.activeStore = store
-        guard let client = store.activeClient else {
+        let epID = endpointID ?? store.selectedEndpointID
+        guard let client = store.client(for: epID) else {
             controlError = "尚未连接到控制端"
             return
         }
@@ -59,7 +61,7 @@ final class ClusterUpdater: ObservableObject {
                 }
                 controlStatus = done
                 expectedControlTarget = ""
-                await store.refreshWorkers()
+                await store.refreshWorkers(endpointID: epID)
             } else {
                 controlStatus = st
             }
@@ -73,9 +75,10 @@ final class ClusterUpdater: ObservableObject {
         }
     }
 
-    func triggerControlUpdate(store: EndpointStore, targetVersion: String = "") {
+    func triggerControlUpdate(store: EndpointStore, endpointID: String? = nil, targetVersion: String = "") {
         self.activeStore = store
-        guard let client = store.activeClient else {
+        let epID = endpointID ?? store.selectedEndpointID
+        guard let client = store.client(for: epID) else {
             controlError = "尚未连接到控制端"
             return
         }
@@ -87,7 +90,7 @@ final class ClusterUpdater: ObservableObject {
             do {
                 let st = try await client.triggerControlUpdate(targetVersion: target)
                 controlStatus = st
-                startPolling(store: store)
+                startPolling(store: store, endpointID: epID)
             } catch {
                 controlError = error.localizedDescription
                 expectedControlTarget = ""
@@ -95,9 +98,10 @@ final class ClusterUpdater: ObservableObject {
         }
     }
 
-    func checkWorkerUpdates(store: EndpointStore, checkRemote: Bool = true) async {
+    func checkWorkerUpdates(store: EndpointStore, endpointID: String? = nil, checkRemote: Bool = true) async {
         self.activeStore = store
-        guard let client = store.activeClient else {
+        let epID = endpointID ?? store.selectedEndpointID
+        guard let client = store.client(for: epID) else {
             workersError = "尚未连接到控制端"
             return
         }
@@ -122,9 +126,10 @@ final class ClusterUpdater: ObservableObject {
         }
     }
 
-    func triggerWorkerUpdate(store: EndpointStore, workerIDs: [String] = [], targetVersion: String = "") {
+    func triggerWorkerUpdate(store: EndpointStore, endpointID: String? = nil, workerIDs: [String] = [], targetVersion: String = "") {
         self.activeStore = store
-        guard let client = store.activeClient else {
+        let epID = endpointID ?? store.selectedEndpointID
+        guard let client = store.client(for: epID) else {
             workersError = "尚未连接到控制端"
             return
         }
@@ -135,7 +140,7 @@ final class ClusterUpdater: ObservableObject {
             do {
                 let updated = try await client.triggerWorkerUpdate(workerIDs: workerIDs, targetVersion: target)
                 mergeWorkerEntries(updated)
-                startPolling(store: store)
+                startPolling(store: store, endpointID: epID)
             } catch {
                 workersError = error.localizedDescription
             }
@@ -189,21 +194,24 @@ final class ClusterUpdater: ObservableObject {
         controlError = nil
     }
 
-    private func ensurePollingIfNeeded(store: EndpointStore) {
+    private func ensurePollingIfNeeded(store: EndpointStore, endpointID: String? = nil) {
         if isAnyUpdateActive {
-            startPolling(store: store)
+            startPolling(store: store, endpointID: endpointID)
         }
     }
 
-    private func startPolling(store: EndpointStore) {
-        if pollTask != nil { return }
+    private func startPolling(store: EndpointStore, endpointID: String? = nil) {
+        let epID = endpointID ?? store.selectedEndpointID
+        if pollTask != nil && pollingEndpointID == epID { return }
+        pollTask?.cancel()
+        pollingEndpointID = epID
         pollTask = Task { [weak self] in
             guard let self else { return }
             defer { self.pollTask = nil }
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 800_000_000)
                 if Task.isCancelled { break }
-                guard let client = store.activeClient else { break }
+                guard let client = store.client(for: epID) else { break }
 
                 var stillActive = false
 
@@ -220,13 +228,13 @@ final class ClusterUpdater: ObservableObject {
                             done.message = "更新完成，当前版本 v\(AppBuildVersion.normalizeVersionString(st.currentVersion))"
                             self.controlStatus = done
                             self.expectedControlTarget = ""
-                            await store.refreshWorkers()
+                            await store.refreshWorkers(endpointID: epID)
                         } else {
                             self.controlStatus = st
                             if st.phase == .completed || st.phase == .failed {
                                 self.expectedControlTarget = ""
                                 if st.phase == .completed {
-                                    await store.refreshWorkers()
+                                    await store.refreshWorkers(endpointID: epID)
                                 }
                             } else if st.phase.isActive {
                                 stillActive = true
@@ -254,7 +262,7 @@ final class ClusterUpdater: ObservableObject {
                         if nowActive {
                             stillActive = true
                         } else if hadActive {
-                            await store.refreshWorkers()
+                            await store.refreshWorkers(endpointID: epID)
                         }
                     } catch {
                         stillActive = true
