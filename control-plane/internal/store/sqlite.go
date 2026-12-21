@@ -68,6 +68,14 @@ CREATE TABLE IF NOT EXISTS projects (
 	updated_at_ms INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS project_boards (
+ project_id TEXT PRIMARY KEY,
+ data BLOB NOT NULL,
+ active INTEGER NOT NULL DEFAULT 0
+);
+CREATE TRIGGER IF NOT EXISTS delete_project_board AFTER DELETE ON projects
+BEGIN DELETE FROM project_boards WHERE project_id=OLD.id; END;
+
 CREATE TABLE IF NOT EXISTS sessions (
 	id TEXT PRIMARY KEY,
 	project_id TEXT NOT NULL,

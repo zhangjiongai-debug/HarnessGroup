@@ -30,6 +30,8 @@ type autoTitlePlan struct {
 }
 
 type ExecutionService struct {
+	boardMu   sync.Mutex
+	tickets   sync.Map
 	store     store.Store
 	vault     *crypto.Vault
 	bus       *bus.EventBus
@@ -128,6 +130,15 @@ func (s *ExecutionService) SubmitTurn(
 	} else if !msg.CompactContext && input == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_input is required"))
 	}
+	if sessionID != "" && ctx.Value(teamKey{}) == nil {
+		reserved, err := s.store.TeamSession(ctx, sessionID)
+		if err != nil {
+			return nil, err
+		}
+		if reserved {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("请从团队面板向队友发信"))
+		}
+	}
 	if input != nil {
 		// Only the control plane can enqueue synthetic wake messages.
 		input.Synthetic = false
@@ -163,7 +174,9 @@ func (s *ExecutionService) SubmitTurn(
 		sessionID = sess.Summary.Id
 	}
 	rec := &v1.RunRecord{RunId: uuid.NewString(), SessionId: sessionID, Status: v1.RunStatus_RUN_STATUS_QUEUED, StartedAtUnixMs: now}
-	if !msg.CompactContext {
+	if a, ok := ctx.Value(teamKey{}).(*assignment); ok {
+		rec.RunId = a.run
+	} else if !msg.CompactContext {
 		s.registerAutoTitle(rec.RunId, autoTitlePlan{
 			sessionID:   sessionID,
 			projectID:   projectID,
@@ -360,7 +373,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		}
 		bundle.PreviousTasks = tasks
 		// Re-resolve the original profile, workspace and permission choices on wake.
-		if msg.InlineDispatch == nil {
+		if msg.InlineDispatch == nil && ctx.Value(teamKey{}) == nil {
 			opts := proto.Clone(msg).(*v1.SubmitTurnRequest)
 			opts.UserInput = nil
 			opts.ContinueRun = false
@@ -396,6 +409,11 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 	// Never let an inline request redirect a worker's files or credentials.
 	bundle.ArtifactUploadBaseUrl = strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts"
 	bundle.ArtifactUploadToken = ""
+	if !chatOnly && !bundle.CompactContext {
+		if err := s.bindCollaboration(ctx, bundle, msg); err != nil {
+			return 0, err
+		}
+	}
 	// Apply the committed snapshot after resolving all request paths, including
 	// inline and queued overrides. Never let a stale client replace a newer base.
 	if !chatOnly {

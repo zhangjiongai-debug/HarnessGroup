@@ -5,6 +5,7 @@ enum InspectorTab: String, CaseIterable {
     case approvals = "审批"
     case activity = "活动"
     case tasks = "任务"
+    case team = "团队"
     case changes = "变更"
     case artifacts = "产物"
     case memory = "记忆"
@@ -17,6 +18,7 @@ enum InspectorTab: String, CaseIterable {
         case .approvals: "hand.raised"
         case .activity: "list.bullet.rectangle"
         case .tasks: "checklist"
+        case .team: "person.2"
         case .changes: "arrow.triangle.branch"
         case .artifacts: "arrow.down.doc"
         case .memory: "brain"
@@ -96,9 +98,15 @@ struct InspectorColumnView: View {
                         } else {
                             switch tab {
                             case .overview: overview
-                            case .approvals: approvalsSection
+                            case .approvals:
+                                boardPanel
+                                Divider()
+                                approvalsSection
+                            case .team: boardPanel
                             case .activity: activitySection
                             case .tasks:
+                                boardPanel
+                                Divider()
                                 Text("后台任务").font(.headline)
                                 if store.backgroundTasks.isEmpty { Text("暂无后台任务").foregroundStyle(.secondary) }
                                 ForEach(store.backgroundTasks) { BackgroundTaskCard(task: $0) }
@@ -276,6 +284,11 @@ struct InspectorColumnView: View {
         } else {
             Text("未连接").font(.caption2).foregroundStyle(.secondary)
         }
+    }
+
+    @ViewBuilder
+    private var boardPanel: some View {
+        CollaborationPanel(tab: tab).id("\(store.selectedEndpointID)/\(store.selectedProjectID)/\(tab.rawValue)")
     }
 
     @ViewBuilder

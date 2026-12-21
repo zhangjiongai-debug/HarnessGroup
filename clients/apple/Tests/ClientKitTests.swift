@@ -3,6 +3,11 @@ import Foundation
 @main
 struct ClientKitTestRunner {
     static func main() async throws {
+        let board = try JSONDecoder().decode(ProjectBoard.self, from: Data(#"{"tasks":[{"id":"t","subject":"test","owner":"dev","worktree":"tree","description":"","status":"running","level":1,"blockedBy":["a"]}],"plans":[{"id":"p","name":"dev","task":"t","body":"test","status":"pending","version":2,"feedback":""}]}"#.utf8))
+        assert(board.tasks?.first?.blockedBy == ["a"] && board.plans?.first?.version == 2)
+        let rejection = try JSONEncoder().encode(BoardInput(request_id: "p", approve: false))
+        let review = try JSONSerialization.jsonObject(with: rejection) as? [String: Any]
+        assert(review?["request_id"] as? String == "p" && review?["approve"] as? Bool == false)
         let update = try JSONDecoder().decode(RunEventDTO.self, from: Data(#"{"taskUpdated":{"sessionId":"s","runId":"r","id":"a","startedAtMs":"120","kind":"subagent","status":"running","steps":["glob"]}}"#.utf8))
         assert(update.taskUpdated?.startedAtMs == 120 && update.taskUpdated?.steps == ["glob"] && update.taskUpdated?.finishedAtMs == 0)
         try await testArtifactDownload()

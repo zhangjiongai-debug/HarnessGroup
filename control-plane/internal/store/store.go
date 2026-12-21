@@ -58,6 +58,9 @@ type StoredMcpServer struct {
 // Store abstracts persistence so the Control Plane process remains 100% stateless.
 // Tier 1 uses embedded pure-Go SQLite; Tier 2 swaps in PostgreSQL with identical semantics.
 type Store interface {
+	TeamSession(context.Context, string) (bool, error)
+	ProjectBoards(context.Context, string) (map[string][]byte, error)
+	SaveProjectBoard(context.Context, string, []byte, bool) error
 	Close() error
 
 	// Projects

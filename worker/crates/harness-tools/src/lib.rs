@@ -1,6 +1,7 @@
 pub mod artifacts;
 pub mod browser;
 pub mod checkpoints;
+pub mod collaboration;
 pub mod images;
 pub mod mcp;
 pub mod permissions;
@@ -723,6 +724,7 @@ impl ToolSuite {
                 }),
             });
         }
+        defs.extend(collaboration::definitions());
         defs.extend(self.mcp_hub.tool_definitions());
 
         if self.browser.is_some() {

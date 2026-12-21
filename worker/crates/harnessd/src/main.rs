@@ -188,7 +188,8 @@ async fn run_worker_tunnel_loop(
     } else {
         load_or_create_worker_id(&hostname)
     };
-    let labels = parse_labels(&raw_labels);
+    let mut labels = parse_labels(&raw_labels);
+    labels.insert("collaboration".into(), "v1".into());
 
     let mut outbox = Outbox::default();
     let active_runs: Arc<DashMap<String, CancellationToken>> = Arc::new(DashMap::new());

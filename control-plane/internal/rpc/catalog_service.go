@@ -167,6 +167,11 @@ func (s *CatalogService) UpdateSession(
 	ctx context.Context,
 	req *connect.Request[v1.UpdateSessionRequest],
 ) (*connect.Response[v1.UpdateSessionResponse], error) {
+	if reserved, err := s.store.TeamSession(ctx, req.Msg.SessionId); err != nil {
+		return nil, err
+	} else if reserved {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("请先停止对应队友"))
+	}
 	sum, err := s.store.UpdateSession(ctx, req.Msg)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
@@ -204,6 +209,11 @@ func (s *CatalogService) DeleteSession(
 	ctx context.Context,
 	req *connect.Request[v1.DeleteSessionRequest],
 ) (*connect.Response[v1.DeleteSessionResponse], error) {
+	if reserved, err := s.store.TeamSession(ctx, req.Msg.SessionId); err != nil {
+		return nil, err
+	} else if reserved {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("请先停止对应队友"))
+	}
 	if err := s.store.DeleteSession(ctx, req.Msg.SessionId); err != nil {
 		if errors.Is(err, store.ErrSessionBusy) {
 			return nil, connect.NewError(connect.CodeAborted, err)

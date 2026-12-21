@@ -126,6 +126,25 @@ impl ToolAccessConfig {
 
     /// Evaluates whether a tool with the given metadata should be visible and callable.
     pub fn allows_tool(&self, name: &str, category: ToolCategory, mutating: bool) -> bool {
+        if self.role == AgentRole::Subagent
+            && matches!(category, ToolCategory::Team | ToolCategory::Tasks)
+        {
+            return false;
+        }
+        if self.role == AgentRole::Teammate
+            && matches!(category, ToolCategory::Team | ToolCategory::Tasks)
+            && !matches!(
+                name,
+                "list_tasks"
+                    | "get_task"
+                    | "complete_task"
+                    | "send_message"
+                    | "list_teammates"
+                    | "submit_plan"
+            )
+        {
+            return false;
+        }
         if name == "submit_plan" && self.role != AgentRole::Teammate {
             return false;
         }
@@ -163,7 +182,11 @@ impl ToolAccessConfig {
         if category == ToolCategory::Mcp && !self.allow_mcp {
             return false;
         }
-        if self.read_only && mutating && name != "bash" {
+        if self.read_only
+            && mutating
+            && name != "bash"
+            && !(self.role == AgentRole::Teammate && matches!(name, "submit_plan" | "send_message"))
+        {
             return false;
         }
         true
@@ -240,6 +263,30 @@ mod tests {
     use super::*;
     use harness_proto::harness::v1::ToolFeaturePolicy;
     use serde_json::json;
+
+    #[test]
+    fn collaboration_tools_follow_role_and_switches() {
+        let defs = crate::collaboration::definitions();
+        assert_eq!(defs.len(), 13);
+        let mut access = ToolAccessConfig::default();
+        let visible = |cfg: &ToolAccessConfig, name: &str| {
+            let (cat, write) = classify_tool(name);
+            cfg.check_call(name, cat, write, &json!({})).is_ok()
+        };
+        assert!(defs.iter().all(|d| !visible(&access, &d.name)));
+        access.task_graph_tools_enabled = true;
+        assert_eq!(defs.iter().filter(|d| visible(&access, &d.name)).count(), 6);
+        access.team_tools_enabled = true;
+        assert!(visible(&access, "review_plan"));
+        assert!(!visible(&access, "submit_plan"));
+        assert!(defs
+            .iter()
+            .all(|d| !visible(&access.for_subagent(false), &d.name)));
+        access.role = AgentRole::Teammate;
+        assert!(visible(&access, "submit_plan"));
+        assert!(!visible(&access, "review_plan"));
+        assert!(!visible(&access, "spawn_teammate"));
+    }
 
     #[test]
     fn browser_tools_hidden_and_blocked_when_disabled() {

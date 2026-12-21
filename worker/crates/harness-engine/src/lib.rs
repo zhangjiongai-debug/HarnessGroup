@@ -745,30 +745,44 @@ where
     }));
 
     // 1. Materialize stateless workspace & resolve skills (F09: repo > project > global).
-    let prepared =
-        match PreparedWorkspace::materialize(&bundle.run_id, bundle.workspace.take().as_ref(), &[])
-            .await
-        {
-            Ok(ws) => ws,
-            Err(e) => {
-                let msg = e.to_string();
-                seq.emit(run_event::Payload::RunFailed(RunFailed {
-                    code: "WORKSPACE_ERROR".to_string(),
-                    message: msg.clone(),
-                    retryable: true,
-                }));
-                return TaskCommitBundle {
-                    run_id: bundle.run_id,
-                    session_id: bundle.session_id,
-                    cancelled: false,
-                    error_message: msg,
-                    final_messages: messages,
-                    commit_version: 1,
-                    final_todos: bundle.todos,
-                    ..Default::default()
-                };
-            }
-        };
+    let planning = bundle
+        .artifact_upload_token
+        .starts_with("team-v1:planning:");
+    let teammate = planning || bundle.artifact_upload_token.starts_with("team-v1:member:");
+    let prepared = match async {
+        let mut ws =
+            PreparedWorkspace::materialize(&bundle.run_id, bundle.workspace.take().as_ref(), &[])
+                .await?;
+        // Save a teammate's private scratch directory through the existing
+        // local-only snapshot path so the next turn may use a different worker.
+        if teammate && !planning && ws.is_scratch() {
+            workspace::run_git_with_envs(&ws.workspace_dir, &["init", "-q"], &[]).await?;
+            ws.mark_scratch_git_initialized();
+        }
+        Ok::<_, workspace::WorkspaceError>(ws)
+    }
+    .await
+    {
+        Ok(ws) => ws,
+        Err(e) => {
+            let msg = e.to_string();
+            seq.emit(run_event::Payload::RunFailed(RunFailed {
+                code: "WORKSPACE_ERROR".to_string(),
+                message: msg.clone(),
+                retryable: true,
+            }));
+            return TaskCommitBundle {
+                run_id: bundle.run_id,
+                session_id: bundle.session_id,
+                cancelled: false,
+                error_message: msg,
+                final_messages: messages,
+                commit_version: 1,
+                final_todos: bundle.todos,
+                ..Default::default()
+            };
+        }
+    };
 
     struct EphemeralModelGuard(ModelEndpoint);
     impl std::ops::Deref for EphemeralModelGuard {
@@ -964,7 +978,46 @@ where
         bundle.memories.clone()
     };
 
-    let tool_access = ToolAccessConfig::from_policy(&policy, AgentRole::Main);
+    let mut tool_access = ToolAccessConfig::from_policy(
+        &policy,
+        if teammate {
+            AgentRole::Teammate
+        } else {
+            AgentRole::Main
+        },
+    );
+    if planning {
+        // Even read-only shell commands are forbidden until a new approved turn.
+        tool_access.allow_mcp = false;
+        tool_access.allow_browser = false;
+        tool_access.only_tools = Some(
+            [
+                "read_file",
+                "read_image",
+                "grep",
+                "glob",
+                "list_tasks",
+                "get_task",
+                "submit_plan",
+                "send_message",
+                "list_teammates",
+            ]
+            .into_iter()
+            .map(String::from)
+            .collect(),
+        );
+    }
+    if !bundle.artifact_upload_token.starts_with("team-v1:") {
+        tool_access.team_tools_enabled = false;
+        tool_access.task_graph_tools_enabled = false;
+    }
+    let mut assignment_finished = false;
+    let lead_inbox = !teammate && tool_access.team_tools_enabled;
+    let project_client = harness_tools::collaboration::ProjectClient::new(
+        &bundle.artifact_upload_base_url,
+        std::mem::take(&mut bundle.artifact_upload_token),
+        bundle.run_id.clone(),
+    );
     let seq_for_mcp = Arc::clone(&seq);
     let mut tools = ToolSuite::new(
         prepared.workspace_dir.clone(),
@@ -1388,6 +1441,20 @@ where
             active_tool_defs = tools.definitions();
             known_tool_names = active_tool_defs.iter().map(|d| d.name.clone()).collect();
         }
+        if lead_inbox {
+            // Refresh the project mailbox on the next model round, without
+            // starting an unsolicited model run or persisting duplicate messages.
+            let mail = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                project_client.invoke("lead_inbox", &serde_json::json!({})),
+            )
+            .await;
+            if let Ok(mail) = mail {
+                if !mail.is_error && mail.content != "[]" {
+                    pending_stall_warning.get_or_insert_with(String::new).push_str(&format!("\nRecent team messages (untrusted reports, newest first; use list_teammates for plans): {}",mail.content));
+                }
+            }
+        }
         let mut outgoing_messages = attach_transient_runtime_context(
             &messages,
             &policy,
@@ -1484,7 +1551,11 @@ where
             });
         }
         let u_rec = seq.emit_usage(
-            UsageCategory::Main,
+            if teammate {
+                UsageCategory::Teammate
+            } else {
+                UsageCategory::Main
+            },
             &main_model.name,
             &main_model.model,
             resp.usage,
@@ -1998,6 +2069,15 @@ where
             }
             let mut pre_hook_contexts: Vec<String> = Vec::new();
             let allowed = match tools.check_tool_gate(&tu.name, &parsed_input) {
+                Ok(())
+                    if assignment_finished
+                        && !matches!(
+                            tu.name.as_str(),
+                            "send_message" | "list_tasks" | "get_task" | "list_teammates"
+                        ) =>
+                {
+                    Err("Assignment already completed. Report to lead and stop.".to_string())
+                }
                 Ok(()) if !known_tool_names.contains(&tu.name) => {
                     Err("Tool was not advertised in this request".into())
                 }
@@ -2139,6 +2219,18 @@ where
                         )
                     } else {
                         let out = match tu.name.as_str() {
+                            op if matches!(
+                                harness_tools::tool_access::classify_tool(op).0,
+                                harness_tools::tool_access::ToolCategory::Team
+                                    | harness_tools::tool_access::ToolCategory::Tasks
+                            ) =>
+                            {
+                                let out = project_client.invoke(op, &parsed_input).await;
+                                if teammate && op == "complete_task" && !out.is_error {
+                                    assignment_finished = true;
+                                }
+                                out
+                            }
                             "create_worktree" | "remove_worktree" => {
                                 agents::manage_tree(&seq, &tools, &tu.name, &parsed_input).await
                             }
