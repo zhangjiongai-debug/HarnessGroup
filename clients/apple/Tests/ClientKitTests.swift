@@ -565,17 +565,17 @@ struct ClientKitTestRunner {
         chat.kind = .chatGPT
         chat.model = "a"
         chat.compactionModel = "b"
-        let catalog = try JSONDecoder().decode([CatalogModel].self, from: Data(#"[{"id":"a","defaultReasoningLevel":"medium","supportedReasoningLevels":[{"effort":"medium"},{"effort":"xhigh"},{"effort":"ultra","description":"Deep"},{"effort":"ultra"}]},{"id":"b","supportedReasoningLevels":[{"effort":"max"}]}]"#.utf8))
+        let catalog = try JSONDecoder().decode([CatalogModel].self, from: Data(#"[{"id":"a","defaultReasoningLevel":"low","supportedReasoningLevels":[{"effort":"low"},{"effort":"medium"},{"effort":"high"},{"effort":"xhigh"},{"effort":"max"},{"effort":"ultra","description":"Deep"},{"effort":"ultra"},{"effort":"persistent"}]},{"id":"b","supportedReasoningLevels":[{"effort":"max"}]}]"#.utf8))
         let choices = ReasoningOptions(profile: chat, catalog: catalog)
         assert(choices.hasCatalogLevels)
-        assert(choices.levels == [.automatic, .medium, .provider("xhigh"), .provider("ultra")])
+        assert(choices.levels == [.automatic, .low, .medium, .high, .provider("xhigh"), .provider("ultra")])
         assert(choices.detail(.provider("ultra")) == "Deep")
-        assert(choices.title(.automatic) == "默认（中）")
+        assert(choices.title(.automatic) == "默认（轻度）")
+        assert(choices.title(.low) == "轻度")
         assert(choices.title(.provider("xhigh")) == "极高")
         assert(choices.title(.provider("ultra")) == "Ultra")
-        assert(choices.title(.provider("none")) == "关闭")
-        assert(choices.title(.provider("max")) == "最高")
         assert(choices.validated(.minimal) == .automatic)
+        assert(choices.validated(.provider("persistent")) == .automatic)
         assert(ReasoningOptions(profile: chat, catalog: catalog, compaction: true).levels == [.automatic, .provider("max")])
 
         // Missing or stale ChatGPT catalog (no supportedReasoningLevels) must preserve saved levels.

@@ -67,7 +67,7 @@ struct ReasoningLevel: RawRepresentable, Identifiable, Codable, Hashable, Sendab
         switch self {
         case .automatic: "默认"
         case .minimal: "最低"
-        case .low: "低"
+        case .low: "轻度"
         case .medium: "中"
         case .high: "高"
         default:
@@ -83,6 +83,8 @@ struct ReasoningLevel: RawRepresentable, Identifiable, Codable, Hashable, Sendab
 }
 
 struct ReasoningOptions {
+    private static let chatGPTStandardEfforts = ["low", "medium", "high", "xhigh", "ultra"]
+
     let levels: [ReasoningLevel]
     let hasCatalogLevels: Bool
     private let model: CatalogModel?
@@ -93,12 +95,16 @@ struct ReasoningOptions {
         model = profile.kind == .chatGPT ? catalog.first { $0.id == id } : nil
         if profile.kind == .chatGPT {
             var seen = Set<ReasoningLevel>()
-            let supported = (model?.supportedReasoningLevels ?? []).compactMap { item -> ReasoningLevel? in
-                let effort = item.effort.trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawSupported = (model?.supportedReasoningLevels ?? []).compactMap { item -> ReasoningLevel? in
+                let effort = item.effort.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 guard !effort.isEmpty else { return nil }
                 let level = ReasoningLevel.provider(effort)
                 return seen.insert(level).inserted ? level : nil
             }
+            let standard = Self.chatGPTStandardEfforts.compactMap { effort in
+                rawSupported.first { $0.effort == effort }
+            }
+            let supported = standard.isEmpty ? rawSupported : standard
             hasCatalogLevels = !supported.isEmpty
             levels = [.automatic] + supported
         } else {
@@ -119,13 +125,13 @@ struct ReasoningOptions {
 
     func title(_ level: ReasoningLevel) -> String {
         if level == .automatic, let name = model?.defaultReasoningLevel?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-            return "默认（\(ReasoningLevel.provider(name).title)）"
+            return "默认（\(ReasoningLevel.provider(name.lowercased()).title)）"
         }
         return level.title
     }
 
     func detail(_ level: ReasoningLevel) -> String {
-        model?.supportedReasoningLevels?.first { $0.effort == level.effort }?.description ?? level.menuDetail
+        model?.supportedReasoningLevels?.first { $0.effort.lowercased() == level.effort }?.description ?? level.menuDetail
     }
 }
 

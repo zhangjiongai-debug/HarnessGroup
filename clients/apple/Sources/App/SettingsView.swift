@@ -77,7 +77,7 @@ struct SettingsView: View {
                 catalog { epID in ModelSettingsView(endpointID: epID) }
                     .opacity(tab == .models ? 1 : 0)
                     .disabled(tab != .models)
-                    .allowsHitTesting(tab != .models)
+                    .allowsHitTesting(tab == .models)
                     .accessibilityHidden(tab != .models)
                 switch tab {
                 case .projects: ProjectSettingsView()
