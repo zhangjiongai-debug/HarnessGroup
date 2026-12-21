@@ -1282,7 +1282,7 @@ where
     let mut last_todo = 0;
     let mut initial_reminder = false;
     let mut nudges = 0;
-    let mut denied = false;
+    let mut unresolved_denial = None;
     let prompt_cache_key = Some(format!("hg-{}", bundle.session_id));
     let compaction_cfg = CompactionConfig::from_policy(&policy, &main_model.model);
     let mut last_usage_snapshot: Option<UsageSnapshot> = None;
@@ -1851,8 +1851,12 @@ where
                 .iter()
                 .any(|t| t.status != harness_proto::harness::v1::TodoStatus::Completed as i32);
             let answer = joined_text.trim().to_lowercase();
-            let can_finish = open && !policy.plan_mode && !denied && !waiting_for_user(&answer);
-            if can_finish && promises_action(&answer) && nudges < 2 {
+            let can_finish = open
+                && !policy.plan_mode
+                && unresolved_denial.is_none()
+                && !waiting_for_user(&answer);
+            let promised = promises_action(&answer);
+            if can_finish && promised && nudges < 2 {
                 nudges += 1;
                 let instruction =
                     "Carry out the announced next step now, or explain the specific blocker.";
@@ -2047,8 +2051,9 @@ where
             if can_finish
                 && goal_unverified_reason.is_empty()
                 && !policy.goal_paused
-                && !promises_action(&answer)
-                && (has_goal || explicit_completion(&answer))
+                && !promised
+                && !cancel.is_cancelled()
+                && (has_goal || !reports_unfinished_work(&answer))
             {
                 seq.emit(run_event::Payload::TodosUpdated(TodosUpdated {
                     todos: tools.finish_todos(),
@@ -2079,6 +2084,7 @@ where
         .into_iter();
         let mut result_blocks: Vec<ContentBlock> = Vec::with_capacity(tool_uses.len());
         let mut round_calls: Vec<(String, Value, bool)> = Vec::with_capacity(tool_uses.len());
+        let mut round_denied = false;
         for tu in tool_uses {
             if !parallel && cancel.is_cancelled() {
                 break;
@@ -2165,7 +2171,12 @@ where
             };
 
             let tool_executed = allowed.is_ok();
-            denied |= allowed.is_err();
+            if !tool_executed {
+                round_denied = true;
+                // A later lookup cannot establish recovery from a denied write.
+                let kind = WorkKind::of(&tu.name, &parsed_input);
+                unresolved_denial = unresolved_denial.max(Some(kind));
+            }
             let (mut tool_result, attached_images) = match allowed {
                 Ok(()) => {
                     let acp_routed = if tu.name == "delegate_agent" {
@@ -2490,6 +2501,21 @@ where
             if pause_state.is_some() {
                 // Finalization repairs unstarted siblings in this tool batch.
                 break;
+            }
+            // Only a subsequent successful work round can recover from a denial.
+            // Siblings were requested before the model saw the denied result.
+            if let Some(required) = unresolved_denial {
+                if !round_denied
+                    && round_calls.iter().all(|(_, _, error)| !error)
+                    && round_calls.iter().any(|(name, input, _)| {
+                        !matches!(
+                            name.as_str(),
+                            "todo_write" | "compact" | "load_skill" | "save_memory"
+                        ) && WorkKind::of(name, input) >= required
+                    })
+                {
+                    unresolved_denial = None;
+                }
             }
             let completed_todos = tools
                 .current_todos()
@@ -2982,25 +3008,50 @@ fn promises_action(t: &str) -> bool {
     .iter()
     .any(|s| t.contains(s))
 }
-fn explicit_completion(t: &str) -> bool {
-    [
-        "全部完成",
-        "任务已完成",
-        "已完成全部",
-        "都已完成",
-        "全部已完成",
-        "all tasks completed",
-        "all done",
-        "all steps completed",
-        "all tasks are complete",
-    ]
-    .iter()
-    .any(|s| t.contains(s))
-        && ![
-            "未", "失败", "尚", "还需", "not ", "failed", "except", "pending",
-        ]
-        .iter()
-        .any(|s| t.contains(s))
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum WorkKind {
+    Lookup,
+    Mutation,
+}
+
+impl WorkKind {
+    fn of(name: &str, input: &Value) -> Self {
+        let mutating = if name == "bash" {
+            !is_read_only_shell(input["command"].as_str().unwrap_or_default())
+        } else {
+            harness_tools::tool_access::classify_tool(name).1
+        };
+        if mutating {
+            Self::Mutation
+        } else {
+            Self::Lookup
+        }
+    }
+}
+
+// Ordinary final summaries need no magic success phrase. Match unfinished work,
+// not isolated negations (e.g. “未修改其他文件”) or already resolved failures.
+fn reports_unfinished_work(answer: &str) -> bool {
+    use std::sync::LazyLock;
+    // Strip only the negated/resolved signal, not the whole sentence: a
+    // different step may still be blocked in the same summary.
+    static RESOLVED: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(concat!(
+            r"(?:没有|无|零|(?:^|[^0-9])0\s*(?:个|项)?|未发现)(?:任何)?(?:失败|阻塞|未完成)",
+            r"|(?:失败|阻塞|受阻|被拒绝)(?:问题)?[，, ]*(?:现|现已|已|后)?(?:重试|重新运行|改用其他方案)?(?:已)?(?:修复|解决|解除|成功|通过)",
+            r"|\b(?:no|0) (?:blockers?|failed|failures?|pending|unresolved)\b",
+        )).unwrap()
+    });
+    static UNFINISHED: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(concat!(
+            r"未(?:能|全部|完全)?(?:完成|通过|成功|解决|修复|执行|运行|测试|验证|发布|部署|提交|推送|实现|做|处理)",
+            r"|尚未|无法|不能继续|做不到|没(?:有)?(?:完成|通过|执行|运行|验证|测试)|还需|仍需",
+            r"|待(?:完成|确认|验证|处理|发布)|仅完成|只完成|部分完成|受阻|被拒绝|权限不足|失败|阻塞",
+            r"|\b(?:blocked|blockers?|failed|failures?|incomplete|unfinished|pending|unresolved|unable to|cannot|can't|couldn't|permission denied|still need|remaining work)\b",
+            r"|\b(?:not|never) (?:yet |fully |all )?(?:done|completed?|finished|implemented|fixed|resolved|verified|tested|run|deployed|published|pushed|passed|pass)\b",
+        )).unwrap()
+    });
+    answer.is_empty() || UNFINISHED.is_match(&RESOLVED.replace_all(answer, " "))
 }
 fn default_policy() -> ExecutionPolicy {
     ExecutionPolicy {
@@ -3197,7 +3248,7 @@ fn build_system_prompt(
     );
 
     let guidance = [
-        "Planning: for multi-step work, track steps with todo_write in the user's language, ALWAYS batching todo_write in the same turn alongside real tool calls (e.g. load_skill, grep, glob, read_file, edit_file, bash) — never spend a standalone turn calling only todo_write. When all work is verified, reply directly with your final summary without an extra todo_write-only closing turn.",
+        "Planning: for multi-step work, track steps with todo_write in the user's language, ALWAYS batching todo_write in the same turn alongside real tool calls (e.g. load_skill, grep, glob, read_file, edit_file, bash) — never spend a standalone turn calling only todo_write. When all work is verified, reply directly with your final summary without an extra todo_write-only closing turn. The engine closes open todos on a normal finish. If work remains, explicitly state which step is incomplete and why.",
         "Investigation: before calling tools, briefly state what you already confirmed and what specific gap the next call resolves. Do not re-read the same file range or re-run searches already confirmed; once you have enough facts to implement the change, edit the code and verify.",
         "Efficiency: batch independent read-only lookups (grep, glob, read_file, web_fetch) — and any todo_write update — in the same turn rather than one tool call per turn. Prefer the native grep tool over shell grep/rg, read complete relevant sections (200-400 lines) instead of tiny slices, and pass unique old_text to edit_file.",
         sandbox_line.as_str(),

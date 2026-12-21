@@ -207,6 +207,119 @@ async fn m06_todo_nudge_and_wait_for_user() {
 }
 
 #[tokio::test]
+async fn m06_todo_final_summary_updates_event_and_commit() {
+    use harness_proto::harness::v1::{TodoItem, TodoStatus};
+    for (summary, expected) in [
+        ("完成修改，检查均已通过，自动发布成功。", true),
+        ("此前构建失败已修复，未修改其他文件。", true),
+        ("此前构建失败，重试已通过，无阻塞。", true),
+        ("Tests passed, 0 failures. Published.", true),
+        ("测试报告：10项失败。", false),
+        ("Deployment blocked by permissions.", false),
+        ("修改已完成，但发布失败。", false),
+        ("此前构建失败已修复，发布仍未完成。", false),
+        ("测试通过，尚未推送。", false),
+        ("Changes saved, deployment not verified.", false),
+        ("权限不足，无法发布。", false),
+    ] {
+        let (url, _, _) = serve_http_replies(vec![chat_reply(summary, &[])]).await;
+        let mut b = chat_bundle(url);
+        b.todos = vec![
+            TodoItem {
+                status: TodoStatus::Completed as i32,
+                ..Default::default()
+            };
+            4
+        ];
+        b.todos[3].status = TodoStatus::InProgress as i32;
+        let (c, events) = run_bundle(b).await;
+        let completed = TodoStatus::Completed as i32;
+        assert_eq!(c.final_todos[3].status == completed, expected, "{summary}");
+        assert_eq!(
+            events.iter().any(|event| matches!(
+                &event.payload, Some(run_event::Payload::TodosUpdated(update))
+                if update.todos.len() == 4 && update.todos.iter().all(|t| t.status == completed)
+            )),
+            expected,
+            "{summary}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn m06_todo_denial_requires_later_successful_work() {
+    use harness_proto::harness::v1::{TodoItem, TodoStatus};
+    for (retry, expected) in [
+        (None, false),
+        (
+            Some((
+                "todo_write",
+                serde_json::json!({"todos":[{"content":"检查文件","status":"in_progress"}]}),
+            )),
+            false,
+        ),
+        (
+            Some(("read_file", serde_json::json!({"path":"nonexistent.txt"}))),
+            false,
+        ),
+        (Some(("glob", serde_json::json!({"pattern":"*.txt"}))), true),
+    ] {
+        let mut replies = vec![chat_reply(
+            "",
+            &[
+                ("unavailable_search", serde_json::json!({})),
+                ("glob", serde_json::json!({"pattern":"*.rs"})),
+            ],
+        )];
+        if let Some(call) = retry {
+            replies.push(chat_reply("", &[call]));
+        }
+        replies.push(chat_reply("文件检查结束。", &[]));
+        let (url, _, requests) = serve_http_replies(replies).await;
+        let mut b = chat_bundle(url);
+        b.todos.push(TodoItem {
+            status: TodoStatus::InProgress as i32,
+            ..Default::default()
+        });
+        let (c, _) = run_bundle(b).await;
+        assert!(requests.lock().unwrap()[1].contains("Permission denied"));
+        assert_eq!(
+            c.final_todos[0].status == TodoStatus::Completed as i32,
+            expected
+        );
+    }
+}
+
+#[tokio::test]
+async fn m06_denied_write_is_not_recovered_by_a_lookup() {
+    use harness_proto::harness::v1::{TodoItem, TodoStatus};
+    let (url, _, requests) = serve_http_replies(vec![
+        chat_reply(
+            "",
+            &[(
+                "write_file",
+                serde_json::json!({"path":"a.txt","content":"ok"}),
+            )],
+        ),
+        chat_reply("", &[("glob", serde_json::json!({"pattern":"*.txt"}))]),
+        chat_reply("文件检查结束。", &[]),
+    ])
+    .await;
+    let mut b = chat_bundle(url);
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::ReadOnly as i32,
+        ..Default::default()
+    });
+    b.todos.push(TodoItem {
+        status: TodoStatus::InProgress as i32,
+        ..Default::default()
+    });
+    let (c, _) = run_bundle(b).await;
+    assert!(requests.lock().unwrap()[1].contains("Permission denied"));
+    assert_eq!(c.final_todos[0].status, TodoStatus::InProgress as i32);
+}
+
+#[tokio::test]
 async fn m07_hidden_tool_not_executed_and_catalog_stable() {
     let (url, _, requests) = serve_http_replies(vec![
         chat_reply(
