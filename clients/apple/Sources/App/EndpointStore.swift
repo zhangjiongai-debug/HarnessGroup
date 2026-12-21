@@ -873,11 +873,67 @@ final class EndpointStore: ObservableObject {
         evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
     }
 
+    @Published private(set) var hasUserID = false
+    private var userKey: String?
+    private var lastOpenedAtMs: Int64 = 0
+
+    func start(userID: String) {
+        guard !hasUserID, let key = ClientPosition.userKey(userID) else { return }
+        userKey = key
+        hasUserID = true
+        bootstrap()
+    }
+
     func bootstrap() {
+        guard let userKey, !isConnecting else { return }
         let revision = connectionRevision
+        let available = endpoints
+        isConnecting = true
         Task {
+            // Query configured servers in parallel. A notification or explicit
+            // endpoint switch during discovery takes precedence over restoration.
+            let (latest, complete) = await withTaskGroup(of: (Int, ClientPosition?)?.self) { group in
+                for (index, ep) in available.enumerated() {
+                    group.addTask {
+                        do { return (index, try await ClientPosition.read(baseURL: ep.baseURL, userKey: userKey)) }
+                        catch { return nil } // Offline or pre-bookmark control plane.
+                    }
+                }
+                var best: (Int, ClientPosition?)?
+                var responses = 0
+                for await case let candidate? in group {
+                    responses += 1
+                    let time = candidate.1?.openedAtMs ?? 0
+                    let previous = best?.1?.openedAtMs ?? 0
+                    if time > previous || (time == previous && candidate.0 < (best?.0 ?? Int.max)) {
+                        best = candidate
+                    }
+                }
+                return (best, responses == available.count)
+            }
             guard revision == connectionRevision else { return }
-            await connectToSelectedEndpoint()
+            if let (index, position) = latest {
+                selectedEndpointID = available[index].id
+                evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
+                lastOpenedAtMs = position?.openedAtMs ?? 0
+            }
+            // An unreachable server might hold a newer position. Opening a
+            // fallback automatically must not make it the most recent one.
+            await connectToSelectedEndpoint(restoring: latest?.1, recordSelection: complete)
+        }
+    }
+
+    private func remember(_ session: SessionSummaryDTO, on client: HarnessConnectClient) {
+        guard let userKey, client === activeClient, session.id == selectedSessionID else { return }
+        lastOpenedAtMs = max(lastOpenedAtMs + 1, Int64(Date().timeIntervalSince1970 * 1000))
+        let position = ClientPosition(projectId: session.projectId, sessionId: session.id, openedAtMs: lastOpenedAtMs)
+        Task {
+            do { try await position.save(baseURL: client.baseURL, userKey: userKey) }
+            catch {
+                if client === activeClient, lastOpenedAtMs == position.openedAtMs {
+                    composerNotice = "未能保存会话位置，请检查连接或更新控制端。"
+                }
+            }
         }
     }
 
@@ -1051,7 +1107,7 @@ final class EndpointStore: ObservableObject {
 
     // MARK: - Endpoint Connection & Refresh
 
-    func connectToSelectedEndpoint(notification: RunNotice? = nil) async {
+    func connectToSelectedEndpoint(notification: RunNotice? = nil, restoring position: ClientPosition? = nil, recordSelection: Bool = true) async {
         connectionRevision += 1
         let revision = connectionRevision
         isConnecting = true
@@ -1065,7 +1121,8 @@ final class EndpointStore: ObservableObject {
             guard revision == connectionRevision else { return }
             self.activeClient = client
             self.systemInfo = info
-            await reloadCatalogData(notification: notification)
+            if let position { selectedProjectID = position.projectId }
+            await reloadCatalogData(notification: notification, preferredSession: position?.sessionId, recordSelection: recordSelection)
         } catch {
             guard revision == connectionRevision else { return }
             self.activeClient = nil
@@ -1074,7 +1131,7 @@ final class EndpointStore: ObservableObject {
         if revision == connectionRevision { isConnecting = false }
     }
 
-    func reloadCatalogData(notification: RunNotice? = nil) async {
+    func reloadCatalogData(notification: RunNotice? = nil, preferredSession: String? = nil, recordSelection: Bool = true) async {
         guard let client = activeClient else { return }
         do {
             async let projsTask = client.listProjects()
@@ -1099,7 +1156,7 @@ final class EndpointStore: ObservableObject {
             if let notification {
                 await loadNotificationSession(notification, client: client)
             } else {
-                await reloadProjectScopedData()
+                await reloadProjectScopedData(preferredSession: preferredSession, recordSelection: recordSelection)
             }
         } catch {
             if client === activeClient { connectionError = error.localizedDescription }
@@ -1126,7 +1183,7 @@ final class EndpointStore: ObservableObject {
     }
 
     // One catalog request supplies every workspace group in the sidebar.
-    func reloadProjectScopedData(preferredSession: String? = nil, create: Bool = false, knownSessions: [SessionSummaryDTO]? = nil) async {
+    func reloadProjectScopedData(preferredSession: String? = nil, create: Bool = false, knownSessions: [SessionSummaryDTO]? = nil, recordSelection: Bool = true) async {
         guard let client = activeClient else { return }
         let pid = selectedProjectID
         let revision = selectionRevision
@@ -1154,7 +1211,7 @@ final class EndpointStore: ObservableObject {
             memories = memList
             skills = skList
             if id == selectedSessionID && (isRunningTurn || submitting) { return }
-            await selectSession(id)
+            await selectSession(id, recordSelection: recordSelection)
         } catch {
             if current() { connectionError = error.localizedDescription }
         }
@@ -1298,7 +1355,7 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    func selectSession(_ sessionID: String) async {
+    func selectSession(_ sessionID: String, recordSelection: Bool = true) async {
         guard let client = activeClient, !sessionID.isEmpty else { return }
         switchSession(to: sessionID)
         loadingSession = true
@@ -1308,6 +1365,7 @@ final class EndpointStore: ObservableObject {
             let detail = try await client.getSession(sessionID: sessionID)
             guard revision == selectionRevision else { return }
             activeSessionDetail = detail
+            if recordSelection, let summary = detail.summary { remember(summary, on: client) }
             pendingInterrupts = detail.pendingInterrupts
             applyServerSessionState(detail.summary)
             runStatus = detail.summary?.lastRunStatus ?? .unspecified
@@ -1445,6 +1503,7 @@ final class EndpointStore: ObservableObject {
             connectionError = "当前模型 \(profile.model) 不支持图片输入：请切换到支持图片的模型后再发送"
             return
         }
+        if let summary = activeSessionDetail?.summary { remember(summary, on: client) }
         let key = draftKey
         let previousRun = activeRunID
         compactResult = nil

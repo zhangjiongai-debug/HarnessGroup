@@ -50,7 +50,17 @@ struct DesktopIntegration {
         let second = try await client.createSession(projectID: target.id, title: "Other session")
         let endpoints = urls.enumerated().map { EndpointConfig(id: "ep-\($0.offset)", name: "test", baseURL: $0.element) }
         let store = EndpointStore(endpoints: endpoints)
-        await store.connectToSelectedEndpoint()
+        func launch(_ store: EndpointStore, userID: String) async throws {
+            store.start(userID: userID)
+            for _ in 0..<250 {
+                if !store.isConnecting && store.activeSessionDetail != nil { return }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            fatalError("Failed to start: \(store.connectionError ?? store.selectedSessionID)")
+        }
+        store.start(userID: "  ")
+        precondition(!store.hasUserID && !store.isConnecting)
+        try await launch(store, userID: "  测试用户  ")
         precondition(store.isConnected && store.activeSessionDetail != nil)
         let firstID = store.selectedSessionID
         store.composerText = "keep this draft"
@@ -67,11 +77,30 @@ struct DesktopIntegration {
         }
         try await open("ep-1", id)
         precondition(store.selectedProjectID == target.id && store.composerText.isEmpty)
+        let key = ClientPosition.userKey("测试用户")!
+        for _ in 0..<100 {
+            if try await ClientPosition.read(baseURL: urls[1], userKey: key)?.sessionId == id { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let before = try await ClientPosition.read(baseURL: urls[0], userKey: key)
+        let offline = EndpointConfig(id: "ep-1", name: "unreachable", baseURL: "http://127.0.0.1:0")
+        let fallback = EndpointStore(endpoints: [offline, endpoints[0]])
+        try await launch(fallback, userID: "测试用户")
+        precondition(fallback.selectedEndpointID == "ep-0")
+        let after = try await ClientPosition.read(baseURL: urls[0], userKey: key)
+        precondition(before != nil && before == after)
+        let other = EndpointStore(endpoints: endpoints)
+        try await launch(other, userID: "other")
+        precondition(other.selectedEndpointID == "ep-0")
+        let reopened = EndpointStore(endpoints: endpoints)
+        try await launch(reopened, userID: "测试用户")
+        precondition(reopened.selectedEndpointID == "ep-1" && reopened.selectedProjectID == target.id)
+        precondition(reopened.selectedSessionID == id && reopened.activeSessionDetail?.summary?.id == id)
         try await open("ep-1", second.summary!.id)
         try await open("ep-0", firstID)
         precondition(store.composerText == "keep this draft")
         store.openNotification(RunNotice(endpoint: "removed", session: id, run: "unknown"))
         precondition(store.connectionError != nil && store.selectedSessionID == firstID)
-        print("Swift ↔ Go billing, ASR fallback, cancellation and notification routing passed")
+        print("Swift ↔ Go billing, ASR fallback, cancellation, restoration and notification routing passed")
     }
 }

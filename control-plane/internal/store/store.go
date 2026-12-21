@@ -74,6 +74,8 @@ type Store interface {
 	DeleteProject(ctx context.Context, projectID string) error
 
 	// Sessions
+	ClientPosition(ctx context.Context, userKey string) (*ClientPosition, error)
+	SaveClientPosition(ctx context.Context, userKey string, position ClientPosition) error
 	CreateSession(ctx context.Context, projectID, title string, chatOnly ...bool) (*v1.SessionDetail, error)
 	GetSession(ctx context.Context, sessionID string) (*v1.SessionDetail, error)
 	HasGitCapture(ctx context.Context, sessionID string) (bool, error)

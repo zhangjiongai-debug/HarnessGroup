@@ -25,7 +25,7 @@ final class HarnessGroupAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
     }
 
     func routePendingNotice() {
-        guard let store, let notice = pendingNotice else { return }
+        guard let store, store.hasUserID, let notice = pendingNotice else { return }
         pendingNotice = nil
         store.openNotification(notice)
     }
@@ -59,7 +59,16 @@ struct HarnessGroupApp: App {
 
     var body: some Scene {
         Window("HarnessGroup", id: "main") {
-            MainWorkbenchView()
+            Group {
+                if store.hasUserID {
+                    MainWorkbenchView()
+                } else {
+                    UserIDPrompt { id in
+                        store.start(userID: id)
+                        appDelegate.routePendingNotice()
+                    }
+                }
+            }
                 .environmentObject(store)
                 .environmentObject(updater)
                 .environmentObject(clusterUpdater)
@@ -68,7 +77,7 @@ struct HarnessGroupApp: App {
                     appDelegate.openWindow = openWindow
                     appDelegate.store = store
                     appDelegate.routePendingNotice()
-                    if !store.isConnected && !store.isConnecting {
+                    if store.hasUserID && !store.isConnected && !store.isConnecting {
                         store.bootstrap()
                     }
                     updater.startBackgroundUpdateChecks()
@@ -97,6 +106,7 @@ struct HarnessGroupApp: App {
                     store.showAddEndpointSheet = true
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(!store.hasUserID)
             }
 
             CommandMenu("智能体") {
@@ -134,11 +144,42 @@ struct HarnessGroupApp: App {
         }
 
         Settings {
-            SettingsView()
+            Group {
+                if store.hasUserID {
+                    SettingsView()
+                } else {
+                    Text("请先在主窗口输入用户 ID")
+                }
+            }
                 .environmentObject(store)
                 .environmentObject(updater)
                 .environmentObject(clusterUpdater)
                 .frame(width: 800, height: 600)
         }
+    }
+}
+
+private struct UserIDPrompt: View {
+    let start: (String) -> Void
+    @State private var userID = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("输入用户 ID").font(.title2.bold())
+            Text("使用相同的 ID，恢复上次打开的控制端、项目和会话。")
+                .foregroundStyle(.secondary)
+            TextField("用户 ID", text: $userID)
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+            Text("ID 仅用于记住位置，不是登录凭据。请勿输入密码。")
+                .font(.callout).foregroundStyle(.secondary)
+            Button("进入工作台") { start(userID) }
+                .keyboardShortcut(.defaultAction)
+                .disabled(userID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .frame(maxWidth: 380)
+        .padding(32)
+        .onAppear { focused = true }
     }
 }

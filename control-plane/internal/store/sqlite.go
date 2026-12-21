@@ -128,6 +128,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions(project_id, updated_at_ms DESC);
 
+CREATE TABLE IF NOT EXISTS client_positions (
+    user_key TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    opened_at_ms INTEGER NOT NULL
+);
+
 -- A missing patch alone cannot distinguish an uninitialized session from a
 -- confirmed clean capture. Keep that distinction across restarts and compaction.
 CREATE TABLE IF NOT EXISTS session_git_captures (

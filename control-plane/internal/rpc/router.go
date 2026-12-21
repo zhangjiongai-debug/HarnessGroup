@@ -65,6 +65,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	ghAppMgr := NewGitHubAppManager(st, vault)
 
 	catalog := NewCatalogService(st, vault, hub, oauthMgr, ghAppMgr)
+	mux.HandleFunc("POST /api/v1/client-position", catalog.clientPosition)
 	mux.HandleFunc(balancePath, catalog.providerBalance)
 	mux.HandleFunc(billingPath, catalog.billingSettings)
 	mux.HandleFunc(voicePath, catalog.transcribe)
