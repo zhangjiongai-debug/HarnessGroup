@@ -139,6 +139,7 @@ public struct AppBuildVersion: Equatable, Sendable {
 }
 
 public struct MacOSReleaseManifest: Codable, Equatable, Sendable {
+    public var tagName: String?
     public var version: String
     public var build: Int
     public var commit: String?
@@ -147,6 +148,7 @@ public struct MacOSReleaseManifest: Codable, Equatable, Sendable {
     public var publishedAt: String?
 
     enum CodingKeys: String, CodingKey {
+        case tagName = "tag_name"
         case version
         case build
         case commit
@@ -208,6 +210,61 @@ public enum UpdateEngine {
     public static let expectedZipAssetName = "HarnessGroup-macos.zip"
     public static let expectedManifestAssetName = "HarnessGroup-macos-manifest.json"
     public static let expectedSHA256AssetName = "HarnessGroup-macos.zip.sha256"
+    public static let defaultDownloadBase = "https://github.com"
+    public static let latestChannelsTag = "latest-channels"
+    public static let latestChannelManifestAssetName = "HarnessGroup-macos-latest.json"
+
+    /// Static CDN URL for the rolling macOS latest channel manifest (bypasses api.github.com rate limits).
+    public static func latestChannelManifestURL(repo: String, downloadBase: String = defaultDownloadBase) -> String {
+        let base = downloadBase.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return "\(base)/\(repo)/releases/download/\(latestChannelsTag)/\(latestChannelManifestAssetName)"
+    }
+
+    /// Builds a `MacOSReleaseCandidate` directly from a static channel manifest JSON without calling api.github.com.
+    public static func candidate(
+        fromChannelManifest manifestData: Data,
+        repo: String,
+        downloadBase: String = defaultDownloadBase
+    ) -> MacOSReleaseCandidate? {
+        guard let manifest = try? JSONDecoder().decode(MacOSReleaseManifest.self, from: manifestData) else {
+            return nil
+        }
+        let normVer = AppBuildVersion.normalizeVersionString(manifest.version)
+        guard AppBuildVersion.isValidVersionString(normVer), !normVer.contains("-") else {
+            return nil
+        }
+        let tagName: String
+        if let rawTag = manifest.tagName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawTag.isEmpty,
+           (rawTag.hasPrefix("macos-v") || rawTag.hasPrefix("macos-ui-v") || rawTag.hasPrefix("ui-v")),
+           AppBuildVersion.compareVersionStrings(rawTag, normVer) == 0 {
+            tagName = rawTag
+        } else {
+            tagName = "macos-v\(normVer)"
+        }
+        let base = downloadBase.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let assetName = (manifest.assetName?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+            ?? expectedZipAssetName
+        let sha = manifest.sha256?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let ver = AppBuildVersion(
+            shortVersion: normVer,
+            buildNumber: manifest.build,
+            commitSHA: manifest.commit ?? ""
+        )
+        return MacOSReleaseCandidate(
+            tagName: tagName,
+            title: "HarnessGroup macOS UI v\(normVer)",
+            releaseNotes: "",
+            htmlURL: "\(base)/\(repo)/releases/tag/\(tagName)",
+            publishedAt: manifest.publishedAt ?? "",
+            version: ver,
+            zipDownloadURL: "\(base)/\(repo)/releases/download/\(tagName)/\(assetName)",
+            zipSizeBytes: 0,
+            manifestDownloadURL: "\(base)/\(repo)/releases/download/\(tagName)/\(expectedManifestAssetName)",
+            sha256DownloadURL: "\(base)/\(repo)/releases/download/\(tagName)/\(expectedSHA256AssetName)",
+            expectedSHA256: (sha?.isEmpty == false) ? sha : nil
+        )
+    }
 
     /// Default GitHub Releases list URL: 100 items per page; callers follow `Link: rel="next"`.
     public static func releasesListURL(repo: String) -> String {

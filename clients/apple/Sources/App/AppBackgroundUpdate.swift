@@ -197,15 +197,65 @@ extension AppUpdater {
         return merged
     }
 
+    /// Conditional GET of the static latest-channels CDN manifest (bypasses api.github.com rate limits).
+    private func fetchBackgroundChannelCandidate() async -> MacOSReleaseCandidate? {
+        if let customAPI = ProcessInfo.processInfo.environment["HARNESS_UPDATE_API_URL"],
+           !customAPI.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return nil
+        }
+        let envBase = ProcessInfo.processInfo.environment["HARNESS_UPDATE_DOWNLOAD_BASE"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let downloadBase = (envBase?.isEmpty == false) ? envBase! : UpdateEngine.defaultDownloadBase
+        let urlString = UpdateEngine.latestChannelManifestURL(repo: githubRepo, downloadBase: downloadBase)
+        guard let url = URL(string: urlString) else { return nil }
+
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 30
+        req.setValue("HarnessGroup-macOS-Updater", forHTTPHeaderField: "User-Agent")
+        if let etag = backgroundReleasesPageETags[urlString], backgroundReleasesPageCache[urlString] != nil {
+            req.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+        guard let (data, resp) = try? await Self.backgroundCheckSession.data(for: req) else {
+            return nil
+        }
+        let http = resp as? HTTPURLResponse
+        let status = http?.statusCode ?? 500
+        let body: Data
+        if status == 304, let cached = backgroundReleasesPageCache[urlString] {
+            body = cached
+        } else if (200..<300).contains(status) {
+            body = data
+            if let etag = http?.value(forHTTPHeaderField: "ETag"), !etag.isEmpty {
+                backgroundReleasesPageETags[urlString] = etag
+                backgroundReleasesPageCache[urlString] = data
+            } else {
+                backgroundReleasesPageETags[urlString] = nil
+                backgroundReleasesPageCache[urlString] = nil
+            }
+        } else {
+            return nil
+        }
+        return UpdateEngine.candidate(fromChannelManifest: body, repo: githubRepo, downloadBase: downloadBase)
+    }
+
     func runBackgroundUpdateCheck() async {
         if backgroundInstalling || backgroundBusy { return }
         backgroundBusy = true
         defer { backgroundBusy = false }
         do {
-            guard let data = try await fetchBackgroundReleasesList() else { return }
-            guard var candidate = try UpdateEngine.selectLatestMacOSRelease(from: data) else {
-                clearBackgroundUpdate()
-                return
+            var candidate: MacOSReleaseCandidate
+            var fromChannel = false
+            if let channelCandidate = await fetchBackgroundChannelCandidate() {
+                candidate = channelCandidate
+                fromChannel = true
+            } else {
+                guard let data = try await fetchBackgroundReleasesList() else { return }
+                guard let apiCandidate = try UpdateEngine.selectLatestMacOSRelease(from: data) else {
+                    clearBackgroundUpdate()
+                    return
+                }
+                candidate = apiCandidate
             }
             guard candidate.version.isNewer(than: currentVersion) else {
                 clearBackgroundUpdate()
@@ -223,16 +273,18 @@ extension AppUpdater {
                staged.tagName == candidate.tagName, staged.zipDownloadURL == candidate.zipDownloadURL {
                 return
             }
-            if let manifestURLStr = candidate.manifestDownloadURL,
-               let manifestURL = URL(string: manifestURLStr),
-               let manifestData = try? await Self.fetchGitHubData(from: manifestURL, acceptJSONAPI: false) {
-                candidate = UpdateEngine.enrichCandidate(candidate, with: manifestData)
-            } else if let shaURLStr = candidate.sha256DownloadURL,
-                      let shaURL = URL(string: shaURLStr),
-                      let shaData = try? await Self.fetchGitHubData(from: shaURL, acceptJSONAPI: false),
-                      let rawSHA = String(data: shaData, encoding: .utf8)?
-                        .split(whereSeparator: \.isWhitespace).first {
-                candidate.expectedSHA256 = String(rawSHA).lowercased()
+            if !fromChannel {
+                if let manifestURLStr = candidate.manifestDownloadURL,
+                   let manifestURL = URL(string: manifestURLStr),
+                   let manifestData = try? await Self.fetchGitHubData(from: manifestURL, acceptJSONAPI: false) {
+                    candidate = UpdateEngine.enrichCandidate(candidate, with: manifestData)
+                } else if let shaURLStr = candidate.sha256DownloadURL,
+                          let shaURL = URL(string: shaURLStr),
+                          let shaData = try? await Self.fetchGitHubData(from: shaURL, acceptJSONAPI: false),
+                          let rawSHA = String(data: shaData, encoding: .utf8)?
+                            .split(whereSeparator: \.isWhitespace).first {
+                    candidate.expectedSHA256 = String(rawSHA).lowercased()
+                }
             }
             // Never stage a package we cannot verify.
             guard let sha = candidate.expectedSHA256, !sha.isEmpty else { return }

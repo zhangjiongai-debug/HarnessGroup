@@ -25,6 +25,8 @@ import (
 
 const DefaultGitHubRepo = "zhangjiongai-debug/HarnessGroup"
 const DefaultGitHubAPIBase = "https://api.github.com"
+const DefaultGitHubDownloadBase = "https://github.com"
+const LatestChannelsTag = "latest-channels"
 
 // Build-time metadata injected via -ldflags.
 var (
@@ -41,6 +43,7 @@ type PlatformAsset struct {
 
 type ReleaseManifest struct {
 	Component   string                   `json:"component"`
+	TagName     string                   `json:"tag_name,omitempty"`
 	Version     string                   `json:"version"`
 	Build       int                      `json:"build"`
 	Commit      string                   `json:"commit"`
@@ -83,6 +86,8 @@ type Config struct {
 	DataDir        string
 	Repo           string
 	APIBase        string
+	DownloadBase   string
+	GitHubToken    string
 	CurrentVersion string
 	Commit         string
 	Platform       string
@@ -96,6 +101,8 @@ type Manager struct {
 	dataDir        string
 	repo           string
 	apiBase        string
+	downloadBase   string
+	githubToken    string
 	currentVersion string
 	commit         string
 	platform       string
@@ -308,6 +315,25 @@ func NewManager(cfg Config) *Manager {
 	}
 	apiBase = strings.TrimRight(apiBase, "/")
 
+	downloadBase := strings.TrimSpace(cfg.DownloadBase)
+	if downloadBase == "" {
+		downloadBase = strings.TrimSpace(os.Getenv("HARNESS_UPDATE_DOWNLOAD_BASE"))
+	}
+	if downloadBase == "" && apiBase == DefaultGitHubAPIBase {
+		downloadBase = DefaultGitHubDownloadBase
+	}
+	downloadBase = strings.TrimRight(downloadBase, "/")
+
+	githubToken := strings.TrimSpace(cfg.GitHubToken)
+	if githubToken == "" {
+		for _, envKey := range []string{"HARNESS_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"} {
+			if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
+				githubToken = v
+				break
+			}
+		}
+	}
+
 	curVer := strings.TrimSpace(cfg.CurrentVersion)
 	if curVer == "" {
 		curVer = Version
@@ -343,6 +369,8 @@ func NewManager(cfg Config) *Manager {
 		dataDir:        cfg.DataDir,
 		repo:           repo,
 		apiBase:        apiBase,
+		downloadBase:   downloadBase,
+		githubToken:    githubToken,
 		currentVersion: curVer,
 		commit:         commit,
 		platform:       platform,
@@ -819,10 +847,103 @@ func releaseVersion(tag, tagPrefix string) (string, bool) {
 	return v, true
 }
 
+type httpStatusError struct {
+	URL        string
+	StatusCode int
+	Body       string
+}
+
+func (e *httpStatusError) Error() string {
+	return fmt.Sprintf("请求 %s 失败 (HTTP %d): %s", e.URL, e.StatusCode, e.Body)
+}
+
+// fetchReleaseFromChannel resolves a release directly from GitHub's web/CDN
+// download endpoints without touching api.github.com (avoiding the 60 req/hr
+// anonymous REST API rate limit).
+func (m *Manager) fetchReleaseFromChannel(ctx context.Context, component, wantVer string) (*ResolvedRelease, error) {
+	tagPrefix := component + "-v"
+	var manifestURL string
+	var expectedTag string
+	if wantVer != "" {
+		expectedTag = tagPrefix + wantVer
+		manifestURL = fmt.Sprintf("%s/%s/releases/download/%s/HarnessGroup-%s-manifest.json", m.downloadBase, m.repo, expectedTag, component)
+	} else {
+		manifestURL = fmt.Sprintf("%s/%s/releases/download/%s/HarnessGroup-%s-latest.json", m.downloadBase, m.repo, LatestChannelsTag, component)
+	}
+
+	manifestRaw, err := m.fetchBytes(ctx, manifestURL, false)
+	if err != nil {
+		return nil, err
+	}
+	var manifest ReleaseManifest
+	if err := json.Unmarshal(manifestRaw, &manifest); err != nil {
+		return nil, fmt.Errorf("解析频道清单失败: %w", err)
+	}
+
+	var tagName, ver string
+	if wantVer != "" {
+		tagName = expectedTag
+		ver = wantVer
+		if mv := NormalizeVersion(manifest.Version); IsValidVersion(mv) && CompareVersions(mv, wantVer) == 0 {
+			ver = mv
+		}
+	} else {
+		mv := NormalizeVersion(manifest.Version)
+		tv, tok := releaseVersion(manifest.TagName, tagPrefix)
+		switch {
+		case IsValidVersion(mv):
+			ver = mv
+			if tok && CompareVersions(tv, mv) == 0 {
+				tagName = strings.TrimSpace(manifest.TagName)
+			} else {
+				tagName = tagPrefix + mv
+			}
+		case tok:
+			ver = tv
+			tagName = strings.TrimSpace(manifest.TagName)
+		default:
+			return nil, fmt.Errorf("频道清单缺少有效版本号")
+		}
+	}
+
+	assetURLs := make(map[string]string, len(manifest.Assets))
+	assetSizes := make(map[string]int64, len(manifest.Assets))
+	for _, a := range manifest.Assets {
+		if strings.TrimSpace(a.AssetName) == "" {
+			continue
+		}
+		assetURLs[a.AssetName] = fmt.Sprintf("%s/%s/releases/download/%s/%s", m.downloadBase, m.repo, tagName, a.AssetName)
+		assetSizes[a.AssetName] = a.Size
+	}
+
+	return &ResolvedRelease{
+		TagName:     tagName,
+		Version:     ver,
+		Commit:      manifest.Commit,
+		PublishedAt: manifest.PublishedAt,
+		Manifest:    manifest,
+		AssetURLs:   assetURLs,
+		AssetSizes:  assetSizes,
+	}, nil
+}
+
 func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion string) (*ResolvedRelease, error) {
 	tagPrefix := component + "-v"
 	manifestName := fmt.Sprintf("HarnessGroup-%s-manifest.json", component)
 	wantVer := NormalizeVersion(targetVersion)
+
+	// Prefer static web/CDN download endpoints to avoid api.github.com anonymous rate limits.
+	if m.downloadBase != "" {
+		rel, err := m.fetchReleaseFromChannel(ctx, component, wantVer)
+		if err == nil && rel != nil {
+			return rel, nil
+		}
+		var statusErr *httpStatusError
+		if wantVer != "" && errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusNotFound {
+			return nil, nil
+		}
+		// Fall back to GitHub REST API (e.g., before latest-channels has been published).
+	}
 
 	releases, err := m.listAllReleases(ctx)
 	if err != nil {
@@ -920,6 +1041,9 @@ func (m *Manager) fetchBytesWithLink(ctx context.Context, url string, acceptAPI 
 	if acceptAPI {
 		req.Header.Set("Accept", "application/vnd.github+json")
 		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+		if m.githubToken != "" {
+			req.Header.Set("Authorization", "Bearer "+m.githubToken)
+		}
 	}
 	resp, err := m.client.Do(req)
 	if err != nil {
@@ -928,7 +1052,11 @@ func (m *Manager) fetchBytesWithLink(ctx context.Context, url string, acceptAPI 
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, "", fmt.Errorf("请求 %s 失败 (HTTP %d): %s", url, resp.StatusCode, strings.TrimSpace(string(body)))
+		return nil, "", &httpStatusError{
+			URL:        url,
+			StatusCode: resp.StatusCode,
+			Body:       strings.TrimSpace(string(body)),
+		}
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024))
 	return data, resp.Header.Get("Link"), err

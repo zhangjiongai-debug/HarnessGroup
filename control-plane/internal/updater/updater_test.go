@@ -540,3 +540,147 @@ func TestFetchReleaseMislabeledManifestFallsBackToTag(t *testing.T) {
 		t.Fatalf("expected tag version 0.1.17, got %s", rel.Version)
 	}
 }
+
+func TestFetchReleaseFromStaticChannelAvoidsGitHubAPI(t *testing.T) {
+	newBin := []byte("#!/bin/sh\necho control-0.1.44\n")
+	archiveBytes, archiveSHA := makeTarGz(t, "harness-control", newBin)
+
+	var apiHits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/repos/") {
+			apiHits.Add(1)
+			http.Error(w, "API rate limit exceeded", http.StatusForbidden)
+			return
+		}
+		switch r.URL.Path {
+		case "/test/repo/releases/download/latest-channels/HarnessGroup-control-latest.json":
+			_ = json.NewEncoder(w).Encode(ReleaseManifest{
+				Component:   "control",
+				TagName:     "control-v0.1.44",
+				Version:     "0.1.44",
+				Commit:      "c0144",
+				PublishedAt: "2026-12-21T07:00:00Z",
+				Assets: map[string]PlatformAsset{
+					"darwin-arm64": {
+						AssetName: "HarnessGroup-control-darwin-arm64.tar.gz",
+						SHA256:    archiveSHA,
+						Size:      int64(len(archiveBytes)),
+					},
+				},
+			})
+		case "/test/repo/releases/download/control-v0.1.44/HarnessGroup-control-manifest.json":
+			_ = json.NewEncoder(w).Encode(ReleaseManifest{
+				Component: "control",
+				TagName:   "control-v0.1.44",
+				Version:   "0.1.44",
+				Commit:    "c0144",
+				Assets: map[string]PlatformAsset{
+					"darwin-arm64": {
+						AssetName: "HarnessGroup-control-darwin-arm64.tar.gz",
+						SHA256:    archiveSHA,
+						Size:      int64(len(archiveBytes)),
+					},
+				},
+			})
+		case "/test/repo/releases/download/control-v0.1.44/HarnessGroup-control-darwin-arm64.tar.gz":
+			_, _ = w.Write(archiveBytes)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	tmpDir := t.TempDir()
+	exePath := filepath.Join(tmpDir, "harness-control")
+	if err := os.WriteFile(exePath, []byte("old-control"), 0o755); err != nil {
+		t.Fatalf("write old binary: %v", err)
+	}
+
+	var restarted atomic.Bool
+	mgr := NewManager(Config{
+		DataDir:        tmpDir,
+		Repo:           "test/repo",
+		APIBase:        srv.URL,
+		DownloadBase:   srv.URL,
+		CurrentVersion: "0.1.42",
+		Platform:       "darwin-arm64",
+		ExecutablePath: exePath,
+		HTTPClient:     srv.Client(),
+		RestartDelay:   10 * time.Millisecond,
+		RestartFn: func(string) error {
+			restarted.Store(true)
+			return nil
+		},
+	})
+
+	// 1) CheckControlUpdate uses latest-channels static manifest with 0 API calls.
+	st, err := mgr.CheckControlUpdate(context.Background(), true)
+	if err != nil {
+		t.Fatalf("CheckControlUpdate: %v", err)
+	}
+	if st.Phase != v1.UpdatePhase_UPDATE_PHASE_AVAILABLE || st.LatestVersion != "0.1.44" {
+		t.Fatalf("unexpected status: %+v", st)
+	}
+
+	// 2) TriggerControlUpdate with explicit version downloads directly from releases/download/<tag>/.
+	if _, err := mgr.TriggerControlUpdate(context.Background(), "0.1.44"); err != nil {
+		t.Fatalf("TriggerControlUpdate: %v", err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if restarted.Load() {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !restarted.Load() {
+		t.Fatalf("expected restartFn to be called, status=%+v", mgr.StatusSnapshot())
+	}
+	if apiHits.Load() != 0 {
+		t.Fatalf("expected 0 GitHub REST API calls, got %d", apiHits.Load())
+	}
+	got, err := os.ReadFile(exePath)
+	if err != nil || !bytes.Equal(got, newBin) {
+		t.Fatalf("expected replaced binary, err=%v", err)
+	}
+}
+
+func TestFetchReleaseFallsBackToAPIWithTokenWhenChannelMissing(t *testing.T) {
+	var gotAuth string
+	var base string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/repos/test/repo/releases" {
+			gotAuth = r.Header.Get("Authorization")
+			_ = json.NewEncoder(w).Encode([]ghRelease{
+				releaseWithManifest("worker-v0.1.44", "worker", base),
+			})
+			return
+		}
+		if r.URL.Path == "/worker-v0.1.44/manifest.json" {
+			_ = json.NewEncoder(w).Encode(ReleaseManifest{Version: "0.1.44", Commit: "w0144"})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	base = srv.URL
+	defer srv.Close()
+
+	mgr := NewManager(Config{
+		Repo:         "test/repo",
+		APIBase:      srv.URL,
+		DownloadBase: srv.URL,
+		GitHubToken:  "ghp_test_token",
+		HTTPClient:   srv.Client(),
+	})
+
+	rel, err := mgr.FetchRelease(context.Background(), "worker", "")
+	if err != nil || rel == nil {
+		t.Fatalf("FetchRelease fallback: rel=%+v err=%v", rel, err)
+	}
+	if rel.Version != "0.1.44" || rel.TagName != "worker-v0.1.44" {
+		t.Fatalf("unexpected release: %+v", rel)
+	}
+	if gotAuth != "Bearer ghp_test_token" {
+		t.Fatalf("expected Bearer token on API fallback, got %q", gotAuth)
+	}
+}

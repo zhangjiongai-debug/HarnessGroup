@@ -725,6 +725,17 @@ extension ClientKitTestRunner {
         assert(picked?.tagName == "macos-v0.1.16", "Should pick macos-v0.1.16 across pages, got \(picked?.tagName ?? "nil")")
         let onlyPage1 = try UpdateEngine.selectLatestMacOSRelease(from: Data(page1.utf8))
         assert(onlyPage1?.tagName == "macos-v0.1.9")
+
+        // Static latest-channels manifest URL & candidate construction (zero api.github.com calls).
+        let channelURL = UpdateEngine.latestChannelManifestURL(repo: "o/r")
+        assert(channelURL.hasSuffix("/o/r/releases/download/latest-channels/HarnessGroup-macos-latest.json"))
+        let channelJSON = Data(#"{"component":"macos","tag_name":"macos-v0.1.44","version":"0.1.44","build":44,"commit":"abc1234","asset_name":"HarnessGroup-macos.zip","sha256":"DEADBEEF","published_at":"2026-12-21T07:00:00Z"}"#.utf8)
+        let chanCand = UpdateEngine.candidate(fromChannelManifest: channelJSON, repo: "o/r")
+        assert(chanCand?.tagName == "macos-v0.1.44")
+        assert(chanCand?.version.shortVersion == "0.1.44" && chanCand?.version.buildNumber == 44 && chanCand?.version.commitSHA == "abc1234")
+        assert(chanCand?.zipDownloadURL.hasSuffix("/o/r/releases/download/macos-v0.1.44/HarnessGroup-macos.zip") == true)
+        assert(chanCand?.expectedSHA256 == "deadbeef")
+
         print("Release pagination helper tests passed!")
     }
 

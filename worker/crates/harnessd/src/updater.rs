@@ -13,6 +13,8 @@ use sha2::{Digest, Sha256};
 
 pub const DEFAULT_GITHUB_REPO: &str = "zhangjiongai-debug/HarnessGroup";
 pub const DEFAULT_GITHUB_API_BASE: &str = "https://api.github.com";
+pub const DEFAULT_GITHUB_DOWNLOAD_BASE: &str = "https://github.com";
+pub const LATEST_CHANNELS_TAG: &str = "latest-channels";
 
 pub const BUILD_VERSION: &str = env!("HARNESS_VERSION");
 pub const BUILD_COMMIT: &str = env!("HARNESS_COMMIT");
@@ -21,6 +23,8 @@ pub const BUILD_COMMIT: &str = env!("HARNESS_COMMIT");
 pub struct UpdateConfig {
     pub repo: String,
     pub api_base: String,
+    pub download_base: String,
+    pub github_token: Option<String>,
     pub current_version: String,
     pub commit: String,
     pub platform: String,
@@ -39,12 +43,34 @@ impl UpdateConfig {
             .unwrap_or_else(|| DEFAULT_GITHUB_API_BASE.to_string())
             .trim_end_matches('/')
             .to_string();
+        let download_base = std::env::var("HARNESS_UPDATE_DOWNLOAD_BASE")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| {
+                if api_base == DEFAULT_GITHUB_API_BASE {
+                    DEFAULT_GITHUB_DOWNLOAD_BASE.to_string()
+                } else {
+                    String::new()
+                }
+            })
+            .trim_end_matches('/')
+            .to_string();
+        let github_token = ["HARNESS_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"]
+            .iter()
+            .find_map(|k| {
+                std::env::var(k)
+                    .ok()
+                    .map(|v| v.trim().to_string())
+                    .filter(|v| !v.is_empty())
+            });
         let raw_exe = std::env::current_exe().context("resolve current_exe")?;
         let exe_path = std::fs::canonicalize(&raw_exe).unwrap_or(raw_exe);
 
         Ok(Self {
             repo,
             api_base,
+            download_base,
+            github_token,
             current_version: BUILD_VERSION.to_string(),
             commit: BUILD_COMMIT.to_string(),
             platform: current_platform(),
@@ -82,6 +108,8 @@ struct PlatformAsset {
 
 #[derive(Debug, Deserialize)]
 struct ReleaseManifest {
+    #[serde(default)]
+    tag_name: String,
     version: String,
     #[serde(default)]
     commit: String,
@@ -275,95 +303,201 @@ where
         .build()
         .context("build http client")?;
 
-    // Follow every page: GitHub orders /releases by tagged-commit created_at, not version,
-    // and the repo publishes three tracks, so the wanted worker-v* release may be on any page.
-    let mut next_url = Some(format!("{}/repos/{}/releases?per_page=100", cfg.api_base, cfg.repo));
-    let mut releases: Vec<GhRelease> = Vec::new();
-    let mut pages = 0;
-    while let Some(releases_url) = next_url.take() {
-        if pages >= 20 {
-            break;
+    // Prefer static web/CDN download endpoints to avoid api.github.com anonymous rate limits.
+    let mut resolved_from_channel: Option<(String, ReleaseManifest, String, i64)> = None;
+    if !cfg.download_base.is_empty() {
+        let (manifest_url, explicit_tag) = if !want_ver.is_empty() {
+            let tag = format!("worker-v{want_ver}");
+            (
+                format!(
+                    "{}/{}/releases/download/{}/HarnessGroup-worker-manifest.json",
+                    cfg.download_base, cfg.repo, tag
+                ),
+                Some(tag),
+            )
+        } else {
+            (
+                format!(
+                    "{}/{}/releases/download/{}/HarnessGroup-worker-latest.json",
+                    cfg.download_base, cfg.repo, LATEST_CHANNELS_TAG
+                ),
+                None,
+            )
+        };
+
+        if let Ok(resp) = client.get(&manifest_url).send().await {
+            if resp.status().is_success() {
+                if let Ok(manifest) = resp.json::<ReleaseManifest>().await {
+                    let resolved_tag_and_ver = if let Some(tag) = explicit_tag {
+                        let mv = normalize_version(&manifest.version);
+                        let ver = if is_valid_version(&mv)
+                            && compare_versions(&mv, &want_ver) == Ordering::Equal
+                        {
+                            mv
+                        } else {
+                            want_ver.clone()
+                        };
+                        Some((tag, ver))
+                    } else {
+                        let mv = normalize_version(&manifest.version);
+                        if is_valid_version(&mv) {
+                            let tag = if manifest.tag_name.starts_with("worker-v")
+                                && compare_versions(&manifest.tag_name, &mv) == Ordering::Equal
+                            {
+                                manifest.tag_name.clone()
+                            } else {
+                                format!("worker-v{mv}")
+                            };
+                            Some((tag, mv))
+                        } else if manifest.tag_name.starts_with("worker-v")
+                            && is_valid_version(&manifest.tag_name)
+                        {
+                            let tv = normalize_version(&manifest.tag_name);
+                            Some((manifest.tag_name.clone(), tv))
+                        } else {
+                            None
+                        }
+                    };
+
+                    if let Some((tag, ver)) = resolved_tag_and_ver {
+                        if let Some(asset_meta) = manifest.assets.get(&cfg.platform) {
+                            let dl_url = format!(
+                                "{}/{}/releases/download/{}/{}",
+                                cfg.download_base, cfg.repo, tag, asset_meta.asset_name
+                            );
+                            let size = asset_meta.size;
+                            resolved_from_channel = Some((ver, manifest, dl_url, size));
+                        } else {
+                            bail!(
+                                "发行版 v{} 不包含当前平台 {} 的工作端构建产物",
+                                ver,
+                                cfg.platform
+                            );
+                        }
+                    }
+                }
+            } else if !want_ver.is_empty() && resp.status() == reqwest::StatusCode::NOT_FOUND {
+                bail!("未找到可用的工作端发行版本 (worker-v{want_ver})");
+            }
         }
-        pages += 1;
-        let rel_resp = client
-            .get(&releases_url)
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .send()
-            .await
-            .context("fetch github releases")?;
-        if !rel_resp.status().is_success() {
-            bail!("查询 GitHub Releases 失败 (HTTP {})", rel_resp.status());
-        }
-        next_url = rel_resp
-            .headers()
-            .get("link")
-            .and_then(|v| v.to_str().ok())
-            .and_then(next_page_url);
-        let rel_bytes = rel_resp.bytes().await.context("read releases response")?;
-        let page: Vec<GhRelease> = serde_json::from_slice(&rel_bytes)
-            .or_else(|_| serde_json::from_slice::<GhRelease>(&rel_bytes).map(|r| vec![r]))
-            .context("parse releases json")?;
-        releases.extend(page);
     }
 
-    let manifest_name = "HarnessGroup-worker-manifest.json";
-    let mut chosen: Option<(&GhRelease, String)> = None;
-    for rel in &releases {
-        if rel.draft {
-            continue;
+    let (resolved_ver, manifest, download_url, expected_total) = if let Some(hit) = resolved_from_channel {
+        hit
+    } else {
+        // Fallback to GitHub REST API (e.g., before latest-channels is published or in API-only tests).
+        let mut next_url = Some(format!("{}/repos/{}/releases?per_page=100", cfg.api_base, cfg.repo));
+        let mut releases: Vec<GhRelease> = Vec::new();
+        let mut pages = 0;
+        while let Some(releases_url) = next_url.take() {
+            if pages >= 20 {
+                break;
+            }
+            pages += 1;
+            let mut req = client
+                .get(&releases_url)
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28");
+            if let Some(ref token) = cfg.github_token {
+                req = req.header("Authorization", format!("Bearer {token}"));
+            }
+            let rel_resp = req.send().await.context("fetch github releases")?;
+            if !rel_resp.status().is_success() {
+                let status = rel_resp.status();
+                let body = rel_resp.text().await.unwrap_or_default();
+                let snippet: String = body.trim().chars().take(240).collect();
+                if snippet.is_empty() {
+                    bail!("查询 GitHub Releases 失败 (HTTP {status})");
+                } else {
+                    bail!("查询 GitHub Releases 失败 (HTTP {status}): {snippet}");
+                }
+            }
+            next_url = rel_resp
+                .headers()
+                .get("link")
+                .and_then(|v| v.to_str().ok())
+                .and_then(next_page_url);
+            let rel_bytes = rel_resp.bytes().await.context("read releases response")?;
+            let page: Vec<GhRelease> = serde_json::from_slice(&rel_bytes)
+                .or_else(|_| serde_json::from_slice::<GhRelease>(&rel_bytes).map(|r| vec![r]))
+                .context("parse releases json")?;
+            releases.extend(page);
         }
-        if !rel.tag_name.starts_with("worker-v") || !is_valid_version(&rel.tag_name) {
-            continue;
-        }
-        let Some(m_asset) = rel.assets.iter().find(|a| a.name == manifest_name) else {
-            continue;
-        };
-        if !want_ver.is_empty() {
-            // Explicit target chosen by the control plane: match it exactly.
-            if normalize_version(&rel.tag_name) != want_ver {
+
+        let manifest_name = "HarnessGroup-worker-manifest.json";
+        let mut chosen: Option<(&GhRelease, String)> = None;
+        for rel in &releases {
+            if rel.draft {
                 continue;
             }
-            chosen = Some((rel, m_asset.browser_download_url.clone()));
-            break;
+            if !rel.tag_name.starts_with("worker-v") || !is_valid_version(&rel.tag_name) {
+                continue;
+            }
+            let Some(m_asset) = rel.assets.iter().find(|a| a.name == manifest_name) else {
+                continue;
+            };
+            if !want_ver.is_empty() {
+                if normalize_version(&rel.tag_name) != want_ver {
+                    continue;
+                }
+                chosen = Some((rel, m_asset.browser_download_url.clone()));
+                break;
+            }
+            if rel.prerelease || normalize_version(&rel.tag_name).contains('-') {
+                continue;
+            }
+            let better = match chosen {
+                None => true,
+                Some((cur, _)) => compare_versions(&rel.tag_name, &cur.tag_name) == Ordering::Greater,
+            };
+            if better {
+                chosen = Some((rel, m_asset.browser_download_url.clone()));
+            }
         }
-        // No target given: pick the highest stable version, never simply the first listed.
-        if rel.prerelease || normalize_version(&rel.tag_name).contains('-') {
-            continue;
+        let (release, manifest_url) =
+            chosen.ok_or_else(|| anyhow!("未找到可用的工作端发行版本 (worker-v*)"))?;
+
+        let manifest_resp = client
+            .get(&manifest_url)
+            .send()
+            .await
+            .context("fetch worker manifest")?;
+        if !manifest_resp.status().is_success() {
+            bail!("下载工作端清单失败 (HTTP {})", manifest_resp.status());
         }
-        let better = match chosen {
-            None => true,
-            Some((cur, _)) => compare_versions(&rel.tag_name, &cur.tag_name) == Ordering::Greater,
+        let manifest: ReleaseManifest = manifest_resp
+            .json()
+            .await
+            .context("parse worker manifest json")?;
+
+        let tag_ver = normalize_version(&release.tag_name);
+        let manifest_ver = normalize_version(&manifest.version);
+        let resolved_ver = if is_valid_version(&manifest_ver)
+            && compare_versions(&manifest_ver, &tag_ver) == Ordering::Equal
+        {
+            manifest_ver
+        } else {
+            tag_ver
         };
-        if better {
-            chosen = Some((rel, m_asset.browser_download_url.clone()));
-        }
-    }
-    let (release, manifest_url) =
-        chosen.ok_or_else(|| anyhow!("未找到可用的工作端发行版本 (worker-v*)"))?;
 
-    let manifest_resp = client
-        .get(&manifest_url)
-        .send()
-        .await
-        .context("fetch worker manifest")?;
-    if !manifest_resp.status().is_success() {
-        bail!("下载工作端清单失败 (HTTP {})", manifest_resp.status());
-    }
-    let manifest: ReleaseManifest = manifest_resp
-        .json()
-        .await
-        .context("parse worker manifest json")?;
-
-    // The tag is the release identity; only trust the manifest version if it agrees with the tag.
-    let tag_ver = normalize_version(&release.tag_name);
-    let manifest_ver = normalize_version(&manifest.version);
-    let resolved_ver = if is_valid_version(&manifest_ver)
-        && compare_versions(&manifest_ver, &tag_ver) == Ordering::Equal
-    {
-        manifest_ver
-    } else {
-        tag_ver
+        let asset_meta = manifest.assets.get(&cfg.platform).ok_or_else(|| {
+            anyhow!(
+                "发行版 v{} 不包含当前平台 {} 的工作端构建产物",
+                resolved_ver,
+                cfg.platform
+            )
+        })?;
+        let gh_asset = release
+            .assets
+            .iter()
+            .find(|a| a.name == asset_meta.asset_name)
+            .ok_or_else(|| anyhow!("发行版缺少资源 {}", asset_meta.asset_name))?;
+        let expected_total = if asset_meta.size > 0 {
+            asset_meta.size
+        } else {
+            gh_asset.size
+        };
+        (resolved_ver, manifest, gh_asset.browser_download_url.clone(), expected_total)
     };
 
     let asset_meta = manifest.assets.get(&cfg.platform).ok_or_else(|| {
@@ -378,18 +512,6 @@ where
         bail!("发行清单缺少 SHA256 校验值，已中止更新");
     }
 
-    let gh_asset = release
-        .assets
-        .iter()
-        .find(|a| a.name == asset_meta.asset_name)
-        .ok_or_else(|| anyhow!("发行版缺少资源 {}", asset_meta.asset_name))?;
-
-    let expected_total = if asset_meta.size > 0 {
-        asset_meta.size
-    } else {
-        gh_asset.size
-    };
-
     on_status(make_status(
         cfg,
         UpdatePhase::Downloading,
@@ -402,7 +524,7 @@ where
     ));
 
     let dl_resp = client
-        .get(&gh_asset.browser_download_url)
+        .get(&download_url)
         .send()
         .await
         .context("download worker archive")?;
@@ -704,6 +826,8 @@ mod tests {
         let cfg = UpdateConfig {
             repo: "test/repo".to_string(),
             api_base: base,
+            download_base: String::new(),
+            github_token: None,
             current_version: "0.1.8".to_string(),
             commit: "old".to_string(),
             platform: "darwin-arm64".to_string(),
@@ -799,6 +923,8 @@ mod tests {
         let cfg = UpdateConfig {
             repo: "test/repo".to_string(),
             api_base: base,
+            download_base: String::new(),
+            github_token: None,
             current_version: "0.1.8".to_string(),
             commit: "old".to_string(),
             platform: "linux-amd64".to_string(),
@@ -808,5 +934,73 @@ mod tests {
         let err = perform_worker_update(&cfg, "", |_| {}).await;
         assert!(err.is_err());
         assert_eq!(std::fs::read(&exe_path).expect("read"), b"original-worker");
+    }
+
+    #[tokio::test]
+    async fn test_worker_update_from_static_channel_avoids_github_api() {
+        let new_bin = b"#!/bin/sh\necho worker-0.1.44\n";
+        let (archive, sha) = make_tar_gz("harnessd", new_bin);
+
+        let manifest_json = serde_json::json!({
+            "component": "worker",
+            "tag_name": "worker-v0.1.44",
+            "version": "0.1.44",
+            "commit": "w0144",
+            "assets": {
+                "darwin-arm64": {
+                    "asset_name": "HarnessGroup-worker-darwin-arm64.tar.gz",
+                    "sha256": sha,
+                    "size": archive.len()
+                }
+            }
+        })
+        .to_string()
+        .into_bytes();
+
+        let mut routes = HashMap::new();
+        routes.insert(
+            "/test/repo/releases/download/latest-channels/HarnessGroup-worker-latest.json".to_string(),
+            manifest_json.clone(),
+        );
+        routes.insert(
+            "/test/repo/releases/download/worker-v0.1.44/HarnessGroup-worker-manifest.json".to_string(),
+            manifest_json,
+        );
+        routes.insert(
+            "/test/repo/releases/download/worker-v0.1.44/HarnessGroup-worker-darwin-arm64.tar.gz".to_string(),
+            archive,
+        );
+        // Deliberately do NOT register /repos/test/repo/releases so any API hit fails with 404.
+        let base = spawn_mock_server(routes).await;
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let exe_path = tmp.path().join("harnessd");
+        std::fs::write(&exe_path, b"old-worker").expect("write old");
+
+        let cfg = UpdateConfig {
+            repo: "test/repo".to_string(),
+            api_base: base.clone(),
+            download_base: base,
+            github_token: None,
+            current_version: "0.1.35".to_string(),
+            commit: "old".to_string(),
+            platform: "darwin-arm64".to_string(),
+            exe_path: exe_path.clone(),
+        };
+
+        // 1) Latest via static latest-channels manifest.
+        let ver = perform_worker_update(&cfg, "", |_| {})
+            .await
+            .expect("static channel latest update should succeed");
+        assert_eq!(ver, "0.1.44");
+        assert_eq!(std::fs::read(&exe_path).expect("read"), new_bin);
+
+        // 2) Explicit target version via direct tag download URL.
+        std::fs::write(&exe_path, b"old-worker-2").expect("write old");
+        let ver2 = perform_worker_update(&cfg, "0.1.44", |_| {})
+            .await
+            .expect("direct tag update should succeed");
+        assert_eq!(ver2, "0.1.44");
+        assert_eq!(std::fs::read(&exe_path).expect("read"), new_bin);
     }
 }

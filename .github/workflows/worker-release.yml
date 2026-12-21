@@ -150,6 +150,7 @@ jobs:
               }
           manifest = {
               "component": "worker",
+              "tag_name": f"worker-v{version}",
               "version": version,
               "build": int(build),
               "commit": commit,
@@ -187,6 +188,21 @@ jobs:
               --notes "$NOTES" \
               --latest=false
           fi
+
+      - name: Publish latest-channels manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cp dist/worker/HarnessGroup-worker-manifest.json dist/worker/HarnessGroup-worker-latest.json
+          if ! gh release view latest-channels >/dev/null 2>&1; then
+            gh release create latest-channels \
+              --target "${GITHUB_SHA}" \
+              --title "HarnessGroup Latest Release Channels" \
+              --notes "Rolling channel manifests for control, worker, and macOS UI (served via github.com CDN to avoid GitHub REST API rate limits)." \
+              --latest=false || true
+          fi
+          gh release upload latest-channels dist/worker/HarnessGroup-worker-latest.json --clobber
 
       - name: Update release-worker branch
         env:

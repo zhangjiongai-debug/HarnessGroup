@@ -102,10 +102,29 @@ final class AppUpdater: ObservableObject {
 
         activeTask = Task {
             do {
+                let customAPIURL = ProcessInfo.processInfo.environment["HARNESS_UPDATE_API_URL"]?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let downloadBase = ProcessInfo.processInfo.environment["HARNESS_UPDATE_DOWNLOAD_BASE"]?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let effectiveDownloadBase = (downloadBase?.isEmpty == false) ? downloadBase! : UpdateEngine.defaultDownloadBase
+
+                // Prefer the static latest-channels CDN manifest to avoid api.github.com anonymous rate limits.
+                if customAPIURL == nil || customAPIURL?.isEmpty == true,
+                   let channelURL = URL(string: UpdateEngine.latestChannelManifestURL(repo: repo, downloadBase: effectiveDownloadBase)),
+                   let manifestData = try? await Self.fetchGitHubData(from: channelURL, acceptJSONAPI: false),
+                   let candidate = UpdateEngine.candidate(fromChannelManifest: manifestData, repo: repo, downloadBase: effectiveDownloadBase) {
+                    if Task.isCancelled { return }
+                    if candidate.version.isNewer(than: current) {
+                        self.state = .updateAvailable(candidate)
+                    } else {
+                        self.state = .upToDate(latest: candidate)
+                    }
+                    return
+                }
+
                 let apiURLString: String
-                if let customURL = ProcessInfo.processInfo.environment["HARNESS_UPDATE_API_URL"],
-                   !customURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    apiURLString = customURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let customAPIURL, !customAPIURL.isEmpty {
+                    apiURLString = customAPIURL
                 } else {
                     apiURLString = UpdateEngine.releasesListURL(repo: repo)
                 }

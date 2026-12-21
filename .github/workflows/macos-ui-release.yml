@@ -53,6 +53,8 @@ jobs:
 
           cat > dist/HarnessGroup-macos-manifest.json <<EOF
           {
+            "component": "macos",
+            "tag_name": "${TAG_NAME}",
             "version": "${APP_VERSION}",
             "build": ${BUILD_NUM},
             "commit": "${SHORT_SHA}",
@@ -95,3 +97,18 @@ jobs:
               --notes "$NOTES" \
               --latest
           fi
+
+      - name: Publish latest-channels manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cp dist/HarnessGroup-macos-manifest.json dist/HarnessGroup-macos-latest.json
+          if ! gh release view latest-channels >/dev/null 2>&1; then
+            gh release create latest-channels \
+              --target "${GITHUB_SHA}" \
+              --title "HarnessGroup Latest Release Channels" \
+              --notes "Rolling channel manifests for control, worker, and macOS UI (served via github.com CDN to avoid GitHub REST API rate limits)." \
+              --latest=false || true
+          fi
+          gh release upload latest-channels dist/HarnessGroup-macos-latest.json --clobber
