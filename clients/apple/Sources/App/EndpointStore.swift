@@ -1031,8 +1031,8 @@ final class EndpointStore: ObservableObject {
             return item.session.title.localizedCaseInsensitiveContains(q)
         }
         return filtered.sorted { lhs, rhs in
-            if lhs.session.updatedAtMs != rhs.session.updatedAtMs {
-                return lhs.session.updatedAtMs > rhs.session.updatedAtMs
+            if lhs.session.updatedAtUnixMs != rhs.session.updatedAtUnixMs {
+                return lhs.session.updatedAtUnixMs > rhs.session.updatedAtUnixMs
             }
             return lhs.session.id > rhs.session.id
         }
