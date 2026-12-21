@@ -30,17 +30,18 @@ type autoTitlePlan struct {
 }
 
 type ExecutionService struct {
-	scheduleMu sync.Mutex
-	temporary  map[string][]*cronRule
-	boardMu    sync.Mutex
-	tickets    sync.Map
-	store      store.Store
-	vault      *crypto.Vault
-	bus        *bus.EventBus
-	hub        *scheduler.Hub
-	publicURL  string
-	oauth      *ChatGPTOAuthManager
-	githubApp  *GitHubAppManager
+	workflowSlots chan struct{}
+	scheduleMu    sync.Mutex
+	temporary     map[string][]*cronRule
+	boardMu       sync.Mutex
+	tickets       sync.Map
+	store         store.Store
+	vault         *crypto.Vault
+	bus           *bus.EventBus
+	hub           *scheduler.Hub
+	publicURL     string
+	oauth         *ChatGPTOAuthManager
+	githubApp     *GitHubAppManager
 	// runEventKeepalive is the idle interval between keepalive frames on SubscribeRunEvents.
 	// Zero means defaultRunEventKeepalive.
 	runEventKeepalive time.Duration
@@ -84,12 +85,13 @@ func NewExecutionService(
 		oauth = NewChatGPTOAuthManager(st, vault)
 	}
 	svc := &ExecutionService{
-		store:     st,
-		vault:     vault,
-		bus:       eb,
-		hub:       hub,
-		publicURL: publicURL,
-		oauth:     oauth,
+		workflowSlots: make(chan struct{}, 6),
+		store:         st,
+		vault:         vault,
+		bus:           eb,
+		hub:           hub,
+		publicURL:     publicURL,
+		oauth:         oauth,
 		githubApp: func() *GitHubAppManager {
 			if len(ghApp) > 0 && ghApp[0] != nil {
 				return ghApp[0]

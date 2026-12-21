@@ -1012,6 +1012,9 @@ where
         tool_access.task_graph_tools_enabled = false;
         tool_access.schedule_tools_enabled = false;
     }
+    if teammate || !bundle.artifact_upload_token.starts_with("team-v1:lead:") {
+        tool_access.workflow_tools_enabled = false;
+    }
     let mut assignment_finished = false;
     let lead_inbox = !teammate && tool_access.team_tools_enabled;
     let project_client = harness_tools::collaboration::ProjectClient::new(
@@ -2225,6 +2228,7 @@ where
                                 harness_tools::tool_access::ToolCategory::Team
                                     | harness_tools::tool_access::ToolCategory::Tasks
                                     | harness_tools::tool_access::ToolCategory::Schedule
+                                    | harness_tools::tool_access::ToolCategory::Workflow
                             ) =>
                             {
                                 let out = project_client.invoke(op, &parsed_input).await;

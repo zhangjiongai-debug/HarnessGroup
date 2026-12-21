@@ -274,6 +274,10 @@ func completeShortText(
 	systemPrompt, userPrompt string,
 	maxTokens int,
 ) (string, *v1.TokenUsage, error) {
+	return completeText(ctx, client, ep, systemPrompt, userPrompt, maxTokens, false)
+}
+
+func completeText(ctx context.Context, client *http.Client, ep *v1.ModelEndpoint, systemPrompt, userPrompt string, maxTokens int, strict bool) (string, *v1.TokenUsage, error) {
 	u, err := providerModelsURL(&v1.ModelProfile{BaseUrl: ep.BaseUrl, Kind: ep.Kind})
 	if err != nil {
 		return "", nil, err
@@ -306,6 +310,9 @@ func completeShortText(
 		body["max_tokens"] = maxTokens
 	default:
 		u.Path = basePath + "/chat/completions"
+		if strict && stream {
+			body["stream_options"] = map[string]bool{"include_usage": true}
+		}
 		body["messages"] = []any{
 			map[string]string{"role": "system", "content": systemPrompt},
 			map[string]string{"role": "user", "content": userPrompt},
@@ -320,7 +327,7 @@ func completeShortText(
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
-		return "", nil, errors.New("无效的标题请求参数")
+		return "", nil, errors.New("无效的模型请求参数")
 	}
 	r, err := http.NewRequestWithContext(ctx, "POST", u.String(), bytes.NewReader(data))
 	if err != nil {
@@ -341,17 +348,26 @@ func completeShortText(
 	}
 	resp, err := client.Do(r)
 	if err != nil {
-		return "", nil, errors.New("标题生成请求失败")
+		return "", nil, errors.New("模型调用请求失败")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
-		return "", nil, fmt.Errorf("标题生成失败（HTTP %d）", resp.StatusCode)
+		return "", nil, fmt.Errorf("模型调用失败（HTTP %d）", resp.StatusCode)
 	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, (2<<20)+1))
 	if err != nil {
-		return "", nil, errors.New("读取标题响应失败")
+		return "", nil, errors.New("读取模型响应失败")
 	}
-	return parseCompletionTextAndUsage(raw)
+	if len(raw) > 2<<20 {
+		return "", nil, errors.New("模型响应超过 2 MiB")
+	}
+	text, usage, err := parseCompletionTextAndUsage(raw)
+	if strict {
+		if stopErr := checkCompletionEnd(raw); stopErr != nil {
+			return "", usage, stopErr
+		}
+	}
+	return text, usage, err
 }
 
 func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
@@ -511,7 +527,75 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 		}
 	}
 	if strings.TrimSpace(sb.String()) == "" {
-		return "", usage, errors.New("标题模型未返回有效文本")
+		return "", usage, errors.New("模型未返回有效文本")
 	}
 	return sb.String(), usage, nil
+}
+
+// Never accept a partial stream as a reusable step result.
+func checkCompletionEnd(raw []byte) error {
+	complete := false
+	check := func(payload []byte) error {
+		var event struct {
+			Type, Status string
+			Stop         string `json:"stop_reason"`
+			Choices      []struct {
+				Finish string `json:"finish_reason"`
+			}
+			Delta    json.RawMessage
+			Response struct{ Status string }
+		}
+		if json.Unmarshal(payload, &event) != nil {
+			return errors.New("无效模型响应")
+		}
+		var delta struct {
+			Stop string `json:"stop_reason"`
+		}
+		if event.Type == "message_delta" {
+			if err := json.Unmarshal(event.Delta, &delta); err != nil {
+				return err
+			}
+		}
+		if event.Type == "error" || event.Type == "response.failed" || event.Type == "response.incomplete" || event.Status == "incomplete" || event.Status == "failed" || event.Response.Status == "incomplete" || event.Response.Status == "failed" {
+			return errors.New("模型输出失败或被截断")
+		}
+		if event.Type == "response.completed" || event.Type == "message_stop" {
+			complete = true
+		}
+		reasons := []string{event.Stop, delta.Stop}
+		for _, c := range event.Choices {
+			reasons = append(reasons, c.Finish)
+		}
+		for _, reason := range reasons {
+			switch reason {
+			case "":
+			case "stop", "end_turn", "stop_sequence":
+				complete = true
+			default:
+				return fmt.Errorf("模型输出被截断或异常结束 (%s)", clipRunes(reason, 64))
+			}
+		}
+		return nil
+	}
+	if json.Valid(raw) {
+		return check(raw)
+	}
+	for _, line := range bytes.Split(raw, []byte("\n")) {
+		if data, ok := bytes.CutPrefix(bytes.TrimSpace(line), []byte("data:")); ok {
+			data = bytes.TrimSpace(data)
+			if string(data) == "[DONE]" {
+				complete = true
+				continue
+			}
+			if len(data) > 0 {
+				if err := check(data); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if !complete {
+		return errors.New("模型响应流被截断")
+	}
+	return nil
 }

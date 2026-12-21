@@ -62,6 +62,8 @@ type Store interface {
 	ProjectSchedules(context.Context, string) (map[string][]byte, error)
 	SaveProjectSchedule(context.Context, string, []byte, bool) error
 	ProjectBoards(context.Context, string) (map[string][]byte, error)
+	PutWorkflow(context.Context, string, string, string, []byte) error
+	WorkflowRecords(context.Context, string, string, string) ([][]byte, error)
 	SaveProjectBoard(context.Context, string, []byte, bool) error
 	Close() error
 

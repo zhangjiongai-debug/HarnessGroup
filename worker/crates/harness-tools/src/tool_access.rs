@@ -119,7 +119,7 @@ impl ToolAccessConfig {
                     || self.role == AgentRole::Teammate
             }
             ToolCategory::Schedule => self.schedule_tools_enabled,
-            ToolCategory::Workflow => self.workflow_tools_enabled,
+            ToolCategory::Workflow => self.workflow_tools_enabled && self.role == AgentRole::Main,
             ToolCategory::Core | ToolCategory::Subagent | ToolCategory::Mcp => true,
         }
     }
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn collaboration_tools_follow_role_and_switches() {
         let defs = crate::collaboration::definitions();
-        assert_eq!(defs.len(), 16);
+        assert_eq!(defs.len(), 17);
         let mut access = ToolAccessConfig::default();
         let visible = |cfg: &ToolAccessConfig, name: &str| {
             let (cat, write) = classify_tool(name);
@@ -282,6 +282,8 @@ mod tests {
         assert!(defs.iter().all(|d| !visible(&access, &d.name)));
         access.task_graph_tools_enabled = true;
         assert_eq!(defs.iter().filter(|d| visible(&access, &d.name)).count(), 6);
+        access.workflow_tools_enabled = true;
+        assert!(visible(&access, "Workflow"));
         access.schedule_tools_enabled = true;
         for name in ["schedule_cron", "cancel_cron", "list_crons"] {
             assert!(visible(&access, name));

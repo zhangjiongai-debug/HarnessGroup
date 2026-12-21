@@ -5,6 +5,7 @@ enum InspectorTab: String, CaseIterable {
     case approvals = "审批"
     case activity = "活动"
     case tasks = "任务"
+    case workflows = "工作流"
     case schedules = "定时"
     case team = "团队"
     case changes = "变更"
@@ -19,6 +20,7 @@ enum InspectorTab: String, CaseIterable {
         case .approvals: "hand.raised"
         case .activity: "list.bullet.rectangle"
         case .tasks: "checklist"
+        case .workflows: "flowchart"
         case .schedules: "clock"
         case .team: "person.2"
         case .changes: "arrow.triangle.branch"
@@ -104,7 +106,7 @@ struct InspectorColumnView: View {
                                 boardPanel
                                 Divider()
                                 approvalsSection
-                            case .team, .schedules: boardPanel
+                            case .team, .schedules, .workflows: boardPanel
                             case .activity: activitySection
                             case .tasks:
                                 boardPanel

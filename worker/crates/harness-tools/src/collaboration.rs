@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 pub fn definitions() -> Vec<ToolDefinition> {
     let operations = [
+        ("Workflow", "Omit name to list project workflows and required parameters. Run by name with args object. Each step has no tools: supply all source text in args. To retry, pass resume_from_run_id and omit args to reuse original inputs.", "name args resume_from_run_id", 0),
         ("schedule_cron", "Schedule a prompt with five cron fields (minute hour day month weekday). Timezone defaults to control server local time, or supply an IANA timezone. recurring and durable default true. isolated starts fresh, session posts to this session.", "cron prompt recurring durable mode timezone", 2),
         ("list_crons", "List scheduled rules in this project.", "", 0),
         ("cancel_cron", "Delete a rule by id without stopping its existing runs.", "id", 1),
@@ -92,6 +93,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             let mut props = json!({});
             for key in &fields {
                 props[*key] = match *key {
+                    "args" => json!({"type":"object"}),
                     "addBlockedBy" => json!({"type":"array","items":{"type":"string"}}),
                     "mode" => json!({"type":"string","enum":["isolated","session"]}),
                     "recurring" | "durable" | "require_plan" | "approve" => {
@@ -128,7 +130,11 @@ impl ProjectClient {
     pub async fn invoke(&self, op: &str, input: &Value) -> ToolExecutionOutput {
         let result = async {
             let client = reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(20))
+                .timeout(std::time::Duration::from_secs(if op == "Workflow" {
+                    3610
+                } else {
+                    20
+                }))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?;
             let r = client

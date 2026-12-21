@@ -17,7 +17,7 @@ EXEC = "/harness.v1.ExecutionService/"
 CAT = "/harness.v1.CatalogService/"
 
 
-def run(schedule_test=None):
+def run(schedule_test=None, *, workflow=False):
     with ExitStack() as stack:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
         cp = f"127.0.0.1:{free_port()}"
@@ -59,7 +59,8 @@ def run(schedule_test=None):
         connect_unary(url, CAT + "UpsertProject", {"project": {
             "id": "test", "name": "D01", "defaultPolicy": {
                 "permissionMode": "PERMISSION_MODE_AUTO_APPROVE",
-                "toolFeatures": {"teamToolsEnabled": True, "scheduleToolsEnabled": schedule_test is not None}, "memory": {"disabled": True}}}})
+                "toolFeatures": {"teamToolsEnabled": not workflow, "workflowToolsEnabled": workflow,
+                                 "scheduleToolsEnabled": schedule_test is not None and not workflow}, "memory": {"disabled": True}}}})
         sid = connect_unary(url, CAT + "CreateSession", {
             "projectId": "test", "title": "D01"})["session"]["summary"]["id"]
 
@@ -76,6 +77,10 @@ def run(schedule_test=None):
 
         if schedule_test:
             schedule_test(main, lambda prompt: wait_run_terminal(url, submit(prompt)), board, sid)
+            if workflow:
+                session = connect_unary(url, CAT + "GetSession", {"sessionId": sid})["session"]
+                usages = [u for u in session["usageRecords"] if u.get("category") == "USAGE_CATEGORY_WORKFLOW"]
+                assert len(usages) == 2, usages
             return
 
         def wait(predicate):

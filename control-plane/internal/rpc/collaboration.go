@@ -22,7 +22,7 @@ type assignment struct {
 	run   string
 }
 type runGrant struct {
-	schedule, tasks              bool
+	workflow, schedule, tasks    bool
 	target                       *v1.ComputeTarget
 	project, actor, model, token string
 	team, readonly, gated        bool
@@ -33,10 +33,11 @@ type runGrant struct {
 func (s *ExecutionService) bindCollaboration(ctx context.Context, b *v1.TaskDispatchBundle, msg *v1.SubmitTurnRequest) error {
 	a, _ := ctx.Value(teamKey{}).(*assignment)
 	f := b.Policy.GetToolFeatures()
-	if a == nil && !f.GetTeamToolsEnabled() && !f.GetTaskGraphToolsEnabled() && !f.GetScheduleToolsEnabled() {
+	if a == nil && !f.GetTeamToolsEnabled() && !f.GetTaskGraphToolsEnabled() && !f.GetScheduleToolsEnabled() && !f.GetWorkflowToolsEnabled() {
 		return nil
 	}
 	g := runGrant{
+		workflow: a == nil && msg.InlineDispatch == nil && f.GetWorkflowToolsEnabled(),
 		schedule: a == nil && msg.InlineDispatch == nil && f.GetScheduleToolsEnabled(),
 		tasks:    a != nil || f.GetTaskGraphToolsEnabled() || f.GetTeamToolsEnabled(),
 		target:   msg.Target, project: b.ProjectId, actor: "lead:" + b.SessionId,
@@ -82,7 +83,7 @@ func (s *ExecutionService) collaboration(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Content-Type", "application/json")
 	enc := json.NewEncoder(w)
 	var c boardCommand
-	if r.Method != "POST" || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") || json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&c) != nil {
+	if r.Method != "POST" || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&c) != nil {
 		w.WriteHeader(400)
 		enc.Encode(map[string]string{"message": "请求格式错误"})
 		return
@@ -130,6 +131,11 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 		c.Project = g.project
 		c.Input.Model = g.model
 		switch op {
+		case "Workflow":
+			c.Input.Session = rec.SessionId
+			if !g.workflow || g.readonly {
+				return nil, errors.New("当前策略禁止工作流")
+			}
 		case "schedule_cron", "list_crons", "cancel_cron":
 			if !g.schedule || (g.readonly && op != "list_crons") {
 				return nil, errors.New("当前策略禁止定时操作")
@@ -165,6 +171,8 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 		return nil, err
 	}
 	switch op {
+	case "Workflow", "list_workflows", "save_workflow", "delete_workflow", "run_workflow", "get_workflow_run":
+		return s.workflowCommand(ctx, c)
 	case "schedule_cron", "list_crons", "cancel_cron", "enable_cron", "run_cron", "stop_cron_run":
 		return s.cronCommand(ctx, c)
 	}

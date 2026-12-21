@@ -68,6 +68,15 @@ CREATE TABLE IF NOT EXISTS projects (
 	updated_at_ms INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS workflows (
+ project TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL,
+ PRIMARY KEY(project,kind,id)
+);
+CREATE TRIGGER IF NOT EXISTS delete_project_workflows AFTER DELETE ON projects
+BEGIN DELETE FROM workflows WHERE project=OLD.id; END;
+UPDATE workflows SET data=json_set(data,'$.status','failed','$.error','控制端重启，运行中断')
+ WHERE kind='run' AND json_extract(data,'$.status')='running';
+
 CREATE TABLE IF NOT EXISTS project_schedules (
  project_id TEXT PRIMARY KEY, data BLOB NOT NULL, active INTEGER NOT NULL DEFAULT 0
 );

@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -57,6 +58,9 @@ type board struct {
 	Plans    []*teamPlan    `json:"plans"`
 }
 type commandInput struct {
+	Definition                                                    string
+	Args                                                          json.RawMessage
+	Resume                                                        string `json:"resume_from_run_id"`
 	ID, Cron, Timezone, Mode, Session, Worker, Selector, Template string
 	Recurring, Durable, Enabled                                   *bool
 	Subject, Description, Worktree                                string

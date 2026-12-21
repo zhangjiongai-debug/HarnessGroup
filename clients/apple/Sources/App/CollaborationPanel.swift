@@ -26,7 +26,9 @@ struct CollaborationPanel: View {
                 Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     .onTapGesture { failure = "" }
             }
-            if tab == .schedules {
+            if tab == .workflows {
+                WorkflowPanel(board: board, send: send)
+            } else if tab == .schedules {
                 SchedulePanel(board: board, send: send)
             } else if tab == .tasks { graph } else {
                 if tab == .team { members }
@@ -38,7 +40,7 @@ struct CollaborationPanel: View {
         .buttonStyle(.bordered).controlSize(.small).disabled(busy)
         .task {
             while !Task.isCancelled {
-                if !busy { await request(tab == .schedules ? "list_crons" : "snapshot", BoardInput()) }
+                if !busy { await request(tab == .workflows ? "list_workflows" : tab == .schedules ? "list_crons" : "snapshot", BoardInput()) }
                 do { try await Task.sleep(for: .seconds(3)) } catch { break }
             }
         }
@@ -67,8 +69,19 @@ struct CollaborationPanel: View {
             let result = try await client.projectBoard(project, op, input)
             guard !Task.isCancelled, revision == expected, store.activeClient === client,
                   project == store.selectedProjectID else { return }
-            board = result
-            if op != "snapshot" && op != "list_crons" { failure = "" }
+            if op == "run_workflow" {
+                board.runId = result.runId
+            } else if op == "get_workflow_run" {
+                board.detail = result.detail
+                board.arguments = result.arguments
+            } else {
+                var next = result
+                next.detail = board.detail
+                next.arguments = board.arguments
+                next.runId = board.runId
+                board = next
+            }
+            if op != "snapshot" && op != "list_crons" && op != "list_workflows" { failure = "" }
             done()
         } catch {
             if !Task.isCancelled && revision == expected { failure = error.localizedDescription }

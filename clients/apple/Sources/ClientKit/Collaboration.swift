@@ -29,6 +29,26 @@ struct ProjectBoard: Decodable {
         let manual, done: Bool
         let at, input, output: Int64
     }
+    struct Workflow: Decodable, Identifiable {
+        let name, description, definition: String
+        let params: [String: String]
+        var id: String { name }
+    }
+    struct WorkflowRun: Decodable, Identifiable {
+        struct Step: Decodable {
+            let phase, label, status, result, error, prompt, key: String
+            let input, output: Int64
+        }
+        let id, name, model, status, error: String
+        let result: String?
+        let calls, cached: Int
+        let at, input, output: Int64
+        let steps: [Step]?
+    }
+    var workflows: [Workflow]?
+    var history: [WorkflowRun]?
+    var detail: WorkflowRun?
+    var arguments, runId: String?
     var rules: [Rule]?
     var runs: [ScheduledRun]?
     var tasks: [Item]?
@@ -38,6 +58,7 @@ struct ProjectBoard: Decodable {
 }
 
 struct BoardInput: Encodable {
+    var definition, args, resume_from_run_id: String?
     var subject, worktree, task_id: String?
     var addBlockedBy: [String]?
     var name, role, model, prompt: String?
