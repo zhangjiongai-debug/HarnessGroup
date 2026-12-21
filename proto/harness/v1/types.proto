@@ -271,6 +271,7 @@ message ModelEndpoint {
   bool use_max_completion_tokens = 10;
   map<string, string> extra_headers = 11;
   ReasoningEffort reasoning_effort = 12;
+  string reasoning_level = 13;
 }
 
 message ModelRouting {

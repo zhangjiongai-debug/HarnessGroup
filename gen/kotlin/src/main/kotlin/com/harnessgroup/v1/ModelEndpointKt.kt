@@ -301,6 +301,23 @@ public object ModelEndpointKt {
     public fun clearReasoningEffort() {
       _builder.clearReasoningEffort()
     }
+
+    /**
+     * `string reasoning_level = 13 [json_name = "reasoningLevel"];`
+     */
+    public var reasoningLevel: kotlin.String
+      @kotlin.jvm.JvmName("getReasoningLevel")
+        get() = _builder.reasoningLevel
+      @kotlin.jvm.JvmName("setReasoningLevel")
+        set(value) {
+        _builder.reasoningLevel = value
+      }
+    /**
+     * `string reasoning_level = 13 [json_name = "reasoningLevel"];`
+     */
+    public fun clearReasoningLevel() {
+      _builder.clearReasoningLevel()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

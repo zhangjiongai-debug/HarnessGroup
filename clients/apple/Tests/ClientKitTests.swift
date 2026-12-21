@@ -561,6 +561,23 @@ struct ClientKitTestRunner {
         profile.model = "Beta (test)"
         assert(profile.pickerTitle(endpointID: endpoint) == "Beta")
 
+        var chat = profile
+        chat.kind = .chatGPT
+        chat.model = "a"
+        chat.compactionModel = "b"
+        let catalog = try JSONDecoder().decode([CatalogModel].self, from: Data(#"[{"id":"a","defaultReasoningLevel":"medium","supportedReasoningLevels":[{"effort":"medium"},{"effort":"ultra","description":"Deep"}]},{"id":"b","supportedReasoningLevels":[{"effort":"max"}]}]"#.utf8))
+        let choices = ReasoningOptions(profile: chat, catalog: catalog)
+        assert(choices.levels == [.automatic, .medium, .provider("ultra")])
+        assert(choices.detail(.provider("ultra")) == "Deep")
+        assert(choices.title(.automatic).contains("medium"))
+        assert(choices.validated(.minimal) == .automatic)
+        assert(ReasoningOptions(profile: chat, catalog: catalog, compaction: true).levels == [.automatic, .provider("max")])
+        chat.reasoningLevel = .provider("ultra")
+        chat.compactionReasoningLevel = .provider("max")
+        let roundTrip = try JSONDecoder().decode(ModelProfileDTO.self, from: JSONEncoder().encode(chat))
+        assert(roundTrip.reasoningLevel == chat.reasoningLevel && roundTrip.compactionReasoningLevel == chat.compactionReasoningLevel)
+        let preference = try JSONEncoder().encode(chat.reasoningLevel)
+        assert(String(decoding: preference, as: UTF8.self) == #""provider:ultra""#)
         for effort in ReasoningLevel.allCases {
             profile.reasoningLevel = effort
             let data = try JSONEncoder().encode(profile)

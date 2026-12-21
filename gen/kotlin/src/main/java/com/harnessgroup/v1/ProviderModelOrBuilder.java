@@ -11,6 +11,42 @@ public interface ProviderModelOrBuilder extends
     com.google.protobuf.MessageOrBuilder {
 
   /**
+   * <code>string default_reasoning_level = 3 [json_name = "defaultReasoningLevel"];</code>
+   * @return The defaultReasoningLevel.
+   */
+  java.lang.String getDefaultReasoningLevel();
+  /**
+   * <code>string default_reasoning_level = 3 [json_name = "defaultReasoningLevel"];</code>
+   * @return The bytes for defaultReasoningLevel.
+   */
+  com.google.protobuf.ByteString
+      getDefaultReasoningLevelBytes();
+
+  /**
+   * <code>repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.SupportedReasoningLevel> 
+      getSupportedReasoningLevelsList();
+  /**
+   * <code>repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];</code>
+   */
+  com.harnessgroup.v1.SupportedReasoningLevel getSupportedReasoningLevels(int index);
+  /**
+   * <code>repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];</code>
+   */
+  int getSupportedReasoningLevelsCount();
+  /**
+   * <code>repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.SupportedReasoningLevelOrBuilder> 
+      getSupportedReasoningLevelsOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];</code>
+   */
+  com.harnessgroup.v1.SupportedReasoningLevelOrBuilder getSupportedReasoningLevelsOrBuilder(
+      int index);
+
+  /**
    * <code>string id = 1 [json_name = "id"];</code>
    * @return The id.
    */

@@ -50,12 +50,12 @@ struct ModelSettingsView: View {
             }
         }
         .disabled(saving || store.isConnecting)
-        .onChange(of: current?.reasoningEffort) { _, _ in
+        .onChange(of: current?.reasoningLevel) { _, _ in
             guard let current, original?.id == current.id else { return }
-            if profile.reasoningEffort == original?.reasoningEffort {
-                profile.reasoningEffort = current.reasoningEffort
+            if profile.reasoningLevel == original?.reasoningLevel {
+                profile.reasoningLevel = current.reasoningLevel
             }
-            original?.reasoningEffort = current.reasoningEffort
+            original?.reasoningLevel = current.reasoningLevel
         }
         .onChange(of: profile.baseUrl) { resetCatalog() }
         .onChange(of: profile.kind) { _, newKind in
@@ -205,18 +205,20 @@ struct ModelSettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if profile.kind.usesResponsesAPI {
-                    Picker("任务思考级别", selection: $profile.reasoningLevel) {
-                        ForEach(ReasoningLevel.allCases) { level in Text(level.title).tag(level) }
+                    let choices = ReasoningOptions(profile: profile, catalog: options)
+                    Picker("任务思考级别", selection: Binding(get: { choices.validated(profile.reasoningLevel) }, set: { profile.reasoningLevel = $0 })) {
+                        ForEach(choices.levels) { level in Text(choices.title(level)).tag(level).help(choices.detail(level)) }
                     }
                 }
                 compactionModelField
                 if profile.kind.usesResponsesAPI {
-                    Picker("压缩思考级别", selection: $profile.compactionReasoningLevel) {
+                    let choices = ReasoningOptions(profile: profile, catalog: options, compaction: true)
+                    Picker("压缩思考级别", selection: Binding(get: { profile.compactionReasoningLevel.map(choices.validated) }, set: { profile.compactionReasoningLevel = $0 })) {
                         Text("跟随任务模型").tag(Optional<ReasoningLevel>.none)
                         Divider()
-                        ForEach(ReasoningLevel.allCases) { level in Text(level.title).tag(Optional(level)) }
+                        ForEach(choices.levels) { level in Text(choices.title(level)).tag(Optional(level)).help(choices.detail(level)) }
                     }
-                    .help(profile.compactionReasoningLevel?.menuDetail ?? "使用与任务模型相同的思考级别")
+                    .help(profile.compactionReasoningLevel.map(choices.detail) ?? "使用与任务模型相同的思考级别")
                 }
             } footer: {
                 if let fetchError {
@@ -433,7 +435,13 @@ struct ModelSettingsView: View {
                 Task {
                     defer { saving = false }
                     do {
-                        let result = try await store.saveModelProfile(profile, apiKey: apiKey, endpointID: endpointID)
+                        var draft = profile
+                        if draft.kind == .chatGPT && !options.isEmpty {
+                            draft.reasoningLevel = ReasoningOptions(profile: draft, catalog: options).validated(draft.reasoningLevel)
+                            let compression = ReasoningOptions(profile: draft, catalog: options, compaction: true)
+                            draft.compactionReasoningLevel = draft.compactionReasoningLevel.map(compression.validated)
+                        }
+                        let result = try await store.saveModelProfile(draft, apiKey: apiKey, endpointID: endpointID)
                         if let original,
                             ModelCatalog.cacheKey(endpointID: endpointID, profile: original)
                                 != ModelCatalog.cacheKey(endpointID: endpointID, profile: result)

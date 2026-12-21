@@ -402,4 +402,28 @@ public interface SubmitTurnRequestOrBuilder extends
    * @return The mainReasoningEffort.
    */
   com.harnessgroup.v1.ReasoningEffort getMainReasoningEffort();
+
+  /**
+   * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+   * @return The mainReasoningLevel.
+   */
+  java.lang.String getMainReasoningLevel();
+  /**
+   * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+   * @return The bytes for mainReasoningLevel.
+   */
+  com.google.protobuf.ByteString
+      getMainReasoningLevelBytes();
+
+  /**
+   * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+   * @return The lightweightReasoningLevel.
+   */
+  java.lang.String getLightweightReasoningLevel();
+  /**
+   * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+   * @return The bytes for lightweightReasoningLevel.
+   */
+  com.google.protobuf.ByteString
+      getLightweightReasoningLevelBytes();
 }

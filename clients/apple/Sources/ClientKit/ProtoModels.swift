@@ -1774,6 +1774,8 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
     var useMaxCompletionTokens: Bool = false
     var extraHeaders: [String: String]?
     var reasoningEffort: String?
+    var providerLevel: String?
+    var compactionProviderLevel: String?
     var stream: Bool = true
     var isDefault: Bool = false
     var oauthConnected: Bool = false
@@ -1803,6 +1805,8 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
         case temperature, useMaxCompletionTokens, extraHeaders, reasoningEffort
         case oauthConnected, oauthEmail, oauthPlanUsageEnabled, oauthExpiresAtUnixMs, oauthReauthRequired
         case compactionModel, compactionReasoningEffort
+        case providerLevel = "reasoningLevel"
+        case compactionProviderLevel = "compactionReasoningLevel"
     }
     init(
         id: String = "",
@@ -1848,6 +1852,8 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
         }
         oauthReauthRequired = (try? c.decodeIfPresent(Bool.self, forKey: .oauthReauthRequired)) ?? false
         compactionModel = (try? c.decodeIfPresent(String.self, forKey: .compactionModel)) ?? ""
+        providerLevel = try? c.decodeIfPresent(String.self, forKey: .providerLevel)
+        compactionProviderLevel = try? c.decodeIfPresent(String.self, forKey: .compactionProviderLevel)
         compactionReasoningEffort = try? c.decodeIfPresent(String.self, forKey: .compactionReasoningEffort)
     }
 }
@@ -2072,6 +2078,7 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var workspaceOverride: WorkspaceSourceDTO?
     var mainModelProfileId: String?
     var mainReasoningEffort: String?
+    var mainReasoningLevel: String?
     var evaluatorModelProfileId: String?
     var auxiliaryModelProfileId: String?
     var lightweightModelProfileId: String?

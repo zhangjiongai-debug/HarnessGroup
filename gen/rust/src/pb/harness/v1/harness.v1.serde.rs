@@ -18963,6 +18963,9 @@ impl serde::Serialize for ModelEndpoint {
         if self.reasoning_effort != 0 {
             len += 1;
         }
+        if !self.reasoning_level.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ModelEndpoint", len)?;
         if !self.profile_id.is_empty() {
             struct_ser.serialize_field("profileId", &self.profile_id)?;
@@ -19004,6 +19007,9 @@ impl serde::Serialize for ModelEndpoint {
                 .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.reasoning_effort)))?;
             struct_ser.serialize_field("reasoningEffort", &v)?;
         }
+        if !self.reasoning_level.is_empty() {
+            struct_ser.serialize_field("reasoningLevel", &self.reasoning_level)?;
+        }
         struct_ser.end()
     }
 }
@@ -19033,6 +19039,8 @@ impl<'de> serde::Deserialize<'de> for ModelEndpoint {
             "extraHeaders",
             "reasoning_effort",
             "reasoningEffort",
+            "reasoning_level",
+            "reasoningLevel",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -19049,6 +19057,7 @@ impl<'de> serde::Deserialize<'de> for ModelEndpoint {
             UseMaxCompletionTokens,
             ExtraHeaders,
             ReasoningEffort,
+            ReasoningLevel,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -19082,6 +19091,7 @@ impl<'de> serde::Deserialize<'de> for ModelEndpoint {
                             "useMaxCompletionTokens" | "use_max_completion_tokens" => Ok(GeneratedField::UseMaxCompletionTokens),
                             "extraHeaders" | "extra_headers" => Ok(GeneratedField::ExtraHeaders),
                             "reasoningEffort" | "reasoning_effort" => Ok(GeneratedField::ReasoningEffort),
+                            "reasoningLevel" | "reasoning_level" => Ok(GeneratedField::ReasoningLevel),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -19113,6 +19123,7 @@ impl<'de> serde::Deserialize<'de> for ModelEndpoint {
                 let mut use_max_completion_tokens__ = None;
                 let mut extra_headers__ = None;
                 let mut reasoning_effort__ = None;
+                let mut reasoning_level__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::ProfileId => {
@@ -19193,6 +19204,12 @@ impl<'de> serde::Deserialize<'de> for ModelEndpoint {
                             }
                             reasoning_effort__ = Some(map_.next_value::<ReasoningEffort>()? as i32);
                         }
+                        GeneratedField::ReasoningLevel => {
+                            if reasoning_level__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("reasoningLevel"));
+                            }
+                            reasoning_level__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(ModelEndpoint {
@@ -19208,6 +19225,7 @@ impl<'de> serde::Deserialize<'de> for ModelEndpoint {
                     use_max_completion_tokens: use_max_completion_tokens__.unwrap_or_default(),
                     extra_headers: extra_headers__.unwrap_or_default(),
                     reasoning_effort: reasoning_effort__.unwrap_or_default(),
+                    reasoning_level: reasoning_level__.unwrap_or_default(),
                 })
             }
         }
@@ -19285,6 +19303,12 @@ impl serde::Serialize for ModelProfile {
         if self.compaction_reasoning_effort.is_some() {
             len += 1;
         }
+        if !self.reasoning_level.is_empty() {
+            len += 1;
+        }
+        if !self.compaction_reasoning_level.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ModelProfile", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -19357,6 +19381,12 @@ impl serde::Serialize for ModelProfile {
                 .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", *v)))?;
             struct_ser.serialize_field("compactionReasoningEffort", &v)?;
         }
+        if !self.reasoning_level.is_empty() {
+            struct_ser.serialize_field("reasoningLevel", &self.reasoning_level)?;
+        }
+        if !self.compaction_reasoning_level.is_empty() {
+            struct_ser.serialize_field("compactionReasoningLevel", &self.compaction_reasoning_level)?;
+        }
         struct_ser.end()
     }
 }
@@ -19403,6 +19433,10 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
             "compactionModel",
             "compaction_reasoning_effort",
             "compactionReasoningEffort",
+            "reasoning_level",
+            "reasoningLevel",
+            "compaction_reasoning_level",
+            "compactionReasoningLevel",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -19428,6 +19462,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
             OauthReauthRequired,
             CompactionModel,
             CompactionReasoningEffort,
+            ReasoningLevel,
+            CompactionReasoningLevel,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -19470,6 +19506,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                             "oauthReauthRequired" | "oauth_reauth_required" => Ok(GeneratedField::OauthReauthRequired),
                             "compactionModel" | "compaction_model" => Ok(GeneratedField::CompactionModel),
                             "compactionReasoningEffort" | "compaction_reasoning_effort" => Ok(GeneratedField::CompactionReasoningEffort),
+                            "reasoningLevel" | "reasoning_level" => Ok(GeneratedField::ReasoningLevel),
+                            "compactionReasoningLevel" | "compaction_reasoning_level" => Ok(GeneratedField::CompactionReasoningLevel),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -19510,6 +19548,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                 let mut oauth_reauth_required__ = None;
                 let mut compaction_model__ = None;
                 let mut compaction_reasoning_effort__ = None;
+                let mut reasoning_level__ = None;
+                let mut compaction_reasoning_level__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -19646,6 +19686,18 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                             }
                             compaction_reasoning_effort__ = map_.next_value::<::std::option::Option<ReasoningEffort>>()?.map(|x| x as i32);
                         }
+                        GeneratedField::ReasoningLevel => {
+                            if reasoning_level__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("reasoningLevel"));
+                            }
+                            reasoning_level__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::CompactionReasoningLevel => {
+                            if compaction_reasoning_level__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("compactionReasoningLevel"));
+                            }
+                            compaction_reasoning_level__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(ModelProfile {
@@ -19670,6 +19722,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                     oauth_reauth_required: oauth_reauth_required__.unwrap_or_default(),
                     compaction_model: compaction_model__.unwrap_or_default(),
                     compaction_reasoning_effort: compaction_reasoning_effort__,
+                    reasoning_level: reasoning_level__.unwrap_or_default(),
+                    compaction_reasoning_level: compaction_reasoning_level__.unwrap_or_default(),
                 })
             }
         }
@@ -20398,6 +20452,12 @@ impl serde::Serialize for ProviderModel {
     {
         use serde::ser::SerializeStruct;
         let mut len = 0;
+        if !self.default_reasoning_level.is_empty() {
+            len += 1;
+        }
+        if !self.supported_reasoning_levels.is_empty() {
+            len += 1;
+        }
         if !self.id.is_empty() {
             len += 1;
         }
@@ -20405,6 +20465,12 @@ impl serde::Serialize for ProviderModel {
             len += 1;
         }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ProviderModel", len)?;
+        if !self.default_reasoning_level.is_empty() {
+            struct_ser.serialize_field("defaultReasoningLevel", &self.default_reasoning_level)?;
+        }
+        if !self.supported_reasoning_levels.is_empty() {
+            struct_ser.serialize_field("supportedReasoningLevels", &self.supported_reasoning_levels)?;
+        }
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
         }
@@ -20421,6 +20487,10 @@ impl<'de> serde::Deserialize<'de> for ProviderModel {
         D: serde::Deserializer<'de>,
     {
         const FIELDS: &[&str] = &[
+            "default_reasoning_level",
+            "defaultReasoningLevel",
+            "supported_reasoning_levels",
+            "supportedReasoningLevels",
             "id",
             "display_name",
             "displayName",
@@ -20428,6 +20498,8 @@ impl<'de> serde::Deserialize<'de> for ProviderModel {
 
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
+            DefaultReasoningLevel,
+            SupportedReasoningLevels,
             Id,
             DisplayName,
         }
@@ -20451,6 +20523,8 @@ impl<'de> serde::Deserialize<'de> for ProviderModel {
                         E: serde::de::Error,
                     {
                         match value {
+                            "defaultReasoningLevel" | "default_reasoning_level" => Ok(GeneratedField::DefaultReasoningLevel),
+                            "supportedReasoningLevels" | "supported_reasoning_levels" => Ok(GeneratedField::SupportedReasoningLevels),
                             "id" => Ok(GeneratedField::Id),
                             "displayName" | "display_name" => Ok(GeneratedField::DisplayName),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
@@ -20472,10 +20546,24 @@ impl<'de> serde::Deserialize<'de> for ProviderModel {
                 where
                     V: serde::de::MapAccess<'de>,
             {
+                let mut default_reasoning_level__ = None;
+                let mut supported_reasoning_levels__ = None;
                 let mut id__ = None;
                 let mut display_name__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
+                        GeneratedField::DefaultReasoningLevel => {
+                            if default_reasoning_level__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("defaultReasoningLevel"));
+                            }
+                            default_reasoning_level__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::SupportedReasoningLevels => {
+                            if supported_reasoning_levels__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("supportedReasoningLevels"));
+                            }
+                            supported_reasoning_levels__ = Some(map_.next_value()?);
+                        }
                         GeneratedField::Id => {
                             if id__.is_some() {
                                 return Err(serde::de::Error::duplicate_field("id"));
@@ -20491,6 +20579,8 @@ impl<'de> serde::Deserialize<'de> for ProviderModel {
                     }
                 }
                 Ok(ProviderModel {
+                    default_reasoning_level: default_reasoning_level__.unwrap_or_default(),
+                    supported_reasoning_levels: supported_reasoning_levels__.unwrap_or_default(),
                     id: id__.unwrap_or_default(),
                     display_name: display_name__.unwrap_or_default(),
                 })
@@ -28557,6 +28647,12 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.main_reasoning_effort.is_some() {
             len += 1;
         }
+        if !self.main_reasoning_level.is_empty() {
+            len += 1;
+        }
+        if !self.lightweight_reasoning_level.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.SubmitTurnRequest", len)?;
         if !self.project_id.is_empty() {
             struct_ser.serialize_field("projectId", &self.project_id)?;
@@ -28631,6 +28727,12 @@ impl serde::Serialize for SubmitTurnRequest {
                 .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", *v)))?;
             struct_ser.serialize_field("mainReasoningEffort", &v)?;
         }
+        if !self.main_reasoning_level.is_empty() {
+            struct_ser.serialize_field("mainReasoningLevel", &self.main_reasoning_level)?;
+        }
+        if !self.lightweight_reasoning_level.is_empty() {
+            struct_ser.serialize_field("lightweightReasoningLevel", &self.lightweight_reasoning_level)?;
+        }
         struct_ser.end()
     }
 }
@@ -28686,6 +28788,10 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             "autoTitle",
             "main_reasoning_effort",
             "mainReasoningEffort",
+            "main_reasoning_level",
+            "mainReasoningLevel",
+            "lightweight_reasoning_level",
+            "lightweightReasoningLevel",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -28713,6 +28819,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             ChatOnly,
             AutoTitle,
             MainReasoningEffort,
+            MainReasoningLevel,
+            LightweightReasoningLevel,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -28757,6 +28865,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             "chatOnly" | "chat_only" => Ok(GeneratedField::ChatOnly),
                             "autoTitle" | "auto_title" => Ok(GeneratedField::AutoTitle),
                             "mainReasoningEffort" | "main_reasoning_effort" => Ok(GeneratedField::MainReasoningEffort),
+                            "mainReasoningLevel" | "main_reasoning_level" => Ok(GeneratedField::MainReasoningLevel),
+                            "lightweightReasoningLevel" | "lightweight_reasoning_level" => Ok(GeneratedField::LightweightReasoningLevel),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -28799,6 +28909,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                 let mut chat_only__ = None;
                 let mut auto_title__ = None;
                 let mut main_reasoning_effort__ = None;
+                let mut main_reasoning_level__ = None;
+                let mut lightweight_reasoning_level__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::ProjectId => {
@@ -28939,6 +29051,18 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             }
                             main_reasoning_effort__ = map_.next_value::<::std::option::Option<ReasoningEffort>>()?.map(|x| x as i32);
                         }
+                        GeneratedField::MainReasoningLevel => {
+                            if main_reasoning_level__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("mainReasoningLevel"));
+                            }
+                            main_reasoning_level__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::LightweightReasoningLevel => {
+                            if lightweight_reasoning_level__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("lightweightReasoningLevel"));
+                            }
+                            lightweight_reasoning_level__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(SubmitTurnRequest {
@@ -28965,6 +29089,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                     chat_only: chat_only__,
                     auto_title: auto_title__.unwrap_or_default(),
                     main_reasoning_effort: main_reasoning_effort__,
+                    main_reasoning_level: main_reasoning_level__.unwrap_or_default(),
+                    lightweight_reasoning_level: lightweight_reasoning_level__.unwrap_or_default(),
                 })
             }
         }
@@ -29322,6 +29448,114 @@ impl<'de> serde::Deserialize<'de> for SubscribeRunEventsRequest {
             }
         }
         deserializer.deserialize_struct("harness.v1.SubscribeRunEventsRequest", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SupportedReasoningLevel {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.effort.is_empty() {
+            len += 1;
+        }
+        if !self.description.is_empty() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("harness.v1.SupportedReasoningLevel", len)?;
+        if !self.effort.is_empty() {
+            struct_ser.serialize_field("effort", &self.effort)?;
+        }
+        if !self.description.is_empty() {
+            struct_ser.serialize_field("description", &self.description)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SupportedReasoningLevel {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "effort",
+            "description",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Effort,
+            Description,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "effort" => Ok(GeneratedField::Effort),
+                            "description" => Ok(GeneratedField::Description),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SupportedReasoningLevel;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct harness.v1.SupportedReasoningLevel")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SupportedReasoningLevel, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut effort__ = None;
+                let mut description__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Effort => {
+                            if effort__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("effort"));
+                            }
+                            effort__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Description => {
+                            if description__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("description"));
+                            }
+                            description__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(SupportedReasoningLevel {
+                    effort: effort__.unwrap_or_default(),
+                    description: description__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("harness.v1.SupportedReasoningLevel", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for TaskCommitBundle {

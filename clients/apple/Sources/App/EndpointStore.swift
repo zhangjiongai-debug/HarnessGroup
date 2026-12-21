@@ -812,7 +812,8 @@ final class EndpointStore: ObservableObject {
             target: targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID),
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
-            mainReasoningEffort: sessionEffort?.rawValue,
+            mainReasoningEffort: validatedSessionEffort?.enumValue,
+            mainReasoningLevel: validatedSessionEffort?.providerValue,
             policyOverride: currentPolicy(),
             policyOverrideFields: currentPolicyFields
         )
@@ -1828,7 +1829,8 @@ final class EndpointStore: ObservableObject {
             target: target,
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
-            mainReasoningEffort: sessionEffort?.rawValue,
+            mainReasoningEffort: validatedSessionEffort?.enumValue,
+            mainReasoningLevel: validatedSessionEffort?.providerValue,
             evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
             auxiliaryModelProfileId: auxiliaryID.isEmpty ? nil : auxiliaryID,
             lightweightModelProfileId: compressionID.isEmpty ? nil : compressionID,
@@ -1921,7 +1923,8 @@ final class EndpointStore: ObservableObject {
             target: target,
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
-            mainReasoningEffort: sessionEffort?.rawValue,
+            mainReasoningEffort: validatedSessionEffort?.enumValue,
+            mainReasoningLevel: validatedSessionEffort?.providerValue,
             evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
             auxiliaryModelProfileId: auxiliaryID.isEmpty ? nil : auxiliaryID,
             lightweightModelProfileId: compressionID.isEmpty ? nil : compressionID,
@@ -2438,8 +2441,29 @@ final class EndpointStore: ObservableObject {
         return models
     }
 
+    func reasoningOptions(for profile: ModelProfileDTO) -> ReasoningOptions {
+        ReasoningOptions(profile: profile, catalog: ModelCatalog.cached(endpointID: selectedEndpointID, profile: profile))
+    }
+
     func reasoningLevel(for profile: ModelProfileDTO) -> ReasoningLevel {
-        profile.id == selectedModelProfileID ? sessionEffort ?? profile.reasoningLevel : profile.reasoningLevel
+        let level = profile.id == selectedModelProfileID ? sessionEffort ?? profile.reasoningLevel : profile.reasoningLevel
+        return reasoningOptions(for: profile).validated(level)
+    }
+
+    private var validatedSessionEffort: ReasoningLevel? {
+        guard sessionEffort != nil, let profile = selectedModelProfile else { return nil }
+        return reasoningLevel(for: profile)
+    }
+
+    func refreshReasoningCatalogs() async {
+        let endpointID = selectedEndpointID
+        for profile in modelProfiles where profile.kind == .chatGPT && profile.isCredentialReady {
+            guard !Task.isCancelled, selectedEndpointID == endpointID else { return }
+            if let models = try? await listProviderModels(.saved(id: profile.id), endpointID: endpointID), !models.isEmpty {
+                ModelCatalog.cache(models, endpointID: endpointID, profile: profile)
+                objectWillChange.send()
+            }
+        }
     }
 
     func selectModel(_ id: String, level: ReasoningLevel? = nil) {
@@ -2478,7 +2502,7 @@ final class EndpointStore: ObservableObject {
         let sessionID = selectedSessionID
         lastPreferenceTime = max(lastPreferenceTime + 1, Int64(Date().timeIntervalSince1970 * 1000))
         let saved = ClientSessionPreferences(modelProfileId: selectedModelProfileID,
-            reasoningEffort: sessionEffort ?? selectedModelProfile?.reasoningLevel ?? .automatic,
+            reasoningEffort: selectedModelProfile.map { reasoningLevel(for: $0) } ?? .automatic,
             permissionMode: sessionPermission, updatedAtMs: lastPreferenceTime)
         let previous = preferenceWrites[key]
         preferenceWrites[key] = Task {

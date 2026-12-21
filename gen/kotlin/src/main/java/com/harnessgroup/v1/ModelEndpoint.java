@@ -39,6 +39,7 @@ private static final long serialVersionUID = 0L;
     apiKey_ = "";
     model_ = "";
     reasoningEffort_ = 0;
+    reasoningLevel_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -435,6 +436,45 @@ java.lang.String defaultValue) {
     return result == null ? com.harnessgroup.v1.ReasoningEffort.UNRECOGNIZED : result;
   }
 
+  public static final int REASONING_LEVEL_FIELD_NUMBER = 13;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object reasoningLevel_ = "";
+  /**
+   * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+   * @return The reasoningLevel.
+   */
+  @java.lang.Override
+  public java.lang.String getReasoningLevel() {
+    java.lang.Object ref = reasoningLevel_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      reasoningLevel_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+   * @return The bytes for reasoningLevel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getReasoningLevelBytes() {
+    java.lang.Object ref = reasoningLevel_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      reasoningLevel_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -489,6 +529,9 @@ java.lang.String defaultValue) {
     }
     if (reasoningEffort_ != com.harnessgroup.v1.ReasoningEffort.REASONING_EFFORT_UNSPECIFIED.getNumber()) {
       output.writeEnum(12, reasoningEffort_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(reasoningLevel_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 13, reasoningLevel_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -545,6 +588,9 @@ java.lang.String defaultValue) {
       size += com.google.protobuf.CodedOutputStream
         .computeEnumSize(12, reasoningEffort_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(reasoningLevel_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(13, reasoningLevel_);
+    }
     return size;
   }
   @java.lang.Override
@@ -595,6 +641,8 @@ java.lang.String defaultValue) {
     if (!internalGetExtraHeaders().equals(
         other.internalGetExtraHeaders())) return false;
     if (reasoningEffort_ != other.reasoningEffort_) return false;
+    if (!getReasoningLevel()
+        .equals(other.getReasoningLevel())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -637,6 +685,8 @@ java.lang.String defaultValue) {
     }
     hash = (37 * hash) + REASONING_EFFORT_FIELD_NUMBER;
     hash = (53 * hash) + reasoningEffort_;
+    hash = (37 * hash) + REASONING_LEVEL_FIELD_NUMBER;
+    hash = (53 * hash) + getReasoningLevel().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -806,6 +856,7 @@ java.lang.String defaultValue) {
       useMaxCompletionTokens_ = false;
       internalGetMutableExtraHeaders().clear();
       reasoningEffort_ = 0;
+      reasoningLevel_ = "";
       return this;
     }
 
@@ -888,6 +939,10 @@ java.lang.String defaultValue) {
         result.reasoningEffort_ = reasoningEffort_;
         ;
       }
+      if (((from_bitField0_ & 0x00001000) != 0)) {
+        result.reasoningLevel_ = reasoningLevel_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -950,6 +1005,11 @@ java.lang.String defaultValue) {
       }
       if (other.reasoningEffort_ != 0) {
         setReasoningEffortValue(other.getReasoningEffortValue());
+      }
+      if (!other.getReasoningLevel().isEmpty()) {
+        reasoningLevel_ = other.reasoningLevel_;
+        bitField0_ |= 0x00001000;
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1039,6 +1099,11 @@ java.lang.String defaultValue) {
               bitField0_ |= 0x00000800;
               break;
             } // case 96
+            case 106: {
+              reasoningLevel_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00001000;
+              break;
+            } // case 106
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1780,6 +1845,78 @@ java.lang.String defaultValue) {
     public Builder clearReasoningEffort() {
       bitField0_ = (bitField0_ & ~0x00000800);
       reasoningEffort_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object reasoningLevel_ = "";
+    /**
+     * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+     * @return The reasoningLevel.
+     */
+    public java.lang.String getReasoningLevel() {
+      java.lang.Object ref = reasoningLevel_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        reasoningLevel_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+     * @return The bytes for reasoningLevel.
+     */
+    public com.google.protobuf.ByteString
+        getReasoningLevelBytes() {
+      java.lang.Object ref = reasoningLevel_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        reasoningLevel_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+     * @param value The reasoningLevel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReasoningLevel(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      reasoningLevel_ = value;
+      bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReasoningLevel() {
+      reasoningLevel_ = getDefaultInstance().getReasoningLevel();
+      bitField0_ = (bitField0_ & ~0x00001000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+     * @param value The bytes for reasoningLevel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReasoningLevelBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      reasoningLevel_ = value;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }

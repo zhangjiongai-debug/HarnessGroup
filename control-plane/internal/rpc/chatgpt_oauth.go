@@ -125,8 +125,9 @@ type chatGPTRefreshCall struct {
 // ChatGPTOAuthManager owns the Sign in with ChatGPT (SIWC) flow, vault storage,
 // JWT verification, automatic token refresh, and remote revocation on the Control Plane.
 type ChatGPTOAuthManager struct {
-	store store.Store
-	vault *hcrypto.Vault
+	reasoningCatalog sync.Map // profile ID -> reasoningSnapshot
+	store            store.Store
+	vault            *hcrypto.Vault
 
 	httpClient            *http.Client
 	issuer                string
@@ -137,10 +138,10 @@ type ChatGPTOAuthManager struct {
 	fallbackRevocationURL string
 	now                   func() time.Time
 
-	mu          sync.Mutex
-	pending     map[string]*pendingChatGPTAuth
-	refreshing  map[string]*chatGPTRefreshCall
-	jwksCache   []byte
+	mu           sync.Mutex
+	pending      map[string]*pendingChatGPTAuth
+	refreshing   map[string]*chatGPTRefreshCall
+	jwksCache    []byte
 	jwksCachedAt time.Time
 }
 

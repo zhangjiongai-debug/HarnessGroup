@@ -783,6 +783,40 @@ public object SubmitTurnRequestKt {
     public fun hasMainReasoningEffort(): kotlin.Boolean {
       return _builder.hasMainReasoningEffort()
     }
+
+    /**
+     * `string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];`
+     */
+    public var mainReasoningLevel: kotlin.String
+      @kotlin.jvm.JvmName("getMainReasoningLevel")
+        get() = _builder.mainReasoningLevel
+      @kotlin.jvm.JvmName("setMainReasoningLevel")
+        set(value) {
+        _builder.mainReasoningLevel = value
+      }
+    /**
+     * `string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];`
+     */
+    public fun clearMainReasoningLevel() {
+      _builder.clearMainReasoningLevel()
+    }
+
+    /**
+     * `string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];`
+     */
+    public var lightweightReasoningLevel: kotlin.String
+      @kotlin.jvm.JvmName("getLightweightReasoningLevel")
+        get() = _builder.lightweightReasoningLevel
+      @kotlin.jvm.JvmName("setLightweightReasoningLevel")
+        set(value) {
+        _builder.lightweightReasoningLevel = value
+      }
+    /**
+     * `string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];`
+     */
+    public fun clearLightweightReasoningLevel() {
+      _builder.clearLightweightReasoningLevel()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

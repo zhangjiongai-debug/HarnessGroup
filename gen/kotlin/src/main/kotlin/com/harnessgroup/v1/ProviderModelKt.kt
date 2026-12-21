@@ -30,6 +30,94 @@ public object ProviderModelKt {
     internal fun _build(): com.harnessgroup.v1.ProviderModel = _builder.build()
 
     /**
+     * `string default_reasoning_level = 3 [json_name = "defaultReasoningLevel"];`
+     */
+    public var defaultReasoningLevel: kotlin.String
+      @kotlin.jvm.JvmName("getDefaultReasoningLevel")
+        get() = _builder.defaultReasoningLevel
+      @kotlin.jvm.JvmName("setDefaultReasoningLevel")
+        set(value) {
+        _builder.defaultReasoningLevel = value
+      }
+    /**
+     * `string default_reasoning_level = 3 [json_name = "defaultReasoningLevel"];`
+     */
+    public fun clearDefaultReasoningLevel() {
+      _builder.clearDefaultReasoningLevel()
+    }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class SupportedReasoningLevelsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];`
+     */
+     public val supportedReasoningLevels: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SupportedReasoningLevel, SupportedReasoningLevelsProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.supportedReasoningLevelsList
+      )
+    /**
+     * `repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];`
+     * @param value The supportedReasoningLevels to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addSupportedReasoningLevels")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SupportedReasoningLevel, SupportedReasoningLevelsProxy>.add(value: com.harnessgroup.v1.SupportedReasoningLevel) {
+      _builder.addSupportedReasoningLevels(value)
+    }
+    /**
+     * `repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];`
+     * @param value The supportedReasoningLevels to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignSupportedReasoningLevels")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SupportedReasoningLevel, SupportedReasoningLevelsProxy>.plusAssign(value: com.harnessgroup.v1.SupportedReasoningLevel) {
+      add(value)
+    }
+    /**
+     * `repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];`
+     * @param values The supportedReasoningLevels to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllSupportedReasoningLevels")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SupportedReasoningLevel, SupportedReasoningLevelsProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.SupportedReasoningLevel>) {
+      _builder.addAllSupportedReasoningLevels(values)
+    }
+    /**
+     * `repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];`
+     * @param values The supportedReasoningLevels to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllSupportedReasoningLevels")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SupportedReasoningLevel, SupportedReasoningLevelsProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.SupportedReasoningLevel>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];`
+     * @param index The index to set the value at.
+     * @param value The supportedReasoningLevels to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setSupportedReasoningLevels")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SupportedReasoningLevel, SupportedReasoningLevelsProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.SupportedReasoningLevel) {
+      _builder.setSupportedReasoningLevels(index, value)
+    }
+    /**
+     * `repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearSupportedReasoningLevels")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.SupportedReasoningLevel, SupportedReasoningLevelsProxy>.clear() {
+      _builder.clearSupportedReasoningLevels()
+    }
+
+    /**
      * `string id = 1 [json_name = "id"];`
      */
     public var id: kotlin.String

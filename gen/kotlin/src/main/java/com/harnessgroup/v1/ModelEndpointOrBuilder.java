@@ -154,4 +154,16 @@ java.lang.String defaultValue);
    * @return The reasoningEffort.
    */
   com.harnessgroup.v1.ReasoningEffort getReasoningEffort();
+
+  /**
+   * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+   * @return The reasoningLevel.
+   */
+  java.lang.String getReasoningLevel();
+  /**
+   * <code>string reasoning_level = 13 [json_name = "reasoningLevel"];</code>
+   * @return The bytes for reasoningLevel.
+   */
+  com.google.protobuf.ByteString
+      getReasoningLevelBytes();
 }

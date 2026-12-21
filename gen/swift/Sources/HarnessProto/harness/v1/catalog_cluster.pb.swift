@@ -908,6 +908,16 @@ public nonisolated struct HV1ModelProfile: @unchecked Sendable {
   /// Clears the value of `compactionReasoningEffort`. Subsequent reads from it will return its default value.
   public mutating func clearCompactionReasoningEffort() {_uniqueStorage()._compactionReasoningEffort = nil}
 
+  public var reasoningLevel: String {
+    get {_storage._reasoningLevel}
+    set {_uniqueStorage()._reasoningLevel = newValue}
+  }
+
+  public var compactionReasoningLevel: String {
+    get {_storage._compactionReasoningLevel}
+    set {_uniqueStorage()._compactionReasoningLevel = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1066,10 +1076,28 @@ public nonisolated struct HV1ListProviderModelsRequest: Sendable {
   public init() {}
 }
 
+public nonisolated struct HV1SupportedReasoningLevel: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var effort: String = String()
+
+  public var description_p: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct HV1ProviderModel: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var defaultReasoningLevel: String = String()
+
+  public var supportedReasoningLevels: [HV1SupportedReasoningLevel] = []
 
   public var id: String = String()
 
@@ -3894,7 +3922,7 @@ nonisolated extension HV1DeleteSessionResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ModelProfile"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{1}model\0\u{3}has_api_key\0\u{3}masked_api_key\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}is_default\0\u{3}oauth_connected\0\u{3}oauth_email\0\u{3}oauth_plan_usage_enabled\0\u{3}oauth_expires_at_unix_ms\0\u{3}oauth_reauth_required\0\u{3}compaction_model\0\u{3}compaction_reasoning_effort\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{1}model\0\u{3}has_api_key\0\u{3}masked_api_key\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}is_default\0\u{3}oauth_connected\0\u{3}oauth_email\0\u{3}oauth_plan_usage_enabled\0\u{3}oauth_expires_at_unix_ms\0\u{3}oauth_reauth_required\0\u{3}compaction_model\0\u{3}compaction_reasoning_effort\0\u{3}reasoning_level\0\u{3}compaction_reasoning_level\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -3918,6 +3946,8 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
     var _oauthReauthRequired: Bool = false
     var _compactionModel: String = String()
     var _compactionReasoningEffort: HV1ReasoningEffort? = nil
+    var _reasoningLevel: String = String()
+    var _compactionReasoningLevel: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3949,6 +3979,8 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
       _oauthReauthRequired = source._oauthReauthRequired
       _compactionModel = source._compactionModel
       _compactionReasoningEffort = source._compactionReasoningEffort
+      _reasoningLevel = source._reasoningLevel
+      _compactionReasoningLevel = source._compactionReasoningLevel
     }
   }
 
@@ -3988,6 +4020,8 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
         case 19: try { try decoder.decodeSingularBoolField(value: &_storage._oauthReauthRequired) }()
         case 20: try { try decoder.decodeSingularStringField(value: &_storage._compactionModel) }()
         case 21: try { try decoder.decodeSingularEnumField(value: &_storage._compactionReasoningEffort) }()
+        case 22: try { try decoder.decodeSingularStringField(value: &_storage._reasoningLevel) }()
+        case 23: try { try decoder.decodeSingularStringField(value: &_storage._compactionReasoningLevel) }()
         default: break
         }
       }
@@ -4063,6 +4097,12 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
       try { if let v = _storage._compactionReasoningEffort {
         try visitor.visitSingularEnumField(value: v, fieldNumber: 21)
       } }()
+      if !_storage._reasoningLevel.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._reasoningLevel, fieldNumber: 22)
+      }
+      if !_storage._compactionReasoningLevel.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._compactionReasoningLevel, fieldNumber: 23)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4093,6 +4133,8 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
         if _storage._oauthReauthRequired != rhs_storage._oauthReauthRequired {return false}
         if _storage._compactionModel != rhs_storage._compactionModel {return false}
         if _storage._compactionReasoningEffort != rhs_storage._compactionReasoningEffort {return false}
+        if _storage._reasoningLevel != rhs_storage._reasoningLevel {return false}
+        if _storage._compactionReasoningLevel != rhs_storage._compactionReasoningLevel {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -4386,9 +4428,44 @@ nonisolated extension HV1ListProviderModelsRequest: SwiftProtobuf.Message, Swift
   }
 }
 
+nonisolated extension HV1SupportedReasoningLevel: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SupportedReasoningLevel"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}effort\0\u{1}description\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.effort) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.effort.isEmpty {
+      try visitor.visitSingularStringField(value: self.effort, fieldNumber: 1)
+    }
+    if !self.description_p.isEmpty {
+      try visitor.visitSingularStringField(value: self.description_p, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1SupportedReasoningLevel, rhs: HV1SupportedReasoningLevel) -> Bool {
+    if lhs.effort != rhs.effort {return false}
+    if lhs.description_p != rhs.description_p {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension HV1ProviderModel: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ProviderModel"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0\u{3}default_reasoning_level\0\u{3}supported_reasoning_levels\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4398,6 +4475,8 @@ nonisolated extension HV1ProviderModel: SwiftProtobuf.Message, SwiftProtobuf._Me
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.displayName) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.defaultReasoningLevel) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.supportedReasoningLevels) }()
       default: break
       }
     }
@@ -4410,10 +4489,18 @@ nonisolated extension HV1ProviderModel: SwiftProtobuf.Message, SwiftProtobuf._Me
     if !self.displayName.isEmpty {
       try visitor.visitSingularStringField(value: self.displayName, fieldNumber: 2)
     }
+    if !self.defaultReasoningLevel.isEmpty {
+      try visitor.visitSingularStringField(value: self.defaultReasoningLevel, fieldNumber: 3)
+    }
+    if !self.supportedReasoningLevels.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.supportedReasoningLevels, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1ProviderModel, rhs: HV1ProviderModel) -> Bool {
+    if lhs.defaultReasoningLevel != rhs.defaultReasoningLevel {return false}
+    if lhs.supportedReasoningLevels != rhs.supportedReasoningLevels {return false}
     if lhs.id != rhs.id {return false}
     if lhs.displayName != rhs.displayName {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}

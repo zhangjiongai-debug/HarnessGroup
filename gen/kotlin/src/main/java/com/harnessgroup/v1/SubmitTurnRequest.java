@@ -43,6 +43,8 @@ private static final long serialVersionUID = 0L;
     policyOverrideFields_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
     mainReasoningEffort_ = 0;
+    mainReasoningLevel_ = "";
+    lightweightReasoningLevel_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -828,6 +830,84 @@ private static final long serialVersionUID = 0L;
     return result == null ? com.harnessgroup.v1.ReasoningEffort.UNRECOGNIZED : result;
   }
 
+  public static final int MAIN_REASONING_LEVEL_FIELD_NUMBER = 23;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object mainReasoningLevel_ = "";
+  /**
+   * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+   * @return The mainReasoningLevel.
+   */
+  @java.lang.Override
+  public java.lang.String getMainReasoningLevel() {
+    java.lang.Object ref = mainReasoningLevel_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      mainReasoningLevel_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+   * @return The bytes for mainReasoningLevel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getMainReasoningLevelBytes() {
+    java.lang.Object ref = mainReasoningLevel_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      mainReasoningLevel_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int LIGHTWEIGHT_REASONING_LEVEL_FIELD_NUMBER = 24;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object lightweightReasoningLevel_ = "";
+  /**
+   * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+   * @return The lightweightReasoningLevel.
+   */
+  @java.lang.Override
+  public java.lang.String getLightweightReasoningLevel() {
+    java.lang.Object ref = lightweightReasoningLevel_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      lightweightReasoningLevel_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+   * @return The bytes for lightweightReasoningLevel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLightweightReasoningLevelBytes() {
+    java.lang.Object ref = lightweightReasoningLevel_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      lightweightReasoningLevel_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -907,6 +987,12 @@ private static final long serialVersionUID = 0L;
     }
     if (((bitField0_ & 0x00000080) != 0)) {
       output.writeEnum(22, mainReasoningEffort_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(mainReasoningLevel_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 23, mainReasoningLevel_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lightweightReasoningLevel_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 24, lightweightReasoningLevel_);
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 40, auxiliaryModelProfileId_);
@@ -1009,6 +1095,12 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeEnumSize(22, mainReasoningEffort_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(mainReasoningLevel_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(23, mainReasoningLevel_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lightweightReasoningLevel_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(24, lightweightReasoningLevel_);
+    }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(40, auxiliaryModelProfileId_);
     }
@@ -1104,6 +1196,10 @@ private static final long serialVersionUID = 0L;
     if (hasMainReasoningEffort()) {
       if (mainReasoningEffort_ != other.mainReasoningEffort_) return false;
     }
+    if (!getMainReasoningLevel()
+        .equals(other.getMainReasoningLevel())) return false;
+    if (!getLightweightReasoningLevel()
+        .equals(other.getLightweightReasoningLevel())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1189,6 +1285,10 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + MAIN_REASONING_EFFORT_FIELD_NUMBER;
       hash = (53 * hash) + mainReasoningEffort_;
     }
+    hash = (37 * hash) + MAIN_REASONING_LEVEL_FIELD_NUMBER;
+    hash = (53 * hash) + getMainReasoningLevel().hashCode();
+    hash = (37 * hash) + LIGHTWEIGHT_REASONING_LEVEL_FIELD_NUMBER;
+    hash = (53 * hash) + getLightweightReasoningLevel().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1376,6 +1476,8 @@ private static final long serialVersionUID = 0L;
       chatOnly_ = false;
       autoTitle_ = false;
       mainReasoningEffort_ = 0;
+      mainReasoningLevel_ = "";
+      lightweightReasoningLevel_ = "";
       return this;
     }
 
@@ -1512,6 +1614,14 @@ private static final long serialVersionUID = 0L;
         result.autoTitle_ = autoTitle_;
         
       }
+      if (((from_bitField0_ & 0x00800000) != 0)) {
+        result.mainReasoningLevel_ = mainReasoningLevel_;
+        ;
+      }
+      if (((from_bitField0_ & 0x01000000) != 0)) {
+        result.lightweightReasoningLevel_ = lightweightReasoningLevel_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1630,6 +1740,16 @@ private static final long serialVersionUID = 0L;
       }
       if (other.hasMainReasoningEffort()) {
         setMainReasoningEffortValue(other.getMainReasoningEffortValue());
+      }
+      if (!other.getMainReasoningLevel().isEmpty()) {
+        mainReasoningLevel_ = other.mainReasoningLevel_;
+        bitField0_ |= 0x00800000;
+        onChanged();
+      }
+      if (!other.getLightweightReasoningLevel().isEmpty()) {
+        lightweightReasoningLevel_ = other.lightweightReasoningLevel_;
+        bitField0_ |= 0x01000000;
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1760,6 +1880,16 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000080;
               break;
             } // case 176
+            case 186: {
+              mainReasoningLevel_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00800000;
+              break;
+            } // case 186
+            case 194: {
+              lightweightReasoningLevel_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x01000000;
+              break;
+            } // case 194
             case 322: {
               auxiliaryModelProfileId_ = input.readStringRequireUtf8();
               bitField0_ |= 0x00080000;
@@ -3775,6 +3905,150 @@ private static final long serialVersionUID = 0L;
     public Builder clearMainReasoningEffort() {
       bitField0_ = (bitField0_ & ~0x00000080);
       mainReasoningEffort_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object mainReasoningLevel_ = "";
+    /**
+     * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+     * @return The mainReasoningLevel.
+     */
+    public java.lang.String getMainReasoningLevel() {
+      java.lang.Object ref = mainReasoningLevel_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        mainReasoningLevel_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+     * @return The bytes for mainReasoningLevel.
+     */
+    public com.google.protobuf.ByteString
+        getMainReasoningLevelBytes() {
+      java.lang.Object ref = mainReasoningLevel_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        mainReasoningLevel_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+     * @param value The mainReasoningLevel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMainReasoningLevel(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      mainReasoningLevel_ = value;
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMainReasoningLevel() {
+      mainReasoningLevel_ = getDefaultInstance().getMainReasoningLevel();
+      bitField0_ = (bitField0_ & ~0x00800000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string main_reasoning_level = 23 [json_name = "mainReasoningLevel"];</code>
+     * @param value The bytes for mainReasoningLevel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMainReasoningLevelBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      mainReasoningLevel_ = value;
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object lightweightReasoningLevel_ = "";
+    /**
+     * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+     * @return The lightweightReasoningLevel.
+     */
+    public java.lang.String getLightweightReasoningLevel() {
+      java.lang.Object ref = lightweightReasoningLevel_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        lightweightReasoningLevel_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+     * @return The bytes for lightweightReasoningLevel.
+     */
+    public com.google.protobuf.ByteString
+        getLightweightReasoningLevelBytes() {
+      java.lang.Object ref = lightweightReasoningLevel_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        lightweightReasoningLevel_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+     * @param value The lightweightReasoningLevel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLightweightReasoningLevel(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      lightweightReasoningLevel_ = value;
+      bitField0_ |= 0x01000000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLightweightReasoningLevel() {
+      lightweightReasoningLevel_ = getDefaultInstance().getLightweightReasoningLevel();
+      bitField0_ = (bitField0_ & ~0x01000000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string lightweight_reasoning_level = 24 [json_name = "lightweightReasoningLevel"];</code>
+     * @param value The bytes for lightweightReasoningLevel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLightweightReasoningLevelBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      lightweightReasoningLevel_ = value;
+      bitField0_ |= 0x01000000;
       onChanged();
       return this;
     }

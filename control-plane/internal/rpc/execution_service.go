@@ -845,8 +845,9 @@ func (s *ExecutionService) resolveModelRouting(
 	if err != nil {
 		return nil, err
 	}
-	if req.MainReasoningEffort != nil {
-		mainEp.ReasoningEffort = *req.MainReasoningEffort
+	if req.MainReasoningEffort != nil || req.MainReasoningLevel != "" {
+		mainEp.ReasoningLevel = req.MainReasoningLevel
+		mainEp.ReasoningEffort = req.GetMainReasoningEffort()
 	}
 	routing := &v1.ModelRouting{Main: mainEp}
 	if evalID := strings.TrimSpace(req.EvaluatorModelProfileId); evalID != "" {
@@ -874,13 +875,14 @@ func (s *ExecutionService) resolveModelRouting(
 	}
 	if routing.Lightweight == nil && mainProfile != nil {
 		compactionModel := strings.TrimSpace(mainProfile.CompactionModel)
-		if compactionModel != "" || mainProfile.CompactionReasoningEffort != nil {
+		if compactionModel != "" || mainProfile.CompactionReasoningEffort != nil || mainProfile.CompactionReasoningLevel != "" {
 			lw := proto.Clone(mainEp).(*v1.ModelEndpoint)
 			if compactionModel != "" {
 				lw.Model = compactionModel
 			}
-			if mainProfile.CompactionReasoningEffort != nil {
-				lw.ReasoningEffort = *mainProfile.CompactionReasoningEffort
+			if mainProfile.CompactionReasoningEffort != nil || mainProfile.CompactionReasoningLevel != "" {
+				lw.ReasoningLevel = mainProfile.CompactionReasoningLevel
+				lw.ReasoningEffort = mainProfile.GetCompactionReasoningEffort()
 			}
 			routing.Lightweight = lw
 		}
@@ -888,12 +890,18 @@ func (s *ExecutionService) resolveModelRouting(
 	if routing.Lightweight == nil && routing.Auxiliary != nil {
 		routing.Lightweight = proto.Clone(routing.Auxiliary).(*v1.ModelEndpoint)
 	}
-	if req.LightweightReasoningEffort != nil {
+	if req.LightweightReasoningEffort != nil || req.LightweightReasoningLevel != "" {
 		if routing.Lightweight == nil && routing.Main != nil {
 			routing.Lightweight = proto.Clone(routing.Main).(*v1.ModelEndpoint)
 		}
 		if routing.Lightweight != nil {
-			routing.Lightweight.ReasoningEffort = *req.LightweightReasoningEffort
+			routing.Lightweight.ReasoningLevel = req.LightweightReasoningLevel
+			routing.Lightweight.ReasoningEffort = req.GetLightweightReasoningEffort()
+		}
+	}
+	for _, ep := range []*v1.ModelEndpoint{routing.Main, routing.Lightweight, routing.Evaluator, routing.Auxiliary} {
+		if ep.GetKind() == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+			s.oauth.validateReasoning(ctx, ep)
 		}
 	}
 	return routing, nil
@@ -952,6 +960,7 @@ func (s *ExecutionService) loadDecryptedModelProfileAndEndpoint(ctx context.Cont
 		UseMaxCompletionTokens: p.UseMaxCompletionTokens,
 		ExtraHeaders:           p.ExtraHeaders,
 		ReasoningEffort:        p.ReasoningEffort,
+		ReasoningLevel:         p.ReasoningLevel,
 	}, nil
 }
 

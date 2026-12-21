@@ -354,6 +354,8 @@ message SubmitTurnRequest {
   bool auto_title = 21;
   // Per-turn override; explicit UNSPECIFIED uses the provider default.
   optional ReasoningEffort main_reasoning_effort = 22;
+  string main_reasoning_level = 23;
+  string lightweight_reasoning_level = 24;
 }
 
 message SubmitTurnResponse {

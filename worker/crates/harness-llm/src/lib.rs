@@ -1957,12 +1957,16 @@ pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -
     }
     let effort = ReasoningEffort::try_from(endpoint.reasoning_effort)
         .unwrap_or(ReasoningEffort::Unspecified);
-    let effort_str = match effort {
-        ReasoningEffort::Minimal => Some("minimal"),
-        ReasoningEffort::Low => Some("low"),
-        ReasoningEffort::Medium => Some("medium"),
-        ReasoningEffort::High => Some("high"),
-        ReasoningEffort::Unspecified => None,
+    let effort_str = if is_chatgpt && !endpoint.reasoning_level.is_empty() {
+        Some(endpoint.reasoning_level.as_str())
+    } else {
+        match effort {
+            ReasoningEffort::Minimal => Some("minimal"),
+            ReasoningEffort::Low => Some("low"),
+            ReasoningEffort::Medium => Some("medium"),
+            ReasoningEffort::High => Some("high"),
+            ReasoningEffort::Unspecified => None,
+        }
     };
     if let Some(ef) = effort_str {
         if is_chatgpt {
@@ -2653,6 +2657,12 @@ mod tests {
             prompt_cache_key: None,
         };
         let body = build_openai_responses_body(&ep, &req);
+        let mut custom = ep.clone();
+        custom.reasoning_level = "ultra".into();
+        assert_eq!(
+            build_openai_responses_body(&custom, &req)["reasoning"]["effort"],
+            "ultra"
+        );
         assert_eq!(body["stream"], json!(true));
         assert!(body.get("max_output_tokens").is_none());
         assert!(body.get("temperature").is_none());

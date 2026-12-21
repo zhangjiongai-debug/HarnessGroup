@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
@@ -80,6 +81,9 @@ func (c *CatalogService) clientSessionPreferences(w http.ResponseWriter, r *http
 	}
 	if p := req.Preferences; p != nil {
 		_, validEffort := v1.ReasoningEffort_value[p.ReasoningEffort]
+		if effort, ok := strings.CutPrefix(p.ReasoningEffort, "provider:"); ok {
+			validEffort = len(effort) <= 128 && strings.TrimSpace(effort) != ""
+		}
 		mode := v1.PermissionMode_value[p.PermissionMode]
 		if p.UpdatedAtMS <= 0 || p.UpdatedAtMS > time.Now().Add(time.Minute).UnixMilli() ||
 			!validEffort || (p.PermissionMode != "" && mode == 0) {

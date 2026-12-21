@@ -262,4 +262,28 @@ java.lang.String defaultValue);
    * @return The compactionReasoningEffort.
    */
   com.harnessgroup.v1.ReasoningEffort getCompactionReasoningEffort();
+
+  /**
+   * <code>string reasoning_level = 22 [json_name = "reasoningLevel"];</code>
+   * @return The reasoningLevel.
+   */
+  java.lang.String getReasoningLevel();
+  /**
+   * <code>string reasoning_level = 22 [json_name = "reasoningLevel"];</code>
+   * @return The bytes for reasoningLevel.
+   */
+  com.google.protobuf.ByteString
+      getReasoningLevelBytes();
+
+  /**
+   * <code>string compaction_reasoning_level = 23 [json_name = "compactionReasoningLevel"];</code>
+   * @return The compactionReasoningLevel.
+   */
+  java.lang.String getCompactionReasoningLevel();
+  /**
+   * <code>string compaction_reasoning_level = 23 [json_name = "compactionReasoningLevel"];</code>
+   * @return The bytes for compactionReasoningLevel.
+   */
+  com.google.protobuf.ByteString
+      getCompactionReasoningLevelBytes();
 }

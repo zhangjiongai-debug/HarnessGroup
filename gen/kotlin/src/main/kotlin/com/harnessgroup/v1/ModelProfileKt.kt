@@ -504,6 +504,40 @@ public object ModelProfileKt {
     public fun hasCompactionReasoningEffort(): kotlin.Boolean {
       return _builder.hasCompactionReasoningEffort()
     }
+
+    /**
+     * `string reasoning_level = 22 [json_name = "reasoningLevel"];`
+     */
+    public var reasoningLevel: kotlin.String
+      @kotlin.jvm.JvmName("getReasoningLevel")
+        get() = _builder.reasoningLevel
+      @kotlin.jvm.JvmName("setReasoningLevel")
+        set(value) {
+        _builder.reasoningLevel = value
+      }
+    /**
+     * `string reasoning_level = 22 [json_name = "reasoningLevel"];`
+     */
+    public fun clearReasoningLevel() {
+      _builder.clearReasoningLevel()
+    }
+
+    /**
+     * `string compaction_reasoning_level = 23 [json_name = "compactionReasoningLevel"];`
+     */
+    public var compactionReasoningLevel: kotlin.String
+      @kotlin.jvm.JvmName("getCompactionReasoningLevel")
+        get() = _builder.compactionReasoningLevel
+      @kotlin.jvm.JvmName("setCompactionReasoningLevel")
+        set(value) {
+        _builder.compactionReasoningLevel = value
+      }
+    /**
+     * `string compaction_reasoning_level = 23 [json_name = "compactionReasoningLevel"];`
+     */
+    public fun clearCompactionReasoningLevel() {
+      _builder.clearCompactionReasoningLevel()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

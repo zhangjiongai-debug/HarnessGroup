@@ -332,6 +332,8 @@ pub struct ModelEndpoint {
     pub extra_headers: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
     #[prost(enumeration="ReasoningEffort", tag="12")]
     pub reasoning_effort: i32,
+    #[prost(string, tag="13")]
+    pub reasoning_level: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ModelRouting {
@@ -1868,6 +1870,10 @@ pub struct SubmitTurnRequest {
     /// Per-turn override; explicit UNSPECIFIED uses the provider default.
     #[prost(enumeration="ReasoningEffort", optional, tag="22")]
     pub main_reasoning_effort: ::core::option::Option<i32>,
+    #[prost(string, tag="23")]
+    pub main_reasoning_level: ::prost::alloc::string::String,
+    #[prost(string, tag="24")]
+    pub lightweight_reasoning_level: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {
@@ -2789,6 +2795,10 @@ pub struct ModelProfile {
     /// Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
     #[prost(enumeration="ReasoningEffort", optional, tag="21")]
     pub compaction_reasoning_effort: ::core::option::Option<i32>,
+    #[prost(string, tag="22")]
+    pub reasoning_level: ::prost::alloc::string::String,
+    #[prost(string, tag="23")]
+    pub compaction_reasoning_level: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpsertModelProfileRequest {
@@ -2847,7 +2857,18 @@ pub mod list_provider_models_request {
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SupportedReasoningLevel {
+    #[prost(string, tag="1")]
+    pub effort: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub description: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ProviderModel {
+    #[prost(string, tag="3")]
+    pub default_reasoning_level: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="4")]
+    pub supported_reasoning_levels: ::prost::alloc::vec::Vec<SupportedReasoningLevel>,
     #[prost(string, tag="1")]
     pub id: ::prost::alloc::string::String,
     #[prost(string, tag="2")]

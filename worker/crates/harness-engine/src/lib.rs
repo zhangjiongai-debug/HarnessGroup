@@ -3351,6 +3351,10 @@ const CONTEXT_USAGE_RATIO: f64 = 0.80;
 /// so falling back to a reasoning main model does not burn thousands of output tokens.
 pub(crate) fn low_effort_endpoint(ep: &ModelEndpoint) -> ModelEndpoint {
     let mut out = ep.clone();
+    // ChatGPT levels are model-specific; even low may be unsupported.
+    if ep.kind == harness_proto::harness::v1::ProviderKind::Chatgpt as i32 {
+        return out;
+    }
     if matches!(
         harness_proto::harness::v1::ReasoningEffort::try_from(out.reasoning_effort),
         Ok(harness_proto::harness::v1::ReasoningEffort::Medium

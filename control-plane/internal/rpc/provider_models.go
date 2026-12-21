@@ -65,6 +65,9 @@ func (s *CatalogService) ListProviderModels(ctx context.Context, req *connect.Re
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
+	if profile.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+		s.oauth.rememberReasoning(profile.Id, models)
+	}
 	return connect.NewResponse(&v1.ListProviderModelsResponse{Models: models}), nil
 }
 
@@ -226,17 +229,30 @@ func fetchModelsPage(client *http.Client, req *http.Request) ([]*v1.ProviderMode
 	var models []*v1.ProviderModel
 	for _, entry := range items {
 		id, _ := entry.(string)
-		label := ""
+		model := &v1.ProviderModel{}
 		if obj, ok := entry.(map[string]any); ok {
 			// ChatGPT-plan GET /v1/models returns { models: [{ slug, display_name, visibility }] }.
 			if vis, ok := obj["visibility"].(string); ok && vis != "" && vis != "list" {
 				continue
 			}
 			id = field(obj, "slug", "id", "model", "name")
-			label = field(obj, "display_name", "displayName", "name")
+			model.DisplayName = field(obj, "display_name", "displayName", "name")
+			model.DefaultReasoningLevel = field(obj, "default_reasoning_level")
+			levels, _ := obj["supported_reasoning_levels"].([]any)
+			seen := make(map[string]bool)
+			for _, item := range levels {
+				level, _ := item.(map[string]any)
+				effort := field(level, "effort")
+				if effort == "" || seen[effort] {
+					continue
+				}
+				seen[effort] = true
+				model.SupportedReasoningLevels = append(model.SupportedReasoningLevels, &v1.SupportedReasoningLevel{Effort: effort, Description: field(level, "description")})
+			}
 		}
 		if id = strings.TrimSpace(id); id != "" {
-			models = append(models, &v1.ProviderModel{Id: id, DisplayName: label})
+			model.Id = id
+			models = append(models, model)
 		}
 	}
 	next := ""

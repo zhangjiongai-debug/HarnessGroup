@@ -4,6 +4,13 @@ import Foundation
 struct CatalogModel: Codable, Identifiable, Equatable, Sendable {
     let id: String
     let displayName: String?
+    var defaultReasoningLevel: String? = nil
+    var supportedReasoningLevels: [SupportedLevel]? = nil
+
+    struct SupportedLevel: Codable, Equatable, Sendable {
+        let effort: String
+        let description: String?
+    }
 
     var label: String {
         guard let displayName, displayName != id, !displayName.isEmpty else { return id }
@@ -11,15 +18,33 @@ struct CatalogModel: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
-enum ReasoningLevel: String, CaseIterable, Identifiable, Codable, Sendable {
-    case automatic = "REASONING_EFFORT_UNSPECIFIED"
-    case minimal = "REASONING_EFFORT_MINIMAL"
-    case low = "REASONING_EFFORT_LOW"
-    case medium = "REASONING_EFFORT_MEDIUM"
-    case high = "REASONING_EFFORT_HIGH"
+// Legacy choices keep their proto enum values in saved session preferences.
+// Provider-defined choices use a separate namespace, never a made-up proto enum.
+struct ReasoningLevel: RawRepresentable, Identifiable, Codable, Hashable, Sendable {
+    let rawValue: String
+    private init(_ value: String) { rawValue = value }
+    static let automatic = Self("REASONING_EFFORT_UNSPECIFIED")
+    static let minimal = Self("REASONING_EFFORT_MINIMAL")
+    static let low = Self("REASONING_EFFORT_LOW")
+    static let medium = Self("REASONING_EFFORT_MEDIUM")
+    static let high = Self("REASONING_EFFORT_HIGH")
+    static let allCases = [automatic, minimal, low, medium, high]
 
+    init?(rawValue: String) {
+        guard Self.allCases.contains(where: { $0.rawValue == rawValue }) ||
+            (rawValue.hasPrefix("provider:") && rawValue.count > 9) else { return nil }
+        self.rawValue = rawValue
+    }
+
+    static func provider(_ effort: String) -> Self {
+        allCases.dropFirst().first { $0.effort == effort } ?? Self("provider:" + effort)
+    }
+
+    var providerValue: String? { rawValue.hasPrefix("provider:") ? String(rawValue.dropFirst(9)) : nil }
+    var enumValue: String? { providerValue == nil ? rawValue : nil }
+    var effort: String { providerValue ?? rawValue.dropFirst("REASONING_EFFORT_".count).lowercased() }
     var id: String { rawValue }
-    var value: String? { self == .automatic ? nil : rawValue }
+    var value: String? { self == .automatic ? nil : enumValue }
     var menuDetail: String {
         switch self {
         case .automatic: "跟随模型自身默认级别（不发送参数）"
@@ -27,6 +52,7 @@ enum ReasoningLevel: String, CaseIterable, Identifiable, Codable, Sendable {
         case .low: "少量思考，速度与质量兼顾"
         case .medium: "适中思考，日常推荐"
         case .high: "深入思考，慢但适合复杂任务"
+        default: effort
         }
     }
 
@@ -37,7 +63,31 @@ enum ReasoningLevel: String, CaseIterable, Identifiable, Codable, Sendable {
         case .low: "低"
         case .medium: "中"
         case .high: "高"
+        default: effort
         }
+    }
+}
+
+struct ReasoningOptions {
+    let levels: [ReasoningLevel]
+    private let model: CatalogModel?
+
+    init(profile: ModelProfileDTO, catalog: [CatalogModel], compaction: Bool = false) {
+        let id = (compaction && !profile.compactionModel.isEmpty ? profile.compactionModel : profile.model)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        model = profile.kind == .chatGPT ? catalog.first { $0.id == id } : nil
+        levels = profile.kind == .chatGPT
+            ? [.automatic] + (model?.supportedReasoningLevels ?? []).compactMap { $0.effort.isEmpty ? nil : .provider($0.effort) }
+            : ReasoningLevel.allCases
+    }
+
+    func validated(_ level: ReasoningLevel) -> ReasoningLevel { levels.contains(level) ? level : .automatic }
+    func title(_ level: ReasoningLevel) -> String {
+        if level == .automatic, let name = model?.defaultReasoningLevel, !name.isEmpty { return "默认（\(name)）" }
+        return level.title
+    }
+    func detail(_ level: ReasoningLevel) -> String {
+        model?.supportedReasoningLevels?.first { $0.effort == level.effort }?.description ?? level.menuDetail
     }
 }
 
@@ -53,14 +103,14 @@ extension ModelProfileDTO {
     }
 
     var reasoningLevel: ReasoningLevel {
-        get { reasoningEffort.flatMap(ReasoningLevel.init(rawValue:)) ?? .automatic }
-        set { reasoningEffort = newValue.value }
+        get { providerLevel.flatMap { $0.isEmpty ? nil : ReasoningLevel.provider($0) } ?? reasoningEffort.flatMap(ReasoningLevel.init(rawValue:)) ?? .automatic }
+        set { reasoningEffort = newValue.value; providerLevel = newValue.providerValue }
     }
 
     /// nil = follow the task model's reasoning level; non-nil (including .automatic) = explicit override.
     var compactionReasoningLevel: ReasoningLevel? {
-        get { compactionReasoningEffort.flatMap(ReasoningLevel.init(rawValue:)) }
-        set { compactionReasoningEffort = newValue?.rawValue }
+        get { compactionProviderLevel.flatMap { $0.isEmpty ? nil : ReasoningLevel.provider($0) } ?? compactionReasoningEffort.flatMap(ReasoningLevel.init(rawValue:)) }
+        set { compactionReasoningEffort = newValue?.enumValue; compactionProviderLevel = newValue?.providerValue }
     }
 
     var acceptsImages: Bool { ModelCatalog.guessVision(model: model) }
@@ -97,7 +147,7 @@ enum ModelCatalog {
         }
     }
 
-    // Only model identifiers and display names are cached, never credentials or request headers.
+    // Only model metadata are cached, never credentials or request headers.
     static func cacheKey(endpointID: String, profile: ModelProfileDTO) -> String {
         let identity = [endpointID, profile.id, profile.kind.rawValue, profile.baseUrl].joined(separator: "\u{0}")
         return "catalog." + Data(SHA256.hash(data: Data(identity.utf8))).base64EncodedString()

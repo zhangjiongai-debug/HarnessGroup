@@ -156,6 +156,7 @@ struct ComposerModelPicker: View {
             .fixedSize()
             .modifier(PickerCard())
             .task(id: store.selectedEndpointID) { await refreshBalances() }
+            .task(id: store.selectedEndpointID) { await store.refreshReasoningCatalogs() }
             .overlayPreferenceValue(ModelButtonBounds.self) { bounds in
                 if let bounds, let profile = activeProfile, profile.showsReasoning {
                     GeometryReader { proxy in
@@ -164,7 +165,7 @@ struct ComposerModelPicker: View {
                             reasoningCard(for: profile)
                                 .offset(
                                     x: -(flyoutWidth + gap),
-                                    y: min(max(0, row.minY - 6), proxy.size.height - reasoningHeight))
+                                    y: min(max(0, row.minY - 6), proxy.size.height - reasoningHeight(for: profile)))
                         }
                     }
                 }
@@ -251,24 +252,25 @@ struct ComposerModelPicker: View {
         }
     }
 
-    private var reasoningHeight: CGFloat { headerHeight + CGFloat(ReasoningLevel.allCases.count) * levelHeight + 6 }
+    private func reasoningHeight(for profile: ModelProfileDTO) -> CGFloat { headerHeight + CGFloat(store.reasoningOptions(for: profile).levels.count) * levelHeight + 6 }
 
     private func reasoningCard(for profile: ModelProfileDTO) -> some View {
         VStack(spacing: 0) {
             header("思考级别", hint: "对应 Responses 接口的 reasoning.effort；选“默认”则不发送该参数")
-            ForEach(ReasoningLevel.allCases) { level in
+            let options = store.reasoningOptions(for: profile)
+            ForEach(options.levels) { level in
                 let selected = level == store.reasoningLevel(for: profile)
                 Button {
                     choose(profile, level: level)
                 } label: {
                     HStack {
-                        Text(level.title)
+                        Text(options.title(level))
                         Spacer()
                         checkmark(selected)
                     }
                 }
                 .buttonStyle(PickerRow(selected: selected, highlighted: keyboardLevel == level, height: levelHeight))
-                .help(level.menuDetail)
+                .help(options.detail(level))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -299,8 +301,8 @@ struct ComposerModelPicker: View {
             if profile.showsReasoning { keyboardLevel = keyboardLevel == nil ? store.reasoningLevel(for: profile) : nil }
         default:
             let step = key == .upArrow ? -1 : 1
-            if let keyboardLevel, let index = ReasoningLevel.allCases.firstIndex(of: keyboardLevel) {
-                let levels = ReasoningLevel.allCases
+            let levels = store.reasoningOptions(for: profile).levels
+            if let keyboardLevel, let index = levels.firstIndex(of: keyboardLevel) {
                 self.keyboardLevel = levels[(index + step + levels.count) % levels.count]
             } else if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
                 let next = profiles[(index + step + profiles.count) % profiles.count]

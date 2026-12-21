@@ -223,6 +223,8 @@ message ModelProfile {
   // Unset means follow `reasoning_effort`.
   // Explicitly set (including REASONING_EFFORT_UNSPECIFIED) overrides `reasoning_effort`.
   optional ReasoningEffort compaction_reasoning_effort = 21;
+  string reasoning_level = 22;
+  string compaction_reasoning_level = 23;
 }
 
 message UpsertModelProfileRequest {
@@ -263,7 +265,14 @@ message ListProviderModelsRequest {
   }
 }
 
+message SupportedReasoningLevel {
+  string effort = 1;
+  string description = 2;
+}
+
 message ProviderModel {
+  string default_reasoning_level = 3;
+  repeated SupportedReasoningLevel supported_reasoning_levels = 4;
   string id = 1;
   string display_name = 2;
 }

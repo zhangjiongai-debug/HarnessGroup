@@ -1306,6 +1306,8 @@ public nonisolated struct HV1ModelEndpoint: Sendable {
 
   public var reasoningEffort: HV1ReasoningEffort = .unspecified
 
+  public var reasoningLevel: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3385,7 +3387,7 @@ nonisolated extension HV1AcpAgentSpec: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ModelEndpoint"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}profile_id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{3}api_key\0\u{1}model\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}profile_id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{3}api_key\0\u{1}model\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}reasoning_level\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3405,6 +3407,7 @@ nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 10: try { try decoder.decodeSingularBoolField(value: &self.useMaxCompletionTokens) }()
       case 11: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: &self.extraHeaders) }()
       case 12: try { try decoder.decodeSingularEnumField(value: &self.reasoningEffort) }()
+      case 13: try { try decoder.decodeSingularStringField(value: &self.reasoningLevel) }()
       default: break
       }
     }
@@ -3451,6 +3454,9 @@ nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.reasoningEffort != .unspecified {
       try visitor.visitSingularEnumField(value: self.reasoningEffort, fieldNumber: 12)
     }
+    if !self.reasoningLevel.isEmpty {
+      try visitor.visitSingularStringField(value: self.reasoningLevel, fieldNumber: 13)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3467,6 +3473,7 @@ nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.useMaxCompletionTokens != rhs.useMaxCompletionTokens {return false}
     if lhs.extraHeaders != rhs.extraHeaders {return false}
     if lhs.reasoningEffort != rhs.reasoningEffort {return false}
+    if lhs.reasoningLevel != rhs.reasoningLevel {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
