@@ -1463,6 +1463,7 @@ final class EndpointStore: ObservableObject {
                 $0.connectionError = nil
                 $0.isConnecting = false
             }
+            Task { await self.refreshReasoningCatalogs(endpointID: id) }
             if focus {
                 selectedEndpointID = id
                 evaluatorModelProfileID = evaluatorModels[id] ?? ""
@@ -1511,6 +1512,7 @@ final class EndpointStore: ObservableObject {
                 $0.modelProfiles = profs
                 $0.mcpServers = mcps
             }
+            Task { await self.refreshReasoningCatalogs(endpointID: epID) }
             if !projs.contains(where: { $0.id == selectedProjectID }) {
                 selectedProjectID = projs.first?.id ?? "default"
             }
@@ -2455,13 +2457,13 @@ final class EndpointStore: ObservableObject {
         return reasoningLevel(for: profile)
     }
 
-    func refreshReasoningCatalogs() async {
-        let endpointID = selectedEndpointID
-        for profile in modelProfiles where profile.kind == .chatGPT && profile.isCredentialReady {
-            guard !Task.isCancelled, selectedEndpointID == endpointID else { return }
-            if let models = try? await listProviderModels(.saved(id: profile.id), endpointID: endpointID), !models.isEmpty {
-                ModelCatalog.cache(models, endpointID: endpointID, profile: profile)
-                objectWillChange.send()
+    func refreshReasoningCatalogs(endpointID: String? = nil) async {
+        let epID = endpointID ?? selectedEndpointID
+        for profile in modelProfiles(for: epID) where profile.kind == .chatGPT && profile.isCredentialReady {
+            guard !Task.isCancelled, isEndpointConnected(epID) else { return }
+            if let models = try? await listProviderModels(.saved(id: profile.id), endpointID: epID), !models.isEmpty {
+                ModelCatalog.cache(models, endpointID: epID, profile: profile)
+                if epID == selectedEndpointID { objectWillChange.send() }
             }
         }
     }

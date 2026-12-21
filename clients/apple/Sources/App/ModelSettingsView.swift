@@ -206,19 +206,21 @@ struct ModelSettingsView: View {
                 }
                 if profile.kind.usesResponsesAPI {
                     let choices = ReasoningOptions(profile: profile, catalog: options)
-                    Picker("任务思考级别", selection: Binding(get: { choices.validated(profile.reasoningLevel) }, set: { profile.reasoningLevel = $0 })) {
-                        ForEach(choices.levels) { level in Text(choices.title(level)).tag(level).help(choices.detail(level)) }
+                    let selected = choices.validated(profile.reasoningLevel)
+                    Picker("任务思考级别", selection: Binding(get: { selected }, set: { profile.reasoningLevel = $0 })) {
+                        ForEach(choices.pickerLevels(including: selected)) { level in Text(choices.title(level)).tag(level).help(choices.detail(level)) }
                     }
                 }
                 compactionModelField
                 if profile.kind.usesResponsesAPI {
                     let choices = ReasoningOptions(profile: profile, catalog: options, compaction: true)
-                    Picker("压缩思考级别", selection: Binding(get: { profile.compactionReasoningLevel.map(choices.validated) }, set: { profile.compactionReasoningLevel = $0 })) {
+                    let selected = profile.compactionReasoningLevel.map(choices.validated)
+                    Picker("压缩思考级别", selection: Binding(get: { selected }, set: { profile.compactionReasoningLevel = $0 })) {
                         Text("跟随任务模型").tag(Optional<ReasoningLevel>.none)
                         Divider()
-                        ForEach(choices.levels) { level in Text(choices.title(level)).tag(Optional(level)).help(choices.detail(level)) }
+                        ForEach(choices.pickerLevels(including: selected)) { level in Text(choices.title(level)).tag(Optional(level)).help(choices.detail(level)) }
                     }
-                    .help(profile.compactionReasoningLevel.map(choices.detail) ?? "使用与任务模型相同的思考级别")
+                    .help(selected.map(choices.detail) ?? "使用与任务模型相同的思考级别")
                 }
             } footer: {
                 if let fetchError {
@@ -342,6 +344,11 @@ struct ModelSettingsView: View {
         showingCompactionModels = false
         fetched = false
         options = apiKey.trimmed.isEmpty ? ModelCatalog.cached(endpointID: endpointID, profile: profile) : []
+        if profile.kind == .chatGPT && !profile.id.isEmpty && profile.isCredentialReady
+            && !ReasoningOptions(profile: profile, catalog: options).hasCatalogLevels
+        {
+            fetchModels(autoSelectFirst: false, showPopover: false)
+        }
     }
 
     private func ensureSavedForChatGPT() async throws -> ModelProfileDTO {
@@ -373,8 +380,8 @@ struct ModelSettingsView: View {
         original?.oauthReauthRequired = updated.oauthReauthRequired
     }
 
-    private func fetchModels(autoSelectFirst: Bool = false) {
-        fetchError = nil
+    private func fetchModels(autoSelectFirst: Bool = false, showPopover: Bool = true) {
+        if showPopover { fetchError = nil }
         let useSaved = profile.kind == .chatGPT || usesSavedConnection
         let source: ModelCatalog.Source =
             useSaved
@@ -386,7 +393,7 @@ struct ModelSettingsView: View {
                 let result = try await store.listProviderModels(source, endpointID: endpointID)
                 guard !Task.isCancelled else { return }
                 guard !result.isEmpty else {
-                    fetchError = "服务未返回可用模型，可手动输入模型 ID。"
+                    if showPopover { fetchError = "服务未返回可用模型，可手动输入模型 ID。" }
                     return
                 }
                 options = result
@@ -398,11 +405,12 @@ struct ModelSettingsView: View {
                         profile = saved
                         original = saved
                     }
-                } else {
+                } else if showPopover {
                     showingModels = true
                 }
             } catch {
                 guard !Task.isCancelled else { return }
+                guard showPopover else { return }
                 if case ConnectClientError.serverError(let code, let message, let status) = error {
                     fetchError =
                         status == 404 && code != "not_found" || code == "unimplemented"
@@ -437,9 +445,14 @@ struct ModelSettingsView: View {
                     do {
                         var draft = profile
                         if draft.kind == .chatGPT && !options.isEmpty {
-                            draft.reasoningLevel = ReasoningOptions(profile: draft, catalog: options).validated(draft.reasoningLevel)
+                            let mainChoices = ReasoningOptions(profile: draft, catalog: options)
+                            if mainChoices.hasCatalogLevels {
+                                draft.reasoningLevel = mainChoices.validated(draft.reasoningLevel)
+                            }
                             let compression = ReasoningOptions(profile: draft, catalog: options, compaction: true)
-                            draft.compactionReasoningLevel = draft.compactionReasoningLevel.map(compression.validated)
+                            if compression.hasCatalogLevels {
+                                draft.compactionReasoningLevel = draft.compactionReasoningLevel.map(compression.validated)
+                            }
                         }
                         let result = try await store.saveModelProfile(draft, apiKey: apiKey, endpointID: endpointID)
                         if let original,

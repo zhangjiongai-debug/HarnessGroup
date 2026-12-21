@@ -21,7 +21,7 @@ func TestChatGPTReasoningCatalog(t *testing.T) {
 	}
 	m := &ChatGPTOAuthManager{}
 	m.rememberReasoning("p", models)
-	ep := &v1.ModelEndpoint{ProfileId: "p", Model: "a", ReasoningLevel: "ultra"}
+	ep := &v1.ModelEndpoint{ProfileId: "p", Model: " a ", ReasoningLevel: "ultra"}
 	m.validateReasoning(context.Background(), ep)
 	if ep.ReasoningLevel != "ultra" {
 		t.Fatal(ep)
@@ -35,5 +35,19 @@ func TestChatGPTReasoningCatalog(t *testing.T) {
 	m.validateReasoning(context.Background(), ep)
 	if ep.ReasoningEffort != 0 {
 		t.Fatal(ep)
+	}
+	// Unknown model or missing catalog metadata must preserve the configured reasoning level.
+	ep.Model = "custom-model"
+	ep.ReasoningLevel = "xhigh"
+	m.validateReasoning(context.Background(), ep)
+	if ep.ReasoningLevel != "xhigh" {
+		t.Fatalf("expected unlisted model to preserve reasoning level, got %+v", ep)
+	}
+	// Failed catalog fetch with no cache must also preserve the configured reasoning level.
+	emptyMgr := &ChatGPTOAuthManager{}
+	ep2 := &v1.ModelEndpoint{ProfileId: "uncached", BaseUrl: srv.URL, Model: "a", ReasoningLevel: "ultra"}
+	emptyMgr.validateReasoning(context.Background(), ep2)
+	if ep2.ReasoningLevel != "ultra" {
+		t.Fatalf("expected failed fetch to preserve reasoning level, got %+v", ep2)
 	}
 }

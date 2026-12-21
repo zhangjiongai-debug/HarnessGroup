@@ -252,14 +252,20 @@ struct ComposerModelPicker: View {
         }
     }
 
-    private func reasoningHeight(for profile: ModelProfileDTO) -> CGFloat { headerHeight + CGFloat(store.reasoningOptions(for: profile).levels.count) * levelHeight + 6 }
+    private func reasoningLevels(for profile: ModelProfileDTO) -> (ReasoningOptions, [ReasoningLevel]) {
+        let options = store.reasoningOptions(for: profile)
+        return (options, options.pickerLevels(including: store.reasoningLevel(for: profile)))
+    }
+
+    private func reasoningHeight(for profile: ModelProfileDTO) -> CGFloat { headerHeight + CGFloat(reasoningLevels(for: profile).1.count) * levelHeight + 6 }
 
     private func reasoningCard(for profile: ModelProfileDTO) -> some View {
         VStack(spacing: 0) {
             header("思考级别", hint: "对应 Responses 接口的 reasoning.effort；选“默认”则不发送该参数")
-            let options = store.reasoningOptions(for: profile)
-            ForEach(options.levels) { level in
-                let selected = level == store.reasoningLevel(for: profile)
+            let (options, levels) = reasoningLevels(for: profile)
+            let currentLevel = store.reasoningLevel(for: profile)
+            ForEach(levels) { level in
+                let selected = level == currentLevel
                 Button {
                     choose(profile, level: level)
                 } label: {
@@ -301,7 +307,7 @@ struct ComposerModelPicker: View {
             if profile.showsReasoning { keyboardLevel = keyboardLevel == nil ? store.reasoningLevel(for: profile) : nil }
         default:
             let step = key == .upArrow ? -1 : 1
-            let levels = store.reasoningOptions(for: profile).levels
+            let levels = reasoningLevels(for: profile).1
             if let keyboardLevel, let index = levels.firstIndex(of: keyboardLevel) {
                 self.keyboardLevel = levels[(index + step + levels.count) % levels.count]
             } else if let index = profiles.firstIndex(where: { $0.id == profile.id }) {

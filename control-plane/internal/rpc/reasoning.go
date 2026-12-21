@@ -23,13 +23,14 @@ func (m *ChatGPTOAuthManager) rememberReasoning(id string, models []*v1.Provider
 
 // Validate after all session and compaction overrides. Omission selects the provider default.
 func (m *ChatGPTOAuthManager) validateReasoning(ctx context.Context, ep *v1.ModelEndpoint) {
-	effort := ep.ReasoningLevel
+	effort := strings.TrimSpace(ep.ReasoningLevel)
 	if effort == "" {
 		if ep.ReasoningEffort == 0 {
 			return
 		}
 		effort = strings.ToLower(strings.TrimPrefix(ep.ReasoningEffort.String(), "REASONING_EFFORT_"))
 	}
+	modelID := strings.TrimSpace(ep.Model)
 	cached, _ := m.reasoningCatalog.Load(ep.ProfileId)
 	snapshot, _ := cached.(reasoningSnapshot)
 	if time.Now().After(snapshot.expires) {
@@ -37,12 +38,20 @@ func (m *ChatGPTOAuthManager) validateReasoning(ctx context.Context, ep *v1.Mode
 		defer cancel()
 		client := catalogHTTPClient("")
 		defer client.CloseIdleConnections()
-		profile := &v1.ModelProfile{Kind: ep.Kind, BaseUrl: ep.BaseUrl, ExtraHeaders: ep.ExtraHeaders}
+		baseURL := strings.TrimSpace(ep.BaseUrl)
+		if baseURL == "" {
+			baseURL = chatGPTAPIBase
+		}
+		profile := &v1.ModelProfile{Kind: ep.Kind, BaseUrl: baseURL, ExtraHeaders: ep.ExtraHeaders}
 		if models, err := fetchProviderModels(lookup, client, profile, ep.ApiKey); err == nil {
 			snapshot = m.rememberReasoning(ep.ProfileId, models)
 		}
 	}
-	for _, level := range snapshot.models[ep.Model].GetSupportedReasoningLevels() {
+	supported := snapshot.models[modelID].GetSupportedReasoningLevels()
+	if len(supported) == 0 {
+		return
+	}
+	for _, level := range supported {
 		if level.Effort == effort {
 			return
 		}

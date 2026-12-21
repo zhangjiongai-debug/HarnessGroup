@@ -52,7 +52,14 @@ struct ReasoningLevel: RawRepresentable, Identifiable, Codable, Hashable, Sendab
         case .low: "少量思考，速度与质量兼顾"
         case .medium: "适中思考，日常推荐"
         case .high: "深入思考，慢但适合复杂任务"
-        default: effort
+        default:
+            switch effort {
+            case "none": "关闭推理，直接响应"
+            case "xhigh": "极高深度思考，适合极复杂任务"
+            case "max": "最高深度思考，耗时最长"
+            case "ultra": "Ultra 级别深度思考"
+            default: effort
+            }
         }
     }
 
@@ -63,29 +70,60 @@ struct ReasoningLevel: RawRepresentable, Identifiable, Codable, Hashable, Sendab
         case .low: "低"
         case .medium: "中"
         case .high: "高"
-        default: effort
+        default:
+            switch effort {
+            case "none": "关闭"
+            case "xhigh": "极高"
+            case "max": "最高"
+            case "ultra": "Ultra"
+            default: effort
+            }
         }
     }
 }
 
 struct ReasoningOptions {
     let levels: [ReasoningLevel]
+    let hasCatalogLevels: Bool
     private let model: CatalogModel?
 
     init(profile: ModelProfileDTO, catalog: [CatalogModel], compaction: Bool = false) {
         let id = (compaction && !profile.compactionModel.isEmpty ? profile.compactionModel : profile.model)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         model = profile.kind == .chatGPT ? catalog.first { $0.id == id } : nil
-        levels = profile.kind == .chatGPT
-            ? [.automatic] + (model?.supportedReasoningLevels ?? []).compactMap { $0.effort.isEmpty ? nil : .provider($0.effort) }
-            : ReasoningLevel.allCases
+        if profile.kind == .chatGPT {
+            var seen = Set<ReasoningLevel>()
+            let supported = (model?.supportedReasoningLevels ?? []).compactMap { item -> ReasoningLevel? in
+                let effort = item.effort.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !effort.isEmpty else { return nil }
+                let level = ReasoningLevel.provider(effort)
+                return seen.insert(level).inserted ? level : nil
+            }
+            hasCatalogLevels = !supported.isEmpty
+            levels = [.automatic] + supported
+        } else {
+            hasCatalogLevels = true
+            levels = ReasoningLevel.allCases
+        }
     }
 
-    func validated(_ level: ReasoningLevel) -> ReasoningLevel { levels.contains(level) ? level : .automatic }
+    func validated(_ level: ReasoningLevel) -> ReasoningLevel {
+        guard hasCatalogLevels else { return level }
+        return levels.contains(level) ? level : .automatic
+    }
+
+    func pickerLevels(including selected: ReasoningLevel?) -> [ReasoningLevel] {
+        guard let selected, !levels.contains(selected) else { return levels }
+        return levels + [selected]
+    }
+
     func title(_ level: ReasoningLevel) -> String {
-        if level == .automatic, let name = model?.defaultReasoningLevel, !name.isEmpty { return "默认（\(name)）" }
+        if level == .automatic, let name = model?.defaultReasoningLevel?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            return "默认（\(ReasoningLevel.provider(name).title)）"
+        }
         return level.title
     }
+
     func detail(_ level: ReasoningLevel) -> String {
         model?.supportedReasoningLevels?.first { $0.effort == level.effort }?.description ?? level.menuDetail
     }
