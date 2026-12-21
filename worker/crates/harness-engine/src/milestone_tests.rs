@@ -484,6 +484,7 @@ async fn m04_memory_selection_uses_auxiliary_and_cannot_inject_text() {
             slug: name.into(),
             name: name.into(),
             description: name.into(),
+            body: format!("body-{name}"),
             ..Default::default()
         })
         .collect();
@@ -491,7 +492,10 @@ async fn m04_memory_selection_uses_auxiliary_and_cannot_inject_text() {
     assert_eq!(n.load(Ordering::SeqCst), 1);
     assert_eq!(c.usage_records[0].category, UsageCategory::Memory as i32);
     let raw = requests.lock().unwrap();
-    assert!(raw[0].find("beta-y").unwrap() < raw[0].find("alpha-x").unwrap());
+    // System prompt memory catalog keeps deterministic order for prompt-cache stability.
+    assert!(raw[0].find("alpha-x").unwrap() < raw[0].find("beta-y").unwrap());
+    // Recalled <relevant-memories> preserves auxiliary model selection order [1, 0].
+    assert!(raw[0].find("body-beta-y").unwrap() < raw[0].find("body-alpha-x").unwrap());
 }
 
 #[tokio::test]
