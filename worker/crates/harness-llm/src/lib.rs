@@ -185,6 +185,11 @@ pub struct LlmRequest {
     pub messages: Vec<ChatMessage>,
     pub tools: Vec<ToolDefinition>,
     pub prompt_cache_key: Option<String>,
+    /// Volatile per-round runtime state (todos, turn budget, stall warnings).
+    /// On GPT-6.2+ Responses models this is placed in top-level `instructions`
+    /// (appended after `input`, outside cache breakpoints per OpenAI Prompt Caching docs)
+    /// so the `input` prefix remains 100% append-only and cacheable.
+    pub runtime_context: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -489,11 +494,19 @@ impl LlmClient {
         F: FnMut(LlmStreamDelta) + Send,
     {
         let url = resolve_endpoint_url(endpoint)?;
-        let messages = encode_openai_chat_messages(
+        let mut messages = encode_openai_chat_messages(
             &req.system,
             &req.messages,
             model_accepts_images(&endpoint.model),
         );
+        if let Some(ctx) = req
+            .runtime_context
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            messages.push(json!({ "role": "user", "content": ctx }));
+        }
         let mut body = json!({
             "model": endpoint.model.trim(),
             "messages": messages,
@@ -1867,8 +1880,37 @@ fn encode_openai_chat_messages(
     out
 }
 
+/// True for OpenAI GPT-6.2+ Responses models (e.g. `gpt-6.2-sol`, `gpt-6.3-astra`, `gpt-7`),
+/// where top-level `instructions` is appended after `input` beyond cache breakpoints.
+pub fn is_gpt6_2_or_later(model: &str) -> bool {
+    let lower = model.trim().to_ascii_lowercase();
+    let name = lower.rsplit('/').next().unwrap_or(&lower);
+    if let Some(pos) = name.find("gpt-") {
+        let rest = &name[pos + 4..];
+        let major_digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if let Ok(major) = major_digits.parse::<u32>() {
+            if major > 6 {
+                return true;
+            }
+            if major < 6 {
+                return false;
+            }
+            let after_major = &rest[major_digits.len()..];
+            if let Some(after_dot) = after_major.strip_prefix('.') {
+                let minor_digits: String =
+                    after_dot.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if let Ok(minor) = minor_digits.parse::<u32>() {
+                    return minor >= 2;
+                }
+            }
+            return false;
+        }
+    }
+    name.contains("astra")
+}
+
 /// Builds the Anthropic Messages API request body with ephemeral prompt caching
-/// on system prompt, last tool, and trailing message block (aligned with HarnessStudio).
+/// on system prompt, last tool, and trailing stable message block (aligned with HarnessStudio).
 pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
     let mut messages =
         encode_anthropic_messages(&req.messages, model_accepts_images(&endpoint.model));
@@ -1877,6 +1919,24 @@ pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value
             if let Some(last_block) = blocks.last_mut().and_then(Value::as_object_mut) {
                 last_block.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
             }
+        }
+    }
+    if let Some(ctx) = req
+        .runtime_context
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let ctx_block = json!({ "type": "text", "text": ctx });
+        if let Some(last_msg) = messages
+            .last_mut()
+            .filter(|m| m.get("role").and_then(Value::as_str) == Some("user"))
+        {
+            if let Some(blocks) = last_msg.get_mut("content").and_then(Value::as_array_mut) {
+                blocks.push(ctx_block);
+            }
+        } else {
+            messages.push(json!({ "role": "user", "content": [ctx_block] }));
         }
     }
     let max_toks = if endpoint.max_tokens > 0 {
@@ -1927,11 +1987,41 @@ pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -
     } else {
         None
     };
-    let input_items = encode_responses_input(
+    let mut input_items = Vec::new();
+    // Per OpenAI Prompt Caching docs, GPT-6.2+ models never cache top-level `instructions`;
+    // placing reusable static instructions in an initial `developer` message makes them
+    // eligible for caching across all Responses models (and complies with Sign in with ChatGPT,
+    // which rejects `role: "system"` but accepts `role: "developer"`).
+    if !req.system.trim().is_empty() {
+        input_items.push(json!({
+            "type": "message",
+            "role": "developer",
+            "content": [{ "type": "input_text", "text": req.system }],
+        }));
+    }
+    input_items.extend(encode_responses_input(
         &req.messages,
         namespace,
         model_accepts_images(&endpoint.model),
-    );
+    ));
+    let volatile_ctx = req
+        .runtime_context
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let gpt6_2_plus = is_gpt6_2_or_later(&endpoint.model);
+    if let Some(ctx) = volatile_ctx {
+        if !gpt6_2_plus {
+            // Earlier Responses models prepend top-level `instructions`, so keep volatile
+            // runtime context at the tail of `input` as a standalone user message without
+            // mutating prior messages.
+            input_items.push(json!({
+                "type": "message",
+                "role": "user",
+                "content": [{ "type": "input_text", "text": ctx }],
+            }));
+        }
+    }
     let mut body = json!({
         "model": endpoint.model.trim(),
         "input": input_items,
@@ -1939,8 +2029,12 @@ pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -
         "include": ["reasoning.encrypted_content"],
         "stream": is_chatgpt || endpoint.stream,
     });
-    if !req.system.is_empty() {
-        body["instructions"] = json!(req.system);
+    if let Some(ctx) = volatile_ctx {
+        if gpt6_2_plus {
+            // On GPT-6.2+, top-level `instructions` is appended after `input`, beyond
+            // eligible cache breakpoints, keeping `input` 100% append-only for cache hits.
+            body["instructions"] = json!(ctx);
+        }
     }
     if let Some(ref key) = req.prompt_cache_key {
         if !key.trim().is_empty() {
@@ -2233,16 +2327,20 @@ fn parse_openai_usage(u: &Value) -> TokenUsage {
 fn parse_responses_usage(u: &Value) -> TokenUsage {
     let input = u.get("input_tokens").and_then(Value::as_i64).unwrap_or(0);
     let output = u.get("output_tokens").and_then(Value::as_i64).unwrap_or(0);
-    let cache_read = u
-        .get("input_tokens_details")
+    let details = u.get("input_tokens_details");
+    let cache_read = details
         .and_then(|d| d.get("cached_tokens"))
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let cache_write = details
+        .and_then(|d| d.get("cache_write_tokens"))
         .and_then(Value::as_i64)
         .unwrap_or(0);
     TokenUsage {
         input_tokens: input,
         output_tokens: output,
         cache_read_tokens: cache_read,
-        cache_write_tokens: 0,
+        cache_write_tokens: cache_write,
     }
 }
 
@@ -2655,6 +2753,7 @@ mod tests {
                 input_schema: json!({"type": "object"}),
             }],
             prompt_cache_key: None,
+            runtime_context: None,
         };
         let body = build_openai_responses_body(&ep, &req);
         let mut custom = ep.clone();
@@ -2666,12 +2765,89 @@ mod tests {
         assert_eq!(body["stream"], json!(true));
         assert!(body.get("max_output_tokens").is_none());
         assert!(body.get("temperature").is_none());
+        assert!(body.get("instructions").is_none());
         assert_eq!(body["reasoning"], json!({"effort": "medium"}));
         assert_eq!(body["tools"][0]["type"], json!("namespace"));
         assert_eq!(body["tools"][0]["name"], json!("harness"));
         assert_eq!(body["tools"][0]["tools"][0]["name"], json!("read_file"));
-        assert_eq!(body["input"][0]["type"], json!("function_call"));
-        assert_eq!(body["input"][0]["namespace"], json!("harness"));
+        assert_eq!(body["input"][0]["role"], json!("developer"));
+        assert_eq!(body["input"][0]["content"][0]["text"], json!("Be concise"));
+        assert_eq!(body["input"][1]["type"], json!("function_call"));
+        assert_eq!(body["input"][1]["namespace"], json!("harness"));
+    }
+
+    #[test]
+    fn gpt6_2_plus_places_static_system_in_developer_and_volatile_context_in_instructions() {
+        assert!(is_gpt6_2_or_later("gpt-6.3-astra"));
+        assert!(is_gpt6_2_or_later("gpt-6.2-sol"));
+        assert!(is_gpt6_2_or_later("gpt-7"));
+        assert!(!is_gpt6_2_or_later("gpt-6.1-sol"));
+        assert!(!is_gpt6_2_or_later("gpt-5"));
+
+        let ep_astra = ModelEndpoint {
+            kind: ProviderKind::Chatgpt as i32,
+            model: "gpt-6.3-astra".to_string(),
+            stream: true,
+            ..Default::default()
+        };
+        let req = LlmRequest {
+            system: "Static system prompt".to_string(),
+            messages: vec![ChatMessage {
+                role: "user".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("Fix bug".to_string())),
+                }],
+                ..Default::default()
+            }],
+            tools: vec![],
+            prompt_cache_key: Some("hg-sess-astra".to_string()),
+            runtime_context: Some("<runtime-context>\nround 2\n</runtime-context>".to_string()),
+        };
+        let body = build_openai_responses_body(&ep_astra, &req);
+        assert_eq!(body["input"].as_array().unwrap().len(), 2);
+        assert_eq!(body["input"][0]["role"], json!("developer"));
+        assert_eq!(body["input"][0]["content"][0]["text"], json!("Static system prompt"));
+        assert_eq!(body["input"][1]["role"], json!("user"));
+        assert_eq!(body["input"][1]["content"][0]["text"], json!("Fix bug"));
+        assert_eq!(
+            body["instructions"],
+            json!("<runtime-context>\nround 2\n</runtime-context>")
+        );
+
+        // Earlier Responses model (gpt-5): volatile context goes at tail of input, not instructions.
+        let ep_gpt5 = ModelEndpoint {
+            kind: ProviderKind::OpenaiResponses as i32,
+            model: "gpt-5".to_string(),
+            stream: true,
+            ..Default::default()
+        };
+        let body5 = build_openai_responses_body(&ep_gpt5, &req);
+        assert!(body5.get("instructions").is_none());
+        assert_eq!(body5["input"].as_array().unwrap().len(), 3);
+        assert_eq!(body5["input"][0]["role"], json!("developer"));
+        assert_eq!(body5["input"][1]["content"][0]["text"], json!("Fix bug"));
+        assert_eq!(body5["input"][2]["role"], json!("user"));
+        assert_eq!(
+            body5["input"][2]["content"][0]["text"],
+            json!("<runtime-context>\nround 2\n</runtime-context>")
+        );
+    }
+
+    #[test]
+    fn parse_responses_usage_extracts_cache_read_and_cache_write_tokens() {
+        let u = json!({
+            "input_tokens": 12000,
+            "output_tokens": 450,
+            "input_tokens_details": {
+                "cached_tokens": 9000,
+                "cache_write_tokens": 3000
+            }
+        });
+        let parsed = parse_responses_usage(&u);
+        assert_eq!(parsed.input_tokens, 12000);
+        assert_eq!(parsed.output_tokens, 450);
+        assert_eq!(parsed.cache_read_tokens, 9000);
+        assert_eq!(parsed.cache_write_tokens, 3000);
     }
 
     #[test]
@@ -2768,6 +2944,7 @@ mod tests {
             }],
             tools: vec![],
             prompt_cache_key: None,
+            runtime_context: None,
         }
     }
 
@@ -2940,6 +3117,7 @@ mod tests {
             messages: vec![],
             tools: vec![],
             prompt_cache_key: Some("hg-sess-123".to_string()),
+            runtime_context: None,
         };
         let body = build_openai_responses_body(&ep, &req);
         assert_eq!(body["prompt_cache_key"], "hg-sess-123");
@@ -2968,6 +3146,7 @@ mod tests {
                 input_schema: json!({"type": "object"}),
             }],
             prompt_cache_key: None,
+            runtime_context: None,
         };
         let body = build_anthropic_body(&ep, &req);
         assert_eq!(body["system"][0]["cache_control"]["type"], "ephemeral");

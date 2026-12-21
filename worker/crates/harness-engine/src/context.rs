@@ -156,6 +156,7 @@ fn auxiliary_request(system: &str, data: String) -> LlmRequest {
         }],
         tools: vec![],
         prompt_cache_key: None,
+        runtime_context: None,
     }
 }
 

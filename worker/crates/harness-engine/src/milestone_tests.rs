@@ -92,6 +92,7 @@ async fn m03_provider_downgrades_and_single_refresh() {
         messages: vec![bundle(String::new()).user_input.unwrap()],
         tools: vec![],
         prompt_cache_key: None,
+        runtime_context: None,
     };
     for (kind, key) in [
         (ProviderKind::OpenaiCompatible, "stream_options"),

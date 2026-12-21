@@ -1284,7 +1284,7 @@ where
     let mut nudges = 0;
     let mut unresolved_denial = None;
     let prompt_cache_key = Some(format!("hg-{}", bundle.session_id));
-    let compaction_cfg = CompactionConfig::from_policy(&policy, &main_model.model);
+    let compaction_cfg = CompactionConfig::from_endpoint(&policy, &main_model);
     let mut last_usage_snapshot: Option<UsageSnapshot> = None;
     let mut stall_tracker = InvestigationStallTracker {
         last_completed_todos: tools
@@ -1377,7 +1377,8 @@ where
         let requested = std::mem::take(&mut compact_requested);
         let over = compaction_cfg.exceeds_budget(&messages, last_usage_snapshot);
         let aged = aged_consumed_tool_result_chars(&messages) > AGED_TOOL_RESULT_CHAR_BUDGET;
-        if requested || over || aged {
+        let snip_needed = messages.len() > SNIP_TRIGGER;
+        if requested || over || aged || snip_needed {
             archive.capture(&messages);
             let mut candidate = messages.clone();
             if requested || over {
@@ -1385,6 +1386,9 @@ where
             }
             let end = context::pending_start(&candidate);
             prepare_messages_for_llm(&mut candidate[..end], last_usage_snapshot, &compaction_cfg);
+            if snip_needed {
+                snip_compact_messages(&mut candidate, end);
+            }
             if (requested || compaction_cfg.exceeds_budget(&candidate, last_usage_snapshot))
                 && end > 0
                 && messages.len() > 1
@@ -1498,8 +1502,7 @@ where
                 }
             }
         }
-        let mut outgoing_messages = attach_transient_runtime_context(
-            &messages,
+        let runtime_context = build_transient_runtime_context(
             &policy,
             &current_todos,
             round,
@@ -1508,8 +1511,12 @@ where
             Some(&prepared.workspace_dir),
         );
         pending_stall_warning = None;
+        let mut outgoing_messages = messages.clone();
         append_correction(&mut outgoing_messages, correction.take());
-        let outgoing_chars = estimate_message_chars(&outgoing_messages);
+        let outgoing_chars = estimate_message_chars(
+            &outgoing_messages,
+            compaction_cfg.include_thinking,
+        ) + runtime_context.as_deref().map_or(0, str::len);
 
         let assistant_msg_id = Uuid::new_v4().to_string();
         let req = LlmRequest {
@@ -1517,6 +1524,7 @@ where
             messages: outgoing_messages,
             tools: active_tool_defs.clone(),
             prompt_cache_key: prompt_cache_key.clone(),
+            runtime_context,
         };
 
         let llm_res =
@@ -2491,6 +2499,7 @@ where
         }
 
         if !result_blocks.is_empty() {
+            cap_tool_result_batch(&mut result_blocks, TOOL_RESULT_BATCH_CHAR_LIMIT);
             let tool_msg = ChatMessage {
                 id: Uuid::new_v4().to_string(),
                 role: "user".to_string(),
@@ -3244,7 +3253,7 @@ fn build_system_prompt(
     )];
 
     let sandbox_line = format!(
-        "Shell & sandbox: {} (filesystem restricted: {}, network restricted: {}). Set bypass_sandbox=true only when network or paths outside workspace are genuinely required. For builds, tests, or git pushes whose result you need before continuing, run bash in the foreground with an appropriate timeout.",
+        "Shell & sandbox: {} (filesystem restricted: {}, network restricted: {}). Set bypass_sandbox=true only when network or paths outside workspace are genuinely required. For builds, tests, git pushes, or CI/GitHub Actions/Release waits whose result you need before continuing, wait in a single foreground bash call with an appropriate timeout (e.g. `gh run watch` or a shell loop with `sleep`) instead of polling status across multiple agent turns.",
         sandbox_status.backend.display_name(),
         if sandbox_status.filesystem_restricted { "yes" } else { "no" },
         if sandbox_status.network_restricted { "yes" } else { "no" },
@@ -3254,6 +3263,7 @@ fn build_system_prompt(
         "Planning: for multi-step work, track steps with todo_write in the user's language, ALWAYS batching todo_write in the same turn alongside real tool calls (e.g. load_skill, grep, glob, read_file, edit_file, bash) — never spend a standalone turn calling only todo_write. When all work is verified, reply directly with your final summary without an extra todo_write-only closing turn. The engine closes open todos on a normal finish. If work remains, explicitly state which step is incomplete and why.",
         "Investigation: before calling tools, briefly state what you already confirmed and what specific gap the next call resolves. Do not re-read the same file range or re-run searches already confirmed; once you have enough facts to implement the change, edit the code and verify.",
         "Efficiency: batch independent read-only lookups (grep, glob, read_file, web_fetch) — and any todo_write update — in the same turn rather than one tool call per turn. Prefer the native grep tool over shell grep/rg, read complete relevant sections (200-400 lines) instead of tiny slices, and pass unique old_text to edit_file.",
+        "Delegation & context hygiene: for broad codebase exploration or multi-file research (3+ files or directories), delegate read-only searches to subagent(readonly=true) so raw search noise stays out of the main context. When a long conversation accumulates many completed turns and earlier file dumps are no longer needed, call compact to keep context lean.",
         sandbox_line.as_str(),
     ];
     parts.push(guidance.join("\n"));
@@ -3346,6 +3356,9 @@ const AGED_TOOL_RESULT_CHAR_BUDGET: usize = 36_000;
 const DEFAULT_SOFT_CAP_TOKENS: i64 = 80_000;
 const DEFAULT_CONTEXT_CHAR_LIMIT: usize = 100_000;
 const CONTEXT_USAGE_RATIO: f64 = 0.80;
+const TOOL_RESULT_BATCH_CHAR_LIMIT: usize = 200_000;
+const SNIP_TRIGGER: usize = 96;
+const SNIP_TARGET: usize = 52;
 
 /// Downgrades Medium/High reasoning effort to Low for auxiliary tasks (compaction, goal evaluation)
 /// so falling back to a reasoning main model does not burn thousands of output tokens.
@@ -3420,11 +3433,26 @@ fn estimated_context_window(model: &str) -> i64 {
     128_000
 }
 
+/// OpenAI-compatible chat models send `reasoning_content` (Thinking) back in history,
+/// while Anthropic / OpenAI Responses / ChatGPT omit plain Thinking blocks and send
+/// `Reasoning(encrypted_content)` instead.
+fn provider_includes_thinking(kind: i32) -> bool {
+    !matches!(
+        harness_proto::harness::v1::ProviderKind::try_from(kind),
+        Ok(
+            harness_proto::harness::v1::ProviderKind::Anthropic
+                | harness_proto::harness::v1::ProviderKind::OpenaiResponses
+                | harness_proto::harness::v1::ProviderKind::Chatgpt
+        )
+    )
+}
+
 #[derive(Debug, Clone)]
 struct CompactionConfig {
     context_char_limit: usize,
     model_context_tokens: Option<i64>,
     soft_cap_tokens: Option<i64>,
+    include_thinking: bool,
 }
 
 impl CompactionConfig {
@@ -3448,7 +3476,14 @@ impl CompactionConfig {
             context_char_limit,
             model_context_tokens,
             soft_cap_tokens,
+            include_thinking: true,
         }
+    }
+
+    fn from_endpoint(policy: &ExecutionPolicy, endpoint: &ModelEndpoint) -> Self {
+        let mut cfg = Self::from_policy(policy, &endpoint.model);
+        cfg.include_thinking = provider_includes_thinking(endpoint.kind);
+        cfg
     }
 
     fn effective_token_limit(&self) -> Option<i64> {
@@ -3482,7 +3517,7 @@ impl CompactionConfig {
     }
 
     fn exceeds_budget(&self, messages: &[ChatMessage], snap: Option<UsageSnapshot>) -> bool {
-        let chars = estimate_message_chars(messages);
+        let chars = estimate_message_chars(messages, self.include_thinking);
         if let (Some(tok), Some(s)) = (self.effective_token_limit(), snap) {
             if s.input_tokens > 0 {
                 let delta = chars as i64 - s.message_chars as i64;
@@ -3500,7 +3535,7 @@ struct UsageSnapshot {
     message_chars: usize,
 }
 
-fn estimate_message_chars(messages: &[ChatMessage]) -> usize {
+fn estimate_message_chars(messages: &[ChatMessage], include_thinking: bool) -> usize {
     messages
         .iter()
         .map(|m| {
@@ -3509,7 +3544,17 @@ fn estimate_message_chars(messages: &[ChatMessage]) -> usize {
                 .iter()
                 .map(|b| match &b.kind {
                     Some(content_block::Kind::Text(t)) => t.len(),
-                    Some(content_block::Kind::Thinking(t)) => t.len(),
+                    Some(content_block::Kind::Thinking(t)) => {
+                        if include_thinking {
+                            t.len()
+                        } else {
+                            0
+                        }
+                    }
+                    Some(content_block::Kind::Reasoning(enc)) => {
+                        enc.encrypted_content.len()
+                            + enc.summary.iter().map(String::len).sum::<usize>()
+                    }
                     Some(content_block::Kind::ToolUse(tu)) => tu.name.len() + tu.input_json.len(),
                     Some(content_block::Kind::ToolResult(tr)) => tr.content.len(),
                     _ => 64,
@@ -3532,26 +3577,45 @@ fn consumed_message_end(messages: &[ChatMessage]) -> usize {
 
 fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
     let consumed_end = consumed_message_end(messages);
-    let mut sizes = Vec::new();
-    for m in messages[..consumed_end].iter().filter(|m| m.role == "user") {
+    let mut positions: Vec<(usize, usize)> = Vec::new();
+    for (mi, m) in messages[..consumed_end].iter().enumerate() {
+        if m.role != "user" {
+            continue;
+        }
         for b in &m.blocks {
             if let Some(content_block::Kind::ToolResult(tr)) = &b.kind {
-                if tr.content.starts_with("[Earlier tool result compacted") {
-                    sizes.push(0);
+                let len = if tr.content.starts_with("[Earlier tool result compacted") {
+                    0
                 } else {
-                    sizes.push(tr.content.len());
-                }
+                    tr.content.len()
+                };
+                positions.push((mi, len));
             }
         }
     }
-    if sizes.len() <= KEEP_RECENT_RESULTS {
+    if positions.len() <= KEEP_RECENT_RESULTS {
         return 0;
     }
-    sizes[..sizes.len() - KEEP_RECENT_RESULTS].iter().sum()
+    let cutoff = positions.len() - KEEP_RECENT_RESULTS;
+    let strip_end = positions[cutoff - 1].0;
+    let aged_results: usize = positions[..cutoff].iter().map(|(_, len)| *len).sum();
+    let aged_reasoning: usize = messages[..strip_end]
+        .iter()
+        .filter(|m| m.role == "assistant")
+        .flat_map(|m| m.blocks.iter())
+        .map(|b| match &b.kind {
+            Some(content_block::Kind::Reasoning(enc)) => {
+                enc.encrypted_content.len() + enc.summary.iter().map(String::len).sum::<usize>()
+            }
+            _ => 0,
+        })
+        .sum();
+    aged_results + aged_reasoning
 }
 
-/// Batch-clears older consumed tool results (beyond KEEP_RECENT_RESULTS) in one pass,
-/// mirroring HarnessStudio ContextCompactor.microCompact for prompt-cache stability.
+/// Batch-clears older consumed tool results (beyond KEEP_RECENT_RESULTS) and strips stale
+/// encrypted `Reasoning` blocks from assistant turns strictly before the cutoff in one pass,
+/// eliminating encrypted-reasoning bloat with zero additional prompt-cache invalidations.
 fn micro_compact_messages(messages: &mut [ChatMessage]) {
     let consumed_end = consumed_message_end(messages);
     let mut positions: Vec<(usize, usize)> = Vec::new();
@@ -3569,6 +3633,7 @@ fn micro_compact_messages(messages: &mut [ChatMessage]) {
         return;
     }
     let cutoff = positions.len() - KEEP_RECENT_RESULTS;
+    let strip_end = positions[cutoff - 1].0;
     for &(mi, bi) in &positions[..cutoff] {
         if let Some(content_block::Kind::ToolResult(tr)) = &mut messages[mi].blocks[bi].kind {
             if tr.content.len() > 400 && !tr.content.starts_with("[Earlier tool result compacted") {
@@ -3588,10 +3653,103 @@ fn micro_compact_messages(messages: &mut [ChatMessage]) {
             }
         }
     }
+    for m in messages[..strip_end].iter_mut() {
+        if m.role != "assistant" {
+            continue;
+        }
+        let has_non_reasoning = m
+            .blocks
+            .iter()
+            .any(|b| !matches!(&b.kind, Some(content_block::Kind::Reasoning(_))));
+        if has_non_reasoning {
+            m.blocks
+                .retain(|b| !matches!(&b.kind, Some(content_block::Kind::Reasoning(_))));
+        }
+    }
+}
+
+/// Caps the aggregate character volume of a single turn's tool_result batch (mirrors
+/// HarnessStudio's 200k per-batch budget) so parallel large reads cannot blow up context.
+fn cap_tool_result_batch(blocks: &mut [ContentBlock], limit: usize) {
+    let total: usize = blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            Some(content_block::Kind::ToolResult(tr)) => Some(tr.content.len()),
+            _ => None,
+        })
+        .sum();
+    if total <= limit {
+        return;
+    }
+    let mut indices: Vec<(usize, usize)> = blocks
+        .iter()
+        .enumerate()
+        .filter_map(|(i, b)| match &b.kind {
+            Some(content_block::Kind::ToolResult(tr)) => Some((i, tr.content.len())),
+            _ => None,
+        })
+        .collect();
+    if indices.is_empty() {
+        return;
+    }
+    indices.sort_by(|a, b| b.1.cmp(&a.1));
+    let per_block_floor = (limit / indices.len().max(1)).saturating_sub(256).max(500);
+    let mut current_total = total;
+    for (idx, len) in indices {
+        if current_total <= limit {
+            break;
+        }
+        let excess = current_total - limit;
+        let desired = len.saturating_sub(excess + 128).max(per_block_floor);
+        if desired < len {
+            if let Some(content_block::Kind::ToolResult(tr)) = &mut blocks[idx].kind {
+                let preview = harness_tools::head_tail_preview(&tr.content, desired);
+                if preview.len() < tr.content.len() {
+                    current_total = current_total - tr.content.len() + preview.len();
+                    tr.content = preview;
+                }
+            }
+        }
+    }
+}
+
+/// Drops older middle messages when message count exceeds `SNIP_TRIGGER`, preserving
+/// the task anchor and clean tool_use/tool_result boundaries (aligned with HarnessStudio).
+fn snip_compact_messages(messages: &mut Vec<ChatMessage>, consumed_end: usize) {
+    if messages.len() <= SNIP_TRIGGER {
+        return;
+    }
+    let end = consumed_end.min(messages.len());
+    if end <= 2 {
+        return;
+    }
+    let anchor = messages[..end]
+        .iter()
+        .rposition(is_task_anchor)
+        .unwrap_or(0);
+    let keep_start = anchor + 1;
+    let excess = messages.len().saturating_sub(SNIP_TARGET);
+    let desired_cut = (keep_start + excess).min(end);
+    let mut cut = desired_cut;
+    // Never leave an orphaned ToolResult message at the cut boundary.
+    while cut < end {
+        let is_tool_res = messages[cut].role == "user"
+            && messages[cut]
+                .blocks
+                .iter()
+                .any(|b| matches!(&b.kind, Some(content_block::Kind::ToolResult(_))));
+        if !is_tool_res {
+            break;
+        }
+        cut += 1;
+    }
+    if cut > keep_start {
+        messages.drain(keep_start..cut);
+    }
 }
 
 /// Fits remaining large tool results down to 1,000-char head+tail previews if still over budget.
-fn fit_tool_results(messages: &mut [ChatMessage], target_chars: usize) {
+fn fit_tool_results(messages: &mut [ChatMessage], target_chars: usize, include_thinking: bool) {
     let mut positions: Vec<(usize, usize, usize)> = Vec::new();
     for (mi, m) in messages.iter().enumerate() {
         if m.role != "user" {
@@ -3607,7 +3765,7 @@ fn fit_tool_results(messages: &mut [ChatMessage], target_chars: usize) {
     }
     positions.sort_by(|a, b| b.2.cmp(&a.2));
     for (mi, bi, _) in positions {
-        if estimate_message_chars(messages) <= target_chars {
+        if estimate_message_chars(messages, include_thinking) <= target_chars {
             break;
         }
         if let Some(content_block::Kind::ToolResult(tr)) = &mut messages[mi].blocks[bi].kind {
@@ -3636,7 +3794,7 @@ fn prepare_messages_for_llm(
         return;
     }
     let target_chars = cfg.target_char_budget(snap);
-    fit_tool_results(messages, target_chars);
+    fit_tool_results(messages, target_chars, cfg.include_thinking);
 }
 
 const MAX_TOKENS_CONTINUATION_CAP: usize = 3;
@@ -3861,6 +4019,7 @@ where
         messages: base,
         tools: Vec::new(),
         prompt_cache_key,
+        runtime_context: None,
     };
     let resp = llm
         .complete_streaming(endpoint, &req, cancel, |_| {})
@@ -4012,7 +4171,7 @@ where
         created_at_unix_ms: now_ms(),
         ..Default::default()
     });
-    let sub_compaction = CompactionConfig::from_policy(policy, &model.model);
+    let sub_compaction = CompactionConfig::from_endpoint(policy, model);
     let mut sub_usage_snap: Option<UsageSnapshot> = None;
 
     let mut round: i32 = 0;
@@ -4062,6 +4221,9 @@ where
         let remaining = deadline.saturating_duration_since(now);
         let end = context::pending_start(&sub_messages);
         prepare_messages_for_llm(&mut sub_messages[..end], sub_usage_snap, &sub_compaction);
+        if sub_messages.len() > SNIP_TRIGGER {
+            snip_compact_messages(&mut sub_messages, end);
+        }
         let revision = tools.mcp_hub.revision();
         if child_revision != revision {
             child_revision = revision;
@@ -4070,7 +4232,18 @@ where
         }
         task.steps.push(format!("第 {round} 轮 · {}", model.model));
         tools.tasks.publish(task);
-        let outgoing_chars = estimate_message_chars(&sub_messages);
+        let sub_runtime_context = build_transient_runtime_context(
+            &sub_policy,
+            &tools.current_todos(),
+            round,
+            max_turns,
+            None,
+            None,
+        );
+        let outgoing_chars = estimate_message_chars(
+            &sub_messages,
+            sub_compaction.include_thinking,
+        ) + sub_runtime_context.as_deref().map_or(0, str::len);
         let sub_cache_key = if task.id.trim().is_empty() {
             None
         } else {
@@ -4078,17 +4251,10 @@ where
         };
         let mut req = LlmRequest {
             system: sub_system.clone(),
-            messages: attach_transient_runtime_context(
-                &sub_messages,
-                &sub_policy,
-                &tools.current_todos(),
-                round,
-                max_turns,
-                None,
-                None,
-            ),
+            messages: sub_messages.clone(),
             tools: sub_tools.clone(),
             prompt_cache_key: sub_cache_key,
+            runtime_context: sub_runtime_context,
         };
         append_correction(&mut req.messages, correction.take());
         let resp = match tokio::time::timeout(
@@ -4403,6 +4569,7 @@ where
             }
         }
         if !result_blocks.is_empty() {
+            cap_tool_result_batch(&mut result_blocks, TOOL_RESULT_BATCH_CHAR_LIMIT);
             sub_messages.push(ChatMessage {
                 id: Uuid::new_v4().to_string(),
                 role: "user".to_string(),
@@ -4414,17 +4581,17 @@ where
     }
 }
 
-/// Appends volatile per-round runtime state transiently at the tail of the latest user turn
-/// so the static system prompt and historical prefix stay 100% cacheable (mirrors HarnessStudio).
-fn attach_transient_runtime_context(
-    messages: &[ChatMessage],
+/// Builds volatile per-round runtime state (`<runtime-context>`) without mutating
+/// persisted or outgoing history messages, so each provider codec can place it in the
+/// optimal cache-preserving slot (e.g. top-level `instructions` on GPT-6.2+ Responses).
+fn build_transient_runtime_context(
     policy: &ExecutionPolicy,
     todos: &[harness_proto::harness::v1::TodoItem],
     round: i32,
     max_rounds: i32,
     stall_warning: Option<&str>,
     workspace_dir: Option<&std::path::Path>,
-) -> Vec<ChatMessage> {
+) -> Option<String> {
     let mut items: Vec<String> = Vec::new();
     if let Some(ws) = workspace_dir {
         items.push(format!("Workspace directory: {}", ws.display()));
@@ -4466,30 +4633,12 @@ fn attach_transient_runtime_context(
         items.push(w.to_string());
     }
     if items.is_empty() {
-        return messages.to_vec();
+        return None;
     }
-    let ctx_block = format!(
+    Some(format!(
         "<runtime-context>\n{}\n</runtime-context>",
         items.join("\n\n")
-    );
-    let mut out = messages.to_vec();
-    if let Some(last) = out.last_mut().filter(|m| m.role == "user") {
-        last.blocks.push(ContentBlock {
-            kind: Some(content_block::Kind::Text(ctx_block)),
-        });
-    } else {
-        out.push(ChatMessage {
-            id: Uuid::new_v4().to_string(),
-            role: "user".to_string(),
-            blocks: vec![ContentBlock {
-                kind: Some(content_block::Kind::Text(ctx_block)),
-            }],
-            created_at_unix_ms: now_ms(),
-            synthetic: true,
-            ..Default::default()
-        });
-    }
-    out
+    ))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -4872,6 +5021,7 @@ where
         }],
         tools: Vec::new(),
         prompt_cache_key: None,
+        runtime_context: None,
     };
 
     let eval_ep = low_effort_endpoint(endpoint);
@@ -5284,7 +5434,7 @@ where
     let policy = bundle.policy.clone().unwrap_or_else(default_policy);
     let system_prompt = "You are HarnessGroup. Answer in the user's language. No project is bound to this conversation (chat-only mode). You cannot access files, repositories, tools, memory, skills, MCP servers, or workflows. If a task requires these capabilities, ask the user to bind a project to this conversation.".to_string();
     let prompt_cache_key = Some(format!("hg-chat-{}", bundle.session_id));
-    let compaction_cfg = CompactionConfig::from_policy(&policy, &main_model.model);
+    let compaction_cfg = CompactionConfig::from_endpoint(&policy, &main_model);
 
     if is_continue {
         prepare_continue_history(&mut messages, &[], &seq);
@@ -5350,13 +5500,14 @@ where
 
         let mut outgoing = messages.clone();
         append_correction(&mut outgoing, correction.take());
-        let outgoing_chars = estimate_message_chars(&outgoing);
+        let outgoing_chars = estimate_message_chars(&outgoing, compaction_cfg.include_thinking);
         let assistant_msg_id = Uuid::new_v4().to_string();
         let req = LlmRequest {
             system: system_prompt.clone(),
             messages: outgoing,
             tools: Vec::new(),
             prompt_cache_key: prompt_cache_key.clone(),
+            runtime_context: None,
         };
 
         let resp = match complete_model_with_retry(
@@ -5800,24 +5951,172 @@ mod composer_feature_tests {
     }
 
     #[test]
-    fn transient_runtime_context_attaches_budget_and_plan_mode() {
-        let msgs = vec![ChatMessage {
-            role: "user".into(),
-            blocks: vec![ContentBlock {
-                kind: Some(content_block::Kind::Text("fix bug".into())),
-            }],
-            ..Default::default()
-        }];
+    fn transient_runtime_context_builds_budget_and_plan_mode() {
         let mut p = default_policy();
         p.plan_mode = true;
-        let out = attach_transient_runtime_context(&msgs, &p, &[], 38, 40, None, None);
-        assert_eq!(out.len(), 1);
-        assert_eq!(out[0].blocks.len(), 2);
-        let Some(content_block::Kind::Text(ctx)) = &out[0].blocks[1].kind else {
-            panic!()
-        };
+        let ctx = build_transient_runtime_context(&p, &[], 38, 40, None, None).unwrap();
         assert!(ctx.contains("Plan Mode Active"));
         assert!(ctx.contains("Turn budget warning: round 38 of 40"));
+    }
+
+    #[test]
+    fn estimate_message_chars_counts_encrypted_reasoning_and_gates_thinking() {
+        let msgs = vec![ChatMessage {
+            role: "assistant".into(),
+            blocks: vec![
+                ContentBlock {
+                    kind: Some(content_block::Kind::Thinking("t".repeat(500))),
+                },
+                ContentBlock {
+                    kind: Some(content_block::Kind::Reasoning(
+                        harness_proto::harness::v1::EncryptedReasoning {
+                            id: "rs_1".into(),
+                            summary: vec!["sum".into()],
+                            encrypted_content: "e".repeat(10_000),
+                        },
+                    )),
+                },
+            ],
+            ..Default::default()
+        }];
+        let with_thinking = estimate_message_chars(&msgs, true);
+        let without_thinking = estimate_message_chars(&msgs, false);
+        assert_eq!(with_thinking - without_thinking, 500);
+        assert!(without_thinking > 10_000);
+    }
+
+    #[test]
+    fn micro_compact_strips_aged_encrypted_reasoning_with_aged_tool_results() {
+        let mut msgs = Vec::new();
+        for i in 0..11 {
+            msgs.push(ChatMessage {
+                role: "assistant".into(),
+                blocks: vec![
+                    ContentBlock {
+                        kind: Some(content_block::Kind::Reasoning(
+                            harness_proto::harness::v1::EncryptedReasoning {
+                                id: format!("rs_{i}"),
+                                summary: vec![],
+                                encrypted_content: "r".repeat(20_000),
+                            },
+                        )),
+                    },
+                    ContentBlock {
+                        kind: Some(content_block::Kind::ToolUse(ToolUse {
+                            id: format!("call_{i}"),
+                            name: "read_file".into(),
+                            input_json: "{}".into(),
+                        })),
+                    },
+                ],
+                ..Default::default()
+            });
+            msgs.push(ChatMessage {
+                role: "user".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolResult(ToolResult {
+                        tool_use_id: format!("call_{i}"),
+                        content: "small".into(),
+                        is_error: false,
+                        images: Vec::new(),
+                    })),
+                }],
+                ..Default::default()
+            });
+        }
+        msgs.push(ChatMessage {
+            role: "assistant".into(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Text("done".into())),
+            }],
+            ..Default::default()
+        });
+        // 3 aged assistant turns * 20,000 = 60,000 > AGED_TOOL_RESULT_CHAR_BUDGET (36,000)
+        assert!(aged_consumed_tool_result_chars(&msgs) > AGED_TOOL_RESULT_CHAR_BUDGET);
+        micro_compact_messages(&mut msgs);
+        // First 3 assistant turns had Reasoning stripped; recent 8 retain Reasoning.
+        for i in 0..3 {
+            assert!(!msgs[i * 2]
+                .blocks
+                .iter()
+                .any(|b| matches!(b.kind, Some(content_block::Kind::Reasoning(_)))));
+        }
+        for i in 3..11 {
+            assert!(msgs[i * 2]
+                .blocks
+                .iter()
+                .any(|b| matches!(b.kind, Some(content_block::Kind::Reasoning(_)))));
+        }
+    }
+
+    #[test]
+    fn cap_tool_result_batch_enforces_200k_limit() {
+        let mut blocks: Vec<ContentBlock> = (0..4)
+            .map(|i| ContentBlock {
+                kind: Some(content_block::Kind::ToolResult(ToolResult {
+                    tool_use_id: format!("c_{i}"),
+                    content: "a".repeat(80_000),
+                    is_error: false,
+                    images: Vec::new(),
+                })),
+            })
+            .collect();
+        cap_tool_result_batch(&mut blocks, TOOL_RESULT_BATCH_CHAR_LIMIT);
+        let total: usize = blocks
+            .iter()
+            .filter_map(|b| match &b.kind {
+                Some(content_block::Kind::ToolResult(tr)) => Some(tr.content.len()),
+                _ => None,
+            })
+            .sum();
+        assert!(total <= TOOL_RESULT_BATCH_CHAR_LIMIT, "total={total}");
+    }
+
+    #[test]
+    fn snip_compact_messages_preserves_anchor_and_tool_pairs() {
+        let mut msgs = Vec::new();
+        msgs.push(ChatMessage {
+            id: "anchor".into(),
+            role: "user".into(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Text("original goal".into())),
+            }],
+            ..Default::default()
+        });
+        for i in 0..60 {
+            msgs.push(ChatMessage {
+                id: format!("a_{i}"),
+                role: "assistant".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolUse(ToolUse {
+                        id: format!("tu_{i}"),
+                        name: "glob".into(),
+                        input_json: "{}".into(),
+                    })),
+                }],
+                ..Default::default()
+            });
+            msgs.push(ChatMessage {
+                id: format!("u_{i}"),
+                role: "user".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolResult(ToolResult {
+                        tool_use_id: format!("tu_{i}"),
+                        content: "ok".into(),
+                        is_error: false,
+                        images: Vec::new(),
+                    })),
+                }],
+                ..Default::default()
+            });
+        }
+        assert!(msgs.len() > SNIP_TRIGGER);
+        let end = msgs.len();
+        snip_compact_messages(&mut msgs, end);
+        assert!(msgs.len() <= SNIP_TARGET + 1);
+        assert_eq!(msgs[0].id, "anchor");
+        // Message right after anchor must not be an orphaned ToolResult.
+        assert_eq!(msgs[1].role, "assistant");
     }
 }
 
