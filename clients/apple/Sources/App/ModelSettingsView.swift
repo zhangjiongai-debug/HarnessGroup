@@ -48,7 +48,7 @@ struct ModelSettingsView: View {
                 controls
             }
         }
-        .disabled(saving || store.isConnecting || store.updatingReasoning)
+        .disabled(saving || store.isConnecting)
         .onChange(of: current?.reasoningEffort) { _, _ in
             guard let current, original?.id == current.id else { return }
             if profile.reasoningEffort == original?.reasoningEffort {
@@ -158,7 +158,7 @@ struct ModelSettingsView: View {
                 .buttonStyle(.borderless).disabled(current == nil).help("删除模型")
                 Spacer()
                 if current != nil && store.selectedModelProfileID != profile.id {
-                    Button("使用此模型") { store.selectedModelProfileID = profile.id }
+                    Button("使用此模型") { store.selectModel(profile.id) }
                         .disabled(changed).controlSize(.small)
                 }
             }.padding(10)

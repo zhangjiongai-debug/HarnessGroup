@@ -1865,6 +1865,9 @@ pub struct SubmitTurnRequest {
     /// Opt into asynchronous model-summarized title refresh after run completion (S12).
     #[prost(bool, tag="21")]
     pub auto_title: bool,
+    /// Per-turn override; explicit UNSPECIFIED uses the provider default.
+    #[prost(enumeration="ReasoningEffort", optional, tag="22")]
+    pub main_reasoning_effort: ::core::option::Option<i32>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {

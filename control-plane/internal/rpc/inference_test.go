@@ -56,7 +56,7 @@ func TestAuxiliaryRoutingAndArchiveLookup(t *testing.T) {
 	}
 	ctx := t.Context()
 	for _, id := range []string{"main", "aux", "judge"} {
-		if _, err = st.UpsertModelProfile(ctx, &v1.ModelProfile{Id: id, Name: id, Model: id, BaseUrl: "http://localhost"}, nil); err != nil {
+		if _, err = st.UpsertModelProfile(ctx, &v1.ModelProfile{Id: id, Name: id, Model: id, ReasoningEffort: v1.ReasoningEffort_REASONING_EFFORT_LOW, BaseUrl: "http://localhost"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,6 +65,18 @@ func TestAuxiliaryRoutingAndArchiveLookup(t *testing.T) {
 	models, err := s.resolveModelRouting(ctx, req, nil)
 	if err != nil || models.GetAuxiliary().GetModel() != "aux" || models.GetLightweight().GetModel() != "aux" || models.GetEvaluator().GetModel() != "judge" {
 		t.Fatalf("routing %v %v", models, err)
+	}
+	for _, level := range []v1.ReasoningEffort{v1.ReasoningEffort_REASONING_EFFORT_HIGH, v1.ReasoningEffort_REASONING_EFFORT_UNSPECIFIED} {
+		req.MainReasoningEffort = &level
+		models, err = s.resolveModelRouting(ctx, req, nil)
+		if err != nil || models.Main.ReasoningEffort != level || models.Auxiliary.ReasoningEffort != v1.ReasoningEffort_REASONING_EFFORT_LOW {
+			t.Fatalf("per-turn reasoning override %v %v", models, err)
+		}
+	}
+	req.MainReasoningEffort = nil
+	models, err = s.resolveModelRouting(ctx, req, nil)
+	if err != nil || models.Main.ReasoningEffort != v1.ReasoningEffort_REASONING_EFFORT_LOW {
+		t.Fatal("shared model was changed")
 	}
 	req.AuxiliaryModelProfileId = "missing"
 	models, err = s.resolveModelRouting(ctx, req, nil)

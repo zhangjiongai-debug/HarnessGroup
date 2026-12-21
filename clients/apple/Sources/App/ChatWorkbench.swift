@@ -85,15 +85,22 @@ struct ChatWorkbenchColumn: View {
             .monospacedDigit().font(.callout).foregroundStyle(.secondary)
 
         } else if store.isRunningTurn || store.submitting {
-            HStack {
-                ProgressView().controlSize(.small)
+            HStack(spacing: 10) {
                 Text(
                     store.submitting
                         ? "正在提交…" : store.runStatusDetail.isEmpty ? store.runStatus.badgeText : store.runStatusDetail
                 )
-                .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                .lineLimit(2)
+                if let start = store.runStartedAt {
+                    TimelineView(.periodic(from: start, by: 1)) { tick in
+                        compactElapsedText(from: start, to: tick.date)
+                    }
+                }
                 Spacer()
             }
+            .monospacedDigit()
+            .font(.callout)
+            .foregroundStyle(.secondary)
         } else {
             if !store.goalUnverifiedReason.isEmpty && store.goalCondition == nil {
                 HStack(spacing: 8) {
@@ -152,24 +159,6 @@ struct ChatWorkbenchColumn: View {
                     }
 
                     agentCards
-                    if let start = store.runStartedAt, running || store.runRound > 0 {
-                        HStack(spacing: 10) {
-                            if store.runRound > 0 {
-                                Text(store.runMaxRounds > 0 ? "第 \(store.runRound) / \(store.runMaxRounds) 轮" : "第 \(store.runRound) 轮")
-                            }
-                            if running {
-                                TimelineView(.periodic(from: start, by: 1)) { tick in
-                                    compactElapsedText(from: start, to: tick.date)
-                                }
-                            } else if let end = store.runEndedAt {
-                                compactElapsedText(from: start, to: end)
-                            }
-                        }
-                        .font(.callout)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    }
-
                     if !todos.isEmpty {
                         let doneCount = todos.filter { $0.status == .completed }.count
                         VStack(alignment: .leading, spacing: 6) {
@@ -180,12 +169,24 @@ struct ChatWorkbenchColumn: View {
                                 let done = item.status == .completed
                                 let current = item.status == .inProgress
                                 HStack(alignment: .top, spacing: 8) {
-                                    Image(systemName: done ? "checkmark.circle.fill" : current ? "arrow.right.circle.fill" : "circle")
-                                        .foregroundStyle(done ? Color.green : current ? Color.accentColor : Color.secondary)
+                                    Group {
+                                        if done {
+                                            Image(systemName: "checkmark.circle")
+                                                .foregroundStyle(Color.primary.opacity(0.75))
+                                        } else if current {
+                                            FourDotSpinner(size: 14, animated: running)
+                                        } else {
+                                            Image(systemName: "circle")
+                                                .foregroundStyle(Color.secondary)
+                                        }
+                                    }
+                                    .frame(width: 15, height: 15)
+                                    .padding(.top, 1)
                                     Text("第 \(index + 1) 步　\(item.content)")
+                                        .foregroundStyle(done ? Color.secondary : Color.primary)
                                         .textSelection(.enabled)
-                                    if current {
-                                        Text(running ? "进行中" : "停在此步")
+                                    if current && !running {
+                                        Text("停在此步")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -754,5 +755,51 @@ private struct PauseNoticeRow: View {
         .padding(.vertical, 9)
         .background(Color.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.orange.opacity(0.28), lineWidth: 1))
+    }
+}
+
+/// 2×2 四圆点顺时针灰度渐变旋转动画，用于正在执行的步骤与运行中会话指示。
+struct FourDotSpinner: View {
+    var size: CGFloat = 14
+    var animated: Bool = true
+
+    private static let interval: TimeInterval = 0.22
+    // 顺时针顺序：左上(0)、右上(1)、右下(2)、左下(3)
+    private static let opacities: [Double] = [0.95, 0.58, 0.34, 0.16]
+
+    var body: some View {
+        if animated {
+            TimelineView(.periodic(from: .now, by: Self.interval)) { context in
+                let step = Int(floor(context.date.timeIntervalSinceReferenceDate / Self.interval))
+                dotGrid(step: step)
+            }
+        } else {
+            dotGrid(step: 3)
+        }
+    }
+
+    private func dotGrid(step: Int) -> some View {
+        let dotSize = size * 0.34
+        let gap = size * 0.15
+        return VStack(spacing: gap) {
+            HStack(spacing: gap) {
+                dot(index: 0, step: step, diameter: dotSize)
+                dot(index: 1, step: step, diameter: dotSize)
+            }
+            HStack(spacing: gap) {
+                dot(index: 3, step: step, diameter: dotSize)
+                dot(index: 2, step: step, diameter: dotSize)
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(.easeInOut(duration: 0.18), value: step)
+        .accessibilityHidden(true)
+    }
+
+    private func dot(index: Int, step: Int, diameter: CGFloat) -> some View {
+        let trail = ((step - index) % 4 + 4) % 4
+        return Circle()
+            .fill(Color.primary.opacity(Self.opacities[trail]))
+            .frame(width: diameter, height: diameter)
     }
 }

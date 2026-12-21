@@ -275,7 +275,6 @@ struct WorkspaceSidebar: View {
         let active = store.selectedProjectID == project.id
         let expanded = !collapsed.contains(project.id)
         let hovered = hoveredProject == project.id
-        let busy = (store.sessions.first { $0.projectId == project.id && !$0.activeRunId.isEmpty }) != nil
         return HStack(spacing: 0) {
             Button {
                 if !active { store.selectProject(project.id) }
@@ -299,7 +298,6 @@ struct WorkspaceSidebar: View {
                         .fontWeight(active ? .semibold : .regular)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    if busy { ProgressView().controlSize(.small) }
                 }
                 .foregroundStyle(SidebarRowText.color(emphasized: active || hovered))
                 .padding(.leading, 8)
@@ -420,7 +418,7 @@ struct WorkspaceSidebar: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                if running { ProgressView().controlSize(.small) }
+                if running { FourDotSpinner(size: 13) }
             }
             .foregroundStyle(SidebarRowText.color(emphasized: selected || hovered))
             .padding(.leading, nested ? 25 : 6)

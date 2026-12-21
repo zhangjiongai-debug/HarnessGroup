@@ -1610,6 +1610,16 @@ public nonisolated struct HV1SubmitTurnRequest: @unchecked Sendable {
     set {_uniqueStorage()._autoTitle = newValue}
   }
 
+  /// Per-turn override; explicit UNSPECIFIED uses the provider default.
+  public var mainReasoningEffort: HV1ReasoningEffort {
+    get {_storage._mainReasoningEffort ?? .unspecified}
+    set {_uniqueStorage()._mainReasoningEffort = newValue}
+  }
+  /// Returns true if `mainReasoningEffort` has been explicitly set.
+  public var hasMainReasoningEffort: Bool {_storage._mainReasoningEffort != nil}
+  /// Clears the value of `mainReasoningEffort`. Subsequent reads from it will return its default value.
+  public mutating func clearMainReasoningEffort() {_uniqueStorage()._mainReasoningEffort = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -4396,7 +4406,7 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitTurnRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0\u{3}continue_run\0\u{3}policy_override_fields\0\u{3}chat_only\0\u{3}auto_title\0\u{4}\u{13}auxiliary_model_profile_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0\u{3}continue_run\0\u{3}policy_override_fields\0\u{3}chat_only\0\u{3}auto_title\0\u{3}main_reasoning_effort\0\u{4}\u{12}auxiliary_model_profile_id\0")
 
   fileprivate class _StorageClass {
     var _projectID: String = String()
@@ -4421,6 +4431,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
     var _policyOverrideFields: [String] = []
     var _chatOnly: Bool? = nil
     var _autoTitle: Bool = false
+    var _mainReasoningEffort: HV1ReasoningEffort? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -4453,6 +4464,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       _policyOverrideFields = source._policyOverrideFields
       _chatOnly = source._chatOnly
       _autoTitle = source._autoTitle
+      _mainReasoningEffort = source._mainReasoningEffort
     }
   }
 
@@ -4492,6 +4504,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         case 19: try { try decoder.decodeRepeatedStringField(value: &_storage._policyOverrideFields) }()
         case 20: try { try decoder.decodeSingularBoolField(value: &_storage._chatOnly) }()
         case 21: try { try decoder.decodeSingularBoolField(value: &_storage._autoTitle) }()
+        case 22: try { try decoder.decodeSingularEnumField(value: &_storage._mainReasoningEffort) }()
         case 40: try { try decoder.decodeSingularStringField(value: &_storage._auxiliaryModelProfileID) }()
         default: break
         }
@@ -4568,6 +4581,9 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       if _storage._autoTitle != false {
         try visitor.visitSingularBoolField(value: _storage._autoTitle, fieldNumber: 21)
       }
+      try { if let v = _storage._mainReasoningEffort {
+        try visitor.visitSingularEnumField(value: v, fieldNumber: 22)
+      } }()
       if !_storage._auxiliaryModelProfileID.isEmpty {
         try visitor.visitSingularStringField(value: _storage._auxiliaryModelProfileID, fieldNumber: 40)
       }
@@ -4602,6 +4618,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._policyOverrideFields != rhs_storage._policyOverrideFields {return false}
         if _storage._chatOnly != rhs_storage._chatOnly {return false}
         if _storage._autoTitle != rhs_storage._autoTitle {return false}
+        if _storage._mainReasoningEffort != rhs_storage._mainReasoningEffort {return false}
         return true
       }
       if !storagesAreEqual {return false}

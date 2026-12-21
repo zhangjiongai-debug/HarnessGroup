@@ -845,6 +845,9 @@ func (s *ExecutionService) resolveModelRouting(
 	if err != nil {
 		return nil, err
 	}
+	if req.MainReasoningEffort != nil {
+		mainEp.ReasoningEffort = *req.MainReasoningEffort
+	}
 	routing := &v1.ModelRouting{Main: mainEp}
 	if evalID := strings.TrimSpace(req.EvaluatorModelProfileId); evalID != "" {
 		ep, e := s.loadDecryptedModelEndpoint(ctx, evalID, false)

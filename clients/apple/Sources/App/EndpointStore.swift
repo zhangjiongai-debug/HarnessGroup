@@ -46,7 +46,11 @@ final class EndpointStore: ObservableObject {
     @Published var activeSessionDetail: SessionDetailDTO?
 
     @Published var modelProfiles: [ModelProfileDTO] = []
-    @Published var selectedModelProfileID: String = ""
+    @Published private(set) var selectedModelProfileID: String = ""
+    @Published private var sessionEffort: ReasoningLevel?
+    @Published private var sessionPermission: PermissionModeDTO?
+    private var lastPreferenceTime: Int64 = 0
+    private var preferenceWrites: [DraftKey: Task<Void, Never>] = [:]
     @Published var evaluatorModelProfileID: String = ""
 
     @Published var memories: [MemoryItemDTO] = []
@@ -155,15 +159,24 @@ final class EndpointStore: ObservableObject {
         UserDefaults.standard.set(try? JSONEncoder().encode(permissions), forKey: "permissions.projectOverrides")
     }
     private var permissionOverrides: ExecutionPolicyDTO {
-        get { permissions[projectKey] ?? ExecutionPolicyDTO() }
+        get {
+            // Older clients stored approval on this Mac, shared by every user of the project.
+            var overrides = permissions[projectKey] ?? ExecutionPolicyDTO()
+            overrides.permissionMode = nil
+            return overrides
+        }
         set {
             permissions[projectKey] = newValue
             persistPermissions()
         }
     }
     var permissionMode: PermissionModeDTO {
-        get { permissionOverrides.permissionMode ?? currentProject?.defaultPolicy?.permissionMode ?? .ask }
-        set { permissionOverrides.permissionMode = newValue }
+        get { sessionPermission ?? currentProject?.defaultPolicy?.permissionMode ?? .ask }
+        set {
+            guard !loadingSession, activeSessionDetail?.summary?.id == selectedSessionID else { return }
+            sessionPermission = newValue
+            saveSessionPreferences()
+        }
     }
     var sandboxEnabled: Bool {
         get {
@@ -244,9 +257,12 @@ final class EndpointStore: ObservableObject {
         didSet { UserDefaults.standard.set(browserFloatHeight, forKey: "browser.floatHeight") }
     }
     var hasLocalPermissionOverrides: Bool {
-        permissions[projectKey] != nil && permissions[projectKey] != ExecutionPolicyDTO()
+        sessionPermission != nil || permissionOverrides != ExecutionPolicyDTO()
     }
     func inheritPermissions() {
+        guard !loadingSession else { return }
+        sessionPermission = nil
+        saveSessionPreferences()
         permissions[projectKey] = nil
         persistPermissions()
     }
@@ -348,7 +364,6 @@ final class EndpointStore: ObservableObject {
     }
     @Published var newProject = false
     @Published private(set) var submitting = false
-    @Published private(set) var updatingReasoning = false
     @Published private(set) var loadingSession = false
     private var selectionRevision = 0
     private var connectionRevision = 0
@@ -515,7 +530,7 @@ final class EndpointStore: ObservableObject {
     }
 
     var canContinueRun: Bool {
-        guard isConnected, !isConnecting, !loadingSession, !updatingReasoning, !submitting,
+        guard isConnected, !isConnecting, !loadingSession, !submitting,
               !isRunningTurn, compactStartedAt == nil, supportsContinueRun,
               let detail = activeSessionDetail, !detail.messages.isEmpty
         else { return false }
@@ -546,7 +561,7 @@ final class EndpointStore: ObservableObject {
     }
 
     var canSend: Bool {
-        isConnected && !isConnecting && !loadingSession && !updatingReasoning && !submitting
+        isConnected && !isConnecting && !loadingSession && !submitting
             && (activeRunID.isEmpty || supportsSessionQueue) && activeSessionDetail != nil
             && (!composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !composerAttachments.isEmpty)
     }
@@ -735,6 +750,7 @@ final class EndpointStore: ObservableObject {
             target: targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID),
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
+            mainReasoningEffort: sessionEffort?.rawValue,
             policyOverride: currentPolicy(),
             policyOverrideFields: currentPolicyFields
         )
@@ -770,7 +786,7 @@ final class EndpointStore: ObservableObject {
     private func currentPolicy() -> ExecutionPolicyDTO? {
         if supportsProjectPolicy {
             var policy = runtimePatch
-            policy.permissionMode = permissionOverrides.permissionMode
+            policy.permissionMode = sessionPermission
             policy.sandbox = permissionOverrides.sandbox
             policy.allowedCommandPrefixes = permissionOverrides.allowedCommandPrefixes
             policy.deniedCommandPrefixes = permissionOverrides.deniedCommandPrefixes
@@ -1002,6 +1018,9 @@ final class EndpointStore: ObservableObject {
         }
         backgroundTasks = []
         selectedSessionID = id
+        sessionPermission = nil
+        sessionEffort = nil
+        selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
         currentDraft = drafts.removeValue(forKey: draftKey) ?? ComposerDraft()
         queueRevision += 1
         waitingCount = 0
@@ -1364,6 +1383,8 @@ final class EndpointStore: ObservableObject {
         do {
             let detail = try await client.getSession(sessionID: sessionID)
             guard revision == selectionRevision else { return }
+            await restoreSessionPreferences(client, sessionID: sessionID, revision: revision)
+            guard client === activeClient, selectionRevision == revision else { return }
             activeSessionDetail = detail
             if recordSelection, let summary = detail.summary { remember(summary, on: client) }
             pendingInterrupts = detail.pendingInterrupts
@@ -1446,6 +1467,7 @@ final class EndpointStore: ObservableObject {
             target: target,
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
+            mainReasoningEffort: sessionEffort?.rawValue,
             evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
             auxiliaryModelProfileId: auxiliaryID.isEmpty ? nil : auxiliaryID,
             lightweightModelProfileId: compressionID.isEmpty ? nil : compressionID,
@@ -1504,6 +1526,7 @@ final class EndpointStore: ObservableObject {
             return
         }
         if let summary = activeSessionDetail?.summary { remember(summary, on: client) }
+        saveSessionPreferences()
         let key = draftKey
         let previousRun = activeRunID
         compactResult = nil
@@ -1537,6 +1560,7 @@ final class EndpointStore: ObservableObject {
             target: target,
             workspaceOverride: nil,
             mainModelProfileId: selectedModelProfileID.isEmpty ? nil : selectedModelProfileID,
+            mainReasoningEffort: sessionEffort?.rawValue,
             evaluatorModelProfileId: evaluatorModelProfileID.isEmpty ? nil : evaluatorModelProfileID,
             auxiliaryModelProfileId: auxiliaryID.isEmpty ? nil : auxiliaryID,
             lightweightModelProfileId: compressionID.isEmpty ? nil : compressionID,
@@ -2053,25 +2077,57 @@ final class EndpointStore: ObservableObject {
         return models
     }
 
-    // The control plane resolves the main model by profile ID at submission time.
-    // Finish the profile update before allowing a turn to use the new selection.
-    func selectReasoningLevel(_ level: ReasoningLevel, for id: String) {
-        guard !updatingReasoning, let client = activeClient,
-              var item = modelProfiles.first(where: { $0.id == id && $0.kind.usesResponsesAPI }) else { return }
-        if item.reasoningLevel == level {
-            selectedModelProfileID = id
-            return
+    func reasoningLevel(for profile: ModelProfileDTO) -> ReasoningLevel {
+        profile.id == selectedModelProfileID ? sessionEffort ?? profile.reasoningLevel : profile.reasoningLevel
+    }
+
+    func selectModel(_ id: String, level: ReasoningLevel? = nil) {
+        guard !loadingSession, activeSessionDetail?.summary?.id == selectedSessionID,
+              let profile = modelProfiles.first(where: { $0.id == id }) else { return }
+        sessionEffort = level ?? reasoningLevel(for: profile)
+        selectedModelProfileID = id
+        saveSessionPreferences()
+    }
+
+    private func restoreSessionPreferences(_ client: HarnessConnectClient, sessionID: String, revision: Int) async {
+        guard let userKey else { return }
+        // Switching away and immediately back must not race the previous write.
+        await preferenceWrites[draftKey]?.value
+        do {
+            let saved = try await ClientSessionPreferences.read(baseURL: client.baseURL, userKey: userKey, sessionId: sessionID)
+            guard client === activeClient, revision == selectionRevision, let saved else { return }
+            lastPreferenceTime = max(lastPreferenceTime, saved.updatedAtMs)
+            sessionPermission = saved.permissionMode
+            if modelProfiles.contains(where: { $0.id == saved.modelProfileId }) {
+                selectedModelProfileID = saved.modelProfileId
+                sessionEffort = saved.reasoningEffort
+            } else if !saved.modelProfileId.isEmpty {
+                composerNotice = "上次选择的模型已不可用，已切换到默认模型。"
+            }
+        } catch {
+            guard client === activeClient, revision == selectionRevision else { return }
+            sessionPermission = .ask
+            composerNotice = "未能读取会话设置，危险操作需审批。请检查连接或更新控制端。"
         }
-        let endpoint = selectedEndpointID
-        item.reasoningLevel = level
-        updatingReasoning = true
-        Task {
-            defer { updatingReasoning = false }
+    }
+
+    private func saveSessionPreferences() {
+        guard let client = activeClient, let userKey, activeSessionDetail?.summary?.id == selectedSessionID else { return }
+        let key = draftKey
+        let sessionID = selectedSessionID
+        lastPreferenceTime = max(lastPreferenceTime + 1, Int64(Date().timeIntervalSince1970 * 1000))
+        let saved = ClientSessionPreferences(modelProfileId: selectedModelProfileID,
+            reasoningEffort: sessionEffort ?? selectedModelProfile?.reasoningLevel ?? .automatic,
+            permissionMode: sessionPermission, updatedAtMs: lastPreferenceTime)
+        let previous = preferenceWrites[key]
+        preferenceWrites[key] = Task {
+            await previous?.value
             do {
-                let updated = try await saveModelProfile(item, apiKey: "", endpointID: endpoint)
-                selectedModelProfileID = updated.id
+                try await saved.save(baseURL: client.baseURL, userKey: userKey, sessionId: sessionID)
             } catch {
-                if activeClient === client { connectionError = "保存推理强度失败，\(error.localizedDescription)" }
+                if client === activeClient, key == draftKey, lastPreferenceTime == saved.updatedAtMs {
+                    composerNotice = "未能保存会话设置，请检查连接或更新控制端。"
+                }
             }
         }
     }
@@ -2152,6 +2208,7 @@ final class EndpointStore: ObservableObject {
         }
         modelProfiles.removeAll { $0.id == id }
         if selectedModelProfileID == id {
+            sessionEffort = nil
             selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
         }
     }

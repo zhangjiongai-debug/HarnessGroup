@@ -134,6 +134,16 @@ CREATE TABLE IF NOT EXISTS client_positions (
     opened_at_ms INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS client_session_preferences (
+    user_key TEXT NOT NULL,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    model_profile_id TEXT NOT NULL,
+    reasoning_effort TEXT NOT NULL,
+    permission_mode TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (session_id, user_key)
+);
+
 -- A missing patch alone cannot distinguish an uninitialized session from a
 -- confirmed clean capture. Keep that distinction across restarts and compaction.
 CREATE TABLE IF NOT EXISTS session_git_captures (

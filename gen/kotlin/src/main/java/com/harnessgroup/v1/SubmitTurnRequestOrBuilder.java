@@ -374,4 +374,32 @@ public interface SubmitTurnRequestOrBuilder extends
    * @return The autoTitle.
    */
   boolean getAutoTitle();
+
+  /**
+   * <pre>
+   * Per-turn override; explicit UNSPECIFIED uses the provider default.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort main_reasoning_effort = 22 [json_name = "mainReasoningEffort"];</code>
+   * @return Whether the mainReasoningEffort field is set.
+   */
+  boolean hasMainReasoningEffort();
+  /**
+   * <pre>
+   * Per-turn override; explicit UNSPECIFIED uses the provider default.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort main_reasoning_effort = 22 [json_name = "mainReasoningEffort"];</code>
+   * @return The enum numeric value on the wire for mainReasoningEffort.
+   */
+  int getMainReasoningEffortValue();
+  /**
+   * <pre>
+   * Per-turn override; explicit UNSPECIFIED uses the provider default.
+   * </pre>
+   *
+   * <code>optional .harness.v1.ReasoningEffort main_reasoning_effort = 22 [json_name = "mainReasoningEffort"];</code>
+   * @return The mainReasoningEffort.
+   */
+  com.harnessgroup.v1.ReasoningEffort getMainReasoningEffort();
 }

@@ -26,7 +26,7 @@ struct ComposerModelButton: View {
                 HStack(spacing: 5) {
                     Text(title).truncationMode(.middle)
                     if let profile, profile.showsReasoning {
-                        Text(profile.reasoningLevel.title).foregroundStyle(.secondary).fixedSize()
+                        Text(store.reasoningLevel(for: profile).title).foregroundStyle(.secondary).fixedSize()
                     }
                 }
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
@@ -39,10 +39,10 @@ struct ComposerModelButton: View {
         .buttonStyle(.plain)
         .anchorPreference(key: ModelButtonBounds.self, value: .bounds) { $0 }
         .onHover { hovering = $0 }
-        .disabled(!store.isConnected || store.updatingReasoning)
+        .disabled(!store.isConnected || store.loadingSession)
         .accessibilityIdentifier("composer-model-button")
-        .help(store.updatingReasoning ? "正在保存思考级别…" : profile.map {
-            "当前模型：\($0.name) · \(title)" + ($0.showsReasoning ? " · 思考级别 \($0.reasoningLevel.title)" : "")
+        .help(profile.map {
+            "当前模型：\($0.name) · \(title)" + ($0.showsReasoning ? " · 思考级别 \(store.reasoningLevel(for: $0).title)" : "")
         } ?? "选择模型")
     }
 }
@@ -221,7 +221,7 @@ struct ComposerModelPicker: View {
                                     .lineLimit(1).layoutPriority(1)
                             }
                             if profile.showsReasoning {
-                                Text(profile.reasoningLevel.title).foregroundStyle(secondary).fixedSize()
+                                Text(store.reasoningLevel(for: profile).title).foregroundStyle(secondary).fixedSize()
                             }
                         }
                         Spacer(minLength: 8)
@@ -257,7 +257,7 @@ struct ComposerModelPicker: View {
         VStack(spacing: 0) {
             header("思考级别", hint: "对应 Responses 接口的 reasoning.effort；选“默认”则不发送该参数")
             ForEach(ReasoningLevel.allCases) { level in
-                let selected = level == profile.reasoningLevel
+                let selected = level == store.reasoningLevel(for: profile)
                 Button {
                     choose(profile, level: level)
                 } label: {
@@ -282,11 +282,7 @@ struct ComposerModelPicker: View {
     }
 
     private func choose(_ profile: ModelProfileDTO, level: ReasoningLevel? = nil) {
-        if let level {
-            store.selectReasoningLevel(level, for: profile.id)
-        } else {
-            store.selectedModelProfileID = profile.id
-        }
+        store.selectModel(profile.id, level: level)
         close()
     }
 
@@ -300,7 +296,7 @@ struct ComposerModelPicker: View {
         switch key {
         case .return: choose(profile, level: keyboardLevel)
         case .leftArrow, .rightArrow:
-            if profile.showsReasoning { keyboardLevel = keyboardLevel == nil ? profile.reasoningLevel : nil }
+            if profile.showsReasoning { keyboardLevel = keyboardLevel == nil ? store.reasoningLevel(for: profile) : nil }
         default:
             let step = key == .upArrow ? -1 : 1
             if let keyboardLevel, let index = ReasoningLevel.allCases.firstIndex(of: keyboardLevel) {

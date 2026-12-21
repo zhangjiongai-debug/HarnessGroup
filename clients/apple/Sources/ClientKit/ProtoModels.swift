@@ -2071,6 +2071,7 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var target: ComputeTargetDTO?
     var workspaceOverride: WorkspaceSourceDTO?
     var mainModelProfileId: String?
+    var mainReasoningEffort: String?
     var evaluatorModelProfileId: String?
     var auxiliaryModelProfileId: String?
     var lightweightModelProfileId: String?

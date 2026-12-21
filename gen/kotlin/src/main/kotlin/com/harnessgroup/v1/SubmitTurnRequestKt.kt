@@ -740,6 +740,49 @@ public object SubmitTurnRequestKt {
     public fun clearAutoTitle() {
       _builder.clearAutoTitle()
     }
+
+    /**
+     * ```
+     * Per-turn override; explicit UNSPECIFIED uses the provider default.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort main_reasoning_effort = 22 [json_name = "mainReasoningEffort"];`
+     */
+    public var mainReasoningEffort: com.harnessgroup.v1.ReasoningEffort
+      @kotlin.jvm.JvmName("getMainReasoningEffort")
+        get() = _builder.mainReasoningEffort
+      @kotlin.jvm.JvmName("setMainReasoningEffort")
+        set(value) {
+        _builder.mainReasoningEffort = value
+      }
+    public var mainReasoningEffortValue: kotlin.Int
+      @kotlin.jvm.JvmName("getMainReasoningEffortValue")
+        get() = _builder.mainReasoningEffortValue
+      @kotlin.jvm.JvmName("setMainReasoningEffortValue")
+        set(value) {
+        _builder.mainReasoningEffortValue = value
+      }
+    /**
+     * ```
+     * Per-turn override; explicit UNSPECIFIED uses the provider default.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort main_reasoning_effort = 22 [json_name = "mainReasoningEffort"];`
+     */
+    public fun clearMainReasoningEffort() {
+      _builder.clearMainReasoningEffort()
+    }
+    /**
+     * ```
+     * Per-turn override; explicit UNSPECIFIED uses the provider default.
+     * ```
+     *
+     * `optional .harness.v1.ReasoningEffort main_reasoning_effort = 22 [json_name = "mainReasoningEffort"];`
+     * @return Whether the mainReasoningEffort field is set.
+     */
+    public fun hasMainReasoningEffort(): kotlin.Boolean {
+      return _builder.hasMainReasoningEffort()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

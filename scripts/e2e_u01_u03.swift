@@ -92,10 +92,37 @@ struct DesktopIntegration {
         let other = EndpointStore(endpoints: endpoints)
         try await launch(other, userID: "other")
         precondition(other.selectedEndpointID == "ep-0")
+        // No turn is sent. A fresh client must see all three choices, including
+        // the latest of two rapid changes, without changing the shared profile.
+        let chosen = store.modelProfiles.first { $0.id != store.selectedModelProfileID }!
+        store.selectModel(chosen.id, level: .high)
+        store.permissionMode = .readOnly
+        store.permissionMode = .autoApprove
+        var synced = false
+        for _ in 0..<100 {
+            if let value = try await ClientSessionPreferences.read(baseURL: urls[1], userKey: key, sessionId: id),
+               value.permissionMode == .autoApprove && value.modelProfileId == chosen.id && value.reasoningEffort == .high {
+                synced = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        precondition(synced)
         let reopened = EndpointStore(endpoints: endpoints)
         try await launch(reopened, userID: "测试用户")
         precondition(reopened.selectedEndpointID == "ep-1" && reopened.selectedProjectID == target.id)
         precondition(reopened.selectedSessionID == id && reopened.activeSessionDetail?.summary?.id == id)
+        precondition(reopened.selectedModelProfileID == chosen.id && reopened.permissionMode == .autoApprove)
+        precondition(reopened.reasoningLevel(for: reopened.selectedModelProfile!) == .high)
+        precondition(reopened.selectedModelProfile?.reasoningLevel == chosen.reasoningLevel)
+        await reopened.selectSession(second.summary!.id, recordSelection: false)
+        precondition(reopened.permissionMode != .autoApprove)
+        await reopened.selectSession(id, recordSelection: false)
+        precondition(reopened.permissionMode == .autoApprove)
+        reopened.permissionMode = .ask
+        await reopened.selectSession(second.summary!.id, recordSelection: false)
+        await reopened.selectSession(id, recordSelection: false)
+        precondition(reopened.permissionMode == .ask)
         try await open("ep-1", second.summary!.id)
         try await open("ep-0", firstID)
         precondition(store.composerText == "keep this draft")

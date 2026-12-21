@@ -28554,6 +28554,9 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.auto_title {
             len += 1;
         }
+        if self.main_reasoning_effort.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.SubmitTurnRequest", len)?;
         if !self.project_id.is_empty() {
             struct_ser.serialize_field("projectId", &self.project_id)?;
@@ -28623,6 +28626,11 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.auto_title {
             struct_ser.serialize_field("autoTitle", &self.auto_title)?;
         }
+        if let Some(v) = self.main_reasoning_effort.as_ref() {
+            let v = ReasoningEffort::try_from(*v)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", *v)))?;
+            struct_ser.serialize_field("mainReasoningEffort", &v)?;
+        }
         struct_ser.end()
     }
 }
@@ -28676,6 +28684,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             "chatOnly",
             "auto_title",
             "autoTitle",
+            "main_reasoning_effort",
+            "mainReasoningEffort",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -28702,6 +28712,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             PolicyOverrideFields,
             ChatOnly,
             AutoTitle,
+            MainReasoningEffort,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -28745,6 +28756,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             "policyOverrideFields" | "policy_override_fields" => Ok(GeneratedField::PolicyOverrideFields),
                             "chatOnly" | "chat_only" => Ok(GeneratedField::ChatOnly),
                             "autoTitle" | "auto_title" => Ok(GeneratedField::AutoTitle),
+                            "mainReasoningEffort" | "main_reasoning_effort" => Ok(GeneratedField::MainReasoningEffort),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -28786,6 +28798,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                 let mut policy_override_fields__ = None;
                 let mut chat_only__ = None;
                 let mut auto_title__ = None;
+                let mut main_reasoning_effort__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::ProjectId => {
@@ -28920,6 +28933,12 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             }
                             auto_title__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::MainReasoningEffort => {
+                            if main_reasoning_effort__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("mainReasoningEffort"));
+                            }
+                            main_reasoning_effort__ = map_.next_value::<::std::option::Option<ReasoningEffort>>()?.map(|x| x as i32);
+                        }
                     }
                 }
                 Ok(SubmitTurnRequest {
@@ -28945,6 +28964,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                     policy_override_fields: policy_override_fields__.unwrap_or_default(),
                     chat_only: chat_only__,
                     auto_title: auto_title__.unwrap_or_default(),
+                    main_reasoning_effort: main_reasoning_effort__,
                 })
             }
         }
