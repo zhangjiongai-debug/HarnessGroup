@@ -30,15 +30,17 @@ type autoTitlePlan struct {
 }
 
 type ExecutionService struct {
-	boardMu   sync.Mutex
-	tickets   sync.Map
-	store     store.Store
-	vault     *crypto.Vault
-	bus       *bus.EventBus
-	hub       *scheduler.Hub
-	publicURL string
-	oauth     *ChatGPTOAuthManager
-	githubApp *GitHubAppManager
+	scheduleMu sync.Mutex
+	temporary  map[string][]*cronRule
+	boardMu    sync.Mutex
+	tickets    sync.Map
+	store      store.Store
+	vault      *crypto.Vault
+	bus        *bus.EventBus
+	hub        *scheduler.Hub
+	publicURL  string
+	oauth      *ChatGPTOAuthManager
+	githubApp  *GitHubAppManager
 	// runEventKeepalive is the idle interval between keepalive frames on SubscribeRunEvents.
 	// Zero means defaultRunEventKeepalive.
 	runEventKeepalive time.Duration
@@ -176,6 +178,8 @@ func (s *ExecutionService) SubmitTurn(
 	rec := &v1.RunRecord{RunId: uuid.NewString(), SessionId: sessionID, Status: v1.RunStatus_RUN_STATUS_QUEUED, StartedAtUnixMs: now}
 	if a, ok := ctx.Value(teamKey{}).(*assignment); ok {
 		rec.RunId = a.run
+	} else if id, ok := ctx.Value(cronRunKey{}).(string); ok {
+		rec.RunId = id
 	} else if !msg.CompactContext {
 		s.registerAutoTitle(rec.RunId, autoTitlePlan{
 			sessionID:   sessionID,

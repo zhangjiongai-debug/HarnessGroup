@@ -127,12 +127,18 @@ impl ToolAccessConfig {
     /// Evaluates whether a tool with the given metadata should be visible and callable.
     pub fn allows_tool(&self, name: &str, category: ToolCategory, mutating: bool) -> bool {
         if self.role == AgentRole::Subagent
-            && matches!(category, ToolCategory::Team | ToolCategory::Tasks)
+            && matches!(
+                category,
+                ToolCategory::Team | ToolCategory::Tasks | ToolCategory::Schedule
+            )
         {
             return false;
         }
         if self.role == AgentRole::Teammate
-            && matches!(category, ToolCategory::Team | ToolCategory::Tasks)
+            && matches!(
+                category,
+                ToolCategory::Team | ToolCategory::Tasks | ToolCategory::Schedule
+            )
             && !matches!(
                 name,
                 "list_tasks"
@@ -267,7 +273,7 @@ mod tests {
     #[test]
     fn collaboration_tools_follow_role_and_switches() {
         let defs = crate::collaboration::definitions();
-        assert_eq!(defs.len(), 13);
+        assert_eq!(defs.len(), 16);
         let mut access = ToolAccessConfig::default();
         let visible = |cfg: &ToolAccessConfig, name: &str| {
             let (cat, write) = classify_tool(name);
@@ -276,6 +282,10 @@ mod tests {
         assert!(defs.iter().all(|d| !visible(&access, &d.name)));
         access.task_graph_tools_enabled = true;
         assert_eq!(defs.iter().filter(|d| visible(&access, &d.name)).count(), 6);
+        access.schedule_tools_enabled = true;
+        for name in ["schedule_cron", "cancel_cron", "list_crons"] {
+            assert!(visible(&access, name));
+        }
         access.team_tools_enabled = true;
         assert!(visible(&access, "review_plan"));
         assert!(!visible(&access, "submit_plan"));

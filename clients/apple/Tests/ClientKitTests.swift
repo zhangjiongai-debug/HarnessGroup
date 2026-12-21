@@ -5,6 +5,11 @@ struct ClientKitTestRunner {
     static func main() async throws {
         let board = try JSONDecoder().decode(ProjectBoard.self, from: Data(#"{"tasks":[{"id":"t","subject":"test","owner":"dev","worktree":"tree","description":"","status":"running","level":1,"blockedBy":["a"]}],"plans":[{"id":"p","name":"dev","task":"t","body":"test","status":"pending","version":2,"feedback":""}]}"#.utf8))
         assert(board.tasks?.first?.blockedBy == ["a"] && board.plans?.first?.version == 2)
+        let schedule = try JSONDecoder().decode(ProjectBoard.self, from: Data(#"{"rules":[{"id":"a","prompt":"check","mode":"session","session":"s","model":"","worker":"w","selector":"","template":"","cron":"0 9 * * *","timezone":"UTC","enabled":true,"recurring":false,"durable":true}],"runs":[{"id":"r","rule":"a","prompt":"check","mode":"session","session":"s","status":"COMPLETED","summary":"done","error":"","manual":true,"done":true,"at":12345,"input":12,"output":6}]}"#.utf8))
+        assert(schedule.rules?.first?.target == "w" && schedule.runs?.first?.output == 6)
+        let cronPayload = try JSONEncoder().encode(BoardInput(id: "a", recurring: false, durable: false))
+        let cron = try JSONSerialization.jsonObject(with: cronPayload) as? [String: Any]
+        assert(cron?["recurring"] as? Bool == false && cron?["durable"] as? Bool == false)
         let rejection = try JSONEncoder().encode(BoardInput(request_id: "p", approve: false))
         let review = try JSONSerialization.jsonObject(with: rejection) as? [String: Any]
         assert(review?["request_id"] as? String == "p" && review?["approve"] as? Bool == false)

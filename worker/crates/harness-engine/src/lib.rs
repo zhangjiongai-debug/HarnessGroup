@@ -1010,6 +1010,7 @@ where
     if !bundle.artifact_upload_token.starts_with("team-v1:") {
         tool_access.team_tools_enabled = false;
         tool_access.task_graph_tools_enabled = false;
+        tool_access.schedule_tools_enabled = false;
     }
     let mut assignment_finished = false;
     let lead_inbox = !teammate && tool_access.team_tools_enabled;
@@ -2223,6 +2224,7 @@ where
                                 harness_tools::tool_access::classify_tool(op).0,
                                 harness_tools::tool_access::ToolCategory::Team
                                     | harness_tools::tool_access::ToolCategory::Tasks
+                                    | harness_tools::tool_access::ToolCategory::Schedule
                             ) =>
                             {
                                 let out = project_client.invoke(op, &parsed_input).await;

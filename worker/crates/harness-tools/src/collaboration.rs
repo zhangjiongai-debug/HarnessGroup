@@ -3,6 +3,9 @@ use serde_json::{json, Value};
 
 pub fn definitions() -> Vec<ToolDefinition> {
     let operations = [
+        ("schedule_cron", "Schedule a prompt with five cron fields (minute hour day month weekday). Timezone defaults to control server local time, or supply an IANA timezone. recurring and durable default true. isolated starts fresh, session posts to this session.", "cron prompt recurring durable mode timezone", 2),
+        ("list_crons", "List scheduled rules in this project.", "", 0),
+        ("cancel_cron", "Delete a rule by id without stopping its existing runs.", "id", 1),
         (
             "create_task",
             "Create a project task. Worktree optionally targets a teammate's isolated workspace.",
@@ -90,7 +93,10 @@ pub fn definitions() -> Vec<ToolDefinition> {
             for key in &fields {
                 props[*key] = match *key {
                     "addBlockedBy" => json!({"type":"array","items":{"type":"string"}}),
-                    "require_plan" | "approve" => json!({"type":"boolean"}),
+                    "mode" => json!({"type":"string","enum":["isolated","session"]}),
+                    "recurring" | "durable" | "require_plan" | "approve" => {
+                        json!({"type":"boolean"})
+                    }
                     _ => json!({"type":"string"}),
                 };
             }

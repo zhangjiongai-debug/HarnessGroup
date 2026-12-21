@@ -5,6 +5,7 @@ enum InspectorTab: String, CaseIterable {
     case approvals = "审批"
     case activity = "活动"
     case tasks = "任务"
+    case schedules = "定时"
     case team = "团队"
     case changes = "变更"
     case artifacts = "产物"
@@ -18,6 +19,7 @@ enum InspectorTab: String, CaseIterable {
         case .approvals: "hand.raised"
         case .activity: "list.bullet.rectangle"
         case .tasks: "checklist"
+        case .schedules: "clock"
         case .team: "person.2"
         case .changes: "arrow.triangle.branch"
         case .artifacts: "arrow.down.doc"
@@ -40,7 +42,7 @@ struct InspectorColumnView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 3) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 6), spacing: 3) {
                 ForEach(InspectorTab.allCases, id: \.self) { item in
                     Button {
                         tab = item
@@ -102,7 +104,7 @@ struct InspectorColumnView: View {
                                 boardPanel
                                 Divider()
                                 approvalsSection
-                            case .team: boardPanel
+                            case .team, .schedules: boardPanel
                             case .activity: activitySection
                             case .tasks:
                                 boardPanel

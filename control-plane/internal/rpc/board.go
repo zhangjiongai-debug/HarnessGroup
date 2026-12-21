@@ -57,16 +57,18 @@ type board struct {
 	Plans    []*teamPlan    `json:"plans"`
 }
 type commandInput struct {
-	Subject, Description, Worktree string
-	TaskID                         string `json:"task_id"`
-	AddBlockedBy                   []string
-	Name, Role, Model, Prompt      string
-	RequirePlan                    bool `json:"require_plan"`
-	Teammate, Task, Plan           string
-	RequestID                      string `json:"request_id"`
-	Approve                        *bool
-	Feedback                       string
-	To, Content                    string
+	ID, Cron, Timezone, Mode, Session, Worker, Selector, Template string
+	Recurring, Durable, Enabled                                   *bool
+	Subject, Description, Worktree                                string
+	TaskID                                                        string `json:"task_id"`
+	AddBlockedBy                                                  []string
+	Name, Role, Model, Prompt                                     string
+	RequirePlan                                                   bool `json:"require_plan"`
+	Teammate, Task, Plan                                          string
+	RequestID                                                     string `json:"request_id"`
+	Approve                                                       *bool
+	Feedback                                                      string
+	To, Content                                                   string
 }
 
 func (b *board) task(id string) *projectTask {

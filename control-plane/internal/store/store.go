@@ -59,6 +59,8 @@ type StoredMcpServer struct {
 // Tier 1 uses embedded pure-Go SQLite; Tier 2 swaps in PostgreSQL with identical semantics.
 type Store interface {
 	TeamSession(context.Context, string) (bool, error)
+	ProjectSchedules(context.Context, string) (map[string][]byte, error)
+	SaveProjectSchedule(context.Context, string, []byte, bool) error
 	ProjectBoards(context.Context, string) (map[string][]byte, error)
 	SaveProjectBoard(context.Context, string, []byte, bool) error
 	Close() error

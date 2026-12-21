@@ -3,10 +3,20 @@ package store
 import "context"
 
 func (s *SQLiteStore) ProjectBoards(ctx context.Context, project string) (map[string][]byte, error) {
-	query := "SELECT project_id,data FROM project_boards WHERE project_id=?"
+	return s.projectData(ctx, project, "project_boards")
+}
+func (s *SQLiteStore) ProjectSchedules(ctx context.Context, project string) (map[string][]byte, error) {
+	return s.projectData(ctx, project, "project_schedules")
+}
+func (s *SQLiteStore) SaveProjectSchedule(ctx context.Context, id string, raw []byte, active bool) error {
+	_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO project_schedules VALUES(?,?,?)", id, raw, active)
+	return err
+}
+func (s *SQLiteStore) projectData(ctx context.Context, project, table string) (map[string][]byte, error) {
+	query := "SELECT project_id,data FROM " + table + " WHERE project_id=?"
 	args := []any{project}
 	if project == "" {
-		query = "SELECT project_id,data FROM project_boards WHERE active=1"
+		query = "SELECT project_id,data FROM " + table + " WHERE active=1"
 		args = nil
 	}
 	rows, err := s.db.QueryContext(ctx, query, args...)

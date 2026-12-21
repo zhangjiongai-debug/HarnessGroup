@@ -26,7 +26,9 @@ struct CollaborationPanel: View {
                 Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     .onTapGesture { failure = "" }
             }
-            if tab == .tasks { graph } else {
+            if tab == .schedules {
+                SchedulePanel(board: board, send: send)
+            } else if tab == .tasks { graph } else {
                 if tab == .team { members }
                 reviews
                 if tab == .team { history }
@@ -36,7 +38,7 @@ struct CollaborationPanel: View {
         .buttonStyle(.bordered).controlSize(.small).disabled(busy)
         .task {
             while !Task.isCancelled {
-                if !busy { await request("snapshot", BoardInput()) }
+                if !busy { await request(tab == .schedules ? "list_crons" : "snapshot", BoardInput()) }
                 do { try await Task.sleep(for: .seconds(3)) } catch { break }
             }
         }
@@ -66,7 +68,7 @@ struct CollaborationPanel: View {
             guard !Task.isCancelled, revision == expected, store.activeClient === client,
                   project == store.selectedProjectID else { return }
             board = result
-            if op != "snapshot" { failure = "" }
+            if op != "snapshot" && op != "list_crons" { failure = "" }
             done()
         } catch {
             if !Task.isCancelled && revision == expected { failure = error.localizedDescription }

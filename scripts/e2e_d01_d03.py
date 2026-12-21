@@ -17,7 +17,7 @@ EXEC = "/harness.v1.ExecutionService/"
 CAT = "/harness.v1.CatalogService/"
 
 
-def run():
+def run(schedule_test=None):
     with ExitStack() as stack:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
         cp = f"127.0.0.1:{free_port()}"
@@ -59,7 +59,7 @@ def run():
         connect_unary(url, CAT + "UpsertProject", {"project": {
             "id": "test", "name": "D01", "defaultPolicy": {
                 "permissionMode": "PERMISSION_MODE_AUTO_APPROVE",
-                "toolFeatures": {"teamToolsEnabled": True}, "memory": {"disabled": True}}}})
+                "toolFeatures": {"teamToolsEnabled": True, "scheduleToolsEnabled": schedule_test is not None}, "memory": {"disabled": True}}}})
         sid = connect_unary(url, CAT + "CreateSession", {
             "projectId": "test", "title": "D01"})["session"]["summary"]["id"]
 
@@ -73,6 +73,10 @@ def run():
 
         def board(op="snapshot", **data):
             return connect_unary(url, path, {"project": "test", "operation": op, "input": data})
+
+        if schedule_test:
+            schedule_test(main, lambda prompt: wait_run_terminal(url, submit(prompt)), board, sid)
+            return
 
         def wait(predicate):
             for _ in range(180):

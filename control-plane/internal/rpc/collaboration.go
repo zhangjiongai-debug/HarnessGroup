@@ -22,6 +22,8 @@ type assignment struct {
 	run   string
 }
 type runGrant struct {
+	schedule, tasks              bool
+	target                       *v1.ComputeTarget
 	project, actor, model, token string
 	team, readonly, gated        bool
 }
@@ -31,10 +33,16 @@ type runGrant struct {
 func (s *ExecutionService) bindCollaboration(ctx context.Context, b *v1.TaskDispatchBundle, msg *v1.SubmitTurnRequest) error {
 	a, _ := ctx.Value(teamKey{}).(*assignment)
 	f := b.Policy.GetToolFeatures()
-	if a == nil && !f.GetTeamToolsEnabled() && !f.GetTaskGraphToolsEnabled() {
+	if a == nil && !f.GetTeamToolsEnabled() && !f.GetTaskGraphToolsEnabled() && !f.GetScheduleToolsEnabled() {
 		return nil
 	}
-	g := runGrant{project: b.ProjectId, actor: "lead:" + b.SessionId, model: msg.MainModelProfileId, team: f.GetTeamToolsEnabled(), readonly: b.Policy.PlanMode || b.Policy.PermissionMode == v1.PermissionMode_PERMISSION_MODE_READ_ONLY}
+	g := runGrant{
+		schedule: a == nil && msg.InlineDispatch == nil && f.GetScheduleToolsEnabled(),
+		tasks:    a != nil || f.GetTaskGraphToolsEnabled() || f.GetTeamToolsEnabled(),
+		target:   msg.Target, project: b.ProjectId, actor: "lead:" + b.SessionId,
+		model: msg.MainModelProfileId, team: f.GetTeamToolsEnabled(),
+		readonly: b.Policy.PlanMode || b.Policy.PermissionMode == v1.PermissionMode_PERMISSION_MODE_READ_ONLY,
+	}
 	mode := "lead"
 	if a != nil {
 		if a.run != b.RunId {
@@ -106,8 +114,6 @@ func (s *ExecutionService) saveBoard(ctx context.Context, id string, b *board) e
 // One control process owns the SQLite database. Serialize manual commands and
 // idle assignment through the same lock, including validation and durable save.
 func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, error) {
-	s.boardMu.Lock()
-	defer s.boardMu.Unlock()
 	actor := "lead"
 	op := c.Operation
 	if c.Run != "" || c.Ticket != "" {
@@ -124,13 +130,24 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 		c.Project = g.project
 		c.Input.Model = g.model
 		switch op {
+		case "schedule_cron", "list_crons", "cancel_cron":
+			if !g.schedule || (g.readonly && op != "list_crons") {
+				return nil, errors.New("当前策略禁止定时操作")
+			}
+			c.Input.Session = strings.TrimPrefix(actor, "lead:")
+			c.Input.Worker = g.target.GetWorkerId()
+			c.Input.Selector = g.target.GetLabelSelector()
+			c.Input.Template = g.target.GetK8SEnvTemplateId()
 		case "lead_inbox":
 			if !g.team || !strings.HasPrefix(actor, "lead:") {
 				return nil, errors.New("仅 lead 可读取")
 			}
 		case "get_task", "list_tasks":
+			if !g.tasks {
+				return nil, errors.New("当前策略禁止任务图操作")
+			}
 		case "create_task", "claim_task", "complete_task", "update_task":
-			if g.readonly || g.gated {
+			if !g.tasks || g.readonly || g.gated {
 				return nil, errors.New("只读或计划未批准")
 			}
 		case "list_teammates", "send_message", "spawn_teammate", "request_shutdown", "review_plan", "submit_plan", "request_plan":
@@ -147,6 +164,12 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 	if _, err := s.store.GetProject(ctx, c.Project); err != nil && c.Project != "default" {
 		return nil, err
 	}
+	switch op {
+	case "schedule_cron", "list_crons", "cancel_cron", "enable_cron", "run_cron", "stop_cron_run":
+		return s.cronCommand(ctx, c)
+	}
+	s.boardMu.Lock()
+	defer s.boardMu.Unlock()
 	rows, err := s.store.ProjectBoards(ctx, c.Project)
 	if err != nil {
 		return nil, err

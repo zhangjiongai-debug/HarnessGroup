@@ -19,6 +19,18 @@ struct ProjectBoard: Decodable {
         let id, name, task, body, status, feedback: String
         let version: Int
     }
+    struct Rule: Decodable, Identifiable {
+        let id, cron, prompt, timezone, mode, session, worker, selector, template, model: String
+        let enabled, recurring, durable: Bool
+        var target: String { [worker, selector, template].first { !$0.isEmpty } ?? "自动派发" }
+    }
+    struct ScheduledRun: Decodable, Identifiable {
+        let id, rule, prompt, mode, session, status, summary, error: String
+        let manual, done: Bool
+        let at, input, output: Int64
+    }
+    var rules: [Rule]?
+    var runs: [ScheduledRun]?
     var tasks: [Item]?
     var team: [Member]?
     var messages: [Message]?
@@ -33,6 +45,8 @@ struct BoardInput: Encodable {
     var teammate, task, to, content, request_id: String?
     var approve: Bool?
     var feedback: String?
+    var id, cron, timezone, mode, session, worker: String?
+    var recurring, durable, enabled: Bool?
 }
 
 extension HarnessConnectClient {
