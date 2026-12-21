@@ -3613,9 +3613,10 @@ fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
     aged_results + aged_reasoning
 }
 
-/// Batch-clears older consumed tool results (beyond KEEP_RECENT_RESULTS) and strips stale
-/// encrypted `Reasoning` blocks from assistant turns strictly before the cutoff in one pass,
-/// eliminating encrypted-reasoning bloat with zero additional prompt-cache invalidations.
+/// Batch-clears older consumed tool results (beyond KEEP_RECENT_RESULTS) in one pass,
+/// mirroring HarnessStudio ContextCompactor.microCompact for prompt-cache stability.
+/// Encrypted `Reasoning` blocks are kept so replayed function_call items keep their
+/// required reasoning item (Responses API / ChatGPT reject otherwise with HTTP 400).
 fn micro_compact_messages(messages: &mut [ChatMessage]) {
     let consumed_end = consumed_message_end(messages);
     let mut positions: Vec<(usize, usize)> = Vec::new();
@@ -3633,7 +3634,6 @@ fn micro_compact_messages(messages: &mut [ChatMessage]) {
         return;
     }
     let cutoff = positions.len() - KEEP_RECENT_RESULTS;
-    let strip_end = positions[cutoff - 1].0;
     for &(mi, bi) in &positions[..cutoff] {
         if let Some(content_block::Kind::ToolResult(tr)) = &mut messages[mi].blocks[bi].kind {
             if tr.content.len() > 400 && !tr.content.starts_with("[Earlier tool result compacted") {
@@ -3651,19 +3651,6 @@ fn micro_compact_messages(messages: &mut [ChatMessage]) {
                     "[Earlier tool result compacted ({orig_len} chars). Preview: {preview}]"
                 );
             }
-        }
-    }
-    for m in messages[..strip_end].iter_mut() {
-        if m.role != "assistant" {
-            continue;
-        }
-        let has_non_reasoning = m
-            .blocks
-            .iter()
-            .any(|b| !matches!(&b.kind, Some(content_block::Kind::Reasoning(_))));
-        if has_non_reasoning {
-            m.blocks
-                .retain(|b| !matches!(&b.kind, Some(content_block::Kind::Reasoning(_))));
         }
     }
 }
@@ -5986,7 +5973,7 @@ mod composer_feature_tests {
     }
 
     #[test]
-    fn micro_compact_strips_aged_encrypted_reasoning_with_aged_tool_results() {
+    fn micro_compact_keeps_encrypted_reasoning_with_aged_tool_results() {
         let mut msgs = Vec::new();
         for i in 0..11 {
             msgs.push(ChatMessage {
@@ -6034,9 +6021,9 @@ mod composer_feature_tests {
         // 3 aged assistant turns * 20,000 = 60,000 > AGED_TOOL_RESULT_CHAR_BUDGET (36,000)
         assert!(aged_consumed_tool_result_chars(&msgs) > AGED_TOOL_RESULT_CHAR_BUDGET);
         micro_compact_messages(&mut msgs);
-        // First 3 assistant turns had Reasoning stripped; recent 8 retain Reasoning.
+        // Encrypted Reasoning must be preserved on every assistant turn (paired with tool calls).
         for i in 0..3 {
-            assert!(!msgs[i * 2]
+            assert!(msgs[i * 2]
                 .blocks
                 .iter()
                 .any(|b| matches!(b.kind, Some(content_block::Kind::Reasoning(_)))));
