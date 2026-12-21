@@ -2062,6 +2062,15 @@ pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -
             ReasoningEffort::Unspecified => None,
         }
     };
+    // "ultra" is a catalog preset (max reasoning with automatic task delegation), not a
+    // Responses API reasoning.effort value; the ChatGPT API rejects it with HTTP 400.
+    let effort_str = effort_str.map(|ef| {
+        if ef.trim().eq_ignore_ascii_case("ultra") {
+            "max"
+        } else {
+            ef
+        }
+    });
     if let Some(ef) = effort_str {
         if is_chatgpt {
             body["reasoning"] = json!({ "effort": ef });
@@ -2760,7 +2769,12 @@ mod tests {
         custom.reasoning_level = "ultra".into();
         assert_eq!(
             build_openai_responses_body(&custom, &req)["reasoning"]["effort"],
-            "ultra"
+            "max"
+        );
+        custom.reasoning_level = "Ultra".into();
+        assert_eq!(
+            build_openai_responses_body(&custom, &req)["reasoning"]["effort"],
+            "max"
         );
         assert_eq!(body["stream"], json!(true));
         assert!(body.get("max_output_tokens").is_none());

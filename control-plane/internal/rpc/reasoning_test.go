@@ -21,12 +21,19 @@ func TestChatGPTReasoningCatalog(t *testing.T) {
 	}
 	m := &ChatGPTOAuthManager{}
 	m.rememberReasoning("p", models)
+	// "ultra" maps to "max"; model "a" does not list "max", so it falls back to the default.
 	ep := &v1.ModelEndpoint{ProfileId: "p", Model: " a ", ReasoningLevel: "ultra"}
 	m.validateReasoning(context.Background(), ep)
-	if ep.ReasoningLevel != "ultra" {
+	if ep.ReasoningLevel != "" {
 		t.Fatal(ep)
 	}
 	ep.Model = "b"
+	ep.ReasoningLevel = " Ultra "
+	m.validateReasoning(context.Background(), ep)
+	if ep.ReasoningLevel != "max" {
+		t.Fatalf("expected ultra to map to max, got %+v", ep)
+	}
+	ep.ReasoningLevel = "xhigh"
 	m.validateReasoning(context.Background(), ep)
 	if ep.ReasoningLevel != "" {
 		t.Fatal(ep)
@@ -47,7 +54,7 @@ func TestChatGPTReasoningCatalog(t *testing.T) {
 	emptyMgr := &ChatGPTOAuthManager{}
 	ep2 := &v1.ModelEndpoint{ProfileId: "uncached", BaseUrl: srv.URL, Model: "a", ReasoningLevel: "ultra"}
 	emptyMgr.validateReasoning(context.Background(), ep2)
-	if ep2.ReasoningLevel != "ultra" {
-		t.Fatalf("expected failed fetch to preserve reasoning level, got %+v", ep2)
+	if ep2.ReasoningLevel != "max" {
+		t.Fatalf("expected failed fetch to preserve reasoning level mapped from ultra to max, got %+v", ep2)
 	}
 }

@@ -30,6 +30,12 @@ func (m *ChatGPTOAuthManager) validateReasoning(ctx context.Context, ep *v1.Mode
 		}
 		effort = strings.ToLower(strings.TrimPrefix(ep.ReasoningEffort.String(), "REASONING_EFFORT_"))
 	}
+	// "ultra" is a catalog preset (max reasoning with automatic task delegation), not a
+	// Responses API reasoning.effort value; the API rejects it with HTTP 400. Send "max".
+	if strings.EqualFold(effort, "ultra") {
+		effort = "max"
+		ep.ReasoningLevel = "max"
+	}
 	modelID := strings.TrimSpace(ep.Model)
 	cached, _ := m.reasoningCatalog.Load(ep.ProfileId)
 	snapshot, _ := cached.(reasoningSnapshot)

@@ -83,16 +83,18 @@ struct ReasoningLevel: RawRepresentable, Identifiable, Codable, Hashable, Sendab
 }
 
 struct ReasoningOptions {
-    private static let chatGPTStandardEfforts = ["low", "medium", "high", "xhigh", "ultra"]
+    private static let chatGPTStandardEfforts = ["low", "medium", "high", "xhigh", "max"]
 
     let levels: [ReasoningLevel]
     let hasCatalogLevels: Bool
     private let model: CatalogModel?
+    private let isChatGPT: Bool
 
     init(profile: ModelProfileDTO, catalog: [CatalogModel], compaction: Bool = false) {
         let id = (compaction && !profile.compactionModel.isEmpty ? profile.compactionModel : profile.model)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         model = profile.kind == .chatGPT ? catalog.first { $0.id == id } : nil
+        isChatGPT = profile.kind == .chatGPT
         if profile.kind == .chatGPT {
             var seen = Set<ReasoningLevel>()
             let rawSupported = (model?.supportedReasoningLevels ?? []).compactMap { item -> ReasoningLevel? in
@@ -114,6 +116,9 @@ struct ReasoningOptions {
     }
 
     func validated(_ level: ReasoningLevel) -> ReasoningLevel {
+        // "ultra" is a catalog preset (max reasoning with automatic task delegation), not a
+        // Responses API reasoning.effort value; migrate saved "ultra" selections to "max".
+        let level = isChatGPT && level.effort.lowercased() == "ultra" ? ReasoningLevel.provider("max") : level
         guard hasCatalogLevels else { return level }
         return levels.contains(level) ? level : .automatic
     }
