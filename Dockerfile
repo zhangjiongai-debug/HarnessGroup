@@ -23,7 +23,17 @@ RUN set -euo pipefail; \
     BASE_VER="$(tr -d '[:space:]' < /src/control-plane/VERSION)"; \
     BUILD_NUM="$(git rev-list --count HEAD 2>/dev/null || echo 0)"; \
     SHORT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"; \
-    APP_VERSION="$(bash /src/scripts/component-version.sh control "$BASE_VER" 2>/dev/null || echo "${BASE_VER}.0-${SHORT_SHA}")"; \
+    if [ "${BASE_VER#*.*.}" != "$BASE_VER" ]; then \
+      APP_VERSION="$BASE_VER"; \
+    else \
+      ESCAPED_BASE="$(printf "%s" "$BASE_VER" | sed "s/\./\\./g")"; \
+      LATEST_TAG="$(git tag -l --sort=-version:refname "control-v${BASE_VER}.*" | grep -E "^control-v${ESCAPED_BASE}\.[0-9]+$" | head -n 1 || true)"; \
+      if [ -n "$LATEST_TAG" ]; then \
+        APP_VERSION="${LATEST_TAG#control-v}"; \
+      else \
+        APP_VERSION="${BASE_VER}.0"; \
+      fi; \
+    fi; \
     echo "Building harness-control v${APP_VERSION} (build=${BUILD_NUM}, commit=${SHORT_SHA})"; \
     cd /src/control-plane && \
     CGO_ENABLED=0 GOOS=linux go build -trimpath \
