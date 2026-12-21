@@ -219,7 +219,8 @@ struct ComposerModelPicker: View {
                             Text(title).lineLimit(1).truncationMode(.middle)
                             if let amount = balanceText(profile) {
                                 Text(amount).font(.caption).monospacedDigit().foregroundStyle(secondary)
-                                    .lineLimit(1).layoutPriority(1)
+                                    .lineLimit(1).minimumScaleFactor(0.85)
+                                    .frame(width: 64, alignment: .leading).layoutPriority(1)
                             }
                             if profile.showsReasoning {
                                 Text(store.reasoningLevel(for: profile).title).foregroundStyle(secondary).fixedSize()
