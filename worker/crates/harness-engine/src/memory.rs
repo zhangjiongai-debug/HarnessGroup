@@ -161,7 +161,7 @@ fn extract_json_array_str(raw: &str) -> Option<&str> {
 pub async fn recall_relevant_memories<S: Fn(RunEvent) + Send + Sync>(
     llm: &LlmClient,
     auxiliary: Option<&ModelEndpoint>,
-    memories: &mut [MemoryItem],
+    memories: &[MemoryItem],
     messages: &[ChatMessage],
     cancel: &CancellationToken,
     seq: &EventSequencer<S>,
@@ -252,17 +252,12 @@ pub async fn recall_relevant_memories<S: Fn(RunEvent) + Send + Sync>(
         return None;
     }
 
-    // Reorder memories so selected items appear first in catalog order (preserves M04 ordering).
+    // Keep `memories` in its original deterministic catalog order so the system prompt's
+    // Memory catalog remains stable across runs for prompt caching.
     let selected_slugs: Vec<String> = selected_indices
         .iter()
         .filter_map(|&i| memories.get(i).map(|m| m.slug.clone()))
         .collect();
-    memories.sort_by_key(|m| {
-        selected_slugs
-            .iter()
-            .position(|s| s == &m.slug)
-            .unwrap_or(usize::MAX)
-    });
 
     let already = already_recalled_slugs(messages, memories);
     let mut remaining = RECALL_CHAR_LIMIT;

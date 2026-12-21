@@ -992,7 +992,7 @@ where
             .memory
             .as_ref()
             .is_some_and(|m| m.auto_extract_disabled);
-    let mut active_memories: Vec<MemoryItem> = if memory_disabled {
+    let active_memories: Vec<MemoryItem> = if memory_disabled {
         Vec::new()
     } else {
         bundle.memories.clone()
@@ -1138,7 +1138,7 @@ where
         if let Some(recalled) = memory::recall_relevant_memories(
             &llm,
             auxiliary.as_deref(),
-            &mut active_memories,
+            &active_memories,
             &messages,
             &cancel,
             &seq,
@@ -1336,6 +1336,7 @@ where
                     &messages,
                     &reason_prompt,
                     &known_tool_names,
+                    prompt_cache_key.clone(),
                     &cancel,
                     &mut usage_records,
                     &mut total_usage,
@@ -1504,6 +1505,7 @@ where
             round,
             max_rounds,
             pending_stall_warning.as_deref(),
+            Some(&prepared.workspace_dir),
         );
         pending_stall_warning = None;
         append_correction(&mut outgoing_messages, correction.take());
@@ -2614,6 +2616,7 @@ where
                                     esc.summary
                                 ),
                                 &known_tool_names,
+                                prompt_cache_key.clone(),
                                 &cancel,
                                 &mut usage_records,
                                 &mut total_usage,
@@ -2662,6 +2665,7 @@ where
                                 esc.summary
                             ),
                             &known_tool_names,
+                            prompt_cache_key.clone(),
                             &cancel,
                             &mut usage_records,
                             &mut total_usage,
@@ -3234,8 +3238,7 @@ fn build_system_prompt(
     mcp_hub: &McpHub,
 ) -> String {
     let mut parts = vec![format!(
-        "You are HarnessGroup, a coding agent at {}. Environment: {} ({}). Use tools to solve tasks. Act, don't just explain. Reply in the user's language.",
-        workspace.display(),
+        "You are HarnessGroup, a coding agent working in the project workspace. Environment: {} ({}). Use tools to solve tasks (prefer relative paths from the workspace root). Act, don't just explain. Reply in the user's language.",
         std::env::consts::OS,
         std::env::consts::ARCH
     )];
@@ -3337,12 +3340,26 @@ fn accumulate_usage(total: &mut TokenUsage, delta: &TokenUsage) {
     total.cache_write_tokens += delta.cache_write_tokens;
 }
 
-/// Aligns with HarnessStudio ContextCompactor constants.
-const KEEP_RECENT_RESULTS: usize = 3;
+/// Aligns with HarnessStudio Harness.swift ContextCompactor overrides.
+const KEEP_RECENT_RESULTS: usize = 8;
 const AGED_TOOL_RESULT_CHAR_BUDGET: usize = 36_000;
 const DEFAULT_SOFT_CAP_TOKENS: i64 = 80_000;
 const DEFAULT_CONTEXT_CHAR_LIMIT: usize = 100_000;
 const CONTEXT_USAGE_RATIO: f64 = 0.80;
+
+/// Downgrades Medium/High reasoning effort to Low for auxiliary tasks (compaction, goal evaluation)
+/// so falling back to a reasoning main model does not burn thousands of output tokens.
+pub(crate) fn low_effort_endpoint(ep: &ModelEndpoint) -> ModelEndpoint {
+    let mut out = ep.clone();
+    if matches!(
+        harness_proto::harness::v1::ReasoningEffort::try_from(out.reasoning_effort),
+        Ok(harness_proto::harness::v1::ReasoningEffort::Medium
+            | harness_proto::harness::v1::ReasoningEffort::High)
+    ) {
+        out.reasoning_effort = harness_proto::harness::v1::ReasoningEffort::Low as i32;
+    }
+    out
+}
 
 /// Mirrors HarnessStudio ProviderProfile.estimatedContextWindow(model:).
 fn estimated_context_window(model: &str) -> i64 {
@@ -3374,7 +3391,7 @@ fn estimated_context_window(model: &str) -> i64 {
     if m.contains("gemini") || m.contains("gpt-4.1") || m.contains("qwen-long") {
         return 1_000_000;
     }
-    if m.contains("gpt-5") || m.contains("codex") {
+    if m.contains("gpt-5") || m.contains("gpt-6") || m.contains("codex") {
         return 272_000;
     }
     if m.contains("kimi-k2") {
@@ -3498,9 +3515,21 @@ fn estimate_message_chars(messages: &[ChatMessage]) -> usize {
         .sum()
 }
 
+/// Exclusive end index of messages already consumed by an assistant turn.
+/// Mirrors HarnessStudio `ContextCompactor.unseenPositions` so trailing tool results
+/// not yet seen by the model are never counted or compacted prematurely.
+fn consumed_message_end(messages: &[ChatMessage]) -> usize {
+    messages
+        .iter()
+        .rposition(|m| m.role == "assistant")
+        .map(|idx| idx + 1)
+        .unwrap_or(0)
+}
+
 fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
+    let consumed_end = consumed_message_end(messages);
     let mut sizes = Vec::new();
-    for m in messages.iter().filter(|m| m.role == "user") {
+    for m in messages[..consumed_end].iter().filter(|m| m.role == "user") {
         for b in &m.blocks {
             if let Some(content_block::Kind::ToolResult(tr)) = &b.kind {
                 if tr.content.starts_with("[Earlier tool result compacted") {
@@ -3520,8 +3549,9 @@ fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
 /// Batch-clears older consumed tool results (beyond KEEP_RECENT_RESULTS) in one pass,
 /// mirroring HarnessStudio ContextCompactor.microCompact for prompt-cache stability.
 fn micro_compact_messages(messages: &mut [ChatMessage]) {
+    let consumed_end = consumed_message_end(messages);
     let mut positions: Vec<(usize, usize)> = Vec::new();
-    for (mi, m) in messages.iter().enumerate() {
+    for (mi, m) in messages[..consumed_end].iter().enumerate() {
         if m.role != "user" {
             continue;
         }
@@ -3792,6 +3822,7 @@ async fn generate_pause_handoff<S>(
     messages: &[ChatMessage],
     reason_prompt: &str,
     known_tool_names: &[String],
+    prompt_cache_key: Option<String>,
     cancel: &CancellationToken,
     usage_records: &mut Vec<UsageRecord>,
     total_usage: &mut TokenUsage,
@@ -3825,7 +3856,7 @@ where
         system: system_prompt.to_string(),
         messages: base,
         tools: Vec::new(),
-        prompt_cache_key: None,
+        prompt_cache_key,
     };
     let resp = llm
         .complete_streaming(endpoint, &req, cancel, |_| {})
@@ -4036,6 +4067,11 @@ where
         task.steps.push(format!("第 {round} 轮 · {}", model.model));
         tools.tasks.publish(task);
         let outgoing_chars = estimate_message_chars(&sub_messages);
+        let sub_cache_key = if task.id.trim().is_empty() {
+            None
+        } else {
+            Some(format!("hg-sub-{}", task.id))
+        };
         let mut req = LlmRequest {
             system: sub_system.clone(),
             messages: attach_transient_runtime_context(
@@ -4045,9 +4081,10 @@ where
                 round,
                 max_turns,
                 None,
+                None,
             ),
             tools: sub_tools.clone(),
-            prompt_cache_key: None,
+            prompt_cache_key: sub_cache_key,
         };
         append_correction(&mut req.messages, correction.take());
         let resp = match tokio::time::timeout(
@@ -4382,8 +4419,12 @@ fn attach_transient_runtime_context(
     round: i32,
     max_rounds: i32,
     stall_warning: Option<&str>,
+    workspace_dir: Option<&std::path::Path>,
 ) -> Vec<ChatMessage> {
     let mut items: Vec<String> = Vec::new();
+    if let Some(ws) = workspace_dir {
+        items.push(format!("Workspace directory: {}", ws.display()));
+    }
     if has_active_goal(policy) {
         items.push(format!("Completion condition: {}", policy.goal_condition));
     }
@@ -4829,9 +4870,10 @@ where
         prompt_cache_key: None,
     };
 
+    let eval_ep = low_effort_endpoint(endpoint);
     let eval_res = tokio::time::timeout(
         Duration::from_secs(GOAL_EVALUATOR_TIMEOUT_SECS),
-        llm.complete_streaming(endpoint, &req, cancel, |_| {}),
+        llm.complete_streaming(&eval_ep, &req, cancel, |_| {}),
     )
     .await;
 
@@ -5607,54 +5649,88 @@ mod composer_feature_tests {
     }
 
     #[test]
-    fn micro_compact_replaces_aged_tool_results_beyond_keep_recent() {
+    fn micro_compact_replaces_aged_tool_results_beyond_keep_recent_and_skips_unseen() {
+        let make_tr = |i: usize, fill: &str| ChatMessage {
+            role: "user".into(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::ToolResult(ToolResult {
+                    tool_use_id: format!("call_{i}"),
+                    content: format!("line1_{i}\n{}", fill.repeat(12_000)),
+                    is_error: false,
+                    images: Vec::new(),
+                })),
+            }],
+            ..Default::default()
+        };
         let mut msgs = Vec::new();
-        for i in 0..5 {
-            msgs.push(ChatMessage {
-                role: "user".into(),
-                blocks: vec![ContentBlock {
-                    kind: Some(content_block::Kind::ToolResult(ToolResult {
-                        tool_use_id: format!("call_{i}"),
-                        content: format!("line1_{i}\n{}", "x".repeat(12_000)),
-                        is_error: false,
-                        images: Vec::new(),
-                    })),
-                }],
-                ..Default::default()
-            });
+        // 10 consumed tool results (each followed by an assistant turn)
+        for i in 0..10 {
+            msgs.push(make_tr(i, "x"));
+            msgs.push(ChatMessage { role: "assistant".into(), ..Default::default() });
         }
+        // 24,000 chars aged (2 older than KEEP_RECENT_RESULTS=8) < 36,000
         assert!(aged_consumed_tool_result_chars(&msgs) < AGED_TOOL_RESULT_CHAR_BUDGET);
-        // Push 2 more so aged results exceed 36KB
-        for i in 5..7 {
-            msgs.push(ChatMessage {
-                role: "user".into(),
-                blocks: vec![ContentBlock {
-                    kind: Some(content_block::Kind::ToolResult(ToolResult {
-                        tool_use_id: format!("call_{i}"),
-                        content: format!("line1_{i}\n{}", "y".repeat(12_000)),
-                        is_error: false,
-                        images: Vec::new(),
-                    })),
-                }],
-                ..Default::default()
-            });
+        // Add 2 more consumed tool results -> 4 aged (48,000 chars > 36,000)
+        for i in 10..12 {
+            msgs.push(make_tr(i, "y"));
+            msgs.push(ChatMessage { role: "assistant".into(), ..Default::default() });
         }
+        // Plus 1 unseen trailing tool result (no following assistant turn)
+        msgs.push(make_tr(12, "z"));
         assert!(aged_consumed_tool_result_chars(&msgs) > AGED_TOOL_RESULT_CHAR_BUDGET);
-        let cfg = CompactionConfig::from_policy(&default_policy(), "gpt-5");
+        let cfg = CompactionConfig::from_policy(&default_policy(), "gpt-6.3-astra");
         prepare_messages_for_llm(&mut msgs, None, &cfg);
-        // First 4 results should be compacted, last 3 preserved in full.
+        // First 4 consumed tool results compacted, last 8 consumed + 1 unseen preserved in full.
         for i in 0..4 {
-            let Some(content_block::Kind::ToolResult(tr)) = &msgs[i].blocks[0].kind else {
+            let Some(content_block::Kind::ToolResult(tr)) = &msgs[i * 2].blocks[0].kind else {
                 panic!()
             };
             assert!(tr.content.starts_with("[Earlier tool result compacted"));
         }
-        for i in 4..7 {
-            let Some(content_block::Kind::ToolResult(tr)) = &msgs[i].blocks[0].kind else {
+        for i in 4..12 {
+            let Some(content_block::Kind::ToolResult(tr)) = &msgs[i * 2].blocks[0].kind else {
                 panic!()
             };
             assert!(tr.content.len() > 10_000);
         }
+        let Some(content_block::Kind::ToolResult(unseen_tr)) = &msgs.last().unwrap().blocks[0].kind else {
+            panic!()
+        };
+        assert!(unseen_tr.content.len() > 10_000);
+    }
+
+    #[test]
+    fn system_prompt_is_stable_across_different_run_workspace_paths() {
+        let policy = default_policy();
+        let sandbox = harness_sandbox::EffectiveSandboxStatus {
+            backend: harness_sandbox::SandboxBackend::None,
+            enabled: false,
+            filesystem_restricted: false,
+            network_restricted: false,
+            in_container: false,
+            detail: String::new(),
+        };
+        let mcp = McpHub::default();
+        let p1 = build_system_prompt(
+            std::path::Path::new("/tmp/ws-run-1111"),
+            std::path::Path::new("/tmp/ws-run-1111"),
+            &policy,
+            &[],
+            &[],
+            &sandbox,
+            &mcp,
+        );
+        let p2 = build_system_prompt(
+            std::path::Path::new("/tmp/ws-run-2222"),
+            std::path::Path::new("/tmp/ws-run-2222"),
+            &policy,
+            &[],
+            &[],
+            &sandbox,
+            &mcp,
+        );
+        assert_eq!(p1, p2);
+        assert!(!p1.contains("ws-run-"));
     }
 
     #[test]
@@ -5730,7 +5806,7 @@ mod composer_feature_tests {
         }];
         let mut p = default_policy();
         p.plan_mode = true;
-        let out = attach_transient_runtime_context(&msgs, &p, &[], 38, 40, None);
+        let out = attach_transient_runtime_context(&msgs, &p, &[], 38, 40, None, None);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].blocks.len(), 2);
         let Some(content_block::Kind::Text(ctx)) = &out[0].blocks[1].kind else {
