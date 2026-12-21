@@ -55,7 +55,8 @@ struct ChatWorkbenchColumn: View {
 
     private var agentCards: some View {
         ForEach(store.backgroundTasks.filter {
-            $0.kind == "subagent" && ($0.status == "running" || $0.runId == store.backgroundTasks.first?.runId)
+            ($0.kind == "subagent" || $0.kind == "acp")
+                && ($0.status == "running" || $0.runId == store.backgroundTasks.first?.runId)
         }) { BackgroundTaskCard(task: $0) }
     }
 

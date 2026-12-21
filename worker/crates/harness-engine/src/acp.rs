@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 
 use harness_proto::harness::v1::{
     mcp_server_spec, run_event, AcpAgentSpec, ActivityCategory, BackgroundTask, ExecutionPolicy,
-    FileChangeDiff, InterruptDecision, InterruptKind, InterruptRequest, McpServerSpec,
-    PermissionMode, RunEvent, RunStatus, RunStatusChanged, SandboxPolicy,
+    FileChangeDiff, GrantKind, InterruptDecision, InterruptKind, InterruptRequest,
+    InterruptResolution, McpServerSpec, PermissionMode, RevokeSessionGrantCommand, RunEvent,
+    RunStatus, RunStatusChanged, SandboxPolicy, SessionGrant,
 };
 use harness_sandbox::{run_shell_command, ProcessRegistry, SandboxConfig};
 use harness_tools::checkpoints::CheckpointTracker;
@@ -952,15 +953,28 @@ struct AcpTurnState {
     file_changes: Vec<FileChangeDiff>,
     checkpoints: CheckpointTracker,
     policy: ExecutionPolicy,
+    sandbox_policy: SandboxPolicy,
+    turn_cancel: CancellationToken,
+    round: i32,
+    max_rounds: i32,
+    isolated: bool,
+    emit_workspace_events: bool,
 }
 
 impl AcpTurnState {
+    #[allow(clippy::too_many_arguments)]
     fn reset_turn(
         &mut self,
         task: BackgroundTask,
         cwd: PathBuf,
         checkpoints: CheckpointTracker,
         policy: ExecutionPolicy,
+        sandbox_policy: SandboxPolicy,
+        turn_cancel: CancellationToken,
+        round: i32,
+        max_rounds: i32,
+        isolated: bool,
+        emit_workspace_events: bool,
     ) {
         self.cancelled = false;
         self.text.clear();
@@ -972,6 +986,105 @@ impl AcpTurnState {
         self.cwd = cwd;
         self.checkpoints = checkpoints;
         self.policy = policy;
+        self.sandbox_policy = sandbox_policy;
+        self.turn_cancel = turn_cancel;
+        self.round = round;
+        self.max_rounds = max_rounds;
+        self.isolated = isolated;
+        self.emit_workspace_events = emit_workspace_events;
+    }
+}
+
+struct AcpGrantState {
+    session_id: String,
+    run_approved_tools: HashSet<String>,
+    session_approved_tools: HashSet<(String, String)>,
+    run_prefixes: Vec<String>,
+    session_prefixes: Vec<String>,
+    revoke_rx: mpsc::UnboundedReceiver<RevokeSessionGrantCommand>,
+}
+
+impl AcpGrantState {
+    fn new(
+        session_id: String,
+        grants: &[SessionGrant],
+        revoke_rx: mpsc::UnboundedReceiver<RevokeSessionGrantCommand>,
+    ) -> Self {
+        let mut st = Self {
+            session_id,
+            run_approved_tools: HashSet::new(),
+            session_approved_tools: HashSet::new(),
+            run_prefixes: Vec::new(),
+            session_prefixes: Vec::new(),
+            revoke_rx,
+        };
+        for g in grants {
+            let val = g.value.trim();
+            if val.is_empty() {
+                continue;
+            }
+            match GrantKind::try_from(g.kind) {
+                Ok(GrantKind::Tool) => {
+                    st.session_approved_tools
+                        .insert((g.agent_scope.clone(), val.to_string()));
+                }
+                Ok(GrantKind::CommandPrefix) => {
+                    if !st.session_prefixes.iter().any(|p| p == val) {
+                        st.session_prefixes.push(val.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+        st
+    }
+
+    fn drain_revocations(&mut self) {
+        while let Ok(cmd) = self.revoke_rx.try_recv() {
+            if !cmd.session_id.is_empty()
+                && !self.session_id.is_empty()
+                && cmd.session_id != self.session_id
+            {
+                continue;
+            }
+            if cmd.revoke_all {
+                self.session_approved_tools.clear();
+                self.session_prefixes.clear();
+                continue;
+            }
+            match GrantKind::try_from(cmd.kind) {
+                Ok(GrantKind::Tool) => {
+                    self.session_approved_tools
+                        .retain(|(_, tool)| tool != &cmd.value);
+                }
+                Ok(GrantKind::CommandPrefix) => {
+                    self.session_prefixes.retain(|p| p != &cmd.value);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn is_tool_approved(&mut self, agent_label: &str, grant_key: &str) -> bool {
+        self.drain_revocations();
+        self.run_approved_tools.contains(grant_key)
+            || self
+                .session_approved_tools
+                .contains(&(String::new(), grant_key.to_string()))
+            || self
+                .session_approved_tools
+                .contains(&(agent_label.to_string(), grant_key.to_string()))
+    }
+
+    fn effective_prefixes(&mut self) -> Vec<String> {
+        self.drain_revocations();
+        let mut out = self.run_prefixes.clone();
+        for p in &self.session_prefixes {
+            if !out.contains(p) {
+                out.push(p.clone());
+            }
+        }
+        out
     }
 }
 
@@ -979,33 +1092,38 @@ struct AcpApprovalCtx<S: Fn(RunEvent) + Send + Sync + 'static> {
     seq: Arc<EventSequencer<S>>,
     interrupts: Arc<InterruptBridge>,
     worker_id: String,
+    grants: Arc<Mutex<AcpGrantState>>,
+}
+
+#[derive(Clone)]
+struct AcpTurnApprovalMeta {
+    policy: ExecutionPolicy,
+    turn_cancel: CancellationToken,
     round: i32,
     max_rounds: i32,
     isolated: bool,
-    policy: ExecutionPolicy,
-    approved_tools: Arc<Mutex<HashSet<String>>>,
-    approved_prefixes: Arc<Mutex<Vec<String>>>,
 }
 
 impl<S: Fn(RunEvent) + Send + Sync + 'static> AcpApprovalCtx<S> {
     async fn ask_user(
         &self,
+        meta: &AcpTurnApprovalMeta,
         agent_label: &str,
         grant_key: &str,
         input: &Value,
         reason: &str,
         suggested_prefix: Option<String>,
-        cancel: &CancellationToken,
+        run_cancel: &CancellationToken,
     ) -> InterruptDecision {
         if self
-            .approved_tools
+            .grants
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .contains(grant_key)
+            .is_tool_approved(agent_label, grant_key)
         {
             return InterruptDecision::AllowOnce;
         }
-        if self.isolated {
+        if meta.isolated || meta.policy.headless_background {
             return InterruptDecision::Deny;
         }
         let id = Uuid::new_v4().to_string();
@@ -1015,8 +1133,8 @@ impl<S: Fn(RunEvent) + Send + Sync + 'static> AcpApprovalCtx<S> {
                 status: RunStatus::WaitingApproval as i32,
                 detail: format!("等待人工审批外部智能体操作: {grant_key}"),
                 worker_id: self.worker_id.clone(),
-                round: self.round,
-                max_rounds: self.max_rounds,
+                round: meta.round,
+                max_rounds: meta.max_rounds,
             }));
         self.seq
             .emit(run_event::Payload::InterruptRaised(InterruptRequest {
@@ -1031,78 +1149,93 @@ impl<S: Fn(RunEvent) + Send + Sync + 'static> AcpApprovalCtx<S> {
                 suggested_prefix: suggested_prefix.clone().unwrap_or_default(),
                 created_at_unix_ms: now_ms(),
             }));
-        let timeout = Duration::from_secs(self.policy.interrupt_timeout_sec.max(30) as u64);
-        let decision = tokio::select! {
-            _ = cancel.cancelled() => {
-                InterruptDecision::Deny
-            }
-            res = tokio::time::timeout(timeout, rx) => {
-                match res {
-                    Ok(Ok(resolution)) => {
-                        let d = InterruptDecision::try_from(resolution.decision)
-                            .unwrap_or(InterruptDecision::Deny);
-                        if matches!(d, InterruptDecision::AllowForRun | InterruptDecision::AllowForSession) {
-                            self.approved_tools
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .insert(grant_key.to_string());
-                        } else if matches!(
-                            d,
-                            InterruptDecision::AllowPrefix
-                                | InterruptDecision::AllowPrefixSession
-                                | InterruptDecision::AllowPrefixRule
-                        ) {
-                            let pfx = if !resolution.allowed_prefix.trim().is_empty() {
-                                resolution.allowed_prefix.trim().to_string()
-                            } else {
-                                suggested_prefix.unwrap_or_default()
-                            };
-                            if !pfx.is_empty() {
-                                self.approved_prefixes
-                                    .lock()
-                                    .unwrap_or_else(|e| e.into_inner())
-                                    .push(pfx);
-                            }
-                        }
-                        d
-                    }
-                    _ => {
-                        InterruptDecision::Deny
-                    }
-                }
+        let timeout = Duration::from_secs(meta.policy.interrupt_timeout_sec.max(30) as u64);
+        let outcome = tokio::select! {
+            _ = run_cancel.cancelled() => Err("任务已取消"),
+            _ = meta.turn_cancel.cancelled() => Err("外部智能体任务已取消"),
+            res = tokio::time::timeout(timeout, rx) => match res {
+                Ok(Ok(resolution)) => Ok(resolution),
+                Ok(Err(_)) => Err("审批通道关闭"),
+                Err(_) => Err("人工审批超时，已自动拒绝执行"),
             }
         };
+        let resolution = outcome.unwrap_or_else(|feedback| {
+            self.interrupts.waiters.remove(&id);
+            InterruptResolution {
+                interrupt_id: id,
+                run_id: self.seq.run_id.clone(),
+                decision: InterruptDecision::Deny as i32,
+                feedback: feedback.to_string(),
+                ..Default::default()
+            }
+        });
+        self.seq
+            .emit(run_event::Payload::InterruptResolved(resolution.clone()));
+        let decision =
+            InterruptDecision::try_from(resolution.decision).unwrap_or(InterruptDecision::Deny);
+        {
+            let mut grants = self.grants.lock().unwrap_or_else(|e| e.into_inner());
+            match decision {
+                InterruptDecision::AllowAlways | InterruptDecision::AllowForRun => {
+                    if grant_key != "bash" {
+                        grants.run_approved_tools.insert(grant_key.to_string());
+                    }
+                }
+                InterruptDecision::AllowForSession => {
+                    if grant_key != "bash" {
+                        grants
+                            .session_approved_tools
+                            .insert((String::new(), grant_key.to_string()));
+                    }
+                }
+                InterruptDecision::AllowPrefix
+                | InterruptDecision::AllowPrefixSession
+                | InterruptDecision::AllowPrefixRule => {
+                    let pfx = if !resolution.allowed_prefix.trim().is_empty() {
+                        resolution.allowed_prefix.trim().to_string()
+                    } else {
+                        suggested_prefix.unwrap_or_default()
+                    };
+                    if !pfx.is_empty() {
+                        if decision == InterruptDecision::AllowPrefix {
+                            if !grants.run_prefixes.contains(&pfx) {
+                                grants.run_prefixes.push(pfx);
+                            }
+                        } else if !grants.session_prefixes.contains(&pfx) {
+                            grants.session_prefixes.push(pfx);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         self.seq
             .emit(run_event::Payload::StatusChanged(RunStatusChanged {
                 status: RunStatus::Running as i32,
-                detail: String::new(),
+                detail: "审批已结束".to_string(),
                 worker_id: self.worker_id.clone(),
-                round: self.round,
-                max_rounds: self.max_rounds,
+                round: meta.round,
+                max_rounds: meta.max_rounds,
             }));
         decision
     }
 
     async fn check_tool_permission(
         &self,
-        policy: &ExecutionPolicy,
+        meta: &AcpTurnApprovalMeta,
         agent_label: &str,
         tool: &str,
         input: &Value,
         cwd: &Path,
-        cancel: &CancellationToken,
+        run_cancel: &CancellationToken,
     ) -> Result<(), AcpError> {
-        let prefixes = self
-            .approved_prefixes
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
-        let approved = self
-            .approved_tools
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .contains(tool);
-        match evaluate_permission(tool, input, cwd, policy, &prefixes, approved) {
+        let (prefixes, approved) = {
+            let mut grants = self.grants.lock().unwrap_or_else(|e| e.into_inner());
+            let prefixes = grants.effective_prefixes();
+            let approved = grants.is_tool_approved(agent_label, tool);
+            (prefixes, approved)
+        };
+        match evaluate_permission(tool, input, cwd, &meta.policy, &prefixes, approved) {
             PermissionOutcome::Allow => Ok(()),
             PermissionOutcome::Deny(reason) => Err(AcpError::Rpc {
                 code: -32000,
@@ -1114,6 +1247,7 @@ impl<S: Fn(RunEvent) + Send + Sync + 'static> AcpApprovalCtx<S> {
             } => {
                 let d = self
                     .ask_user(
+                        meta,
                         agent_label,
                         tool,
                         input,
@@ -1123,7 +1257,7 @@ impl<S: Fn(RunEvent) + Send + Sync + 'static> AcpApprovalCtx<S> {
                         } else {
                             Some(suggested_prefix)
                         },
-                        cancel,
+                        run_cancel,
                     )
                     .await;
                 if d == InterruptDecision::Deny {
@@ -1445,7 +1579,7 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
     params: &Value,
     sessions: &Arc<Mutex<HashMap<String, Arc<Mutex<AcpTurnState>>>>>,
     terminals: &Arc<AsyncMutex<HashMap<String, AcpTerminalState>>>,
-    sandbox_policy: &SandboxPolicy,
+    _sandbox_policy: &SandboxPolicy,
     proc_registry: &Arc<ProcessRegistry>,
     _checkpoints: &CheckpointTracker,
     approvals: &Arc<AcpApprovalCtx<S>>,
@@ -1499,11 +1633,20 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
             let allow_always = pick(&["allow_always", "allow_once"]);
             let reject = pick(&["reject_once", "reject_always"]);
 
-            let (sess_policy, is_cancelled) = {
+            let (meta, is_cancelled) = {
                 let s = sess.lock().unwrap_or_else(|e| e.into_inner());
-                (s.policy.clone(), s.cancelled)
+                (
+                    AcpTurnApprovalMeta {
+                        policy: s.policy.clone(),
+                        turn_cancel: s.turn_cancel.clone(),
+                        round: s.round,
+                        max_rounds: s.max_rounds,
+                        isolated: s.isolated,
+                    },
+                    s.cancelled,
+                )
             };
-            if cancel.is_cancelled() || is_cancelled {
+            if cancel.is_cancelled() || meta.turn_cancel.is_cancelled() || is_cancelled {
                 return Ok(cancelled_resp);
             }
 
@@ -1511,9 +1654,9 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
             let title = call["title"].as_str().unwrap_or("操作");
             let kind = call["kind"].as_str().unwrap_or("other");
             let is_read_kind = matches!(kind, "read" | "search" | "fetch" | "think");
-            let perm_mode = PermissionMode::try_from(sess_policy.permission_mode)
+            let perm_mode = PermissionMode::try_from(meta.policy.permission_mode)
                 .unwrap_or(PermissionMode::Ask);
-            if sess_policy.plan_mode || perm_mode == PermissionMode::ReadOnly {
+            if meta.policy.plan_mode || perm_mode == PermissionMode::ReadOnly {
                 return Ok(selected(if is_read_kind { allow } else { reject }));
             }
             if perm_mode == PermissionMode::AutoApprove {
@@ -1527,6 +1670,7 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
             let grant_key = format!("acp:{agent_name}:{kind}");
             let decision = approvals
                 .ask_user(
+                    &meta,
                     &agent_label,
                     &grant_key,
                     &Value::Object(input_obj),
@@ -1535,12 +1679,16 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
                     cancel,
                 )
                 .await;
-            if cancel.is_cancelled() || sess.lock().unwrap_or_else(|e| e.into_inner()).cancelled {
+            if cancel.is_cancelled()
+                || meta.turn_cancel.is_cancelled()
+                || sess.lock().unwrap_or_else(|e| e.into_inner()).cancelled
+            {
                 return Ok(cancelled_resp);
             }
             match decision {
                 InterruptDecision::AllowOnce => Ok(selected(allow)),
-                InterruptDecision::AllowForRun
+                InterruptDecision::AllowAlways
+                | InterruptDecision::AllowForRun
                 | InterruptDecision::AllowForSession
                 | InterruptDecision::AllowPrefix
                 | InterruptDecision::AllowPrefixSession
@@ -1551,15 +1699,24 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
 
         "fs/read_text_file" => {
             let sess = get_session()?;
-            let (cwd, sess_policy) = {
+            let (cwd, meta) = {
                 let s = sess.lock().unwrap_or_else(|e| e.into_inner());
-                (s.cwd.clone(), s.policy.clone())
+                (
+                    s.cwd.clone(),
+                    AcpTurnApprovalMeta {
+                        policy: s.policy.clone(),
+                        turn_cancel: s.turn_cancel.clone(),
+                        round: s.round,
+                        max_rounds: s.max_rounds,
+                        isolated: s.isolated,
+                    },
+                )
             };
             let path = resolve_acp_path(params["path"].as_str().unwrap_or(""), &cwd)?;
             let path_str = path.to_string_lossy().to_string();
             approvals
                 .check_tool_permission(
-                    &sess_policy,
+                    &meta,
                     &agent_label,
                     "read_file",
                     &json!({ "path": path_str }),
@@ -1588,9 +1745,20 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
 
         "fs/write_text_file" => {
             let sess = get_session()?;
-            let (cwd, sess_policy, sess_cp) = {
+            let (cwd, meta, sess_cp, emit_events) = {
                 let s = sess.lock().unwrap_or_else(|e| e.into_inner());
-                (s.cwd.clone(), s.policy.clone(), s.checkpoints.clone())
+                (
+                    s.cwd.clone(),
+                    AcpTurnApprovalMeta {
+                        policy: s.policy.clone(),
+                        turn_cancel: s.turn_cancel.clone(),
+                        round: s.round,
+                        max_rounds: s.max_rounds,
+                        isolated: s.isolated,
+                    },
+                    s.checkpoints.clone(),
+                    s.emit_workspace_events,
+                )
             };
             let path = resolve_acp_path(params["path"].as_str().unwrap_or(""), &cwd)?;
             let content = params["content"].as_str().ok_or_else(|| AcpError::Rpc {
@@ -1600,7 +1768,7 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
             let path_str = path.to_string_lossy().to_string();
             approvals
                 .check_tool_permission(
-                    &sess_policy,
+                    &meta,
                     &agent_label,
                     "write_file",
                     &json!({ "path": path_str }),
@@ -1623,13 +1791,23 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
                 code: -32603,
                 message: e.to_string(),
             })?;
-            let diff = if sess_cp.is_enabled() {
-                sess_cp
-                    .record_single_file_mutation(&path, before, "fs/write_text_file")
-                    .0
+            let (diff, cp) = if sess_cp.is_enabled() {
+                sess_cp.record_single_file_mutation(&path, before, "fs/write_text_file")
             } else {
-                None
+                (None, None)
             };
+            if emit_events {
+                if let Some(ref d) = diff {
+                    approvals
+                        .seq
+                        .emit(run_event::Payload::FileChanged(d.clone()));
+                }
+                if let Some(cp) = cp {
+                    approvals
+                        .seq
+                        .emit(run_event::Payload::CheckpointCreated(cp));
+                }
+            }
             let mut s = sess.lock().unwrap_or_else(|e| e.into_inner());
             if !s.files_changed.contains(&path_str) {
                 s.files_changed.push(path_str);
@@ -1642,9 +1820,21 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
 
         "terminal/create" => {
             let sess = get_session()?;
-            let (session_cwd, sess_policy, sess_cp) = {
+            let (session_cwd, meta, sess_cp, sess_sandbox, emit_events) = {
                 let s = sess.lock().unwrap_or_else(|e| e.into_inner());
-                (s.cwd.clone(), s.policy.clone(), s.checkpoints.clone())
+                (
+                    s.cwd.clone(),
+                    AcpTurnApprovalMeta {
+                        policy: s.policy.clone(),
+                        turn_cancel: s.turn_cancel.clone(),
+                        round: s.round,
+                        max_rounds: s.max_rounds,
+                        isolated: s.isolated,
+                    },
+                    s.checkpoints.clone(),
+                    s.sandbox_policy.clone(),
+                    s.emit_workspace_events,
+                )
             };
             let command = params["command"].as_str().unwrap_or("").trim();
             if command.is_empty() {
@@ -1687,7 +1877,7 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
             };
             approvals
                 .check_tool_permission(
-                    &sess_policy,
+                    &meta,
                     &agent_label,
                     "bash",
                     &json!({ "command": base }),
@@ -1697,7 +1887,7 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
                 .await?;
             let output_byte_limit = params["outputByteLimit"].as_u64().unwrap_or(0) as usize;
             let term_id = format!("term_{}", &Uuid::new_v4().simple().to_string()[..8]);
-            let term_cancel = cancel.child_token();
+            let term_cancel = meta.turn_cancel.child_token();
             let (res_tx, res_rx) = oneshot::channel();
 
             let track = sess_cp.is_enabled() && !is_read_only_shell(&base);
@@ -1707,17 +1897,18 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
                 Default::default()
             };
             let sandbox_cfg = SandboxConfig {
-                enabled: sandbox_policy.enabled,
-                allow_network: sandbox_policy.allow_network,
+                enabled: sess_sandbox.enabled,
+                allow_network: sess_sandbox.allow_network,
                 workspace: cwd.clone(),
                 cwd: cwd.clone(),
-                extra_writable_paths: sandbox_policy.extra_writable_paths.clone(),
-                protected_write_paths: sandbox_policy.protected_write_paths.clone(),
+                extra_writable_paths: sess_sandbox.extra_writable_paths,
+                protected_write_paths: sess_sandbox.protected_write_paths,
                 extra_env: Vec::new(),
             };
             let proc_reg = Arc::clone(proc_registry);
             let checkpoints_clone = sess_cp;
             let sess_clone = Arc::clone(&sess);
+            let seq_clone = Arc::clone(&approvals.seq);
             let base_preview = base.clone();
             let run_cancel = term_cancel.clone();
             tokio::spawn(async move {
@@ -1751,8 +1942,16 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
                     },
                 };
                 if track {
-                    let (diffs, _) =
+                    let (diffs, cp) =
                         checkpoints_clone.record_workspace_mutation(&before_tree, &base_preview);
+                    if emit_events {
+                        for d in &diffs {
+                            seq_clone.emit(run_event::Payload::FileChanged(d.clone()));
+                        }
+                        if let Some(cp) = cp {
+                            seq_clone.emit(run_event::Payload::CheckpointCreated(cp));
+                        }
+                    }
                     if !diffs.is_empty() {
                         let mut s = sess_clone.lock().unwrap_or_else(|e| e.into_inner());
                         for d in diffs {
@@ -1876,10 +2075,22 @@ pub struct AcpManager {
     configs: Vec<AcpAgentConfig>,
     mcp_servers: Vec<McpServerSpec>,
     clients: AsyncMutex<HashMap<String, Arc<AcpClientRuntime>>>,
+    grants: Arc<Mutex<AcpGrantState>>,
 }
 
 impl AcpManager {
     pub fn new(specs: &[AcpAgentSpec], mcp_servers: &[McpServerSpec]) -> Self {
+        let (_tx, rx) = mpsc::unbounded_channel();
+        Self::with_session_grants(specs, mcp_servers, "", &[], rx)
+    }
+
+    pub fn with_session_grants(
+        specs: &[AcpAgentSpec],
+        mcp_servers: &[McpServerSpec],
+        session_id: &str,
+        session_grants: &[SessionGrant],
+        revoke_rx: mpsc::UnboundedReceiver<RevokeSessionGrantCommand>,
+    ) -> Self {
         let configs = specs
             .iter()
             .map(AcpAgentConfig::from_proto)
@@ -1889,6 +2100,11 @@ impl AcpManager {
             configs,
             mcp_servers: mcp_servers.to_vec(),
             clients: AsyncMutex::new(HashMap::new()),
+            grants: Arc::new(Mutex::new(AcpGrantState::new(
+                session_id.to_string(),
+                session_grants,
+                revoke_rx,
+            ))),
         }
     }
 
@@ -2035,6 +2251,11 @@ impl AcpManager {
             .as_ref()
             .map(|t| t.path.clone())
             .unwrap_or_else(|| tools.workspace.clone());
+        let emit_workspace_events = tree.is_none();
+        let mut turn_sandbox_policy = tools.sandbox_policy.clone();
+        if tree.is_some() {
+            turn_sandbox_policy.extra_writable_paths.clear();
+        }
         let checkpoints = if tree.is_some() {
             CheckpointTracker::new(
                 effective_cwd.clone(),
@@ -2052,12 +2273,7 @@ impl AcpManager {
             seq: Arc::clone(seq),
             interrupts: Arc::new(gate.interrupts.clone()),
             worker_id: gate.worker_id.to_string(),
-            round: gate.round,
-            max_rounds: gate.max_rounds,
-            isolated: gate.isolated,
-            policy: policy.clone(),
-            approved_tools: Arc::new(Mutex::new(HashSet::new())),
-            approved_prefixes: Arc::new(Mutex::new(Vec::new())),
+            grants: Arc::clone(&self.grants),
         });
 
         let key = cfg.name.to_lowercase();
@@ -2078,7 +2294,7 @@ impl AcpManager {
                     Arc::clone(&tools.proc_registry),
                     checkpoints.clone(),
                     Arc::clone(&approvals),
-                    token.clone(),
+                    parent_cancel.clone(),
                 )
                 .await
                 {
@@ -2122,6 +2338,12 @@ impl AcpManager {
                         effective_cwd.clone(),
                         checkpoints.clone(),
                         policy.clone(),
+                        turn_sandbox_policy.clone(),
+                        token.clone(),
+                        gate.round,
+                        gate.max_rounds,
+                        gate.isolated,
+                        emit_workspace_events,
                     );
                     Ok(s)
                 }
@@ -2145,6 +2367,12 @@ impl AcpManager {
                     file_changes: Vec::new(),
                     checkpoints: checkpoints.clone(),
                     policy: policy.clone(),
+                    sandbox_policy: turn_sandbox_policy.clone(),
+                    turn_cancel: token.clone(),
+                    round: gate.round,
+                    max_rounds: gate.max_rounds,
+                    isolated: gate.isolated,
+                    emit_workspace_events,
                 }));
                 client
                     .sessions
@@ -2209,6 +2437,12 @@ impl AcpManager {
                             file_changes: Vec::new(),
                             checkpoints: checkpoints.clone(),
                             policy: policy.clone(),
+                            sandbox_policy: turn_sandbox_policy.clone(),
+                            turn_cancel: token.clone(),
+                            round: gate.round,
+                            max_rounds: gate.max_rounds,
+                            isolated: gate.isolated,
+                            emit_workspace_events,
                         }));
                         client
                             .sessions
@@ -2365,7 +2599,7 @@ impl AcpManager {
             match tree.patch().await {
                 Ok(patch) => {
                     task.patch = patch;
-                    let _ = std::fs::remove_dir_all(&tree.path);
+                    gate.interrupts.captured(&task.run_id, tree.path);
                     if !task.patch.is_empty() {
                         worktree_note = format!(
                             "\n[worktree={} saved patch ({} bytes); use subagent_status(agent_id=\"{}\") to inspect]",
@@ -2826,11 +3060,188 @@ for raw in sys.stdin:
         assert!(!ws.join("acp_note.txt").exists(), "parent ws must stay clean");
         assert!(out_wt.content.contains("saved patch"), "out={}", out_wt.content);
 
-        // 5. Timeout handling
-        let gate_to = Parent {
+        // 5. Interactive Ask mode: InterruptRaised -> AllowForSession -> InterruptResolved + grant reuse + revocation
+        policy.permission_mode = PermissionMode::Ask as i32;
+        let (rev_tx, rev_rx) = mpsc::unbounded_channel();
+        let mgr_ask = AcpManager::with_session_grants(
+            &[AcpAgentSpec {
+                id: "acp_ask".into(),
+                name: "mock".into(),
+                command: "python3".into(),
+                args: vec![script.to_string_lossy().into_owned()],
+                env: HashMap::new(),
+            }],
+            &[],
+            "sess_1",
+            &[],
+            rev_rx,
+        );
+        let interrupts_resolver = interrupts.clone();
+        let events_reader = Arc::clone(&events);
+        let approver = tokio::spawn(async move {
+            for _ in 0..100 {
+                let raised_id = {
+                    let evs = events_reader.lock().unwrap();
+                    evs.iter().rev().find_map(|ev| match ev.payload.as_ref() {
+                        Some(run_event::Payload::InterruptRaised(req))
+                            if req.tool_name == "acp:mock:edit" =>
+                        {
+                            Some(req.interrupt_id.clone())
+                        }
+                        _ => None,
+                    })
+                };
+                if let Some(id) = raised_id {
+                    interrupts_resolver.resolve(InterruptResolution {
+                        interrupt_id: id,
+                        run_id: "run_1".into(),
+                        decision: InterruptDecision::AllowForSession as i32,
+                        ..Default::default()
+                    });
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            panic!("InterruptRaised for acp:mock:edit not observed");
+        });
+        let gate_ask1 = Parent {
             interrupts: &interrupts,
             worker_id: "w1",
             round: 4,
+            max_rounds: 10,
+            isolated: false,
+        };
+        let out_ask1 = mgr_ask
+            .delegate(
+                AcpDelegateRequest {
+                    agent: "mock".into(),
+                    prompt: "PERM_WRITE".into(),
+                    session_id: None,
+                    mode: None,
+                    title: None,
+                    worktree: None,
+                    background: false,
+                    timeout_seconds: Some(15),
+                },
+                &policy,
+                &tools,
+                gate_ask1,
+                &seq,
+                &cancel,
+                &mut diffs,
+            )
+            .await;
+        approver.await.unwrap();
+        assert!(
+            out_ask1.content.contains("perm=allow_1"),
+            "out={}",
+            out_ask1.content
+        );
+        let has_resolved = events.lock().unwrap().iter().any(|ev| {
+            matches!(
+                ev.payload.as_ref(),
+                Some(run_event::Payload::InterruptResolved(_))
+            )
+        });
+        assert!(has_resolved, "expected InterruptResolved event to be emitted");
+
+        // Second delegation reuses AllowForSession grant without raising a second interrupt
+        let raised_before = events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|ev| matches!(ev.payload.as_ref(), Some(run_event::Payload::InterruptRaised(_))))
+            .count();
+        let gate_ask2 = Parent {
+            interrupts: &interrupts,
+            worker_id: "w1",
+            round: 5,
+            max_rounds: 10,
+            isolated: false,
+        };
+        let out_ask2 = mgr_ask
+            .delegate(
+                AcpDelegateRequest {
+                    agent: "mock".into(),
+                    prompt: "PERM_WRITE".into(),
+                    session_id: None,
+                    mode: None,
+                    title: None,
+                    worktree: None,
+                    background: false,
+                    timeout_seconds: Some(15),
+                },
+                &policy,
+                &tools,
+                gate_ask2,
+                &seq,
+                &cancel,
+                &mut diffs,
+            )
+            .await;
+        assert!(
+            out_ask2.content.contains("perm=allow_1"),
+            "out={}",
+            out_ask2.content
+        );
+        let raised_after = events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|ev| matches!(ev.payload.as_ref(), Some(run_event::Payload::InterruptRaised(_))))
+            .count();
+        assert_eq!(raised_before, raised_after, "session grant should avoid re-prompting");
+
+        // Live grant revocation forces re-evaluation (isolated=true denies without prompting)
+        rev_tx
+            .send(RevokeSessionGrantCommand {
+                session_id: "sess_1".into(),
+                run_id: "run_1".into(),
+                kind: GrantKind::Tool as i32,
+                value: "acp:mock:edit".into(),
+                revoke_all: false,
+            })
+            .unwrap();
+        let gate_revoked = Parent {
+            interrupts: &interrupts,
+            worker_id: "w1",
+            round: 6,
+            max_rounds: 10,
+            isolated: true,
+        };
+        let out_revoked = mgr_ask
+            .delegate(
+                AcpDelegateRequest {
+                    agent: "mock".into(),
+                    prompt: "PERM_WRITE".into(),
+                    session_id: None,
+                    mode: None,
+                    title: None,
+                    worktree: None,
+                    background: false,
+                    timeout_seconds: Some(15),
+                },
+                &policy,
+                &tools,
+                gate_revoked,
+                &seq,
+                &cancel,
+                &mut diffs,
+            )
+            .await;
+        assert!(
+            out_revoked.content.contains("perm=reject_1"),
+            "expected revoked grant to be denied under isolated=true: {}",
+            out_revoked.content
+        );
+        mgr_ask.shutdown().await;
+
+        // 6. Timeout handling
+        policy.permission_mode = PermissionMode::AutoApprove as i32;
+        let gate_to = Parent {
+            interrupts: &interrupts,
+            worker_id: "w1",
+            round: 7,
             max_rounds: 10,
             isolated: false,
         };

@@ -1346,6 +1346,18 @@ final class EndpointStore: ObservableObject {
 
     func resumeTask(_ task: BackgroundTaskDTO, prompt: String) {
         guard task.sessionId == selectedSessionID, !isChatOnly else { return }
+        if task.kind == "acp",
+           let raw = task.requestJson?.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+           let agent = obj["agent"] as? String, !agent.isEmpty,
+           let acpSid = (obj["acp_session_id"] as? String) ?? (obj["session_id"] as? String), !acpSid.isEmpty
+        {
+            submitTurn(
+                text: "请调用 delegate_agent 继续外部智能体会话（agent=\"\(agent)\", session_id=\"\(acpSid)\"），追加要求为\n\(prompt)",
+                attachments: []
+            )
+            return
+        }
         submitTurn(text: "请调用 subagent 继续子任务 agent_id=\(task.id)，追加要求为\n\(prompt)", attachments: [])
     }
 
@@ -2098,6 +2110,42 @@ final class EndpointStore: ObservableObject {
         try await client.deleteMcpServer(id)
         guard activeClient === client else { throw CancellationError() }
         mcpServers.removeAll { $0.id == id }
+    }
+
+    // MARK: - External ACP Agents (X01–X02)
+
+    func listAcpAgents(endpointID: String) async throws -> [AcpAgentConfigDTO] {
+        let client = try settingsClient(for: endpointID)
+        let list = try await client.listAcpAgents()
+        guard activeClient === client else { throw CancellationError() }
+        return list
+    }
+
+    func upsertAcpAgent(_ agent: AcpAgentConfigDTO, endpointID: String) async throws -> AcpAgentConfigDTO {
+        let client = try settingsClient(for: endpointID)
+        let saved = try await client.upsertAcpAgent(agent)
+        guard activeClient === client else { throw CancellationError() }
+        return saved
+    }
+
+    func deleteAcpAgent(id: String, endpointID: String) async throws {
+        let client = try settingsClient(for: endpointID)
+        try await client.deleteAcpAgent(id: id)
+        guard activeClient === client else { throw CancellationError() }
+    }
+
+    func detectAcpAgents(workerID: String?, save: Bool = true, endpointID: String) async throws -> AcpDetectResponseDTO {
+        let client = try settingsClient(for: endpointID)
+        let res = try await client.detectAcpAgents(workerID: workerID, save: save)
+        guard activeClient === client else { throw CancellationError() }
+        return res
+    }
+
+    func testAcpAgent(_ agent: AcpAgentConfigDTO, workerID: String?, endpointID: String) async throws -> AcpTestResponseDTO {
+        let client = try settingsClient(for: endpointID)
+        let res = try await client.testAcpAgent(agent, workerID: workerID)
+        guard activeClient === client else { throw CancellationError() }
+        return res
     }
 
     func saveProject(_ project: ProjectDTO, gitSecret: String?, mcpChanged: Bool) async throws {

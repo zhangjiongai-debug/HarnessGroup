@@ -459,7 +459,7 @@ struct InspectorColumnView: View {
                     }
                 }
             }
-            .task(id: "\(store.selectedEndpointID)-\(store.selectedProjectID ?? "")-\(store.selectedSessionID ?? "")-\(allLogs.count)") {
+            .task(id: "\(store.selectedEndpointID)-\(store.selectedProjectID)-\(store.selectedSessionID)-\(allLogs.count)") {
                 await loadAcpAudits()
             }
 
@@ -632,17 +632,19 @@ struct InspectorColumnView: View {
     }
 
     private func loadAcpAudits() async {
-        guard store.isConnected else {
+        guard let client = store.activeClient else {
             acpAudits = []
             return
         }
+        let pid = store.selectedProjectID
+        let sid = store.selectedSessionID
         loadingAcpAudits = true
         defer { loadingAcpAudits = false }
-        if let list = try? await store.client.listAcpAudit(
-            projectID: store.selectedProjectID,
-            sessionID: store.selectedSessionID,
+        if let list = try? await client.listAcpAudit(
+            projectID: pid,
+            sessionID: sid,
             limit: 50
-        ) {
+        ), store.activeClient === client, pid == store.selectedProjectID, sid == store.selectedSessionID {
             acpAudits = list
         }
     }

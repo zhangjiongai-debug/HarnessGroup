@@ -21,6 +21,7 @@ pub(super) fn safe_group(
             };
             let read = READS.contains(&c.name.as_str());
             let child = c.name == "subagent"
+                && acp::AcpDelegateRequest::from_subagent_input(&input).is_none()
                 && input["run_in_background"] != true
                 && (input["readonly"] == true || input["worktree"].as_str().is_some());
             (read || child)

@@ -31,6 +31,7 @@ struct ClientKitTestRunner {
         assert(reviewed.goalReviews == ["met"])
         try testF01ToF05ModelsAndVision()
         try testX03X04BrowserAndToolFeatures()
+        try testX01X02AcpModelsRoundtrip()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
         {"runId":"run-42","sessionId":"sess-7","seq":"12","timestampUnixMs":"1734500000000","streamDelta":{"messageId":"msg-1","text":"Hello HarnessGroup"}}
@@ -1317,5 +1318,46 @@ extension ClientKitTestRunner {
         precondition(ShellHookSpecDTO.validate(ShellHookSpecDTO(stage: "HOOK_STAGE_PRE_TOOL_USE", matcher: "[bad", command: "echo")) != nil)
 
         print("K01–K05 ClientKit memory & shell hooks tests passed!")
+    }
+
+    static func testX01X02AcpModelsRoundtrip() throws {
+        let cfg = AcpAgentConfigDTO(
+            id: "acp_1",
+            name: "gemini",
+            command: "/opt/homebrew/bin/gemini",
+            args: ["--experimental-acp"],
+            env: ["FOO": "bar"],
+            secretEnvKeys: ["GEMINI_API_KEY"],
+            preserveSecretKeys: ["GEMINI_API_KEY"],
+            defaultMode: "plan",
+            authMethodID: "oauth",
+            passMcpServers: true,
+            enabled: true,
+            updatedAtMs: 1734500000000
+        )
+        precondition(cfg.commandPreview == "/opt/homebrew/bin/gemini --experimental-acp")
+        let encoded = try JSONEncoder().encode(cfg)
+        let decoded = try JSONDecoder().decode(AcpAgentConfigDTO.self, from: encoded)
+        precondition(decoded == cfg)
+
+        let detectJSON = """
+        {"agents":[{"id":"acp_1","name":"gemini","command":"gemini","args":["--experimental-acp"],"pass_mcp_servers":true,"enabled":true}],"saved":1,"detail":"ok"}
+        """
+        let detectRes = try JSONDecoder().decode(AcpDetectResponseDTO.self, from: Data(detectJSON.utf8))
+        precondition(detectRes.agents.count == 1 && detectRes.saved == 1)
+
+        let testJSON = """
+        {"ok":true,"message":"connected","agent_info":"Gemini CLI 1.0","protocol_version":1,"supports_load_session":true,"auth_methods":[{"id":"oauth","name":"OAuth"}]}
+        """
+        let testRes = try JSONDecoder().decode(AcpTestResponseDTO.self, from: Data(testJSON.utf8))
+        precondition(testRes.ok && testRes.protocolVersion == 1 && testRes.supportsLoadSession == true && testRes.authMethods?.first?.id == "oauth")
+
+        let auditJSON = """
+        {"id":"acpaud_1","project_id":"p1","session_id":"s1","run_id":"r1","agent":"gemini","acp_session_id":"ext_1","started_at_ms":1000,"duration_ms":2500,"tool_calls":4,"files_changed":["a.swift"],"stop_reason":"end_turn","worktree":"wt_1"}
+        """
+        let audit = try JSONDecoder().decode(AcpAuditRecordDTO.self, from: Data(auditJSON.utf8))
+        precondition(audit.agent == "gemini" && audit.acpSessionID == "ext_1" && audit.filesChanged == ["a.swift"] && audit.worktree == "wt_1")
+
+        print("X01–X02 ClientKit ACP models tests passed!")
     }
 }

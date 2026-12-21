@@ -18,7 +18,7 @@ struct AcpSettingsView: View {
     @State private var detectMessage = ""
 
     private var onlineWorkers: [WorkerNodeInfoDTO] {
-        store.workers.filter { $0.online == true }
+        store.workers.filter(\.online)
     }
 
     var body: some View {
@@ -102,8 +102,8 @@ struct AcpSettingsView: View {
         if draft != nil {
             Form {
                 Section("基本配置") {
-                    TextField("名称", text: bind(\.name), prompt: Text("例如 gemini 或 claude-code"))
-                    TextField("命令", text: bind(\.command), prompt: Text("例如 gemini 或 /opt/homebrew/bin/claude-code-acp"))
+                    TextField("名称", text: bind(\.name, default: ""), prompt: Text("例如 gemini 或 claude-code"))
+                    TextField("命令", text: bind(\.command, default: ""), prompt: Text("例如 gemini 或 /opt/homebrew/bin/claude-code-acp"))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("参数（每行一个）").font(.caption).foregroundStyle(.secondary)
                         TextEditor(text: $argsText)
@@ -116,9 +116,29 @@ struct AcpSettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if let secrets = draft?.secretEnvKeys, !secrets.isEmpty {
-                            Text("已加密保存的敏感键：\(secrets.joined(separator: ", "))（留空保留原值，重新输入可覆盖）")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("已加密保存的敏感键（留空保留原值，重新输入可覆盖，点 × 移除）：")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 6) {
+                                    ForEach(secrets, id: \.self) { key in
+                                        HStack(spacing: 3) {
+                                            Image(systemName: "lock.fill").font(.system(size: 9))
+                                            Text(key).font(.caption2.monospaced())
+                                            Button {
+                                                draft?.secretEnvKeys?.removeAll { $0 == key }
+                                            } label: {
+                                                Image(systemName: "xmark.circle.fill").font(.system(size: 10))
+                                            }
+                                            .buttonStyle(.plain)
+                                            .help("移除已保存的敏感键 \(key)")
+                                        }
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.orange.opacity(0.12), in: Capsule())
+                                    }
+                                }
+                            }
                         }
                         TextEditor(text: $envText)
                             .font(.body.monospaced())
@@ -127,8 +147,8 @@ struct AcpSettingsView: View {
                     }
                     TextField("默认模式 ID（可选）", text: bindOptional(\.defaultMode))
                     TextField("认证方式 ID（可选，需要登录时调用 authenticate）", text: bindOptional(\.authMethodID))
-                    Toggle("把当前工作区选定的 MCP 服务器传给它", isOn: bind(\.passMcpServers))
-                    Toggle("启用", isOn: bind(\.enabled))
+                    Toggle("把当前工作区选定的 MCP 服务器传给它", isOn: bind(\.passMcpServers, default: true))
+                    Toggle("启用", isOn: bind(\.enabled, default: true))
                 }
 
                 Section {
@@ -137,7 +157,11 @@ struct AcpSettingsView: View {
                             Task { await save() }
                         }
                         .keyboardShortcut("s", modifiers: .command)
-                        .disabled(saving)
+                        .disabled(
+                            saving
+                            || (draft?.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || (draft?.command ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
 
                         Button(testing ? "测试中…" : "在目标节点测试连接") {
                             Task { await testConnection() }
@@ -176,12 +200,24 @@ struct AcpSettingsView: View {
         }
     }
 
-    private func bind<T>(_ kp: WritableKeyPath<AcpAgentConfigDTO, T>) -> Binding<T> {
-        Binding(get: { draft![keyPath: kp] }, set: { draft![keyPath: kp] = $0 })
+    private func bind<T>(_ kp: WritableKeyPath<AcpAgentConfigDTO, T>, default fallback: T) -> Binding<T> {
+        Binding(
+            get: { draft?[keyPath: kp] ?? fallback },
+            set: { newValue in
+                guard draft != nil else { return }
+                draft?[keyPath: kp] = newValue
+            }
+        )
     }
 
     private func bindOptional(_ kp: WritableKeyPath<AcpAgentConfigDTO, String?>) -> Binding<String> {
-        Binding(get: { draft![keyPath: kp] ?? "" }, set: { draft![keyPath: kp] = $0 })
+        Binding(
+            get: { draft?[keyPath: kp] ?? "" },
+            set: { newValue in
+                guard draft != nil else { return }
+                draft?[keyPath: kp] = newValue
+            }
+        )
     }
 
     private func loadDraft(id: String?) {
@@ -239,7 +275,7 @@ struct AcpSettingsView: View {
         loading = true
         defer { loading = false }
         do {
-            let list = try await store.client.listAcpAgents()
+            let list = try await store.listAcpAgents(endpointID: endpointID)
             agents = list
             if let sid = selectID, list.contains(where: { $0.id == sid }) {
                 selection = sid
@@ -249,6 +285,8 @@ struct AcpSettingsView: View {
                 selection = list.first?.id
             }
             loadDraft(id: selection)
+        } catch is CancellationError {
+            return
         } catch {
             statusBanner = (false, "加载失败：\(error.localizedDescription)")
         }
@@ -260,9 +298,11 @@ struct AcpSettingsView: View {
         statusBanner = nil
         defer { saving = false }
         do {
-            let saved = try await store.client.upsertAcpAgent(payload)
+            let saved = try await store.upsertAcpAgent(payload, endpointID: endpointID)
             await reload(selectID: saved.id)
             statusBanner = (true, "已保存")
+        } catch is CancellationError {
+            return
         } catch {
             statusBanner = (false, error.localizedDescription)
         }
@@ -279,8 +319,10 @@ struct AcpSettingsView: View {
         saving = true
         defer { saving = false }
         do {
-            try await store.client.deleteAcpAgent(id: id)
+            try await store.deleteAcpAgent(id: id, endpointID: endpointID)
             await reload()
+        } catch is CancellationError {
+            return
         } catch {
             statusBanner = (false, "删除失败：\(error.localizedDescription)")
         }
@@ -292,7 +334,7 @@ struct AcpSettingsView: View {
         defer { detecting = false }
         do {
             let wid = selectedWorkerID.isEmpty ? nil : selectedWorkerID
-            let res = try await store.client.detectAcpAgents(workerID: wid, save: true)
+            let res = try await store.detectAcpAgents(workerID: wid, save: true, endpointID: endpointID)
             let savedCount = res.saved ?? 0
             if res.agents.isEmpty {
                 detectMessage = res.detail ?? "未在目标工作节点检测到已安装的 ACP 智能体"
@@ -301,6 +343,8 @@ struct AcpSettingsView: View {
                 detectMessage = "找到 \(names)，新增保存 \(savedCount) 个"
             }
             await reload()
+        } catch is CancellationError {
+            return
         } catch {
             detectMessage = "检测失败：\(error.localizedDescription)"
         }
@@ -313,8 +357,10 @@ struct AcpSettingsView: View {
         defer { testing = false }
         do {
             let wid = selectedWorkerID.isEmpty ? nil : selectedWorkerID
-            let res = try await store.client.testAcpAgent(payload, workerID: wid)
+            let res = try await store.testAcpAgent(payload, workerID: wid, endpointID: endpointID)
             statusBanner = (res.ok, res.message)
+        } catch is CancellationError {
+            return
         } catch {
             statusBanner = (false, error.localizedDescription)
         }

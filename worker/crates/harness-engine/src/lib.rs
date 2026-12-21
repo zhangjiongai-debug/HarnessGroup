@@ -52,7 +52,7 @@ pub struct InterruptBridge {
     tasks: Arc<DashMap<String, Arc<harness_tools::tasks::Tasks>>>,
     waiters: Arc<DashMap<String, oneshot::Sender<InterruptResolution>>>,
     grant_revocations:
-        Arc<DashMap<String, tokio::sync::mpsc::UnboundedSender<RevokeSessionGrantCommand>>>,
+        Arc<DashMap<String, Vec<tokio::sync::mpsc::UnboundedSender<RevokeSessionGrantCommand>>>>,
     mcp_retries: Arc<DashMap<String, tokio::sync::mpsc::UnboundedSender<String>>>,
 }
 
@@ -72,7 +72,7 @@ impl InterruptBridge {
             }
         }
     }
-    fn captured(&self, run_id: &str, path: std::path::PathBuf) {
+    pub(crate) fn captured(&self, run_id: &str, path: std::path::PathBuf) {
         if self.defer_cleanup {
             self.cleanup.entry(run_id.into()).or_default().push(path);
         } else {
@@ -102,9 +102,24 @@ impl InterruptBridge {
     ) {
         let (rev_tx, rev_rx) = tokio::sync::mpsc::unbounded_channel();
         let (mcp_tx, mcp_rx) = tokio::sync::mpsc::unbounded_channel();
-        self.grant_revocations.insert(run_id.clone(), rev_tx);
+        self.grant_revocations
+            .entry(run_id.clone())
+            .or_default()
+            .push(rev_tx);
         self.mcp_retries.insert(run_id, mcp_tx);
         (rev_rx, mcp_rx)
+    }
+
+    pub fn subscribe_grant_revocations(
+        &self,
+        run_id: &str,
+    ) -> tokio::sync::mpsc::UnboundedReceiver<RevokeSessionGrantCommand> {
+        let (rev_tx, rev_rx) = tokio::sync::mpsc::unbounded_channel();
+        self.grant_revocations
+            .entry(run_id.to_string())
+            .or_default()
+            .push(rev_tx);
+        rev_rx
     }
 
     pub fn unregister_run_controls(&self, run_id: &str) {
@@ -115,14 +130,18 @@ impl InterruptBridge {
 
     pub fn revoke_grant(&self, cmd: RevokeSessionGrantCommand) {
         if !cmd.run_id.is_empty() {
-            if let Some(tx) = self.grant_revocations.get(&cmd.run_id) {
-                let _ = tx.send(cmd);
+            if let Some(txs) = self.grant_revocations.get(&cmd.run_id) {
+                for tx in txs.iter() {
+                    let _ = tx.send(cmd.clone());
+                }
             }
             return;
         }
         // Broadcast to all active runs on this worker (runs filter by session_id).
         for entry in self.grant_revocations.iter() {
-            let _ = entry.value().send(cmd.clone());
+            for tx in entry.value().iter() {
+                let _ = tx.send(cmd.clone());
+            }
         }
     }
 
@@ -979,9 +998,12 @@ where
         bundle.memories.clone()
     };
 
-    let acp_manager = Arc::new(acp::AcpManager::new(
+    let acp_manager = Arc::new(acp::AcpManager::with_session_grants(
         &bundle.acp_agents,
         &bundle.mcp_servers,
+        &bundle.session_id,
+        &bundle.session_grants,
+        interrupts.subscribe_grant_revocations(&bundle.run_id),
     ));
 
     let mut tool_access = ToolAccessConfig::from_policy(
@@ -2190,7 +2212,7 @@ where
                                         "<background-results owner=\"main\">{}\n</background-results>",
                                         out.content
                                     ));
-                                    (Vec::new(), TokenUsage::default())
+                                    (Vec::new(), TokenUsage::default(), bg_changes)
                                 });
                                 harness_tools::ToolExecutionOutput::ok(format!(
                                     "Started background ACP delegation to '{agent_name}'. Check subagent_status for progress and agent_id."
@@ -2252,6 +2274,7 @@ where
                                         };
                                         let mut records = vec![];
                                         let mut usage = TokenUsage::default();
+                                        let mut bg_changes = vec![];
                                         let out = agents::execute(
                                             child,
                                             &policy,
@@ -2262,7 +2285,7 @@ where
                                             &seq,
                                             &mut records,
                                             &mut usage,
-                                            &mut vec![],
+                                            &mut bg_changes,
                                             &mut None,
                                         )
                                         .await;
@@ -2270,7 +2293,7 @@ where
                                             "<background-results owner=\"main\">{}\n</background-results>",
                                             out.content
                                         ));
-                                        (records, usage)
+                                        (records, usage, bg_changes)
                                     });
                                     harness_tools::ToolExecutionOutput::ok(format!(
                                         "Started background subagent agent_id={id}"
@@ -2661,9 +2684,10 @@ where
 
     mcp_retry_task.abort();
     while let Some(res) = children.join_next().await {
-        if let Ok((records, usage)) = res {
+        if let Ok((records, usage, changes)) = res {
             usage_records.extend(records);
-            accumulate_usage(&mut total_usage, &usage)
+            accumulate_usage(&mut total_usage, &usage);
+            file_changes.extend(changes);
         }
     }
     let mut remaining = tools.finish_background().await;

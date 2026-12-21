@@ -7,6 +7,15 @@ struct BackgroundTaskCard: View {
     private var running: Bool { task.status == "running" }
     private var child: Bool { task.kind == "subagent" }
     private var isAcp: Bool { task.kind == "acp" }
+    private var canResumeAcp: Bool {
+        guard isAcp,
+              let raw = task.requestJson?.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let agent = obj["agent"] as? String, !agent.isEmpty,
+              let sid = (obj["acp_session_id"] as? String) ?? (obj["session_id"] as? String), !sid.isEmpty
+        else { return false }
+        return true
+    }
     private var status: String {
         ["running": "运行中", "completed": "已完成", "cancelled": "已取消",
          "failed": "失败", "paused": "待继续", "interrupted": "已中断"][task.status] ?? task.status
@@ -53,9 +62,9 @@ struct BackgroundTaskCard: View {
                             NSPasteboard.general.setString(patch, forType: .string)
                         }
                     }
-                    if child && !running {
+                    if (child || canResumeAcp) && !running {
                         TextField("追加要求", text: $prompt, axis: .vertical)
-                        Button("请主模型继续子任务") {
+                        Button(isAcp ? "请主模型继续外部智能体会话" : "请主模型继续子任务") {
                             store.resumeTask(task, prompt: prompt)
                             prompt = ""
                         }.disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.submitting)
