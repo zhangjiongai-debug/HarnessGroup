@@ -15,7 +15,7 @@ struct MainWorkbenchView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             WorkspaceSidebar()
-                .navigationSplitViewColumnWidth(min: 210, ideal: 252, max: 360)
+                .navigationSplitViewColumnWidth(min: 0, ideal: 260, max: .infinity)
         } detail: {
             GeometryReader { geo in
                 let maxWidth = max(274, min(540, geo.size.width - 400))
