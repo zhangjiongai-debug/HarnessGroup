@@ -134,3 +134,18 @@ jobs:
               --notes "$NOTES" \
               --latest=false
           fi
+
+      - name: Update release-control branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Move the dedicated release branch to this commit only after the GitHub Release is published.
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/release-control" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/release-control" \
+              -f sha="${GITHUB_SHA}" -F force=true >/dev/null
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/heads/release-control" -f sha="${GITHUB_SHA}" >/dev/null
+          fi
+          echo "refs/heads/release-control -> ${GITHUB_SHA}"
