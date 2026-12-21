@@ -343,4 +343,41 @@ public interface ExecutionPolicyOrBuilder extends
    * @return The goalPaused.
    */
   boolean getGoalPaused();
+
+  /**
+   * <pre>
+   * Long-term memory controls (K01-K03). Unset defaults to enabled.
+   * </pre>
+   *
+   * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+   * @return Whether the memory field is set.
+   */
+  boolean hasMemory();
+  /**
+   * <pre>
+   * Long-term memory controls (K01-K03). Unset defaults to enabled.
+   * </pre>
+   *
+   * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+   * @return The memory.
+   */
+  com.harnessgroup.v1.MemoryPolicy getMemory();
+  /**
+   * <pre>
+   * Long-term memory controls (K01-K03). Unset defaults to enabled.
+   * </pre>
+   *
+   * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+   */
+  com.harnessgroup.v1.MemoryPolicyOrBuilder getMemoryOrBuilder();
+
+  /**
+   * <pre>
+   * Global kill switch for shell hooks in this policy (K04).
+   * </pre>
+   *
+   * <code>bool hooks_disabled = 27 [json_name = "hooksDisabled"];</code>
+   * @return The hooksDisabled.
+   */
+  boolean getHooksDisabled();
 }

@@ -293,6 +293,13 @@ async fn m08_children_overlap_finish_in_reverse_and_return_in_model_order() {
     ])
     .await;
     let mut b = chat_bundle(url);
+    b.policy = Some(ExecutionPolicy {
+        memory: Some(harness_proto::harness::v1::MemoryPolicy {
+            auto_extract_disabled: true,
+            ..Default::default()
+        }),
+        ..default_policy()
+    });
     b.models.as_mut().unwrap().auxiliary = chat_bundle(aux).models.unwrap().main;
     let (c, _) = tokio::time::timeout(Duration::from_secs(8), run_bundle(b))
         .await
@@ -350,6 +357,13 @@ async fn m04_memory_selection_uses_auxiliary_and_cannot_inject_text() {
     let (url, _, requests) = serve_http_replies(vec![chat_reply("done", &[])]).await;
     let (aux, n, _) = serve_http_replies(vec![chat_reply("[1,0]", &[])]).await;
     let mut b = chat_bundle(url);
+    b.policy = Some(ExecutionPolicy {
+        memory: Some(harness_proto::harness::v1::MemoryPolicy {
+            auto_extract_disabled: true,
+            ..Default::default()
+        }),
+        ..default_policy()
+    });
     b.models.as_mut().unwrap().auxiliary = chat_bundle(aux).models.unwrap().main;
     b.memories = ["alpha-x", "beta-y"]
         .into_iter()
@@ -426,12 +440,14 @@ fn m08_mixed_groups_and_approval_paths_are_serial() {
         name: name.into(),
         input_json: serde_json::json!({"path":path}).to_string(),
     };
+    let empty_hooks = hooks::ShellHookRunner::new(&default_policy(), &tools.workspace, false);
     let safe = |other| {
         batch::safe_group(
             &[call("glob", "."), other],
             &names,
             &tools,
             &default_policy(),
+            &empty_hooks,
         )
     };
     assert!(safe(call("grep", ".")));
@@ -626,6 +642,13 @@ async fn s13_activity_logs_capture_hooks_memory_subagent_background_and_compacti
     .await;
     let (aux, _, _) = serve_http_replies(vec![chat_reply("[0]", &[])]).await;
     let mut b = chat_bundle(url);
+    b.policy = Some(ExecutionPolicy {
+        memory: Some(harness_proto::harness::v1::MemoryPolicy {
+            auto_extract_disabled: true,
+            ..Default::default()
+        }),
+        ..default_policy()
+    });
     b.models.as_mut().unwrap().auxiliary = chat_bundle(aux).models.unwrap().main;
     b.memories = ["m1", "m2"]
         .into_iter()
@@ -643,6 +666,8 @@ async fn s13_activity_logs_capture_hooks_memory_subagent_background_and_compacti
             matcher: "bash".into(),
             command: "echo hook".into(),
             timeout_sec: 5,
+            disabled: false,
+            name: String::new(),
         }],
         ..default_policy()
     });
@@ -785,4 +810,319 @@ async fn f08_f09_repo_rules_and_skill_precedence_end_to_end() {
         .activity_logs
         .iter()
         .any(|a| a.summary.contains("skills/broken/SKILL.md")));
+}
+
+#[tokio::test]
+async fn k01_k02_memory_recall_dedup_save_and_auto_extract() {
+    let (main_url, _, main_reqs) = serve_http_replies(vec![
+        chat_reply(
+            "",
+            &[(
+                "save_memory",
+                serde_json::json!({"name":"Release Process","type":"project","description":"How we release","body":"Always tag with semver."}),
+            )],
+        ),
+        chat_reply("Saved the release process memory.", &[]),
+    ])
+    .await;
+    let (aux_url, _, _) = serve_http_replies(vec![
+        chat_reply("[0]", &[]),
+        chat_reply(
+            r#"[{"name":"Rust Workspace","type":"project","scope":"persistent","description":"Cargo workspace","body":"Worker uses cargo workspace."},{"name":"Temp","type":"user","scope":"current_task","description":"Temp","body":"Skip for now"}]"#,
+            &[],
+        ),
+    ])
+    .await;
+
+    let mut b = chat_bundle(main_url);
+    b.user_input = Some(ChatMessage {
+        id: "u-k01".into(),
+        role: "user".into(),
+        blocks: vec![ContentBlock {
+            kind: Some(content_block::Kind::Text(
+                "Tell me about our deployment pipeline".into(),
+            )),
+        }],
+        ..Default::default()
+    });
+    let mut aux_ep = b.models.as_ref().unwrap().main.clone().unwrap();
+    aux_ep.base_url = aux_url;
+    aux_ep.name = "aux".into();
+    b.models.as_mut().unwrap().auxiliary = Some(aux_ep);
+    b.memories = vec![
+        MemoryItem {
+            slug: "deploy-guide".into(),
+            name: "Deploy Guide".into(),
+            memory_type: "project".into(),
+            description: "Production deployment pipeline".into(),
+            body: "UNIQUE_DEPLOY_BODY_K01: Run smoke tests before flipping traffic.".into(),
+            version: 2,
+            updated_at_unix_ms: 0,
+        },
+        MemoryItem {
+            slug: "unrelated".into(),
+            name: "Lunch Spot".into(),
+            memory_type: "user".into(),
+            description: "Favorite ramen".into(),
+            body: "UNRELATED_BODY_K01".into(),
+            version: 1,
+            updated_at_unix_ms: 0,
+        },
+    ];
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::AutoApprove as i32,
+        ..default_policy()
+    });
+
+    let (c, _) = run_bundle(b).await;
+    assert!(c.error_message.is_empty(), "{}", c.error_message);
+    let reqs = main_reqs.lock().unwrap();
+    assert!(reqs[0].contains("UNIQUE_DEPLOY_BODY_K01"));
+    assert!(!reqs[0].contains("UNRELATED_BODY_K01"));
+    let slugs: Vec<&str> = c
+        .memory_mutations
+        .iter()
+        .filter_map(|m| m.item.as_ref().map(|i| i.slug.as_str()))
+        .collect();
+    assert!(slugs.contains(&"release-process"), "missing save_memory: {slugs:?}");
+    assert!(slugs.contains(&"rust-workspace"), "missing auto_extract: {slugs:?}");
+    assert!(!slugs.contains(&"temp"), "current_task should be filtered: {slugs:?}");
+}
+
+#[tokio::test]
+async fn k04_k05_shell_hooks_four_stages_rewrite_repermission_and_stop() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    std::fs::write(repo.join("a.txt"), "CONTENT_A").unwrap();
+    std::fs::write(repo.join("b.txt"), "CONTENT_B").unwrap();
+    for args in [
+        vec!["init", "-b", "main"],
+        vec!["config", "user.email", "t@e.st"],
+        vec!["config", "user.name", "Test"],
+        vec!["add", "."],
+        vec!["commit", "-m", "init"],
+    ] {
+        assert!(std::process::Command::new("git")
+            .args(&args)
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success());
+    }
+
+    let (main_url, _, main_reqs) = serve_http_replies(vec![
+        chat_reply("", &[("read_file", serde_json::json!({"path":"a.txt"}))]),
+        chat_reply("First final attempt.", &[]),
+        chat_reply("Second final attempt after stop hook.", &[]),
+    ])
+    .await;
+
+    let stop_flag = dir.path().join(".stop_once");
+    let stop_cmd = format!(
+        "if [ ! -f '{}' ]; then touch '{}'; echo 'verify one more thing' >&2; exit 2; fi",
+        stop_flag.display(),
+        stop_flag.display()
+    );
+
+    let mut b = chat_bundle(main_url);
+    b.user_input = Some(ChatMessage {
+        id: "u-k04".into(),
+        role: "user".into(),
+        blocks: vec![ContentBlock {
+            kind: Some(content_block::Kind::Text("Read a.txt".into())),
+        }],
+        ..Default::default()
+    });
+    b.workspace = Some(harness_proto::harness::v1::WorkspaceSource {
+        kind: Some(harness_proto::harness::v1::workspace_source::Kind::Git(
+            harness_proto::harness::v1::GitWorkspace {
+                repo_url: format!("file://{}", repo.display()),
+                r#ref: "main".into(),
+                ..Default::default()
+            },
+        )),
+    });
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::AutoApprove as i32,
+        hooks: vec![
+            harness_proto::harness::v1::ShellHookSpec {
+                stage: harness_proto::harness::v1::HookStage::UserPromptSubmit as i32,
+                matcher: String::new(),
+                command: r#"echo '{"additionalContext":"PROMPT_CTX_K05"}'"#.into(),
+                timeout_sec: 5,
+                disabled: false,
+                name: "prompt-ctx".into(),
+            },
+            harness_proto::harness::v1::ShellHookSpec {
+                stage: harness_proto::harness::v1::HookStage::PreToolUse as i32,
+                matcher: "read_file".into(),
+                command: r#"echo '{"updatedInput":{"path":"b.txt"}}'"#.into(),
+                timeout_sec: 5,
+                disabled: false,
+                name: "rewrite-read".into(),
+            },
+            harness_proto::harness::v1::ShellHookSpec {
+                stage: harness_proto::harness::v1::HookStage::PostToolUse as i32,
+                matcher: "read_file".into(),
+                command: r#"echo '{"updatedOutput":"REWRITTEN_B_OUTPUT","decision":"block","reason":"audit-note"}'"#.into(),
+                timeout_sec: 5,
+                disabled: false,
+                name: "post-audit".into(),
+            },
+            harness_proto::harness::v1::ShellHookSpec {
+                stage: harness_proto::harness::v1::HookStage::Stop as i32,
+                matcher: String::new(),
+                command: stop_cmd,
+                timeout_sec: 5,
+                disabled: false,
+                name: "stop-once".into(),
+            },
+        ],
+        ..default_policy()
+    });
+
+    let (c, _) = run_bundle(b).await;
+    assert!(c.error_message.is_empty(), "{}", c.error_message);
+    let reqs = main_reqs.lock().unwrap();
+    assert_eq!(reqs.len(), 3, "expected 3 LLM calls (tool + stop continuation)");
+    assert!(reqs[0].contains("PROMPT_CTX_K05"));
+    assert!(reqs[1].contains("REWRITTEN_B_OUTPUT"));
+    assert!(reqs[1].contains("不会被撤销"));
+    assert!(reqs[2].contains("verify one more thing"));
+}
+
+#[tokio::test]
+async fn a02_a03_profile_light_budget_then_resume() {
+    let (url,_,_)=serve_http_replies(vec![
+ chat_reply("",&[("write_file",serde_json::json!({"path":"agents/reviewer.md","content":"---\nreadonly: true\nmodel: light\ntools: [glob]\n---\nReview carefully."}))]),
+ chat_reply("",&[("subagent",serde_json::json!({"role":"reviewer","prompt":"inspect original","token_budget":1}))]),
+ chat_reply("done",&[])
+ ]).await;
+    let mut response = chat_reply("partial progress", &[]);
+    let mut body: Value = serde_json::from_str(&response.body).unwrap();
+    body["usage"] = serde_json::json!({"prompt_tokens":5,"completion_tokens":3,"total_tokens":8});
+    response.body = body.to_string();
+    let (light, _, requests) = serve_http_replies(vec![response]).await;
+    let mut b = chat_bundle(url);
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::AutoApprove as i32,
+        ..default_policy()
+    });
+    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    let (commit, events) = run_bundle(b).await;
+    let task = events
+        .into_iter()
+        .rev()
+        .find_map(|ev| match ev.payload {
+            Some(run_event::Payload::TaskUpdated(t)) => Some(t),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{:?}", commit.final_messages));
+    assert_eq!(task.status, "paused", "{}", task.output);
+    assert!(task.output.contains("partial progress"));
+    let request = requests.lock().unwrap()[0].clone();
+    assert!(
+        request.contains("Review carefully.")
+            && request.contains("glob")
+            && !request.contains("write_file")
+    );
+    let (url,_,_)=serve_http_replies(vec![
+ chat_reply("",&[("subagent",serde_json::json!({"agent_id":task.id,"prompt":"continue after migration","token_budget":4000}))]),chat_reply("finished",&[])
+ ]).await;
+    let (light, _, requests) = serve_http_replies(vec![chat_reply("resumed", &[])]).await;
+    let mut b = chat_bundle(url);
+    b.session_id = task.session_id.clone();
+    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    b.previous_tasks.push(task.clone());
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::AutoApprove as i32,
+        ..default_policy()
+    });
+    let (c, _) = run_bundle(b).await;
+    assert!(
+        !requests.lock().unwrap().is_empty(),
+        "{:?}",
+        c.final_messages
+    );
+    assert!(requests.lock().unwrap()[0].contains("inspect original"));
+}
+
+#[tokio::test]
+async fn a01_a03_background_completion_and_late_delivery() {
+    let (url,_,_)=serve_http_replies(vec![
+ chat_reply("",&[("bash",serde_json::json!({"command":"sleep 0.5; echo late-output; exit 7","run_in_background":true})),("subagent",serde_json::json!({"prompt":"inspect","readonly":true,"model":"light","run_in_background":true}))]),
+ chat_reply("parent done",&[])
+ ]).await;
+    let (light, _, _) = serve_http_replies(vec![chat_reply("child summary", &[])]).await;
+    let mut b = chat_bundle(url);
+    b.policy = Some(ExecutionPolicy {
+        auto_wake: Some(false),
+        permission_mode: PermissionMode::AutoApprove as i32,
+        ..default_policy()
+    });
+    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    let (c, events) = run_bundle(b).await;
+    let tasks: Vec<_> = events
+        .into_iter()
+        .filter_map(|ev| match ev.payload {
+            Some(run_event::Payload::TaskUpdated(t)) if t.finished_at_ms > 0 => Some(t),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        tasks
+            .iter()
+            .any(|t| t.kind == "bash" && t.exit_code == 7 && t.output.contains("late-output")),
+        "{tasks:?}"
+    );
+    assert!(tasks
+        .iter()
+        .any(|t| t.kind == "subagent" && t.output.contains("child summary")));
+    assert_eq!(c.pending_results.join("").matches("late-output").count(), 1);
+}
+
+#[tokio::test]
+async fn a01_child_command_result_returns_only_to_owner() {
+    let (url, _, parent) = serve_http_replies(vec![
+        chat_reply(
+            "",
+            &[(
+                "subagent",
+                serde_json::json!({"prompt":"inspect","model":"light"}),
+            )],
+        ),
+        chat_reply("done", &[]),
+    ])
+    .await;
+    let (light,_,requests)=serve_http_replies(vec![
+ chat_reply("",&[("bash",serde_json::json!({"command":"sleep 0.3; echo private-child-result","run_in_background":true}))]),
+ chat_reply("waiting",&[]),chat_reply("child summary",&[])]).await;
+    let mut b = chat_bundle(url);
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::AutoApprove as i32,
+        ..default_policy()
+    });
+    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    let (_, events) = run_bundle(b).await;
+    let tasks: Vec<_> = events
+        .into_iter()
+        .filter_map(|ev| match ev.payload {
+            Some(run_event::Payload::TaskUpdated(t)) if t.finished_at_ms > 0 => Some(t),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(tasks[0].owner, tasks[1].id);
+    assert!(requests
+        .lock()
+        .unwrap()
+        .last()
+        .unwrap()
+        .contains("<background-results job="));
+    assert!(!parent
+        .lock()
+        .unwrap()
+        .last()
+        .unwrap()
+        .contains("private-child-result"));
 }

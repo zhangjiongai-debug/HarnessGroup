@@ -595,6 +595,7 @@ dependencies = [
  "harness-proto",
  "harness-sandbox",
  "harness-tools",
+ "regex",
  "reqwest",
  "rustix",
  "serde",

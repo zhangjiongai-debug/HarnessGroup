@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -21,6 +22,7 @@ var (
 	ErrArtifactExists  = errors.New("artifact id already in use")
 	ErrInvalidArtifact = errors.New("产物未上传、已过期或元数据不匹配")
 	ErrNotFound        = errors.New("record not found")
+	ErrMemoryConflict  = errors.New("memory version conflict")
 
 	pjsonMarshal   = protojson.MarshalOptions{UseProtoNames: true}
 	pjsonUnmarshal = protojson.UnmarshalOptions{DiscardUnknown: true}
@@ -123,6 +125,14 @@ CREATE TABLE IF NOT EXISTS memories (
 	PRIMARY KEY (project_id, slug)
 );
 
+CREATE TABLE IF NOT EXISTS memory_consolidation_state (
+	project_id TEXT PRIMARY KEY,
+	last_consolidated_at_ms INTEGER NOT NULL DEFAULT 0,
+	writes_since_last_consolidation INTEGER NOT NULL DEFAULT 0,
+	backup_json TEXT NOT NULL DEFAULT '',
+	backup_at_ms INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS skills (
 	id TEXT PRIMARY KEY,
 	project_id TEXT NOT NULL DEFAULT '',
@@ -178,6 +188,11 @@ CREATE TABLE IF NOT EXISTS waiting_turns (
 );
 CREATE INDEX IF NOT EXISTS waiting_turns_fifo ON waiting_turns(session_id, position);
 
+CREATE TABLE IF NOT EXISTS background_tasks (
+ session_id TEXT NOT NULL, id TEXT NOT NULL, run_id TEXT NOT NULL, data BLOB NOT NULL,
+ PRIMARY KEY(session_id,id)
+);
+CREATE TABLE IF NOT EXISTS wake_options(run_id TEXT PRIMARY KEY, options TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS run_events (
 	run_id TEXT NOT NULL,
 	seq INTEGER NOT NULL,
@@ -691,6 +706,9 @@ func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) error
 	if detail.Summary.ActiveRunId != "" {
 		return ErrSessionBusy
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM background_tasks WHERE session_id=?`, sessionID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionID); err != nil {
 		return err
 	}
@@ -1017,8 +1035,14 @@ func (s *SQLiteStore) UpsertMemory(ctx context.Context, projectID string, item *
 	if clone.Slug == "" {
 		clone.Slug = uuid.NewString()[:8]
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
 	var curVer uint64
-	_ = s.db.QueryRowContext(ctx, `SELECT version FROM memories WHERE project_id = ? AND slug = ?`, projectID, clone.Slug).Scan(&curVer)
+	_ = tx.QueryRowContext(ctx, `SELECT version FROM memories WHERE project_id = ? AND slug = ?`, projectID, clone.Slug).Scan(&curVer)
 	clone.Version = curVer + 1
 	clone.UpdatedAtUnixMs = now
 
@@ -1026,18 +1050,239 @@ func (s *SQLiteStore) UpsertMemory(ctx context.Context, projectID string, item *
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.db.ExecContext(ctx,
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO memories(project_id, slug, version, proto_json, updated_at_ms)
 		 VALUES(?, ?, ?, ?, ?)
 		 ON CONFLICT(project_id, slug) DO UPDATE SET version=excluded.version, proto_json=excluded.proto_json, updated_at_ms=excluded.updated_at_ms`,
 		projectID, clone.Slug, clone.Version, raw, now,
+	); err != nil {
+		return nil, err
+	}
+	if err := incrementMemoryWritesTx(ctx, tx, projectID, 1); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return clone, nil
+}
+
+func incrementMemoryWritesTx(ctx context.Context, tx *sql.Tx, projectID string, delta uint32) error {
+	if delta == 0 {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx,
+		`INSERT INTO memory_consolidation_state(project_id, last_consolidated_at_ms, writes_since_last_consolidation, backup_json, backup_at_ms)
+		 VALUES(?, 0, ?, '', 0)
+		 ON CONFLICT(project_id) DO UPDATE SET writes_since_last_consolidation = writes_since_last_consolidation + excluded.writes_since_last_consolidation`,
+		projectID, delta,
 	)
-	return clone, err
+	return err
 }
 
 func (s *SQLiteStore) DeleteMemory(ctx context.Context, projectID, slug string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ? AND slug = ?`, projectID, slug)
 	return err
+}
+
+func (s *SQLiteStore) GetMemoryConsolidationState(ctx context.Context, projectID string) (*v1.MemoryConsolidationState, error) {
+	var lastAt, backupAt int64
+	var writes uint32
+	var backupJSON string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT last_consolidated_at_ms, writes_since_last_consolidation, backup_json, backup_at_ms
+		 FROM memory_consolidation_state WHERE project_id = ?`,
+		projectID,
+	).Scan(&lastAt, &writes, &backupJSON, &backupAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return &v1.MemoryConsolidationState{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &v1.MemoryConsolidationState{
+		LastConsolidatedAtUnixMs:     lastAt,
+		WritesSinceLastConsolidation: writes,
+		HasBackup:                    strings.TrimSpace(backupJSON) != "",
+		LastBackupAtUnixMs:           backupAt,
+	}, nil
+}
+
+func (s *SQLiteStore) ConsolidateReplaceMemories(
+	ctx context.Context,
+	projectID string,
+	expectedVersions map[string]uint64,
+	newItems []*v1.MemoryItem,
+	nowMs int64,
+) ([]*v1.MemoryItem, *v1.MemoryConsolidationState, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.QueryContext(ctx, `SELECT slug, version, proto_json FROM memories WHERE project_id = ? ORDER BY slug ASC`, projectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	type currentRow struct {
+		slug    string
+		version uint64
+		raw     string
+	}
+	var current []currentRow
+	for rows.Next() {
+		var r currentRow
+		if err := rows.Scan(&r.slug, &r.version, &r.raw); err != nil {
+			rows.Close()
+			return nil, nil, err
+		}
+		current = append(current, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, nil, err
+	}
+	rows.Close()
+
+	// Verify optimistic snapshot versions match; reject on any concurrent write.
+	if len(current) != len(expectedVersions) {
+		return nil, nil, ErrMemoryConflict
+	}
+	backupRawItems := make([]string, 0, len(current))
+	for _, r := range current {
+		exp, ok := expectedVersions[r.slug]
+		if !ok || exp != r.version {
+			return nil, nil, ErrMemoryConflict
+		}
+		backupRawItems = append(backupRawItems, r.raw)
+	}
+	backupJSONBytes, err := json.Marshal(backupRawItems)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ?`, projectID); err != nil {
+		return nil, nil, err
+	}
+
+	saved := make([]*v1.MemoryItem, 0, len(newItems))
+	for _, item := range newItems {
+		clone := proto.Clone(item).(*v1.MemoryItem)
+		if clone.Slug == "" {
+			clone.Slug = uuid.NewString()[:8]
+		}
+		clone.Version = 1
+		clone.UpdatedAtUnixMs = nowMs
+		raw, err := marshalJSON(clone)
+		if err != nil {
+			return nil, nil, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO memories(project_id, slug, version, proto_json, updated_at_ms) VALUES(?, ?, ?, ?, ?)`,
+			projectID, clone.Slug, clone.Version, raw, nowMs,
+		); err != nil {
+			return nil, nil, err
+		}
+		saved = append(saved, clone)
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO memory_consolidation_state(project_id, last_consolidated_at_ms, writes_since_last_consolidation, backup_json, backup_at_ms)
+		 VALUES(?, ?, 0, ?, ?)
+		 ON CONFLICT(project_id) DO UPDATE SET
+		   last_consolidated_at_ms = excluded.last_consolidated_at_ms,
+		   writes_since_last_consolidation = 0,
+		   backup_json = excluded.backup_json,
+		   backup_at_ms = excluded.backup_at_ms`,
+		projectID, nowMs, string(backupJSONBytes), nowMs,
+	); err != nil {
+		return nil, nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	state := &v1.MemoryConsolidationState{
+		LastConsolidatedAtUnixMs:     nowMs,
+		WritesSinceLastConsolidation: 0,
+		HasBackup:                    true,
+		LastBackupAtUnixMs:           nowMs,
+	}
+	return saved, state, nil
+}
+
+func (s *SQLiteStore) RollbackMemoryConsolidation(ctx context.Context, projectID string) ([]*v1.MemoryItem, *v1.MemoryConsolidationState, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback()
+
+	var backupJSON string
+	err = tx.QueryRowContext(ctx,
+		`SELECT backup_json FROM memory_consolidation_state WHERE project_id = ?`,
+		projectID,
+	).Scan(&backupJSON)
+	if errors.Is(err, sql.ErrNoRows) || strings.TrimSpace(backupJSON) == "" {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var backupRawItems []string
+	if err := json.Unmarshal([]byte(backupJSON), &backupRawItems); err != nil {
+		return nil, nil, err
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM memories WHERE project_id = ?`, projectID); err != nil {
+		return nil, nil, err
+	}
+	now := time.Now().UnixMilli()
+	restored := make([]*v1.MemoryItem, 0, len(backupRawItems))
+	for _, raw := range backupRawItems {
+		var m v1.MemoryItem
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &m); err != nil {
+			return nil, nil, err
+		}
+		if m.Version == 0 {
+			m.Version = 1
+		}
+		m.UpdatedAtUnixMs = now
+		mraw, err := marshalJSON(&m)
+		if err != nil {
+			return nil, nil, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO memories(project_id, slug, version, proto_json, updated_at_ms) VALUES(?, ?, ?, ?, ?)`,
+			projectID, m.Slug, m.Version, mraw, now,
+		); err != nil {
+			return nil, nil, err
+		}
+		restored = append(restored, &m)
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE memory_consolidation_state
+		 SET last_consolidated_at_ms = 0, backup_json = '', backup_at_ms = 0
+		 WHERE project_id = ?`,
+		projectID,
+	); err != nil {
+		return nil, nil, err
+	}
+	var writes uint32
+	_ = tx.QueryRowContext(ctx, `SELECT writes_since_last_consolidation FROM memory_consolidation_state WHERE project_id = ?`, projectID).Scan(&writes)
+
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	return restored, &v1.MemoryConsolidationState{
+		LastConsolidatedAtUnixMs:     0,
+		WritesSinceLastConsolidation: writes,
+		HasBackup:                    false,
+		LastBackupAtUnixMs:           0,
+	}, nil
 }
 
 // --- Skills ---
@@ -1348,6 +1593,9 @@ func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status 
 	detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
 	var next *ReadyTurn
 	if finishedAtMs > 0 {
+		if _, err = tx.ExecContext(ctx, "DELETE FROM wake_options WHERE run_id=?", runID); err != nil {
+			return nil, err
+		}
 		next, err = finishTurn(ctx, tx, detail)
 		if err != nil {
 			return nil, err
@@ -1641,6 +1889,9 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	detail.Summary.MessageCount = int32(len(detail.Messages))
 	detail.Summary.UpdatedAtUnixMs = now
 	detail.Summary.WarmWorkerId = workerID
+	if err := queueResults(ctx, tx, detail, commit, finalStatus); err != nil {
+		return nil, err
+	}
 	next, err := finishTurn(ctx, tx, detail)
 	if err != nil {
 		return nil, err
@@ -1665,6 +1916,7 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	}
 
 	// Optimistic MemoryMutation merge: never silently drop concurrent edits.
+	var memWrites uint32
 	for _, mut := range commit.MemoryMutations {
 		if mut == nil || mut.Item == nil || mut.Item.Slug == "" {
 			continue
@@ -1690,8 +1942,8 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 			if errors.Is(rowErr, sql.ErrNoRows) {
 				item.Version = 1
 			} else if rowErr == nil {
-				if mut.ExpectedVersion > 0 && mut.ExpectedVersion != curVer {
-					// Preserve both concurrent edits rather than overwriting silently.
+				if mut.ExpectedVersion != curVer {
+					// Preserve both concurrent edits (including concurrent creates with expected_version == 0).
 					item.Slug = fmt.Sprintf("%s-conflict-%s", item.Slug, uuid.NewString()[:6])
 					item.Version = 1
 				} else {
@@ -1712,6 +1964,12 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 			); err != nil {
 				return nil, err
 			}
+			memWrites++
+		}
+	}
+	if memWrites > 0 {
+		if err := incrementMemoryWritesTx(ctx, tx, projectID, memWrites); err != nil {
+			return nil, err
 		}
 	}
 

@@ -47,7 +47,16 @@ struct ChatWorkbenchColumn: View {
             if store.canApprovePlan { PlanApprovalBar() }
             ComposerBar(showModelPicker: $showModelPicker, showComposerMenu: $showComposerMenu)
         }
+        .task(id: "\(store.selectedEndpointID)/\(store.selectedSessionID)/\(store.isConnected)") {
+            if store.isConnected { await store.loadBackgroundTasks() }
+        }
         .onChange(of: store.selectedSessionID) { follow = true }
+    }
+
+    private var agentCards: some View {
+        ForEach(store.backgroundTasks.filter {
+            $0.kind == "subagent" && ($0.status == "running" || $0.runId == store.backgroundTasks.first?.runId)
+        }) { BackgroundTaskCard(task: $0) }
     }
 
     private var compactReceipt: some View {
@@ -141,6 +150,7 @@ struct ChatWorkbenchColumn: View {
                         }
                     }
 
+                    agentCards
                     if let start = store.runStartedAt, running || store.runRound > 0 {
                         HStack(spacing: 10) {
                             if store.runRound > 0 {
@@ -261,6 +271,7 @@ struct ChatWorkbenchColumn: View {
                             if message.isCompactSummary { compactReceipt }
                         }
                         if let draft = store.liveDraft { LiveDraftBubbleView(draft: draft) }
+                        agentCards
                         runProgress
                         ForEach(store.pendingInterrupts) { ApprovalCardView(request: $0) }
                         Color.clear.frame(height: 1).id("end")

@@ -93,6 +93,63 @@ pub mod execution_service_client {
             self
         }
         ///
+        pub async fn list_background_tasks(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ListBackgroundTasksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListBackgroundTasksResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/ListBackgroundTasks",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.ExecutionService", "ListBackgroundTasks"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
+        pub async fn cancel_background_task(
+            &mut self,
+            request: impl tonic::IntoRequest<super::CancelBackgroundTaskRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CancelBackgroundTaskResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.ExecutionService/CancelBackgroundTask",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.ExecutionService",
+                        "CancelBackgroundTask",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        ///
         pub async fn submit_turn(
             &mut self,
             request: impl tonic::IntoRequest<super::SubmitTurnRequest>,
@@ -617,6 +674,22 @@ pub mod execution_service_server {
     #[async_trait]
     pub trait ExecutionService: std::marker::Send + std::marker::Sync + 'static {
         ///
+        async fn list_background_tasks(
+            &self,
+            request: tonic::Request<super::ListBackgroundTasksRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ListBackgroundTasksResponse>,
+            tonic::Status,
+        >;
+        ///
+        async fn cancel_background_task(
+            &self,
+            request: tonic::Request<super::CancelBackgroundTaskRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::CancelBackgroundTaskResponse>,
+            tonic::Status,
+        >;
+        ///
         async fn submit_turn(
             &self,
             request: tonic::Request<super::SubmitTurnRequest>,
@@ -856,6 +929,104 @@ pub mod execution_service_server {
         }
         fn call(&mut self, req: http::Request<B>) -> Self::Future {
             match req.uri().path() {
+                "/harness.v1.ExecutionService/ListBackgroundTasks" => {
+                    #[allow(non_camel_case_types)]
+                    struct ListBackgroundTasksSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::UnaryService<super::ListBackgroundTasksRequest>
+                    for ListBackgroundTasksSvc<T> {
+                        type Response = super::ListBackgroundTasksResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ListBackgroundTasksRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::list_background_tasks(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ListBackgroundTasksSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.ExecutionService/CancelBackgroundTask" => {
+                    #[allow(non_camel_case_types)]
+                    struct CancelBackgroundTaskSvc<T: ExecutionService>(pub Arc<T>);
+                    impl<
+                        T: ExecutionService,
+                    > tonic::server::UnaryService<super::CancelBackgroundTaskRequest>
+                    for CancelBackgroundTaskSvc<T> {
+                        type Response = super::CancelBackgroundTaskResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::CancelBackgroundTaskRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as ExecutionService>::cancel_background_task(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = CancelBackgroundTaskSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
                 "/harness.v1.ExecutionService/SubmitTurn" => {
                     #[allow(non_camel_case_types)]
                     struct SubmitTurnSvc<T: ExecutionService>(pub Arc<T>);
@@ -2590,6 +2761,90 @@ pub mod catalog_service_client {
                 .insert(GrpcMethod::new("harness.v1.CatalogService", "DeleteMemory"));
             self.inner.unary(req, path, codec).await
         }
+        pub async fn extract_memories_from_session(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ExtractMemoriesFromSessionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ExtractMemoriesFromSessionResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/ExtractMemoriesFromSession",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.CatalogService",
+                        "ExtractMemoriesFromSession",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn consolidate_memories(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ConsolidateMemoriesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ConsolidateMemoriesResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/ConsolidateMemories",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("harness.v1.CatalogService", "ConsolidateMemories"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn rollback_memory_consolidation(
+            &mut self,
+            request: impl tonic::IntoRequest<super::RollbackMemoryConsolidationRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RollbackMemoryConsolidationResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/harness.v1.CatalogService/RollbackMemoryConsolidation",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "harness.v1.CatalogService",
+                        "RollbackMemoryConsolidation",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn list_skills(
             &mut self,
             request: impl tonic::IntoRequest<super::ListSkillsRequest>,
@@ -2943,6 +3198,27 @@ pub mod catalog_service_server {
             request: tonic::Request<super::DeleteMemoryRequest>,
         ) -> std::result::Result<
             tonic::Response<super::DeleteMemoryResponse>,
+            tonic::Status,
+        >;
+        async fn extract_memories_from_session(
+            &self,
+            request: tonic::Request<super::ExtractMemoriesFromSessionRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ExtractMemoriesFromSessionResponse>,
+            tonic::Status,
+        >;
+        async fn consolidate_memories(
+            &self,
+            request: tonic::Request<super::ConsolidateMemoriesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::ConsolidateMemoriesResponse>,
+            tonic::Status,
+        >;
+        async fn rollback_memory_consolidation(
+            &self,
+            request: tonic::Request<super::RollbackMemoryConsolidationRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::RollbackMemoryConsolidationResponse>,
             tonic::Status,
         >;
         async fn list_skills(
@@ -4359,6 +4635,156 @@ pub mod catalog_service_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = DeleteMemorySvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/ExtractMemoriesFromSession" => {
+                    #[allow(non_camel_case_types)]
+                    struct ExtractMemoriesFromSessionSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<
+                        super::ExtractMemoriesFromSessionRequest,
+                    > for ExtractMemoriesFromSessionSvc<T> {
+                        type Response = super::ExtractMemoriesFromSessionResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::ExtractMemoriesFromSessionRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::extract_memories_from_session(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ExtractMemoriesFromSessionSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/ConsolidateMemories" => {
+                    #[allow(non_camel_case_types)]
+                    struct ConsolidateMemoriesSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<super::ConsolidateMemoriesRequest>
+                    for ConsolidateMemoriesSvc<T> {
+                        type Response = super::ConsolidateMemoriesResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ConsolidateMemoriesRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::consolidate_memories(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ConsolidateMemoriesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/harness.v1.CatalogService/RollbackMemoryConsolidation" => {
+                    #[allow(non_camel_case_types)]
+                    struct RollbackMemoryConsolidationSvc<T: CatalogService>(pub Arc<T>);
+                    impl<
+                        T: CatalogService,
+                    > tonic::server::UnaryService<
+                        super::RollbackMemoryConsolidationRequest,
+                    > for RollbackMemoryConsolidationSvc<T> {
+                        type Response = super::RollbackMemoryConsolidationResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<
+                                super::RollbackMemoryConsolidationRequest,
+                            >,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as CatalogService>::rollback_memory_consolidation(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = RollbackMemoryConsolidationSvc(inner);
                         let codec = tonic_prost::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

@@ -67,6 +67,7 @@ private static final long serialVersionUID = 0L;
     WORKSPACE_ACTION(11),
     BROWSER_COMMAND(12),
     REFRESHED(13),
+    CANCEL_TASK(14),
     FRAME_NOT_SET(0);
     private final int value;
     private FrameCase(int value) {
@@ -96,6 +97,7 @@ private static final long serialVersionUID = 0L;
         case 11: return WORKSPACE_ACTION;
         case 12: return BROWSER_COMMAND;
         case 13: return REFRESHED;
+        case 14: return CANCEL_TASK;
         case 0: return FRAME_NOT_SET;
         default: return null;
       }
@@ -581,6 +583,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int CANCEL_TASK_FIELD_NUMBER = 14;
+  /**
+   * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+   * @return Whether the cancelTask field is set.
+   */
+  @java.lang.Override
+  public boolean hasCancelTask() {
+    return frameCase_ == 14;
+  }
+  /**
+   * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+   * @return The cancelTask.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.CancelBackgroundTaskRequest getCancelTask() {
+    if (frameCase_ == 14) {
+       return (com.harnessgroup.v1.CancelBackgroundTaskRequest) frame_;
+    }
+    return com.harnessgroup.v1.CancelBackgroundTaskRequest.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.CancelBackgroundTaskRequestOrBuilder getCancelTaskOrBuilder() {
+    if (frameCase_ == 14) {
+       return (com.harnessgroup.v1.CancelBackgroundTaskRequest) frame_;
+    }
+    return com.harnessgroup.v1.CancelBackgroundTaskRequest.getDefaultInstance();
+  }
+  private void writeCancelTaskField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.CancelBackgroundTaskRequest tmp = (com.harnessgroup.v1.CancelBackgroundTaskRequest) frame_;
+    output.writeUInt32NoTag(114);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -634,6 +675,9 @@ private static final long serialVersionUID = 0L;
     }
     if (frameCase_ == 13) {
       writeRefreshedField(output);
+    }
+    if (frameCase_ == 14) {
+      writeCancelTaskField(output);
     }
     getUnknownFields().writeTo(output);
   }
@@ -690,6 +734,10 @@ private static final long serialVersionUID = 0L;
     if (frameCase_ == 13) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(13, (com.harnessgroup.v1.TokenRefreshResponse) frame_);
+    }
+    if (frameCase_ == 14) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(14, (com.harnessgroup.v1.CancelBackgroundTaskRequest) frame_);
     }
     return size;
   }
@@ -767,6 +815,10 @@ private static final long serialVersionUID = 0L;
         if (!getRefreshed()
             .equals(other.getRefreshed())) return false;
         break;
+      case 14:
+        if (!getCancelTask()
+            .equals(other.getCancelTask())) return false;
+        break;
       case 0:
       default:
     }
@@ -833,6 +885,10 @@ private static final long serialVersionUID = 0L;
       case 13:
         hash = (37 * hash) + REFRESHED_FIELD_NUMBER;
         hash = (53 * hash) + getRefreshed().hashCode();
+        break;
+      case 14:
+        hash = (37 * hash) + CANCEL_TASK_FIELD_NUMBER;
+        hash = (53 * hash) + getCancelTask().hashCode();
         break;
       case 0:
       default:
@@ -999,9 +1055,12 @@ private static final long serialVersionUID = 0L;
       if (refreshedBuilder_ != null) {
         refreshedBuilder_.clear();
       }
+      if (cancelTaskBuilder_ != null) {
+        cancelTaskBuilder_.clear();
+      }
       frameCase_ = 0;
       frame_ = null;
-      bitField0_ = (bitField0_ & ~0x00001ffe);
+      bitField0_ = (bitField0_ & ~0x00003ffe);
       return this;
     }
 
@@ -1110,6 +1169,13 @@ private static final long serialVersionUID = 0L;
         result.frameCase_ = 13;
         ;
       }
+      if (((from_bitField0_ & 0x00002000) != 0)) {
+        result.frame_ = cancelTaskBuilder_ == null
+            ? frame_
+            : cancelTaskBuilder_.build();
+        result.frameCase_ = 14;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00000030);
       if ((from_bitField0_ & 0x00000030) != 0) {
         result.frameCase_ = frameCase_;
@@ -1190,6 +1256,10 @@ private static final long serialVersionUID = 0L;
         }
         case REFRESHED: {
           mergeRefreshed(other.getRefreshed());
+          break;
+        }
+        case CANCEL_TASK: {
+          mergeCancelTask(other.getCancelTask());
           break;
         }
         case FRAME_NOT_SET: {
@@ -1273,6 +1343,10 @@ private static final long serialVersionUID = 0L;
               parseRefreshed(input, extensionRegistry);
               break;
             } // case 106
+            case 114: {
+              parseCancelTask(input, extensionRegistry);
+              break;
+            } // case 114
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1297,7 +1371,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearFrame() {
-      bitField0_ = (bitField0_ & ~0x00001ffe);
+      bitField0_ = (bitField0_ & ~0x00003ffe);
       frameCase_ = 0;
       frame_ = null;
       onChanged();
@@ -1306,7 +1380,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearFrameHasBits() {
-      bitField0_ = (bitField0_ & ~0x00001ffe);
+      bitField0_ = (bitField0_ & ~0x00003ffe);
     }
 
     private int bitField0_;
@@ -3294,6 +3368,183 @@ private static final long serialVersionUID = 0L;
         frameCase_ = 13;
         bitField0_ |= 0x00001000; // fallthrough
       case 13:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.CancelBackgroundTaskRequest, com.harnessgroup.v1.CancelBackgroundTaskRequest.Builder, com.harnessgroup.v1.CancelBackgroundTaskRequestOrBuilder> cancelTaskBuilder_;
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     * @return Whether the cancelTask field is set.
+     */
+    @java.lang.Override
+    public boolean hasCancelTask() {
+      return frameCase_ == 14;
+    }
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     * @return The cancelTask.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.CancelBackgroundTaskRequest getCancelTask() {
+      if (cancelTaskBuilder_ == null) {
+        if (frameCase_ == 14) {
+          return (com.harnessgroup.v1.CancelBackgroundTaskRequest) frame_;
+        }
+        return com.harnessgroup.v1.CancelBackgroundTaskRequest.getDefaultInstance();
+      } else {
+        if (frameCase_ == 14) {
+          return cancelTaskBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.CancelBackgroundTaskRequest.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     */
+    public Builder setCancelTask(com.harnessgroup.v1.CancelBackgroundTaskRequest value) {
+      if (cancelTaskBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        frame_ = value;
+        onChanged();
+      } else {
+        cancelTaskBuilder_.setMessage(value);
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 14;
+        bitField0_ |= 0x00002000; // fallthrough
+      case 14:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     */
+    public Builder setCancelTask(
+        com.harnessgroup.v1.CancelBackgroundTaskRequest.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setCancelTask(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     */
+    public Builder mergeCancelTask(com.harnessgroup.v1.CancelBackgroundTaskRequest value) {
+      if (cancelTaskBuilder_ == null) {
+        if (frameCase_ == 14 &&
+            frame_ != com.harnessgroup.v1.CancelBackgroundTaskRequest.getDefaultInstance()) {
+          frame_ = com.harnessgroup.v1.CancelBackgroundTaskRequest.newBuilder((com.harnessgroup.v1.CancelBackgroundTaskRequest) frame_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          frame_ = value;
+        }
+        onChanged();
+      } else {
+        if (frameCase_ == 14) {
+          cancelTaskBuilder_.mergeFrom(value);
+        } else {
+          cancelTaskBuilder_.setMessage(value);
+        }
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 14;
+        bitField0_ |= 0x00002000; // fallthrough
+      case 14:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     */
+    public Builder clearCancelTask() {
+      if (cancelTaskBuilder_ == null) {
+        if (frameCase_ == 14) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00002000);
+          frame_ = null;
+          onChanged();
+        }
+      } else {
+        if (frameCase_ == 14) {
+          frameCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00002000);
+          frame_ = null;
+        }
+        cancelTaskBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     */
+    public com.harnessgroup.v1.CancelBackgroundTaskRequest.Builder getCancelTaskBuilder() {
+      return internalGetCancelTaskFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.CancelBackgroundTaskRequestOrBuilder getCancelTaskOrBuilder() {
+      if ((frameCase_ == 14) && (cancelTaskBuilder_ != null)) {
+        return cancelTaskBuilder_.getMessageOrBuilder();
+      } else {
+        if (frameCase_ == 14) {
+          return (com.harnessgroup.v1.CancelBackgroundTaskRequest) frame_;
+        }
+        return com.harnessgroup.v1.CancelBackgroundTaskRequest.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.CancelBackgroundTaskRequest, com.harnessgroup.v1.CancelBackgroundTaskRequest.Builder, com.harnessgroup.v1.CancelBackgroundTaskRequestOrBuilder> 
+        internalGetCancelTaskFieldBuilder() {
+      if (cancelTaskBuilder_ == null) {
+        if (!(frameCase_ == 14)) {
+          frame_ = com.harnessgroup.v1.CancelBackgroundTaskRequest.getDefaultInstance();
+        }
+        cancelTaskBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.CancelBackgroundTaskRequest, com.harnessgroup.v1.CancelBackgroundTaskRequest.Builder, com.harnessgroup.v1.CancelBackgroundTaskRequestOrBuilder>(
+                (com.harnessgroup.v1.CancelBackgroundTaskRequest) frame_,
+                getParentForChildren(),
+                isClean());
+        frame_ = null;
+      }
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 14;
+        bitField0_ |= 0x00002000; // fallthrough
+      case 14:
+        break;
+      }
+      onChanged();
+      return cancelTaskBuilder_;
+    }
+    private void parseCancelTask(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetCancelTaskFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (frameCase_) {
+      default:
+        clearFrameHasBits(); // fallthrough
+      case 0:
+        frameCase_ = 14;
+        bitField0_ |= 0x00002000; // fallthrough
+      case 14:
         break;
       }
     }

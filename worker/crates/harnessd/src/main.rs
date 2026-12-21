@@ -194,7 +194,7 @@ async fn run_worker_tunnel_loop(
     let active_runs: Arc<DashMap<String, CancellationToken>> = Arc::new(DashMap::new());
     let update_in_progress = Arc::new(AtomicBool::new(false));
     let draining = Arc::new(AtomicBool::new(false));
-    let interrupts = InterruptBridge::new();
+    let interrupts = InterruptBridge::new().with_commit_ack();
     let llm = LlmClient::new();
     let refreshes = Arc::new(DashMap::<
         String,
@@ -402,6 +402,7 @@ async fn run_worker_tunnel_loop(
                                 if ack.rejected {
                                     tracing::error!("Control plane rejected stale commit for {}", ack.run_id);
                                 }
+                                if !ack.rejected {interrupts.committed(&ack.run_id);}
                                 active_runs.remove(&ack.run_id);
                                 if oneshot || !oneshot_run_id.is_empty() {
                                     shutdown.cancel();
@@ -414,6 +415,7 @@ async fn run_worker_tunnel_loop(
                         Some(control_to_worker_frame::Frame::RevokeGrant(cmd)) => {
                             interrupts.revoke_grant(cmd);
                         }
+                        Some(control_to_worker_frame::Frame::CancelTask(cmd))=>interrupts.cancel_task(cmd),
                         Some(control_to_worker_frame::Frame::RetryMcp(cmd)) => {
                             let _ = interrupts.retry_mcp(&cmd.run_id, cmd.server_id);
                         }

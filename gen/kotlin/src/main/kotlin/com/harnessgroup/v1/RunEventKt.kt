@@ -528,6 +528,30 @@ public object RunEventKt {
     public fun hasActivityLogged(): kotlin.Boolean {
       return _builder.hasActivityLogged()
     }
+
+    /**
+     * `.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];`
+     */
+    public var taskUpdated: com.harnessgroup.v1.BackgroundTask
+      @kotlin.jvm.JvmName("getTaskUpdated")
+        get() = _builder.taskUpdated
+      @kotlin.jvm.JvmName("setTaskUpdated")
+        set(value) {
+        _builder.taskUpdated = value
+      }
+    /**
+     * `.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];`
+     */
+    public fun clearTaskUpdated() {
+      _builder.clearTaskUpdated()
+    }
+    /**
+     * `.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];`
+     * @return Whether the taskUpdated field is set.
+     */
+    public fun hasTaskUpdated(): kotlin.Boolean {
+      return _builder.hasTaskUpdated()
+    }
     public val payloadCase: com.harnessgroup.v1.RunEvent.PayloadCase
     @kotlin.jvm.JvmName("getPayloadCase")
       get() = _builder.getPayloadCase()
@@ -591,4 +615,7 @@ public val com.harnessgroup.v1.RunEventOrBuilder.browserStateOrNull: com.harness
 
 public val com.harnessgroup.v1.RunEventOrBuilder.activityLoggedOrNull: com.harnessgroup.v1.ActivityEntry?
   get() = if (hasActivityLogged()) getActivityLogged() else null
+
+public val com.harnessgroup.v1.RunEventOrBuilder.taskUpdatedOrNull: com.harnessgroup.v1.BackgroundTask?
+  get() = if (hasTaskUpdated()) getTaskUpdated() else null
 

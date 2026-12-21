@@ -49,6 +49,7 @@ private static final long serialVersionUID = 0L;
     githubBotEmail_ = "";
     sessionGrants_ = emptyList(com.harnessgroup.v1.SessionGrant.class);
     archive_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
+    previousTasks_ = emptyList(com.harnessgroup.v1.BackgroundTask.class);
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -1103,6 +1104,57 @@ private static final long serialVersionUID = 0L;
     return chatOnly_;
   }
 
+  public static final int PREVIOUS_TASKS_FIELD_NUMBER = 27;
+  private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.BackgroundTask> previousTasks_ =
+      emptyList(com.harnessgroup.v1.BackgroundTask.class);
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<com.harnessgroup.v1.BackgroundTask> getPreviousTasksList() {
+    return previousTasks_;
+  }
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<? extends com.harnessgroup.v1.BackgroundTaskOrBuilder> 
+      getPreviousTasksOrBuilderList() {
+    return previousTasks_;
+  }
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  @java.lang.Override
+  public int getPreviousTasksCount() {
+    return previousTasks_.size();
+  }
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.BackgroundTask getPreviousTasks(int index) {
+    return previousTasks_.get(index);
+  }
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.BackgroundTaskOrBuilder getPreviousTasksOrBuilder(
+      int index) {
+    return previousTasks_.get(index);
+  }
+  private void writePreviousTasksField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    for (int i = 0; i < previousTasks_.size(); i++) {
+      com.harnessgroup.v1.BackgroundTask tmp = previousTasks_.get(i);
+      output.writeUInt32NoTag(218);
+      output.writeUInt32NoTag(tmp.getSerializedSize());
+      tmp.writeTo(output);
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -1179,6 +1231,7 @@ private static final long serialVersionUID = 0L;
     if (chatOnly_ != false) {
       output.writeBool(26, chatOnly_);
     }
+    writePreviousTasksField(output);
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -1318,6 +1371,15 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(26, chatOnly_);
     }
+
+        {
+          final int count = previousTasks_.size();
+          for (int i = 0; i < count; i++) {
+            size += com.google.protobuf.CodedOutputStream
+              .computeMessageSizeNoTag(previousTasks_.get(i));
+          }
+          size += 2 * count;
+        }
     return size;
   }
   @java.lang.Override
@@ -1409,6 +1471,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getArchiveList())) return false;
     if (getChatOnly()
         != other.getChatOnly()) return false;
+    if (!getPreviousTasksList()
+        .equals(other.getPreviousTasksList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1502,6 +1566,10 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + CHAT_ONLY_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getChatOnly());
+    if (getPreviousTasksCount() > 0) {
+      hash = (37 * hash) + PREVIOUS_TASKS_FIELD_NUMBER;
+      hash = (53 * hash) + getPreviousTasksList().hashCode();
+    }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1649,6 +1717,7 @@ private static final long serialVersionUID = 0L;
         internalGetPolicyFieldBuilder();
         internalGetSessionGrantsFieldBuilder();
         internalGetArchiveFieldBuilder();
+        internalGetPreviousTasksFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1749,6 +1818,13 @@ private static final long serialVersionUID = 0L;
       }
       bitField0_ = (bitField0_ & ~0x01000000);;
       chatOnly_ = false;
+      if (previousTasksBuilder_ == null) {
+        previousTasks_ = emptyList(com.harnessgroup.v1.BackgroundTask.class);
+      } else {
+        previousTasks_ = null;
+        previousTasksBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x04000000);;
       return this;
     }
 
@@ -1928,6 +2004,14 @@ private static final long serialVersionUID = 0L;
       if (((from_bitField0_ & 0x02000000) != 0)) {
         result.chatOnly_ = chatOnly_;
         
+      }
+      if (((from_bitField0_ & 0x04000000) != 0)) {
+      if (previousTasksBuilder_ == null) {
+        previousTasks_.makeImmutable();
+        result.previousTasks_ = previousTasks_;
+      } else {
+        result.previousTasks_ = previousTasksBuilder_.buildProtobufList();
+      }
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -2240,6 +2324,34 @@ private static final long serialVersionUID = 0L;
       if (other.getChatOnly() != false) {
         setChatOnly(other.getChatOnly());
       }
+      if (previousTasksBuilder_ == null) {
+        if (!other.previousTasks_.isEmpty()) {
+          if (previousTasks_.isEmpty()) {
+            previousTasks_ = other.previousTasks_;
+            bitField0_ |= 0x04000000;
+          } else {
+            ensurePreviousTasksIsMutable();
+            previousTasks_.addAll(other.previousTasks_);
+          }
+          onChanged();
+        }
+      } else {
+        if (!other.previousTasks_.isEmpty()) {
+          if (previousTasksBuilder_.isEmpty()) {
+            previousTasksBuilder_.dispose();
+            previousTasksBuilder_ = null;
+            previousTasks_ = other.previousTasks_;
+            bitField0_ |= 0x04000000;
+            previousTasksBuilder_ = 
+              com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
+                 internalGetPreviousTasksFieldBuilder() : null;
+          } else {
+            previousTasksBuilder_.addAllMessages(other.previousTasks_);
+            bitField0_ |= 0x04000000;
+          }
+          onChanged();
+        }
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -2461,6 +2573,20 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x02000000;
               break;
             } // case 208
+            case 218: {
+              final int oldLimit = input.pushLimitBeforeMessage();
+              com.harnessgroup.v1.BackgroundTask m = com.harnessgroup.v1.BackgroundTask.parser().parsePartialFrom(input, extensionRegistry);
+              input.popLimitAfterMessage(oldLimit);
+              if (previousTasksBuilder_ == null) {
+                ensurePreviousTasksIsMutable();
+                previousTasks_.add(m);
+              } else {
+                previousTasksBuilder_.addMessage(m);
+                bitField0_ |= 0x04000000;
+                onChanged();
+              }
+              break;
+            } // case 218
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -5964,6 +6090,240 @@ private static final long serialVersionUID = 0L;
       chatOnly_ = false;
       onChanged();
       return this;
+    }
+
+    private com.google.protobuf.Internal.ProtobufList<com.harnessgroup.v1.BackgroundTask> previousTasks_ =
+        emptyList(com.harnessgroup.v1.BackgroundTask.class);
+    private void ensurePreviousTasksIsMutable() {
+      if (!previousTasks_.isModifiable()) {
+        previousTasks_ = makeMutableCopy(previousTasks_);
+      }
+      bitField0_ |= 0x04000000;
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.BackgroundTask, com.harnessgroup.v1.BackgroundTask.Builder, com.harnessgroup.v1.BackgroundTaskOrBuilder> previousTasksBuilder_;
+
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.BackgroundTask> getPreviousTasksList() {
+      if (previousTasksBuilder_ == null) {
+        previousTasks_.makeImmutable();
+        return previousTasks_;
+      } else {
+        return previousTasksBuilder_.getMessageList();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public int getPreviousTasksCount() {
+      if (previousTasksBuilder_ == null) {
+        return previousTasks_.size();
+      } else {
+        return previousTasksBuilder_.getCount();
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public com.harnessgroup.v1.BackgroundTask getPreviousTasks(int index) {
+      if (previousTasksBuilder_ == null) {
+        return previousTasks_.get(index);
+      } else {
+        return previousTasksBuilder_.getMessage(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder setPreviousTasks(
+        int index, com.harnessgroup.v1.BackgroundTask value) {
+      if (previousTasksBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensurePreviousTasksIsMutable();
+        previousTasks_.set(index, value);
+        onChanged();
+      } else {
+        previousTasksBuilder_.setMessage(index, value);
+        bitField0_ |= 0x04000000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder setPreviousTasks(
+        int index, com.harnessgroup.v1.BackgroundTask.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setPreviousTasks(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder addPreviousTasks(com.harnessgroup.v1.BackgroundTask value) {
+      if (previousTasksBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensurePreviousTasksIsMutable();
+        previousTasks_.add(value);
+        onChanged();
+      } else {
+        previousTasksBuilder_.addMessage(value);
+        bitField0_ |= 0x04000000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder addPreviousTasks(
+        int index, com.harnessgroup.v1.BackgroundTask value) {
+      if (previousTasksBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        ensurePreviousTasksIsMutable();
+        previousTasks_.add(index, value);
+        onChanged();
+      } else {
+        previousTasksBuilder_.addMessage(index, value);
+        bitField0_ |= 0x04000000;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder addPreviousTasks(
+        com.harnessgroup.v1.BackgroundTask.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addPreviousTasks(builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder addPreviousTasks(
+        int index, com.harnessgroup.v1.BackgroundTask.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return addPreviousTasks(index, builderForValue.build());
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder addAllPreviousTasks(
+        java.lang.Iterable<? extends com.harnessgroup.v1.BackgroundTask> values) {
+      if (previousTasksBuilder_ == null) {
+        previousTasks_ = com.google.protobuf.Internal.ProtobufList.concatenate(
+            previousTasks_, values);
+      } else {
+        previousTasksBuilder_.addAllMessages(values);
+      }
+      if (getPreviousTasksCount() > 0) {
+        bitField0_ |= 0x04000000;;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder clearPreviousTasks() {
+      if (previousTasksBuilder_ == null) {
+        previousTasks_ = emptyList(com.harnessgroup.v1.BackgroundTask.class);
+      } else {
+        previousTasksBuilder_.clear();
+      }
+      bitField0_ = (bitField0_ & ~0x04000000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public Builder removePreviousTasks(int index) {
+      if (previousTasksBuilder_ == null) {
+        ensurePreviousTasksIsMutable();
+        previousTasks_.remove(index);
+      } else {
+        previousTasksBuilder_.remove(index);
+      }
+      if (getPreviousTasksCount() == 0) {
+        bitField0_ = (bitField0_ & ~0x04000000);;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public com.harnessgroup.v1.BackgroundTask.Builder getPreviousTasksBuilder(
+        int index) {
+      return internalGetPreviousTasksFieldBuilder().getBuilder(index);
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public com.harnessgroup.v1.BackgroundTaskOrBuilder getPreviousTasksOrBuilder(
+        int index) {
+      if (previousTasksBuilder_ == null) {
+        return previousTasks_.get(index);  } else {
+        return previousTasksBuilder_.getMessageOrBuilder(index);
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public java.util.List<? extends com.harnessgroup.v1.BackgroundTaskOrBuilder> 
+         getPreviousTasksOrBuilderList() {
+      if (previousTasksBuilder_ != null) {
+        return previousTasksBuilder_.getMessageOrBuilderList();
+      } else {
+        previousTasks_.makeImmutable();
+        return previousTasks_;
+      }
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public com.harnessgroup.v1.BackgroundTask.Builder addPreviousTasksBuilder() {
+      bitField0_ |= 0x04000000;
+      onChanged();
+      return internalGetPreviousTasksFieldBuilder().addBuilder(
+          com.harnessgroup.v1.BackgroundTask.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public com.harnessgroup.v1.BackgroundTask.Builder addPreviousTasksBuilder(
+        int index) {
+      bitField0_ |= 0x04000000;
+      onChanged();
+      return internalGetPreviousTasksFieldBuilder().addBuilder(
+          index, com.harnessgroup.v1.BackgroundTask.getDefaultInstance());
+    }
+    /**
+     * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+     */
+    public java.util.List<com.harnessgroup.v1.BackgroundTask.Builder> 
+         getPreviousTasksBuilderList() {
+      return internalGetPreviousTasksFieldBuilder().getBuilderList();
+    }
+    private com.google.protobuf.RepeatedFieldBuilder<
+        com.harnessgroup.v1.BackgroundTask, com.harnessgroup.v1.BackgroundTask.Builder, com.harnessgroup.v1.BackgroundTaskOrBuilder> 
+        internalGetPreviousTasksFieldBuilder() {
+      if (previousTasksBuilder_ == null) {
+        previousTasksBuilder_ = new com.google.protobuf.RepeatedFieldBuilder<
+            com.harnessgroup.v1.BackgroundTask, com.harnessgroup.v1.BackgroundTask.Builder, com.harnessgroup.v1.BackgroundTaskOrBuilder>(
+                previousTasks_,
+                previousTasks_.isModifiable(),
+                getParentForChildren(),
+                isClean());
+        previousTasks_ = null;
+      }
+      bitField0_ |= 0x04000000;
+      onChanged();
+      return previousTasksBuilder_;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.TaskDispatchBundle)

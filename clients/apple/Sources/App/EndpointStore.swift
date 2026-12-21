@@ -50,6 +50,9 @@ final class EndpointStore: ObservableObject {
     @Published var evaluatorModelProfileID: String = ""
 
     @Published var memories: [MemoryItemDTO] = []
+    @Published var memoryConsolidationState = MemoryConsolidationStateDTO()
+    @Published var memoryActionBusy = false
+    @Published var memoryActionNotice: String?
     @Published var skills: [SkillBundleDTO] = []
     /// Per-session explicit skill ID selection override for the next turn (F10).
     /// `nil` inherits project defaults / all available skills; empty set disables all control-plane skills for this turn.
@@ -941,6 +944,7 @@ final class EndpointStore: ObservableObject {
         if !selectedSessionID.isEmpty {
             drafts[draftKey] = currentDraft.isEmpty ? nil : currentDraft
         }
+        backgroundTasks = []
         selectedSessionID = id
         currentDraft = drafts.removeValue(forKey: draftKey) ?? ComposerDraft()
         queueRevision += 1
@@ -1322,6 +1326,28 @@ final class EndpointStore: ObservableObject {
     }
 
     // MARK: - Turn Execution & after_seq Real-Time Event Streaming
+
+    @Published private(set) var backgroundTasks: [BackgroundTaskDTO] = []
+    func loadBackgroundTasks() async {
+        guard let client = activeClient, !isChatOnly, !selectedSessionID.isEmpty else { return }
+        let sid = selectedSessionID
+        let previous = backgroundTasks
+        guard let tasks = try? await client.backgroundTasks(sessionID: sid),
+              client === activeClient, sid == selectedSessionID else { return }
+        let changed = backgroundTasks.filter { !previous.contains($0) }
+        backgroundTasks = changed + tasks.filter { task in !changed.contains { $0.id == task.id } }
+    }
+
+    func cancelTask(_ task: BackgroundTaskDTO) async {
+        guard task.sessionId == selectedSessionID else { return }
+        do { try await activeClient?.cancelTask(task) }
+        catch { connectionError = error.localizedDescription }
+    }
+
+    func resumeTask(_ task: BackgroundTaskDTO, prompt: String) {
+        guard task.sessionId == selectedSessionID, !isChatOnly else { return }
+        submitTurn(text: "请调用 subagent 继续子任务 agent_id=\(task.id)，追加要求为\n\(prompt)", attachments: [])
+    }
 
     func sendTurn() {
         guard canSend else { return }
@@ -1764,6 +1790,10 @@ final class EndpointStore: ObservableObject {
             }
         }
 
+        if let task = ev.taskUpdated, task.sessionId == selectedSessionID {
+            backgroundTasks.removeAll { $0.id == task.id }
+            backgroundTasks.insert(task, at: 0)
+        }
         if let activity = ev.activityLogged {
             if !(activeSessionDetail?.activityLogs.contains(where: { !activity.id.isEmpty && $0.id == activity.id }) ?? false) {
                 activeSessionDetail?.activityLogs.append(activity)
@@ -2096,6 +2126,101 @@ final class EndpointStore: ObservableObject {
         guard client === activeClient, selectedProjectID == projectID else { return }
         memories.removeAll { $0.slug == saved.slug }
         memories.insert(saved, at: 0)
+        await refreshMemories()
+    }
+
+    func refreshMemories() async {
+        guard let client = activeClient else { return }
+        let pid = selectedProjectID
+        do {
+            let res = try await client.listMemoriesWithState(projectID: pid)
+            guard client === activeClient, pid == selectedProjectID else { return }
+            memories = res.memories
+            memoryConsolidationState = res.state
+        } catch {
+            // Keep existing memories on transient refresh errors.
+        }
+    }
+
+    func extractMemoriesFromCurrentSession() async throws -> String {
+        guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
+        let pid = selectedProjectID
+        let sid = selectedSessionID
+        guard !sid.isEmpty else {
+            throw NSError(domain: "Memory", code: 1, userInfo: [NSLocalizedDescriptionKey: "请先选择一个会话"])
+        }
+        memoryActionBusy = true
+        defer { memoryActionBusy = false }
+        let res = try await client.extractMemoriesFromSession(
+            projectID: pid,
+            sessionID: sid,
+            modelProfileID: auxiliaryID
+        )
+        guard client === activeClient, pid == selectedProjectID else { return "" }
+        if let state = res.consolidationState {
+            memoryConsolidationState = state
+        }
+        await refreshMemories()
+        let note = res.note ?? "记忆提取完成"
+        memoryActionNotice = note
+        return note
+    }
+
+    func consolidateMemories(force: Bool = true) async throws -> String {
+        guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
+        let pid = selectedProjectID
+        memoryActionBusy = true
+        defer { memoryActionBusy = false }
+        let res = try await client.consolidateMemories(
+            projectID: pid,
+            modelProfileID: auxiliaryID,
+            force: force
+        )
+        guard client === activeClient, pid == selectedProjectID else { return "" }
+        if let updated = res.memories {
+            memories = updated
+        }
+        if let state = res.consolidationState {
+            memoryConsolidationState = state
+        }
+        let note = res.note ?? "记忆整合完成"
+        memoryActionNotice = note
+        return note
+    }
+
+    func rollbackMemoryConsolidation() async throws -> String {
+        guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
+        let pid = selectedProjectID
+        memoryActionBusy = true
+        defer { memoryActionBusy = false }
+        let res = try await client.rollbackMemoryConsolidation(projectID: pid)
+        guard client === activeClient, pid == selectedProjectID else { return "" }
+        if let restored = res.memories {
+            memories = restored
+        }
+        if let state = res.consolidationState {
+            memoryConsolidationState = state
+        }
+        let note = res.note ?? "已回退上次整合"
+        memoryActionNotice = note
+        return note
+    }
+
+    func saveProjectPolicy(_ policy: ExecutionPolicyDTO) async throws {
+        guard let client = activeClient else { throw URLError(.notConnectedToInternet) }
+        guard var proj = currentProject else {
+            throw NSError(domain: "Project", code: 1, userInfo: [NSLocalizedDescriptionKey: "请先选择工作区"])
+        }
+        proj.defaultPolicy = policy
+        let saved = try await client.upsertProject(
+            proj,
+            gitSecret: nil,
+            updateFields: supportsProjectPolicy ? ["default_policy"] : nil
+        )
+        guard client === activeClient else { return }
+        if let idx = projects.firstIndex(where: { $0.id == saved.id }) {
+            projects[idx] = saved
+        }
     }
 
     func deleteMemory(slug: String) {

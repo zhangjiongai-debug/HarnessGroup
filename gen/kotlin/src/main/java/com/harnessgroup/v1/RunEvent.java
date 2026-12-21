@@ -75,6 +75,7 @@ private static final long serialVersionUID = 0L;
     CHECKPOINT_CREATED(20),
     BROWSER_STATE(21),
     ACTIVITY_LOGGED(22),
+    TASK_UPDATED(23),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -110,6 +111,7 @@ private static final long serialVersionUID = 0L;
         case 20: return CHECKPOINT_CREATED;
         case 21: return BROWSER_STATE;
         case 22: return ACTIVITY_LOGGED;
+        case 23: return TASK_UPDATED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -936,6 +938,45 @@ private static final long serialVersionUID = 0L;
     tmp.writeTo(output);
   }
 
+  public static final int TASK_UPDATED_FIELD_NUMBER = 23;
+  /**
+   * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+   * @return Whether the taskUpdated field is set.
+   */
+  @java.lang.Override
+  public boolean hasTaskUpdated() {
+    return payloadCase_ == 23;
+  }
+  /**
+   * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+   * @return The taskUpdated.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.BackgroundTask getTaskUpdated() {
+    if (payloadCase_ == 23) {
+       return (com.harnessgroup.v1.BackgroundTask) payload_;
+    }
+    return com.harnessgroup.v1.BackgroundTask.getDefaultInstance();
+  }
+  /**
+   * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.BackgroundTaskOrBuilder getTaskUpdatedOrBuilder() {
+    if (payloadCase_ == 23) {
+       return (com.harnessgroup.v1.BackgroundTask) payload_;
+    }
+    return com.harnessgroup.v1.BackgroundTask.getDefaultInstance();
+  }
+  private void writeTaskUpdatedField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.BackgroundTask tmp = (com.harnessgroup.v1.BackgroundTask) payload_;
+    output.writeUInt32NoTag(186);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -1015,6 +1056,9 @@ private static final long serialVersionUID = 0L;
     }
     if (payloadCase_ == 22) {
       writeActivityLoggedField(output);
+    }
+    if (payloadCase_ == 23) {
+      writeTaskUpdatedField(output);
     }
     getUnknownFields().writeTo(output);
   }
@@ -1104,6 +1148,10 @@ private static final long serialVersionUID = 0L;
     if (payloadCase_ == 22) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(22, (com.harnessgroup.v1.ActivityEntry) payload_);
+    }
+    if (payloadCase_ == 23) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(23, (com.harnessgroup.v1.BackgroundTask) payload_);
     }
     return size;
   }
@@ -1211,6 +1259,10 @@ private static final long serialVersionUID = 0L;
         if (!getActivityLogged()
             .equals(other.getActivityLogged())) return false;
         break;
+      case 23:
+        if (!getTaskUpdated()
+            .equals(other.getTaskUpdated())) return false;
+        break;
       case 0:
       default:
     }
@@ -1307,6 +1359,10 @@ private static final long serialVersionUID = 0L;
       case 22:
         hash = (37 * hash) + ACTIVITY_LOGGED_FIELD_NUMBER;
         hash = (53 * hash) + getActivityLogged().hashCode();
+        break;
+      case 23:
+        hash = (37 * hash) + TASK_UPDATED_FIELD_NUMBER;
+        hash = (53 * hash) + getTaskUpdated().hashCode();
         break;
       case 0:
       default:
@@ -1497,9 +1553,12 @@ private static final long serialVersionUID = 0L;
       if (activityLoggedBuilder_ != null) {
         activityLoggedBuilder_.clear();
       }
+      if (taskUpdatedBuilder_ != null) {
+        taskUpdatedBuilder_.clear();
+      }
       payloadCase_ = 0;
       payload_ = null;
-      bitField0_ = (bitField0_ & ~0x003ffff0);
+      bitField0_ = (bitField0_ & ~0x007ffff0);
       return this;
     }
 
@@ -1669,6 +1728,13 @@ private static final long serialVersionUID = 0L;
         result.payloadCase_ = 22;
         ;
       }
+      if (((from_bitField0_ & 0x00400000) != 0)) {
+        result.payload_ = taskUpdatedBuilder_ == null
+            ? payload_
+            : taskUpdatedBuilder_.build();
+        result.payloadCase_ = 23;
+        ;
+      }
       to_bitField0_ |= (from_bitField0_ & 0x00002000);
       if ((from_bitField0_ & 0x00002000) != 0) {
         result.payloadCase_ = payloadCase_;
@@ -1786,6 +1852,10 @@ private static final long serialVersionUID = 0L;
         }
         case ACTIVITY_LOGGED: {
           mergeActivityLogged(other.getActivityLogged());
+          break;
+        }
+        case TASK_UPDATED: {
+          mergeTaskUpdated(other.getTaskUpdated());
           break;
         }
         case PAYLOAD_NOT_SET: {
@@ -1908,6 +1978,10 @@ private static final long serialVersionUID = 0L;
               parseActivityLogged(input, extensionRegistry);
               break;
             } // case 178
+            case 186: {
+              parseTaskUpdated(input, extensionRegistry);
+              break;
+            } // case 186
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1932,7 +2006,7 @@ private static final long serialVersionUID = 0L;
     }
 
     public Builder clearPayload() {
-      bitField0_ = (bitField0_ & ~0x003ffff0);
+      bitField0_ = (bitField0_ & ~0x007ffff0);
       payloadCase_ = 0;
       payload_ = null;
       onChanged();
@@ -1941,7 +2015,7 @@ private static final long serialVersionUID = 0L;
 
 
     private void clearPayloadHasBits() {
-      bitField0_ = (bitField0_ & ~0x003ffff0);
+      bitField0_ = (bitField0_ & ~0x007ffff0);
     }
 
     private int bitField0_;
@@ -5279,6 +5353,183 @@ private static final long serialVersionUID = 0L;
         payloadCase_ = 22;
         bitField0_ |= 0x00200000; // fallthrough
       case 22:
+        break;
+      }
+    }
+
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.BackgroundTask, com.harnessgroup.v1.BackgroundTask.Builder, com.harnessgroup.v1.BackgroundTaskOrBuilder> taskUpdatedBuilder_;
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     * @return Whether the taskUpdated field is set.
+     */
+    @java.lang.Override
+    public boolean hasTaskUpdated() {
+      return payloadCase_ == 23;
+    }
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     * @return The taskUpdated.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.BackgroundTask getTaskUpdated() {
+      if (taskUpdatedBuilder_ == null) {
+        if (payloadCase_ == 23) {
+          return (com.harnessgroup.v1.BackgroundTask) payload_;
+        }
+        return com.harnessgroup.v1.BackgroundTask.getDefaultInstance();
+      } else {
+        if (payloadCase_ == 23) {
+          return taskUpdatedBuilder_.getMessage();
+        }
+        return com.harnessgroup.v1.BackgroundTask.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     */
+    public Builder setTaskUpdated(com.harnessgroup.v1.BackgroundTask value) {
+      if (taskUpdatedBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        payload_ = value;
+        onChanged();
+      } else {
+        taskUpdatedBuilder_.setMessage(value);
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 23;
+        bitField0_ |= 0x00400000; // fallthrough
+      case 23:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     */
+    public Builder setTaskUpdated(
+        com.harnessgroup.v1.BackgroundTask.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setTaskUpdated(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     */
+    public Builder mergeTaskUpdated(com.harnessgroup.v1.BackgroundTask value) {
+      if (taskUpdatedBuilder_ == null) {
+        if (payloadCase_ == 23 &&
+            payload_ != com.harnessgroup.v1.BackgroundTask.getDefaultInstance()) {
+          payload_ = com.harnessgroup.v1.BackgroundTask.newBuilder((com.harnessgroup.v1.BackgroundTask) payload_)
+              .mergeFrom(value).buildPartial();
+        } else {
+          payload_ = value;
+        }
+        onChanged();
+      } else {
+        if (payloadCase_ == 23) {
+          taskUpdatedBuilder_.mergeFrom(value);
+        } else {
+          taskUpdatedBuilder_.setMessage(value);
+        }
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 23;
+        bitField0_ |= 0x00400000; // fallthrough
+      case 23:
+        break;
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     */
+    public Builder clearTaskUpdated() {
+      if (taskUpdatedBuilder_ == null) {
+        if (payloadCase_ == 23) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00400000);
+          payload_ = null;
+          onChanged();
+        }
+      } else {
+        if (payloadCase_ == 23) {
+          payloadCase_ = 0;
+          bitField0_ = (bitField0_ & ~0x00400000);
+          payload_ = null;
+        }
+        taskUpdatedBuilder_.clear();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     */
+    public com.harnessgroup.v1.BackgroundTask.Builder getTaskUpdatedBuilder() {
+      return internalGetTaskUpdatedFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.BackgroundTaskOrBuilder getTaskUpdatedOrBuilder() {
+      if ((payloadCase_ == 23) && (taskUpdatedBuilder_ != null)) {
+        return taskUpdatedBuilder_.getMessageOrBuilder();
+      } else {
+        if (payloadCase_ == 23) {
+          return (com.harnessgroup.v1.BackgroundTask) payload_;
+        }
+        return com.harnessgroup.v1.BackgroundTask.getDefaultInstance();
+      }
+    }
+    /**
+     * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.BackgroundTask, com.harnessgroup.v1.BackgroundTask.Builder, com.harnessgroup.v1.BackgroundTaskOrBuilder> 
+        internalGetTaskUpdatedFieldBuilder() {
+      if (taskUpdatedBuilder_ == null) {
+        if (!(payloadCase_ == 23)) {
+          payload_ = com.harnessgroup.v1.BackgroundTask.getDefaultInstance();
+        }
+        taskUpdatedBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.BackgroundTask, com.harnessgroup.v1.BackgroundTask.Builder, com.harnessgroup.v1.BackgroundTaskOrBuilder>(
+                (com.harnessgroup.v1.BackgroundTask) payload_,
+                getParentForChildren(),
+                isClean());
+        payload_ = null;
+      }
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 23;
+        bitField0_ |= 0x00400000; // fallthrough
+      case 23:
+        break;
+      }
+      onChanged();
+      return taskUpdatedBuilder_;
+    }
+    private void parseTaskUpdated(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      input.readMessage(
+          internalGetTaskUpdatedFieldBuilder().getBuilder(),
+          extensionRegistry);
+      switch (payloadCase_) {
+      default:
+        clearPayloadHasBits(); // fallthrough
+      case 0:
+        payloadCase_ = 23;
+        bitField0_ |= 0x00400000; // fallthrough
+      case 23:
         break;
       }
     }

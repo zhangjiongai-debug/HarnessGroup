@@ -50,4 +50,22 @@ public interface ShellHookSpecOrBuilder extends
    * @return The timeoutSec.
    */
   int getTimeoutSec();
+
+  /**
+   * <code>bool disabled = 5 [json_name = "disabled"];</code>
+   * @return The disabled.
+   */
+  boolean getDisabled();
+
+  /**
+   * <code>string name = 6 [json_name = "name"];</code>
+   * @return The name.
+   */
+  java.lang.String getName();
+  /**
+   * <code>string name = 6 [json_name = "name"];</code>
+   * @return The bytes for name.
+   */
+  com.google.protobuf.ByteString
+      getNameBytes();
 }

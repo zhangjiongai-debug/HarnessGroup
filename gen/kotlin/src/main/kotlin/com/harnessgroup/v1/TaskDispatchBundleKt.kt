@@ -1044,6 +1044,77 @@ public object TaskDispatchBundleKt {
     public fun clearChatOnly() {
       _builder.clearChatOnly()
     }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class PreviousTasksProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];`
+     */
+     public val previousTasks: com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.BackgroundTask, PreviousTasksProxy>
+      @kotlin.jvm.JvmSynthetic
+  get() = com.google.protobuf.kotlin.DslList(
+        _builder.previousTasksList
+      )
+    /**
+     * `repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];`
+     * @param value The previousTasks to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addPreviousTasks")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.BackgroundTask, PreviousTasksProxy>.add(value: com.harnessgroup.v1.BackgroundTask) {
+      _builder.addPreviousTasks(value)
+    }
+    /**
+     * `repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];`
+     * @param value The previousTasks to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignPreviousTasks")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.BackgroundTask, PreviousTasksProxy>.plusAssign(value: com.harnessgroup.v1.BackgroundTask) {
+      add(value)
+    }
+    /**
+     * `repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];`
+     * @param values The previousTasks to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllPreviousTasks")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.BackgroundTask, PreviousTasksProxy>.addAll(values: kotlin.collections.Iterable<com.harnessgroup.v1.BackgroundTask>) {
+      _builder.addAllPreviousTasks(values)
+    }
+    /**
+     * `repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];`
+     * @param values The previousTasks to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllPreviousTasks")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.BackgroundTask, PreviousTasksProxy>.plusAssign(values: kotlin.collections.Iterable<com.harnessgroup.v1.BackgroundTask>) {
+      addAll(values)
+    }
+    /**
+     * `repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];`
+     * @param index The index to set the value at.
+     * @param value The previousTasks to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setPreviousTasks")
+    public operator fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.BackgroundTask, PreviousTasksProxy>.set(index: kotlin.Int, value: com.harnessgroup.v1.BackgroundTask) {
+      _builder.setPreviousTasks(index, value)
+    }
+    /**
+     * `repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("clearPreviousTasks")
+    public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.BackgroundTask, PreviousTasksProxy>.clear() {
+      _builder.clearPreviousTasks()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

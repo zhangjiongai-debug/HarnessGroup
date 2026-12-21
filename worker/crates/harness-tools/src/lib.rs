@@ -5,6 +5,7 @@ pub mod images;
 pub mod mcp;
 pub mod permissions;
 pub mod skills;
+pub mod tasks;
 pub mod tool_access;
 pub mod web_fetch;
 
@@ -17,8 +18,8 @@ use std::time::Duration;
 use dashmap::DashMap;
 use harness_llm::ToolDefinition;
 use harness_proto::harness::v1::{
-    BrowserPageState, CheckpointRecord, FileChangeDiff, ImageRef, McpDiscovery, SandboxPolicy,
-    TodoItem, TodoStatus,
+    BrowserPageState, CheckpointRecord, FileChangeDiff, ImageRef, McpDiscovery, MemoryItem,
+    MemoryMutation, MemoryMutationOp, SandboxPolicy, TodoItem, TodoStatus,
 };
 use harness_sandbox::{run_shell_command, ProcessRegistry, SandboxConfig};
 use ignore::WalkBuilder;
@@ -227,9 +228,11 @@ pub struct ToolSuite {
     pub proc_registry: Arc<ProcessRegistry>,
     observations: DashMap<PathBuf, [u8; 32]>,
     todos: Mutex<Vec<TodoItem>>,
+    pub tasks: Arc<tasks::Tasks>,
+    pub owner: String,
     background: Arc<Mutex<BackgroundJobs>>,
     bg_notify: Arc<tokio::sync::Notify>,
-    stop_jobs: CancellationToken,
+
     pub artifacts: Option<artifacts::ArtifactClient>,
     github_auth: Option<Arc<EphemeralGitHubAuth>>,
     mcp_status_sink: Option<Arc<dyn Fn(McpDiscovery) + Send + Sync>>,
@@ -240,6 +243,9 @@ pub struct ToolSuite {
     pub browser: Option<Arc<BrowserManager>>,
     browser_state_sink: Option<Arc<dyn Fn(BrowserPageState) + Send + Sync>>,
     pub tool_access: ToolAccessConfig,
+    pub memory_enabled: bool,
+    known_memories: Mutex<Vec<MemoryItem>>,
+    memory_mutations: Mutex<Vec<MemoryMutation>>,
 }
 
 impl ToolSuite {
@@ -269,9 +275,11 @@ impl ToolSuite {
             proc_registry,
             observations: DashMap::new(),
             todos: Mutex::new(initial_todos),
+            tasks: Arc::default(),
+            owner: "main".into(),
             background: Arc::default(),
             bg_notify: Arc::new(tokio::sync::Notify::new()),
-            stop_jobs: CancellationToken::new(),
+
             artifacts: None,
             github_auth: None,
             mcp_status_sink: None,
@@ -282,7 +290,31 @@ impl ToolSuite {
             browser: None,
             browser_state_sink: None,
             tool_access: ToolAccessConfig::default(),
+            memory_enabled: false,
+            known_memories: Mutex::new(Vec::new()),
+            memory_mutations: Mutex::new(Vec::new()),
         }
+    }
+
+    pub fn with_memories(mut self, enabled: bool, memories: Vec<MemoryItem>) -> Self {
+        self.memory_enabled = enabled;
+        self.known_memories = Mutex::new(memories);
+        self
+    }
+
+    pub fn drain_memory_mutations(&self) -> Vec<MemoryMutation> {
+        let mut g = self
+            .memory_mutations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        std::mem::take(&mut *g)
+    }
+
+    pub fn current_memories(&self) -> Vec<MemoryItem> {
+        self.known_memories
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default()
     }
 
     pub fn with_tool_access(mut self, cfg: ToolAccessConfig) -> Self {
@@ -340,8 +372,8 @@ impl ToolSuite {
         self.todos.lock().map(|g| g.clone()).unwrap_or_default()
     }
 
-    // Each invocation owns its checklist and file versions. Processes and
-    // background delivery still belong to the enclosing run.
+    // Each child drains its own command output. The enclosing run keeps the
+    // shared registry for inspection, cancellation and process cleanup.
     pub fn for_subagent(&self) -> Self {
         Self {
             workspace: self.workspace.clone(),
@@ -352,9 +384,11 @@ impl ToolSuite {
             proc_registry: self.proc_registry.clone(),
             observations: DashMap::new(),
             todos: Mutex::default(),
-            background: self.background.clone(),
-            bg_notify: self.bg_notify.clone(),
-            stop_jobs: self.stop_jobs.clone(),
+            tasks: self.tasks.clone(),
+            owner: self.owner.clone(),
+            background: Arc::default(),
+            bg_notify: Arc::default(),
+
             artifacts: self.artifacts.clone(),
             github_auth: self.github_auth.clone(),
             mcp_status_sink: self.mcp_status_sink.clone(),
@@ -365,6 +399,9 @@ impl ToolSuite {
             browser: self.browser.clone(),
             browser_state_sink: self.browser_state_sink.clone(),
             tool_access: self.tool_access.for_subagent(false),
+            memory_enabled: false,
+            known_memories: Mutex::new(Vec::new()),
+            memory_mutations: Mutex::new(Vec::new()),
         }
     }
 
@@ -401,7 +438,6 @@ impl ToolSuite {
     }
 
     pub async fn finish_background(&self) -> Vec<String> {
-        self.stop_jobs.cancel();
         let mut remaining = Vec::new();
         let wait = CancellationToken::new();
         while self.has_background_work() {
@@ -558,6 +594,27 @@ impl ToolSuite {
             },
         ];
 
+        if self.memory_enabled {
+            defs.push(ToolDefinition {
+                name: "save_memory".to_string(),
+                description: "Save a durable memory for future sessions (user preference, feedback, project fact, or reference).".to_string(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string", "description": "Short memorable title" },
+                        "type": {
+                            "type": "string",
+                            "enum": ["user", "feedback", "project", "reference"],
+                            "description": "Memory category"
+                        },
+                        "description": { "type": "string", "description": "One-line summary" },
+                        "body": { "type": "string", "description": "Full durable memory content" }
+                    },
+                    "required": ["name", "type", "description", "body"]
+                }),
+            });
+        }
+
         if !self.skills.is_empty() {
             defs.push(ToolDefinition {
                 name: "load_skill".to_string(),
@@ -574,13 +631,69 @@ impl ToolSuite {
             });
         }
 
+        for (name, description) in [
+            (
+                "create_worktree",
+                "Prepare a named isolated snapshot for a subagent in this run",
+            ),
+            (
+                "remove_worktree",
+                "Release an unused clean worktree. Refuses unsaved changes",
+            ),
+        ] {
+            defs.push(ToolDefinition {
+                name: name.into(),
+                description: description.into(),
+                input_schema: json!({
+                   "type":"object","properties":{"name":{"type":"string"}},"required":["name"]
+                }),
+            });
+        }
+        for (name, key, help) in [
+            (
+                "check_background",
+                "job_id",
+                "List background commands or inspect one by job_id. Set cancel=true to stop it.",
+            ),
+            (
+                "cancel_background",
+                "job_id",
+                "Cancel one background command",
+            ),
+            (
+                "subagent_status",
+                "agent_id",
+                "List child agents or inspect one including its review patch",
+            ),
+            (
+                "cancel_subagent",
+                "agent_id",
+                "Cancel one child without stopping its parent",
+            ),
+        ] {
+            defs.push(ToolDefinition {
+                name: name.into(),
+                description: help.into(),
+                input_schema: json!({
+                   "type":"object",
+                   "properties":{(key):{"type":"string"},"cancel":{"type":"boolean"}},
+                   "required":if name.starts_with("cancel"){vec![key]}else{vec![]}
+                }),
+            });
+        }
         defs.push(ToolDefinition {
             name: "subagent".to_string(),
-            description: "Delegate a focused subtask to an isolated child agent with its own context, turn limit, and timeout.".to_string(),
+            description: "Delegate a focused task. Inspect agents/*.md for available roles. Pass agent_id with a new prompt to resume a previous child. Isolated worktrees return a review patch, never merged automatically.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "prompt": { "type": "string", "description": "Clear task description and expected output for the subagent" },
+                    "role":{"type":"string","description":"Profile from agents/<role>.md"},
+                    "agent_id":{"type":"string","description":"Resume a previous agent in this session"},
+                    "model":{"type":"string","enum":["light","main"]},
+                    "token_budget":{"type":"integer","minimum":1},
+                    "worktree":{"type":"string","description":"auto or a unique name for independent edits. Inspect patch via subagent_status."},
+                    "run_in_background":{"type":"boolean","description":"Return agent_id immediately. Use a worktree for edits."},
                     "lightweight":{"type":"boolean","description":"Use auxiliary model for a small task"},
                     "readonly": { "type": "boolean", "description": "Restrict subagent to read-only inspection tools (default false)" },
                     "max_turns": { "type": "integer", "description": "Optional turn ceiling override (defaults to policy subagent_max_turns)" },
@@ -864,6 +977,9 @@ impl ToolSuite {
         cancel: &CancellationToken,
     ) -> ToolExecutionOutput {
         let mut out = match tool_name {
+            "check_background" | "cancel_background" | "subagent_status" | "cancel_subagent" => {
+                self.tasks.manage(tool_name, input)
+            }
             "bash" => self.exec_bash(input, cancel).await,
             "list_artifacts" => {
                 artifacts::lookup(self.artifacts.as_ref(), None, input, cancel).await
@@ -886,6 +1002,7 @@ impl ToolSuite {
             "grep" => self.exec_grep(input),
             "web_fetch" => self.exec_web_fetch(input, cancel).await,
             "todo_write" => self.exec_todo_write(input),
+            "save_memory" => self.exec_save_memory(input),
             "load_skill" => self.exec_load_skill(input),
             "connect_mcp" => self.exec_connect_mcp(input).await,
             other if other.starts_with("browser_") => {
@@ -1019,29 +1136,46 @@ impl ToolSuite {
             .and_then(Value::as_bool)
             .unwrap_or(false)
         {
-            let job_id = format!("bg_{}", &Uuid::new_v4().simple().to_string()[..8]);
+            let job_id = format!("bg_{}", Uuid::new_v4().simple());
             let cmd_owned = cmd.to_string();
             let reg = Arc::clone(&self.proc_registry);
             let jobs = Arc::clone(&self.background);
             let notify = Arc::clone(&self.bg_notify);
             let gh_bg = self.github_auth.clone();
             let runtime = self.runtime_dir.clone();
-            let cancel_clone = cancel.clone();
-            let stop = self.stop_jobs.clone();
+            let cancel_clone = cancel.child_token();
+
             let jid = job_id.clone();
+            let tasks = self.tasks.clone();
+            let mut task = harness_proto::harness::v1::BackgroundTask {
+                id: jid.clone(),
+                owner: self.owner.clone(),
+                kind: "bash".into(),
+                request_json: json!({"command":cmd}).to_string(),
+                ..Default::default()
+            };
+            if let Err(e) = tasks.start(&mut task, cancel_clone.clone()) {
+                return ToolExecutionOutput::err(e);
+            }
             jobs.lock().unwrap_or_else(|e| e.into_inner()).running += 1;
             tokio::spawn(async move {
-                let outcome = tokio::select! {
-                    biased;
-                    _ = stop.cancelled() => Err(harness_sandbox::SandboxError::Cancelled),
-                    result = run_shell_command(
-                        &cmd_owned,
-                        &sb_cfg,
-                        Duration::from_secs(1800),
-                        &reg,
-                        &cancel_clone,
-                    ) => result,
-                };
+                let outcome = run_shell_command(
+                    &cmd_owned,
+                    &sb_cfg,
+                    Duration::from_secs(timeout_secs),
+                    &reg,
+                    &cancel_clone,
+                )
+                .await;
+                task.exit_code = outcome.as_ref().map(|r| r.exit_code).unwrap_or(-1);
+                task.status = if cancel_clone.is_cancelled() {
+                    "cancelled"
+                } else if task.exit_code == 0 {
+                    "completed"
+                } else {
+                    "failed"
+                }
+                .into();
                 let summary = match outcome {
                     Ok(res) => format!(
                         "<background-results job=\"{jid}\" exit_code=\"{}\">\n{}\n{}</background-results>",
@@ -1054,6 +1188,9 @@ impl ToolSuite {
                     .map(|g| g.redact(&summary))
                     .unwrap_or(summary);
                 let result = persist_large_output(&runtime, "background", &safe);
+                task.finished_at_ms = tasks::timestamp();
+                task.output = result.clone();
+                tasks.publish(&task);
                 let mut state = jobs.lock().unwrap_or_else(|e| e.into_inner());
                 state.ready.push(result);
                 state.running -= 1;
@@ -1602,7 +1739,8 @@ impl ToolSuite {
         let mut candidate_files: Vec<PathBuf> = Vec::new();
 
         if target.is_dir() {
-            let include_hidden = include_raw.is_some_and(|i| i.starts_with('.') || i.contains("/."))
+            let include_hidden = include_raw
+                .is_some_and(|i| i.starts_with('.') || i.contains("/."))
                 || target
                     .file_name()
                     .and_then(|n| n.to_str())
@@ -1761,7 +1899,11 @@ impl ToolSuite {
         ToolExecutionOutput::ok(output_lines.join("\n"))
     }
 
-    async fn exec_web_fetch(&self, input: &Value, cancel: &CancellationToken) -> ToolExecutionOutput {
+    async fn exec_web_fetch(
+        &self,
+        input: &Value,
+        cancel: &CancellationToken,
+    ) -> ToolExecutionOutput {
         let Some(url) = input.get("url").and_then(Value::as_str) else {
             return ToolExecutionOutput::err("url is required");
         };
@@ -1829,6 +1971,90 @@ impl ToolSuite {
         let mut out = ToolExecutionOutput::ok(format!("Updated {} todo items.", items.len()));
         out.updated_todos = Some(items);
         out
+    }
+
+    fn exec_save_memory(&self, input: &Value) -> ToolExecutionOutput {
+        if !self.memory_enabled {
+            return ToolExecutionOutput::err("Memory is disabled for this session.");
+        }
+        let name = input
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+        if name.is_empty() {
+            return ToolExecutionOutput::err("Memory name cannot be empty");
+        }
+        let mtype = input
+            .get("type")
+            .and_then(Value::as_str)
+            .map(|s| s.trim().to_ascii_lowercase())
+            .unwrap_or_default();
+        if !is_valid_memory_type(&mtype) {
+            return ToolExecutionOutput::err(format!("Unknown memory type: {mtype}"));
+        }
+        let description = input
+            .get("description")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+        let raw_body = input.get("body").and_then(Value::as_str).unwrap_or("");
+        let body = strip_leading_frontmatter(raw_body);
+        if description.is_empty() || body.is_empty() {
+            return ToolExecutionOutput::err("Memory description and body are required");
+        }
+        let slug = slugify_memory_name(name);
+
+        let mut known = self
+            .known_memories
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut mutations = self
+            .memory_mutations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+
+        // Preserve the initial snapshot version if this slug was already mutated earlier in the same run.
+        let expected_version = if let Some(prev) = mutations
+            .iter()
+            .find(|m| m.item.as_ref().is_some_and(|i| i.slug == slug))
+        {
+            prev.expected_version
+        } else {
+            known
+                .iter()
+                .find(|m| m.slug == slug)
+                .map(|m| m.version)
+                .unwrap_or(0)
+        };
+
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let item = MemoryItem {
+            slug: slug.clone(),
+            name: name.to_string(),
+            memory_type: mtype,
+            description: description.to_string(),
+            body,
+            version: expected_version,
+            updated_at_unix_ms: now_ms,
+        };
+
+        if let Some(slot) = known.iter_mut().find(|m| m.slug == slug) {
+            *slot = item.clone();
+        } else {
+            known.push(item.clone());
+        }
+        mutations.retain(|m| m.item.as_ref().is_none_or(|i| i.slug != slug));
+        mutations.push(MemoryMutation {
+            op: MemoryMutationOp::Upsert as i32,
+            item: Some(item),
+            expected_version,
+        });
+
+        ToolExecutionOutput::ok(format!("Saved memory {slug}"))
     }
 
     fn exec_load_skill(&self, input: &Value) -> ToolExecutionOutput {
@@ -2061,6 +2287,86 @@ pub fn browser_tool_definitions() -> Vec<ToolDefinition> {
     ]
 }
 
+const TEMPORARY_MEMORY_MARKERS: [&str; 17] = [
+    "this session",
+    "current session",
+    "this turn",
+    "current turn",
+    "this task",
+    "current task",
+    "for now",
+    "just this time",
+    "today only",
+    "本次会话",
+    "当前会话",
+    "这一轮",
+    "当前轮次",
+    "本次任务",
+    "当前任务",
+    "暂时",
+    "这次",
+];
+
+pub fn is_valid_memory_type(mtype: &str) -> bool {
+    matches!(mtype, "user" | "feedback" | "project" | "reference")
+}
+
+pub fn slugify_memory_name(name: &str) -> String {
+    let mut out = String::new();
+    let mut prev_dash = false;
+    for ch in name.trim().to_lowercase().chars() {
+        if ch.is_alphanumeric() {
+            out.push(ch);
+            prev_dash = false;
+        } else if !prev_dash && !out.is_empty() {
+            out.push('-');
+            prev_dash = true;
+        }
+    }
+    let trimmed = out.trim_matches('-');
+    let clipped: String = trimmed.chars().take(60).collect();
+    let clipped = clipped.trim_end_matches('-');
+    if clipped.is_empty() {
+        "memory".to_string()
+    } else {
+        clipped.to_string()
+    }
+}
+
+pub fn normalize_memory_text(s: &str) -> String {
+    s.trim()
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub fn strip_leading_frontmatter(body: &str) -> String {
+    let mut out = body.trim().to_string();
+    for _ in 0..3 {
+        if !out.starts_with("---\n") && !out.starts_with("---\r\n") {
+            break;
+        }
+        let rest = out
+            .trim_start_matches("---")
+            .trim_start_matches('\r')
+            .trim_start_matches('\n');
+        let Some(idx) = rest.find("\n---") else {
+            break;
+        };
+        let after = rest[idx + 4..]
+            .trim_start_matches('\r')
+            .trim_start_matches('\n');
+        out = after.trim().to_string();
+    }
+    out
+}
+
+pub fn has_temporary_memory_marker(name: &str, desc: &str, body: &str) -> bool {
+    let hay = normalize_memory_text(&format!("{name}\n{desc}\n{body}"));
+    TEMPORARY_MEMORY_MARKERS.iter().any(|m| hay.contains(m))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2139,6 +2445,48 @@ mod isolation_tests {
             McpHub::default(),
             ProcessRegistry::new(),
         )
+    }
+
+    #[tokio::test]
+    async fn a01_cancel_only_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+        let cancel = CancellationToken::new();
+        let job = tools
+            .exec_bash(
+                &json!({"command":"sleep 20","run_in_background":true}),
+                &cancel,
+            )
+            .await;
+        let id = job
+            .content
+            .split_whitespace()
+            .nth(3)
+            .unwrap()
+            .trim_end_matches('.');
+        tools
+            .exec_bash(
+                &json!({"command":"echo unaffected","run_in_background":true}),
+                &cancel,
+            )
+            .await;
+        assert!(
+            !tools
+                .tasks
+                .manage("cancel_background", &json!({"job_id":id}))
+                .is_error
+        );
+        let results = tokio::time::timeout(Duration::from_secs(4), tools.finish_background())
+            .await
+            .unwrap();
+        assert!(!cancel.is_cancelled());
+        assert_eq!(results.len(), 2);
+        assert_eq!(tools.tasks.get(id).unwrap().status, "cancelled");
+        assert!(tools
+            .tasks
+            .manage("check_background", &json!({}))
+            .content
+            .contains("unaffected"));
     }
 
     #[tokio::test]

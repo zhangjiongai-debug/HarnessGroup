@@ -4,7 +4,7 @@ enum InspectorTab: String, CaseIterable {
     case overview = "工作区"
     case approvals = "审批"
     case activity = "活动"
-    case tasks = "待办"
+    case tasks = "任务"
     case changes = "变更"
     case artifacts = "产物"
     case memory = "记忆"
@@ -98,7 +98,12 @@ struct InspectorColumnView: View {
                             case .overview: overview
                             case .approvals: approvalsSection
                             case .activity: activitySection
-                            case .tasks: todosSection
+                            case .tasks:
+                                Text("后台任务").font(.headline)
+                                if store.backgroundTasks.isEmpty { Text("暂无后台任务").foregroundStyle(.secondary) }
+                                ForEach(store.backgroundTasks) { BackgroundTaskCard(task: $0) }
+                                Divider()
+                                todosSection
                             case .changes: changesSection
                             case .artifacts:
                                 ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
@@ -558,63 +563,7 @@ struct InspectorColumnView: View {
 
     @ViewBuilder
     private var memoriesSection: some View {
-        Text("项目记忆会随任务发送到计算节点。")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-
-        ForEach(store.memories) { m in
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(m.name)
-                        .font(.callout.weight(.semibold))
-                    Text("v\(m.version)")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button(role: .destructive) {
-                        store.deleteMemory(slug: m.slug)
-                    } label: {
-                        Image(systemName: "trash")
-                            .font(.callout)
-                    }
-                    .buttonStyle(.borderless)
-                }
-                Text(m.body)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(8)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
-        }
-
-        Divider()
-        Text("新增项目记忆").font(.callout.weight(.semibold))
-        TextField("标识 Slug (如 coding-style)", text: $newMemSlug)
-            .textFieldStyle(.roundedBorder)
-            .controlSize(.small)
-        TextField("标题", text: $newMemName)
-            .textFieldStyle(.roundedBorder)
-            .controlSize(.small)
-        TextField("记忆内容", text: $newMemBody, axis: .vertical)
-            .lineLimit(3...8)
-            .textFieldStyle(.roundedBorder)
-            .controlSize(.small)
-        Button("保存记忆") {
-            let slug = newMemSlug.isEmpty ? UUID().uuidString.prefix(8).lowercased() : newMemSlug
-            let memory = MemoryItemDTO(slug: slug, name: newMemName.isEmpty ? slug : newMemName, body: newMemBody)
-            let pid = store.selectedProjectID
-            saving = true
-            Task {
-                defer { saving = false }
-                do {
-                    try await store.saveMemory(memory, projectID: pid)
-                    newMemSlug = ""
-                    newMemName = ""
-                    newMemBody = ""
-                } catch { saveError = error.localizedDescription }
-            }
-        }
-        .disabled(saving || newMemBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        MemoryPanelView()
     }
 
 }

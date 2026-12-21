@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
@@ -86,6 +87,51 @@ func normalizeAndValidatePolicy(p *v1.ExecutionPolicy) error {
 			p.Sandbox.ProtectedWritePaths = cleaned
 		}
 	}
+	if len(p.Hooks) > 0 {
+		cleaned := make([]*v1.ShellHookSpec, 0, len(p.Hooks))
+		for i, h := range p.Hooks {
+			if h == nil {
+				continue
+			}
+			switch h.Stage {
+			case v1.HookStage_HOOK_STAGE_USER_PROMPT_SUBMIT,
+				v1.HookStage_HOOK_STAGE_PRE_TOOL_USE,
+				v1.HookStage_HOOK_STAGE_POST_TOOL_USE,
+				v1.HookStage_HOOK_STAGE_STOP:
+			default:
+				return fmt.Errorf("第 %d 条 Shell 钩子缺少有效阶段（UserPromptSubmit/PreToolUse/PostToolUse/Stop）", i+1)
+			}
+			h.Command = strings.TrimSpace(h.Command)
+			if h.Command == "" {
+				return fmt.Errorf("第 %d 条 Shell 钩子的命令不能为空", i+1)
+			}
+			h.Matcher = strings.TrimSpace(h.Matcher)
+			if h.Matcher != "" && h.Matcher != "*" {
+				if _, err := regexp.Compile("^(?:" + h.Matcher + ")$"); err != nil {
+					return fmt.Errorf("第 %d 条 Shell 钩子的工具匹配正则 %q 无效: %v", i+1, h.Matcher, err)
+				}
+			}
+			if h.TimeoutSec <= 0 {
+				h.TimeoutSec = 30
+			} else if h.TimeoutSec > 600 {
+				h.TimeoutSec = 600
+			}
+			h.Name = strings.TrimSpace(h.Name)
+			cleaned = append(cleaned, h)
+		}
+		p.Hooks = cleaned
+	}
+	if p.Memory != nil {
+		if p.Memory.ConsolidateThreshold < 0 {
+			p.Memory.ConsolidateThreshold = 0
+		}
+		if p.Memory.ConsolidateMinNewWrites < 0 {
+			p.Memory.ConsolidateMinNewWrites = 0
+		}
+		if p.Memory.ConsolidateCooldownSec < 0 {
+			p.Memory.ConsolidateCooldownSec = 0
+		}
+	}
 	return nil
 }
 
@@ -101,6 +147,9 @@ func validatePolicyFields(paths []string) error {
 			name = tail
 		} else if tail, ok := strings.CutPrefix(path, "tool_features."); ok {
 			fields = desc.Fields().ByName("tool_features").Message().Fields()
+			name = tail
+		} else if tail, ok := strings.CutPrefix(path, "memory."); ok {
+			fields = desc.Fields().ByName("memory").Message().Fields()
 			name = tail
 		}
 		fd := fields.ByName(protoreflect.Name(name))
@@ -131,8 +180,20 @@ func resolvePolicy(override *v1.ExecutionPolicy, proj *store.StoredProject, path
 	if base.ToolFeatures == nil && (patch.ToolFeatures != nil || hasToolFeaturesField(paths)) {
 		base.ToolFeatures = &v1.ToolFeaturePolicy{}
 	}
+	if base.Memory == nil && (patch.Memory != nil || hasMemoryField(paths)) {
+		base.Memory = &v1.MemoryPolicy{}
+	}
 	applyPolicyFields(base.ProtoReflect(), patch.ProtoReflect(), "", explicit)
 	return base
+}
+
+func hasMemoryField(paths []string) bool {
+	for _, p := range paths {
+		if strings.HasPrefix(p, "memory.") {
+			return true
+		}
+	}
+	return false
 }
 
 func hasSandboxField(paths []string) bool {

@@ -664,6 +664,11 @@ public nonisolated struct HV1TaskDispatchBundle: @unchecked Sendable {
     set {_uniqueStorage()._chatOnly = newValue}
   }
 
+  public var previousTasks: [HV1BackgroundTask] {
+    get {_storage._previousTasks}
+    set {_uniqueStorage()._previousTasks = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -797,6 +802,11 @@ public nonisolated struct HV1TaskCommitBundle: @unchecked Sendable {
   public var activityLogs: [HV1ActivityEntry] {
     get {_storage._activityLogs}
     set {_uniqueStorage()._activityLogs = newValue}
+  }
+
+  public var pendingResults: [String] {
+    get {_storage._pendingResults}
+    set {_uniqueStorage()._pendingResults = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -1110,6 +1120,96 @@ public nonisolated struct HV1McpDiscovery: Sendable {
   public init() {}
 }
 
+public nonisolated struct HV1BackgroundTask: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  public var runID: String = String()
+
+  public var sessionID: String = String()
+
+  public var owner: String = String()
+
+  public var kind: String = String()
+
+  public var status: String = String()
+
+  public var startedAtMs: Int64 = 0
+
+  public var finishedAtMs: Int64 = 0
+
+  public var exitCode: Int32 = 0
+
+  public var output: String = String()
+
+  public var requestJson: String = String()
+
+  public var messages: [HV1ChatMessage] = []
+
+  public var steps: [String] = []
+
+  public var patch: String = String()
+
+  public var worktree: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1ListBackgroundTasksRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1ListBackgroundTasksResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var tasks: [HV1BackgroundTask] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1CancelBackgroundTaskRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  public var runID: String = String()
+
+  public var id: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1CancelBackgroundTaskResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct HV1RunEvent: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1284,6 +1384,14 @@ public nonisolated struct HV1RunEvent: @unchecked Sendable {
     set {_uniqueStorage()._payload = .activityLogged(newValue)}
   }
 
+  public var taskUpdated: HV1BackgroundTask {
+    get {
+      if case .taskUpdated(let v)? = _storage._payload {return v}
+      return HV1BackgroundTask()
+    }
+    set {_uniqueStorage()._payload = .taskUpdated(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Payload: Equatable, Sendable {
@@ -1305,6 +1413,7 @@ public nonisolated struct HV1RunEvent: @unchecked Sendable {
     case checkpointCreated(HV1CheckpointRecord)
     case browserState(HV1BrowserPageState)
     case activityLogged(HV1ActivityEntry)
+    case taskUpdated(HV1BackgroundTask)
 
   }
 
@@ -2428,7 +2537,7 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskDispatchBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0\u{3}session_grants\0\u{1}archive\0\u{3}chat_only\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0\u{3}session_grants\0\u{1}archive\0\u{3}chat_only\0\u{3}previous_tasks\0")
 
   fileprivate class _StorageClass {
     var _tenantID: String = String()
@@ -2457,6 +2566,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
     var _sessionGrants: [HV1SessionGrant] = []
     var _archive: [HV1ChatMessage] = []
     var _chatOnly: Bool = false
+    var _previousTasks: [HV1BackgroundTask] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2493,6 +2603,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       _sessionGrants = source._sessionGrants
       _archive = source._archive
       _chatOnly = source._chatOnly
+      _previousTasks = source._previousTasks
     }
   }
 
@@ -2537,6 +2648,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         case 24: try { try decoder.decodeRepeatedMessageField(value: &_storage._sessionGrants) }()
         case 25: try { try decoder.decodeRepeatedMessageField(value: &_storage._archive) }()
         case 26: try { try decoder.decodeSingularBoolField(value: &_storage._chatOnly) }()
+        case 27: try { try decoder.decodeRepeatedMessageField(value: &_storage._previousTasks) }()
         default: break
         }
       }
@@ -2627,6 +2739,9 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       if _storage._chatOnly != false {
         try visitor.visitSingularBoolField(value: _storage._chatOnly, fieldNumber: 26)
       }
+      if !_storage._previousTasks.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._previousTasks, fieldNumber: 27)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2662,6 +2777,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         if _storage._sessionGrants != rhs_storage._sessionGrants {return false}
         if _storage._archive != rhs_storage._archive {return false}
         if _storage._chatOnly != rhs_storage._chatOnly {return false}
+        if _storage._previousTasks != rhs_storage._previousTasks {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -2673,7 +2789,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
 
 nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskCommitBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}cancelled\0\u{3}error_message\0\u{3}final_messages\0\u{3}final_todos\0\u{3}memory_mutations\0\u{3}git_outcome\0\u{1}artifacts\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pause_reason\0\u{3}pause_detail\0\u{3}goal_unverified_reason\0\u{3}replace_todos\0\u{3}commit_version\0\u{1}checkpoints\0\u{3}checkpoint_blobs\0\u{3}archive_delta\0\u{3}goal_reviews\0\u{3}goal_status\0\u{3}goal_review_entries\0\u{3}activity_logs\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}cancelled\0\u{3}error_message\0\u{3}final_messages\0\u{3}final_todos\0\u{3}memory_mutations\0\u{3}git_outcome\0\u{1}artifacts\0\u{3}usage_records\0\u{3}file_changes\0\u{3}pause_reason\0\u{3}pause_detail\0\u{3}goal_unverified_reason\0\u{3}replace_todos\0\u{3}commit_version\0\u{1}checkpoints\0\u{3}checkpoint_blobs\0\u{3}archive_delta\0\u{3}goal_reviews\0\u{3}goal_status\0\u{3}goal_review_entries\0\u{3}activity_logs\0\u{3}pending_results\0")
 
   fileprivate class _StorageClass {
     var _runID: String = String()
@@ -2699,6 +2815,7 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
     var _goalStatus: HV1GoalStatus = .unspecified
     var _goalReviewEntries: [HV1GoalReviewEntry] = []
     var _activityLogs: [HV1ActivityEntry] = []
+    var _pendingResults: [String] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2732,6 +2849,7 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
       _goalStatus = source._goalStatus
       _goalReviewEntries = source._goalReviewEntries
       _activityLogs = source._activityLogs
+      _pendingResults = source._pendingResults
     }
   }
 
@@ -2773,6 +2891,7 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
         case 21: try { try decoder.decodeSingularEnumField(value: &_storage._goalStatus) }()
         case 22: try { try decoder.decodeRepeatedMessageField(value: &_storage._goalReviewEntries) }()
         case 23: try { try decoder.decodeRepeatedMessageField(value: &_storage._activityLogs) }()
+        case 24: try { try decoder.decodeRepeatedStringField(value: &_storage._pendingResults) }()
         default: break
         }
       }
@@ -2854,6 +2973,9 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
       if !_storage._activityLogs.isEmpty {
         try visitor.visitRepeatedMessageField(value: _storage._activityLogs, fieldNumber: 23)
       }
+      if !_storage._pendingResults.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._pendingResults, fieldNumber: 24)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2886,6 +3008,7 @@ nonisolated extension HV1TaskCommitBundle: SwiftProtobuf.Message, SwiftProtobuf.
         if _storage._goalStatus != rhs_storage._goalStatus {return false}
         if _storage._goalReviewEntries != rhs_storage._goalReviewEntries {return false}
         if _storage._activityLogs != rhs_storage._activityLogs {return false}
+        if _storage._pendingResults != rhs_storage._pendingResults {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -3552,9 +3675,228 @@ nonisolated extension HV1McpDiscovery: SwiftProtobuf.Message, SwiftProtobuf._Mes
   }
 }
 
+nonisolated extension HV1BackgroundTask: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".BackgroundTask"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}run_id\0\u{3}session_id\0\u{1}owner\0\u{1}kind\0\u{1}status\0\u{3}started_at_ms\0\u{3}finished_at_ms\0\u{3}exit_code\0\u{1}output\0\u{3}request_json\0\u{1}messages\0\u{1}steps\0\u{1}patch\0\u{1}worktree\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.owner) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.kind) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.status) }()
+      case 7: try { try decoder.decodeSingularInt64Field(value: &self.startedAtMs) }()
+      case 8: try { try decoder.decodeSingularInt64Field(value: &self.finishedAtMs) }()
+      case 9: try { try decoder.decodeSingularInt32Field(value: &self.exitCode) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.output) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self.requestJson) }()
+      case 12: try { try decoder.decodeRepeatedMessageField(value: &self.messages) }()
+      case 13: try { try decoder.decodeRepeatedStringField(value: &self.steps) }()
+      case 14: try { try decoder.decodeSingularStringField(value: &self.patch) }()
+      case 15: try { try decoder.decodeSingularStringField(value: &self.worktree) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 2)
+    }
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 3)
+    }
+    if !self.owner.isEmpty {
+      try visitor.visitSingularStringField(value: self.owner, fieldNumber: 4)
+    }
+    if !self.kind.isEmpty {
+      try visitor.visitSingularStringField(value: self.kind, fieldNumber: 5)
+    }
+    if !self.status.isEmpty {
+      try visitor.visitSingularStringField(value: self.status, fieldNumber: 6)
+    }
+    if self.startedAtMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.startedAtMs, fieldNumber: 7)
+    }
+    if self.finishedAtMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.finishedAtMs, fieldNumber: 8)
+    }
+    if self.exitCode != 0 {
+      try visitor.visitSingularInt32Field(value: self.exitCode, fieldNumber: 9)
+    }
+    if !self.output.isEmpty {
+      try visitor.visitSingularStringField(value: self.output, fieldNumber: 10)
+    }
+    if !self.requestJson.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestJson, fieldNumber: 11)
+    }
+    if !self.messages.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.messages, fieldNumber: 12)
+    }
+    if !self.steps.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.steps, fieldNumber: 13)
+    }
+    if !self.patch.isEmpty {
+      try visitor.visitSingularStringField(value: self.patch, fieldNumber: 14)
+    }
+    if !self.worktree.isEmpty {
+      try visitor.visitSingularStringField(value: self.worktree, fieldNumber: 15)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1BackgroundTask, rhs: HV1BackgroundTask) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.runID != rhs.runID {return false}
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.owner != rhs.owner {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.status != rhs.status {return false}
+    if lhs.startedAtMs != rhs.startedAtMs {return false}
+    if lhs.finishedAtMs != rhs.finishedAtMs {return false}
+    if lhs.exitCode != rhs.exitCode {return false}
+    if lhs.output != rhs.output {return false}
+    if lhs.requestJson != rhs.requestJson {return false}
+    if lhs.messages != rhs.messages {return false}
+    if lhs.steps != rhs.steps {return false}
+    if lhs.patch != rhs.patch {return false}
+    if lhs.worktree != rhs.worktree {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ListBackgroundTasksRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListBackgroundTasksRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ListBackgroundTasksRequest, rhs: HV1ListBackgroundTasksRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ListBackgroundTasksResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListBackgroundTasksResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}tasks\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.tasks) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.tasks.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.tasks, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ListBackgroundTasksResponse, rhs: HV1ListBackgroundTasksResponse) -> Bool {
+    if lhs.tasks != rhs.tasks {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CancelBackgroundTaskRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CancelBackgroundTaskRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}run_id\0\u{1}id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.runID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.runID.isEmpty {
+      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 2)
+    }
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CancelBackgroundTaskRequest, rhs: HV1CancelBackgroundTaskRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.runID != rhs.runID {return false}
+    if lhs.id != rhs.id {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1CancelBackgroundTaskResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CancelBackgroundTaskResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1CancelBackgroundTaskResponse, rhs: HV1CancelBackgroundTaskResponse) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RunEvent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0\u{3}mcp_discovery\0\u{3}sandbox_status\0\u{3}checkpoint_created\0\u{3}browser_state\0\u{3}activity_logged\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}run_id\0\u{3}session_id\0\u{1}seq\0\u{3}timestamp_unix_ms\0\u{3}status_changed\0\u{3}stream_delta\0\u{3}message_appended\0\u{3}todos_updated\0\u{3}interrupt_raised\0\u{3}interrupt_resolved\0\u{3}file_changed\0\u{3}artifact_uploaded\0\u{3}usage_recorded\0\u{3}image_build_log\0\u{3}run_completed\0\u{3}run_failed\0\u{3}run_paused\0\u{3}mcp_discovery\0\u{3}sandbox_status\0\u{3}checkpoint_created\0\u{3}browser_state\0\u{3}activity_logged\0\u{3}task_updated\0")
 
   fileprivate class _StorageClass {
     var _runID: String = String()
@@ -3828,6 +4170,19 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
             _storage._payload = .activityLogged(v)
           }
         }()
+        case 23: try {
+          var v: HV1BackgroundTask?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .taskUpdated(let m) = current {v = m; _storage._payload = nil}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .taskUpdated(v)
+          }
+        }()
         default: break
         }
       }
@@ -3924,6 +4279,10 @@ nonisolated extension HV1RunEvent: SwiftProtobuf.Message, SwiftProtobuf._Message
       case .activityLogged?: try {
         guard case .activityLogged(let v)? = _storage._payload else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 22)
+      }()
+      case .taskUpdated?: try {
+        guard case .taskUpdated(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 23)
       }()
       case nil: break
       }

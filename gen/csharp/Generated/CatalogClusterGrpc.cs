@@ -161,6 +161,18 @@ namespace Harness.V1 {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.DeleteMemoryResponse> __Marshaller_harness_v1_DeleteMemoryResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.DeleteMemoryResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ExtractMemoriesFromSessionRequest> __Marshaller_harness_v1_ExtractMemoriesFromSessionRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ExtractMemoriesFromSessionRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ExtractMemoriesFromSessionResponse> __Marshaller_harness_v1_ExtractMemoriesFromSessionResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ExtractMemoriesFromSessionResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ConsolidateMemoriesRequest> __Marshaller_harness_v1_ConsolidateMemoriesRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ConsolidateMemoriesRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ConsolidateMemoriesResponse> __Marshaller_harness_v1_ConsolidateMemoriesResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ConsolidateMemoriesResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RollbackMemoryConsolidationRequest> __Marshaller_harness_v1_RollbackMemoryConsolidationRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RollbackMemoryConsolidationRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.RollbackMemoryConsolidationResponse> __Marshaller_harness_v1_RollbackMemoryConsolidationResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.RollbackMemoryConsolidationResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListSkillsRequest> __Marshaller_harness_v1_ListSkillsRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListSkillsRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.ListSkillsResponse> __Marshaller_harness_v1_ListSkillsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListSkillsResponse.Parser));
@@ -410,6 +422,30 @@ namespace Harness.V1 {
         __Marshaller_harness_v1_DeleteMemoryResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.ExtractMemoriesFromSessionRequest, global::Harness.V1.ExtractMemoriesFromSessionResponse> __Method_ExtractMemoriesFromSession = new grpc::Method<global::Harness.V1.ExtractMemoriesFromSessionRequest, global::Harness.V1.ExtractMemoriesFromSessionResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "ExtractMemoriesFromSession",
+        __Marshaller_harness_v1_ExtractMemoriesFromSessionRequest,
+        __Marshaller_harness_v1_ExtractMemoriesFromSessionResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.ConsolidateMemoriesRequest, global::Harness.V1.ConsolidateMemoriesResponse> __Method_ConsolidateMemories = new grpc::Method<global::Harness.V1.ConsolidateMemoriesRequest, global::Harness.V1.ConsolidateMemoriesResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "ConsolidateMemories",
+        __Marshaller_harness_v1_ConsolidateMemoriesRequest,
+        __Marshaller_harness_v1_ConsolidateMemoriesResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.RollbackMemoryConsolidationRequest, global::Harness.V1.RollbackMemoryConsolidationResponse> __Method_RollbackMemoryConsolidation = new grpc::Method<global::Harness.V1.RollbackMemoryConsolidationRequest, global::Harness.V1.RollbackMemoryConsolidationResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "RollbackMemoryConsolidation",
+        __Marshaller_harness_v1_RollbackMemoryConsolidationRequest,
+        __Marshaller_harness_v1_RollbackMemoryConsolidationResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.ListSkillsRequest, global::Harness.V1.ListSkillsResponse> __Method_ListSkills = new grpc::Method<global::Harness.V1.ListSkillsRequest, global::Harness.V1.ListSkillsResponse>(
         grpc::MethodType.Unary,
         __ServiceName,
@@ -631,6 +667,24 @@ namespace Harness.V1 {
 
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.DeleteMemoryResponse> DeleteMemory(global::Harness.V1.DeleteMemoryRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ExtractMemoriesFromSessionResponse> ExtractMemoriesFromSession(global::Harness.V1.ExtractMemoriesFromSessionRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ConsolidateMemoriesResponse> ConsolidateMemories(global::Harness.V1.ConsolidateMemoriesRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.RollbackMemoryConsolidationResponse> RollbackMemoryConsolidation(global::Harness.V1.RollbackMemoryConsolidationRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
       }
@@ -1261,6 +1315,66 @@ namespace Harness.V1 {
         return CallInvoker.AsyncUnaryCall(__Method_DeleteMemory, null, options, request);
       }
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ExtractMemoriesFromSessionResponse ExtractMemoriesFromSession(global::Harness.V1.ExtractMemoriesFromSessionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ExtractMemoriesFromSession(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ExtractMemoriesFromSessionResponse ExtractMemoriesFromSession(global::Harness.V1.ExtractMemoriesFromSessionRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_ExtractMemoriesFromSession, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ExtractMemoriesFromSessionResponse> ExtractMemoriesFromSessionAsync(global::Harness.V1.ExtractMemoriesFromSessionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ExtractMemoriesFromSessionAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ExtractMemoriesFromSessionResponse> ExtractMemoriesFromSessionAsync(global::Harness.V1.ExtractMemoriesFromSessionRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_ExtractMemoriesFromSession, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ConsolidateMemoriesResponse ConsolidateMemories(global::Harness.V1.ConsolidateMemoriesRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ConsolidateMemories(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ConsolidateMemoriesResponse ConsolidateMemories(global::Harness.V1.ConsolidateMemoriesRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_ConsolidateMemories, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ConsolidateMemoriesResponse> ConsolidateMemoriesAsync(global::Harness.V1.ConsolidateMemoriesRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ConsolidateMemoriesAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ConsolidateMemoriesResponse> ConsolidateMemoriesAsync(global::Harness.V1.ConsolidateMemoriesRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_ConsolidateMemories, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RollbackMemoryConsolidationResponse RollbackMemoryConsolidation(global::Harness.V1.RollbackMemoryConsolidationRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RollbackMemoryConsolidation(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.RollbackMemoryConsolidationResponse RollbackMemoryConsolidation(global::Harness.V1.RollbackMemoryConsolidationRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_RollbackMemoryConsolidation, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RollbackMemoryConsolidationResponse> RollbackMemoryConsolidationAsync(global::Harness.V1.RollbackMemoryConsolidationRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return RollbackMemoryConsolidationAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.RollbackMemoryConsolidationResponse> RollbackMemoryConsolidationAsync(global::Harness.V1.RollbackMemoryConsolidationRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_RollbackMemoryConsolidation, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::Harness.V1.ListSkillsResponse ListSkills(global::Harness.V1.ListSkillsRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
       {
         return ListSkills(request, new grpc::CallOptions(headers, deadline, cancellationToken));
@@ -1422,6 +1536,9 @@ namespace Harness.V1 {
           .AddMethod(__Method_ListMemories, serviceImpl.ListMemories)
           .AddMethod(__Method_UpsertMemory, serviceImpl.UpsertMemory)
           .AddMethod(__Method_DeleteMemory, serviceImpl.DeleteMemory)
+          .AddMethod(__Method_ExtractMemoriesFromSession, serviceImpl.ExtractMemoriesFromSession)
+          .AddMethod(__Method_ConsolidateMemories, serviceImpl.ConsolidateMemories)
+          .AddMethod(__Method_RollbackMemoryConsolidation, serviceImpl.RollbackMemoryConsolidation)
           .AddMethod(__Method_ListSkills, serviceImpl.ListSkills)
           .AddMethod(__Method_UpsertSkill, serviceImpl.UpsertSkill)
           .AddMethod(__Method_DeleteSkill, serviceImpl.DeleteSkill)
@@ -1465,6 +1582,9 @@ namespace Harness.V1 {
       serviceBinder.AddMethod(__Method_ListMemories, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListMemoriesRequest, global::Harness.V1.ListMemoriesResponse>(serviceImpl.ListMemories));
       serviceBinder.AddMethod(__Method_UpsertMemory, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.UpsertMemoryRequest, global::Harness.V1.UpsertMemoryResponse>(serviceImpl.UpsertMemory));
       serviceBinder.AddMethod(__Method_DeleteMemory, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeleteMemoryRequest, global::Harness.V1.DeleteMemoryResponse>(serviceImpl.DeleteMemory));
+      serviceBinder.AddMethod(__Method_ExtractMemoriesFromSession, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ExtractMemoriesFromSessionRequest, global::Harness.V1.ExtractMemoriesFromSessionResponse>(serviceImpl.ExtractMemoriesFromSession));
+      serviceBinder.AddMethod(__Method_ConsolidateMemories, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ConsolidateMemoriesRequest, global::Harness.V1.ConsolidateMemoriesResponse>(serviceImpl.ConsolidateMemories));
+      serviceBinder.AddMethod(__Method_RollbackMemoryConsolidation, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.RollbackMemoryConsolidationRequest, global::Harness.V1.RollbackMemoryConsolidationResponse>(serviceImpl.RollbackMemoryConsolidation));
       serviceBinder.AddMethod(__Method_ListSkills, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListSkillsRequest, global::Harness.V1.ListSkillsResponse>(serviceImpl.ListSkills));
       serviceBinder.AddMethod(__Method_UpsertSkill, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.UpsertSkillRequest, global::Harness.V1.UpsertSkillResponse>(serviceImpl.UpsertSkill));
       serviceBinder.AddMethod(__Method_DeleteSkill, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.DeleteSkillRequest, global::Harness.V1.DeleteSkillResponse>(serviceImpl.DeleteSkill));

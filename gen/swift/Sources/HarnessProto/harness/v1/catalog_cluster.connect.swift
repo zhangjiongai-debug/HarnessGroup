@@ -97,6 +97,15 @@ public protocol HV1CatalogServiceClientInterface: Sendable {
     func `deleteMemory`(request: HV1DeleteMemoryRequest, headers: Connect.Headers) async -> ResponseMessage<HV1DeleteMemoryResponse>
 
     @available(iOS 13, *)
+    func `extractMemoriesFromSession`(request: HV1ExtractMemoriesFromSessionRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ExtractMemoriesFromSessionResponse>
+
+    @available(iOS 13, *)
+    func `consolidateMemories`(request: HV1ConsolidateMemoriesRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ConsolidateMemoriesResponse>
+
+    @available(iOS 13, *)
+    func `rollbackMemoryConsolidation`(request: HV1RollbackMemoryConsolidationRequest, headers: Connect.Headers) async -> ResponseMessage<HV1RollbackMemoryConsolidationResponse>
+
+    @available(iOS 13, *)
     func `listSkills`(request: HV1ListSkillsRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListSkillsResponse>
 
     @available(iOS 13, *)
@@ -264,6 +273,21 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
     }
 
     @available(iOS 13, *)
+    public func `extractMemoriesFromSession`(request: HV1ExtractMemoriesFromSessionRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ExtractMemoriesFromSessionResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/ExtractMemoriesFromSession", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `consolidateMemories`(request: HV1ConsolidateMemoriesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ConsolidateMemoriesResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/ConsolidateMemories", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `rollbackMemoryConsolidation`(request: HV1RollbackMemoryConsolidationRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1RollbackMemoryConsolidationResponse> {
+        return await self.client.unary(path: "/harness.v1.CatalogService/RollbackMemoryConsolidation", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `listSkills`(request: HV1ListSkillsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ListSkillsResponse> {
         return await self.client.unary(path: "/harness.v1.CatalogService/ListSkills", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -323,6 +347,9 @@ public final class HV1CatalogServiceClient: HV1CatalogServiceClientInterface, Se
             public static let listMemories = Connect.MethodSpec(name: "ListMemories", service: "harness.v1.CatalogService", type: .unary)
             public static let upsertMemory = Connect.MethodSpec(name: "UpsertMemory", service: "harness.v1.CatalogService", type: .unary)
             public static let deleteMemory = Connect.MethodSpec(name: "DeleteMemory", service: "harness.v1.CatalogService", type: .unary)
+            public static let extractMemoriesFromSession = Connect.MethodSpec(name: "ExtractMemoriesFromSession", service: "harness.v1.CatalogService", type: .unary)
+            public static let consolidateMemories = Connect.MethodSpec(name: "ConsolidateMemories", service: "harness.v1.CatalogService", type: .unary)
+            public static let rollbackMemoryConsolidation = Connect.MethodSpec(name: "RollbackMemoryConsolidation", service: "harness.v1.CatalogService", type: .unary)
             public static let listSkills = Connect.MethodSpec(name: "ListSkills", service: "harness.v1.CatalogService", type: .unary)
             public static let upsertSkill = Connect.MethodSpec(name: "UpsertSkill", service: "harness.v1.CatalogService", type: .unary)
             public static let deleteSkill = Connect.MethodSpec(name: "DeleteSkill", service: "harness.v1.CatalogService", type: .unary)

@@ -160,6 +160,7 @@ message ControlToWorkerFrame {
     WorkspaceActionRequest workspace_action = 11;
     BrowserCommand browser_command = 12;
     TokenRefreshResponse refreshed = 13;
+    CancelBackgroundTaskRequest cancel_task = 14;
   }
 }
 

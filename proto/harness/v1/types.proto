@@ -175,6 +175,22 @@ message MemoryMutation {
   uint64 expected_version = 3;
 }
 
+message MemoryConsolidationState {
+  int64 last_consolidated_at_unix_ms = 1;
+  uint32 writes_since_last_consolidation = 2;
+  bool has_backup = 3;
+  int64 last_backup_at_unix_ms = 4;
+}
+
+message MemoryPolicy {
+  bool disabled = 1;
+  bool auto_extract_disabled = 2;
+  bool auto_consolidate_disabled = 3;
+  int32 consolidate_threshold = 4;
+  int32 consolidate_min_new_writes = 5;
+  int32 consolidate_cooldown_sec = 6;
+}
+
 message SkillFile {
   string rel_path = 1;
   bytes content = 2;
@@ -371,6 +387,8 @@ message ShellHookSpec {
   string matcher = 2;
   string command = 3;
   int32 timeout_sec = 4;
+  bool disabled = 5;
+  string name = 6;
 }
 
 message ExecutionPolicy {
@@ -412,6 +430,10 @@ message ExecutionPolicy {
   ToolFeaturePolicy tool_features = 23;
   int32 goal_block_limit = 24;
   bool goal_paused = 25;
+  // Long-term memory controls (K01-K03). Unset defaults to enabled.
+  MemoryPolicy memory = 26;
+  // Global kill switch for shell hooks in this policy (K04).
+  bool hooks_disabled = 27;
 }
 
 enum PauseReason {

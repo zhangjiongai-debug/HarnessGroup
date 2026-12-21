@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/artifacts"
@@ -89,7 +90,12 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 			return
 		}
 		go func() {
-			_, _ = catalog.generateSessionTitleInternal(context.Background(), sessionID, runID, plan.auxiliaryID, plan.mainID, plan.peerAddr)
+			if plan.autoTitle {
+				_, _ = catalog.generateSessionTitleInternal(context.Background(), sessionID, runID, plan.auxiliaryID, plan.mainID, plan.peerAddr)
+			}
+			if !plan.chatOnly && plan.auxiliaryID != "" && plan.projectID != "" {
+				_, _ = catalog.consolidateMemoriesInternal(context.Background(), plan.projectID, plan.auxiliaryID, false, time.Now())
+			}
 		}()
 	}
 	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(tunnel)

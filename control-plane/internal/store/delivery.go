@@ -92,6 +92,14 @@ func appendEvents(ctx context.Context, tx *sql.Tx, workerID string, events []*v1
 		if n == 0 {
 			continue
 		}
+		if task := ev.GetTaskUpdated(); task != nil {
+			if task.SessionId != run.session || task.RunId != ev.RunId || task.Id == "" {
+				return nil, ErrStaleRun
+			}
+			if _, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO background_tasks(session_id,id,run_id,data) VALUES(?,?,?,?)`, run.session, task.Id, ev.RunId, blob); err != nil {
+				return nil, err
+			}
+		}
 		run.seq = max(run.seq, ev.Seq)
 		fresh = append(fresh, ev)
 		status := v1.RunStatus_RUN_STATUS_UNSPECIFIED

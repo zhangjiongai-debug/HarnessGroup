@@ -196,6 +196,32 @@ pub struct MemoryMutation {
     #[prost(uint64, tag="3")]
     pub expected_version: u64,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryConsolidationState {
+    #[prost(int64, tag="1")]
+    pub last_consolidated_at_unix_ms: i64,
+    #[prost(uint32, tag="2")]
+    pub writes_since_last_consolidation: u32,
+    #[prost(bool, tag="3")]
+    pub has_backup: bool,
+    #[prost(int64, tag="4")]
+    pub last_backup_at_unix_ms: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MemoryPolicy {
+    #[prost(bool, tag="1")]
+    pub disabled: bool,
+    #[prost(bool, tag="2")]
+    pub auto_extract_disabled: bool,
+    #[prost(bool, tag="3")]
+    pub auto_consolidate_disabled: bool,
+    #[prost(int32, tag="4")]
+    pub consolidate_threshold: i32,
+    #[prost(int32, tag="5")]
+    pub consolidate_min_new_writes: i32,
+    #[prost(int32, tag="6")]
+    pub consolidate_cooldown_sec: i32,
+}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SkillFile {
     #[prost(string, tag="1")]
@@ -452,6 +478,10 @@ pub struct ShellHookSpec {
     pub command: ::prost::alloc::string::String,
     #[prost(int32, tag="4")]
     pub timeout_sec: i32,
+    #[prost(bool, tag="5")]
+    pub disabled: bool,
+    #[prost(string, tag="6")]
+    pub name: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ExecutionPolicy {
@@ -518,6 +548,12 @@ pub struct ExecutionPolicy {
     pub goal_block_limit: i32,
     #[prost(bool, tag="25")]
     pub goal_paused: bool,
+    /// Long-term memory controls (K01-K03). Unset defaults to enabled.
+    #[prost(message, optional, tag="26")]
+    pub memory: ::core::option::Option<MemoryPolicy>,
+    /// Global kill switch for shell hooks in this policy (K04).
+    #[prost(bool, tag="27")]
+    pub hooks_disabled: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ArtifactMeta {
@@ -1429,6 +1465,8 @@ pub struct TaskDispatchBundle {
     /// Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
     #[prost(bool, tag="26")]
     pub chat_only: bool,
+    #[prost(message, repeated, tag="27")]
+    pub previous_tasks: ::prost::alloc::vec::Vec<BackgroundTask>,
 }
 /// Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1482,6 +1520,8 @@ pub struct TaskCommitBundle {
     pub goal_review_entries: ::prost::alloc::vec::Vec<GoalReviewEntry>,
     #[prost(message, repeated, tag="23")]
     pub activity_logs: ::prost::alloc::vec::Vec<ActivityEntry>,
+    #[prost(string, repeated, tag="24")]
+    pub pending_results: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ToolStartDelta {
@@ -1630,6 +1670,61 @@ pub struct McpDiscovery {
     pub servers: ::prost::alloc::vec::Vec<McpServerStatus>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BackgroundTask {
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="4")]
+    pub owner: ::prost::alloc::string::String,
+    #[prost(string, tag="5")]
+    pub kind: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub status: ::prost::alloc::string::String,
+    #[prost(int64, tag="7")]
+    pub started_at_ms: i64,
+    #[prost(int64, tag="8")]
+    pub finished_at_ms: i64,
+    #[prost(int32, tag="9")]
+    pub exit_code: i32,
+    #[prost(string, tag="10")]
+    pub output: ::prost::alloc::string::String,
+    #[prost(string, tag="11")]
+    pub request_json: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="12")]
+    pub messages: ::prost::alloc::vec::Vec<ChatMessage>,
+    #[prost(string, repeated, tag="13")]
+    pub steps: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag="14")]
+    pub patch: ::prost::alloc::string::String,
+    #[prost(string, tag="15")]
+    pub worktree: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListBackgroundTasksRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListBackgroundTasksResponse {
+    #[prost(message, repeated, tag="1")]
+    pub tasks: ::prost::alloc::vec::Vec<BackgroundTask>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelBackgroundTaskRequest {
+    #[prost(string, tag="1")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CancelBackgroundTaskResponse {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RunEvent {
     #[prost(string, tag="1")]
     pub run_id: ::prost::alloc::string::String,
@@ -1639,7 +1734,7 @@ pub struct RunEvent {
     pub seq: u64,
     #[prost(int64, tag="4")]
     pub timestamp_unix_ms: i64,
-    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22")]
+    #[prost(oneof="run_event::Payload", tags="5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23")]
     pub payload: ::core::option::Option<run_event::Payload>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -1682,6 +1777,8 @@ pub mod run_event {
         BrowserState(super::BrowserPageState),
         #[prost(message, tag="22")]
         ActivityLogged(super::ActivityEntry),
+        #[prost(message, tag="23")]
+        TaskUpdated(super::BackgroundTask),
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2915,6 +3012,8 @@ pub struct ListMemoriesRequest {
 pub struct ListMemoriesResponse {
     #[prost(message, repeated, tag="1")]
     pub memories: ::prost::alloc::vec::Vec<MemoryItem>,
+    #[prost(message, optional, tag="2")]
+    pub consolidation_state: ::core::option::Option<MemoryConsolidationState>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct UpsertMemoryRequest {
@@ -2939,6 +3038,62 @@ pub struct DeleteMemoryRequest {
 pub struct DeleteMemoryResponse {
     #[prost(bool, tag="1")]
     pub ok: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ExtractMemoriesFromSessionRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub session_id: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub model_profile_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ExtractMemoriesFromSessionResponse {
+    #[prost(message, repeated, tag="1")]
+    pub added: ::prost::alloc::vec::Vec<MemoryItem>,
+    #[prost(int32, tag="2")]
+    pub skipped: i32,
+    #[prost(string, tag="3")]
+    pub note: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="4")]
+    pub consolidation_state: ::core::option::Option<MemoryConsolidationState>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConsolidateMemoriesRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub model_profile_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="3")]
+    pub force: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ConsolidateMemoriesResponse {
+    #[prost(int32, tag="1")]
+    pub before_count: i32,
+    #[prost(int32, tag="2")]
+    pub after_count: i32,
+    #[prost(message, repeated, tag="3")]
+    pub memories: ::prost::alloc::vec::Vec<MemoryItem>,
+    #[prost(message, optional, tag="4")]
+    pub consolidation_state: ::core::option::Option<MemoryConsolidationState>,
+    #[prost(string, tag="5")]
+    pub note: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RollbackMemoryConsolidationRequest {
+    #[prost(string, tag="1")]
+    pub project_id: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RollbackMemoryConsolidationResponse {
+    #[prost(message, repeated, tag="1")]
+    pub memories: ::prost::alloc::vec::Vec<MemoryItem>,
+    #[prost(message, optional, tag="2")]
+    pub consolidation_state: ::core::option::Option<MemoryConsolidationState>,
+    #[prost(string, tag="3")]
+    pub note: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListSkillsRequest {
@@ -3521,7 +3676,7 @@ pub mod worker_to_control_frame {
 pub struct ControlToWorkerFrame {
     #[prost(uint64, tag="1")]
     pub control_seq: u64,
-    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13")]
+    #[prost(oneof="control_to_worker_frame::Frame", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14")]
     pub frame: ::core::option::Option<control_to_worker_frame::Frame>,
 }
 /// Nested message and enum types in `ControlToWorkerFrame`.
@@ -3552,6 +3707,8 @@ pub mod control_to_worker_frame {
         BrowserCommand(super::BrowserCommand),
         #[prost(message, tag="13")]
         Refreshed(super::TokenRefreshResponse),
+        #[prost(message, tag="14")]
+        CancelTask(super::CancelBackgroundTaskRequest),
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

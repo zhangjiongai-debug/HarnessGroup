@@ -468,4 +468,28 @@ public interface TaskDispatchBundleOrBuilder extends
    * @return The chatOnly.
    */
   boolean getChatOnly();
+
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  java.util.List<com.harnessgroup.v1.BackgroundTask> 
+      getPreviousTasksList();
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  com.harnessgroup.v1.BackgroundTask getPreviousTasks(int index);
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  int getPreviousTasksCount();
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  java.util.List<? extends com.harnessgroup.v1.BackgroundTaskOrBuilder> 
+      getPreviousTasksOrBuilderList();
+  /**
+   * <code>repeated .harness.v1.BackgroundTask previous_tasks = 27 [json_name = "previousTasks"];</code>
+   */
+  com.harnessgroup.v1.BackgroundTaskOrBuilder getPreviousTasksOrBuilder(
+      int index);
 }

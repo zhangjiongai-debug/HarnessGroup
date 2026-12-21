@@ -216,7 +216,7 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
         "onResult\022G\n\016browser_stream\030\010 \001(\0132\036.harne" +
         "ss.v1.BrowserStreamEventH\000R\rbrowserStrea" +
         "m\022;\n\007refresh\030\t \001(\0132\037.harness.v1.TokenRef" +
-        "reshRequestH\000R\007refreshB\007\n\005frame\"\264\006\n\024Cont" +
+        "reshRequestH\000R\007refreshB\007\n\005frame\"\200\007\n\024Cont" +
         "rolToWorkerFrame\022\037\n\013control_seq\030\001 \001(\004R\nc" +
         "ontrolSeq\0222\n\007welcome\030\002 \001(\0132\026.harness.v1." +
         "WelcomeAckH\000R\007welcome\022C\n\014dispatch_run\030\003 " +
@@ -237,28 +237,30 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
         "command\030\014 \001(\0132\032.harness.v1.BrowserComman" +
         "dH\000R\016browserCommand\022@\n\trefreshed\030\r \001(\0132 " +
         ".harness.v1.TokenRefreshResponseH\000R\trefr" +
-        "eshedB\007\n\005frame\"j\n\023TokenRefreshRequest\022\025\n" +
-        "\006run_id\030\001 \001(\tR\005runId\022\035\n\nprofile_id\030\002 \001(\t" +
-        "R\tprofileId\022\035\n\nrequest_id\030\003 \001(\tR\trequest" +
-        "Id\"n\n\024TokenRefreshResponse\022\035\n\nrequest_id" +
-        "\030\001 \001(\tR\trequestId\022!\n\014access_token\030\002 \001(\tR" +
-        "\013accessToken\022\024\n\005error\030\003 \001(\tR\005error*\262\001\n\023W" +
-        "orkspaceActionKind\022%\n!WORKSPACE_ACTION_K" +
-        "IND_UNSPECIFIED\020\000\022,\n(WORKSPACE_ACTION_KI" +
-        "ND_CAPTURE_CHECKPOINT\020\001\022\'\n#WORKSPACE_ACT" +
-        "ION_KIND_RESTORE_FILES\020\002\022\035\n\031WORKSPACE_AC" +
-        "TION_KIND_GIT\020\003*\320\001\n\022BrowserCommandKind\022$" +
-        "\n BROWSER_COMMAND_KIND_UNSPECIFIED\020\000\022&\n\"" +
-        "BROWSER_COMMAND_KIND_SET_STREAMING\020\001\022\'\n#" +
-        "BROWSER_COMMAND_KIND_SET_CONTROLLER\020\002\022\036\n" +
-        "\032BROWSER_COMMAND_KIND_INPUT\020\003\022#\n\037BROWSER" +
-        "_COMMAND_KIND_CLOSE_PAGE\020\0042k\n\023WorkerTunn" +
-        "elService\022T\n\nOpenTunnel\022 .harness.v1.Wor" +
-        "kerToControlFrame\032 .harness.v1.ControlTo" +
-        "WorkerFrame(\0010\001Br\n\023com.harnessgroup.v1P\001" +
-        "ZFgithub.com/zhangjiongai-debug/HarnessG" +
-        "roup/gen/go/harness/v1;harnessv1\252\002\nHarne" +
-        "ss.V1\272\002\003HV1b\006proto3"
+        "eshed\022J\n\013cancel_task\030\016 \001(\0132\'.harness.v1." +
+        "CancelBackgroundTaskRequestH\000R\ncancelTas" +
+        "kB\007\n\005frame\"j\n\023TokenRefreshRequest\022\025\n\006run" +
+        "_id\030\001 \001(\tR\005runId\022\035\n\nprofile_id\030\002 \001(\tR\tpr" +
+        "ofileId\022\035\n\nrequest_id\030\003 \001(\tR\trequestId\"n" +
+        "\n\024TokenRefreshResponse\022\035\n\nrequest_id\030\001 \001" +
+        "(\tR\trequestId\022!\n\014access_token\030\002 \001(\tR\013acc" +
+        "essToken\022\024\n\005error\030\003 \001(\tR\005error*\262\001\n\023Works" +
+        "paceActionKind\022%\n!WORKSPACE_ACTION_KIND_" +
+        "UNSPECIFIED\020\000\022,\n(WORKSPACE_ACTION_KIND_C" +
+        "APTURE_CHECKPOINT\020\001\022\'\n#WORKSPACE_ACTION_" +
+        "KIND_RESTORE_FILES\020\002\022\035\n\031WORKSPACE_ACTION" +
+        "_KIND_GIT\020\003*\320\001\n\022BrowserCommandKind\022$\n BR" +
+        "OWSER_COMMAND_KIND_UNSPECIFIED\020\000\022&\n\"BROW" +
+        "SER_COMMAND_KIND_SET_STREAMING\020\001\022\'\n#BROW" +
+        "SER_COMMAND_KIND_SET_CONTROLLER\020\002\022\036\n\032BRO" +
+        "WSER_COMMAND_KIND_INPUT\020\003\022#\n\037BROWSER_COM" +
+        "MAND_KIND_CLOSE_PAGE\020\0042k\n\023WorkerTunnelSe" +
+        "rvice\022T\n\nOpenTunnel\022 .harness.v1.WorkerT" +
+        "oControlFrame\032 .harness.v1.ControlToWork" +
+        "erFrame(\0010\001Br\n\023com.harnessgroup.v1P\001ZFgi" +
+        "thub.com/zhangjiongai-debug/HarnessGroup" +
+        "/gen/go/harness/v1;harnessv1\252\002\nHarness.V" +
+        "1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -360,7 +362,7 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_ControlToWorkerFrame_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_ControlToWorkerFrame_descriptor,
-        new java.lang.String[] { "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction", "BrowserCommand", "Refreshed", "Frame", });
+        new java.lang.String[] { "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction", "BrowserCommand", "Refreshed", "CancelTask", "Frame", });
     internal_static_harness_v1_TokenRefreshRequest_descriptor =
       getDescriptor().getMessageType(14);
     internal_static_harness_v1_TokenRefreshRequest_fieldAccessorTable = new

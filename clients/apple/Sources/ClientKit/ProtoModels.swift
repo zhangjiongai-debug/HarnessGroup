@@ -1265,11 +1265,110 @@ struct SandboxStatusDTO: Codable, Equatable, Sendable {
     }
 }
 
+struct MemoryConsolidationStateDTO: Codable, Equatable, Sendable {
+    var lastConsolidatedAtUnixMs: Int64 = 0
+    var writesSinceLastConsolidation: UInt32 = 0
+    var hasBackup: Bool = false
+    var lastBackupAtUnixMs: Int64 = 0
+
+    enum CodingKeys: String, CodingKey {
+        case lastConsolidatedAtUnixMs, writesSinceLastConsolidation, hasBackup, lastBackupAtUnixMs
+    }
+
+    init(
+        lastConsolidatedAtUnixMs: Int64 = 0,
+        writesSinceLastConsolidation: UInt32 = 0,
+        hasBackup: Bool = false,
+        lastBackupAtUnixMs: Int64 = 0
+    ) {
+        self.lastConsolidatedAtUnixMs = lastConsolidatedAtUnixMs
+        self.writesSinceLastConsolidation = writesSinceLastConsolidation
+        self.hasBackup = hasBackup
+        self.lastBackupAtUnixMs = lastBackupAtUnixMs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        lastConsolidatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .lastConsolidatedAtUnixMs)
+        writesSinceLastConsolidation = UInt32(ProtoNum.decodeUInt64(c, forKey: .writesSinceLastConsolidation))
+        hasBackup = (try? c.decodeIfPresent(Bool.self, forKey: .hasBackup)) ?? false
+        lastBackupAtUnixMs = ProtoNum.decodeInt64(c, forKey: .lastBackupAtUnixMs)
+    }
+}
+
+struct MemoryPolicyDTO: Codable, Equatable, Sendable {
+    var disabled: Bool?
+    var autoExtractDisabled: Bool?
+    var autoConsolidateDisabled: Bool?
+    var consolidateThreshold: Int32?
+    var consolidateMinNewWrites: Int32?
+    var consolidateCooldownSec: Int32?
+}
+
+struct ExtractMemoriesResponseDTO: Decodable, Sendable {
+    var added: [MemoryItemDTO]?
+    var skipped: Int32?
+    var note: String?
+    var consolidationState: MemoryConsolidationStateDTO?
+}
+
+struct ConsolidateMemoriesResponseDTO: Decodable, Sendable {
+    var beforeCount: Int32?
+    var afterCount: Int32?
+    var memories: [MemoryItemDTO]?
+    var consolidationState: MemoryConsolidationStateDTO?
+    var note: String?
+}
+
+struct RollbackMemoryConsolidationResponseDTO: Decodable, Sendable {
+    var memories: [MemoryItemDTO]?
+    var consolidationState: MemoryConsolidationStateDTO?
+    var note: String?
+}
+
 struct ShellHookSpecDTO: Codable, Equatable, Sendable {
     var stage: String?
     var matcher: String?
     var command: String?
     var timeoutSec: Int32?
+    var disabled: Bool?
+    var name: String?
+
+    static let validStages: [String] = [
+        "HOOK_STAGE_USER_PROMPT_SUBMIT",
+        "HOOK_STAGE_PRE_TOOL_USE",
+        "HOOK_STAGE_POST_TOOL_USE",
+        "HOOK_STAGE_STOP",
+    ]
+
+    static func stageDisplayName(_ stage: String?) -> String {
+        switch stage {
+        case "HOOK_STAGE_USER_PROMPT_SUBMIT": return "UserPromptSubmit"
+        case "HOOK_STAGE_PRE_TOOL_USE": return "PreToolUse"
+        case "HOOK_STAGE_POST_TOOL_USE": return "PostToolUse"
+        case "HOOK_STAGE_STOP": return "Stop"
+        default: return stage ?? "未选择"
+        }
+    }
+
+    static func validate(_ spec: ShellHookSpecDTO) -> String? {
+        guard let stage = spec.stage, validStages.contains(stage) else {
+            return "请选择有效的钩子阶段"
+        }
+        let cmd = (spec.command ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if cmd.isEmpty {
+            return "命令不能为空"
+        }
+        let matcher = (spec.matcher ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !matcher.isEmpty && matcher != "*" {
+            do {
+                _ = try NSRegularExpression(pattern: "^(?:\(matcher))$")
+            } catch {
+                return "工具匹配正则无效：\(error.localizedDescription)"
+            }
+        }
+        return nil
+    }
 }
 
 struct ToolFeaturePolicyDTO: Codable, Equatable, Sendable {
@@ -1450,6 +1549,8 @@ struct ExecutionPolicyDTO: Codable, Equatable, Sendable {
     var autoWake: Bool?
     var headlessBackground: Bool?
     var toolFeatures: ToolFeaturePolicyDTO?
+    var memory: MemoryPolicyDTO?
+    var hooksDisabled: Bool?
 }
 
 // MARK: - Catalog & Cluster DTOs
@@ -2145,6 +2246,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
     var sandboxStatus: SandboxStatusDTO?
     var checkpointCreated: CheckpointRecordDTO?
     var browserState: BrowserPageStateDTO?
+    var taskUpdated: BackgroundTaskDTO?
     var activityLogged: ActivityEntryDTO?
 
     enum CodingKeys: String, CodingKey {
@@ -2152,7 +2254,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         case statusChanged, streamDelta, messageAppended, todosUpdated
         case interruptRaised, interruptResolved, fileChanged, usageRecorded
         case imageBuildLog, runCompleted, runFailed, runPaused, mcpDiscovery, sandboxStatus
-        case checkpointCreated, browserState, activityLogged
+        case checkpointCreated, browserState, activityLogged, taskUpdated
     }
 
     init(from decoder: Decoder) throws {
@@ -2177,6 +2279,7 @@ struct RunEventDTO: Codable, Equatable, Sendable {
         runPaused = try? c.decodeIfPresent(RunPausedDTO.self, forKey: .runPaused)
         checkpointCreated = try? c.decodeIfPresent(CheckpointRecordDTO.self, forKey: .checkpointCreated)
         browserState = try? c.decodeIfPresent(BrowserPageStateDTO.self, forKey: .browserState)
+        taskUpdated = try? c.decodeIfPresent(BackgroundTaskDTO.self, forKey: .taskUpdated)
         activityLogged = try? c.decodeIfPresent(ActivityEntryDTO.self, forKey: .activityLogged)
     }
 }
@@ -2216,5 +2319,38 @@ struct GitHubAppStatusDTO: Codable, Equatable, Sendable {
         tokenExpiresAtUnixMs = ProtoNum.decodeInt64(c, forKey: .tokenExpiresAtUnixMs)
         updatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .updatedAtUnixMs)
         lastError = (try? c.decodeIfPresent(String.self, forKey: .lastError)) ?? ""
+    }
+}
+
+struct BackgroundTaskDTO: Codable, Identifiable, Equatable, Sendable {
+    var id, runId, sessionId, owner, kind, status: String
+    var startedAtMs, finishedAtMs: Int64
+    var exitCode: Int?
+    var output, requestJson, patch, worktree: String?
+    var steps: [String]?
+    var messages: [ChatMessageDTO]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, runId, sessionId, owner, kind, status, startedAtMs, finishedAtMs, exitCode
+        case output, requestJson, patch, worktree, steps, messages
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        runId = try c.decode(String.self, forKey: .runId)
+        sessionId = try c.decode(String.self, forKey: .sessionId)
+        kind = try c.decode(String.self, forKey: .kind)
+        status = try c.decode(String.self, forKey: .status)
+        owner = try c.decodeIfPresent(String.self, forKey: .owner) ?? "main"
+        startedAtMs = ProtoNum.decodeInt64(c, forKey: .startedAtMs)
+        finishedAtMs = ProtoNum.decodeInt64(c, forKey: .finishedAtMs)
+        exitCode = try c.decodeIfPresent(Int.self, forKey: .exitCode)
+        output = try c.decodeIfPresent(String.self, forKey: .output)
+        requestJson = try c.decodeIfPresent(String.self, forKey: .requestJson)
+        patch = try c.decodeIfPresent(String.self, forKey: .patch)
+        worktree = try c.decodeIfPresent(String.self, forKey: .worktree)
+        steps = try c.decodeIfPresent([String].self, forKey: .steps)
+        messages = try c.decodeIfPresent([ChatMessageDTO].self, forKey: .messages)
     }
 }

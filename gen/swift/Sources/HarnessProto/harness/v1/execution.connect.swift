@@ -13,6 +13,12 @@ import SwiftProtobuf
 public protocol HV1ExecutionServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
+    func `listBackgroundTasks`(request: HV1ListBackgroundTasksRequest, headers: Connect.Headers) async -> ResponseMessage<HV1ListBackgroundTasksResponse>
+
+    @available(iOS 13, *)
+    func `cancelBackgroundTask`(request: HV1CancelBackgroundTaskRequest, headers: Connect.Headers) async -> ResponseMessage<HV1CancelBackgroundTaskResponse>
+
+    @available(iOS 13, *)
     func `submitTurn`(request: HV1SubmitTurnRequest, headers: Connect.Headers) async -> ResponseMessage<HV1SubmitTurnResponse>
 
     @available(iOS 13, *)
@@ -76,6 +82,16 @@ public final class HV1ExecutionServiceClient: HV1ExecutionServiceClientInterface
 
     public init(client: Connect.ProtocolClientInterface) {
         self.client = client
+    }
+
+    @available(iOS 13, *)
+    public func `listBackgroundTasks`(request: HV1ListBackgroundTasksRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1ListBackgroundTasksResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/ListBackgroundTasks", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `cancelBackgroundTask`(request: HV1CancelBackgroundTaskRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<HV1CancelBackgroundTaskResponse> {
+        return await self.client.unary(path: "/harness.v1.ExecutionService/CancelBackgroundTask", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
     @available(iOS 13, *)
@@ -175,6 +191,8 @@ public final class HV1ExecutionServiceClient: HV1ExecutionServiceClientInterface
 
     public enum Metadata {
         public enum Methods {
+            public static let listBackgroundTasks = Connect.MethodSpec(name: "ListBackgroundTasks", service: "harness.v1.ExecutionService", type: .unary)
+            public static let cancelBackgroundTask = Connect.MethodSpec(name: "CancelBackgroundTask", service: "harness.v1.ExecutionService", type: .unary)
             public static let submitTurn = Connect.MethodSpec(name: "SubmitTurn", service: "harness.v1.ExecutionService", type: .unary)
             public static let subscribeRunEvents = Connect.MethodSpec(name: "SubscribeRunEvents", service: "harness.v1.ExecutionService", type: .serverStream)
             public static let resolveInterrupt = Connect.MethodSpec(name: "ResolveInterrupt", service: "harness.v1.ExecutionService", type: .unary)

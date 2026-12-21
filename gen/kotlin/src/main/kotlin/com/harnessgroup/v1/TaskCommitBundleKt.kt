@@ -1138,7 +1138,77 @@ public object TaskCommitBundleKt {
     public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.ActivityEntry, ActivityLogsProxy>.clear() {
       _builder.clearActivityLogs()
     }
-  }
+
+    /**
+     * An uninstantiable, behaviorless type to represent the field in
+     * generics.
+     */
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+    public class PendingResultsProxy private constructor() : com.google.protobuf.kotlin.DslProxy()
+    /**
+     * `repeated string pending_results = 24 [json_name = "pendingResults"];`
+     * @return A list containing the pendingResults.
+     */
+    public val pendingResults: com.google.protobuf.kotlin.DslList<kotlin.String, PendingResultsProxy>
+    @kotlin.OptIn(com.google.protobuf.kotlin.OnlyForUseByGeneratedProtoCode::class)
+      get() = com.google.protobuf.kotlin.DslList(
+        _builder.pendingResultsList
+      )
+    /**
+     * `repeated string pending_results = 24 [json_name = "pendingResults"];`
+     * @param value The pendingResults to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addPendingResults")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PendingResultsProxy>.add(value: kotlin.String) {
+      _builder.addPendingResults(value)
+    }
+    /**
+     * `repeated string pending_results = 24 [json_name = "pendingResults"];`
+     * @param value The pendingResults to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignPendingResults")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PendingResultsProxy>.plusAssign(value: kotlin.String) {
+      add(value)
+    }
+    /**
+     * `repeated string pending_results = 24 [json_name = "pendingResults"];`
+     * @param values The pendingResults to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("addAllPendingResults")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PendingResultsProxy>.addAll(values: kotlin.collections.Iterable<kotlin.String>) {
+      _builder.addAllPendingResults(values)
+    }
+    /**
+     * `repeated string pending_results = 24 [json_name = "pendingResults"];`
+     * @param values The pendingResults to add.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("plusAssignAllPendingResults")
+    @Suppress("NOTHING_TO_INLINE")
+    public inline operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PendingResultsProxy>.plusAssign(values: kotlin.collections.Iterable<kotlin.String>) {
+      addAll(values)
+    }
+    /**
+     * `repeated string pending_results = 24 [json_name = "pendingResults"];`
+     * @param index The index to set the value at.
+     * @param value The pendingResults to set.
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setPendingResults")
+    public operator fun com.google.protobuf.kotlin.DslList<kotlin.String, PendingResultsProxy>.set(index: kotlin.Int, value: kotlin.String) {
+      _builder.setPendingResults(index, value)
+    }/**
+     * `repeated string pending_results = 24 [json_name = "pendingResults"];`
+     */
+    @kotlin.jvm.JvmSynthetic
+@kotlin.jvm.JvmName("setPendingResults")
+    public fun com.google.protobuf.kotlin.DslList<kotlin.String, PendingResultsProxy>.clear() {
+      _builder.clearPendingResults()
+    }}
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.TaskCommitBundle.copy(block: `com.harnessgroup.v1`.TaskCommitBundleKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.TaskCommitBundle =

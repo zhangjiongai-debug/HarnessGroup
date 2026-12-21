@@ -87,7 +87,13 @@ impl ToolAccessConfig {
             allow_browser: tf.is_some_and(|f| f.browser_enabled),
             only_tools: None,
             excluded_tools: if tf.and_then(|f| f.subagent_enabled) == Some(false) {
-                HashSet::from(["subagent".into()])
+                HashSet::from([
+                    "create_worktree".into(),
+                    "remove_worktree".into(),
+                    "subagent".into(),
+                    "subagent_status".into(),
+                    "cancel_subagent".into(),
+                ])
             } else {
                 HashSet::new()
             },
@@ -126,7 +132,19 @@ impl ToolAccessConfig {
         if self.excluded_tools.contains(name) {
             return false;
         }
-        if matches!(name, "subagent" | "compact" | "read_archive") && self.role != AgentRole::Main {
+        if matches!(
+            name,
+            "create_worktree"
+                | "remove_worktree"
+                | "check_background"
+                | "cancel_background"
+                | "subagent_status"
+                | "cancel_subagent"
+                | "subagent"
+                | "compact"
+                | "read_archive"
+        ) && self.role != AgentRole::Main
+        {
             return false;
         }
         if category.is_optional() && !self.is_optional_category_enabled(category) {
@@ -201,7 +219,8 @@ pub fn classify_tool(name: &str) -> (ToolCategory, bool) {
         "list_teammates" => (ToolCategory::Team, false),
         "spawn_teammate" | "request_plan" | "review_plan" | "submit_plan" | "send_message"
         | "request_shutdown" => (ToolCategory::Team, true),
-        "write_file" | "edit_file" => (ToolCategory::Core, true),
+        "write_file" | "edit_file" | "save_memory" => (ToolCategory::Core, true),
+        "create_worktree" | "remove_worktree" => (ToolCategory::Subagent, true),
         "subagent" => (ToolCategory::Subagent, false),
         "browser_click" | "browser_type" | "browser_press_key" => (ToolCategory::Browser, true),
         "browser_navigate" | "browser_snapshot" | "browser_scroll" | "browser_screenshot"

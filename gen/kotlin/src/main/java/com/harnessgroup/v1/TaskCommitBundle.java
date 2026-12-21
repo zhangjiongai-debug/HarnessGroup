@@ -52,6 +52,8 @@ private static final long serialVersionUID = 0L;
     goalStatus_ = 0;
     goalReviewEntries_ = emptyList(com.harnessgroup.v1.GoalReviewEntry.class);
     activityLogs_ = emptyList(com.harnessgroup.v1.ActivityEntry.class);
+    pendingResults_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -997,6 +999,43 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int PENDING_RESULTS_FIELD_NUMBER = 24;
+  @SuppressWarnings("serial")
+  private com.google.protobuf.LazyStringArrayList pendingResults_ =
+      com.google.protobuf.LazyStringArrayList.emptyList();
+  /**
+   * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+   * @return A list containing the pendingResults.
+   */
+  public com.google.protobuf.ProtocolStringList
+      getPendingResultsList() {
+    return pendingResults_;
+  }
+  /**
+   * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+   * @return The count of pendingResults.
+   */
+  public int getPendingResultsCount() {
+    return pendingResults_.size();
+  }
+  /**
+   * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+   * @param index The index of the element to return.
+   * @return The pendingResults at the given index.
+   */
+  public java.lang.String getPendingResults(int index) {
+    return pendingResults_.get(index);
+  }
+  /**
+   * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the pendingResults at the given index.
+   */
+  public com.google.protobuf.ByteString
+      getPendingResultsBytes(int index) {
+    return pendingResults_.getByteString(index);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -1058,6 +1097,9 @@ private static final long serialVersionUID = 0L;
     }
     writeGoalReviewEntriesField(output);
     writeActivityLogsField(output);
+    for (int i = 0; i < pendingResults_.size(); i++) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 24, pendingResults_.getRaw(i));
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -1208,6 +1250,14 @@ private static final long serialVersionUID = 0L;
           }
           size += 2 * count;
         }
+    {
+      int dataSize = 0;
+      for (int i = 0; i < pendingResults_.size(); i++) {
+        dataSize += computeStringSizeNoTag(pendingResults_.getRaw(i));
+      }
+      size += dataSize;
+      size += 2 * getPendingResultsList().size();
+    }
     return size;
   }
   @java.lang.Override
@@ -1279,6 +1329,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getGoalReviewEntriesList())) return false;
     if (!getActivityLogsList()
         .equals(other.getActivityLogsList())) return false;
+    if (!getPendingResultsList()
+        .equals(other.getPendingResultsList())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1364,6 +1416,10 @@ private static final long serialVersionUID = 0L;
     if (getActivityLogsCount() > 0) {
       hash = (37 * hash) + ACTIVITY_LOGS_FIELD_NUMBER;
       hash = (53 * hash) + getActivityLogsList().hashCode();
+    }
+    if (getPendingResultsCount() > 0) {
+      hash = (37 * hash) + PENDING_RESULTS_FIELD_NUMBER;
+      hash = (53 * hash) + getPendingResultsList().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -1611,6 +1667,8 @@ private static final long serialVersionUID = 0L;
         activityLogsBuilder_.clear();
       }
       bitField0_ = (bitField0_ & ~0x00400000);;
+      pendingResults_ =
+          com.google.protobuf.LazyStringArrayList.emptyList();
       return this;
     }
 
@@ -1782,6 +1840,10 @@ private static final long serialVersionUID = 0L;
       } else {
         result.activityLogs_ = activityLogsBuilder_.buildProtobufList();
       }
+      }
+      if (((from_bitField0_ & 0x00800000) != 0)) {
+        pendingResults_.makeImmutable();
+        result.pendingResults_ = pendingResults_;
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -2159,6 +2221,16 @@ private static final long serialVersionUID = 0L;
           onChanged();
         }
       }
+      if (!other.pendingResults_.isEmpty()) {
+        if (pendingResults_.isEmpty()) {
+          pendingResults_ = other.pendingResults_;
+          bitField0_ |= 0x00800000;
+        } else {
+          ensurePendingResultsIsMutable();
+          pendingResults_.addAll(other.pendingResults_);
+        }
+        onChanged();
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -2396,6 +2468,11 @@ private static final long serialVersionUID = 0L;
               }
               break;
             } // case 186
+            case 194: {
+              ensurePendingResultsIsMutable();
+              pendingResults_.add(input.readStringRequireUtf8());
+              break;
+            } // case 194
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -5880,6 +5957,117 @@ private static final long serialVersionUID = 0L;
       bitField0_ |= 0x00400000;
       onChanged();
       return activityLogsBuilder_;
+    }
+
+    private com.google.protobuf.LazyStringArrayList pendingResults_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+    private void ensurePendingResultsIsMutable() {
+      if (!pendingResults_.isModifiable()) {
+        pendingResults_ = new com.google.protobuf.LazyStringArrayList(pendingResults_);
+      }
+      bitField0_ |= 0x00800000;
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @return A list containing the pendingResults.
+     */
+    public com.google.protobuf.ProtocolStringList
+        getPendingResultsList() {
+      pendingResults_.makeImmutable();
+      return pendingResults_;
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @return The count of pendingResults.
+     */
+    public int getPendingResultsCount() {
+      return pendingResults_.size();
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @param index The index of the element to return.
+     * @return The pendingResults at the given index.
+     */
+    public java.lang.String getPendingResults(int index) {
+      return pendingResults_.get(index);
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the pendingResults at the given index.
+     */
+    public com.google.protobuf.ByteString
+        getPendingResultsBytes(int index) {
+      return pendingResults_.getByteString(index);
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @param index The index to set the value at.
+     * @param value The pendingResults to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPendingResults(
+        int index, java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensurePendingResultsIsMutable();
+      pendingResults_.set(index, value);
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @param value The pendingResults to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPendingResults(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      ensurePendingResultsIsMutable();
+      pendingResults_.add(value);
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @param values The pendingResults to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllPendingResults(
+        java.lang.Iterable<java.lang.String> values) {
+      ensurePendingResultsIsMutable();
+      com.google.protobuf.AbstractMessageLite.Builder.addAll(
+          values, pendingResults_);
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPendingResults() {
+      pendingResults_ =
+        com.google.protobuf.LazyStringArrayList.emptyList();
+      bitField0_ = (bitField0_ & ~0x00800000);;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+     * @param value The bytes of the pendingResults to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPendingResultsBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      ensurePendingResultsIsMutable();
+      pendingResults_.add(value);
+      bitField0_ |= 0x00800000;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.TaskCommitBundle)

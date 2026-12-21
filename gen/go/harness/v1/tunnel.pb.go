@@ -1324,6 +1324,7 @@ type ControlToWorkerFrame struct {
 	//	*ControlToWorkerFrame_WorkspaceAction
 	//	*ControlToWorkerFrame_BrowserCommand
 	//	*ControlToWorkerFrame_Refreshed
+	//	*ControlToWorkerFrame_CancelTask
 	Frame         isControlToWorkerFrame_Frame `protobuf_oneof:"frame"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1481,6 +1482,15 @@ func (x *ControlToWorkerFrame) GetRefreshed() *TokenRefreshResponse {
 	return nil
 }
 
+func (x *ControlToWorkerFrame) GetCancelTask() *CancelBackgroundTaskRequest {
+	if x != nil {
+		if x, ok := x.Frame.(*ControlToWorkerFrame_CancelTask); ok {
+			return x.CancelTask
+		}
+	}
+	return nil
+}
+
 type isControlToWorkerFrame_Frame interface {
 	isControlToWorkerFrame_Frame()
 }
@@ -1533,6 +1543,10 @@ type ControlToWorkerFrame_Refreshed struct {
 	Refreshed *TokenRefreshResponse `protobuf:"bytes,13,opt,name=refreshed,proto3,oneof"`
 }
 
+type ControlToWorkerFrame_CancelTask struct {
+	CancelTask *CancelBackgroundTaskRequest `protobuf:"bytes,14,opt,name=cancel_task,json=cancelTask,proto3,oneof"`
+}
+
 func (*ControlToWorkerFrame_Welcome) isControlToWorkerFrame_Frame() {}
 
 func (*ControlToWorkerFrame_DispatchRun) isControlToWorkerFrame_Frame() {}
@@ -1556,6 +1570,8 @@ func (*ControlToWorkerFrame_WorkspaceAction) isControlToWorkerFrame_Frame() {}
 func (*ControlToWorkerFrame_BrowserCommand) isControlToWorkerFrame_Frame() {}
 
 func (*ControlToWorkerFrame_Refreshed) isControlToWorkerFrame_Frame() {}
+
+func (*ControlToWorkerFrame_CancelTask) isControlToWorkerFrame_Frame() {}
 
 type TokenRefreshRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1801,7 +1817,7 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"\x17workspace_action_result\x18\a \x01(\v2#.harness.v1.WorkspaceActionResponseH\x00R\x15workspaceActionResult\x12G\n" +
 	"\x0ebrowser_stream\x18\b \x01(\v2\x1e.harness.v1.BrowserStreamEventH\x00R\rbrowserStream\x12;\n" +
 	"\arefresh\x18\t \x01(\v2\x1f.harness.v1.TokenRefreshRequestH\x00R\arefreshB\a\n" +
-	"\x05frame\"\xb4\x06\n" +
+	"\x05frame\"\x80\a\n" +
 	"\x14ControlToWorkerFrame\x12\x1f\n" +
 	"\vcontrol_seq\x18\x01 \x01(\x04R\n" +
 	"controlSeq\x122\n" +
@@ -1817,7 +1833,9 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	" \x01(\v2!.harness.v1.RetryMcpServerCommandH\x00R\bretryMcp\x12O\n" +
 	"\x10workspace_action\x18\v \x01(\v2\".harness.v1.WorkspaceActionRequestH\x00R\x0fworkspaceAction\x12E\n" +
 	"\x0fbrowser_command\x18\f \x01(\v2\x1a.harness.v1.BrowserCommandH\x00R\x0ebrowserCommand\x12@\n" +
-	"\trefreshed\x18\r \x01(\v2 .harness.v1.TokenRefreshResponseH\x00R\trefreshedB\a\n" +
+	"\trefreshed\x18\r \x01(\v2 .harness.v1.TokenRefreshResponseH\x00R\trefreshed\x12J\n" +
+	"\vcancel_task\x18\x0e \x01(\v2'.harness.v1.CancelBackgroundTaskRequestH\x00R\n" +
+	"cancelTaskB\a\n" +
 	"\x05frame\"j\n" +
 	"\x13TokenRefreshRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
@@ -1862,43 +1880,44 @@ func file_harness_v1_tunnel_proto_rawDescGZIP() []byte {
 var file_harness_v1_tunnel_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_harness_v1_tunnel_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_harness_v1_tunnel_proto_goTypes = []any{
-	(WorkspaceActionKind)(0),          // 0: harness.v1.WorkspaceActionKind
-	(BrowserCommandKind)(0),           // 1: harness.v1.BrowserCommandKind
-	(*WorkerHello)(nil),               // 2: harness.v1.WorkerHello
-	(*WorkerHeartbeat)(nil),           // 3: harness.v1.WorkerHeartbeat
-	(*WelcomeAck)(nil),                // 4: harness.v1.WelcomeAck
-	(*RunAck)(nil),                    // 5: harness.v1.RunAck
-	(*WorkerUpdateCommand)(nil),       // 6: harness.v1.WorkerUpdateCommand
-	(*WorkerUpdateReport)(nil),        // 7: harness.v1.WorkerUpdateReport
-	(*RevokeSessionGrantCommand)(nil), // 8: harness.v1.RevokeSessionGrantCommand
-	(*RetryMcpServerCommand)(nil),     // 9: harness.v1.RetryMcpServerCommand
-	(*RestoreFileTarget)(nil),         // 10: harness.v1.RestoreFileTarget
-	(*WorkspaceActionRequest)(nil),    // 11: harness.v1.WorkspaceActionRequest
-	(*WorkspaceActionResponse)(nil),   // 12: harness.v1.WorkspaceActionResponse
-	(*BrowserCommand)(nil),            // 13: harness.v1.BrowserCommand
-	(*WorkerToControlFrame)(nil),      // 14: harness.v1.WorkerToControlFrame
-	(*ControlToWorkerFrame)(nil),      // 15: harness.v1.ControlToWorkerFrame
-	(*TokenRefreshRequest)(nil),       // 16: harness.v1.TokenRefreshRequest
-	(*TokenRefreshResponse)(nil),      // 17: harness.v1.TokenRefreshResponse
-	nil,                               // 18: harness.v1.WorkerHello.LabelsEntry
-	(*SandboxCapabilities)(nil),       // 19: harness.v1.SandboxCapabilities
-	(*BrowserCapabilities)(nil),       // 20: harness.v1.BrowserCapabilities
-	(*UpdateStatus)(nil),              // 21: harness.v1.UpdateStatus
-	(GrantKind)(0),                    // 22: harness.v1.GrantKind
-	(*WorkspaceSource)(nil),           // 23: harness.v1.WorkspaceSource
-	(*RunGitActionRequest)(nil),       // 24: harness.v1.RunGitActionRequest
-	(*GitOutcome)(nil),                // 25: harness.v1.GitOutcome
-	(*CheckpointRecord)(nil),          // 26: harness.v1.CheckpointRecord
-	(*CheckpointBlob)(nil),            // 27: harness.v1.CheckpointBlob
-	(*GitWorkspaceStatus)(nil),        // 28: harness.v1.GitWorkspaceStatus
-	(*FileUnifiedDiff)(nil),           // 29: harness.v1.FileUnifiedDiff
-	(BrowserController)(0),            // 30: harness.v1.BrowserController
-	(*BrowserInputEvent)(nil),         // 31: harness.v1.BrowserInputEvent
-	(*RunEvent)(nil),                  // 32: harness.v1.RunEvent
-	(*TaskCommitBundle)(nil),          // 33: harness.v1.TaskCommitBundle
-	(*BrowserStreamEvent)(nil),        // 34: harness.v1.BrowserStreamEvent
-	(*TaskDispatchBundle)(nil),        // 35: harness.v1.TaskDispatchBundle
-	(*InterruptResolution)(nil),       // 36: harness.v1.InterruptResolution
+	(WorkspaceActionKind)(0),            // 0: harness.v1.WorkspaceActionKind
+	(BrowserCommandKind)(0),             // 1: harness.v1.BrowserCommandKind
+	(*WorkerHello)(nil),                 // 2: harness.v1.WorkerHello
+	(*WorkerHeartbeat)(nil),             // 3: harness.v1.WorkerHeartbeat
+	(*WelcomeAck)(nil),                  // 4: harness.v1.WelcomeAck
+	(*RunAck)(nil),                      // 5: harness.v1.RunAck
+	(*WorkerUpdateCommand)(nil),         // 6: harness.v1.WorkerUpdateCommand
+	(*WorkerUpdateReport)(nil),          // 7: harness.v1.WorkerUpdateReport
+	(*RevokeSessionGrantCommand)(nil),   // 8: harness.v1.RevokeSessionGrantCommand
+	(*RetryMcpServerCommand)(nil),       // 9: harness.v1.RetryMcpServerCommand
+	(*RestoreFileTarget)(nil),           // 10: harness.v1.RestoreFileTarget
+	(*WorkspaceActionRequest)(nil),      // 11: harness.v1.WorkspaceActionRequest
+	(*WorkspaceActionResponse)(nil),     // 12: harness.v1.WorkspaceActionResponse
+	(*BrowserCommand)(nil),              // 13: harness.v1.BrowserCommand
+	(*WorkerToControlFrame)(nil),        // 14: harness.v1.WorkerToControlFrame
+	(*ControlToWorkerFrame)(nil),        // 15: harness.v1.ControlToWorkerFrame
+	(*TokenRefreshRequest)(nil),         // 16: harness.v1.TokenRefreshRequest
+	(*TokenRefreshResponse)(nil),        // 17: harness.v1.TokenRefreshResponse
+	nil,                                 // 18: harness.v1.WorkerHello.LabelsEntry
+	(*SandboxCapabilities)(nil),         // 19: harness.v1.SandboxCapabilities
+	(*BrowserCapabilities)(nil),         // 20: harness.v1.BrowserCapabilities
+	(*UpdateStatus)(nil),                // 21: harness.v1.UpdateStatus
+	(GrantKind)(0),                      // 22: harness.v1.GrantKind
+	(*WorkspaceSource)(nil),             // 23: harness.v1.WorkspaceSource
+	(*RunGitActionRequest)(nil),         // 24: harness.v1.RunGitActionRequest
+	(*GitOutcome)(nil),                  // 25: harness.v1.GitOutcome
+	(*CheckpointRecord)(nil),            // 26: harness.v1.CheckpointRecord
+	(*CheckpointBlob)(nil),              // 27: harness.v1.CheckpointBlob
+	(*GitWorkspaceStatus)(nil),          // 28: harness.v1.GitWorkspaceStatus
+	(*FileUnifiedDiff)(nil),             // 29: harness.v1.FileUnifiedDiff
+	(BrowserController)(0),              // 30: harness.v1.BrowserController
+	(*BrowserInputEvent)(nil),           // 31: harness.v1.BrowserInputEvent
+	(*RunEvent)(nil),                    // 32: harness.v1.RunEvent
+	(*TaskCommitBundle)(nil),            // 33: harness.v1.TaskCommitBundle
+	(*BrowserStreamEvent)(nil),          // 34: harness.v1.BrowserStreamEvent
+	(*TaskDispatchBundle)(nil),          // 35: harness.v1.TaskDispatchBundle
+	(*InterruptResolution)(nil),         // 36: harness.v1.InterruptResolution
+	(*CancelBackgroundTaskRequest)(nil), // 37: harness.v1.CancelBackgroundTaskRequest
 }
 var file_harness_v1_tunnel_proto_depIdxs = []int32{
 	18, // 0: harness.v1.WorkerHello.labels:type_name -> harness.v1.WorkerHello.LabelsEntry
@@ -1936,13 +1955,14 @@ var file_harness_v1_tunnel_proto_depIdxs = []int32{
 	11, // 32: harness.v1.ControlToWorkerFrame.workspace_action:type_name -> harness.v1.WorkspaceActionRequest
 	13, // 33: harness.v1.ControlToWorkerFrame.browser_command:type_name -> harness.v1.BrowserCommand
 	17, // 34: harness.v1.ControlToWorkerFrame.refreshed:type_name -> harness.v1.TokenRefreshResponse
-	14, // 35: harness.v1.WorkerTunnelService.OpenTunnel:input_type -> harness.v1.WorkerToControlFrame
-	15, // 36: harness.v1.WorkerTunnelService.OpenTunnel:output_type -> harness.v1.ControlToWorkerFrame
-	36, // [36:37] is the sub-list for method output_type
-	35, // [35:36] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	37, // 35: harness.v1.ControlToWorkerFrame.cancel_task:type_name -> harness.v1.CancelBackgroundTaskRequest
+	14, // 36: harness.v1.WorkerTunnelService.OpenTunnel:input_type -> harness.v1.WorkerToControlFrame
+	15, // 37: harness.v1.WorkerTunnelService.OpenTunnel:output_type -> harness.v1.ControlToWorkerFrame
+	37, // [37:38] is the sub-list for method output_type
+	36, // [36:37] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_tunnel_proto_init() }
@@ -1976,6 +1996,7 @@ func file_harness_v1_tunnel_proto_init() {
 		(*ControlToWorkerFrame_WorkspaceAction)(nil),
 		(*ControlToWorkerFrame_BrowserCommand)(nil),
 		(*ControlToWorkerFrame_Refreshed)(nil),
+		(*ControlToWorkerFrame_CancelTask)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

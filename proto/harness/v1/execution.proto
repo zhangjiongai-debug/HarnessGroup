@@ -73,6 +73,7 @@ message TaskDispatchBundle {
   repeated ChatMessage archive = 25;
   // Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
   bool chat_only = 26;
+  repeated BackgroundTask previous_tasks = 27;
 }
 
 // Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
@@ -103,6 +104,7 @@ message TaskCommitBundle {
   GoalStatus goal_status = 21;
   repeated GoalReviewEntry goal_review_entries = 22;
   repeated ActivityEntry activity_logs = 23;
+  repeated string pending_results = 24;
 }
 
 enum RunStatus {
@@ -238,6 +240,40 @@ message McpDiscovery {
   repeated McpServerStatus servers = 1;
 }
 
+message BackgroundTask {
+  string id = 1;
+  string run_id = 2;
+  string session_id = 3;
+  string owner = 4;
+  string kind = 5;
+  string status = 6;
+  int64 started_at_ms = 7;
+  int64 finished_at_ms = 8;
+  int32 exit_code = 9;
+  string output = 10;
+  string request_json = 11;
+  repeated ChatMessage messages = 12;
+  repeated string steps = 13;
+  string patch = 14;
+  string worktree = 15;
+}
+
+message ListBackgroundTasksRequest {
+  string session_id = 1;
+}
+
+message ListBackgroundTasksResponse {
+  repeated BackgroundTask tasks = 1;
+}
+
+message CancelBackgroundTaskRequest {
+  string session_id = 1;
+  string run_id = 2;
+  string id = 3;
+}
+
+message CancelBackgroundTaskResponse {}
+
 message RunEvent {
   string run_id = 1;
   string session_id = 2;
@@ -263,6 +299,7 @@ message RunEvent {
     CheckpointRecord checkpoint_created = 20;
     BrowserPageState browser_state = 21;
     ActivityEntry activity_logged = 22;
+    BackgroundTask task_updated = 23;
   }
 }
 
@@ -558,6 +595,8 @@ message GetBrowserStateResponse {
 
 // Isomorphic execution service implemented identically by both Go Control Plane and local Rust harnessd.
 service ExecutionService {
+  rpc ListBackgroundTasks(ListBackgroundTasksRequest) returns (ListBackgroundTasksResponse);
+  rpc CancelBackgroundTask(CancelBackgroundTaskRequest) returns (CancelBackgroundTaskResponse);
   rpc SubmitTurn(SubmitTurnRequest) returns (SubmitTurnResponse);
   rpc SubscribeRunEvents(SubscribeRunEventsRequest) returns (stream RunEvent);
   rpc ResolveInterrupt(ResolveInterruptRequest) returns (ResolveInterruptResponse);

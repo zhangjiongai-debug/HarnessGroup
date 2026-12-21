@@ -441,4 +441,29 @@ public interface TaskCommitBundleOrBuilder extends
    */
   com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLogsOrBuilder(
       int index);
+
+  /**
+   * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+   * @return A list containing the pendingResults.
+   */
+  java.util.List<java.lang.String>
+      getPendingResultsList();
+  /**
+   * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+   * @return The count of pendingResults.
+   */
+  int getPendingResultsCount();
+  /**
+   * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+   * @param index The index of the element to return.
+   * @return The pendingResults at the given index.
+   */
+  java.lang.String getPendingResults(int index);
+  /**
+   * <code>repeated string pending_results = 24 [json_name = "pendingResults"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the pendingResults at the given index.
+   */
+  com.google.protobuf.ByteString
+      getPendingResultsBytes(int index);
 }

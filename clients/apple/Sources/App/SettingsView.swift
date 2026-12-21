@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable {
-    case models, github, general, endpoints, workers, permissions, mcp
+    case models, github, general, endpoints, workers, permissions, hooks, mcp
 
     var label: (title: String, symbol: String) {
         switch self {
@@ -11,6 +11,7 @@ enum SettingsTab: String, CaseIterable {
         case .endpoints: ("控制层", "server.rack")
         case .workers: ("工作节点", "square.stack.3d.up")
         case .permissions: ("权限与沙箱", "lock.shield")
+        case .hooks: ("钩子", "terminal")
         case .mcp: ("MCP", "puzzlepiece.extension")
         }
     }
@@ -72,6 +73,7 @@ struct SettingsView: View {
                 case .endpoints: EndpointSettingsView()
                 case .workers: WorkerSettingsView()
                 case .permissions: PermissionSettingsView()
+                case .hooks: catalog { HooksSettingsView(endpointID: store.selectedEndpointID) }
                 case .mcp: catalog { McpSettingsView(endpointID: store.selectedEndpointID) }
                 }
             }

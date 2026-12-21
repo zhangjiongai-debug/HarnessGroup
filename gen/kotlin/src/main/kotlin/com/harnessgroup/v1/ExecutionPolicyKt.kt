@@ -786,6 +786,70 @@ public object ExecutionPolicyKt {
     public fun clearGoalPaused() {
       _builder.clearGoalPaused()
     }
+
+    /**
+     * ```
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * ```
+     *
+     * `.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];`
+     */
+    public var memory: com.harnessgroup.v1.MemoryPolicy
+      @kotlin.jvm.JvmName("getMemory")
+        get() = _builder.memory
+      @kotlin.jvm.JvmName("setMemory")
+        set(value) {
+        _builder.memory = value
+      }
+    /**
+     * ```
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * ```
+     *
+     * `.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];`
+     */
+    public fun clearMemory() {
+      _builder.clearMemory()
+    }
+    /**
+     * ```
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * ```
+     *
+     * `.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];`
+     * @return Whether the memory field is set.
+     */
+    public fun hasMemory(): kotlin.Boolean {
+      return _builder.hasMemory()
+    }
+
+    public val ExecutionPolicyKt.Dsl.memoryOrNull: com.harnessgroup.v1.MemoryPolicy?
+      get() = _builder.memoryOrNull
+
+    /**
+     * ```
+     * Global kill switch for shell hooks in this policy (K04).
+     * ```
+     *
+     * `bool hooks_disabled = 27 [json_name = "hooksDisabled"];`
+     */
+    public var hooksDisabled: kotlin.Boolean
+      @kotlin.jvm.JvmName("getHooksDisabled")
+        get() = _builder.hooksDisabled
+      @kotlin.jvm.JvmName("setHooksDisabled")
+        set(value) {
+        _builder.hooksDisabled = value
+      }
+    /**
+     * ```
+     * Global kill switch for shell hooks in this policy (K04).
+     * ```
+     *
+     * `bool hooks_disabled = 27 [json_name = "hooksDisabled"];`
+     */
+    public fun clearHooksDisabled() {
+      _builder.clearHooksDisabled()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic
@@ -797,4 +861,7 @@ public val com.harnessgroup.v1.ExecutionPolicyOrBuilder.sandboxOrNull: com.harne
 
 public val com.harnessgroup.v1.ExecutionPolicyOrBuilder.toolFeaturesOrNull: com.harnessgroup.v1.ToolFeaturePolicy?
   get() = if (hasToolFeatures()) getToolFeatures() else null
+
+public val com.harnessgroup.v1.ExecutionPolicyOrBuilder.memoryOrNull: com.harnessgroup.v1.MemoryPolicy?
+  get() = if (hasMemory()) getMemory() else null
 

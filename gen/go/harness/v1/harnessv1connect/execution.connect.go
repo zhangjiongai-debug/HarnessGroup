@@ -33,6 +33,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ExecutionServiceListBackgroundTasksProcedure is the fully-qualified name of the
+	// ExecutionService's ListBackgroundTasks RPC.
+	ExecutionServiceListBackgroundTasksProcedure = "/harness.v1.ExecutionService/ListBackgroundTasks"
+	// ExecutionServiceCancelBackgroundTaskProcedure is the fully-qualified name of the
+	// ExecutionService's CancelBackgroundTask RPC.
+	ExecutionServiceCancelBackgroundTaskProcedure = "/harness.v1.ExecutionService/CancelBackgroundTask"
 	// ExecutionServiceSubmitTurnProcedure is the fully-qualified name of the ExecutionService's
 	// SubmitTurn RPC.
 	ExecutionServiceSubmitTurnProcedure = "/harness.v1.ExecutionService/SubmitTurn"
@@ -93,6 +99,8 @@ const (
 
 // ExecutionServiceClient is a client for the harness.v1.ExecutionService service.
 type ExecutionServiceClient interface {
+	ListBackgroundTasks(context.Context, *connect.Request[v1.ListBackgroundTasksRequest]) (*connect.Response[v1.ListBackgroundTasksResponse], error)
+	CancelBackgroundTask(context.Context, *connect.Request[v1.CancelBackgroundTaskRequest]) (*connect.Response[v1.CancelBackgroundTaskResponse], error)
 	SubmitTurn(context.Context, *connect.Request[v1.SubmitTurnRequest]) (*connect.Response[v1.SubmitTurnResponse], error)
 	SubscribeRunEvents(context.Context, *connect.Request[v1.SubscribeRunEventsRequest]) (*connect.ServerStreamForClient[v1.RunEvent], error)
 	ResolveInterrupt(context.Context, *connect.Request[v1.ResolveInterruptRequest]) (*connect.Response[v1.ResolveInterruptResponse], error)
@@ -125,6 +133,18 @@ func NewExecutionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	executionServiceMethods := v1.File_harness_v1_execution_proto.Services().ByName("ExecutionService").Methods()
 	return &executionServiceClient{
+		listBackgroundTasks: connect.NewClient[v1.ListBackgroundTasksRequest, v1.ListBackgroundTasksResponse](
+			httpClient,
+			baseURL+ExecutionServiceListBackgroundTasksProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("ListBackgroundTasks")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelBackgroundTask: connect.NewClient[v1.CancelBackgroundTaskRequest, v1.CancelBackgroundTaskResponse](
+			httpClient,
+			baseURL+ExecutionServiceCancelBackgroundTaskProcedure,
+			connect.WithSchema(executionServiceMethods.ByName("CancelBackgroundTask")),
+			connect.WithClientOptions(opts...),
+		),
 		submitTurn: connect.NewClient[v1.SubmitTurnRequest, v1.SubmitTurnResponse](
 			httpClient,
 			baseURL+ExecutionServiceSubmitTurnProcedure,
@@ -244,6 +264,8 @@ func NewExecutionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // executionServiceClient implements ExecutionServiceClient.
 type executionServiceClient struct {
+	listBackgroundTasks    *connect.Client[v1.ListBackgroundTasksRequest, v1.ListBackgroundTasksResponse]
+	cancelBackgroundTask   *connect.Client[v1.CancelBackgroundTaskRequest, v1.CancelBackgroundTaskResponse]
 	submitTurn             *connect.Client[v1.SubmitTurnRequest, v1.SubmitTurnResponse]
 	subscribeRunEvents     *connect.Client[v1.SubscribeRunEventsRequest, v1.RunEvent]
 	resolveInterrupt       *connect.Client[v1.ResolveInterruptRequest, v1.ResolveInterruptResponse]
@@ -263,6 +285,16 @@ type executionServiceClient struct {
 	setBrowserController   *connect.Client[v1.SetBrowserControllerRequest, v1.SetBrowserControllerResponse]
 	sendBrowserInput       *connect.Client[v1.SendBrowserInputRequest, v1.SendBrowserInputResponse]
 	getBrowserState        *connect.Client[v1.GetBrowserStateRequest, v1.GetBrowserStateResponse]
+}
+
+// ListBackgroundTasks calls harness.v1.ExecutionService.ListBackgroundTasks.
+func (c *executionServiceClient) ListBackgroundTasks(ctx context.Context, req *connect.Request[v1.ListBackgroundTasksRequest]) (*connect.Response[v1.ListBackgroundTasksResponse], error) {
+	return c.listBackgroundTasks.CallUnary(ctx, req)
+}
+
+// CancelBackgroundTask calls harness.v1.ExecutionService.CancelBackgroundTask.
+func (c *executionServiceClient) CancelBackgroundTask(ctx context.Context, req *connect.Request[v1.CancelBackgroundTaskRequest]) (*connect.Response[v1.CancelBackgroundTaskResponse], error) {
+	return c.cancelBackgroundTask.CallUnary(ctx, req)
 }
 
 // SubmitTurn calls harness.v1.ExecutionService.SubmitTurn.
@@ -362,6 +394,8 @@ func (c *executionServiceClient) GetBrowserState(ctx context.Context, req *conne
 
 // ExecutionServiceHandler is an implementation of the harness.v1.ExecutionService service.
 type ExecutionServiceHandler interface {
+	ListBackgroundTasks(context.Context, *connect.Request[v1.ListBackgroundTasksRequest]) (*connect.Response[v1.ListBackgroundTasksResponse], error)
+	CancelBackgroundTask(context.Context, *connect.Request[v1.CancelBackgroundTaskRequest]) (*connect.Response[v1.CancelBackgroundTaskResponse], error)
 	SubmitTurn(context.Context, *connect.Request[v1.SubmitTurnRequest]) (*connect.Response[v1.SubmitTurnResponse], error)
 	SubscribeRunEvents(context.Context, *connect.Request[v1.SubscribeRunEventsRequest], *connect.ServerStream[v1.RunEvent]) error
 	ResolveInterrupt(context.Context, *connect.Request[v1.ResolveInterruptRequest]) (*connect.Response[v1.ResolveInterruptResponse], error)
@@ -390,6 +424,18 @@ type ExecutionServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	executionServiceMethods := v1.File_harness_v1_execution_proto.Services().ByName("ExecutionService").Methods()
+	executionServiceListBackgroundTasksHandler := connect.NewUnaryHandler(
+		ExecutionServiceListBackgroundTasksProcedure,
+		svc.ListBackgroundTasks,
+		connect.WithSchema(executionServiceMethods.ByName("ListBackgroundTasks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	executionServiceCancelBackgroundTaskHandler := connect.NewUnaryHandler(
+		ExecutionServiceCancelBackgroundTaskProcedure,
+		svc.CancelBackgroundTask,
+		connect.WithSchema(executionServiceMethods.ByName("CancelBackgroundTask")),
+		connect.WithHandlerOptions(opts...),
+	)
 	executionServiceSubmitTurnHandler := connect.NewUnaryHandler(
 		ExecutionServiceSubmitTurnProcedure,
 		svc.SubmitTurn,
@@ -506,6 +552,10 @@ func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.Han
 	)
 	return "/harness.v1.ExecutionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ExecutionServiceListBackgroundTasksProcedure:
+			executionServiceListBackgroundTasksHandler.ServeHTTP(w, r)
+		case ExecutionServiceCancelBackgroundTaskProcedure:
+			executionServiceCancelBackgroundTaskHandler.ServeHTTP(w, r)
 		case ExecutionServiceSubmitTurnProcedure:
 			executionServiceSubmitTurnHandler.ServeHTTP(w, r)
 		case ExecutionServiceSubscribeRunEventsProcedure:
@@ -552,6 +602,14 @@ func NewExecutionServiceHandler(svc ExecutionServiceHandler, opts ...connect.Han
 
 // UnimplementedExecutionServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedExecutionServiceHandler struct{}
+
+func (UnimplementedExecutionServiceHandler) ListBackgroundTasks(context.Context, *connect.Request[v1.ListBackgroundTasksRequest]) (*connect.Response[v1.ListBackgroundTasksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.ListBackgroundTasks is not implemented"))
+}
+
+func (UnimplementedExecutionServiceHandler) CancelBackgroundTask(context.Context, *connect.Request[v1.CancelBackgroundTaskRequest]) (*connect.Response[v1.CancelBackgroundTaskResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.CancelBackgroundTask is not implemented"))
+}
 
 func (UnimplementedExecutionServiceHandler) SubmitTurn(context.Context, *connect.Request[v1.SubmitTurnRequest]) (*connect.Response[v1.SubmitTurnResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.ExecutionService.SubmitTurn is not implemented"))

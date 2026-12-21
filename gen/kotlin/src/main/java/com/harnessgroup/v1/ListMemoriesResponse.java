@@ -101,6 +101,40 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int CONSOLIDATION_STATE_FIELD_NUMBER = 2;
+  private com.harnessgroup.v1.MemoryConsolidationState consolidationState_;
+  /**
+   * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+   * @return Whether the consolidationState field is set.
+   */
+  @java.lang.Override
+  public boolean hasConsolidationState() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+   * @return The consolidationState.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.MemoryConsolidationState getConsolidationState() {
+    return consolidationState_ == null ? com.harnessgroup.v1.MemoryConsolidationState.getDefaultInstance() : consolidationState_;
+  }
+  /**
+   * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.MemoryConsolidationStateOrBuilder getConsolidationStateOrBuilder() {
+    return consolidationState_ == null ? com.harnessgroup.v1.MemoryConsolidationState.getDefaultInstance() : consolidationState_;
+  }
+  private void writeConsolidationStateField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.MemoryConsolidationState tmp = getConsolidationState();
+    output.writeUInt32NoTag(18);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -116,6 +150,9 @@ private static final long serialVersionUID = 0L;
   public void writeTo(com.google.protobuf.CodedOutputStream output)
                       throws java.io.IOException {
     writeMemoriesField(output);
+    if (((bitField0_ & 0x00000001) != 0)) {
+      writeConsolidationStateField(output);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -129,6 +166,10 @@ private static final long serialVersionUID = 0L;
           }
           size += 1 * count;
         }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(2, getConsolidationState());
+    }
     return size;
   }
   @java.lang.Override
@@ -155,6 +196,11 @@ private static final long serialVersionUID = 0L;
 
     if (!getMemoriesList()
         .equals(other.getMemoriesList())) return false;
+    if (hasConsolidationState() != other.hasConsolidationState()) return false;
+    if (hasConsolidationState()) {
+      if (!getConsolidationState()
+          .equals(other.getConsolidationState())) return false;
+    }
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -169,6 +215,10 @@ private static final long serialVersionUID = 0L;
     if (getMemoriesCount() > 0) {
       hash = (37 * hash) + MEMORIES_FIELD_NUMBER;
       hash = (53 * hash) + getMemoriesList().hashCode();
+    }
+    if (hasConsolidationState()) {
+      hash = (37 * hash) + CONSOLIDATION_STATE_FIELD_NUMBER;
+      hash = (53 * hash) + getConsolidationState().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -289,13 +339,20 @@ private static final long serialVersionUID = 0L;
 
     // Construct using com.harnessgroup.v1.ListMemoriesResponse.newBuilder()
     private Builder() {
-
+      maybeForceBuilderInitialization();
     }
 
     private Builder(
         com.google.protobuf.GeneratedMessage.BuilderParent parent) {
       super(parent);
-
+      maybeForceBuilderInitialization();
+    }
+    private void maybeForceBuilderInitialization() {
+      if (com.google.protobuf.GeneratedMessage
+              .alwaysUseFieldBuilders) {
+        internalGetMemoriesFieldBuilder();
+        internalGetConsolidationStateFieldBuilder();
+      }
     }
     @java.lang.Override
     public Builder clear() {
@@ -307,7 +364,12 @@ private static final long serialVersionUID = 0L;
         memories_ = null;
         memoriesBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000001);;
+      bitField0_ = (bitField0_ & ~0x00000002);;
+      consolidationState_ = null;
+      if (consolidationStateBuilder_ != null) {
+        consolidationStateBuilder_.dispose();
+        consolidationStateBuilder_ = null;
+      }
       return this;
     }
 
@@ -343,6 +405,12 @@ private static final long serialVersionUID = 0L;
       int from_bitField0_ = bitField0_;
       int to_bitField0_ = 0;
       if (((from_bitField0_ & 0x00000001) != 0)) {
+        result.consolidationState_ = consolidationStateBuilder_ == null
+            ? consolidationState_
+            : consolidationStateBuilder_.build();
+        to_bitField0_ |= 0x00000001;
+      }
+      if (((from_bitField0_ & 0x00000002) != 0)) {
       if (memoriesBuilder_ == null) {
         memories_.makeImmutable();
         result.memories_ = memories_;
@@ -369,7 +437,7 @@ private static final long serialVersionUID = 0L;
         if (!other.memories_.isEmpty()) {
           if (memories_.isEmpty()) {
             memories_ = other.memories_;
-            bitField0_ |= 0x00000001;
+            bitField0_ |= 0x00000002;
           } else {
             ensureMemoriesIsMutable();
             memories_.addAll(other.memories_);
@@ -382,16 +450,19 @@ private static final long serialVersionUID = 0L;
             memoriesBuilder_.dispose();
             memoriesBuilder_ = null;
             memories_ = other.memories_;
-            bitField0_ |= 0x00000001;
+            bitField0_ |= 0x00000002;
             memoriesBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetMemoriesFieldBuilder() : null;
           } else {
             memoriesBuilder_.addAllMessages(other.memories_);
-            bitField0_ |= 0x00000001;
+            bitField0_ |= 0x00000002;
           }
           onChanged();
         }
+      }
+      if (other.hasConsolidationState()) {
+        mergeConsolidationState(other.getConsolidationState());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -426,11 +497,15 @@ private static final long serialVersionUID = 0L;
                 memories_.add(m);
               } else {
                 memoriesBuilder_.addMessage(m);
-                bitField0_ |= 0x00000001;
+                bitField0_ |= 0x00000002;
                 onChanged();
               }
               break;
             } // case 10
+            case 18: {
+              parseConsolidationStateField(input, extensionRegistry);
+              break;
+            } // case 18
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -454,7 +529,7 @@ private static final long serialVersionUID = 0L;
       if (!memories_.isModifiable()) {
         memories_ = makeMutableCopy(memories_);
       }
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.MemoryItem, com.harnessgroup.v1.MemoryItem.Builder, com.harnessgroup.v1.MemoryItemOrBuilder> memoriesBuilder_;
@@ -502,7 +577,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         memoriesBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00000001;
+        bitField0_ |= 0x00000002;
         onChanged();
       }
       return this;
@@ -526,7 +601,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         memoriesBuilder_.addMessage(value);
-        bitField0_ |= 0x00000001;
+        bitField0_ |= 0x00000002;
         onChanged();
       }
       return this;
@@ -543,7 +618,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         memoriesBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00000001;
+        bitField0_ |= 0x00000002;
         onChanged();
       }
       return this;
@@ -576,7 +651,7 @@ private static final long serialVersionUID = 0L;
         memoriesBuilder_.addAllMessages(values);
       }
       if (getMemoriesCount() > 0) {
-        bitField0_ |= 0x00000001;;
+        bitField0_ |= 0x00000002;;
       }
       onChanged();
       return this;
@@ -590,7 +665,7 @@ private static final long serialVersionUID = 0L;
       } else {
         memoriesBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000001);
+      bitField0_ = (bitField0_ & ~0x00000002);
       onChanged();
       return this;
     }
@@ -605,7 +680,7 @@ private static final long serialVersionUID = 0L;
         memoriesBuilder_.remove(index);
       }
       if (getMemoriesCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00000001);;
+        bitField0_ = (bitField0_ & ~0x00000002);;
       }
       onChanged();
       return this;
@@ -643,7 +718,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.MemoryItem memories = 1 [json_name = "memories"];</code>
      */
     public com.harnessgroup.v1.MemoryItem.Builder addMemoriesBuilder() {
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return internalGetMemoriesFieldBuilder().addBuilder(
           com.harnessgroup.v1.MemoryItem.getDefaultInstance());
@@ -653,7 +728,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.MemoryItem.Builder addMemoriesBuilder(
         int index) {
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return internalGetMemoriesFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.MemoryItem.getDefaultInstance());
@@ -677,9 +752,137 @@ private static final long serialVersionUID = 0L;
                 isClean());
         memories_ = null;
       }
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return memoriesBuilder_;
+    }
+
+    private com.harnessgroup.v1.MemoryConsolidationState consolidationState_;
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.MemoryConsolidationState, com.harnessgroup.v1.MemoryConsolidationState.Builder, com.harnessgroup.v1.MemoryConsolidationStateOrBuilder> consolidationStateBuilder_;
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     * @return Whether the consolidationState field is set.
+     */
+    public boolean hasConsolidationState() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     * @return The consolidationState.
+     */
+    public com.harnessgroup.v1.MemoryConsolidationState getConsolidationState() {
+      if (consolidationStateBuilder_ == null) {
+        return consolidationState_ == null ? com.harnessgroup.v1.MemoryConsolidationState.getDefaultInstance() : consolidationState_;
+      } else {
+        return consolidationStateBuilder_.getMessage();
+      }
+    }
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     */
+    public Builder setConsolidationState(com.harnessgroup.v1.MemoryConsolidationState value) {
+      if (consolidationStateBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        consolidationState_ = value;
+      } else {
+        consolidationStateBuilder_.setMessage(value);
+      }
+      bitField0_ |= 0x00000001;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     */
+    public Builder setConsolidationState(
+        com.harnessgroup.v1.MemoryConsolidationState.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setConsolidationState(builderForValue.build());
+    }
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     */
+    public Builder mergeConsolidationState(com.harnessgroup.v1.MemoryConsolidationState value) {
+      if (consolidationStateBuilder_ == null) {
+        if (((bitField0_ & 0x00000001) != 0) &&
+          consolidationState_ != null &&
+          consolidationState_ != com.harnessgroup.v1.MemoryConsolidationState.getDefaultInstance()) {
+          getConsolidationStateBuilder().mergeFrom(value);
+        } else {
+          consolidationState_ = value;
+        }
+      } else {
+        consolidationStateBuilder_.mergeFrom(value);
+      }
+      if (consolidationState_ != null) {
+        bitField0_ |= 0x00000001;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     */
+    public Builder clearConsolidationState() {
+      bitField0_ = (bitField0_ & ~0x00000001);
+      consolidationState_ = null;
+      if (consolidationStateBuilder_ != null) {
+        consolidationStateBuilder_.dispose();
+        consolidationStateBuilder_ = null;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     */
+    public com.harnessgroup.v1.MemoryConsolidationState.Builder getConsolidationStateBuilder() {
+      bitField0_ |= 0x00000001;
+      onChanged();
+      return internalGetConsolidationStateFieldBuilder().getBuilder();
+    }
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     */
+    public com.harnessgroup.v1.MemoryConsolidationStateOrBuilder getConsolidationStateOrBuilder() {
+      if (consolidationStateBuilder_ != null) {
+        return consolidationStateBuilder_.getMessageOrBuilder();
+      } else {
+        return consolidationState_ == null ?
+            com.harnessgroup.v1.MemoryConsolidationState.getDefaultInstance() : consolidationState_;
+      }
+    }
+    /**
+     * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.MemoryConsolidationState, com.harnessgroup.v1.MemoryConsolidationState.Builder, com.harnessgroup.v1.MemoryConsolidationStateOrBuilder> 
+        internalGetConsolidationStateFieldBuilder() {
+      if (consolidationStateBuilder_ == null) {
+        consolidationStateBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.MemoryConsolidationState, com.harnessgroup.v1.MemoryConsolidationState.Builder, com.harnessgroup.v1.MemoryConsolidationStateOrBuilder>(
+                getConsolidationState(),
+                getParentForChildren(),
+                isClean());
+        consolidationState_ = null;
+      }
+      bitField0_ |= 0x00000001;
+      return consolidationStateBuilder_;
+    }
+    private void parseConsolidationStateField(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      final int oldLimit = input.pushLimitBeforeMessage();
+      if (consolidationState_ != null || consolidationStateBuilder_ != null) {
+        internalGetConsolidationStateFieldBuilder().getBuilder()
+            .mergeFrom(input, extensionRegistry);
+      } else {
+        consolidationState_ = com.harnessgroup.v1.MemoryConsolidationState.parser().parsePartialFrom(input, extensionRegistry);
+      }
+      input.popLimitAfterMessage(oldLimit);
+      bitField0_ |= 0x00000001;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.ListMemoriesResponse)

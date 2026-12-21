@@ -737,6 +737,14 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     set {frame = .refreshed(newValue)}
   }
 
+  public var cancelTask: HV1CancelBackgroundTaskRequest {
+    get {
+      if case .cancelTask(let v)? = frame {return v}
+      return HV1CancelBackgroundTaskRequest()
+    }
+    set {frame = .cancelTask(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Frame: Equatable, Sendable {
@@ -752,6 +760,7 @@ public nonisolated struct HV1ControlToWorkerFrame: Sendable {
     case workspaceAction(HV1WorkspaceActionRequest)
     case browserCommand(HV1BrowserCommand)
     case refreshed(HV1TokenRefreshResponse)
+    case cancelTask(HV1CancelBackgroundTaskRequest)
 
   }
 
@@ -1826,7 +1835,7 @@ nonisolated extension HV1WorkerToControlFrame: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ControlToWorkerFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0\u{3}run_ack\0\u{3}revoke_grant\0\u{3}retry_mcp\0\u{3}workspace_action\0\u{3}browser_command\0\u{1}refreshed\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}control_seq\0\u{1}welcome\0\u{3}dispatch_run\0\u{3}resolve_interrupt\0\u{3}cancel_run_id\0\u{3}ack_event_seq\0\u{3}update_worker\0\u{3}run_ack\0\u{3}revoke_grant\0\u{3}retry_mcp\0\u{3}workspace_action\0\u{3}browser_command\0\u{1}refreshed\0\u{3}cancel_task\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1981,6 +1990,19 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
           self.frame = .refreshed(v)
         }
       }()
+      case 14: try {
+        var v: HV1CancelBackgroundTaskRequest?
+        var hadOneofValue = false
+        if let current = self.frame {
+          hadOneofValue = true
+          if case .cancelTask(let m) = current {v = m; self.frame = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.frame = .cancelTask(v)
+        }
+      }()
       default: break
       }
     }
@@ -2042,6 +2064,10 @@ nonisolated extension HV1ControlToWorkerFrame: SwiftProtobuf.Message, SwiftProto
     case .refreshed?: try {
       guard case .refreshed(let v)? = self.frame else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+    }()
+    case .cancelTask?: try {
+      guard case .cancelTask(let v)? = self.frame else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
     }()
     case nil: break
     }

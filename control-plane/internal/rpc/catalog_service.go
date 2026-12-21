@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	APIVersion           = "v1.6.0"
+	APIVersion           = "v1.7.0"
 	MinCompatibleVersion = "v1.0.0"
 )
 
@@ -330,7 +330,14 @@ func (s *CatalogService) ListMemories(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.ListMemoriesResponse{Memories: list}), nil
+	state, err := s.store.GetMemoryConsolidationState(ctx, pid)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.ListMemoriesResponse{
+		Memories:           list,
+		ConsolidationState: state,
+	}), nil
 }
 
 func (s *CatalogService) UpsertMemory(
@@ -339,6 +346,9 @@ func (s *CatalogService) UpsertMemory(
 ) (*connect.Response[v1.UpsertMemoryResponse], error) {
 	if req.Msg.Memory == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("memory is required"))
+	}
+	if err := ValidateAndNormalizeMemory(req.Msg.Memory); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	pid := req.Msg.ProjectId
 	if pid == "" {

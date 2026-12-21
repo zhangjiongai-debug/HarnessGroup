@@ -352,6 +352,42 @@ public class CatalogServiceClient(
   )
 
 
+  override suspend fun extractMemoriesFromSession(request: ExtractMemoriesFromSessionRequest, headers: Headers): ResponseMessage<ExtractMemoriesFromSessionResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/ExtractMemoriesFromSession",
+      com.harnessgroup.v1.ExtractMemoriesFromSessionRequest::class,
+      com.harnessgroup.v1.ExtractMemoriesFromSessionResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun consolidateMemories(request: ConsolidateMemoriesRequest, headers: Headers): ResponseMessage<ConsolidateMemoriesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/ConsolidateMemories",
+      com.harnessgroup.v1.ConsolidateMemoriesRequest::class,
+      com.harnessgroup.v1.ConsolidateMemoriesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun rollbackMemoryConsolidation(request: RollbackMemoryConsolidationRequest, headers: Headers): ResponseMessage<RollbackMemoryConsolidationResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.CatalogService/RollbackMemoryConsolidation",
+      com.harnessgroup.v1.RollbackMemoryConsolidationRequest::class,
+      com.harnessgroup.v1.RollbackMemoryConsolidationResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun listSkills(request: ListSkillsRequest, headers: Headers): ResponseMessage<ListSkillsResponse> = client.unary(
     request,
     headers,

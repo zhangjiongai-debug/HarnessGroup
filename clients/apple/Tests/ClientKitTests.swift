@@ -3,10 +3,13 @@ import Foundation
 @main
 struct ClientKitTestRunner {
     static func main() async throws {
+        let update = try JSONDecoder().decode(RunEventDTO.self, from: Data(#"{"taskUpdated":{"sessionId":"s","runId":"r","id":"a","startedAtMs":"120","kind":"subagent","status":"running","steps":["glob"]}}"#.utf8))
+        assert(update.taskUpdated?.startedAtMs == 120 && update.taskUpdated?.steps == ["glob"] && update.taskUpdated?.finishedAtMs == 0)
         try await testArtifactDownload()
         try testDesktopFeatures()
         try testS10ToS13SessionAndActivityFeatures()
         try testF10SkillsDocumentBundledFilesAndImport()
+        try testK01ToK05MemoryAndHooksDTOsAndValidation()
         var policy = ExecutionPolicyDTO(goalBlockLimit: 3, goalPaused: false)
         policy.toolFeatures = ToolFeaturePolicyDTO(mcpEnabled: false, subagentEnabled: false)
         assert(policy.explicitZeroFields?.contains("goal_paused") == true)
@@ -1275,5 +1278,34 @@ extension ClientKitTestRunner {
         precondition(zipScript?.executable == true && zipData?.executable == false)
 
         print("F10 SkillDocument, bundled files & ZIP import tests passed!")
+    }
+
+    static func testK01ToK05MemoryAndHooksDTOsAndValidation() throws {
+        // 1. MemoryPolicyDTO & MemoryConsolidationStateDTO roundtrip
+        let stateJSON = """
+        {"lastConsolidatedAtUnixMs":"1734500009000","writesSinceLastConsolidation":7,"hasBackup":true,"lastBackupAtUnixMs":"1734500008000"}
+        """
+        let state = try JSONDecoder().decode(MemoryConsolidationStateDTO.self, from: Data(stateJSON.utf8))
+        precondition(state.lastConsolidatedAtUnixMs == 1734500009000)
+        precondition(state.writesSinceLastConsolidation == 7)
+        precondition(state.hasBackup && state.lastBackupAtUnixMs == 1734500008000)
+
+        var policy = ExecutionPolicyDTO()
+        policy.memory = MemoryPolicyDTO(disabled: false, autoExtractDisabled: true, consolidateThreshold: 12)
+        policy.hooksDisabled = false
+        policy.hooks = [
+            ShellHookSpecDTO(stage: "HOOK_STAGE_PRE_TOOL_USE", matcher: "bash|write_file", command: "echo ok", timeoutSec: 10, disabled: false, name: "check")
+        ]
+        let encoded = try JSONEncoder().encode(policy)
+        let decoded = try JSONDecoder().decode(ExecutionPolicyDTO.self, from: encoded)
+        precondition(decoded == policy)
+
+        // 2. ShellHookSpecDTO validation
+        precondition(ShellHookSpecDTO.validate(policy.hooks![0]) == nil)
+        precondition(ShellHookSpecDTO.validate(ShellHookSpecDTO(stage: "INVALID", matcher: "*", command: "echo")) != nil)
+        precondition(ShellHookSpecDTO.validate(ShellHookSpecDTO(stage: "HOOK_STAGE_PRE_TOOL_USE", matcher: "*", command: "   ")) != nil)
+        precondition(ShellHookSpecDTO.validate(ShellHookSpecDTO(stage: "HOOK_STAGE_PRE_TOOL_USE", matcher: "[bad", command: "echo")) != nil)
+
+        print("K01–K05 ClientKit memory & shell hooks tests passed!")
     }
 }

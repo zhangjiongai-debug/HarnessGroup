@@ -49,6 +49,14 @@ namespace Harness.V1 {
     }
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ListBackgroundTasksRequest> __Marshaller_harness_v1_ListBackgroundTasksRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListBackgroundTasksRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.ListBackgroundTasksResponse> __Marshaller_harness_v1_ListBackgroundTasksResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.ListBackgroundTasksResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CancelBackgroundTaskRequest> __Marshaller_harness_v1_CancelBackgroundTaskRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CancelBackgroundTaskRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::Harness.V1.CancelBackgroundTaskResponse> __Marshaller_harness_v1_CancelBackgroundTaskResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.CancelBackgroundTaskResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.SubmitTurnRequest> __Marshaller_harness_v1_SubmitTurnRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SubmitTurnRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.SubmitTurnResponse> __Marshaller_harness_v1_SubmitTurnResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.SubmitTurnResponse.Parser));
@@ -124,6 +132,22 @@ namespace Harness.V1 {
     static readonly grpc::Marshaller<global::Harness.V1.GetBrowserStateRequest> __Marshaller_harness_v1_GetBrowserStateRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetBrowserStateRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::Harness.V1.GetBrowserStateResponse> __Marshaller_harness_v1_GetBrowserStateResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::Harness.V1.GetBrowserStateResponse.Parser));
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.ListBackgroundTasksRequest, global::Harness.V1.ListBackgroundTasksResponse> __Method_ListBackgroundTasks = new grpc::Method<global::Harness.V1.ListBackgroundTasksRequest, global::Harness.V1.ListBackgroundTasksResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "ListBackgroundTasks",
+        __Marshaller_harness_v1_ListBackgroundTasksRequest,
+        __Marshaller_harness_v1_ListBackgroundTasksResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::Harness.V1.CancelBackgroundTaskRequest, global::Harness.V1.CancelBackgroundTaskResponse> __Method_CancelBackgroundTask = new grpc::Method<global::Harness.V1.CancelBackgroundTaskRequest, global::Harness.V1.CancelBackgroundTaskResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "CancelBackgroundTask",
+        __Marshaller_harness_v1_CancelBackgroundTaskRequest,
+        __Marshaller_harness_v1_CancelBackgroundTaskResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse> __Method_SubmitTurn = new grpc::Method<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse>(
@@ -288,6 +312,18 @@ namespace Harness.V1 {
     public abstract partial class ExecutionServiceBase
     {
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.ListBackgroundTasksResponse> ListBackgroundTasks(global::Harness.V1.ListBackgroundTasksRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::System.Threading.Tasks.Task<global::Harness.V1.CancelBackgroundTaskResponse> CancelBackgroundTask(global::Harness.V1.CancelBackgroundTaskRequest request, grpc::ServerCallContext context)
+      {
+        throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
+      }
+
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::System.Threading.Tasks.Task<global::Harness.V1.SubmitTurnResponse> SubmitTurn(global::Harness.V1.SubmitTurnRequest request, grpc::ServerCallContext context)
       {
         throw new grpc::RpcException(new grpc::Status(grpc::StatusCode.Unimplemented, ""));
@@ -430,6 +466,46 @@ namespace Harness.V1 {
       {
       }
 
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ListBackgroundTasksResponse ListBackgroundTasks(global::Harness.V1.ListBackgroundTasksRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ListBackgroundTasks(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.ListBackgroundTasksResponse ListBackgroundTasks(global::Harness.V1.ListBackgroundTasksRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_ListBackgroundTasks, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ListBackgroundTasksResponse> ListBackgroundTasksAsync(global::Harness.V1.ListBackgroundTasksRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ListBackgroundTasksAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.ListBackgroundTasksResponse> ListBackgroundTasksAsync(global::Harness.V1.ListBackgroundTasksRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_ListBackgroundTasks, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CancelBackgroundTaskResponse CancelBackgroundTask(global::Harness.V1.CancelBackgroundTaskRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CancelBackgroundTask(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::Harness.V1.CancelBackgroundTaskResponse CancelBackgroundTask(global::Harness.V1.CancelBackgroundTaskRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_CancelBackgroundTask, null, options, request);
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CancelBackgroundTaskResponse> CancelBackgroundTaskAsync(global::Harness.V1.CancelBackgroundTaskRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return CancelBackgroundTaskAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::Harness.V1.CancelBackgroundTaskResponse> CancelBackgroundTaskAsync(global::Harness.V1.CancelBackgroundTaskRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_CancelBackgroundTask, null, options, request);
+      }
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::Harness.V1.SubmitTurnResponse SubmitTurn(global::Harness.V1.SubmitTurnRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
       {
@@ -804,6 +880,8 @@ namespace Harness.V1 {
     public static grpc::ServerServiceDefinition BindService(ExecutionServiceBase serviceImpl)
     {
       return grpc::ServerServiceDefinition.CreateBuilder()
+          .AddMethod(__Method_ListBackgroundTasks, serviceImpl.ListBackgroundTasks)
+          .AddMethod(__Method_CancelBackgroundTask, serviceImpl.CancelBackgroundTask)
           .AddMethod(__Method_SubmitTurn, serviceImpl.SubmitTurn)
           .AddMethod(__Method_SubscribeRunEvents, serviceImpl.SubscribeRunEvents)
           .AddMethod(__Method_ResolveInterrupt, serviceImpl.ResolveInterrupt)
@@ -832,6 +910,8 @@ namespace Harness.V1 {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     public static void BindService(grpc::ServiceBinderBase serviceBinder, ExecutionServiceBase serviceImpl)
     {
+      serviceBinder.AddMethod(__Method_ListBackgroundTasks, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ListBackgroundTasksRequest, global::Harness.V1.ListBackgroundTasksResponse>(serviceImpl.ListBackgroundTasks));
+      serviceBinder.AddMethod(__Method_CancelBackgroundTask, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.CancelBackgroundTaskRequest, global::Harness.V1.CancelBackgroundTaskResponse>(serviceImpl.CancelBackgroundTask));
       serviceBinder.AddMethod(__Method_SubmitTurn, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.SubmitTurnRequest, global::Harness.V1.SubmitTurnResponse>(serviceImpl.SubmitTurn));
       serviceBinder.AddMethod(__Method_SubscribeRunEvents, serviceImpl == null ? null : new grpc::ServerStreamingServerMethod<global::Harness.V1.SubscribeRunEventsRequest, global::Harness.V1.RunEvent>(serviceImpl.SubscribeRunEvents));
       serviceBinder.AddMethod(__Method_ResolveInterrupt, serviceImpl == null ? null : new grpc::UnaryServerMethod<global::Harness.V1.ResolveInterruptRequest, global::Harness.V1.ResolveInterruptResponse>(serviceImpl.ResolveInterrupt));

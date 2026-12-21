@@ -638,6 +638,67 @@ private static final long serialVersionUID = 0L;
     return goalPaused_;
   }
 
+  public static final int MEMORY_FIELD_NUMBER = 26;
+  private com.harnessgroup.v1.MemoryPolicy memory_;
+  /**
+   * <pre>
+   * Long-term memory controls (K01-K03). Unset defaults to enabled.
+   * </pre>
+   *
+   * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+   * @return Whether the memory field is set.
+   */
+  @java.lang.Override
+  public boolean hasMemory() {
+    return ((bitField0_ & 0x00000040) != 0);
+  }
+  /**
+   * <pre>
+   * Long-term memory controls (K01-K03). Unset defaults to enabled.
+   * </pre>
+   *
+   * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+   * @return The memory.
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.MemoryPolicy getMemory() {
+    return memory_ == null ? com.harnessgroup.v1.MemoryPolicy.getDefaultInstance() : memory_;
+  }
+  /**
+   * <pre>
+   * Long-term memory controls (K01-K03). Unset defaults to enabled.
+   * </pre>
+   *
+   * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+   */
+  @java.lang.Override
+  public com.harnessgroup.v1.MemoryPolicyOrBuilder getMemoryOrBuilder() {
+    return memory_ == null ? com.harnessgroup.v1.MemoryPolicy.getDefaultInstance() : memory_;
+  }
+  private void writeMemoryField(
+      com.google.protobuf.CodedOutputStream output)
+      throws java.io.IOException {
+    com.harnessgroup.v1.MemoryPolicy tmp = getMemory();
+    output.writeUInt32NoTag(210);
+    output.writeUInt32NoTag(tmp.getSerializedSize());
+    tmp.writeTo(output);
+  }
+
+  public static final int HOOKS_DISABLED_FIELD_NUMBER = 27;
+  private boolean hooksDisabled_ = false;
+  /**
+   * <pre>
+   * Global kill switch for shell hooks in this policy (K04).
+   * </pre>
+   *
+   * <code>bool hooks_disabled = 27 [json_name = "hooksDisabled"];</code>
+   * @return The hooksDisabled.
+   */
+  @java.lang.Override
+  public boolean getHooksDisabled() {
+    return hooksDisabled_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -724,6 +785,12 @@ private static final long serialVersionUID = 0L;
     }
     if (goalPaused_ != false) {
       output.writeBool(25, goalPaused_);
+    }
+    if (((bitField0_ & 0x00000040) != 0)) {
+      writeMemoryField(output);
+    }
+    if (hooksDisabled_ != false) {
+      output.writeBool(27, hooksDisabled_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -840,6 +907,14 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(25, goalPaused_);
     }
+    if (((bitField0_ & 0x00000040) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(26, getMemory());
+    }
+    if (hooksDisabled_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(27, hooksDisabled_);
+    }
     return size;
   }
   @java.lang.Override
@@ -931,6 +1006,13 @@ private static final long serialVersionUID = 0L;
         != other.getGoalBlockLimit()) return false;
     if (getGoalPaused()
         != other.getGoalPaused()) return false;
+    if (hasMemory() != other.hasMemory()) return false;
+    if (hasMemory()) {
+      if (!getMemory()
+          .equals(other.getMemory())) return false;
+    }
+    if (getHooksDisabled()
+        != other.getHooksDisabled()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1019,6 +1101,13 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + GOAL_PAUSED_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getGoalPaused());
+    if (hasMemory()) {
+      hash = (37 * hash) + MEMORY_FIELD_NUMBER;
+      hash = (53 * hash) + getMemory().hashCode();
+    }
+    hash = (37 * hash) + HOOKS_DISABLED_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getHooksDisabled());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1152,6 +1241,7 @@ private static final long serialVersionUID = 0L;
         internalGetSandboxFieldBuilder();
         internalGetHooksFieldBuilder();
         internalGetToolFeaturesFieldBuilder();
+        internalGetMemoryFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1179,7 +1269,7 @@ private static final long serialVersionUID = 0L;
         hooks_ = null;
         hooksBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00004000);;
+      bitField0_ = (bitField0_ & ~0x00008000);;
       customSystemPrompt_ = "";
       planMode_ = false;
       limitTurns_ = false;
@@ -1199,6 +1289,12 @@ private static final long serialVersionUID = 0L;
       }
       goalBlockLimit_ = 0;
       goalPaused_ = false;
+      memory_ = null;
+      if (memoryBuilder_ != null) {
+        memoryBuilder_.dispose();
+        memoryBuilder_ = null;
+      }
+      hooksDisabled_ = false;
       return this;
     }
 
@@ -1262,38 +1358,44 @@ private static final long serialVersionUID = 0L;
         to_bitField0_ |= 0x00000020;
       }
       if (((from_bitField0_ & 0x00000040) != 0)) {
+        result.memory_ = memoryBuilder_ == null
+            ? memory_
+            : memoryBuilder_.build();
+        to_bitField0_ |= 0x00000040;
+      }
+      if (((from_bitField0_ & 0x00000080) != 0)) {
         result.permissionMode_ = permissionMode_;
         ;
       }
-      if (((from_bitField0_ & 0x00000080) != 0)) {
+      if (((from_bitField0_ & 0x00000100) != 0)) {
         allowedCommandPrefixes_.makeImmutable();
         result.allowedCommandPrefixes_ = allowedCommandPrefixes_;
       }
-      if (((from_bitField0_ & 0x00000100) != 0)) {
+      if (((from_bitField0_ & 0x00000200) != 0)) {
         deniedCommandPrefixes_.makeImmutable();
         result.deniedCommandPrefixes_ = deniedCommandPrefixes_;
       }
-      if (((from_bitField0_ & 0x00000200) != 0)) {
+      if (((from_bitField0_ & 0x00000400) != 0)) {
         result.maxRounds_ = maxRounds_;
         
       }
-      if (((from_bitField0_ & 0x00000400) != 0)) {
+      if (((from_bitField0_ & 0x00000800) != 0)) {
         result.interruptTimeoutSec_ = interruptTimeoutSec_;
         
       }
-      if (((from_bitField0_ & 0x00000800) != 0)) {
+      if (((from_bitField0_ & 0x00001000) != 0)) {
         result.maxArtifactBytes_ = maxArtifactBytes_;
         
       }
-      if (((from_bitField0_ & 0x00001000) != 0)) {
+      if (((from_bitField0_ & 0x00002000) != 0)) {
         result.goalCondition_ = goalCondition_;
         ;
       }
-      if (((from_bitField0_ & 0x00002000) != 0)) {
+      if (((from_bitField0_ & 0x00004000) != 0)) {
         result.checkpointsEnabled_ = checkpointsEnabled_;
         
       }
-      if (((from_bitField0_ & 0x00004000) != 0)) {
+      if (((from_bitField0_ & 0x00008000) != 0)) {
       if (hooksBuilder_ == null) {
         hooks_.makeImmutable();
         result.hooks_ = hooks_;
@@ -1301,44 +1403,48 @@ private static final long serialVersionUID = 0L;
         result.hooks_ = hooksBuilder_.buildProtobufList();
       }
       }
-      if (((from_bitField0_ & 0x00008000) != 0)) {
+      if (((from_bitField0_ & 0x00010000) != 0)) {
         result.customSystemPrompt_ = customSystemPrompt_;
         ;
       }
-      if (((from_bitField0_ & 0x00010000) != 0)) {
+      if (((from_bitField0_ & 0x00020000) != 0)) {
         result.planMode_ = planMode_;
         
       }
-      if (((from_bitField0_ & 0x00020000) != 0)) {
+      if (((from_bitField0_ & 0x00040000) != 0)) {
         result.backgroundMaxTurns_ = backgroundMaxTurns_;
         
       }
-      if (((from_bitField0_ & 0x00040000) != 0)) {
+      if (((from_bitField0_ & 0x00080000) != 0)) {
         result.subagentMaxTurns_ = subagentMaxTurns_;
         
       }
-      if (((from_bitField0_ & 0x00080000) != 0)) {
+      if (((from_bitField0_ & 0x00100000) != 0)) {
         result.subagentTimeoutSeconds_ = subagentTimeoutSeconds_;
         
       }
-      if (((from_bitField0_ & 0x00100000) != 0)) {
+      if (((from_bitField0_ & 0x00200000) != 0)) {
         result.customContextLimit_ = customContextLimit_;
         
       }
-      if (((from_bitField0_ & 0x00200000) != 0)) {
+      if (((from_bitField0_ & 0x00400000) != 0)) {
         result.contextCharLimit_ = contextCharLimit_;
         
       }
-      if (((from_bitField0_ & 0x00400000) != 0)) {
+      if (((from_bitField0_ & 0x00800000) != 0)) {
         result.headlessBackground_ = headlessBackground_;
         
       }
-      if (((from_bitField0_ & 0x00800000) != 0)) {
+      if (((from_bitField0_ & 0x01000000) != 0)) {
         result.goalBlockLimit_ = goalBlockLimit_;
         
       }
-      if (((from_bitField0_ & 0x01000000) != 0)) {
+      if (((from_bitField0_ & 0x02000000) != 0)) {
         result.goalPaused_ = goalPaused_;
+        
+      }
+      if (((from_bitField0_ & 0x04000000) != 0)) {
+        result.hooksDisabled_ = hooksDisabled_;
         
       }
       result.bitField0_ |= to_bitField0_;
@@ -1365,7 +1471,7 @@ private static final long serialVersionUID = 0L;
       if (!other.allowedCommandPrefixes_.isEmpty()) {
         if (allowedCommandPrefixes_.isEmpty()) {
           allowedCommandPrefixes_ = other.allowedCommandPrefixes_;
-          bitField0_ |= 0x00000080;
+          bitField0_ |= 0x00000100;
         } else {
           ensureAllowedCommandPrefixesIsMutable();
           allowedCommandPrefixes_.addAll(other.allowedCommandPrefixes_);
@@ -1375,7 +1481,7 @@ private static final long serialVersionUID = 0L;
       if (!other.deniedCommandPrefixes_.isEmpty()) {
         if (deniedCommandPrefixes_.isEmpty()) {
           deniedCommandPrefixes_ = other.deniedCommandPrefixes_;
-          bitField0_ |= 0x00000100;
+          bitField0_ |= 0x00000200;
         } else {
           ensureDeniedCommandPrefixesIsMutable();
           deniedCommandPrefixes_.addAll(other.deniedCommandPrefixes_);
@@ -1393,7 +1499,7 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getGoalCondition().isEmpty()) {
         goalCondition_ = other.goalCondition_;
-        bitField0_ |= 0x00001000;
+        bitField0_ |= 0x00002000;
         onChanged();
       }
       if (other.getCheckpointsEnabled() != false) {
@@ -1403,7 +1509,7 @@ private static final long serialVersionUID = 0L;
         if (!other.hooks_.isEmpty()) {
           if (hooks_.isEmpty()) {
             hooks_ = other.hooks_;
-            bitField0_ |= 0x00004000;
+            bitField0_ |= 0x00008000;
           } else {
             ensureHooksIsMutable();
             hooks_.addAll(other.hooks_);
@@ -1416,20 +1522,20 @@ private static final long serialVersionUID = 0L;
             hooksBuilder_.dispose();
             hooksBuilder_ = null;
             hooks_ = other.hooks_;
-            bitField0_ |= 0x00004000;
+            bitField0_ |= 0x00008000;
             hooksBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetHooksFieldBuilder() : null;
           } else {
             hooksBuilder_.addAllMessages(other.hooks_);
-            bitField0_ |= 0x00004000;
+            bitField0_ |= 0x00008000;
           }
           onChanged();
         }
       }
       if (!other.getCustomSystemPrompt().isEmpty()) {
         customSystemPrompt_ = other.customSystemPrompt_;
-        bitField0_ |= 0x00008000;
+        bitField0_ |= 0x00010000;
         onChanged();
       }
       if (other.getPlanMode() != false) {
@@ -1474,6 +1580,12 @@ private static final long serialVersionUID = 0L;
       if (other.getGoalPaused() != false) {
         setGoalPaused(other.getGoalPaused());
       }
+      if (other.hasMemory()) {
+        mergeMemory(other.getMemory());
+      }
+      if (other.getHooksDisabled() != false) {
+        setHooksDisabled(other.getHooksDisabled());
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -1500,7 +1612,7 @@ private static final long serialVersionUID = 0L;
               break;
             case 8: {
               permissionMode_ = input.readEnum();
-              bitField0_ |= 0x00000040;
+              bitField0_ |= 0x00000080;
               break;
             } // case 8
             case 18: {
@@ -1519,27 +1631,27 @@ private static final long serialVersionUID = 0L;
             } // case 34
             case 40: {
               maxRounds_ = input.readInt32();
-              bitField0_ |= 0x00000200;
+              bitField0_ |= 0x00000400;
               break;
             } // case 40
             case 48: {
               interruptTimeoutSec_ = input.readInt32();
-              bitField0_ |= 0x00000400;
+              bitField0_ |= 0x00000800;
               break;
             } // case 48
             case 56: {
               maxArtifactBytes_ = input.readInt64();
-              bitField0_ |= 0x00000800;
+              bitField0_ |= 0x00001000;
               break;
             } // case 56
             case 66: {
               goalCondition_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00001000;
+              bitField0_ |= 0x00002000;
               break;
             } // case 66
             case 72: {
               checkpointsEnabled_ = input.readBool();
-              bitField0_ |= 0x00002000;
+              bitField0_ |= 0x00004000;
               break;
             } // case 72
             case 82: {
@@ -1551,19 +1663,19 @@ private static final long serialVersionUID = 0L;
                 hooks_.add(m);
               } else {
                 hooksBuilder_.addMessage(m);
-                bitField0_ |= 0x00004000;
+                bitField0_ |= 0x00008000;
                 onChanged();
               }
               break;
             } // case 82
             case 90: {
               customSystemPrompt_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00008000;
+              bitField0_ |= 0x00010000;
               break;
             } // case 90
             case 96: {
               planMode_ = input.readBool();
-              bitField0_ |= 0x00010000;
+              bitField0_ |= 0x00020000;
               break;
             } // case 96
             case 104: {
@@ -1578,27 +1690,27 @@ private static final long serialVersionUID = 0L;
             } // case 112
             case 120: {
               backgroundMaxTurns_ = input.readInt32();
-              bitField0_ |= 0x00020000;
+              bitField0_ |= 0x00040000;
               break;
             } // case 120
             case 128: {
               subagentMaxTurns_ = input.readInt32();
-              bitField0_ |= 0x00040000;
+              bitField0_ |= 0x00080000;
               break;
             } // case 128
             case 136: {
               subagentTimeoutSeconds_ = input.readInt32();
-              bitField0_ |= 0x00080000;
+              bitField0_ |= 0x00100000;
               break;
             } // case 136
             case 144: {
               customContextLimit_ = input.readBool();
-              bitField0_ |= 0x00100000;
+              bitField0_ |= 0x00200000;
               break;
             } // case 144
             case 152: {
               contextCharLimit_ = input.readInt32();
-              bitField0_ |= 0x00200000;
+              bitField0_ |= 0x00400000;
               break;
             } // case 152
             case 160: {
@@ -1613,7 +1725,7 @@ private static final long serialVersionUID = 0L;
             } // case 168
             case 176: {
               headlessBackground_ = input.readBool();
-              bitField0_ |= 0x00400000;
+              bitField0_ |= 0x00800000;
               break;
             } // case 176
             case 186: {
@@ -1622,14 +1734,23 @@ private static final long serialVersionUID = 0L;
             } // case 186
             case 192: {
               goalBlockLimit_ = input.readInt32();
-              bitField0_ |= 0x00800000;
+              bitField0_ |= 0x01000000;
               break;
             } // case 192
             case 200: {
               goalPaused_ = input.readBool();
-              bitField0_ |= 0x01000000;
+              bitField0_ |= 0x02000000;
               break;
             } // case 200
+            case 210: {
+              parseMemoryField(input, extensionRegistry);
+              break;
+            } // case 210
+            case 216: {
+              hooksDisabled_ = input.readBool();
+              bitField0_ |= 0x04000000;
+              break;
+            } // case 216
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1662,7 +1783,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder setPermissionModeValue(int value) {
       permissionMode_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1683,7 +1804,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder setPermissionMode(com.harnessgroup.v1.PermissionMode value) {
       java.util.Objects.requireNonNull(value);
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       permissionMode_ = value.getNumber();
       onChanged();
       return this;
@@ -1693,7 +1814,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearPermissionMode() {
-      bitField0_ = (bitField0_ & ~0x00000040);
+      bitField0_ = (bitField0_ & ~0x00000080);
       permissionMode_ = 0;
       onChanged();
       return this;
@@ -1833,7 +1954,7 @@ private static final long serialVersionUID = 0L;
       if (!allowedCommandPrefixes_.isModifiable()) {
         allowedCommandPrefixes_ = new com.google.protobuf.LazyStringArrayList(allowedCommandPrefixes_);
       }
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
     }
     /**
      * <code>repeated string allowed_command_prefixes = 3 [json_name = "allowedCommandPrefixes"];</code>
@@ -1879,7 +2000,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.set(index, value);
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1893,7 +2014,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1907,7 +2028,7 @@ private static final long serialVersionUID = 0L;
       ensureAllowedCommandPrefixesIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, allowedCommandPrefixes_);
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1918,7 +2039,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearAllowedCommandPrefixes() {
       allowedCommandPrefixes_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000080);;
+      bitField0_ = (bitField0_ & ~0x00000100);;
       onChanged();
       return this;
     }
@@ -1933,7 +2054,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureAllowedCommandPrefixesIsMutable();
       allowedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1944,7 +2065,7 @@ private static final long serialVersionUID = 0L;
       if (!deniedCommandPrefixes_.isModifiable()) {
         deniedCommandPrefixes_ = new com.google.protobuf.LazyStringArrayList(deniedCommandPrefixes_);
       }
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
     }
     /**
      * <code>repeated string denied_command_prefixes = 4 [json_name = "deniedCommandPrefixes"];</code>
@@ -1990,7 +2111,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.set(index, value);
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -2004,7 +2125,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -2018,7 +2139,7 @@ private static final long serialVersionUID = 0L;
       ensureDeniedCommandPrefixesIsMutable();
       com.google.protobuf.AbstractMessageLite.Builder.addAll(
           values, deniedCommandPrefixes_);
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -2029,7 +2150,7 @@ private static final long serialVersionUID = 0L;
     public Builder clearDeniedCommandPrefixes() {
       deniedCommandPrefixes_ =
         com.google.protobuf.LazyStringArrayList.emptyList();
-      bitField0_ = (bitField0_ & ~0x00000100);;
+      bitField0_ = (bitField0_ & ~0x00000200);;
       onChanged();
       return this;
     }
@@ -2044,7 +2165,7 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       ensureDeniedCommandPrefixesIsMutable();
       deniedCommandPrefixes_.add(value);
-      bitField0_ |= 0x00000100;
+      bitField0_ |= 0x00000200;
       onChanged();
       return this;
     }
@@ -2066,7 +2187,7 @@ private static final long serialVersionUID = 0L;
     public Builder setMaxRounds(int value) {
 
       maxRounds_ = value;
-      bitField0_ |= 0x00000200;
+      bitField0_ |= 0x00000400;
       onChanged();
       return this;
     }
@@ -2075,7 +2196,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearMaxRounds() {
-      bitField0_ = (bitField0_ & ~0x00000200);
+      bitField0_ = (bitField0_ & ~0x00000400);
       maxRounds_ = 0;
       onChanged();
       return this;
@@ -2098,7 +2219,7 @@ private static final long serialVersionUID = 0L;
     public Builder setInterruptTimeoutSec(int value) {
 
       interruptTimeoutSec_ = value;
-      bitField0_ |= 0x00000400;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }
@@ -2107,7 +2228,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearInterruptTimeoutSec() {
-      bitField0_ = (bitField0_ & ~0x00000400);
+      bitField0_ = (bitField0_ & ~0x00000800);
       interruptTimeoutSec_ = 0;
       onChanged();
       return this;
@@ -2130,7 +2251,7 @@ private static final long serialVersionUID = 0L;
     public Builder setMaxArtifactBytes(long value) {
 
       maxArtifactBytes_ = value;
-      bitField0_ |= 0x00000800;
+      bitField0_ |= 0x00001000;
       onChanged();
       return this;
     }
@@ -2139,7 +2260,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearMaxArtifactBytes() {
-      bitField0_ = (bitField0_ & ~0x00000800);
+      bitField0_ = (bitField0_ & ~0x00001000);
       maxArtifactBytes_ = 0L;
       onChanged();
       return this;
@@ -2188,7 +2309,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       goalCondition_ = value;
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00002000;
       onChanged();
       return this;
     }
@@ -2198,7 +2319,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearGoalCondition() {
       goalCondition_ = getDefaultInstance().getGoalCondition();
-      bitField0_ = (bitField0_ & ~0x00001000);
+      bitField0_ = (bitField0_ & ~0x00002000);
       onChanged();
       return this;
     }
@@ -2212,7 +2333,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       goalCondition_ = value;
-      bitField0_ |= 0x00001000;
+      bitField0_ |= 0x00002000;
       onChanged();
       return this;
     }
@@ -2234,7 +2355,7 @@ private static final long serialVersionUID = 0L;
     public Builder setCheckpointsEnabled(boolean value) {
 
       checkpointsEnabled_ = value;
-      bitField0_ |= 0x00002000;
+      bitField0_ |= 0x00004000;
       onChanged();
       return this;
     }
@@ -2243,7 +2364,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearCheckpointsEnabled() {
-      bitField0_ = (bitField0_ & ~0x00002000);
+      bitField0_ = (bitField0_ & ~0x00004000);
       checkpointsEnabled_ = false;
       onChanged();
       return this;
@@ -2255,7 +2376,7 @@ private static final long serialVersionUID = 0L;
       if (!hooks_.isModifiable()) {
         hooks_ = makeMutableCopy(hooks_);
       }
-      bitField0_ |= 0x00004000;
+      bitField0_ |= 0x00008000;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.ShellHookSpec, com.harnessgroup.v1.ShellHookSpec.Builder, com.harnessgroup.v1.ShellHookSpecOrBuilder> hooksBuilder_;
@@ -2303,7 +2424,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00004000;
+        bitField0_ |= 0x00008000;
         onChanged();
       }
       return this;
@@ -2327,7 +2448,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.addMessage(value);
-        bitField0_ |= 0x00004000;
+        bitField0_ |= 0x00008000;
         onChanged();
       }
       return this;
@@ -2344,7 +2465,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         hooksBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00004000;
+        bitField0_ |= 0x00008000;
         onChanged();
       }
       return this;
@@ -2377,7 +2498,7 @@ private static final long serialVersionUID = 0L;
         hooksBuilder_.addAllMessages(values);
       }
       if (getHooksCount() > 0) {
-        bitField0_ |= 0x00004000;;
+        bitField0_ |= 0x00008000;;
       }
       onChanged();
       return this;
@@ -2391,7 +2512,7 @@ private static final long serialVersionUID = 0L;
       } else {
         hooksBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00004000);
+      bitField0_ = (bitField0_ & ~0x00008000);
       onChanged();
       return this;
     }
@@ -2406,7 +2527,7 @@ private static final long serialVersionUID = 0L;
         hooksBuilder_.remove(index);
       }
       if (getHooksCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00004000);;
+        bitField0_ = (bitField0_ & ~0x00008000);;
       }
       onChanged();
       return this;
@@ -2444,7 +2565,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.ShellHookSpec hooks = 10 [json_name = "hooks"];</code>
      */
     public com.harnessgroup.v1.ShellHookSpec.Builder addHooksBuilder() {
-      bitField0_ |= 0x00004000;
+      bitField0_ |= 0x00008000;
       onChanged();
       return internalGetHooksFieldBuilder().addBuilder(
           com.harnessgroup.v1.ShellHookSpec.getDefaultInstance());
@@ -2454,7 +2575,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.ShellHookSpec.Builder addHooksBuilder(
         int index) {
-      bitField0_ |= 0x00004000;
+      bitField0_ |= 0x00008000;
       onChanged();
       return internalGetHooksFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.ShellHookSpec.getDefaultInstance());
@@ -2478,7 +2599,7 @@ private static final long serialVersionUID = 0L;
                 isClean());
         hooks_ = null;
       }
-      bitField0_ |= 0x00004000;
+      bitField0_ |= 0x00008000;
       onChanged();
       return hooksBuilder_;
     }
@@ -2526,7 +2647,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       customSystemPrompt_ = value;
-      bitField0_ |= 0x00008000;
+      bitField0_ |= 0x00010000;
       onChanged();
       return this;
     }
@@ -2536,7 +2657,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearCustomSystemPrompt() {
       customSystemPrompt_ = getDefaultInstance().getCustomSystemPrompt();
-      bitField0_ = (bitField0_ & ~0x00008000);
+      bitField0_ = (bitField0_ & ~0x00010000);
       onChanged();
       return this;
     }
@@ -2550,7 +2671,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       customSystemPrompt_ = value;
-      bitField0_ |= 0x00008000;
+      bitField0_ |= 0x00010000;
       onChanged();
       return this;
     }
@@ -2580,7 +2701,7 @@ private static final long serialVersionUID = 0L;
     public Builder setPlanMode(boolean value) {
 
       planMode_ = value;
-      bitField0_ |= 0x00010000;
+      bitField0_ |= 0x00020000;
       onChanged();
       return this;
     }
@@ -2593,7 +2714,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearPlanMode() {
-      bitField0_ = (bitField0_ & ~0x00010000);
+      bitField0_ = (bitField0_ & ~0x00020000);
       planMode_ = false;
       onChanged();
       return this;
@@ -2736,7 +2857,7 @@ private static final long serialVersionUID = 0L;
     public Builder setBackgroundMaxTurns(int value) {
 
       backgroundMaxTurns_ = value;
-      bitField0_ |= 0x00020000;
+      bitField0_ |= 0x00040000;
       onChanged();
       return this;
     }
@@ -2749,7 +2870,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearBackgroundMaxTurns() {
-      bitField0_ = (bitField0_ & ~0x00020000);
+      bitField0_ = (bitField0_ & ~0x00040000);
       backgroundMaxTurns_ = 0;
       onChanged();
       return this;
@@ -2780,7 +2901,7 @@ private static final long serialVersionUID = 0L;
     public Builder setSubagentMaxTurns(int value) {
 
       subagentMaxTurns_ = value;
-      bitField0_ |= 0x00040000;
+      bitField0_ |= 0x00080000;
       onChanged();
       return this;
     }
@@ -2793,7 +2914,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearSubagentMaxTurns() {
-      bitField0_ = (bitField0_ & ~0x00040000);
+      bitField0_ = (bitField0_ & ~0x00080000);
       subagentMaxTurns_ = 0;
       onChanged();
       return this;
@@ -2824,7 +2945,7 @@ private static final long serialVersionUID = 0L;
     public Builder setSubagentTimeoutSeconds(int value) {
 
       subagentTimeoutSeconds_ = value;
-      bitField0_ |= 0x00080000;
+      bitField0_ |= 0x00100000;
       onChanged();
       return this;
     }
@@ -2837,7 +2958,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearSubagentTimeoutSeconds() {
-      bitField0_ = (bitField0_ & ~0x00080000);
+      bitField0_ = (bitField0_ & ~0x00100000);
       subagentTimeoutSeconds_ = 0;
       onChanged();
       return this;
@@ -2870,7 +2991,7 @@ private static final long serialVersionUID = 0L;
     public Builder setCustomContextLimit(boolean value) {
 
       customContextLimit_ = value;
-      bitField0_ |= 0x00100000;
+      bitField0_ |= 0x00200000;
       onChanged();
       return this;
     }
@@ -2884,7 +3005,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearCustomContextLimit() {
-      bitField0_ = (bitField0_ & ~0x00100000);
+      bitField0_ = (bitField0_ & ~0x00200000);
       customContextLimit_ = false;
       onChanged();
       return this;
@@ -2915,7 +3036,7 @@ private static final long serialVersionUID = 0L;
     public Builder setContextCharLimit(int value) {
 
       contextCharLimit_ = value;
-      bitField0_ |= 0x00200000;
+      bitField0_ |= 0x00400000;
       onChanged();
       return this;
     }
@@ -2928,7 +3049,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearContextCharLimit() {
-      bitField0_ = (bitField0_ & ~0x00200000);
+      bitField0_ = (bitField0_ & ~0x00400000);
       contextCharLimit_ = 0;
       onChanged();
       return this;
@@ -3071,7 +3192,7 @@ private static final long serialVersionUID = 0L;
     public Builder setHeadlessBackground(boolean value) {
 
       headlessBackground_ = value;
-      bitField0_ |= 0x00400000;
+      bitField0_ |= 0x00800000;
       onChanged();
       return this;
     }
@@ -3084,7 +3205,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearHeadlessBackground() {
-      bitField0_ = (bitField0_ & ~0x00400000);
+      bitField0_ = (bitField0_ & ~0x00800000);
       headlessBackground_ = false;
       onChanged();
       return this;
@@ -3271,7 +3392,7 @@ private static final long serialVersionUID = 0L;
     public Builder setGoalBlockLimit(int value) {
 
       goalBlockLimit_ = value;
-      bitField0_ |= 0x00800000;
+      bitField0_ |= 0x01000000;
       onChanged();
       return this;
     }
@@ -3280,7 +3401,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearGoalBlockLimit() {
-      bitField0_ = (bitField0_ & ~0x00800000);
+      bitField0_ = (bitField0_ & ~0x01000000);
       goalBlockLimit_ = 0;
       onChanged();
       return this;
@@ -3303,7 +3424,7 @@ private static final long serialVersionUID = 0L;
     public Builder setGoalPaused(boolean value) {
 
       goalPaused_ = value;
-      bitField0_ |= 0x01000000;
+      bitField0_ |= 0x02000000;
       onChanged();
       return this;
     }
@@ -3312,8 +3433,216 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearGoalPaused() {
-      bitField0_ = (bitField0_ & ~0x01000000);
+      bitField0_ = (bitField0_ & ~0x02000000);
       goalPaused_ = false;
+      onChanged();
+      return this;
+    }
+
+    private com.harnessgroup.v1.MemoryPolicy memory_;
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.MemoryPolicy, com.harnessgroup.v1.MemoryPolicy.Builder, com.harnessgroup.v1.MemoryPolicyOrBuilder> memoryBuilder_;
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     * @return Whether the memory field is set.
+     */
+    public boolean hasMemory() {
+      return ((bitField0_ & 0x00000040) != 0);
+    }
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     * @return The memory.
+     */
+    public com.harnessgroup.v1.MemoryPolicy getMemory() {
+      if (memoryBuilder_ == null) {
+        return memory_ == null ? com.harnessgroup.v1.MemoryPolicy.getDefaultInstance() : memory_;
+      } else {
+        return memoryBuilder_.getMessage();
+      }
+    }
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     */
+    public Builder setMemory(com.harnessgroup.v1.MemoryPolicy value) {
+      if (memoryBuilder_ == null) {
+        java.util.Objects.requireNonNull(value);
+        memory_ = value;
+      } else {
+        memoryBuilder_.setMessage(value);
+      }
+      bitField0_ |= 0x00000040;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     */
+    public Builder setMemory(
+        com.harnessgroup.v1.MemoryPolicy.Builder builderForValue) {
+      java.util.Objects.requireNonNull(builderForValue);
+      return setMemory(builderForValue.build());
+    }
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     */
+    public Builder mergeMemory(com.harnessgroup.v1.MemoryPolicy value) {
+      if (memoryBuilder_ == null) {
+        if (((bitField0_ & 0x00000040) != 0) &&
+          memory_ != null &&
+          memory_ != com.harnessgroup.v1.MemoryPolicy.getDefaultInstance()) {
+          getMemoryBuilder().mergeFrom(value);
+        } else {
+          memory_ = value;
+        }
+      } else {
+        memoryBuilder_.mergeFrom(value);
+      }
+      if (memory_ != null) {
+        bitField0_ |= 0x00000040;
+        onChanged();
+      }
+      return this;
+    }
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     */
+    public Builder clearMemory() {
+      bitField0_ = (bitField0_ & ~0x00000040);
+      memory_ = null;
+      if (memoryBuilder_ != null) {
+        memoryBuilder_.dispose();
+        memoryBuilder_ = null;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     */
+    public com.harnessgroup.v1.MemoryPolicy.Builder getMemoryBuilder() {
+      bitField0_ |= 0x00000040;
+      onChanged();
+      return internalGetMemoryFieldBuilder().getBuilder();
+    }
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     */
+    public com.harnessgroup.v1.MemoryPolicyOrBuilder getMemoryOrBuilder() {
+      if (memoryBuilder_ != null) {
+        return memoryBuilder_.getMessageOrBuilder();
+      } else {
+        return memory_ == null ?
+            com.harnessgroup.v1.MemoryPolicy.getDefaultInstance() : memory_;
+      }
+    }
+    /**
+     * <pre>
+     * Long-term memory controls (K01-K03). Unset defaults to enabled.
+     * </pre>
+     *
+     * <code>.harness.v1.MemoryPolicy memory = 26 [json_name = "memory"];</code>
+     */
+    private com.google.protobuf.SingleFieldBuilder<
+        com.harnessgroup.v1.MemoryPolicy, com.harnessgroup.v1.MemoryPolicy.Builder, com.harnessgroup.v1.MemoryPolicyOrBuilder> 
+        internalGetMemoryFieldBuilder() {
+      if (memoryBuilder_ == null) {
+        memoryBuilder_ = new com.google.protobuf.SingleFieldBuilder<
+            com.harnessgroup.v1.MemoryPolicy, com.harnessgroup.v1.MemoryPolicy.Builder, com.harnessgroup.v1.MemoryPolicyOrBuilder>(
+                getMemory(),
+                getParentForChildren(),
+                isClean());
+        memory_ = null;
+      }
+      bitField0_ |= 0x00000040;
+      return memoryBuilder_;
+    }
+    private void parseMemoryField(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      final int oldLimit = input.pushLimitBeforeMessage();
+      if (memory_ != null || memoryBuilder_ != null) {
+        internalGetMemoryFieldBuilder().getBuilder()
+            .mergeFrom(input, extensionRegistry);
+      } else {
+        memory_ = com.harnessgroup.v1.MemoryPolicy.parser().parsePartialFrom(input, extensionRegistry);
+      }
+      input.popLimitAfterMessage(oldLimit);
+      bitField0_ |= 0x00000040;
+    }
+
+    private boolean hooksDisabled_ ;
+    /**
+     * <pre>
+     * Global kill switch for shell hooks in this policy (K04).
+     * </pre>
+     *
+     * <code>bool hooks_disabled = 27 [json_name = "hooksDisabled"];</code>
+     * @return The hooksDisabled.
+     */
+    @java.lang.Override
+    public boolean getHooksDisabled() {
+      return hooksDisabled_;
+    }
+    /**
+     * <pre>
+     * Global kill switch for shell hooks in this policy (K04).
+     * </pre>
+     *
+     * <code>bool hooks_disabled = 27 [json_name = "hooksDisabled"];</code>
+     * @param value The hooksDisabled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHooksDisabled(boolean value) {
+
+      hooksDisabled_ = value;
+      bitField0_ |= 0x04000000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Global kill switch for shell hooks in this policy (K04).
+     * </pre>
+     *
+     * <code>bool hooks_disabled = 27 [json_name = "hooksDisabled"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHooksDisabled() {
+      bitField0_ = (bitField0_ & ~0x04000000);
+      hooksDisabled_ = false;
       onChanged();
       return this;
     }

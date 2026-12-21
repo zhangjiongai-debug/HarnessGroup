@@ -17,6 +17,30 @@ import com.connectrpc.StreamType
 public class ExecutionServiceClient(
   private val client: ProtocolClientInterface,
 ) : ExecutionServiceClientInterface {
+  override suspend fun listBackgroundTasks(request: ListBackgroundTasksRequest, headers: Headers): ResponseMessage<ListBackgroundTasksResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/ListBackgroundTasks",
+      com.harnessgroup.v1.ListBackgroundTasksRequest::class,
+      com.harnessgroup.v1.ListBackgroundTasksResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun cancelBackgroundTask(request: CancelBackgroundTaskRequest, headers: Headers): ResponseMessage<CancelBackgroundTaskResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "harness.v1.ExecutionService/CancelBackgroundTask",
+      com.harnessgroup.v1.CancelBackgroundTaskRequest::class,
+      com.harnessgroup.v1.CancelBackgroundTaskResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun submitTurn(request: SubmitTurnRequest, headers: Headers): ResponseMessage<SubmitTurnResponse> = client.unary(
     request,
     headers,

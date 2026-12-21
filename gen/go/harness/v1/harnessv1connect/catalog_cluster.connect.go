@@ -119,6 +119,15 @@ const (
 	// CatalogServiceDeleteMemoryProcedure is the fully-qualified name of the CatalogService's
 	// DeleteMemory RPC.
 	CatalogServiceDeleteMemoryProcedure = "/harness.v1.CatalogService/DeleteMemory"
+	// CatalogServiceExtractMemoriesFromSessionProcedure is the fully-qualified name of the
+	// CatalogService's ExtractMemoriesFromSession RPC.
+	CatalogServiceExtractMemoriesFromSessionProcedure = "/harness.v1.CatalogService/ExtractMemoriesFromSession"
+	// CatalogServiceConsolidateMemoriesProcedure is the fully-qualified name of the CatalogService's
+	// ConsolidateMemories RPC.
+	CatalogServiceConsolidateMemoriesProcedure = "/harness.v1.CatalogService/ConsolidateMemories"
+	// CatalogServiceRollbackMemoryConsolidationProcedure is the fully-qualified name of the
+	// CatalogService's RollbackMemoryConsolidation RPC.
+	CatalogServiceRollbackMemoryConsolidationProcedure = "/harness.v1.CatalogService/RollbackMemoryConsolidation"
 	// CatalogServiceListSkillsProcedure is the fully-qualified name of the CatalogService's ListSkills
 	// RPC.
 	CatalogServiceListSkillsProcedure = "/harness.v1.CatalogService/ListSkills"
@@ -214,6 +223,9 @@ type CatalogServiceClient interface {
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	UpsertMemory(context.Context, *connect.Request[v1.UpsertMemoryRequest]) (*connect.Response[v1.UpsertMemoryResponse], error)
 	DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error)
+	ExtractMemoriesFromSession(context.Context, *connect.Request[v1.ExtractMemoriesFromSessionRequest]) (*connect.Response[v1.ExtractMemoriesFromSessionResponse], error)
+	ConsolidateMemories(context.Context, *connect.Request[v1.ConsolidateMemoriesRequest]) (*connect.Response[v1.ConsolidateMemoriesResponse], error)
+	RollbackMemoryConsolidation(context.Context, *connect.Request[v1.RollbackMemoryConsolidationRequest]) (*connect.Response[v1.RollbackMemoryConsolidationResponse], error)
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error)
 	UpsertSkill(context.Context, *connect.Request[v1.UpsertSkillRequest]) (*connect.Response[v1.UpsertSkillResponse], error)
 	DeleteSkill(context.Context, *connect.Request[v1.DeleteSkillRequest]) (*connect.Response[v1.DeleteSkillResponse], error)
@@ -401,6 +413,24 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("DeleteMemory")),
 			connect.WithClientOptions(opts...),
 		),
+		extractMemoriesFromSession: connect.NewClient[v1.ExtractMemoriesFromSessionRequest, v1.ExtractMemoriesFromSessionResponse](
+			httpClient,
+			baseURL+CatalogServiceExtractMemoriesFromSessionProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ExtractMemoriesFromSession")),
+			connect.WithClientOptions(opts...),
+		),
+		consolidateMemories: connect.NewClient[v1.ConsolidateMemoriesRequest, v1.ConsolidateMemoriesResponse](
+			httpClient,
+			baseURL+CatalogServiceConsolidateMemoriesProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ConsolidateMemories")),
+			connect.WithClientOptions(opts...),
+		),
+		rollbackMemoryConsolidation: connect.NewClient[v1.RollbackMemoryConsolidationRequest, v1.RollbackMemoryConsolidationResponse](
+			httpClient,
+			baseURL+CatalogServiceRollbackMemoryConsolidationProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("RollbackMemoryConsolidation")),
+			connect.WithClientOptions(opts...),
+		),
 		listSkills: connect.NewClient[v1.ListSkillsRequest, v1.ListSkillsResponse](
 			httpClient,
 			baseURL+CatalogServiceListSkillsProcedure,
@@ -442,40 +472,43 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	getSystemInfo            *connect.Client[v1.GetSystemInfoRequest, v1.GetSystemInfoResponse]
-	upsertProject            *connect.Client[v1.UpsertProjectRequest, v1.UpsertProjectResponse]
-	listProjects             *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
-	deleteProject            *connect.Client[v1.DeleteProjectRequest, v1.DeleteProjectResponse]
-	createSession            *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
-	getSession               *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
-	listSessions             *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	updateSession            *connect.Client[v1.UpdateSessionRequest, v1.UpdateSessionResponse]
-	duplicateSession         *connect.Client[v1.DuplicateSessionRequest, v1.DuplicateSessionResponse]
-	generateSessionTitle     *connect.Client[v1.GenerateSessionTitleRequest, v1.GenerateSessionTitleResponse]
-	deleteSession            *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
-	upsertModelProfile       *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
-	listModelProfiles        *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
-	testModel                *connect.Client[v1.TestModelRequest, v1.TestModelResponse]
-	listProviderModels       *connect.Client[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse]
-	deleteModelProfile       *connect.Client[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse]
-	startChatGptOAuth        *connect.Client[v1.StartChatGptOAuthRequest, v1.StartChatGptOAuthResponse]
-	completeChatGptOAuth     *connect.Client[v1.CompleteChatGptOAuthRequest, v1.CompleteChatGptOAuthResponse]
-	signOutChatGptOAuth      *connect.Client[v1.SignOutChatGptOAuthRequest, v1.SignOutChatGptOAuthResponse]
-	getGitHubAppStatus       *connect.Client[v1.GetGitHubAppStatusRequest, v1.GetGitHubAppStatusResponse]
-	configureGitHubApp       *connect.Client[v1.ConfigureGitHubAppRequest, v1.ConfigureGitHubAppResponse]
-	startGitHubAppInstall    *connect.Client[v1.StartGitHubAppInstallRequest, v1.StartGitHubAppInstallResponse]
-	completeGitHubAppInstall *connect.Client[v1.CompleteGitHubAppInstallRequest, v1.CompleteGitHubAppInstallResponse]
-	testGitHubAppConnection  *connect.Client[v1.TestGitHubAppConnectionRequest, v1.TestGitHubAppConnectionResponse]
-	disconnectGitHubApp      *connect.Client[v1.DisconnectGitHubAppRequest, v1.DisconnectGitHubAppResponse]
-	listMemories             *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
-	upsertMemory             *connect.Client[v1.UpsertMemoryRequest, v1.UpsertMemoryResponse]
-	deleteMemory             *connect.Client[v1.DeleteMemoryRequest, v1.DeleteMemoryResponse]
-	listSkills               *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
-	upsertSkill              *connect.Client[v1.UpsertSkillRequest, v1.UpsertSkillResponse]
-	deleteSkill              *connect.Client[v1.DeleteSkillRequest, v1.DeleteSkillResponse]
-	listMcpServers           *connect.Client[v1.ListMcpServersRequest, v1.ListMcpServersResponse]
-	upsertMcpServer          *connect.Client[v1.UpsertMcpServerRequest, v1.UpsertMcpServerResponse]
-	deleteMcpServer          *connect.Client[v1.DeleteMcpServerRequest, v1.DeleteMcpServerResponse]
+	getSystemInfo               *connect.Client[v1.GetSystemInfoRequest, v1.GetSystemInfoResponse]
+	upsertProject               *connect.Client[v1.UpsertProjectRequest, v1.UpsertProjectResponse]
+	listProjects                *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
+	deleteProject               *connect.Client[v1.DeleteProjectRequest, v1.DeleteProjectResponse]
+	createSession               *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
+	getSession                  *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
+	listSessions                *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	updateSession               *connect.Client[v1.UpdateSessionRequest, v1.UpdateSessionResponse]
+	duplicateSession            *connect.Client[v1.DuplicateSessionRequest, v1.DuplicateSessionResponse]
+	generateSessionTitle        *connect.Client[v1.GenerateSessionTitleRequest, v1.GenerateSessionTitleResponse]
+	deleteSession               *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
+	upsertModelProfile          *connect.Client[v1.UpsertModelProfileRequest, v1.UpsertModelProfileResponse]
+	listModelProfiles           *connect.Client[v1.ListModelProfilesRequest, v1.ListModelProfilesResponse]
+	testModel                   *connect.Client[v1.TestModelRequest, v1.TestModelResponse]
+	listProviderModels          *connect.Client[v1.ListProviderModelsRequest, v1.ListProviderModelsResponse]
+	deleteModelProfile          *connect.Client[v1.DeleteModelProfileRequest, v1.DeleteModelProfileResponse]
+	startChatGptOAuth           *connect.Client[v1.StartChatGptOAuthRequest, v1.StartChatGptOAuthResponse]
+	completeChatGptOAuth        *connect.Client[v1.CompleteChatGptOAuthRequest, v1.CompleteChatGptOAuthResponse]
+	signOutChatGptOAuth         *connect.Client[v1.SignOutChatGptOAuthRequest, v1.SignOutChatGptOAuthResponse]
+	getGitHubAppStatus          *connect.Client[v1.GetGitHubAppStatusRequest, v1.GetGitHubAppStatusResponse]
+	configureGitHubApp          *connect.Client[v1.ConfigureGitHubAppRequest, v1.ConfigureGitHubAppResponse]
+	startGitHubAppInstall       *connect.Client[v1.StartGitHubAppInstallRequest, v1.StartGitHubAppInstallResponse]
+	completeGitHubAppInstall    *connect.Client[v1.CompleteGitHubAppInstallRequest, v1.CompleteGitHubAppInstallResponse]
+	testGitHubAppConnection     *connect.Client[v1.TestGitHubAppConnectionRequest, v1.TestGitHubAppConnectionResponse]
+	disconnectGitHubApp         *connect.Client[v1.DisconnectGitHubAppRequest, v1.DisconnectGitHubAppResponse]
+	listMemories                *connect.Client[v1.ListMemoriesRequest, v1.ListMemoriesResponse]
+	upsertMemory                *connect.Client[v1.UpsertMemoryRequest, v1.UpsertMemoryResponse]
+	deleteMemory                *connect.Client[v1.DeleteMemoryRequest, v1.DeleteMemoryResponse]
+	extractMemoriesFromSession  *connect.Client[v1.ExtractMemoriesFromSessionRequest, v1.ExtractMemoriesFromSessionResponse]
+	consolidateMemories         *connect.Client[v1.ConsolidateMemoriesRequest, v1.ConsolidateMemoriesResponse]
+	rollbackMemoryConsolidation *connect.Client[v1.RollbackMemoryConsolidationRequest, v1.RollbackMemoryConsolidationResponse]
+	listSkills                  *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
+	upsertSkill                 *connect.Client[v1.UpsertSkillRequest, v1.UpsertSkillResponse]
+	deleteSkill                 *connect.Client[v1.DeleteSkillRequest, v1.DeleteSkillResponse]
+	listMcpServers              *connect.Client[v1.ListMcpServersRequest, v1.ListMcpServersResponse]
+	upsertMcpServer             *connect.Client[v1.UpsertMcpServerRequest, v1.UpsertMcpServerResponse]
+	deleteMcpServer             *connect.Client[v1.DeleteMcpServerRequest, v1.DeleteMcpServerResponse]
 }
 
 // GetSystemInfo calls harness.v1.CatalogService.GetSystemInfo.
@@ -618,6 +651,21 @@ func (c *catalogServiceClient) DeleteMemory(ctx context.Context, req *connect.Re
 	return c.deleteMemory.CallUnary(ctx, req)
 }
 
+// ExtractMemoriesFromSession calls harness.v1.CatalogService.ExtractMemoriesFromSession.
+func (c *catalogServiceClient) ExtractMemoriesFromSession(ctx context.Context, req *connect.Request[v1.ExtractMemoriesFromSessionRequest]) (*connect.Response[v1.ExtractMemoriesFromSessionResponse], error) {
+	return c.extractMemoriesFromSession.CallUnary(ctx, req)
+}
+
+// ConsolidateMemories calls harness.v1.CatalogService.ConsolidateMemories.
+func (c *catalogServiceClient) ConsolidateMemories(ctx context.Context, req *connect.Request[v1.ConsolidateMemoriesRequest]) (*connect.Response[v1.ConsolidateMemoriesResponse], error) {
+	return c.consolidateMemories.CallUnary(ctx, req)
+}
+
+// RollbackMemoryConsolidation calls harness.v1.CatalogService.RollbackMemoryConsolidation.
+func (c *catalogServiceClient) RollbackMemoryConsolidation(ctx context.Context, req *connect.Request[v1.RollbackMemoryConsolidationRequest]) (*connect.Response[v1.RollbackMemoryConsolidationResponse], error) {
+	return c.rollbackMemoryConsolidation.CallUnary(ctx, req)
+}
+
 // ListSkills calls harness.v1.CatalogService.ListSkills.
 func (c *catalogServiceClient) ListSkills(ctx context.Context, req *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error) {
 	return c.listSkills.CallUnary(ctx, req)
@@ -678,6 +726,9 @@ type CatalogServiceHandler interface {
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	UpsertMemory(context.Context, *connect.Request[v1.UpsertMemoryRequest]) (*connect.Response[v1.UpsertMemoryResponse], error)
 	DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error)
+	ExtractMemoriesFromSession(context.Context, *connect.Request[v1.ExtractMemoriesFromSessionRequest]) (*connect.Response[v1.ExtractMemoriesFromSessionResponse], error)
+	ConsolidateMemories(context.Context, *connect.Request[v1.ConsolidateMemoriesRequest]) (*connect.Response[v1.ConsolidateMemoriesResponse], error)
+	RollbackMemoryConsolidation(context.Context, *connect.Request[v1.RollbackMemoryConsolidationRequest]) (*connect.Response[v1.RollbackMemoryConsolidationResponse], error)
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error)
 	UpsertSkill(context.Context, *connect.Request[v1.UpsertSkillRequest]) (*connect.Response[v1.UpsertSkillResponse], error)
 	DeleteSkill(context.Context, *connect.Request[v1.DeleteSkillRequest]) (*connect.Response[v1.DeleteSkillResponse], error)
@@ -861,6 +912,24 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("DeleteMemory")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceExtractMemoriesFromSessionHandler := connect.NewUnaryHandler(
+		CatalogServiceExtractMemoriesFromSessionProcedure,
+		svc.ExtractMemoriesFromSession,
+		connect.WithSchema(catalogServiceMethods.ByName("ExtractMemoriesFromSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceConsolidateMemoriesHandler := connect.NewUnaryHandler(
+		CatalogServiceConsolidateMemoriesProcedure,
+		svc.ConsolidateMemories,
+		connect.WithSchema(catalogServiceMethods.ByName("ConsolidateMemories")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceRollbackMemoryConsolidationHandler := connect.NewUnaryHandler(
+		CatalogServiceRollbackMemoryConsolidationProcedure,
+		svc.RollbackMemoryConsolidation,
+		connect.WithSchema(catalogServiceMethods.ByName("RollbackMemoryConsolidation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceListSkillsHandler := connect.NewUnaryHandler(
 		CatalogServiceListSkillsProcedure,
 		svc.ListSkills,
@@ -955,6 +1024,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceUpsertMemoryHandler.ServeHTTP(w, r)
 		case CatalogServiceDeleteMemoryProcedure:
 			catalogServiceDeleteMemoryHandler.ServeHTTP(w, r)
+		case CatalogServiceExtractMemoriesFromSessionProcedure:
+			catalogServiceExtractMemoriesFromSessionHandler.ServeHTTP(w, r)
+		case CatalogServiceConsolidateMemoriesProcedure:
+			catalogServiceConsolidateMemoriesHandler.ServeHTTP(w, r)
+		case CatalogServiceRollbackMemoryConsolidationProcedure:
+			catalogServiceRollbackMemoryConsolidationHandler.ServeHTTP(w, r)
 		case CatalogServiceListSkillsProcedure:
 			catalogServiceListSkillsHandler.ServeHTTP(w, r)
 		case CatalogServiceUpsertSkillProcedure:
@@ -1086,6 +1161,18 @@ func (UnimplementedCatalogServiceHandler) UpsertMemory(context.Context, *connect
 
 func (UnimplementedCatalogServiceHandler) DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.DeleteMemory is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ExtractMemoriesFromSession(context.Context, *connect.Request[v1.ExtractMemoriesFromSessionRequest]) (*connect.Response[v1.ExtractMemoriesFromSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.ExtractMemoriesFromSession is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ConsolidateMemories(context.Context, *connect.Request[v1.ConsolidateMemoriesRequest]) (*connect.Response[v1.ConsolidateMemoriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.ConsolidateMemories is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) RollbackMemoryConsolidation(context.Context, *connect.Request[v1.RollbackMemoryConsolidationRequest]) (*connect.Response[v1.RollbackMemoryConsolidationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("harness.v1.CatalogService.RollbackMemoryConsolidation is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error) {

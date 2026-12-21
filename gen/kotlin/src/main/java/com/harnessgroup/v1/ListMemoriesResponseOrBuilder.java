@@ -33,4 +33,19 @@ public interface ListMemoriesResponseOrBuilder extends
    */
   com.harnessgroup.v1.MemoryItemOrBuilder getMemoriesOrBuilder(
       int index);
+
+  /**
+   * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+   * @return Whether the consolidationState field is set.
+   */
+  boolean hasConsolidationState();
+  /**
+   * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+   * @return The consolidationState.
+   */
+  com.harnessgroup.v1.MemoryConsolidationState getConsolidationState();
+  /**
+   * <code>.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];</code>
+   */
+  com.harnessgroup.v1.MemoryConsolidationStateOrBuilder getConsolidationStateOrBuilder();
 }

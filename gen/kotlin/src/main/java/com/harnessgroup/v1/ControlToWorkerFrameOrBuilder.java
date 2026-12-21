@@ -194,5 +194,20 @@ public interface ControlToWorkerFrameOrBuilder extends
    */
   com.harnessgroup.v1.TokenRefreshResponseOrBuilder getRefreshedOrBuilder();
 
+  /**
+   * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+   * @return Whether the cancelTask field is set.
+   */
+  boolean hasCancelTask();
+  /**
+   * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+   * @return The cancelTask.
+   */
+  com.harnessgroup.v1.CancelBackgroundTaskRequest getCancelTask();
+  /**
+   * <code>.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];</code>
+   */
+  com.harnessgroup.v1.CancelBackgroundTaskRequestOrBuilder getCancelTaskOrBuilder();
+
   com.harnessgroup.v1.ControlToWorkerFrame.FrameCase getFrameCase();
 }

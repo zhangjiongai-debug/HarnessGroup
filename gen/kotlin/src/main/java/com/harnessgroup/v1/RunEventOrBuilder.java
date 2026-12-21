@@ -318,5 +318,20 @@ public interface RunEventOrBuilder extends
    */
   com.harnessgroup.v1.ActivityEntryOrBuilder getActivityLoggedOrBuilder();
 
+  /**
+   * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+   * @return Whether the taskUpdated field is set.
+   */
+  boolean hasTaskUpdated();
+  /**
+   * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+   * @return The taskUpdated.
+   */
+  com.harnessgroup.v1.BackgroundTask getTaskUpdated();
+  /**
+   * <code>.harness.v1.BackgroundTask task_updated = 23 [json_name = "taskUpdated"];</code>
+   */
+  com.harnessgroup.v1.BackgroundTaskOrBuilder getTaskUpdatedOrBuilder();
+
   com.harnessgroup.v1.RunEvent.PayloadCase getPayloadCase();
 }

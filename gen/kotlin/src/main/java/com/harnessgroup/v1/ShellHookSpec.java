@@ -31,6 +31,7 @@ private static final long serialVersionUID = 0L;
     stage_ = 0;
     matcher_ = "";
     command_ = "";
+    name_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -159,6 +160,56 @@ private static final long serialVersionUID = 0L;
     return timeoutSec_;
   }
 
+  public static final int DISABLED_FIELD_NUMBER = 5;
+  private boolean disabled_ = false;
+  /**
+   * <code>bool disabled = 5 [json_name = "disabled"];</code>
+   * @return The disabled.
+   */
+  @java.lang.Override
+  public boolean getDisabled() {
+    return disabled_;
+  }
+
+  public static final int NAME_FIELD_NUMBER = 6;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object name_ = "";
+  /**
+   * <code>string name = 6 [json_name = "name"];</code>
+   * @return The name.
+   */
+  @java.lang.Override
+  public java.lang.String getName() {
+    java.lang.Object ref = name_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      name_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string name = 6 [json_name = "name"];</code>
+   * @return The bytes for name.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNameBytes() {
+    java.lang.Object ref = name_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      name_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -185,6 +236,12 @@ private static final long serialVersionUID = 0L;
     if (timeoutSec_ != 0) {
       output.writeInt32(4, timeoutSec_);
     }
+    if (disabled_ != false) {
+      output.writeBool(5, disabled_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(name_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 6, name_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -202,6 +259,13 @@ private static final long serialVersionUID = 0L;
     if (timeoutSec_ != 0) {
       size += com.google.protobuf.CodedOutputStream
         .computeInt32Size(4, timeoutSec_);
+    }
+    if (disabled_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(5, disabled_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(name_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(6, name_);
     }
     return size;
   }
@@ -234,6 +298,10 @@ private static final long serialVersionUID = 0L;
         .equals(other.getCommand())) return false;
     if (getTimeoutSec()
         != other.getTimeoutSec()) return false;
+    if (getDisabled()
+        != other.getDisabled()) return false;
+    if (!getName()
+        .equals(other.getName())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -253,6 +321,11 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getCommand().hashCode();
     hash = (37 * hash) + TIMEOUT_SEC_FIELD_NUMBER;
     hash = (53 * hash) + getTimeoutSec();
+    hash = (37 * hash) + DISABLED_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getDisabled());
+    hash = (37 * hash) + NAME_FIELD_NUMBER;
+    hash = (53 * hash) + getName().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -388,6 +461,8 @@ private static final long serialVersionUID = 0L;
       matcher_ = "";
       command_ = "";
       timeoutSec_ = 0;
+      disabled_ = false;
+      name_ = "";
       return this;
     }
 
@@ -438,6 +513,14 @@ private static final long serialVersionUID = 0L;
         result.timeoutSec_ = timeoutSec_;
         
       }
+      if (((from_bitField0_ & 0x00000010) != 0)) {
+        result.disabled_ = disabled_;
+        
+      }
+      if (((from_bitField0_ & 0x00000020) != 0)) {
+        result.name_ = name_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -468,6 +551,14 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getTimeoutSec() != 0) {
         setTimeoutSec(other.getTimeoutSec());
+      }
+      if (other.getDisabled() != false) {
+        setDisabled(other.getDisabled());
+      }
+      if (!other.getName().isEmpty()) {
+        name_ = other.name_;
+        bitField0_ |= 0x00000020;
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -513,6 +604,16 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000008;
               break;
             } // case 32
+            case 40: {
+              disabled_ = input.readBool();
+              bitField0_ |= 0x00000010;
+              break;
+            } // case 40
+            case 50: {
+              name_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000020;
+              break;
+            } // case 50
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -754,6 +855,110 @@ private static final long serialVersionUID = 0L;
     public Builder clearTimeoutSec() {
       bitField0_ = (bitField0_ & ~0x00000008);
       timeoutSec_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean disabled_ ;
+    /**
+     * <code>bool disabled = 5 [json_name = "disabled"];</code>
+     * @return The disabled.
+     */
+    @java.lang.Override
+    public boolean getDisabled() {
+      return disabled_;
+    }
+    /**
+     * <code>bool disabled = 5 [json_name = "disabled"];</code>
+     * @param value The disabled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDisabled(boolean value) {
+
+      disabled_ = value;
+      bitField0_ |= 0x00000010;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool disabled = 5 [json_name = "disabled"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDisabled() {
+      bitField0_ = (bitField0_ & ~0x00000010);
+      disabled_ = false;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object name_ = "";
+    /**
+     * <code>string name = 6 [json_name = "name"];</code>
+     * @return The name.
+     */
+    public java.lang.String getName() {
+      java.lang.Object ref = name_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        name_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string name = 6 [json_name = "name"];</code>
+     * @return The bytes for name.
+     */
+    public com.google.protobuf.ByteString
+        getNameBytes() {
+      java.lang.Object ref = name_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        name_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string name = 6 [json_name = "name"];</code>
+     * @param value The name to set.
+     * @return This builder for chaining.
+     */
+    public Builder setName(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      name_ = value;
+      bitField0_ |= 0x00000020;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string name = 6 [json_name = "name"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearName() {
+      name_ = getDefaultInstance().getName();
+      bitField0_ = (bitField0_ & ~0x00000020);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string name = 6 [json_name = "name"];</code>
+     * @param value The bytes for name to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNameBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      name_ = value;
+      bitField0_ |= 0x00000020;
       onChanged();
       return this;
     }

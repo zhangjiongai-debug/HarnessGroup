@@ -94,6 +94,8 @@ func activateTurn(detail *v1.SessionDetail, runID string, input *v1.ChatMessage)
 		n := len(history) - 1
 		input = history[n]
 		history = history[:n:n]
+	} else if input != nil && input.Synthetic {
+		detail.Messages = append(detail.Messages, input)
 	} else if input != nil {
 		// A new user task starts with an empty checklist, including FIFO
 		// promotion. Continue, compaction and setup retries keep the old one.

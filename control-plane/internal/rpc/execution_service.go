@@ -21,9 +21,12 @@ import (
 
 type autoTitlePlan struct {
 	sessionID   string
+	projectID   string
 	auxiliaryID string
 	mainID      string
 	peerAddr    string
+	autoTitle   bool
+	chatOnly    bool
 }
 
 type ExecutionService struct {
@@ -126,6 +129,8 @@ func (s *ExecutionService) SubmitTurn(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user_input is required"))
 	}
 	if input != nil {
+		// Only the control plane can enqueue synthetic wake messages.
+		input.Synthetic = false
 		if input.Id == "" {
 			input.Id = uuid.NewString()
 		}
@@ -158,12 +163,15 @@ func (s *ExecutionService) SubmitTurn(
 		sessionID = sess.Summary.Id
 	}
 	rec := &v1.RunRecord{RunId: uuid.NewString(), SessionId: sessionID, Status: v1.RunStatus_RUN_STATUS_QUEUED, StartedAtUnixMs: now}
-	if msg.AutoTitle && !msg.CompactContext {
+	if !msg.CompactContext {
 		s.registerAutoTitle(rec.RunId, autoTitlePlan{
 			sessionID:   sessionID,
+			projectID:   projectID,
 			auxiliaryID: msg.AuxiliaryModelProfileId,
 			mainID:      msg.MainModelProfileId,
 			peerAddr:    req.Peer().Addr,
+			autoTitle:   msg.AutoTitle,
+			chatOnly:    msg.GetChatOnly(),
 		})
 	}
 	turn, err := s.store.EnqueueTurn(ctx, rec, msg, options)
@@ -337,9 +345,40 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		bundle.Policy.ToolFeatures = nil
 	} else if bundle.Policy != nil {
 		applySessionPlanAndGoalToPolicy(bundle.Policy, sess.Summary, msg.PolicyOverride, msg.PolicyOverrideFields)
+		if bundle.Policy.GetMemory().GetDisabled() {
+			bundle.Memories = nil
+		}
+		if bundle.Policy.GetHooksDisabled() {
+			bundle.Policy.Hooks = nil
+		}
 	}
-	// Do not send credentials or executable specs to a worker that cannot
-	// use MCP in this run. This also protects older workers during upgrades.
+	bundle.PreviousTasks = nil
+	if !chatOnly && !bundle.CompactContext {
+		tasks, err := s.store.ListBackgroundTasks(ctx, sessionID)
+		if err != nil {
+			return 0, err
+		}
+		bundle.PreviousTasks = tasks
+		// Re-resolve the original profile, workspace and permission choices on wake.
+		if msg.InlineDispatch == nil {
+			opts := proto.Clone(msg).(*v1.SubmitTurnRequest)
+			opts.UserInput = nil
+			opts.ContinueRun = false
+			opts.WebhookUrl = ""
+			opts.AutoTitle = false
+			raw, err := proto.Marshal(opts)
+			if err != nil {
+				return 0, err
+			}
+			enc, err := s.vault.Encrypt(string(raw))
+			if err != nil {
+				return 0, err
+			}
+			if err = s.store.SaveWakeOptions(ctx, turn.RunID, enc); err != nil {
+				return 0, err
+			}
+		}
+	}
 	bundle.Archive = sess.Archive
 	if proto.Size(&v1.TaskDispatchBundle{Archive: sess.Archive}) > 512<<10 {
 		bundle.Archive = make([]*v1.ChatMessage, len(sess.Archive))
@@ -347,6 +386,8 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			bundle.Archive[i] = &v1.ChatMessage{Id: m.GetId()}
 		}
 	}
+	// Do not send credentials or executable specs to a worker that cannot
+	// use MCP in this run. This also protects older workers during upgrades.
 	features := bundle.Policy.GetToolFeatures()
 	if chatOnly || (features != nil && features.McpEnabled != nil && !features.GetMcpEnabled()) || bundle.CompactContext || bundle.Policy.GetPlanMode() ||
 		bundle.Policy.GetPermissionMode() == v1.PermissionMode_PERMISSION_MODE_READ_ONLY {
@@ -1092,4 +1133,27 @@ func applySessionPlanAndGoalToPolicy(policy *v1.ExecutionPolicy, sum *v1.Session
 			policy.GoalPaused = true
 		}
 	}
+}
+
+func (s *ExecutionService) ListBackgroundTasks(ctx context.Context, req *connect.Request[v1.ListBackgroundTasksRequest]) (*connect.Response[v1.ListBackgroundTasksResponse], error) {
+	tasks, err := s.store.ListBackgroundTasks(ctx, req.Msg.SessionId)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.ListBackgroundTasksResponse{Tasks: tasks}), nil
+}
+func (s *ExecutionService) CancelBackgroundTask(ctx context.Context, req *connect.Request[v1.CancelBackgroundTaskRequest]) (*connect.Response[v1.CancelBackgroundTaskResponse], error) {
+	tasks, err := s.store.ListBackgroundTasks(ctx, req.Msg.SessionId)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tasks {
+		if t.Id == req.Msg.Id && t.RunId == req.Msg.RunId && t.Status == "running" {
+			if err = s.hub.CancelBackgroundTask(req.Msg); err != nil {
+				return nil, connect.NewError(connect.CodeUnavailable, err)
+			}
+			return connect.NewResponse(&v1.CancelBackgroundTaskResponse{}), nil
+		}
+	}
+	return nil, connect.NewError(connect.CodeNotFound, errors.New("未找到该会话中的运行任务"))
 }

@@ -1092,6 +1092,46 @@ public nonisolated struct HV1MemoryMutation: Sendable {
   fileprivate var _item: HV1MemoryItem? = nil
 }
 
+public nonisolated struct HV1MemoryConsolidationState: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var lastConsolidatedAtUnixMs: Int64 = 0
+
+  public var writesSinceLastConsolidation: UInt32 = 0
+
+  public var hasBackup_p: Bool = false
+
+  public var lastBackupAtUnixMs: Int64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1MemoryPolicy: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var disabled: Bool = false
+
+  public var autoExtractDisabled: Bool = false
+
+  public var autoConsolidateDisabled: Bool = false
+
+  public var consolidateThreshold: Int32 = 0
+
+  public var consolidateMinNewWrites: Int32 = 0
+
+  public var consolidateCooldownSec: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct HV1SkillFile: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1524,6 +1564,10 @@ public nonisolated struct HV1ShellHookSpec: Sendable {
 
   public var timeoutSec: Int32 = 0
 
+  public var disabled: Bool = false
+
+  public var name: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1694,6 +1738,22 @@ public nonisolated struct HV1ExecutionPolicy: @unchecked Sendable {
   public var goalPaused: Bool {
     get {_storage._goalPaused}
     set {_uniqueStorage()._goalPaused = newValue}
+  }
+
+  /// Long-term memory controls (K01-K03). Unset defaults to enabled.
+  public var memory: HV1MemoryPolicy {
+    get {_storage._memory ?? HV1MemoryPolicy()}
+    set {_uniqueStorage()._memory = newValue}
+  }
+  /// Returns true if `memory` has been explicitly set.
+  public var hasMemory: Bool {_storage._memory != nil}
+  /// Clears the value of `memory`. Subsequent reads from it will return its default value.
+  public mutating func clearMemory() {_uniqueStorage()._memory = nil}
+
+  /// Global kill switch for shell hooks in this policy (K04).
+  public var hooksDisabled: Bool {
+    get {_storage._hooksDisabled}
+    set {_uniqueStorage()._hooksDisabled = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -2911,6 +2971,106 @@ nonisolated extension HV1MemoryMutation: SwiftProtobuf.Message, SwiftProtobuf._M
   }
 }
 
+nonisolated extension HV1MemoryConsolidationState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MemoryConsolidationState"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}last_consolidated_at_unix_ms\0\u{3}writes_since_last_consolidation\0\u{3}has_backup\0\u{3}last_backup_at_unix_ms\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt64Field(value: &self.lastConsolidatedAtUnixMs) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.writesSinceLastConsolidation) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.hasBackup_p) }()
+      case 4: try { try decoder.decodeSingularInt64Field(value: &self.lastBackupAtUnixMs) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.lastConsolidatedAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.lastConsolidatedAtUnixMs, fieldNumber: 1)
+    }
+    if self.writesSinceLastConsolidation != 0 {
+      try visitor.visitSingularUInt32Field(value: self.writesSinceLastConsolidation, fieldNumber: 2)
+    }
+    if self.hasBackup_p != false {
+      try visitor.visitSingularBoolField(value: self.hasBackup_p, fieldNumber: 3)
+    }
+    if self.lastBackupAtUnixMs != 0 {
+      try visitor.visitSingularInt64Field(value: self.lastBackupAtUnixMs, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1MemoryConsolidationState, rhs: HV1MemoryConsolidationState) -> Bool {
+    if lhs.lastConsolidatedAtUnixMs != rhs.lastConsolidatedAtUnixMs {return false}
+    if lhs.writesSinceLastConsolidation != rhs.writesSinceLastConsolidation {return false}
+    if lhs.hasBackup_p != rhs.hasBackup_p {return false}
+    if lhs.lastBackupAtUnixMs != rhs.lastBackupAtUnixMs {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1MemoryPolicy: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MemoryPolicy"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}disabled\0\u{3}auto_extract_disabled\0\u{3}auto_consolidate_disabled\0\u{3}consolidate_threshold\0\u{3}consolidate_min_new_writes\0\u{3}consolidate_cooldown_sec\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.disabled) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.autoExtractDisabled) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.autoConsolidateDisabled) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.consolidateThreshold) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.consolidateMinNewWrites) }()
+      case 6: try { try decoder.decodeSingularInt32Field(value: &self.consolidateCooldownSec) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.disabled != false {
+      try visitor.visitSingularBoolField(value: self.disabled, fieldNumber: 1)
+    }
+    if self.autoExtractDisabled != false {
+      try visitor.visitSingularBoolField(value: self.autoExtractDisabled, fieldNumber: 2)
+    }
+    if self.autoConsolidateDisabled != false {
+      try visitor.visitSingularBoolField(value: self.autoConsolidateDisabled, fieldNumber: 3)
+    }
+    if self.consolidateThreshold != 0 {
+      try visitor.visitSingularInt32Field(value: self.consolidateThreshold, fieldNumber: 4)
+    }
+    if self.consolidateMinNewWrites != 0 {
+      try visitor.visitSingularInt32Field(value: self.consolidateMinNewWrites, fieldNumber: 5)
+    }
+    if self.consolidateCooldownSec != 0 {
+      try visitor.visitSingularInt32Field(value: self.consolidateCooldownSec, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1MemoryPolicy, rhs: HV1MemoryPolicy) -> Bool {
+    if lhs.disabled != rhs.disabled {return false}
+    if lhs.autoExtractDisabled != rhs.autoExtractDisabled {return false}
+    if lhs.autoConsolidateDisabled != rhs.autoConsolidateDisabled {return false}
+    if lhs.consolidateThreshold != rhs.consolidateThreshold {return false}
+    if lhs.consolidateMinNewWrites != rhs.consolidateMinNewWrites {return false}
+    if lhs.consolidateCooldownSec != rhs.consolidateCooldownSec {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension HV1SkillFile: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SkillFile"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}rel_path\0\u{1}content\0\u{1}executable\0")
@@ -3824,7 +3984,7 @@ nonisolated extension HV1SessionGrant: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1ShellHookSpec: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ShellHookSpec"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}stage\0\u{1}matcher\0\u{1}command\0\u{3}timeout_sec\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}stage\0\u{1}matcher\0\u{1}command\0\u{3}timeout_sec\0\u{1}disabled\0\u{1}name\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3836,6 +3996,8 @@ nonisolated extension HV1ShellHookSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 2: try { try decoder.decodeSingularStringField(value: &self.matcher) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.command) }()
       case 4: try { try decoder.decodeSingularInt32Field(value: &self.timeoutSec) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.disabled) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.name) }()
       default: break
       }
     }
@@ -3854,6 +4016,12 @@ nonisolated extension HV1ShellHookSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.timeoutSec != 0 {
       try visitor.visitSingularInt32Field(value: self.timeoutSec, fieldNumber: 4)
     }
+    if self.disabled != false {
+      try visitor.visitSingularBoolField(value: self.disabled, fieldNumber: 5)
+    }
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3862,6 +4030,8 @@ nonisolated extension HV1ShellHookSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.matcher != rhs.matcher {return false}
     if lhs.command != rhs.command {return false}
     if lhs.timeoutSec != rhs.timeoutSec {return false}
+    if lhs.disabled != rhs.disabled {return false}
+    if lhs.name != rhs.name {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3869,7 +4039,7 @@ nonisolated extension HV1ShellHookSpec: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ExecutionPolicy"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}permission_mode\0\u{1}sandbox\0\u{3}allowed_command_prefixes\0\u{3}denied_command_prefixes\0\u{3}max_rounds\0\u{3}interrupt_timeout_sec\0\u{3}max_artifact_bytes\0\u{3}goal_condition\0\u{3}checkpoints_enabled\0\u{1}hooks\0\u{3}custom_system_prompt\0\u{3}plan_mode\0\u{3}limit_turns\0\u{3}doom_loop_protection\0\u{3}background_max_turns\0\u{3}subagent_max_turns\0\u{3}subagent_timeout_seconds\0\u{3}custom_context_limit\0\u{3}context_char_limit\0\u{3}context_soft_cap_tokens\0\u{3}auto_wake\0\u{3}headless_background\0\u{3}tool_features\0\u{3}goal_block_limit\0\u{3}goal_paused\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}permission_mode\0\u{1}sandbox\0\u{3}allowed_command_prefixes\0\u{3}denied_command_prefixes\0\u{3}max_rounds\0\u{3}interrupt_timeout_sec\0\u{3}max_artifact_bytes\0\u{3}goal_condition\0\u{3}checkpoints_enabled\0\u{1}hooks\0\u{3}custom_system_prompt\0\u{3}plan_mode\0\u{3}limit_turns\0\u{3}doom_loop_protection\0\u{3}background_max_turns\0\u{3}subagent_max_turns\0\u{3}subagent_timeout_seconds\0\u{3}custom_context_limit\0\u{3}context_char_limit\0\u{3}context_soft_cap_tokens\0\u{3}auto_wake\0\u{3}headless_background\0\u{3}tool_features\0\u{3}goal_block_limit\0\u{3}goal_paused\0\u{1}memory\0\u{3}hooks_disabled\0")
 
   fileprivate class _StorageClass {
     var _permissionMode: HV1PermissionMode = .unspecified
@@ -3897,6 +4067,8 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
     var _toolFeatures: HV1ToolFeaturePolicy? = nil
     var _goalBlockLimit: Int32 = 0
     var _goalPaused: Bool = false
+    var _memory: HV1MemoryPolicy? = nil
+    var _hooksDisabled: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3932,6 +4104,8 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
       _toolFeatures = source._toolFeatures
       _goalBlockLimit = source._goalBlockLimit
       _goalPaused = source._goalPaused
+      _memory = source._memory
+      _hooksDisabled = source._hooksDisabled
     }
   }
 
@@ -3975,6 +4149,8 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
         case 23: try { try decoder.decodeSingularMessageField(value: &_storage._toolFeatures) }()
         case 24: try { try decoder.decodeSingularInt32Field(value: &_storage._goalBlockLimit) }()
         case 25: try { try decoder.decodeSingularBoolField(value: &_storage._goalPaused) }()
+        case 26: try { try decoder.decodeSingularMessageField(value: &_storage._memory) }()
+        case 27: try { try decoder.decodeSingularBoolField(value: &_storage._hooksDisabled) }()
         default: break
         }
       }
@@ -4062,6 +4238,12 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
       if _storage._goalPaused != false {
         try visitor.visitSingularBoolField(value: _storage._goalPaused, fieldNumber: 25)
       }
+      try { if let v = _storage._memory {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 26)
+      } }()
+      if _storage._hooksDisabled != false {
+        try visitor.visitSingularBoolField(value: _storage._hooksDisabled, fieldNumber: 27)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4096,6 +4278,8 @@ nonisolated extension HV1ExecutionPolicy: SwiftProtobuf.Message, SwiftProtobuf._
         if _storage._toolFeatures != rhs_storage._toolFeatures {return false}
         if _storage._goalBlockLimit != rhs_storage._goalBlockLimit {return false}
         if _storage._goalPaused != rhs_storage._goalPaused {return false}
+        if _storage._memory != rhs_storage._memory {return false}
+        if _storage._hooksDisabled != rhs_storage._hooksDisabled {return false}
         return true
       }
       if !storagesAreEqual {return false}

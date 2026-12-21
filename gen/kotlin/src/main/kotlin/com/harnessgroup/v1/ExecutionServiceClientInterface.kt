@@ -12,6 +12,10 @@ import com.connectrpc.ServerOnlyStreamInterface
  *  Isomorphic execution service implemented identically by both Go Control Plane and local Rust harnessd.
  */
 public interface ExecutionServiceClientInterface {
+  public suspend fun listBackgroundTasks(request: ListBackgroundTasksRequest, headers: Headers = emptyMap()): ResponseMessage<ListBackgroundTasksResponse>
+
+  public suspend fun cancelBackgroundTask(request: CancelBackgroundTaskRequest, headers: Headers = emptyMap()): ResponseMessage<CancelBackgroundTaskResponse>
+
   public suspend fun submitTurn(request: SubmitTurnRequest, headers: Headers = emptyMap()): ResponseMessage<SubmitTurnResponse>
 
   public suspend fun subscribeRunEvents(headers: Headers = emptyMap()): ServerOnlyStreamInterface<SubscribeRunEventsRequest, RunEvent>

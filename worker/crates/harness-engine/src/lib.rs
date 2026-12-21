@@ -1,6 +1,9 @@
+mod agents;
 mod artifacts;
 mod batch;
 mod context;
+mod hooks;
+mod memory;
 pub mod workspace;
 pub mod workspace_actions;
 
@@ -22,9 +25,9 @@ use harness_proto::harness::v1::{
     GrantKind, ImageRef, InterruptDecision, InterruptKind, InterruptRequest, InterruptResolution,
     McpConnectionState, MemoryItem, ModelEndpoint, PauseReason, PermissionMode,
     RevokeSessionGrantCommand, RunCompleted, RunEvent, RunFailed, RunPaused, RunStatus,
-    RunStatusChanged, SandboxPolicy, SandboxStatus, SessionGrant, StreamDelta,
-    TaskCommitBundle, TaskDispatchBundle, TodosUpdated, TokenUsage, ToolInputDelta, ToolResult,
-    ToolStartDelta, ToolUse, UsageCategory, UsageRecord,
+    RunStatusChanged, SandboxPolicy, SandboxStatus, SessionGrant, StreamDelta, TaskCommitBundle,
+    TaskDispatchBundle, TodosUpdated, TokenUsage, ToolInputDelta, ToolResult, ToolStartDelta,
+    ToolUse, UsageCategory, UsageRecord,
 };
 use harness_sandbox::ProcessRegistry;
 use harness_tools::mcp::McpHub;
@@ -43,6 +46,9 @@ use crate::workspace::PreparedWorkspace;
 /// MCP retries) from the remote Control Plane tunnel into active Run executions.
 #[derive(Default, Clone)]
 pub struct InterruptBridge {
+    cleanup: Arc<DashMap<String, Vec<std::path::PathBuf>>>,
+    defer_cleanup: bool,
+    tasks: Arc<DashMap<String, Arc<harness_tools::tasks::Tasks>>>,
     waiters: Arc<DashMap<String, oneshot::Sender<InterruptResolution>>>,
     grant_revocations:
         Arc<DashMap<String, tokio::sync::mpsc::UnboundedSender<RevokeSessionGrantCommand>>>,
@@ -54,6 +60,24 @@ impl InterruptBridge {
         Self::default()
     }
 
+    pub fn with_commit_ack(mut self) -> Self {
+        self.defer_cleanup = true;
+        self
+    }
+    pub fn committed(&self, run_id: &str) {
+        if let Some((_, paths)) = self.cleanup.remove(run_id) {
+            for path in paths {
+                let _ = std::fs::remove_dir_all(path);
+            }
+        }
+    }
+    fn captured(&self, run_id: &str, path: std::path::PathBuf) {
+        if self.defer_cleanup {
+            self.cleanup.entry(run_id.into()).or_default().push(path);
+        } else {
+            let _ = std::fs::remove_dir_all(path);
+        }
+    }
     pub fn register(&self, interrupt_id: String) -> oneshot::Receiver<InterruptResolution> {
         let (tx, rx) = oneshot::channel();
         self.waiters.insert(interrupt_id, tx);
@@ -83,6 +107,7 @@ impl InterruptBridge {
     }
 
     pub fn unregister_run_controls(&self, run_id: &str) {
+        self.tasks.remove(run_id);
         self.grant_revocations.remove(run_id);
         self.mcp_retries.remove(run_id);
     }
@@ -100,6 +125,13 @@ impl InterruptBridge {
         }
     }
 
+    pub fn cancel_task(&self, cmd: harness_proto::harness::v1::CancelBackgroundTaskRequest) {
+        if let Some(tasks) = self.tasks.get(&cmd.run_id) {
+            if tasks.session == cmd.session_id {
+                tasks.cancel(&cmd.id);
+            }
+        }
+    }
     pub fn retry_mcp(&self, run_id: &str, server_id: String) -> bool {
         if let Some(tx) = self.mcp_retries.get(run_id) {
             tx.send(server_id).is_ok()
@@ -121,6 +153,7 @@ impl Drop for RunControlGuard {
 }
 
 struct EventSequencer<F> {
+    trees: DashMap<String, agents::Tree>,
     run_id: String,
     session_id: String,
     seq: std::sync::Mutex<u64>,
@@ -138,6 +171,7 @@ where
             session_id,
             seq: std::sync::Mutex::new(0),
             activities: std::sync::Mutex::new(Vec::new()),
+            trees: DashMap::new(),
             sink,
         }
     }
@@ -682,6 +716,7 @@ where
     let anchor_message_count = messages.len() as i32;
 
     let is_continue = bundle.continue_run && bundle.user_input.is_none();
+    let is_wake = bundle.user_input.as_ref().is_some_and(|m| m.synthetic);
     if let Some(mut user_in) = bundle.user_input {
         if user_in.id.is_empty() {
             user_in.id = Uuid::new_v4().to_string();
@@ -710,33 +745,30 @@ where
     }));
 
     // 1. Materialize stateless workspace & resolve skills (F09: repo > project > global).
-    let prepared = match PreparedWorkspace::materialize(
-        &bundle.run_id,
-        bundle.workspace.take().as_ref(),
-        &[],
-    )
-    .await
-    {
-        Ok(ws) => ws,
-        Err(e) => {
-            let msg = e.to_string();
-            seq.emit(run_event::Payload::RunFailed(RunFailed {
-                code: "WORKSPACE_ERROR".to_string(),
-                message: msg.clone(),
-                retryable: true,
-            }));
-            return TaskCommitBundle {
-                run_id: bundle.run_id,
-                session_id: bundle.session_id,
-                cancelled: false,
-                error_message: msg,
-                final_messages: messages,
-                commit_version: 1,
-                final_todos: bundle.todos,
-                ..Default::default()
-            };
-        }
-    };
+    let prepared =
+        match PreparedWorkspace::materialize(&bundle.run_id, bundle.workspace.take().as_ref(), &[])
+            .await
+        {
+            Ok(ws) => ws,
+            Err(e) => {
+                let msg = e.to_string();
+                seq.emit(run_event::Payload::RunFailed(RunFailed {
+                    code: "WORKSPACE_ERROR".to_string(),
+                    message: msg.clone(),
+                    retryable: true,
+                }));
+                return TaskCommitBundle {
+                    run_id: bundle.run_id,
+                    session_id: bundle.session_id,
+                    cancelled: false,
+                    error_message: msg,
+                    final_messages: messages,
+                    commit_version: 1,
+                    final_todos: bundle.todos,
+                    ..Default::default()
+                };
+            }
+        };
 
     struct EphemeralModelGuard(ModelEndpoint);
     impl std::ops::Deref for EphemeralModelGuard {
@@ -919,6 +951,19 @@ where
         );
     }
 
+    let memory_disabled = bundle.chat_only || policy.memory.as_ref().is_some_and(|m| m.disabled);
+    let auto_extract_disabled = bundle.chat_only
+        || memory_disabled
+        || policy
+            .memory
+            .as_ref()
+            .is_some_and(|m| m.auto_extract_disabled);
+    let mut active_memories: Vec<MemoryItem> = if memory_disabled {
+        Vec::new()
+    } else {
+        bundle.memories.clone()
+    };
+
     let tool_access = ToolAccessConfig::from_policy(&policy, AgentRole::Main);
     let seq_for_mcp = Arc::clone(&seq);
     let mut tools = ToolSuite::new(
@@ -931,6 +976,7 @@ where
         Arc::clone(&proc_registry),
     )
     .with_tool_access(tool_access)
+    .with_memories(!memory_disabled, active_memories.clone())
     .with_checkpoints(checkpoint_tracker)
     .with_model_vision(
         main_model.0.model.clone(),
@@ -956,24 +1002,84 @@ where
     }
     let mut usage_records: Vec<UsageRecord> = Vec::new();
     let mut total_usage = TokenUsage::default();
-    if let Some(ep) = auxiliary.as_deref() {
-        context::rank_memories(
+    let hook_runner =
+        hooks::ShellHookRunner::new(&policy, &prepared.workspace_dir, bundle.chat_only);
+    let mut prompt_blocked_err: Option<String> = None;
+
+    if !is_continue && !is_wake && !bundle.compact_context {
+        if let Some(last_user) = messages
+            .iter_mut()
+            .rev()
+            .find(|m| m.role == "user" && !m.synthetic)
+        {
+            let prompt_text: String = last_user
+                .blocks
+                .iter()
+                .filter_map(|b| match &b.kind {
+                    Some(content_block::Kind::Text(t)) => Some(t.as_str()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            if !prompt_text.trim().is_empty() {
+                match hook_runner
+                    .run_user_prompt_submit(&prompt_text, "lead", &seq)
+                    .await
+                {
+                    Ok(Some(extra_ctx)) => {
+                        last_user.blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::Text(extra_ctx)),
+                        });
+                    }
+                    Ok(None) => {}
+                    Err(reason) => {
+                        prompt_blocked_err = Some(format!("Prompt blocked by hook: {reason}"));
+                    }
+                }
+            }
+        }
+    }
+
+    // K01: Per-turn relevant memory body recall (aux model with keyword fallback, session dedup).
+    if prompt_blocked_err.is_none()
+        && !bundle.chat_only
+        && !memory_disabled
+        && !bundle.compact_context
+        && !is_continue
+        && !is_wake
+        && !active_memories.is_empty()
+    {
+        if let Some(recalled) = memory::recall_relevant_memories(
             &llm,
-            ep,
-            &mut bundle.memories,
+            auxiliary.as_deref(),
+            &mut active_memories,
             &messages,
             &cancel,
             &seq,
             &mut usage_records,
             &mut total_usage,
         )
-        .await;
+        .await
+        {
+            let recall_msg = ChatMessage {
+                id: Uuid::new_v4().to_string(),
+                role: "user".to_string(),
+                synthetic: true,
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text(recalled)),
+                }],
+                created_at_unix_ms: now_ms(),
+                ..Default::default()
+            };
+            seq.emit(run_event::Payload::MessageAppended(recall_msg.clone()));
+            messages.push(recall_msg);
+        }
     }
-    if !bundle.memories.is_empty() && auxiliary.is_none() {
+    if !active_memories.is_empty() {
         seq.emit_activity(
             ActivityCategory::Memory,
             "记忆",
-            format!("已加载 {} 条项目记忆目录", bundle.memories.len()),
+            format!("已加载 {} 条项目记忆目录", active_memories.len()),
             "",
         );
     }
@@ -981,7 +1087,7 @@ where
         &prepared.workspace_dir,
         &prepared.workspace_dir,
         &policy,
-        &bundle.memories,
+        &active_memories,
         &resolved_skills,
         &effective_sandbox,
         &tools.mcp_hub,
@@ -1024,6 +1130,17 @@ where
     });
 
     let mut file_changes: Vec<FileChangeDiff> = Vec::new();
+    let task_seq = seq.clone();
+    tools.tasks = Arc::new(harness_tools::tasks::Tasks::new(
+        bundle.session_id.clone(),
+        bundle.run_id.clone(),
+        std::mem::take(&mut bundle.previous_tasks),
+        move |t| task_seq.emit(run_event::Payload::TaskUpdated(t)),
+    ));
+    interrupts
+        .tasks
+        .insert(bundle.run_id.clone(), tools.tasks.clone());
+    let mut children = tokio::task::JoinSet::new();
     let tools = Arc::new(tools);
     let mut approvals = ApprovalGate {
         seq: &seq,
@@ -1104,6 +1221,10 @@ where
     // 3. Main Agent Reasoning & Tool Execution Loop.
     let mut round: i32 = 0;
     loop {
+        if let Some(reason) = prompt_blocked_err {
+            error_message = reason;
+            break;
+        }
         if cancel.is_cancelled() {
             break;
         }
@@ -1636,6 +1757,21 @@ where
                 messages.push(followup);
                 continue;
             }
+            if let Some(stop_reason) = hook_runner.run_stop(&answer, "lead", &seq).await {
+                let followup = ChatMessage {
+                    id: Uuid::new_v4().to_string(),
+                    role: "user".to_string(),
+                    synthetic: true,
+                    blocks: vec![ContentBlock {
+                        kind: Some(content_block::Kind::Text(stop_reason)),
+                    }],
+                    created_at_unix_ms: now_ms(),
+                    ..Default::default()
+                };
+                seq.emit(run_event::Payload::MessageAppended(followup.clone()));
+                messages.push(followup);
+                continue;
+            }
             if has_goal {
                 let eval_ep = evaluator_model.as_deref().unwrap_or(&main_model);
                 match evaluate_goal(
@@ -1810,7 +1946,8 @@ where
         }
 
         approvals.round = round;
-        let parallel = batch::safe_group(&tool_uses, &known_tool_names, &tools, &policy);
+        let parallel =
+            batch::safe_group(&tool_uses, &known_tool_names, &tools, &policy, &hook_runner);
         let mut ordered = if parallel {
             batch::execute(
                 &tool_uses,
@@ -1818,7 +1955,7 @@ where
                 &policy,
                 &llm,
                 &main_model,
-                auxiliary.as_deref(),
+                lightweight_model.as_deref().or(auxiliary.as_deref()),
                 &approvals,
                 &seq,
             )
@@ -1833,7 +1970,7 @@ where
             if !parallel && cancel.is_cancelled() {
                 break;
             }
-            let parsed_input = serde_json::from_str::<Value>(&tu.input_json)
+            let mut parsed_input = serde_json::from_str::<Value>(&tu.input_json)
                 .unwrap_or_else(|_| Value::Object(serde_json::Map::new()));
 
             if let Some(row) = ordered.next() {
@@ -1859,43 +1996,130 @@ where
                 }
                 continue;
             }
+            let mut pre_hook_contexts: Vec<String> = Vec::new();
             let allowed = match tools.check_tool_gate(&tu.name, &parsed_input) {
                 Ok(()) if !known_tool_names.contains(&tu.name) => {
                     Err("Tool was not advertised in this request".into())
                 }
                 Ok(()) => {
-                    approvals
-                        .authorize("main", &tu, &parsed_input, &policy, None)
+                    match hook_runner
+                        .run_pre_tool_use(
+                            &tu.name,
+                            &tu.id,
+                            parsed_input.clone(),
+                            "lead",
+                            &prepared.workspace_dir,
+                            &seq,
+                        )
                         .await
+                    {
+                        hooks::PreToolHookOutcome::Block(reason) => Err(reason),
+                        hooks::PreToolHookOutcome::Allow {
+                            input: effective_input,
+                            input_modified,
+                            additional_context,
+                        } => {
+                            parsed_input = effective_input;
+                            pre_hook_contexts = additional_context;
+                            if input_modified {
+                                // K05: Re-validate tool gate and permissions after updatedInput!
+                                match tools.check_tool_gate(&tu.name, &parsed_input) {
+                                    Ok(()) => {
+                                        approvals
+                                            .authorize("main", &tu, &parsed_input, &policy, None)
+                                            .await
+                                    }
+                                    Err(gate_err) => Err(gate_err),
+                                }
+                            } else {
+                                approvals
+                                    .authorize("main", &tu, &parsed_input, &policy, None)
+                                    .await
+                            }
+                        }
+                    }
                 }
                 Err(gate_err) => Err(gate_err),
             };
 
+            let tool_executed = allowed.is_ok();
             denied |= allowed.is_err();
-            let (tool_result, attached_images) = match allowed {
+            let (mut tool_result, attached_images) = match allowed {
                 Ok(()) => {
                     if tu.name == "subagent" {
                         let mut child_pause = None;
-                        let out = run_subagent(
-                            &parsed_input,
-                            &policy,
-                            &llm,
-                            if parsed_input["lightweight"] == true {
-                                auxiliary.as_deref().unwrap_or(&main_model)
-                            } else {
-                                &main_model
-                            },
-                            &tools,
-                            &prepared.workspace_dir,
-                            &mut approvals,
-                            &cancel,
-                            &seq,
-                            &mut usage_records,
-                            &mut total_usage,
-                            &mut file_changes,
-                            &mut child_pause,
-                        )
-                        .await;
+                        let out = match agents::Child::start(&parsed_input, &tools, &cancel) {
+                            Err(e) => harness_tools::ToolExecutionOutput::err(e),
+                            Ok(child) => {
+                                let model = if child.light() {
+                                    lightweight_model
+                                        .as_deref()
+                                        .or(auxiliary.as_deref())
+                                        .unwrap_or(&main_model)
+                                } else {
+                                    &main_model
+                                };
+                                if child.background {
+                                    let id = child.task.id.clone();
+                                    let tools = tools.clone();
+                                    let seq = seq.clone();
+                                    let policy = policy.clone();
+                                    let llm = llm.clone();
+                                    let model = EphemeralModelGuard(model.clone());
+                                    let worker_id = worker_id.clone();
+                                    let interrupts = interrupts.clone();
+                                    tools.begin_child();
+                                    children.spawn(async move {
+                                        let parent = agents::Parent {
+                                            interrupts: &interrupts,
+                                            worker_id: &worker_id,
+                                            round,
+                                            max_rounds,
+                                            isolated: false,
+                                        };
+                                        let mut records = vec![];
+                                        let mut usage = TokenUsage::default();
+                                        let out = agents::execute(
+                                            child,
+                                            &policy,
+                                            &llm,
+                                            &model,
+                                            &tools,
+                                            parent,
+                                            &seq,
+                                            &mut records,
+                                            &mut usage,
+                                            &mut vec![],
+                                            &mut None,
+                                        )
+                                        .await;
+                                        tools.finish_child(format!(
+                                            "<background-results owner=\"main\">{}\n</background-results>",
+                                            out.content
+                                        ));
+                                        (records, usage)
+                                    });
+                                    harness_tools::ToolExecutionOutput::ok(format!(
+                                        "Started background subagent agent_id={id}"
+                                    ))
+                                } else {
+                                    agents::execute(
+                                        child,
+                                        &policy,
+                                        &llm,
+                                        model,
+                                        &tools,
+                                        (&approvals).into(),
+                                        &seq,
+                                        &mut usage_records,
+                                        &mut total_usage,
+                                        &mut file_changes,
+                                        &mut child_pause,
+                                    )
+                                    .await
+                                }
+                            }
+                        };
                         if let Some((reason, detail)) = child_pause {
                             pause_state = Some((reason, detail.to_string(), out.content.clone()));
                         }
@@ -1915,6 +2139,9 @@ where
                         )
                     } else {
                         let out = match tu.name.as_str() {
+                            "create_worktree" | "remove_worktree" => {
+                                agents::manage_tree(&seq, &tools, &tu.name, &parsed_input).await
+                            }
                             "compact" => {
                                 compact_requested = true;
                                 seq.emit_activity(
@@ -2000,7 +2227,7 @@ where
                 }
                 Err(deny_msg) => (
                     ToolResult {
-                        tool_use_id: tu.id,
+                        tool_use_id: tu.id.clone(),
                         content: format!("Permission denied: {deny_msg}"),
                         is_error: true,
                         images: Vec::new(),
@@ -2008,6 +2235,23 @@ where
                     Vec::new(),
                 ),
             };
+
+            if tool_executed {
+                for ctx in pre_hook_contexts {
+                    tool_result.content.push_str(&format!("\n[钩子] {ctx}"));
+                }
+                tool_result.content = hook_runner
+                    .run_post_tool_use(
+                        &tu.name,
+                        &tool_result.tool_use_id,
+                        &parsed_input,
+                        tool_result.content,
+                        "lead",
+                        &prepared.workspace_dir,
+                        &seq,
+                    )
+                    .await;
+            }
 
             round_calls.push((tu.name.clone(), parsed_input, tool_result.is_error));
             result_blocks.push(ContentBlock {
@@ -2229,7 +2473,14 @@ where
     }));
 
     mcp_retry_task.abort();
-    let remaining = tools.finish_background().await;
+    while let Some(res) = children.join_next().await {
+        if let Ok((records, usage)) = res {
+            usage_records.extend(records);
+            accumulate_usage(&mut total_usage, &usage)
+        }
+    }
+    let mut remaining = tools.finish_background().await;
+    agents::release_clean(&seq).await;
     proc_registry.kill_all_now();
     let (git_outcome, capture_error) = match prepared.capture_git_outcome().await {
         Ok(outcome) => (outcome, None),
@@ -2256,7 +2507,7 @@ where
     if auto_wake_on {
         // A stop, pause or failed model call can bypass the normal wake path.
         // Preserve completed results without starting another model turn.
-        append_background(&seq, &mut messages, remaining);
+        append_background(&seq, &mut messages, std::mem::take(&mut remaining));
     }
     artifacts::link_logs(&mut messages, &prepared.runtime_dir, &artifacts);
     let was_cancelled = cancel.is_cancelled();
@@ -2270,6 +2521,30 @@ where
         error_message.push_str(reason);
     }
     let final_todos = tools.current_todos();
+    let mut memory_mutations = tools.drain_memory_mutations();
+    if !bundle.chat_only
+        && !memory_disabled
+        && !auto_extract_disabled
+        && !bundle.compact_context
+        && !was_cancelled
+        && error_message.is_empty()
+        && pause_state.is_none()
+    {
+        if let Some(extract_ep) = auxiliary.as_deref() {
+            let extracted = memory::auto_extract_memories(
+                &llm,
+                extract_ep,
+                &tools.current_memories(),
+                &messages,
+                &cancel,
+                &seq,
+                &mut usage_records,
+                &mut total_usage,
+            )
+            .await;
+            memory_mutations.extend(extracted);
+        }
+    }
 
     let (commit_pause_reason, commit_pause_detail) = if was_cancelled {
         let cancel_detail = if error_message.is_empty() {
@@ -2332,6 +2607,7 @@ where
     TaskCommitBundle {
         run_id: bundle.run_id,
         session_id: bundle.session_id,
+        pending_results: remaining,
         cancelled: was_cancelled,
         error_message,
         goal_reviews,
@@ -2343,7 +2619,7 @@ where
         replace_todos: true,
         commit_version: 1,
         final_todos,
-        memory_mutations: Vec::new(),
+        memory_mutations,
         git_outcome,
         artifacts,
         usage_records,
@@ -2546,6 +2822,8 @@ fn default_policy() -> ExecutionPolicy {
         goal_block_limit: 0,
         goal_paused: false,
         tool_features: None,
+        memory: None,
+        hooks_disabled: false,
     }
 }
 
@@ -2599,20 +2877,19 @@ fn effective_subagent_timeout_secs(policy: &ExecutionPolicy, override_val: Optio
     override_val
         .filter(|&v| v > 0)
         .unwrap_or(fallback)
-        .clamp(60, 7200) as u64
+        .clamp(1, 7200) as u64
 }
 
-const PROJECT_INSTRUCTION_CANDIDATES: [&str; 3] = [
-    "AGENTS.md",
-    "CLAUDE.md",
-    ".claude/CLAUDE.md",
-];
+const PROJECT_INSTRUCTION_CANDIDATES: [&str; 3] = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md"];
 const PROJECT_INSTRUCTION_PER_FILE_CAP: usize = 16_000;
 const PROJECT_INSTRUCTION_TOTAL_CAP: usize = 24_000;
 
 /// Auto-loads repository instruction files (AGENTS.md, CLAUDE.md, .claude/CLAUDE.md)
 /// from workspace and agent working directory with canonical-path deduplication and caps (F08).
-pub(crate) fn load_project_instructions(workspace: &std::path::Path, agent_cwd: &std::path::Path) -> String {
+pub(crate) fn load_project_instructions(
+    workspace: &std::path::Path,
+    agent_cwd: &std::path::Path,
+) -> String {
     let ws_canon = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
     let cwd_canon = std::fs::canonicalize(agent_cwd).unwrap_or_else(|_| agent_cwd.to_path_buf());
     let mut roots: Vec<std::path::PathBuf> = vec![ws_canon.clone()];
@@ -2631,7 +2908,10 @@ pub(crate) fn load_project_instructions(workspace: &std::path::Path, agent_cwd: 
             let Ok(canonical) = std::fs::canonicalize(&candidate) else {
                 continue;
             };
-            if !canonical.starts_with(root) || !canonical.is_file() || !seen_paths.insert(canonical.clone()) {
+            if !canonical.starts_with(root)
+                || !canonical.is_file()
+                || !seen_paths.insert(canonical.clone())
+            {
                 continue;
             }
             let Ok(raw) = std::fs::read_to_string(&canonical) else {
@@ -2664,10 +2944,7 @@ pub(crate) fn load_project_instructions(workspace: &std::path::Path, agent_cwd: 
                     format!("{rr}/{rel}")
                 }
             } else {
-                let dir_name = root
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("cwd");
+                let dir_name = root.file_name().and_then(|n| n.to_str()).unwrap_or("cwd");
                 format!("{dir_name}/{rel}")
             };
             total_chars += body.chars().count();
@@ -3334,6 +3611,8 @@ async fn run_subagent<S>(
     total_usage: &mut TokenUsage,
     file_changes: &mut Vec<FileChangeDiff>,
     child_pause: &mut Option<(PauseReason, &'static str)>,
+    task: &mut harness_proto::harness::v1::BackgroundTask,
+    profile: &agents::Profile,
 ) -> harness_tools::ToolExecutionOutput
 where
     S: Fn(RunEvent) + Send + Sync,
@@ -3363,7 +3642,13 @@ where
         .and_then(Value::as_i64)
         .and_then(|v| i32::try_from(v).ok());
 
-    let max_turns = effective_subagent_max_turns(policy, req_max_turns);
+    let max_turns = effective_subagent_max_turns(policy, req_max_turns)
+        .min(profile.turns.unwrap_or(i32::MAX).max(1));
+    let budget = input["token_budget"]
+        .as_i64()
+        .unwrap_or(i64::MAX)
+        .min(profile.budget.unwrap_or(i64::MAX));
+    let mut spent = 0i64;
     let timeout_secs = effective_subagent_timeout_secs(policy, req_timeout);
     let deadline = std::time::Instant::now() + Duration::from_secs(timeout_secs);
 
@@ -3395,18 +3680,32 @@ where
         ),
         prompt_preview,
     );
-    let tools = tools.for_subagent().with_model_vision(
-        model.model.clone(),
-        harness_llm::model_accepts_images(&model.model),
-    );
+    sub_system.push('\n');
+    sub_system.push_str(&profile.prompt);
     let mut sub_access = tools.tool_access.for_subagent(readonly);
     if approvals.isolated {
         batch::isolated_access(&mut sub_access);
     }
+    sub_access.allow_mcp &= profile.mcp != Some(false) && task.worktree.is_empty();
+    sub_access.allow_browser &= profile.browser && task.worktree.is_empty();
+    let definitions = || {
+        tools
+            .definitions_for(&sub_access)
+            .into_iter()
+            .filter(|d| {
+                profile
+                    .tools
+                    .as_ref()
+                    .is_none_or(|names| names.contains(&d.name))
+            })
+            .collect::<Vec<_>>()
+    };
     let mut child_revision = tools.mcp_hub.revision();
-    let mut sub_tools = tools.definitions_for(&sub_access);
+    let mut sub_tools = definitions();
     let mut sub_tool_names: Vec<String> = sub_tools.iter().map(|d| d.name.clone()).collect();
-    let mut sub_messages = vec![ChatMessage {
+    let mut sub_messages = task.messages.clone();
+    repair_dangling_tool_uses(&mut sub_messages);
+    sub_messages.push(ChatMessage {
         id: Uuid::new_v4().to_string(),
         role: "user".to_string(),
         blocks: vec![ContentBlock {
@@ -3414,7 +3713,7 @@ where
         }],
         created_at_unix_ms: now_ms(),
         ..Default::default()
-    }];
+    });
     let sub_compaction = CompactionConfig::from_policy(policy, &model.model);
     let mut sub_usage_snap: Option<UsageSnapshot> = None;
 
@@ -3427,14 +3726,29 @@ where
     let mut reactive_retries: usize = 0;
 
     loop {
+        let completed = tools.drain_background_results();
+        if !completed.is_empty() {
+            sub_messages.push(ChatMessage {
+                id: Uuid::new_v4().to_string(),
+                role: "user".into(),
+                synthetic: true,
+                created_at_unix_ms: now_ms(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text(completed.join("\n"))),
+                }],
+                ..Default::default()
+            });
+        }
+        task.messages = sub_messages.clone();
         if cancel.is_cancelled() {
             return harness_tools::ToolExecutionOutput::err("subagent cancelled");
         }
         if advance_round {
             round += 1;
             if round > max_turns {
-                return harness_tools::ToolExecutionOutput::ok(format!(
-                    "[Subagent paused: reached max turns ({max_turns}) without a final response]"
+                task.status = "paused".into();
+                return harness_tools::ToolExecutionOutput::err(format!(
+                    "[Subagent handoff: reached max turns ({max_turns}) without a final response]"
                 ));
             }
         }
@@ -3442,8 +3756,9 @@ where
 
         let now = std::time::Instant::now();
         if now >= deadline {
-            return harness_tools::ToolExecutionOutput::ok(format!(
-                "[Subagent timed out after {timeout_secs}s at round {round}/{max_turns}]"
+            task.status = "paused".into();
+            return harness_tools::ToolExecutionOutput::err(format!(
+                "[Subagent handoff: timed out after {timeout_secs}s at round {round}/{max_turns}]"
             ));
         }
         let remaining = deadline.saturating_duration_since(now);
@@ -3452,9 +3767,11 @@ where
         let revision = tools.mcp_hub.revision();
         if child_revision != revision {
             child_revision = revision;
-            sub_tools = tools.definitions_for(&sub_access);
+            sub_tools = definitions();
             sub_tool_names = sub_tools.iter().map(|d| d.name.clone()).collect();
         }
+        task.steps.push(format!("第 {round} 轮 · {}", model.model));
+        tools.tasks.publish(task);
         let outgoing_chars = estimate_message_chars(&sub_messages);
         let mut req = LlmRequest {
             system: sub_system.clone(),
@@ -3508,12 +3825,16 @@ where
                 return harness_tools::ToolExecutionOutput::err(format!("subagent LLM error: {e}"));
             }
             Err(_) => {
-                return harness_tools::ToolExecutionOutput::ok(format!(
-                    "[Subagent timed out after {timeout_secs}s at round {round}/{max_turns}]"
+                task.status = "paused".into();
+                return harness_tools::ToolExecutionOutput::err(format!(
+                    "[Subagent handoff: timed out after {timeout_secs}s at round {round}/{max_turns}]"
                 ));
             }
         };
 
+        spent = spent
+            .saturating_add(resp.usage.input_tokens)
+            .saturating_add(resp.usage.output_tokens);
         accumulate_usage(total_usage, &resp.usage);
         if resp.usage.input_tokens > 0 {
             sub_usage_snap = Some(UsageSnapshot {
@@ -3540,6 +3861,15 @@ where
         }
         let joined_text = texts.join("\n");
 
+        if resp.usage.input_tokens == 0 && resp.usage.output_tokens == 0 {
+            spent = spent.saturating_add(
+                ((outgoing_chars as i64 + joined_text.chars().count() as i64) / 4).max(1),
+            );
+        }
+        if spent >= budget {
+            task.status = "paused".into();
+            return harness_tools::ToolExecutionOutput::err(format!("[Subagent handoff: token_budget exhausted ({spent}/{budget}), round {round}. No pending tools executed.] {}",joined_text.chars().take(1000).collect::<String>()));
+        }
         // R06 in subagent: handle max_tokens truncation identically (never execute truncated tools, bounded continuations).
         if resp.is_max_tokens_stop() {
             sub_messages.push(ChatMessage {
@@ -3665,7 +3995,24 @@ where
             ..Default::default()
         });
 
+        task.messages = sub_messages.clone();
         if tool_uses.is_empty() {
+            if tools.has_background_work() {
+                let done = tools.wait_for_background_results(cancel).await;
+                if !done.is_empty() {
+                    sub_messages.push(ChatMessage {
+                        id: Uuid::new_v4().to_string(),
+                        role: "user".into(),
+                        synthetic: true,
+                        created_at_unix_ms: now_ms(),
+                        blocks: vec![ContentBlock {
+                            kind: Some(content_block::Kind::Text(done.join("\n"))),
+                        }],
+                        ..Default::default()
+                    });
+                }
+                continue;
+            }
             let final_text = joined_text.trim().to_string();
             seq.emit_activity(
                 ActivityCategory::Subagent,
@@ -3687,6 +4034,8 @@ where
             }
             let parsed = serde_json::from_str::<Value>(&tu.input_json)
                 .unwrap_or_else(|_| Value::Object(serde_json::Map::new()));
+            task.steps.push(tu.name.clone());
+            tools.tasks.publish(task);
             let outcome = if !sub_tool_names.contains(&tu.name) {
                 harness_tools::ToolExecutionOutput::err("Tool was not advertised to this child")
             } else if tu.name == "subagent" {
@@ -3712,7 +4061,7 @@ where
                                     Some(deadline),
                                 )
                                 .await;
-                            for diff in &out.file_diffs {
+                            for diff in out.file_diffs.iter().filter(|_| task.worktree.is_empty()) {
                                 seq.emit(run_event::Payload::FileChanged(diff.clone()));
                                 file_changes.push(diff.clone());
                             }
@@ -4737,11 +5086,8 @@ where
                         "纯聊天输入超长，已执行被动压缩并重试",
                         "",
                     );
-                    messages = build_compacted_history_with_label(
-                        &messages,
-                        &summary,
-                        "Reactive compact",
-                    );
+                    messages =
+                        build_compacted_history_with_label(&messages, &summary, "Reactive compact");
                     last_usage_snapshot = None;
                     continue;
                 }
@@ -4813,9 +5159,8 @@ where
                 messages.push(cont_msg);
                 continue;
             }
-            let detail = format!(
-                "自动续写 {MAX_TOKENS_CONTINUATION_CAP} 次后仍达到 token 上限，已暂停"
-            );
+            let detail =
+                format!("自动续写 {MAX_TOKENS_CONTINUATION_CAP} 次后仍达到 token 上限，已暂停");
             pause_state = Some((PauseReason::MaxTokens, detail, joined_text));
             break;
         }

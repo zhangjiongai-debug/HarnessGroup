@@ -9,14 +9,20 @@ pub(super) fn safe_group(
     advertised: &[String],
     tools: &ToolSuite,
     policy: &ExecutionPolicy,
+    hooks: &hooks::ShellHookRunner,
 ) -> bool {
     calls.len() > 1
         && calls.iter().all(|c| {
+            if hooks.has_tool_hooks(&c.name) {
+                return false;
+            }
             let Ok(input) = serde_json::from_str::<Value>(&c.input_json) else {
                 return false;
             };
             let read = READS.contains(&c.name.as_str());
-            let child = c.name == "subagent" && input["readonly"] == true;
+            let child = c.name == "subagent"
+                && input["run_in_background"] != true
+                && (input["readonly"] == true || input["worktree"].as_str().is_some());
             (read || child)
                 && input.is_object()
                 && advertised.contains(&c.name)
@@ -54,43 +60,33 @@ pub(super) async fn execute<S: Fn(RunEvent) + Send + Sync>(
         let output = if gate.cancel.is_cancelled() {
             ToolExecutionOutput::err("Cancelled")
         } else if tu.name == "subagent" {
-            let mut isolated = ApprovalGate {
-                seq,
-                interrupts: gate.interrupts,
-                cancel: gate.cancel,
-                worker_id: gate.worker_id,
-                workspace: gate.workspace,
-                mcp: gate.mcp,
-                round: gate.round,
-                max_rounds: gate.max_rounds,
-                run_approved_tools: Default::default(),
-                session_approved_tools: Default::default(),
-                run_prefixes: vec![],
-                session_prefixes: vec![],
-                revoke_rx: tokio::sync::mpsc::unbounded_channel().1,
-                isolated: true,
-            };
-            let model = if input["lightweight"] == true {
-                auxiliary.unwrap_or(main)
-            } else {
-                main
-            };
-            run_subagent(
-                &input,
-                policy,
-                llm,
-                model,
-                tools,
-                gate.workspace,
-                &mut isolated,
-                gate.cancel,
-                seq,
-                &mut records,
-                &mut usage,
-                &mut vec![],
-                &mut pause,
-            )
-            .await
+            match agents::Child::start(&input, tools, gate.cancel) {
+                Err(e) => ToolExecutionOutput::err(e),
+                Ok(child) => {
+                    let model = if child.light() {
+                        auxiliary.unwrap_or(main)
+                    } else {
+                        main
+                    };
+                    agents::execute(
+                        child,
+                        policy,
+                        llm,
+                        model,
+                        tools,
+                        agents::Parent {
+                            isolated: input["readonly"] == true,
+                            ..gate.into()
+                        },
+                        seq,
+                        &mut records,
+                        &mut usage,
+                        &mut vec![],
+                        &mut pause,
+                    )
+                    .await
+                }
+            }
         } else {
             let tools = tools.clone();
             let cancel = gate.cancel.clone();

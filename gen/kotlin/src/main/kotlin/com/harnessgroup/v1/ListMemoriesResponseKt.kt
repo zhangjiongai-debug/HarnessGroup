@@ -99,9 +99,39 @@ public object ListMemoriesResponseKt {
     public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.MemoryItem, MemoriesProxy>.clear() {
       _builder.clearMemories()
     }
+
+    /**
+     * `.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];`
+     */
+    public var consolidationState: com.harnessgroup.v1.MemoryConsolidationState
+      @kotlin.jvm.JvmName("getConsolidationState")
+        get() = _builder.consolidationState
+      @kotlin.jvm.JvmName("setConsolidationState")
+        set(value) {
+        _builder.consolidationState = value
+      }
+    /**
+     * `.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];`
+     */
+    public fun clearConsolidationState() {
+      _builder.clearConsolidationState()
+    }
+    /**
+     * `.harness.v1.MemoryConsolidationState consolidation_state = 2 [json_name = "consolidationState"];`
+     * @return Whether the consolidationState field is set.
+     */
+    public fun hasConsolidationState(): kotlin.Boolean {
+      return _builder.hasConsolidationState()
+    }
+
+    public val ListMemoriesResponseKt.Dsl.consolidationStateOrNull: com.harnessgroup.v1.MemoryConsolidationState?
+      get() = _builder.consolidationStateOrNull
   }
 }
 @kotlin.jvm.JvmSynthetic
 public inline fun com.harnessgroup.v1.ListMemoriesResponse.copy(block: `com.harnessgroup.v1`.ListMemoriesResponseKt.Dsl.() -> kotlin.Unit): com.harnessgroup.v1.ListMemoriesResponse =
   `com.harnessgroup.v1`.ListMemoriesResponseKt.Dsl._create(this.toBuilder()).apply { block() }._build()
+
+public val com.harnessgroup.v1.ListMemoriesResponseOrBuilder.consolidationStateOrNull: com.harnessgroup.v1.MemoryConsolidationState?
+  get() = if (hasConsolidationState()) getConsolidationState() else null
 

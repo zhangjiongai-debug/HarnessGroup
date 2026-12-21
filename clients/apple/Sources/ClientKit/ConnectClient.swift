@@ -429,13 +429,60 @@ final class HarnessConnectClient: Sendable {
     }
 
     func listMemories(projectID: String) async throws -> [MemoryItemDTO] {
+        try await listMemoriesWithState(projectID: projectID).memories
+    }
+
+    func listMemoriesWithState(projectID: String) async throws -> (memories: [MemoryItemDTO], state: MemoryConsolidationStateDTO) {
         struct Req: Encodable { var projectId: String }
-        struct Res: Decodable { var memories: [MemoryItemDTO]? }
+        struct Res: Decodable {
+            var memories: [MemoryItemDTO]?
+            var consolidationState: MemoryConsolidationStateDTO?
+        }
         let res: Res = try await callUnary(
             procedure: "/harness.v1.CatalogService/ListMemories",
             request: Req(projectId: projectID)
         )
-        return res.memories ?? []
+        return (res.memories ?? [], res.consolidationState ?? MemoryConsolidationStateDTO())
+    }
+
+    func extractMemoriesFromSession(
+        projectID: String,
+        sessionID: String,
+        modelProfileID: String = ""
+    ) async throws -> ExtractMemoriesResponseDTO {
+        struct Req: Encodable {
+            var projectId: String
+            var sessionId: String
+            var modelProfileId: String
+        }
+        return try await callUnary(
+            procedure: "/harness.v1.CatalogService/ExtractMemoriesFromSession",
+            request: Req(projectId: projectID, sessionId: sessionID, modelProfileId: modelProfileID)
+        )
+    }
+
+    func consolidateMemories(
+        projectID: String,
+        modelProfileID: String = "",
+        force: Bool = true
+    ) async throws -> ConsolidateMemoriesResponseDTO {
+        struct Req: Encodable {
+            var projectId: String
+            var modelProfileId: String
+            var force: Bool
+        }
+        return try await callUnary(
+            procedure: "/harness.v1.CatalogService/ConsolidateMemories",
+            request: Req(projectId: projectID, modelProfileId: modelProfileID, force: force)
+        )
+    }
+
+    func rollbackMemoryConsolidation(projectID: String) async throws -> RollbackMemoryConsolidationResponseDTO {
+        struct Req: Encodable { var projectId: String }
+        return try await callUnary(
+            procedure: "/harness.v1.CatalogService/RollbackMemoryConsolidation",
+            request: Req(projectId: projectID)
+        )
     }
 
     func upsertMemory(projectID: String, memory: MemoryItemDTO) async throws -> MemoryItemDTO {
@@ -948,5 +995,24 @@ final class HarnessConnectClient: Sendable {
                 task.cancel()
             }
         }
+    }
+}
+
+extension HarnessConnectClient {
+    func backgroundTasks(sessionID: String) async throws -> [BackgroundTaskDTO] {
+        struct Req: Encodable { let sessionId: String }
+        struct Res: Decodable { let tasks: [BackgroundTaskDTO]? }
+        let response: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/ListBackgroundTasks",
+            request: Req(sessionId: sessionID))
+        return response.tasks ?? []
+    }
+
+    func cancelTask(_ task: BackgroundTaskDTO) async throws {
+        struct Req: Encodable { let sessionId, runId, id: String }
+        struct Res: Decodable {}
+        let _: Res = try await callUnary(
+            procedure: "/harness.v1.ExecutionService/CancelBackgroundTask",
+            request: Req(sessionId: task.sessionId, runId: task.runId, id: task.id))
     }
 }

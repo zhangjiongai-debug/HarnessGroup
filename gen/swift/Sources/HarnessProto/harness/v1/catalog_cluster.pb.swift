@@ -1469,9 +1469,20 @@ public nonisolated struct HV1ListMemoriesResponse: Sendable {
 
   public var memories: [HV1MemoryItem] = []
 
+  public var consolidationState: HV1MemoryConsolidationState {
+    get {_consolidationState ?? HV1MemoryConsolidationState()}
+    set {_consolidationState = newValue}
+  }
+  /// Returns true if `consolidationState` has been explicitly set.
+  public var hasConsolidationState: Bool {self._consolidationState != nil}
+  /// Clears the value of `consolidationState`. Subsequent reads from it will return its default value.
+  public mutating func clearConsolidationState() {self._consolidationState = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _consolidationState: HV1MemoryConsolidationState? = nil
 }
 
 public nonisolated struct HV1UpsertMemoryRequest: Sendable {
@@ -1542,6 +1553,131 @@ public nonisolated struct HV1DeleteMemoryResponse: Sendable {
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+}
+
+public nonisolated struct HV1ExtractMemoriesFromSessionRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var projectID: String = String()
+
+  public var sessionID: String = String()
+
+  public var modelProfileID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1ExtractMemoriesFromSessionResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var added: [HV1MemoryItem] = []
+
+  public var skipped: Int32 = 0
+
+  public var note: String = String()
+
+  public var consolidationState: HV1MemoryConsolidationState {
+    get {_consolidationState ?? HV1MemoryConsolidationState()}
+    set {_consolidationState = newValue}
+  }
+  /// Returns true if `consolidationState` has been explicitly set.
+  public var hasConsolidationState: Bool {self._consolidationState != nil}
+  /// Clears the value of `consolidationState`. Subsequent reads from it will return its default value.
+  public mutating func clearConsolidationState() {self._consolidationState = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _consolidationState: HV1MemoryConsolidationState? = nil
+}
+
+public nonisolated struct HV1ConsolidateMemoriesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var projectID: String = String()
+
+  public var modelProfileID: String = String()
+
+  public var force: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1ConsolidateMemoriesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var beforeCount: Int32 = 0
+
+  public var afterCount: Int32 = 0
+
+  public var memories: [HV1MemoryItem] = []
+
+  public var consolidationState: HV1MemoryConsolidationState {
+    get {_consolidationState ?? HV1MemoryConsolidationState()}
+    set {_consolidationState = newValue}
+  }
+  /// Returns true if `consolidationState` has been explicitly set.
+  public var hasConsolidationState: Bool {self._consolidationState != nil}
+  /// Clears the value of `consolidationState`. Subsequent reads from it will return its default value.
+  public mutating func clearConsolidationState() {self._consolidationState = nil}
+
+  public var note: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _consolidationState: HV1MemoryConsolidationState? = nil
+}
+
+public nonisolated struct HV1RollbackMemoryConsolidationRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var projectID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct HV1RollbackMemoryConsolidationResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var memories: [HV1MemoryItem] = []
+
+  public var consolidationState: HV1MemoryConsolidationState {
+    get {_consolidationState ?? HV1MemoryConsolidationState()}
+    set {_consolidationState = newValue}
+  }
+  /// Returns true if `consolidationState` has been explicitly set.
+  public var hasConsolidationState: Bool {self._consolidationState != nil}
+  /// Clears the value of `consolidationState`. Subsequent reads from it will return its default value.
+  public mutating func clearConsolidationState() {self._consolidationState = nil}
+
+  public var note: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _consolidationState: HV1MemoryConsolidationState? = nil
 }
 
 public nonisolated struct HV1ListSkillsRequest: Sendable {
@@ -5092,7 +5228,7 @@ nonisolated extension HV1ListMemoriesRequest: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension HV1ListMemoriesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListMemoriesResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}memories\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}memories\0\u{3}consolidation_state\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5101,20 +5237,29 @@ nonisolated extension HV1ListMemoriesResponse: SwiftProtobuf.Message, SwiftProto
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.memories) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._consolidationState) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.memories.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.memories, fieldNumber: 1)
     }
+    try { if let v = self._consolidationState {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1ListMemoriesResponse, rhs: HV1ListMemoriesResponse) -> Bool {
     if lhs.memories != rhs.memories {return false}
+    if lhs._consolidationState != rhs._consolidationState {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5253,6 +5398,263 @@ nonisolated extension HV1DeleteMemoryResponse: SwiftProtobuf.Message, SwiftProto
 
   public static func ==(lhs: HV1DeleteMemoryResponse, rhs: HV1DeleteMemoryResponse) -> Bool {
     if lhs.ok != rhs.ok {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ExtractMemoriesFromSessionRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ExtractMemoriesFromSessionRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}model_profile_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.modelProfileID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 1)
+    }
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 2)
+    }
+    if !self.modelProfileID.isEmpty {
+      try visitor.visitSingularStringField(value: self.modelProfileID, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ExtractMemoriesFromSessionRequest, rhs: HV1ExtractMemoriesFromSessionRequest) -> Bool {
+    if lhs.projectID != rhs.projectID {return false}
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.modelProfileID != rhs.modelProfileID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ExtractMemoriesFromSessionResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ExtractMemoriesFromSessionResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}added\0\u{1}skipped\0\u{1}note\0\u{3}consolidation_state\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.added) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.skipped) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.note) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._consolidationState) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.added.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.added, fieldNumber: 1)
+    }
+    if self.skipped != 0 {
+      try visitor.visitSingularInt32Field(value: self.skipped, fieldNumber: 2)
+    }
+    if !self.note.isEmpty {
+      try visitor.visitSingularStringField(value: self.note, fieldNumber: 3)
+    }
+    try { if let v = self._consolidationState {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ExtractMemoriesFromSessionResponse, rhs: HV1ExtractMemoriesFromSessionResponse) -> Bool {
+    if lhs.added != rhs.added {return false}
+    if lhs.skipped != rhs.skipped {return false}
+    if lhs.note != rhs.note {return false}
+    if lhs._consolidationState != rhs._consolidationState {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ConsolidateMemoriesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ConsolidateMemoriesRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}model_profile_id\0\u{1}force\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.modelProfileID) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.force) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 1)
+    }
+    if !self.modelProfileID.isEmpty {
+      try visitor.visitSingularStringField(value: self.modelProfileID, fieldNumber: 2)
+    }
+    if self.force != false {
+      try visitor.visitSingularBoolField(value: self.force, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ConsolidateMemoriesRequest, rhs: HV1ConsolidateMemoriesRequest) -> Bool {
+    if lhs.projectID != rhs.projectID {return false}
+    if lhs.modelProfileID != rhs.modelProfileID {return false}
+    if lhs.force != rhs.force {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1ConsolidateMemoriesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ConsolidateMemoriesResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}before_count\0\u{3}after_count\0\u{1}memories\0\u{3}consolidation_state\0\u{1}note\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.beforeCount) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.afterCount) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.memories) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._consolidationState) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.note) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.beforeCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.beforeCount, fieldNumber: 1)
+    }
+    if self.afterCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.afterCount, fieldNumber: 2)
+    }
+    if !self.memories.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.memories, fieldNumber: 3)
+    }
+    try { if let v = self._consolidationState {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    if !self.note.isEmpty {
+      try visitor.visitSingularStringField(value: self.note, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1ConsolidateMemoriesResponse, rhs: HV1ConsolidateMemoriesResponse) -> Bool {
+    if lhs.beforeCount != rhs.beforeCount {return false}
+    if lhs.afterCount != rhs.afterCount {return false}
+    if lhs.memories != rhs.memories {return false}
+    if lhs._consolidationState != rhs._consolidationState {return false}
+    if lhs.note != rhs.note {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RollbackMemoryConsolidationRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RollbackMemoryConsolidationRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RollbackMemoryConsolidationRequest, rhs: HV1RollbackMemoryConsolidationRequest) -> Bool {
+    if lhs.projectID != rhs.projectID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension HV1RollbackMemoryConsolidationResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RollbackMemoryConsolidationResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}memories\0\u{3}consolidation_state\0\u{1}note\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.memories) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._consolidationState) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.note) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.memories.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.memories, fieldNumber: 1)
+    }
+    try { if let v = self._consolidationState {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    if !self.note.isEmpty {
+      try visitor.visitSingularStringField(value: self.note, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: HV1RollbackMemoryConsolidationResponse, rhs: HV1RollbackMemoryConsolidationResponse) -> Bool {
+    if lhs.memories != rhs.memories {return false}
+    if lhs._consolidationState != rhs._consolidationState {return false}
+    if lhs.note != rhs.note {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

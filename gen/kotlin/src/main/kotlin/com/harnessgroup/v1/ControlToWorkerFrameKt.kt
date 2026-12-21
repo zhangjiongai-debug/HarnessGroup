@@ -333,6 +333,30 @@ public object ControlToWorkerFrameKt {
     public fun hasRefreshed(): kotlin.Boolean {
       return _builder.hasRefreshed()
     }
+
+    /**
+     * `.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];`
+     */
+    public var cancelTask: com.harnessgroup.v1.CancelBackgroundTaskRequest
+      @kotlin.jvm.JvmName("getCancelTask")
+        get() = _builder.cancelTask
+      @kotlin.jvm.JvmName("setCancelTask")
+        set(value) {
+        _builder.cancelTask = value
+      }
+    /**
+     * `.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];`
+     */
+    public fun clearCancelTask() {
+      _builder.clearCancelTask()
+    }
+    /**
+     * `.harness.v1.CancelBackgroundTaskRequest cancel_task = 14 [json_name = "cancelTask"];`
+     * @return Whether the cancelTask field is set.
+     */
+    public fun hasCancelTask(): kotlin.Boolean {
+      return _builder.hasCancelTask()
+    }
     public val frameCase: com.harnessgroup.v1.ControlToWorkerFrame.FrameCase
     @kotlin.jvm.JvmName("getFrameCase")
       get() = _builder.getFrameCase()
@@ -375,4 +399,7 @@ public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.browserCommandOrNul
 
 public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.refreshedOrNull: com.harnessgroup.v1.TokenRefreshResponse?
   get() = if (hasRefreshed()) getRefreshed() else null
+
+public val com.harnessgroup.v1.ControlToWorkerFrameOrBuilder.cancelTaskOrNull: com.harnessgroup.v1.CancelBackgroundTaskRequest?
+  get() = if (hasCancelTask()) getCancelTask() else null
 

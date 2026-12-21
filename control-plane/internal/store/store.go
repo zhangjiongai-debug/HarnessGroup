@@ -109,6 +109,9 @@ type Store interface {
 	ListMemories(ctx context.Context, projectID string) ([]*v1.MemoryItem, error)
 	UpsertMemory(ctx context.Context, projectID string, item *v1.MemoryItem) (*v1.MemoryItem, error)
 	DeleteMemory(ctx context.Context, projectID, slug string) error
+	GetMemoryConsolidationState(ctx context.Context, projectID string) (*v1.MemoryConsolidationState, error)
+	ConsolidateReplaceMemories(ctx context.Context, projectID string, expectedVersions map[string]uint64, newItems []*v1.MemoryItem, nowMs int64) ([]*v1.MemoryItem, *v1.MemoryConsolidationState, error)
+	RollbackMemoryConsolidation(ctx context.Context, projectID string) ([]*v1.MemoryItem, *v1.MemoryConsolidationState, error)
 
 	// Skills
 	ListSkills(ctx context.Context, projectID string) ([]*v1.SkillBundle, error)
@@ -142,6 +145,8 @@ type Store interface {
 	UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) (*ReadyTurn, error)
 	GetRun(ctx context.Context, runID string) (*v1.RunRecord, error)
 	ListRuns(ctx context.Context, sessionID string, limit int32) ([]*v1.RunRecord, error)
+	ListBackgroundTasks(context.Context, string) ([]*v1.BackgroundTask, error)
+	SaveWakeOptions(context.Context, string, string) error
 	AppendRunEvents(ctx context.Context, events []*v1.RunEvent) error
 	ListRunEventsAfter(ctx context.Context, runID string, afterSeq uint64) ([]*v1.RunEvent, error)
 	AppendWorkerEvents(ctx context.Context, workerID string, events []*v1.RunEvent) ([]*v1.RunEvent, error)

@@ -232,6 +232,7 @@ pub(super) async fn summarize<S: Fn(RunEvent) + Send + Sync>(
 
 /// Ask only for catalog indices. Generated prose never becomes a memory or a
 /// system instruction. Keep the existing order on errors or malformed replies.
+#[allow(dead_code)]
 pub(super) async fn rank_memories<S: Fn(RunEvent) + Send + Sync>(
     llm: &LlmClient,
     ep: &ModelEndpoint,

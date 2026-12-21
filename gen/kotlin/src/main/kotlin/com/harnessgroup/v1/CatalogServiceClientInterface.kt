@@ -67,6 +67,12 @@ public interface CatalogServiceClientInterface {
 
   public suspend fun deleteMemory(request: DeleteMemoryRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteMemoryResponse>
 
+  public suspend fun extractMemoriesFromSession(request: ExtractMemoriesFromSessionRequest, headers: Headers = emptyMap()): ResponseMessage<ExtractMemoriesFromSessionResponse>
+
+  public suspend fun consolidateMemories(request: ConsolidateMemoriesRequest, headers: Headers = emptyMap()): ResponseMessage<ConsolidateMemoriesResponse>
+
+  public suspend fun rollbackMemoryConsolidation(request: RollbackMemoryConsolidationRequest, headers: Headers = emptyMap()): ResponseMessage<RollbackMemoryConsolidationResponse>
+
   public suspend fun listSkills(request: ListSkillsRequest, headers: Headers = emptyMap()): ResponseMessage<ListSkillsResponse>
 
   public suspend fun upsertSkill(request: UpsertSkillRequest, headers: Headers = emptyMap()): ResponseMessage<UpsertSkillResponse>

@@ -477,6 +477,12 @@ func (h *Hub) SendRevokeGrant(cmd *v1.RevokeSessionGrantCommand) {
 }
 
 func (h *Hub) SendRetryMcp(runID, serverID string) error {
+	return h.sendRunControl(runID, &v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_RetryMcp{RetryMcp: &v1.RetryMcpServerCommand{RunId: runID, ServerId: serverID}}})
+}
+func (h *Hub) CancelBackgroundTask(req *v1.CancelBackgroundTaskRequest) error {
+	return h.sendRunControl(req.RunId, &v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_CancelTask{CancelTask: req}})
+}
+func (h *Hub) sendRunControl(runID string, frame *v1.ControlToWorkerFrame) error {
 	h.mu.Lock()
 	wid := h.runToWork[runID]
 	h.mu.Unlock()
@@ -493,15 +499,8 @@ func (h *Hub) SendRetryMcp(runID, serverID string) error {
 	if w == nil {
 		return ErrNoWorkerAvailable
 	}
-	if !w.Send(&v1.ControlToWorkerFrame{
-		Frame: &v1.ControlToWorkerFrame_RetryMcp{
-			RetryMcp: &v1.RetryMcpServerCommand{
-				RunId:    runID,
-				ServerId: serverID,
-			},
-		},
-	}) {
-		return errors.New("failed to enqueue retry_mcp command to worker tunnel")
+	if !w.Send(frame) {
+		return errors.New("failed to enqueue worker control")
 	}
 	return nil
 }

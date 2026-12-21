@@ -15,6 +15,7 @@ harness-llm = { path = "../harness-llm" }
 harness-proto.workspace = true
 harness-sandbox = { path = "../harness-sandbox" }
 harness-tools = { path = "../harness-tools" }
+regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -103,6 +103,40 @@ public object ShellHookSpecKt {
     public fun clearTimeoutSec() {
       _builder.clearTimeoutSec()
     }
+
+    /**
+     * `bool disabled = 5 [json_name = "disabled"];`
+     */
+    public var disabled: kotlin.Boolean
+      @kotlin.jvm.JvmName("getDisabled")
+        get() = _builder.disabled
+      @kotlin.jvm.JvmName("setDisabled")
+        set(value) {
+        _builder.disabled = value
+      }
+    /**
+     * `bool disabled = 5 [json_name = "disabled"];`
+     */
+    public fun clearDisabled() {
+      _builder.clearDisabled()
+    }
+
+    /**
+     * `string name = 6 [json_name = "name"];`
+     */
+    public var name: kotlin.String
+      @kotlin.jvm.JvmName("getName")
+        get() = _builder.name
+      @kotlin.jvm.JvmName("setName")
+        set(value) {
+        _builder.name = value
+      }
+    /**
+     * `string name = 6 [json_name = "name"];`
+     */
+    public fun clearName() {
+      _builder.clearName()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

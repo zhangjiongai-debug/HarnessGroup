@@ -107,7 +107,7 @@ namespace Harness.V1 {
             "b25SZXN1bHQSRwoOYnJvd3Nlcl9zdHJlYW0YCCABKAsyHi5oYXJuZXNzLnYx",
             "LkJyb3dzZXJTdHJlYW1FdmVudEgAUg1icm93c2VyU3RyZWFtEjsKB3JlZnJl",
             "c2gYCSABKAsyHy5oYXJuZXNzLnYxLlRva2VuUmVmcmVzaFJlcXVlc3RIAFIH",
-            "cmVmcmVzaEIHCgVmcmFtZSK0BgoUQ29udHJvbFRvV29ya2VyRnJhbWUSHwoL",
+            "cmVmcmVzaEIHCgVmcmFtZSKABwoUQ29udHJvbFRvV29ya2VyRnJhbWUSHwoL",
             "Y29udHJvbF9zZXEYASABKARSCmNvbnRyb2xTZXESMgoHd2VsY29tZRgCIAEo",
             "CzIWLmhhcm5lc3MudjEuV2VsY29tZUFja0gAUgd3ZWxjb21lEkMKDGRpc3Bh",
             "dGNoX3J1bhgDIAEoCzIeLmhhcm5lc3MudjEuVGFza0Rpc3BhdGNoQnVuZGxl",
@@ -125,26 +125,28 @@ namespace Harness.V1 {
             "AFIPd29ya3NwYWNlQWN0aW9uEkUKD2Jyb3dzZXJfY29tbWFuZBgMIAEoCzIa",
             "Lmhhcm5lc3MudjEuQnJvd3NlckNvbW1hbmRIAFIOYnJvd3NlckNvbW1hbmQS",
             "QAoJcmVmcmVzaGVkGA0gASgLMiAuaGFybmVzcy52MS5Ub2tlblJlZnJlc2hS",
-            "ZXNwb25zZUgAUglyZWZyZXNoZWRCBwoFZnJhbWUiagoTVG9rZW5SZWZyZXNo",
-            "UmVxdWVzdBIVCgZydW5faWQYASABKAlSBXJ1bklkEh0KCnByb2ZpbGVfaWQY",
-            "AiABKAlSCXByb2ZpbGVJZBIdCgpyZXF1ZXN0X2lkGAMgASgJUglyZXF1ZXN0",
-            "SWQibgoUVG9rZW5SZWZyZXNoUmVzcG9uc2USHQoKcmVxdWVzdF9pZBgBIAEo",
-            "CVIJcmVxdWVzdElkEiEKDGFjY2Vzc190b2tlbhgCIAEoCVILYWNjZXNzVG9r",
-            "ZW4SFAoFZXJyb3IYAyABKAlSBWVycm9yKrIBChNXb3Jrc3BhY2VBY3Rpb25L",
-            "aW5kEiUKIVdPUktTUEFDRV9BQ1RJT05fS0lORF9VTlNQRUNJRklFRBAAEiwK",
-            "KFdPUktTUEFDRV9BQ1RJT05fS0lORF9DQVBUVVJFX0NIRUNLUE9JTlQQARIn",
-            "CiNXT1JLU1BBQ0VfQUNUSU9OX0tJTkRfUkVTVE9SRV9GSUxFUxACEh0KGVdP",
-            "UktTUEFDRV9BQ1RJT05fS0lORF9HSVQQAyrQAQoSQnJvd3NlckNvbW1hbmRL",
-            "aW5kEiQKIEJST1dTRVJfQ09NTUFORF9LSU5EX1VOU1BFQ0lGSUVEEAASJgoi",
-            "QlJPV1NFUl9DT01NQU5EX0tJTkRfU0VUX1NUUkVBTUlORxABEicKI0JST1dT",
-            "RVJfQ09NTUFORF9LSU5EX1NFVF9DT05UUk9MTEVSEAISHgoaQlJPV1NFUl9D",
-            "T01NQU5EX0tJTkRfSU5QVVQQAxIjCh9CUk9XU0VSX0NPTU1BTkRfS0lORF9D",
-            "TE9TRV9QQUdFEAQyawoTV29ya2VyVHVubmVsU2VydmljZRJUCgpPcGVuVHVu",
-            "bmVsEiAuaGFybmVzcy52MS5Xb3JrZXJUb0NvbnRyb2xGcmFtZRogLmhhcm5l",
-            "c3MudjEuQ29udHJvbFRvV29ya2VyRnJhbWUoATABQnIKE2NvbS5oYXJuZXNz",
-            "Z3JvdXAudjFQAVpGZ2l0aHViLmNvbS96aGFuZ2ppb25nYWktZGVidWcvSGFy",
-            "bmVzc0dyb3VwL2dlbi9nby9oYXJuZXNzL3YxO2hhcm5lc3N2MaoCCkhhcm5l",
-            "c3MuVjG6AgNIVjFiBnByb3RvMw=="));
+            "ZXNwb25zZUgAUglyZWZyZXNoZWQSSgoLY2FuY2VsX3Rhc2sYDiABKAsyJy5o",
+            "YXJuZXNzLnYxLkNhbmNlbEJhY2tncm91bmRUYXNrUmVxdWVzdEgAUgpjYW5j",
+            "ZWxUYXNrQgcKBWZyYW1lImoKE1Rva2VuUmVmcmVzaFJlcXVlc3QSFQoGcnVu",
+            "X2lkGAEgASgJUgVydW5JZBIdCgpwcm9maWxlX2lkGAIgASgJUglwcm9maWxl",
+            "SWQSHQoKcmVxdWVzdF9pZBgDIAEoCVIJcmVxdWVzdElkIm4KFFRva2VuUmVm",
+            "cmVzaFJlc3BvbnNlEh0KCnJlcXVlc3RfaWQYASABKAlSCXJlcXVlc3RJZBIh",
+            "CgxhY2Nlc3NfdG9rZW4YAiABKAlSC2FjY2Vzc1Rva2VuEhQKBWVycm9yGAMg",
+            "ASgJUgVlcnJvciqyAQoTV29ya3NwYWNlQWN0aW9uS2luZBIlCiFXT1JLU1BB",
+            "Q0VfQUNUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIsCihXT1JLU1BBQ0VfQUNU",
+            "SU9OX0tJTkRfQ0FQVFVSRV9DSEVDS1BPSU5UEAESJwojV09SS1NQQUNFX0FD",
+            "VElPTl9LSU5EX1JFU1RPUkVfRklMRVMQAhIdChlXT1JLU1BBQ0VfQUNUSU9O",
+            "X0tJTkRfR0lUEAMq0AEKEkJyb3dzZXJDb21tYW5kS2luZBIkCiBCUk9XU0VS",
+            "X0NPTU1BTkRfS0lORF9VTlNQRUNJRklFRBAAEiYKIkJST1dTRVJfQ09NTUFO",
+            "RF9LSU5EX1NFVF9TVFJFQU1JTkcQARInCiNCUk9XU0VSX0NPTU1BTkRfS0lO",
+            "RF9TRVRfQ09OVFJPTExFUhACEh4KGkJST1dTRVJfQ09NTUFORF9LSU5EX0lO",
+            "UFVUEAMSIwofQlJPV1NFUl9DT01NQU5EX0tJTkRfQ0xPU0VfUEFHRRAEMmsK",
+            "E1dvcmtlclR1bm5lbFNlcnZpY2USVAoKT3BlblR1bm5lbBIgLmhhcm5lc3Mu",
+            "djEuV29ya2VyVG9Db250cm9sRnJhbWUaIC5oYXJuZXNzLnYxLkNvbnRyb2xU",
+            "b1dvcmtlckZyYW1lKAEwAUJyChNjb20uaGFybmVzc2dyb3VwLnYxUAFaRmdp",
+            "dGh1Yi5jb20vemhhbmdqaW9uZ2FpLWRlYnVnL0hhcm5lc3NHcm91cC9nZW4v",
+            "Z28vaGFybmVzcy92MTtoYXJuZXNzdjGqAgpIYXJuZXNzLlYxugIDSFYxYgZw",
+            "cm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Harness.V1.TypesReflection.Descriptor, global::Harness.V1.ExecutionReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.WorkspaceActionKind), typeof(global::Harness.V1.BrowserCommandKind), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -161,7 +163,7 @@ namespace Harness.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkspaceActionResponse), global::Harness.V1.WorkspaceActionResponse.Parser, new[]{ "ActionId", "Ok", "ErrorMessage", "HasGitUpdate", "GitOutcome", "Checkpoint", "Blobs", "RestoredFiles", "DeletedFiles", "GitStatus", "GitMessage", "Diffs", "CommitHash" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.BrowserCommand), global::Harness.V1.BrowserCommand.Parser, new[]{ "SessionId", "Kind", "Streaming", "Controller", "Input" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.WorkerToControlFrame), global::Harness.V1.WorkerToControlFrame.Parser, new[]{ "Hello", "Heartbeat", "RunEvent", "RunCommit", "AckControlSeq", "UpdateReport", "WorkspaceActionResult", "BrowserStream", "Refresh" }, new[]{ "Frame" }, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ControlToWorkerFrame), global::Harness.V1.ControlToWorkerFrame.Parser, new[]{ "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction", "BrowserCommand", "Refreshed" }, new[]{ "Frame" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.ControlToWorkerFrame), global::Harness.V1.ControlToWorkerFrame.Parser, new[]{ "ControlSeq", "Welcome", "DispatchRun", "ResolveInterrupt", "CancelRunId", "AckEventSeq", "UpdateWorker", "RunAck", "RevokeGrant", "RetryMcp", "WorkspaceAction", "BrowserCommand", "Refreshed", "CancelTask" }, new[]{ "Frame" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.TokenRefreshRequest), global::Harness.V1.TokenRefreshRequest.Parser, new[]{ "RunId", "ProfileId", "RequestId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Harness.V1.TokenRefreshResponse), global::Harness.V1.TokenRefreshResponse.Parser, new[]{ "RequestId", "AccessToken", "Error" }, null, null, null, null)
           }));
@@ -5421,6 +5423,9 @@ namespace Harness.V1 {
         case FrameOneofCase.Refreshed:
           Refreshed = other.Refreshed.Clone();
           break;
+        case FrameOneofCase.CancelTask:
+          CancelTask = other.CancelTask.Clone();
+          break;
       }
 
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
@@ -5616,6 +5621,18 @@ namespace Harness.V1 {
       }
     }
 
+    /// <summary>Field number for the "cancel_task" field.</summary>
+    public const int CancelTaskFieldNumber = 14;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Harness.V1.CancelBackgroundTaskRequest CancelTask {
+      get { return frameCase_ == FrameOneofCase.CancelTask ? (global::Harness.V1.CancelBackgroundTaskRequest) frame_ : null; }
+      set {
+        frame_ = value;
+        frameCase_ = value == null ? FrameOneofCase.None : FrameOneofCase.CancelTask;
+      }
+    }
+
     private object frame_;
     /// <summary>Enum of possible cases for the "frame" oneof.</summary>
     public enum FrameOneofCase {
@@ -5632,6 +5649,7 @@ namespace Harness.V1 {
       WorkspaceAction = 11,
       BrowserCommand = 12,
       Refreshed = 13,
+      CancelTask = 14,
     }
     private FrameOneofCase frameCase_ = FrameOneofCase.None;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5675,6 +5693,7 @@ namespace Harness.V1 {
       if (!object.Equals(WorkspaceAction, other.WorkspaceAction)) return false;
       if (!object.Equals(BrowserCommand, other.BrowserCommand)) return false;
       if (!object.Equals(Refreshed, other.Refreshed)) return false;
+      if (!object.Equals(CancelTask, other.CancelTask)) return false;
       if (FrameCase != other.FrameCase) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -5696,6 +5715,7 @@ namespace Harness.V1 {
       if (frameCase_ == FrameOneofCase.WorkspaceAction) hash ^= WorkspaceAction.GetHashCode();
       if (frameCase_ == FrameOneofCase.BrowserCommand) hash ^= BrowserCommand.GetHashCode();
       if (frameCase_ == FrameOneofCase.Refreshed) hash ^= Refreshed.GetHashCode();
+      if (frameCase_ == FrameOneofCase.CancelTask) hash ^= CancelTask.GetHashCode();
       hash ^= (int) frameCase_;
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -5767,6 +5787,10 @@ namespace Harness.V1 {
         output.WriteRawTag(106);
         output.WriteMessage(Refreshed);
       }
+      if (frameCase_ == FrameOneofCase.CancelTask) {
+        output.WriteRawTag(114);
+        output.WriteMessage(CancelTask);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -5829,6 +5853,10 @@ namespace Harness.V1 {
         output.WriteRawTag(106);
         output.WriteMessage(Refreshed);
       }
+      if (frameCase_ == FrameOneofCase.CancelTask) {
+        output.WriteRawTag(114);
+        output.WriteMessage(CancelTask);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -5877,6 +5905,9 @@ namespace Harness.V1 {
       }
       if (frameCase_ == FrameOneofCase.Refreshed) {
         size += 1 + pb::CodedOutputStream.ComputeMessageSize(Refreshed);
+      }
+      if (frameCase_ == FrameOneofCase.CancelTask) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(CancelTask);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -5959,6 +5990,12 @@ namespace Harness.V1 {
             Refreshed = new global::Harness.V1.TokenRefreshResponse();
           }
           Refreshed.MergeFrom(other.Refreshed);
+          break;
+        case FrameOneofCase.CancelTask:
+          if (CancelTask == null) {
+            CancelTask = new global::Harness.V1.CancelBackgroundTaskRequest();
+          }
+          CancelTask.MergeFrom(other.CancelTask);
           break;
       }
 
@@ -6083,6 +6120,15 @@ namespace Harness.V1 {
             Refreshed = subBuilder;
             break;
           }
+          case 114: {
+            global::Harness.V1.CancelBackgroundTaskRequest subBuilder = new global::Harness.V1.CancelBackgroundTaskRequest();
+            if (frameCase_ == FrameOneofCase.CancelTask) {
+              subBuilder.MergeFrom(CancelTask);
+            }
+            input.ReadMessage(subBuilder);
+            CancelTask = subBuilder;
+            break;
+          }
         }
       }
     #endif
@@ -6202,6 +6248,15 @@ namespace Harness.V1 {
             }
             input.ReadMessage(subBuilder);
             Refreshed = subBuilder;
+            break;
+          }
+          case 114: {
+            global::Harness.V1.CancelBackgroundTaskRequest subBuilder = new global::Harness.V1.CancelBackgroundTaskRequest();
+            if (frameCase_ == FrameOneofCase.CancelTask) {
+              subBuilder.MergeFrom(CancelTask);
+            }
+            input.ReadMessage(subBuilder);
+            CancelTask = subBuilder;
             break;
           }
         }
