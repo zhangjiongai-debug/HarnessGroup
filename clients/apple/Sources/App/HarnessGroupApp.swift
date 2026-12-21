@@ -63,7 +63,7 @@ struct HarnessGroupApp: App {
                 .environmentObject(store)
                 .environmentObject(updater)
                 .environmentObject(clusterUpdater)
-                .frame(minWidth: 1040, minHeight: 680)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .onAppear {
                     appDelegate.openWindow = openWindow
                     appDelegate.store = store
