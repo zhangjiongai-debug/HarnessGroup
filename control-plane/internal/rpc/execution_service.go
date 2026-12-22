@@ -513,7 +513,7 @@ func (s *ExecutionService) SubscribeRunEvents(
 		if ev.Seq <= lastSeq {
 			continue
 		}
-		if err := stream.Send(ev); err != nil {
+		if err := stream.Send(sanitizeRunEventForClient(ev)); err != nil {
 			return err
 		}
 		lastSeq = ev.Seq
@@ -534,7 +534,7 @@ func (s *ExecutionService) SubscribeRunEvents(
 				select {
 				case ev := <-liveCh:
 					if ev.Seq > lastSeq {
-						_ = stream.Send(ev)
+						_ = stream.Send(sanitizeRunEventForClient(ev))
 						lastSeq = ev.Seq
 					}
 				default:
@@ -562,7 +562,7 @@ func (s *ExecutionService) SubscribeRunEvents(
 						if ev == nil || ev.Seq <= lastSeq {
 							continue
 						}
-						if err := stream.Send(ev); err != nil {
+						if err := stream.Send(sanitizeRunEventForClient(ev)); err != nil {
 							return err
 						}
 						lastSeq = ev.Seq
@@ -573,7 +573,7 @@ func (s *ExecutionService) SubscribeRunEvents(
 					select {
 					case ev := <-liveCh:
 						if ev != nil && ev.Seq > lastSeq {
-							if err := stream.Send(ev); err != nil {
+							if err := stream.Send(sanitizeRunEventForClient(ev)); err != nil {
 								return err
 							}
 							lastSeq = ev.Seq
@@ -608,13 +608,13 @@ func (s *ExecutionService) SubscribeRunEvents(
 					if item.Seq >= ev.Seq {
 						break
 					}
-					if err := stream.Send(item); err != nil {
+					if err := stream.Send(sanitizeRunEventForClient(item)); err != nil {
 						return err
 					}
 					lastSeq = item.Seq
 				}
 			}
-			if err := stream.Send(ev); err != nil {
+			if err := stream.Send(sanitizeRunEventForClient(ev)); err != nil {
 				return err
 			}
 			lastSeq = ev.Seq
@@ -1179,12 +1179,51 @@ func applySessionPlanAndGoalToPolicy(policy *v1.ExecutionPolicy, sum *v1.Session
 	}
 }
 
+// sanitizeTaskForClient strips subagent execution details before sending to clients;
+// clients only need running counts (todo_write already shows what is being worked on).
+func sanitizeTaskForClient(t *v1.BackgroundTask) *v1.BackgroundTask {
+	if t == nil || t.GetKind() != "subagent" {
+		return t
+	}
+	cloned, ok := proto.Clone(t).(*v1.BackgroundTask)
+	if !ok || cloned == nil {
+		return t
+	}
+	cloned.Output = ""
+	cloned.RequestJson = ""
+	cloned.Messages = nil
+	cloned.Steps = nil
+	cloned.Patch = ""
+	cloned.Worktree = ""
+	return cloned
+}
+
+func sanitizeRunEventForClient(ev *v1.RunEvent) *v1.RunEvent {
+	if ev == nil {
+		return nil
+	}
+	tu, ok := ev.Payload.(*v1.RunEvent_TaskUpdated)
+	if !ok || tu.TaskUpdated == nil || tu.TaskUpdated.GetKind() != "subagent" {
+		return ev
+	}
+	cloned, ok := proto.Clone(ev).(*v1.RunEvent)
+	if !ok || cloned == nil {
+		return ev
+	}
+	cloned.Payload = &v1.RunEvent_TaskUpdated{TaskUpdated: sanitizeTaskForClient(tu.TaskUpdated)}
+	return cloned
+}
+
 func (s *ExecutionService) ListBackgroundTasks(ctx context.Context, req *connect.Request[v1.ListBackgroundTasksRequest]) (*connect.Response[v1.ListBackgroundTasksResponse], error) {
 	tasks, err := s.store.ListBackgroundTasks(ctx, req.Msg.SessionId)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.ListBackgroundTasksResponse{Tasks: tasks}), nil
+	out := make([]*v1.BackgroundTask, 0, len(tasks))
+	for _, t := range tasks {
+		out = append(out, sanitizeTaskForClient(t))
+	}
+	return connect.NewResponse(&v1.ListBackgroundTasksResponse{Tasks: out}), nil
 }
 func (s *ExecutionService) CancelBackgroundTask(ctx context.Context, req *connect.Request[v1.CancelBackgroundTaskRequest]) (*connect.Response[v1.CancelBackgroundTaskResponse], error) {
 	tasks, err := s.store.ListBackgroundTasks(ctx, req.Msg.SessionId)

@@ -695,11 +695,11 @@ impl ToolSuite {
                     "session_id":{"type":"string","description":"For acp:<name>: continue that external ACP agent session"},
                     "mode":{"type":"string","description":"For acp:<name>: optional ACP session mode id"},
                     "description":{"type":"string","description":"Short title shown on the task card"},
-                    "model":{"type":"string","enum":["light","main"]},
+                    "model":{"type":"string","enum":["auto","light","main"],"description":"auto (default; explore/readonly roles route to light model), light, or main"},
                     "token_budget":{"type":"integer","minimum":1},
                     "worktree":{"type":"string","description":"auto or a unique name for independent edits. Inspect patch via subagent_status."},
                     "run_in_background":{"type":"boolean","description":"Return agent_id immediately. Use a worktree for edits."},
-                    "lightweight":{"type":"boolean","description":"Use auxiliary model for a small task"},
+                    "lightweight":{"type":"boolean","description":"Use auxiliary/lightweight model for a small or read-only task"},
                     "readonly": { "type": "boolean", "description": "Restrict subagent to read-only inspection tools (default false)" },
                     "max_turns": { "type": "integer", "description": "Optional turn ceiling override (defaults to policy subagent_max_turns)" },
                     "timeout_seconds": { "type": "integer", "description": "Optional wall-clock timeout in seconds (defaults to policy subagent_timeout_seconds)" }

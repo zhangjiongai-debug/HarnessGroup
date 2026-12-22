@@ -346,10 +346,11 @@ impl Child {
         })
     }
     pub fn light(&self) -> bool {
-        if self.input["model"] == "main" {
-            return false;
+        match self.input["model"].as_str().map(str::trim) {
+            Some("light") => true,
+            Some("main") => false,
+            _ => self.input["lightweight"] == true || self.profile.light,
         }
-        self.input["model"] == "light" || self.input["lightweight"] == true || self.profile.light
     }
 }
 

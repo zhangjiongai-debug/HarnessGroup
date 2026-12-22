@@ -1117,11 +1117,11 @@ async fn a02_a03_profile_light_budget_then_resume() {
  chat_reply("",&[("subagent",serde_json::json!({"role":"reviewer","prompt":"inspect original","token_budget":1}))]),
  chat_reply("done",&[])
  ]).await;
-    let mut response = chat_reply("partial progress", &[]);
+    let mut response = chat_reply("partial progress", &[("glob", serde_json::json!({"pattern": "*.rs"}))]);
     let mut body: Value = serde_json::from_str(&response.body).unwrap();
     body["usage"] = serde_json::json!({"prompt_tokens":5,"completion_tokens":3,"total_tokens":8});
     response.body = body.to_string();
-    let (light, _, requests) = serve_http_replies(vec![response]).await;
+    let (light, _, requests) = serve_http_replies(vec![response, chat_reply("", &[])]).await;
     let mut b = chat_bundle(url);
     b.policy = Some(ExecutionPolicy {
         permission_mode: PermissionMode::AutoApprove as i32,

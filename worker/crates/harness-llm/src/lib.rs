@@ -436,10 +436,110 @@ pub fn resolve_endpoint_url(endpoint: &ModelEndpoint) -> Result<String, LlmError
     Ok(url)
 }
 
+#[derive(Clone, Default)]
+struct ResponsesMessageMeta {
+    id: Option<String>,
+    phase: Option<String>,
+    status: Option<String>,
+}
+
+#[derive(Clone, Default)]
+struct ResponsesCallMeta {
+    id: Option<String>,
+    status: Option<String>,
+}
+
+/// Preserves OpenAI Responses output metadata (`id`, `phase`, `status`) across
+/// stateless multi-turn replays so replayed assistant messages and function calls
+/// match the exact rendered prefix for prompt caching.
+#[derive(Default)]
+struct ResponsesReplayMeta {
+    messages: HashMap<String, ResponsesMessageMeta>,
+    calls: HashMap<String, ResponsesCallMeta>,
+}
+
+impl ResponsesReplayMeta {
+    fn record_from_completed(&mut self, v: &Value) {
+        if self.messages.len() > 2048 {
+            self.messages.clear();
+        }
+        if self.calls.len() > 2048 {
+            self.calls.clear();
+        }
+        let Some(items) = v.get("output").and_then(Value::as_array) else {
+            return;
+        };
+        for item in items {
+            match item.get("type").and_then(Value::as_str).unwrap_or("") {
+                "message" => {
+                    let id = item
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToOwned::to_owned);
+                    let phase = item
+                        .get("phase")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToOwned::to_owned);
+                    let status = item
+                        .get("status")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToOwned::to_owned);
+                    if id.is_none() && phase.is_none() && status.is_none() {
+                        continue;
+                    }
+                    if let Some(contents) = item.get("content").and_then(Value::as_array) {
+                        let mut joined = String::new();
+                        for c in contents {
+                            if let Some(t) = c.get("text").and_then(Value::as_str) {
+                                if !t.is_empty() {
+                                    joined.push_str(t);
+                                }
+                            }
+                        }
+                        if !joined.is_empty() {
+                            self.messages.insert(
+                                short_sha256(joined.as_bytes()),
+                                ResponsesMessageMeta { id, phase, status },
+                            );
+                        }
+                    }
+                }
+                "function_call" => {
+                    let call_id = item
+                        .get("call_id")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty());
+                    let id = item
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToOwned::to_owned);
+                    let status = item
+                        .get("status")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToOwned::to_owned);
+                    if let Some(cid) = call_id {
+                        if id.is_some() || status.is_some() {
+                            self.calls
+                                .insert(cid.to_string(), ResponsesCallMeta { id, status });
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct LlmClient {
     credentials: std::sync::Arc<gateway::Credentials>,
     http: reqwest::Client,
+    responses_meta: std::sync::Arc<std::sync::Mutex<ResponsesReplayMeta>>,
 }
 
 impl Default for LlmClient {
@@ -457,6 +557,9 @@ impl LlmClient {
         Self {
             http,
             credentials: Default::default(),
+            responses_meta: std::sync::Arc::new(std::sync::Mutex::new(
+                ResponsesReplayMeta::default(),
+            )),
         }
     }
 
@@ -769,7 +872,10 @@ impl LlmClient {
         let url = resolve_endpoint_url(endpoint)?;
         let is_chatgpt = ProviderKind::try_from(endpoint.kind) == Ok(ProviderKind::Chatgpt);
         let stream_enabled = is_chatgpt || endpoint.stream;
-        let body = build_openai_responses_body(endpoint, req);
+        let body = {
+            let guard = self.responses_meta.lock().ok();
+            build_openai_responses_body_with_meta(endpoint, req, guard.as_deref())
+        };
         let fp = responses_prefix_fingerprint(&body);
 
         let mut builder = self
@@ -865,6 +971,9 @@ impl LlmClient {
                 "response.completed" | "response.incomplete" => {
                     diag.terminal = true;
                     if let Some(r_obj) = v.get("response") {
+                        if let Ok(mut meta) = self.responses_meta.lock() {
+                            meta.record_from_completed(r_obj);
+                        }
                         let mut parsed = parse_responses_completed_object(r_obj, false, on_delta);
                         if ev_type == "response.incomplete" {
                             let reason = r_obj
@@ -919,6 +1028,9 @@ impl LlmClient {
             let v: Value = serde_json::from_str(&raw).map_err(|e| meta.invalid_json(e, &raw))?;
             if let Some((msg, retryable)) = responses_json_error(&v) {
                 return Err(meta.stream_failure(msg, retryable, &diag, &raw));
+            }
+            if let Ok(mut meta) = self.responses_meta.lock() {
+                meta.record_from_completed(&v);
             }
             let parsed = parse_responses_completed_object(&v, true, on_delta);
             if response_is_empty(&parsed) {
@@ -2107,7 +2219,16 @@ fn log_responses_cache_metrics(
 }
 
 pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
+    build_openai_responses_body_with_meta(endpoint, req, None)
+}
+
+fn build_openai_responses_body_with_meta(
+    endpoint: &ModelEndpoint,
+    req: &LlmRequest,
+    replay_meta: Option<&ResponsesReplayMeta>,
+) -> Value {
     let is_chatgpt = ProviderKind::try_from(endpoint.kind) == Ok(ProviderKind::Chatgpt);
+    let gpt6_2_plus = is_gpt6_2_or_later(&endpoint.model);
     let namespace = if is_chatgpt {
         Some(CHATGPT_TOOL_NAMESPACE)
     } else {
@@ -2118,24 +2239,32 @@ pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -
     // placing reusable static instructions in an initial `developer` message makes them
     // eligible for caching across all Responses models (and complies with Sign in with ChatGPT,
     // which rejects `role: "system"` but accepts `role: "developer"`).
+    // For GPT-6.2+ models, also add an explicit cache breakpoint on the static developer block
+    // (implicit mode remains active, guaranteeing the tools + developer prefix is cached).
     if !req.system.trim().is_empty() {
+        let mut dev_text = json!({ "type": "input_text", "text": req.system });
+        if gpt6_2_plus {
+            dev_text["prompt_cache_breakpoint"] = json!({ "mode": "explicit" });
+        }
         input_items.push(json!({
             "type": "message",
             "role": "developer",
-            "content": [{ "type": "input_text", "text": req.system }],
+            "content": [dev_text],
         }));
     }
-    input_items.extend(encode_responses_input(
+    input_items.extend(encode_responses_input_with_meta(
         &req.messages,
         namespace,
         model_accepts_images(&endpoint.model),
+        gpt6_2_plus,
+        replay_meta,
     ));
     let volatile_ctx = req
         .runtime_context
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
-    let gpt6_2_plus = is_gpt6_2_or_later(&endpoint.model);
+
     if let Some(ctx) = volatile_ctx {
         if !gpt6_2_plus {
             // Earlier Responses models prepend top-level `instructions`, so keep volatile
@@ -2269,24 +2398,70 @@ pub fn chatgpt_plan_error_hint(text: &str) -> Option<String> {
     None
 }
 
-fn encode_responses_input(
+fn build_replayed_assistant_message(
+    content: Vec<Value>,
+    has_tool_use: bool,
+    gpt6_2_plus: bool,
+    replay_meta: Option<&ResponsesReplayMeta>,
+) -> Value {
+    let mut joined = String::new();
+    for part in &content {
+        if let Some(t) = part.get("text").and_then(Value::as_str) {
+            joined.push_str(t);
+        }
+    }
+    let meta = if !joined.is_empty() {
+        replay_meta.and_then(|m| m.messages.get(&short_sha256(joined.as_bytes())))
+    } else {
+        None
+    };
+    let mut item = json!({
+        "type": "message",
+        "role": "assistant",
+        "content": content,
+    });
+    if let Some(m) = meta {
+        if let Some(ref id) = m.id {
+            item["id"] = json!(id);
+        }
+        if let Some(ref status) = m.status {
+            item["status"] = json!(status);
+        }
+        if let Some(ref phase) = m.phase {
+            item["phase"] = json!(phase);
+        }
+    } else if gpt6_2_plus {
+        item["status"] = json!("completed");
+        item["phase"] = json!(if has_tool_use { "commentary" } else { "final_answer" });
+    }
+    item
+}
+
+fn encode_responses_input_with_meta(
     messages: &[ChatMessage],
     tool_namespace: Option<&str>,
     accepts_images: bool,
+    gpt6_2_plus: bool,
+    replay_meta: Option<&ResponsesReplayMeta>,
 ) -> Vec<Value> {
     let mut items = Vec::new();
     for msg in messages {
         if msg.role == "assistant" {
+            let has_tool_use = msg
+                .blocks
+                .iter()
+                .any(|b| matches!(b.kind, Some(content_block::Kind::ToolUse(_))));
             let mut content = Vec::new();
             for b in &msg.blocks {
                 match &b.kind {
                     Some(content_block::Kind::Reasoning(enc)) => {
                         if !content.is_empty() {
-                            items.push(json!({
-                                "type": "message",
-                                "role": "assistant",
-                                "content": std::mem::take(&mut content),
-                            }));
+                            items.push(build_replayed_assistant_message(
+                                std::mem::take(&mut content),
+                                has_tool_use,
+                                gpt6_2_plus,
+                                replay_meta,
+                            ));
                         }
                         let summaries: Vec<Value> = enc
                             .summary
@@ -2308,11 +2483,12 @@ fn encode_responses_input(
                     }
                     Some(content_block::Kind::ToolUse(tu)) => {
                         if !content.is_empty() {
-                            items.push(json!({
-                                "type": "message",
-                                "role": "assistant",
-                                "content": std::mem::take(&mut content),
-                            }));
+                            items.push(build_replayed_assistant_message(
+                                std::mem::take(&mut content),
+                                has_tool_use,
+                                gpt6_2_plus,
+                                replay_meta,
+                            ));
                         }
                         let mut call = json!({
                             "type": "function_call",
@@ -2320,6 +2496,14 @@ fn encode_responses_input(
                             "name": tu.name,
                             "arguments": normalize_tool_json(&tu.input_json),
                         });
+                        if let Some(m) = replay_meta.and_then(|rm| rm.calls.get(&tu.id)) {
+                            if let Some(ref id) = m.id {
+                                call["id"] = json!(id);
+                            }
+                            if let Some(ref status) = m.status {
+                                call["status"] = json!(status);
+                            }
+                        }
                         if let Some(ns) = tool_namespace {
                             call["namespace"] = json!(ns);
                         }
@@ -2329,11 +2513,12 @@ fn encode_responses_input(
                 }
             }
             if !content.is_empty() {
-                items.push(json!({
-                    "type": "message",
-                    "role": "assistant",
-                    "content": content,
-                }));
+                items.push(build_replayed_assistant_message(
+                    content,
+                    has_tool_use,
+                    gpt6_2_plus,
+                    replay_meta,
+                ));
             }
         } else {
             let mut content = Vec::new();
@@ -3831,7 +4016,7 @@ mod tests {
             ],
             ..Default::default()
         }];
-        let items = encode_responses_input(&msgs, None, true);
+        let items = encode_responses_input_with_meta(&msgs, None, true, false, None);
         assert_eq!(items.len(), 3);
         assert_eq!(items[0]["type"], "message");
         assert_eq!(items[0]["content"][0]["text"], "first");
@@ -3839,5 +4024,66 @@ mod tests {
         assert_eq!(items[1]["id"], "rs_1");
         assert_eq!(items[2]["type"], "message");
         assert_eq!(items[2]["content"][0]["text"], "second");
+    }
+
+    #[test]
+    fn encode_responses_input_replays_phase_id_and_status() {
+        let mut meta = ResponsesReplayMeta::default();
+        meta.record_from_completed(&json!({
+            "output": [
+                {
+                    "type": "message",
+                    "id": "msg_abc",
+                    "phase": "commentary",
+                    "status": "completed",
+                    "content": [{ "type": "output_text", "text": "Checking files..." }]
+                },
+                {
+                    "type": "function_call",
+                    "id": "fc_123",
+                    "call_id": "call_1",
+                    "name": "grep",
+                    "arguments": "{\"pattern\":\"foo\"}",
+                    "status": "completed"
+                }
+            ]
+        }));
+        let msgs = vec![
+            ChatMessage {
+                role: "assistant".to_string(),
+                blocks: vec![
+                    ContentBlock {
+                        kind: Some(content_block::Kind::Text("Checking files...".to_string())),
+                    },
+                    ContentBlock {
+                        kind: Some(content_block::Kind::ToolUse(ToolUse {
+                            id: "call_1".to_string(),
+                            name: "grep".to_string(),
+                            input_json: "{\"pattern\":\"foo\"}".to_string(),
+                        })),
+                    },
+                ],
+                ..Default::default()
+            },
+            ChatMessage {
+                role: "assistant".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("All done.".to_string())),
+                }],
+                ..Default::default()
+            },
+        ];
+        let items = encode_responses_input_with_meta(&msgs, None, true, true, Some(&meta));
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0]["type"], "message");
+        assert_eq!(items[0]["id"], "msg_abc");
+        assert_eq!(items[0]["phase"], "commentary");
+        assert_eq!(items[0]["status"], "completed");
+        assert_eq!(items[1]["type"], "function_call");
+        assert_eq!(items[1]["id"], "fc_123");
+        assert_eq!(items[1]["status"], "completed");
+        assert_eq!(items[2]["type"], "message");
+        assert_eq!(items[2]["phase"], "final_answer");
+        assert_eq!(items[2]["status"], "completed");
     }
 }

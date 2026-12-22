@@ -53,9 +53,22 @@ struct ChatWorkbenchColumn: View {
         .onChange(of: store.selectedSessionID) { follow = true }
     }
 
-    private var agentCards: some View {
+    @ViewBuilder private var agentCards: some View {
+        let runningSubagents = store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
+        if runningSubagents > 0 {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("正在运行 \(runningSubagents) 个子任务")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        }
         ForEach(store.backgroundTasks.filter {
-            ($0.kind == "subagent" || $0.kind == "acp")
+            $0.kind == "acp"
                 && ($0.status == "running" || $0.runId == store.backgroundTasks.first?.runId)
         }) { BackgroundTaskCard(task: $0) }
     }

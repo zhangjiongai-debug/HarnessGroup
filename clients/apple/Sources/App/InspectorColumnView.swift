@@ -114,8 +114,24 @@ struct InspectorColumnView: View {
                                 boardPanel
                                 Divider()
                                 Text("后台任务").font(.headline)
-                                if store.backgroundTasks.isEmpty { Text("暂无后台任务").foregroundStyle(.secondary) }
-                                ForEach(store.backgroundTasks) { BackgroundTaskCard(task: $0) }
+                                let runningSubagents = store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
+                                let otherTasks = store.backgroundTasks.filter { $0.kind != "subagent" }
+                                if runningSubagents > 0 {
+                                    HStack(spacing: 8) {
+                                        ProgressView().controlSize(.small)
+                                        Text("正在运行 \(runningSubagents) 个子任务")
+                                            .font(.callout)
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                                }
+                                if runningSubagents == 0 && otherTasks.isEmpty {
+                                    Text("暂无后台任务").foregroundStyle(.secondary)
+                                }
+                                ForEach(otherTasks) { BackgroundTaskCard(task: $0) }
                                 Divider()
                                 todosSection
                             case .changes: changesSection

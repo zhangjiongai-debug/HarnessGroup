@@ -23,7 +23,6 @@ use harness_llm::{
 use harness_proto::harness::v1::{
     content_block, run_event, stream_delta, ActivityCategory, ActivityEntry, BrowserController,
     ChatMessage, ContentBlock, ExecutionPolicy, FileChangeDiff, GoalReviewEntry, GoalStatus,
-    ProviderKind,
     GrantKind, ImageRef, InterruptDecision, InterruptKind, InterruptRequest, InterruptResolution,
     McpConnectionState, MemoryItem, ModelEndpoint, PauseReason, PermissionMode,
     RevokeSessionGrantCommand, RunCompleted, RunEvent, RunFailed, RunPaused, RunStatus,
@@ -1231,7 +1230,17 @@ where
         bundle.session_id.clone(),
         bundle.run_id.clone(),
         std::mem::take(&mut bundle.previous_tasks),
-        move |t| task_seq.emit(run_event::Payload::TaskUpdated(t)),
+        move |mut t| {
+            if t.kind == "subagent" && t.status == "running" {
+                t.output.clear();
+                t.request_json.clear();
+                t.messages.clear();
+                t.steps.clear();
+                t.patch.clear();
+                t.worktree.clear();
+            }
+            task_seq.emit(run_event::Payload::TaskUpdated(t))
+        },
     ));
     interrupts
         .tasks
@@ -1284,18 +1293,9 @@ where
     let mut initial_reminder = false;
     let mut nudges = 0;
     let mut unresolved_denial = None;
-    // Per OpenAI Prompt Cache Diagnostics docs, omit `prompt_cache_key` unless
-    // isolating cache accounting per customer/user so prefix caching can reuse
-    // across calls without unnecessary key sharding.
-    let is_openai_responses = matches!(
-        ProviderKind::try_from(main_model.kind),
-        Ok(ProviderKind::Chatgpt | ProviderKind::OpenaiResponses)
-    );
-    let prompt_cache_key = if is_openai_responses {
-        None
-    } else {
-        Some(format!("hg-{}", bundle.session_id))
-    };
+    // Keep a stable session-level prompt_cache_key so consecutive turns route to the same
+    // inference replica and hit the OpenAI/ChatGPT prompt cache.
+    let prompt_cache_key = Some(format!("hg-{}", bundle.session_id));
     let compaction_cfg = CompactionConfig::from_endpoint(&policy, &main_model);
     let mut last_usage_snapshot: Option<UsageSnapshot> = None;
     let mut last_response_id: Option<String> = None;
@@ -1608,6 +1608,16 @@ where
         };
         if resp.response_id.is_some() {
             last_response_id = resp.response_id.clone();
+        }
+        if let Some(diag) = resp.cache_diagnostics.as_deref() {
+            if resp.usage.cache_read_tokens == 0 || diag.contains("cache_miss") {
+                seq.emit_activity(
+                    ActivityCategory::Compaction,
+                    "缓存诊断",
+                    format!("第 {round} 轮未命中前缀缓存（in={}）", resp.usage.input_tokens),
+                    diag.chars().take(600).collect::<String>(),
+                );
+            }
         }
         if response_is_empty(&resp) {
             // Never accept a blank model reply as a normal end of turn.
@@ -3299,7 +3309,7 @@ fn build_system_prompt(
         "Planning: for multi-step work, track steps with todo_write in the user's language, ALWAYS batching todo_write in the same turn alongside real tool calls (e.g. load_skill, grep, glob, read_file, edit_file, bash) — never spend a standalone turn calling only todo_write. When all work is verified, reply directly with your final summary without an extra todo_write-only closing turn. The engine closes open todos on a normal finish. If work remains, explicitly state which step is incomplete and why.",
         "Investigation: before calling tools, briefly state what you already confirmed and what specific gap the next call resolves. Do not re-read the same file range or re-run searches already confirmed; once you have enough facts to implement the change, edit the code and verify.",
         "Efficiency: batch independent read-only lookups (grep, glob, read_file, web_fetch) — and any todo_write update — in the same turn rather than one tool call per turn. Prefer the native grep tool over shell grep/rg, read complete relevant sections (200-400 lines) instead of tiny slices, and pass unique old_text to edit_file.",
-        "Delegation & context hygiene: for broad codebase exploration or multi-file research (3+ files or directories), delegate read-only searches to subagent(readonly=true) so raw search noise stays out of the main context. When a long conversation accumulates many completed turns and earlier file dumps are no longer needed, call compact to keep context lean.",
+        "Delegation & context hygiene: for single-file or config lookups and targeted edits, use grep and read_file directly instead of spawning a subagent. Delegate read-only searches to subagent(readonly=true, model=\"auto\") only for broad multi-directory research spanning 5+ files so raw search noise stays out of the main context. When a long conversation accumulates many completed turns and earlier file dumps are no longer needed, call compact to keep context lean.",
         sandbox_line.as_str(),
     ];
     parts.push(guidance.join("\n"));
@@ -4205,10 +4215,6 @@ where
     let sub_compaction = CompactionConfig::from_endpoint(policy, model);
     let mut sub_usage_snap: Option<UsageSnapshot> = None;
     let mut last_sub_response_id: Option<String> = None;
-    let sub_is_openai_responses = matches!(
-        ProviderKind::try_from(model.kind),
-        Ok(ProviderKind::Chatgpt | ProviderKind::OpenaiResponses)
-    );
 
     let mut round: i32 = 0;
     let mut advance_round = true;
@@ -4266,10 +4272,16 @@ where
             sub_tools = definitions();
             sub_tool_names = sub_tools.iter().map(|d| d.name.clone()).collect();
         }
-        task.steps.push(format!("第 {round} 轮 · {}", model.model));
-        tools.tasks.publish(task);
+        let budget_note = if budget < i64::MAX {
+            format!(
+                " Token budget: {spent}/{budget} used ({} remaining).",
+                budget.saturating_sub(spent)
+            )
+        } else {
+            String::new()
+        };
         let sub_meta = format!(
-            "Subagent workspace: {}. Turn limit: {max_turns}, timeout: {timeout_secs}s.",
+            "Subagent workspace: {}. Turn limit: {max_turns}, timeout: {timeout_secs}s.{budget_note}",
             workspace_dir.display()
         );
         let sub_runtime_context = match build_transient_runtime_context(
@@ -4287,7 +4299,7 @@ where
             &sub_messages,
             sub_compaction.include_thinking,
         ) + sub_runtime_context.as_deref().map_or(0, str::len);
-        let sub_cache_key = if sub_is_openai_responses || task.id.trim().is_empty() {
+        let sub_cache_key = if task.id.trim().is_empty() {
             None
         } else {
             Some(format!("hg-sub-{}", task.id))
@@ -4349,6 +4361,16 @@ where
         if resp.response_id.is_some() {
             last_sub_response_id = resp.response_id.clone();
         }
+        if let Some(diag) = resp.cache_diagnostics.as_deref() {
+            if resp.usage.cache_read_tokens == 0 || diag.contains("cache_miss") {
+                seq.emit_activity(
+                    ActivityCategory::Compaction,
+                    "缓存诊断",
+                    format!("子智能体第 {round} 轮未命中前缀缓存（in={}）", resp.usage.input_tokens),
+                    diag.chars().take(600).collect::<String>(),
+                );
+            }
+        }
 
         spent = spent
             .saturating_add(resp.usage.input_tokens)
@@ -4385,8 +4407,100 @@ where
             );
         }
         if spent >= budget {
+            if tool_uses.is_empty() && !joined_text.trim().is_empty() {
+                let final_text = joined_text.trim().to_string();
+                sub_messages.push(ChatMessage {
+                    id: Uuid::new_v4().to_string(),
+                    role: "assistant".to_string(),
+                    blocks: resp.blocks,
+                    created_at_unix_ms: now_ms(),
+                    ..Default::default()
+                });
+                task.messages = sub_messages.clone();
+                seq.emit_activity(
+                    ActivityCategory::Subagent,
+                    "委派",
+                    format!("子智能体完成（第 {round} 轮，已达预算上限）"),
+                    final_text.chars().take(120).collect::<String>(),
+                );
+                return harness_tools::ToolExecutionOutput::ok(final_text);
+            }
+            if !cancel.is_cancelled() && std::time::Instant::now() < deadline {
+                let mut synth_messages = sub_messages.clone();
+                synth_messages.push(ChatMessage {
+                    id: Uuid::new_v4().to_string(),
+                    role: "user".to_string(),
+                    synthetic: true,
+                    created_at_unix_ms: now_ms(),
+                    blocks: vec![ContentBlock {
+                        kind: Some(content_block::Kind::Text(
+                            "[Token budget reached] Do not call any more tools. Immediately synthesize a concise, factual summary of everything you have confirmed so far (with exact file paths and line numbers) and note any remaining gaps.".to_string(),
+                        )),
+                    }],
+                    ..Default::default()
+                });
+                let synth_req = LlmRequest {
+                    system: sub_system.clone(),
+                    messages: synth_messages,
+                    tools: Vec::new(),
+                    prompt_cache_key: if task.id.trim().is_empty() {
+                        None
+                    } else {
+                        Some(format!("hg-sub-{}", task.id))
+                    },
+                    runtime_context: None,
+                    comparison_response_id: last_sub_response_id.clone(),
+                };
+                let synth_remaining = deadline.saturating_duration_since(std::time::Instant::now());
+                if let Ok(Ok(synth_resp)) = tokio::time::timeout(
+                    synth_remaining,
+                    llm.complete_streaming(model, &synth_req, cancel, |_| {}),
+                )
+                .await
+                {
+                    spent = spent
+                        .saturating_add(synth_resp.usage.input_tokens)
+                        .saturating_add(synth_resp.usage.output_tokens);
+                    accumulate_usage(total_usage, &synth_resp.usage);
+                    let u_rec = seq.emit_usage(
+                        UsageCategory::Subagent,
+                        &model.name,
+                        &model.model,
+                        synth_resp.usage,
+                    );
+                    usage_records.push(u_rec);
+                    let synth_text = synth_resp
+                        .blocks
+                        .iter()
+                        .filter_map(|b| match &b.kind {
+                            Some(content_block::Kind::Text(t)) => Some(t.as_str()),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                        .trim()
+                        .to_string();
+                    if !synth_text.is_empty() {
+                        sub_messages.push(ChatMessage {
+                            id: Uuid::new_v4().to_string(),
+                            role: "assistant".to_string(),
+                            blocks: synth_resp.blocks,
+                            created_at_unix_ms: now_ms(),
+                            ..Default::default()
+                        });
+                        task.messages = sub_messages.clone();
+                        seq.emit_activity(
+                            ActivityCategory::Subagent,
+                            "委派",
+                            format!("子智能体达到预算上限并已汇总返回（第 {round} 轮）"),
+                            synth_text.chars().take(120).collect::<String>(),
+                        );
+                        return harness_tools::ToolExecutionOutput::ok(synth_text);
+                    }
+                }
+            }
             task.status = "paused".into();
-            return harness_tools::ToolExecutionOutput::err(format!("[Subagent handoff: token_budget exhausted ({spent}/{budget}), round {round}. No pending tools executed.] {}",joined_text.chars().take(1000).collect::<String>()));
+            return harness_tools::ToolExecutionOutput::err(format!("[Subagent handoff: token_budget exhausted ({spent}/{budget}), round {round}. No pending tools executed.] {}", joined_text.chars().take(1000).collect::<String>()));
         }
         // R06 in subagent: handle max_tokens truncation identically (never execute truncated tools, bounded continuations).
         if resp.is_max_tokens_stop() {
@@ -4552,8 +4666,6 @@ where
             }
             let parsed = serde_json::from_str::<Value>(&tu.input_json)
                 .unwrap_or_else(|_| Value::Object(serde_json::Map::new()));
-            task.steps.push(tu.name.clone());
-            tools.tasks.publish(task);
             let outcome = if !sub_tool_names.contains(&tu.name) {
                 harness_tools::ToolExecutionOutput::err("Tool was not advertised to this child")
             } else if tu.name == "subagent" {
@@ -5482,15 +5594,7 @@ where
 
     let policy = bundle.policy.clone().unwrap_or_else(default_policy);
     let system_prompt = "You are HarnessGroup. Answer in the user's language. No project is bound to this conversation (chat-only mode). You cannot access files, repositories, tools, memory, skills, MCP servers, or workflows. If a task requires these capabilities, ask the user to bind a project to this conversation.".to_string();
-    let is_openai_responses = matches!(
-        ProviderKind::try_from(main_model.kind),
-        Ok(ProviderKind::Chatgpt | ProviderKind::OpenaiResponses)
-    );
-    let prompt_cache_key = if is_openai_responses {
-        None
-    } else {
-        Some(format!("hg-chat-{}", bundle.session_id))
-    };
+    let prompt_cache_key = Some(format!("hg-chat-{}", bundle.session_id));
     let compaction_cfg = CompactionConfig::from_endpoint(&policy, &main_model);
     let mut last_response_id: Option<String> = None;
 
