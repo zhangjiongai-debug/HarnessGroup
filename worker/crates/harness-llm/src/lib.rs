@@ -2243,7 +2243,11 @@ fn build_openai_responses_body_with_meta(
     // (implicit mode remains active, guaranteeing the tools + developer prefix is cached).
     if !req.system.trim().is_empty() {
         let mut dev_text = json!({ "type": "input_text", "text": req.system });
-        if gpt6_2_plus {
+        // The ChatGPT (Sign in with ChatGPT) backend rejects `prompt_cache_breakpoint` with
+        // HTTP 400 `invalid_parameter` ("prompt_cache_breakpoint is not supported on this model"),
+        // so only the public OpenAI Responses API gets the explicit breakpoint; ChatGPT keeps the
+        // plain developer block and relies on implicit caching + `prompt_cache_key`.
+        if gpt6_2_plus && !is_chatgpt {
             dev_text["prompt_cache_breakpoint"] = json!({ "mode": "explicit" });
         }
         input_items.push(json!({
@@ -3201,6 +3205,80 @@ mod tests {
             body5["input"][2]["content"][0]["text"],
             json!("<runtime-context>\nround 2\n</runtime-context>")
         );
+    }
+
+    fn breakpoint_request(system: &str) -> LlmRequest {
+        LlmRequest {
+            system: system.to_string(),
+            messages: vec![ChatMessage {
+                role: "user".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("Fix bug".to_string())),
+                }],
+                ..Default::default()
+            }],
+            tools: vec![],
+            prompt_cache_key: Some("hg-sess-bp".to_string()),
+            runtime_context: None,
+            comparison_response_id: None,
+        }
+    }
+
+    fn body_has_prompt_cache_breakpoint(body: &Value) -> bool {
+        fn walk(v: &Value) -> bool {
+            match v {
+                Value::Object(map) => {
+                    map.contains_key("prompt_cache_breakpoint") || map.values().any(walk)
+                }
+                Value::Array(items) => items.iter().any(walk),
+                _ => false,
+            }
+        }
+        walk(body)
+    }
+
+    #[test]
+    fn chatgpt_gpt6_2_plus_never_sends_prompt_cache_breakpoint() {
+        // Regression: ChatGPT returned HTTP 400 invalid_parameter
+        // "prompt_cache_breakpoint is not supported on this model".
+        let req = breakpoint_request("Static system prompt");
+        for model in ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra", "gpt-7", "gpt-6-astra"] {
+            let ep = ModelEndpoint {
+                kind: ProviderKind::Chatgpt as i32,
+                model: model.to_string(),
+                stream: true,
+                ..Default::default()
+            };
+            let body = build_openai_responses_body(&ep, &req);
+            assert!(
+                !body_has_prompt_cache_breakpoint(&body),
+                "ChatGPT {model} must not send prompt_cache_breakpoint: {body}"
+            );
+            // The cacheable static developer block itself is kept.
+            assert_eq!(body["input"][0]["role"], json!("developer"));
+            assert_eq!(body["prompt_cache_key"], json!("hg-sess-bp"));
+        }
+    }
+
+    #[test]
+    fn openai_responses_gpt6_2_plus_keeps_explicit_prompt_cache_breakpoint() {
+        let req = breakpoint_request("Static system prompt");
+        let ep = ModelEndpoint {
+            kind: ProviderKind::OpenaiResponses as i32,
+            model: "gpt-6.3-astra".to_string(),
+            stream: true,
+            ..Default::default()
+        };
+        let body = build_openai_responses_body(&ep, &req);
+        assert_eq!(
+            body["input"][0]["content"][0]["prompt_cache_breakpoint"],
+            json!({ "mode": "explicit" })
+        );
+        let mut older = ep.clone();
+        older.model = "gpt-5".to_string();
+        assert!(!body_has_prompt_cache_breakpoint(&build_openai_responses_body(
+            &older, &req
+        )));
     }
 
     #[test]

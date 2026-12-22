@@ -82,6 +82,24 @@ fn downgrade(body: &mut Value, error: &str, implicit_limit: bool) -> bool {
             return true;
         }
     }
+    if mentions("prompt_cache_breakpoint") {
+        // Safety net for any backend/model that rejects explicit cache breakpoints: drop the
+        // marker from `input` content blocks and retry once without it.
+        fn strip(v: &mut Value) -> bool {
+            match v {
+                Value::Object(map) => {
+                    let mut changed = map.remove("prompt_cache_breakpoint").is_some();
+                    for child in map.values_mut() {
+                        changed |= strip(child);
+                    }
+                    changed
+                }
+                Value::Array(items) => items.iter_mut().fold(false, |acc, item| strip(item) | acc),
+                _ => false,
+            }
+        }
+        return body.get_mut("input").map(strip).unwrap_or(false);
+    }
     if mentions("cache_control") {
         let mut changed = false;
         let mut strip = |items: &mut Value| {
@@ -210,6 +228,15 @@ mod tests {
             r#"{"error":{"message":"invalid value, include a number","param":"temperature"}}"#,
             true
         ));
+        let rejected = r#"{"error":{"code":"invalid_parameter","message":"prompt_cache_breakpoint is not supported on this model","param":"prompt_cache_breakpoint","type":"invalid_request_error"}}"#;
+        let mut responses = json!({"input":[{"type":"message","role":"developer","content":[{"type":"input_text","text":"sys","prompt_cache_breakpoint":{"mode":"explicit"}}]}],"tools":[{"parameters":{"properties":{"prompt_cache_breakpoint":{}}}}]});
+        assert!(downgrade(&mut responses, rejected, true));
+        assert!(responses["input"][0]["content"][0]
+            .get("prompt_cache_breakpoint")
+            .is_none());
+        assert_eq!(responses["input"][0]["content"][0]["text"], "sys");
+        assert!(responses["tools"][0]["parameters"]["properties"]["prompt_cache_breakpoint"].is_object());
+        assert!(!downgrade(&mut responses, rejected, true));
         assert_eq!(retry_after("2"), Some(Duration::from_secs(2)));
         assert_eq!(
             retry_after("Sun, 06 Nov 1994 08:49:37 GMT"),
