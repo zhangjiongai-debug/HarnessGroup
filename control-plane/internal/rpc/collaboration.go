@@ -26,6 +26,7 @@ type runGrant struct {
 	target                       *v1.ComputeTarget
 	project, actor, model, token string
 	team, readonly, gated        bool
+	permissionMode               v1.PermissionMode
 }
 
 // The previously unused run token carries a versioned, single-run capability.
@@ -43,6 +44,7 @@ func (s *ExecutionService) bindCollaboration(ctx context.Context, b *v1.TaskDisp
 		target:   msg.Target, project: b.ProjectId, actor: "lead:" + b.SessionId,
 		model: msg.MainModelProfileId, team: f.GetTeamToolsEnabled(),
 		readonly: b.Policy.PlanMode || b.Policy.PermissionMode == v1.PermissionMode_PERMISSION_MODE_READ_ONLY,
+		permissionMode: b.Policy.PermissionMode,
 	}
 	mode := "lead"
 	if a != nil {
@@ -130,6 +132,7 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 		actor = g.actor
 		c.Project = g.project
 		c.Input.Model = g.model
+		c.Input.PermissionMode = int32(g.permissionMode)
 		switch op {
 		case "Workflow":
 			c.Input.Session = rec.SessionId
@@ -359,6 +362,9 @@ func (s *ExecutionService) advanceTeam(ctx context.Context) error {
 				ProjectId: id, SessionId: m.Session, MainModelProfileId: m.Model,
 				Target:    &v1.ComputeTarget{Kind: &v1.ComputeTarget_LabelSelector{LabelSelector: "collaboration=v1"}},
 				UserInput: &v1.ChatMessage{Role: "user", Blocks: []*v1.ContentBlock{{Kind: &v1.ContentBlock_Text{Text: prompt}}}},
+			}
+			if m.PermissionMode != 0 {
+				req.PolicyOverride = &v1.ExecutionPolicy{PermissionMode: v1.PermissionMode(m.PermissionMode)}
 			}
 			_, e := s.SubmitTurn(context.WithValue(ctx, teamKey{}, a), connect.NewRequest(req))
 			if e != nil {

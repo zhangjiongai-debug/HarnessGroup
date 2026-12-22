@@ -23,6 +23,7 @@ use harness_llm::{
 use harness_proto::harness::v1::{
     content_block, run_event, stream_delta, ActivityCategory, ActivityEntry, BrowserController,
     ChatMessage, ContentBlock, ExecutionPolicy, FileChangeDiff, GoalReviewEntry, GoalStatus,
+    ProviderKind,
     GrantKind, ImageRef, InterruptDecision, InterruptKind, InterruptRequest, InterruptResolution,
     McpConnectionState, MemoryItem, ModelEndpoint, PauseReason, PermissionMode,
     RevokeSessionGrantCommand, RunCompleted, RunEvent, RunFailed, RunPaused, RunStatus,
@@ -1283,9 +1284,21 @@ where
     let mut initial_reminder = false;
     let mut nudges = 0;
     let mut unresolved_denial = None;
-    let prompt_cache_key = Some(format!("hg-{}", bundle.session_id));
+    // Per OpenAI Prompt Cache Diagnostics docs, omit `prompt_cache_key` unless
+    // isolating cache accounting per customer/user so prefix caching can reuse
+    // across calls without unnecessary key sharding.
+    let is_openai_responses = matches!(
+        ProviderKind::try_from(main_model.kind),
+        Ok(ProviderKind::Chatgpt | ProviderKind::OpenaiResponses)
+    );
+    let prompt_cache_key = if is_openai_responses {
+        None
+    } else {
+        Some(format!("hg-{}", bundle.session_id))
+    };
     let compaction_cfg = CompactionConfig::from_endpoint(&policy, &main_model);
     let mut last_usage_snapshot: Option<UsageSnapshot> = None;
+    let mut last_response_id: Option<String> = None;
     let mut stall_tracker = InvestigationStallTracker {
         last_completed_todos: tools
             .current_todos()
@@ -1433,6 +1446,7 @@ where
                             "Context compacted",
                         );
                         last_usage_snapshot = None;
+                        last_response_id = None;
                     }
                     Err(e) => {
                         seq.emit_activity(
@@ -1526,6 +1540,7 @@ where
             tools: active_tool_defs.clone(),
             prompt_cache_key: prompt_cache_key.clone(),
             runtime_context,
+            comparison_response_id: last_response_id.clone(),
         };
 
         let llm_res =
@@ -1569,6 +1584,7 @@ where
                     messages =
                         build_compacted_history_with_label(&messages, &summary, "Reactive compact");
                     last_usage_snapshot = None;
+                    last_response_id = None;
                     advance_round = false;
                     continue;
                 }
@@ -1590,6 +1606,9 @@ where
                 break;
             }
         };
+        if resp.response_id.is_some() {
+            last_response_id = resp.response_id.clone();
+        }
         if response_is_empty(&resp) {
             // Never accept a blank model reply as a normal end of turn.
             error_message = "模型返回了空回复（无文本或工具调用），任务未正常完成".to_string();
@@ -2209,6 +2228,10 @@ where
                                 let interrupts_bg = interrupts.clone();
                                 let cancel_bg = cancel.clone();
                                 let agent_name = acp_req.agent.clone();
+                                let run_approved_tools = approvals.run_approved_tools.clone();
+                                let session_approved_tools = approvals.session_approved_tools.clone();
+                                let run_prefixes = approvals.run_prefixes.clone();
+                                let session_prefixes = approvals.session_prefixes.clone();
                                 tools.begin_child();
                                 children.spawn(async move {
                                     let parent = agents::Parent {
@@ -2217,6 +2240,10 @@ where
                                         round,
                                         max_rounds,
                                         isolated: false,
+                                        run_approved_tools,
+                                        session_approved_tools,
+                                        run_prefixes,
+                                        session_prefixes,
                                     };
                                     let mut bg_changes = Vec::new();
                                     let out = acp_mgr
@@ -2285,6 +2312,10 @@ where
                                     let model = EphemeralModelGuard(model.clone());
                                     let worker_id = worker_id.clone();
                                     let interrupts = interrupts.clone();
+                                    let run_approved_tools = approvals.run_approved_tools.clone();
+                                    let session_approved_tools = approvals.session_approved_tools.clone();
+                                    let run_prefixes = approvals.run_prefixes.clone();
+                                    let session_prefixes = approvals.session_prefixes.clone();
                                     tools.begin_child();
                                     children.spawn(async move {
                                         let parent = agents::Parent {
@@ -2293,6 +2324,10 @@ where
                                             round,
                                             max_rounds,
                                             isolated: false,
+                                            run_approved_tools,
+                                            session_approved_tools,
+                                            run_prefixes,
+                                            session_prefixes,
                                         };
                                         let mut records = vec![];
                                         let mut usage = TokenUsage::default();
@@ -4009,6 +4044,7 @@ where
         tools: Vec::new(),
         prompt_cache_key,
         runtime_context: None,
+        comparison_response_id: None,
     };
     let resp = llm
         .complete_streaming(endpoint, &req, cancel, |_| {})
@@ -4101,14 +4137,20 @@ where
     let mut sub_policy = policy.clone();
     sub_policy.goal_condition.clear();
     if readonly {
-        sub_policy.permission_mode = PermissionMode::ReadOnly as i32;
+        // Enforce read-only via plan_mode so parent AutoApprove is preserved for
+        // read-only inspection tools/commands instead of downgrading to Ask prompts.
+        sub_policy.plan_mode = true;
     }
 
+    // Keep volatile workspace/turn/timeout metadata out of the static developer
+    // prompt so subagent prefixes remain cache-friendly across runs.
     let mut sub_system = format!(
-        "You are an isolated subagent of HarnessGroup working at {}. Complete the delegated subtask concisely and return your final findings directly.{} Turn limit: {max_turns}, timeout: {}s.",
-        workspace_dir.display(),
-        if readonly { " You are in READ-ONLY mode: do not modify files or run mutating commands." } else { "" },
-        timeout_secs
+        "You are an isolated subagent of HarnessGroup. Complete the delegated subtask concisely and return your final findings directly.{}",
+        if readonly {
+            " You are in READ-ONLY mode: do not modify files or run mutating commands."
+        } else {
+            ""
+        },
     );
     let sub_instructions = load_project_instructions(workspace_dir, &tools.workspace);
     if !sub_instructions.is_empty() {
@@ -4162,6 +4204,11 @@ where
     });
     let sub_compaction = CompactionConfig::from_endpoint(policy, model);
     let mut sub_usage_snap: Option<UsageSnapshot> = None;
+    let mut last_sub_response_id: Option<String> = None;
+    let sub_is_openai_responses = matches!(
+        ProviderKind::try_from(model.kind),
+        Ok(ProviderKind::Chatgpt | ProviderKind::OpenaiResponses)
+    );
 
     let mut round: i32 = 0;
     let mut advance_round = true;
@@ -4221,19 +4268,26 @@ where
         }
         task.steps.push(format!("第 {round} 轮 · {}", model.model));
         tools.tasks.publish(task);
-        let sub_runtime_context = build_transient_runtime_context(
+        let sub_meta = format!(
+            "Subagent workspace: {}. Turn limit: {max_turns}, timeout: {timeout_secs}s.",
+            workspace_dir.display()
+        );
+        let sub_runtime_context = match build_transient_runtime_context(
             &sub_policy,
             &tools.current_todos(),
             round,
             max_turns,
             None,
             None,
-        );
+        ) {
+            Some(ctx) => Some(format!("{sub_meta}\n{ctx}")),
+            None => Some(sub_meta),
+        };
         let outgoing_chars = estimate_message_chars(
             &sub_messages,
             sub_compaction.include_thinking,
         ) + sub_runtime_context.as_deref().map_or(0, str::len);
-        let sub_cache_key = if task.id.trim().is_empty() {
+        let sub_cache_key = if sub_is_openai_responses || task.id.trim().is_empty() {
             None
         } else {
             Some(format!("hg-sub-{}", task.id))
@@ -4244,6 +4298,7 @@ where
             tools: sub_tools.clone(),
             prompt_cache_key: sub_cache_key,
             runtime_context: sub_runtime_context,
+            comparison_response_id: last_sub_response_id.clone(),
         };
         append_correction(&mut req.messages, correction.take());
         let resp = match tokio::time::timeout(
@@ -4275,6 +4330,7 @@ where
                         "Child compact",
                     );
                     sub_usage_snap = None;
+                    last_sub_response_id = None;
                     advance_round = false;
                     continue;
                 }
@@ -4290,6 +4346,9 @@ where
                 ));
             }
         };
+        if resp.response_id.is_some() {
+            last_sub_response_id = resp.response_id.clone();
+        }
 
         spent = spent
             .saturating_add(resp.usage.input_tokens)
@@ -5011,6 +5070,7 @@ where
         tools: Vec::new(),
         prompt_cache_key: None,
         runtime_context: None,
+        comparison_response_id: None,
     };
 
     let eval_ep = low_effort_endpoint(endpoint);
@@ -5422,8 +5482,17 @@ where
 
     let policy = bundle.policy.clone().unwrap_or_else(default_policy);
     let system_prompt = "You are HarnessGroup. Answer in the user's language. No project is bound to this conversation (chat-only mode). You cannot access files, repositories, tools, memory, skills, MCP servers, or workflows. If a task requires these capabilities, ask the user to bind a project to this conversation.".to_string();
-    let prompt_cache_key = Some(format!("hg-chat-{}", bundle.session_id));
+    let is_openai_responses = matches!(
+        ProviderKind::try_from(main_model.kind),
+        Ok(ProviderKind::Chatgpt | ProviderKind::OpenaiResponses)
+    );
+    let prompt_cache_key = if is_openai_responses {
+        None
+    } else {
+        Some(format!("hg-chat-{}", bundle.session_id))
+    };
     let compaction_cfg = CompactionConfig::from_endpoint(&policy, &main_model);
+    let mut last_response_id: Option<String> = None;
 
     if is_continue {
         prepare_continue_history(&mut messages, &[], &seq);
@@ -5499,6 +5568,7 @@ where
             tools: Vec::new(),
             prompt_cache_key: prompt_cache_key.clone(),
             runtime_context: None,
+            comparison_response_id: last_response_id.clone(),
         };
 
         let resp = match complete_model_with_retry(
@@ -5540,6 +5610,7 @@ where
                     messages =
                         build_compacted_history_with_label(&messages, &summary, "Reactive compact");
                     last_usage_snapshot = None;
+                    last_response_id = None;
                     continue;
                 }
                 error_message = format!("提示超过模型上下文上限，被动压缩未能缩减：{e}");
@@ -5550,6 +5621,9 @@ where
                 break;
             }
         };
+        if resp.response_id.is_some() {
+            last_response_id = resp.response_id.clone();
+        }
 
         if response_is_empty(&resp) {
             error_message = "模型返回了空回复（无文本内容），任务未正常完成".to_string();

@@ -59,6 +59,7 @@ fn profile(root: &Path, name: &str) -> Result<Profile, String> {
         if name.eq_ignore_ascii_case("explore") {
             return Ok(Profile {
                 readonly: true,
+                light: true,
                 ..Default::default()
             });
         }
@@ -345,6 +346,9 @@ impl Child {
         })
     }
     pub fn light(&self) -> bool {
+        if self.input["model"] == "main" {
+            return false;
+        }
         self.input["model"] == "light" || self.input["lightweight"] == true || self.profile.light
     }
 }
@@ -355,6 +359,10 @@ pub(super) struct Parent<'a> {
     pub round: i32,
     pub max_rounds: i32,
     pub isolated: bool,
+    pub run_approved_tools: std::collections::HashSet<String>,
+    pub session_approved_tools: std::collections::HashSet<(String, String)>,
+    pub run_prefixes: Vec<String>,
+    pub session_prefixes: Vec<String>,
 }
 impl<'a, S> From<&ApprovalGate<'a, S>> for Parent<'a> {
     fn from(g: &ApprovalGate<'a, S>) -> Self {
@@ -364,6 +372,10 @@ impl<'a, S> From<&ApprovalGate<'a, S>> for Parent<'a> {
             round: g.round,
             max_rounds: g.max_rounds,
             isolated: g.isolated,
+            run_approved_tools: g.run_approved_tools.clone(),
+            session_approved_tools: g.session_approved_tools.clone(),
+            run_prefixes: g.run_prefixes.clone(),
+            session_prefixes: g.session_prefixes.clone(),
         }
     }
 }
@@ -419,10 +431,10 @@ pub(super) async fn execute<S: Fn(RunEvent) + Send + Sync>(
                 mcp: &suite.mcp_hub,
                 round: gate.round,
                 max_rounds: gate.max_rounds,
-                run_approved_tools: Default::default(),
-                session_approved_tools: Default::default(),
-                run_prefixes: vec![],
-                session_prefixes: vec![],
+                run_approved_tools: gate.run_approved_tools,
+                session_approved_tools: gate.session_approved_tools,
+                run_prefixes: gate.run_prefixes,
+                session_prefixes: gate.session_prefixes,
                 isolated: gate.isolated,
                 revoke_rx: tokio::sync::mpsc::unbounded_channel().1,
             };

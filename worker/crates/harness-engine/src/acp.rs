@@ -2962,6 +2962,10 @@ for raw in sys.stdin:
             round: 1,
             max_rounds: 10,
             isolated: false,
+            run_approved_tools: Default::default(),
+            session_approved_tools: Default::default(),
+            run_prefixes: vec![],
+            session_prefixes: vec![],
         };
         let out = mgr
             .delegate(
@@ -3003,6 +3007,10 @@ for raw in sys.stdin:
             round: 2,
             max_rounds: 10,
             isolated: false,
+            run_approved_tools: Default::default(),
+            session_approved_tools: Default::default(),
+            run_prefixes: vec![],
+            session_prefixes: vec![],
         };
         let out_ro = mgr
             .delegate(
@@ -3035,6 +3043,10 @@ for raw in sys.stdin:
             round: 3,
             max_rounds: 10,
             isolated: false,
+            run_approved_tools: Default::default(),
+            session_approved_tools: Default::default(),
+            run_prefixes: vec![],
+            session_prefixes: vec![],
         };
         let out_wt = mgr
             .delegate(
@@ -3110,6 +3122,10 @@ for raw in sys.stdin:
             round: 4,
             max_rounds: 10,
             isolated: false,
+            run_approved_tools: Default::default(),
+            session_approved_tools: Default::default(),
+            run_prefixes: vec![],
+            session_prefixes: vec![],
         };
         let out_ask1 = mgr_ask
             .delegate(
@@ -3158,6 +3174,10 @@ for raw in sys.stdin:
             round: 5,
             max_rounds: 10,
             isolated: false,
+            run_approved_tools: Default::default(),
+            session_approved_tools: Default::default(),
+            run_prefixes: vec![],
+            session_prefixes: vec![],
         };
         let out_ask2 = mgr_ask
             .delegate(
@@ -3208,6 +3228,10 @@ for raw in sys.stdin:
             round: 6,
             max_rounds: 10,
             isolated: true,
+            run_approved_tools: Default::default(),
+            session_approved_tools: Default::default(),
+            run_prefixes: vec![],
+            session_prefixes: vec![],
         };
         let out_revoked = mgr_ask
             .delegate(
@@ -3244,6 +3268,10 @@ for raw in sys.stdin:
             round: 7,
             max_rounds: 10,
             isolated: false,
+            run_approved_tools: Default::default(),
+            session_approved_tools: Default::default(),
+            run_prefixes: vec![],
+            session_prefixes: vec![],
         };
         let out_to = mgr
             .delegate(

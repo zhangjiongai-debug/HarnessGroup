@@ -190,6 +190,10 @@ pub struct LlmRequest {
     /// (appended after `input`, outside cache breakpoints per OpenAI Prompt Caching docs)
     /// so the `input` prefix remains 100% append-only and cacheable.
     pub runtime_context: Option<String>,
+    /// Previous Responses API `response.id` from the same run, passed via
+    /// `prompt_cache_options.comparison_response_id` (zero-cost, ZDR-compatible)
+    /// so OpenAI reports server-side cache miss causes in `prompt_cache_diagnostics`.
+    pub comparison_response_id: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -205,6 +209,8 @@ pub struct LlmResponse {
     pub blocks: Vec<ContentBlock>,
     pub stop_reason: String,
     pub usage: TokenUsage,
+    pub response_id: Option<String>,
+    pub cache_diagnostics: Option<String>,
 }
 
 impl LlmResponse {
@@ -735,6 +741,8 @@ impl LlmClient {
             blocks,
             stop_reason,
             usage,
+            response_id: None,
+            cache_diagnostics: None,
         };
         if response_is_empty(&out) {
             let why = if diag.terminal {
@@ -921,7 +929,13 @@ impl LlmClient {
                     &raw,
                 ));
             }
-            log_responses_cache_metrics(&endpoint.model, &fp, &parsed.usage);
+            log_responses_cache_metrics(
+                &endpoint.model,
+                &fp,
+                &parsed.usage,
+                parsed.response_id.as_deref(),
+                parsed.cache_diagnostics.as_deref(),
+            );
             return Ok(parsed);
         }
         if let Some(err) = diag.take_error(&meta) {
@@ -932,7 +946,13 @@ impl LlmClient {
         // deltas accumulated during the stream (some gateways send an empty `output` array).
         if let Some(done) = final_resp {
             if !response_is_empty(&done) {
-                log_responses_cache_metrics(&endpoint.model, &fp, &done.usage);
+                log_responses_cache_metrics(
+                    &endpoint.model,
+                    &fp,
+                    &done.usage,
+                    done.response_id.as_deref(),
+                    done.cache_diagnostics.as_deref(),
+                );
                 return Ok(done);
             }
         }
@@ -967,6 +987,8 @@ impl LlmClient {
             blocks,
             stop_reason,
             usage,
+            response_id: None,
+            cache_diagnostics: None,
         };
         if response_is_empty(&out) {
             let why = if let Some(reason) = &incomplete_reason {
@@ -987,11 +1009,23 @@ impl LlmClient {
             if reason.is_empty() || reason == "max_output_tokens" || reason == "max_tokens" {
                 let mut out = out;
                 out.stop_reason = "max_tokens".to_string();
-                log_responses_cache_metrics(&endpoint.model, &fp, &out.usage);
+                log_responses_cache_metrics(
+                    &endpoint.model,
+                    &fp,
+                    &out.usage,
+                    out.response_id.as_deref(),
+                    out.cache_diagnostics.as_deref(),
+                );
                 return Ok(out);
             }
         }
-        log_responses_cache_metrics(&endpoint.model, &fp, &out.usage);
+        log_responses_cache_metrics(
+            &endpoint.model,
+            &fp,
+            &out.usage,
+            out.response_id.as_deref(),
+            out.cache_diagnostics.as_deref(),
+        );
         Ok(out)
     }
 
@@ -1243,6 +1277,8 @@ impl LlmClient {
             blocks,
             stop_reason,
             usage,
+            response_id: None,
+            cache_diagnostics: None,
         };
         if response_is_empty(&out) {
             let why = if diag.terminal {
@@ -2042,8 +2078,11 @@ fn log_responses_cache_metrics(
     model: &str,
     fp: &ResponsesPrefixFingerprint,
     usage: &TokenUsage,
+    response_id: Option<&str>,
+    cache_diagnostics: Option<&str>,
 ) {
-    let total_input = usage.input_tokens.saturating_add(usage.cache_read_tokens);
+    // OpenAI Responses API `input_tokens` already includes `cached_tokens`.
+    let total_input = usage.input_tokens;
     let hit_pct = if total_input > 0 {
         (usage.cache_read_tokens as f64 / total_input as f64) * 100.0
     } else {
@@ -2051,6 +2090,7 @@ fn log_responses_cache_metrics(
     };
     tracing::info!(
         model = %model,
+        response_id = response_id.unwrap_or(""),
         cache_key = %fp.cache_key,
         tools_hash = %fp.tools_hash,
         system_hash = %fp.system_hash,
@@ -2061,6 +2101,7 @@ fn log_responses_cache_metrics(
         cache_write_tokens = usage.cache_write_tokens,
         output_tokens = usage.output_tokens,
         cache_hit_pct = format_args!("{hit_pct:.1}%"),
+        cache_diagnostics = cache_diagnostics.unwrap_or(""),
         "openai_responses_cache_metrics"
     );
 }
@@ -2124,6 +2165,13 @@ pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -
     if let Some(ref key) = req.prompt_cache_key {
         if !key.trim().is_empty() {
             body["prompt_cache_key"] = json!(key.trim());
+        }
+    }
+    if let Some(ref prev_id) = req.comparison_response_id {
+        if !prev_id.trim().is_empty() {
+            body["prompt_cache_options"] = json!({
+                "comparison_response_id": prev_id.trim(),
+            });
         }
     }
     if !is_chatgpt && endpoint.max_tokens > 0 {
@@ -2233,6 +2281,13 @@ fn encode_responses_input(
             for b in &msg.blocks {
                 match &b.kind {
                     Some(content_block::Kind::Reasoning(enc)) => {
+                        if !content.is_empty() {
+                            items.push(json!({
+                                "type": "message",
+                                "role": "assistant",
+                                "content": std::mem::take(&mut content),
+                            }));
+                        }
                         let summaries: Vec<Value> = enc
                             .summary
                             .iter()
@@ -2540,6 +2595,8 @@ where
         blocks,
         stop_reason,
         usage,
+        response_id: None,
+        cache_diagnostics: None,
     })
 }
 
@@ -2671,10 +2728,35 @@ where
         stop_reason = "max_tokens".to_string();
     }
 
+    let response_id = v
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+    let mut diag_obj = serde_json::Map::new();
+    if let Some(pcd) = v.get("prompt_cache_diagnostics").filter(|x| !x.is_null()) {
+        diag_obj.insert("prompt_cache_diagnostics".to_string(), pcd.clone());
+    }
+    if let Some(it) = v.get("input_transformations").filter(|x| match x {
+        Value::Null => false,
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(m) => !m.is_empty(),
+        _ => true,
+    }) {
+        diag_obj.insert("input_transformations".to_string(), it.clone());
+    }
+    let cache_diagnostics = if diag_obj.is_empty() {
+        None
+    } else {
+        serde_json::to_string(&Value::Object(diag_obj)).ok()
+    };
+
     LlmResponse {
         blocks,
         stop_reason,
         usage,
+        response_id,
+        cache_diagnostics,
     }
 }
 
@@ -2762,6 +2844,8 @@ where
         blocks,
         stop_reason,
         usage,
+        response_id: None,
+        cache_diagnostics: None,
     })
 }
 
@@ -2848,6 +2932,7 @@ mod tests {
             }],
             prompt_cache_key: None,
             runtime_context: None,
+            comparison_response_id: None,
         };
         let body = build_openai_responses_body(&ep, &req);
         let mut custom = ep.clone();
@@ -2901,6 +2986,7 @@ mod tests {
             tools: vec![],
             prompt_cache_key: Some("hg-sess-astra".to_string()),
             runtime_context: Some("<runtime-context>\nround 2\n</runtime-context>".to_string()),
+            comparison_response_id: None,
         };
         let body = build_openai_responses_body(&ep_astra, &req);
         assert_eq!(body["input"].as_array().unwrap().len(), 2);
@@ -3044,6 +3130,7 @@ mod tests {
             tools: vec![],
             prompt_cache_key: None,
             runtime_context: None,
+            comparison_response_id: None,
         }
     }
 
@@ -3217,7 +3304,13 @@ mod tests {
             tools: vec![],
             prompt_cache_key: Some("hg-sess-123".to_string()),
             runtime_context: None,
+            comparison_response_id: Some("resp_prev_123".to_string()),
         };
+        let body_diag = build_openai_responses_body(&ep, &req);
+        assert_eq!(
+            body_diag["prompt_cache_options"]["comparison_response_id"],
+            "resp_prev_123"
+        );
         let body = build_openai_responses_body(&ep, &req);
         assert_eq!(body["prompt_cache_key"], "hg-sess-123");
     }
@@ -3246,6 +3339,7 @@ mod tests {
             }],
             prompt_cache_key: None,
             runtime_context: None,
+            comparison_response_id: None,
         };
         let body = build_anthropic_body(&ep, &req);
         assert_eq!(body["system"][0]["cache_control"]["type"], "ephemeral");
@@ -3573,6 +3667,8 @@ mod tests {
             }],
             stop_reason: "end_turn".to_string(),
             usage: TokenUsage::default(),
+            response_id: None,
+            cache_diagnostics: None,
         };
         assert!(response_is_thinking_only(&thinking_only));
         assert!(!response_contains_leaked_tool_markup(
@@ -3588,6 +3684,8 @@ mod tests {
             }],
             stop_reason: "end_turn".to_string(),
             usage: TokenUsage::default(),
+            response_id: None,
+            cache_diagnostics: None,
         };
         assert!(response_contains_leaked_tool_markup(
             &thinking_leaked,
@@ -3669,6 +3767,7 @@ mod tests {
             }],
             tools: tools.clone(),
             prompt_cache_key: Some("sess-123".to_string()),
+            comparison_response_id: None,
         };
         let mut req_turn2 = req_turn1.clone();
         req_turn2.runtime_context = Some("Round 2 updated todos".to_string());
@@ -3686,5 +3785,59 @@ mod tests {
         assert_ne!(fp1.instructions_hash, fp2.instructions_hash);
         assert_eq!(fp1.cache_key, "sess-123");
         assert_eq!(fp2.input_items, fp1.input_items + 1);
+    }
+
+    #[test]
+    fn parse_responses_completed_extracts_id_and_cache_diagnostics() {
+        let payload = json!({
+            "id": "resp_diag_42",
+            "status": "completed",
+            "output": [
+                {"type": "message", "content": [{"type": "output_text", "text": "ok"}]}
+            ],
+            "usage": {
+                "input_tokens": 2000,
+                "output_tokens": 10,
+                "input_tokens_details": {"cached_tokens": 1024}
+            },
+            "prompt_cache_diagnostics": {"status": "partial_hit"},
+            "input_transformations": [{"type": "reasoning_dropped", "reason": "prefix_mismatch"}]
+        });
+        let resp = parse_responses_completed_object(&payload, false, &mut |_| {});
+        assert_eq!(resp.response_id.as_deref(), Some("resp_diag_42"));
+        let diag = resp.cache_diagnostics.as_deref().unwrap_or("");
+        assert!(diag.contains("partial_hit"), "{diag}");
+        assert!(diag.contains("prefix_mismatch"), "{diag}");
+    }
+
+    #[test]
+    fn encode_responses_input_preserves_text_before_reasoning_order() {
+        let msgs = vec![ChatMessage {
+            role: "assistant".to_string(),
+            blocks: vec![
+                ContentBlock {
+                    kind: Some(content_block::Kind::Text("first".to_string())),
+                },
+                ContentBlock {
+                    kind: Some(content_block::Kind::Reasoning(EncryptedReasoning {
+                        id: "rs_1".to_string(),
+                        summary: vec![],
+                        encrypted_content: "enc_blob".to_string(),
+                    })),
+                },
+                ContentBlock {
+                    kind: Some(content_block::Kind::Text("second".to_string())),
+                },
+            ],
+            ..Default::default()
+        }];
+        let items = encode_responses_input(&msgs, None, true);
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0]["type"], "message");
+        assert_eq!(items[0]["content"][0]["text"], "first");
+        assert_eq!(items[1]["type"], "reasoning");
+        assert_eq!(items[1]["id"], "rs_1");
+        assert_eq!(items[2]["type"], "message");
+        assert_eq!(items[2]["content"][0]["text"], "second");
     }
 }

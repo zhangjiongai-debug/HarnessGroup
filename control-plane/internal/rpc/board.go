@@ -23,18 +23,19 @@ type projectTask struct {
 	Level       int      `json:"level"`
 }
 type teammate struct {
-	Name        string   `json:"name"`
-	Role        string   `json:"role"`
-	Model       string   `json:"model"`
-	Worktree    string   `json:"worktree"`
-	Session     string   `json:"session"`
-	Run         string   `json:"run"`
-	Task        string   `json:"task"`
-	RequirePlan bool     `json:"requirePlan"`
-	Stopped     bool     `json:"stopped"`
-	Error       string   `json:"error"`
-	Inbox       []string `json:"inbox"`
-	Plan        string   `json:"plan"`
+	Name           string   `json:"name"`
+	Role           string   `json:"role"`
+	Model          string   `json:"model"`
+	Worktree       string   `json:"worktree"`
+	Session        string   `json:"session"`
+	Run            string   `json:"run"`
+	Task           string   `json:"task"`
+	RequirePlan    bool     `json:"requirePlan"`
+	PermissionMode int32    `json:"permissionMode,omitempty"`
+	Stopped        bool     `json:"stopped"`
+	Error          string   `json:"error"`
+	Inbox          []string `json:"inbox"`
+	Plan           string   `json:"plan"`
 }
 type teamMessage struct {
 	From    string `json:"from"`
@@ -67,7 +68,8 @@ type commandInput struct {
 	TaskID                                                        string `json:"task_id"`
 	AddBlockedBy                                                  []string
 	Name, Role, Model, Prompt                                     string
-	RequirePlan                                                   bool `json:"require_plan"`
+	RequirePlan                                                   bool  `json:"require_plan"`
+	PermissionMode                                                int32 `json:"-"`
 	Teammate, Task, Plan                                          string
 	RequestID                                                     string `json:"request_id"`
 	Approve                                                       *bool
@@ -217,7 +219,7 @@ func (b *board) apply(actor, op string, q commandInput) error {
 				return errors.New("工作树已绑定")
 			}
 		}
-		b.Team = append(b.Team, &teammate{Name: q.Name, Role: q.Role, Worktree: q.Worktree, Model: q.Model, RequirePlan: q.RequirePlan})
+		b.Team = append(b.Team, &teammate{Name: q.Name, Role: q.Role, Worktree: q.Worktree, Model: q.Model, RequirePlan: q.RequirePlan, PermissionMode: q.PermissionMode})
 		if q.Prompt != "" {
 			b.mail("lead", q.Name, q.Prompt)
 		}

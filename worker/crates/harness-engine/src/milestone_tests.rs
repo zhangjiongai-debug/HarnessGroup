@@ -93,6 +93,7 @@ async fn m03_provider_downgrades_and_single_refresh() {
         tools: vec![],
         prompt_cache_key: None,
         runtime_context: None,
+        comparison_response_id: None,
     };
     for (kind, key) in [
         (ProviderKind::OpenaiCompatible, "stream_options"),
@@ -1243,4 +1244,57 @@ async fn a01_child_command_result_returns_only_to_owner() {
         .last()
         .unwrap()
         .contains("private-child-result"));
+}
+
+#[tokio::test]
+async fn subagent_readonly_inherits_auto_approve_and_explore_uses_lightweight() {
+    let (url, _, _) = serve_http_replies(vec![
+        chat_reply(
+            "",
+            &[(
+                "subagent",
+                serde_json::json!({"role":"explore","prompt":"check env and try write"}),
+            )],
+        ),
+        chat_reply("all checked", &[]),
+    ])
+    .await;
+    // Explore profile defaults to lightweight model; run a read-only shell command
+    // containing `$HOME` (which triggers Ask unless AutoApprove is preserved) and
+    // verify write_file is still denied by plan_mode.
+    let (light, light_count, light_reqs) = serve_http_replies(vec![
+        chat_reply(
+            "",
+            &[
+                ("bash", serde_json::json!({"command":"echo $HOME"})),
+                ("write_file", serde_json::json!({"path":"x.txt","content":"no"})),
+            ],
+        ),
+        chat_reply("explore summary", &[]),
+    ])
+    .await;
+    let mut b = chat_bundle(url);
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::AutoApprove as i32,
+        ..default_policy()
+    });
+    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+
+    let (c, events) = tokio::time::timeout(Duration::from_secs(10), run_bundle(b))
+        .await
+        .expect("readonly subagent should not hang waiting for approval");
+    assert!(c.error_message.is_empty(), "{}", c.error_message);
+    assert_eq!(light_count.load(Ordering::SeqCst), 2);
+    assert!(
+        !events.iter().any(|ev| matches!(
+            ev.payload,
+            Some(run_event::Payload::InterruptRaised(_))
+        )),
+        "auto-approve readonly subagent must not request human approval"
+    );
+    let second_req = &light_reqs.lock().unwrap()[1];
+    assert!(
+        second_req.contains("Permission denied") || second_req.contains("只读"),
+        "write_file must still be denied in readonly subagent: {second_req}"
+    );
 }
