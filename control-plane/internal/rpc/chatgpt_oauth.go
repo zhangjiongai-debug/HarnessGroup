@@ -508,27 +508,56 @@ func (m *ChatGPTOAuthManager) CompleteAuth(
 // AccessToken returns a valid in-memory access token for inference or model listing,
 // automatically refreshing near expiry (serialized per profileID).
 func (m *ChatGPTOAuthManager) AccessToken(ctx context.Context, profileID string, forceRefresh bool) (string, error) {
+	token, _, err := m.AccessTokenWithExpiry(ctx, profileID, forceRefresh)
+	return token, err
+}
+
+// chatGPTAccessTokenRefreshMargin is how long before expiry a stored ChatGPT access token is
+// proactively refreshed before it is handed to a worker. Workers may run long tool calls
+// (e.g. waiting on CI for 10+ minutes) between model requests, so a 5 minute margin let
+// tokens expire mid-run; the ChatGPT backend answers an expired token with a generic HTTP 400.
+const chatGPTAccessTokenRefreshMargin = 30 * time.Minute
+
+// ChatGPTTokenExpiresAtHeader carries the dispatched ChatGPT access token's expiry (Unix
+// milliseconds, not a secret) to the worker inside ModelEndpoint.extra_headers. It is an
+// internal transport key: the worker strips it before sending any provider request, and
+// Control-Plane-side provider calls skip x-harness-* keys (see IsInternalEndpointHeader).
+const ChatGPTTokenExpiresAtHeader = "x-harness-chatgpt-token-expires-at-unix-ms"
+
+// chatGPTRefreshExpiryPrefix prefixes the token expiry carried in TokenRefreshResponse.error
+// on successful refreshes (see tunnel_service.go).
+const chatGPTRefreshExpiryPrefix = "expires_at_unix_ms="
+
+// IsInternalEndpointHeader reports whether an endpoint extra header is HarnessGroup-internal
+// metadata that must never be forwarded to a model provider.
+func IsInternalEndpointHeader(name string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(name)), "x-harness-")
+}
+
+// AccessTokenWithExpiry is AccessToken plus the access token's expiry as Unix milliseconds
+// (0 when unknown), so callers can tell workers when the token expires.
+func (m *ChatGPTOAuthManager) AccessTokenWithExpiry(ctx context.Context, profileID string, forceRefresh bool) (string, int64, error) {
 	cred, _, err := m.loadOAuthState(ctx, profileID)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	if cred == nil {
-		return "", errors.New("还没有登录 ChatGPT。请在 设置 → 模型 中点「使用 ChatGPT 登录」。")
+		return "", 0, errors.New("还没有登录 ChatGPT。请在 设置 → 模型 中点「使用 ChatGPT 登录」。")
 	}
 	if !cred.HasUsableTokens() {
-		return "", errors.New("ChatGPT 登录已失效，请在 设置 → 模型 中重新登录。")
+		return "", 0, errors.New("ChatGPT 登录已失效，请在 设置 → 模型 中重新登录。")
 	}
 	if !cred.PlanUsageEnabled() {
-		return "", errors.New("已登录 ChatGPT，但没有授权使用 ChatGPT 套餐额度。请在 设置 → 模型 中点「重新授权」。")
+		return "", 0, errors.New("已登录 ChatGPT，但没有授权使用 ChatGPT 套餐额度。请在 设置 → 模型 中点「重新授权」。")
 	}
-	if !forceRefresh && cred.AccessToken != "" && !cred.NeedsRefresh(m.now(), 5*time.Minute) {
-		return cred.AccessToken, nil
+	if !forceRefresh && cred.AccessToken != "" && !cred.NeedsRefresh(m.now(), chatGPTAccessTokenRefreshMargin) {
+		return cred.AccessToken, cred.ExpiresAt * 1000, nil
 	}
 	updated, err := m.Refresh(ctx, profileID)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
-	return updated.AccessToken, nil
+	return updated.AccessToken, updated.ExpiresAt * 1000, nil
 }
 
 // Refresh refreshes the access token for profileID, deduplicating concurrent refresh calls.

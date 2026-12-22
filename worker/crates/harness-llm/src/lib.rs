@@ -1,4 +1,5 @@
 mod gateway;
+pub use gateway::{parse_refresh_expiry, RefreshedToken, CHATGPT_TOKEN_EXPIRES_AT_HEADER};
 use std::collections::HashMap;
 use std::fmt;
 

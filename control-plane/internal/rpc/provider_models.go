@@ -149,6 +149,9 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 			req.Header.Set("Authorization", "Bearer "+key)
 		}
 		for name, value := range profile.ExtraHeaders {
+			if IsInternalEndpointHeader(name) {
+				continue
+			}
 			switch http.CanonicalHeaderKey(name) {
 			case "Host", "Content-Length", "Cookie", "Proxy-Authorization":
 				continue

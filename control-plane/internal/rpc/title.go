@@ -335,6 +335,9 @@ func completeText(ctx context.Context, client *http.Client, ep *v1.ModelEndpoint
 	}
 	r.Header.Set("Content-Type", "application/json")
 	for k, v := range ep.ExtraHeaders {
+		if IsInternalEndpointHeader(k) {
+			continue
+		}
 		r.Header.Set(k, v)
 	}
 	if ep.Kind == v1.ProviderKind_PROVIDER_KIND_ANTHROPIC {

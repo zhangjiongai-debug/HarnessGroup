@@ -149,7 +149,7 @@ async fn m03_provider_downgrades_and_single_refresh() {
     let n = refresh.clone();
     let client = LlmClient::new().with_refresh(StdArc::new(move |_| {
         n.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async { Ok("renewed".to_string()) })
+        Box::pin(async { Ok(harness_llm::RefreshedToken::new("renewed")) })
     }));
     let ep = bundle(url).models.unwrap().main.unwrap();
     let err = client

@@ -199,7 +199,7 @@ async fn run_worker_tunnel_loop(
     let llm = LlmClient::new();
     let refreshes = Arc::new(DashMap::<
         String,
-        tokio::sync::oneshot::Sender<Result<String, String>>,
+        tokio::sync::oneshot::Sender<Result<harness_llm::RefreshedToken, String>>,
     >::new());
     let browser = BrowserManager::new(worker_id.clone());
 
@@ -571,7 +571,15 @@ async fn run_worker_tunnel_loop(
                         }
                         Some(control_to_worker_frame::Frame::Refreshed(r)) => {
                             if let Some((_, tx)) = refreshes.remove(&r.request_id) {
-                                let _ = tx.send(if r.access_token.is_empty() { Err(r.error) } else { Ok(r.access_token) });
+                                let _ = tx.send(if r.access_token.is_empty() {
+                                    Err(r.error)
+                                } else {
+                                    // On success the Control Plane carries the token expiry in `error`.
+                                    Ok(harness_llm::RefreshedToken {
+                                        expires_at_unix_ms: harness_llm::parse_refresh_expiry(&r.error),
+                                        access_token: r.access_token,
+                                    })
+                                });
                             }
                         }
                         Some(control_to_worker_frame::Frame::BrowserCommand(cmd)) => {
@@ -635,7 +643,8 @@ async fn run_worker_tunnel_loop(
     browser.shutdown().await;
 }
 
-type RefreshWaiters = Arc<DashMap<String, tokio::sync::oneshot::Sender<Result<String, String>>>>;
+type RefreshWaiters =
+    Arc<DashMap<String, tokio::sync::oneshot::Sender<Result<harness_llm::RefreshedToken, String>>>>;
 struct RefreshGuard(RefreshWaiters, String);
 impl Drop for RefreshGuard {
     fn drop(&mut self) {

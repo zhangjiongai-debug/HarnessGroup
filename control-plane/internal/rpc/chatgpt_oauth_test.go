@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -308,4 +309,114 @@ func mustParseQuery(t *testing.T, raw string) url.Values {
 		t.Fatalf("parse url: %v", err)
 	}
 	return u.Query()
+}
+
+// TestChatGPTWiderRefreshMarginAndExpiryPropagation verifies that tokens with less than the
+// 30 minute margin are refreshed before dispatch, that the dispatch endpoint carries the token
+// expiry in the internal extra header, and that internal headers are recognized.
+func TestChatGPTWiderRefreshMarginAndExpiryPropagation(t *testing.T) {
+	ctx := context.Background()
+	tmpDir := t.TempDir()
+	st, err := store.OpenSQLite(tmpDir + "/test.db")
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer st.Close()
+	vault, err := hcrypto.LoadOrInitVault(tmpDir)
+	if err != nil {
+		t.Fatalf("init vault: %v", err)
+	}
+	prof, err := st.UpsertModelProfile(ctx, &v1.ModelProfile{
+		Id:           "chatgpt-margin",
+		Name:         "ChatGPT",
+		Kind:         v1.ProviderKind_PROVIDER_KIND_CHATGPT,
+		BaseUrl:      "https://api.openai.com/v1",
+		Model:        "gpt-5",
+		Stream:       true,
+		ExtraHeaders: map[string]string{"x-custom": "1"},
+	}, nil)
+	if err != nil {
+		t.Fatalf("upsert profile: %v", err)
+	}
+
+	var refreshCalls atomic.Int32
+	mockSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/oauth/token" {
+			http.NotFound(w, r)
+			return
+		}
+		refreshCalls.Add(1)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"access_token":  "margin-access-refreshed",
+			"refresh_token": "margin-refresh-2",
+			"expires_in":    3600,
+			"scope":         strings.Join(chatGPTScopes, " "),
+		})
+	}))
+	defer mockSrv.Close()
+
+	mgr := NewChatGPTOAuthManager(st, vault)
+	mgr.httpClient = mockSrv.Client()
+	mgr.tokenEndpoint = mockSrv.URL + "/oauth/token"
+	now := time.Now()
+	store := func(expiresIn time.Duration) {
+		if err := mgr.saveCredential(ctx, prof.Id, &ChatGPTCredential{
+			Subject:      "sub",
+			ClientID:     "client",
+			AccessToken:  "margin-access-initial",
+			RefreshToken: "margin-refresh-1",
+			ExpiresAt:    now.Add(expiresIn).Unix(),
+			Scopes:       chatGPTScopes,
+		}); err != nil {
+			t.Fatalf("save credential: %v", err)
+		}
+	}
+
+	// 45 minutes left: outside the 30 minute margin, no refresh.
+	store(45 * time.Minute)
+	tok, expMs, err := mgr.AccessTokenWithExpiry(ctx, prof.Id, false)
+	if err != nil {
+		t.Fatalf("AccessTokenWithExpiry: %v", err)
+	}
+	if tok != "margin-access-initial" || refreshCalls.Load() != 0 {
+		t.Fatalf("expected no refresh with 45m left, refreshed=%d", refreshCalls.Load())
+	}
+	if expMs != now.Add(45*time.Minute).Unix()*1000 {
+		t.Fatalf("unexpected expiry %d", expMs)
+	}
+
+	// 20 minutes left: inside the new 30 minute margin (would NOT refresh under the old 5m).
+	store(20 * time.Minute)
+	execSvc := NewExecutionService(st, vault, nil, nil, "http://127.0.0.1:8080", mgr)
+	ep, err := execSvc.loadDecryptedModelEndpoint(ctx, prof.Id, false)
+	if err != nil {
+		t.Fatalf("loadDecryptedModelEndpoint: %v", err)
+	}
+	if refreshCalls.Load() != 1 || ep.ApiKey != "margin-access-refreshed" {
+		t.Fatalf("expected refresh with 20m left, refreshed=%d", refreshCalls.Load())
+	}
+	got, err := strconv.ParseInt(ep.ExtraHeaders[ChatGPTTokenExpiresAtHeader], 10, 64)
+	if err != nil {
+		t.Fatalf("dispatch endpoint missing expiry header: %v (%v)", err, ep.ExtraHeaders)
+	}
+	if remaining := time.Until(time.UnixMilli(got)); remaining < 55*time.Minute || remaining > 61*time.Minute {
+		t.Fatalf("unexpected dispatched expiry, remaining=%v", remaining)
+	}
+	if ep.ExtraHeaders["x-custom"] != "1" {
+		t.Fatalf("profile extra headers lost: %v", ep.ExtraHeaders)
+	}
+	stored, err := st.GetModelProfile(ctx, prof.Id)
+	if err != nil {
+		t.Fatalf("GetModelProfile: %v", err)
+	}
+	if _, leaked := stored.Profile.ExtraHeaders[ChatGPTTokenExpiresAtHeader]; leaked {
+		t.Fatalf("expiry header must not be persisted into the stored profile")
+	}
+
+	if !IsInternalEndpointHeader(ChatGPTTokenExpiresAtHeader) || IsInternalEndpointHeader("x-custom") {
+		t.Fatalf("IsInternalEndpointHeader misclassified headers")
+	}
+	if chatGPTRefreshExpiryPrefix+strconv.FormatInt(got, 10) != "expires_at_unix_ms="+strconv.FormatInt(got, 10) {
+		t.Fatalf("unexpected refresh expiry prefix")
+	}
 }

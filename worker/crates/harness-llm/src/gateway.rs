@@ -1,20 +1,154 @@
 use super::*;
+use base64::Engine;
 use reqwest::header::{HeaderValue, AUTHORIZATION, RETRY_AFTER};
 use std::{
     sync::Arc,
-    time::{Duration, SystemTime},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+/// A ChatGPT access token refreshed through the Control Plane, with its optional expiry
+/// (Unix milliseconds). Kept strictly in memory.
+#[derive(Clone)]
+pub struct RefreshedToken {
+    pub access_token: String,
+    pub expires_at_unix_ms: Option<i64>,
+}
+
+impl RefreshedToken {
+    pub fn new(access_token: impl Into<String>) -> Self {
+        Self {
+            access_token: access_token.into(),
+            expires_at_unix_ms: None,
+        }
+    }
+}
+
+impl std::fmt::Debug for RefreshedToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RefreshedToken")
+            .field("access_token", &"***")
+            .field("expires_at_unix_ms", &self.expires_at_unix_ms)
+            .finish()
+    }
+}
+
 type Refresh = Arc<
-    dyn Fn(String) -> futures_util::future::BoxFuture<'static, Result<String, String>>
+    dyn Fn(String) -> futures_util::future::BoxFuture<'static, Result<RefreshedToken, String>>
         + Send
         + Sync,
 >;
 
+/// Internal transport key set by the Control Plane in `ModelEndpoint.extra_headers` carrying the
+/// dispatched ChatGPT access token expiry (Unix ms). Never forwarded to a provider.
+pub const CHATGPT_TOKEN_EXPIRES_AT_HEADER: &str = "x-harness-chatgpt-token-expires-at-unix-ms";
+/// Prefix of the expiry carried by the Control Plane in `TokenRefreshResponse.error` on success.
+pub const CHATGPT_REFRESH_EXPIRY_PREFIX: &str = "expires_at_unix_ms=";
+/// Refresh proactively when the ChatGPT token has at most this long left.
+const PROACTIVE_REFRESH_WINDOW_MS: i64 = 5 * 60 * 1000;
+
+#[derive(Clone)]
+struct CachedToken {
+    key: SecretApiKey,
+    expires_at_unix_ms: Option<i64>,
+}
+
 #[derive(Default)]
 pub(super) struct Credentials {
     refresh: Option<Refresh>,
-    tokens: tokio::sync::Mutex<HashMap<String, Result<SecretApiKey, String>>>,
+    tokens: tokio::sync::Mutex<HashMap<String, Result<CachedToken, String>>>,
+}
+
+fn now_unix_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Parses the expiry the Control Plane puts in a successful refresh response's `error` field.
+pub fn parse_refresh_expiry(error_field: &str) -> Option<i64> {
+    error_field
+        .trim()
+        .strip_prefix(CHATGPT_REFRESH_EXPIRY_PREFIX)
+        .and_then(|v| v.trim().parse::<i64>().ok())
+        .filter(|v| *v > 0)
+}
+
+/// Reads the `exp` claim (seconds) from a JWT access token without verifying it.
+fn jwt_expiry_unix_ms(token: &str) -> Option<i64> {
+    let mut parts = token.split('.');
+    let (_h, payload, _s) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() {
+        return None;
+    }
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(payload.trim_end_matches('='))
+        .ok()?;
+    let claims: Value = serde_json::from_slice(&bytes).ok()?;
+    let exp = claims.get("exp")?.as_f64()?;
+    (exp > 0.0).then_some((exp * 1000.0) as i64)
+}
+
+fn parse_expiry_header(value: &str) -> Option<i64> {
+    value.trim().parse::<i64>().ok().filter(|v| *v > 0)
+}
+
+/// Safe diagnostic response headers for provider errors. Never includes auth/cookie headers.
+fn diagnostic_suffix(headers: &reqwest::header::HeaderMap) -> String {
+    let mut parts = Vec::new();
+    for name in ["x-openai-authorization-error", "x-request-id"] {
+        if let Some(v) = headers.get(name).and_then(|v| v.to_str().ok()) {
+            let v: String = v.chars().filter(|c| !c.is_control()).take(128).collect();
+            parts.push(format!("{name}: {v}"));
+        }
+    }
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" [{}]", parts.join(", "))
+    }
+}
+
+fn is_null_or_absent(v: Option<&Value>) -> bool {
+    matches!(v, None | Some(Value::Null))
+}
+
+/// The ChatGPT backend answers an expired/invalid OAuth token with a generic
+/// `{"error":{"message":"Bad Request","type":null,"code":null,"param":null},"status":400}`
+/// (often with `x-openai-authorization-error`) instead of 401.
+fn is_chatgpt_auth_400(headers: &reqwest::header::HeaderMap, body: &str) -> bool {
+    if headers.contains_key("x-openai-authorization-error") {
+        return true;
+    }
+    let Ok(v) = serde_json::from_str::<Value>(body) else {
+        return false;
+    };
+    let Some(err) = v.get("error").filter(|e| e.is_object()) else {
+        return false;
+    };
+    err.get("message").and_then(Value::as_str) == Some("Bad Request")
+        && is_null_or_absent(err.get("type"))
+        && is_null_or_absent(err.get("code"))
+        && is_null_or_absent(err.get("param"))
+}
+
+/// Removes `prompt_cache_options.comparison_response_id`; drops `prompt_cache_options` if empty.
+fn strip_comparison_response_id(body: &mut Value) -> bool {
+    let Some(opts) = body
+        .get_mut("prompt_cache_options")
+        .and_then(Value::as_object_mut)
+    else {
+        return false;
+    };
+    if opts.remove("comparison_response_id").is_none() {
+        return false;
+    }
+    if opts.is_empty() {
+        if let Some(obj) = body.as_object_mut() {
+            obj.remove("prompt_cache_options");
+        }
+    }
+    true
 }
 
 fn retry_after(value: &str) -> Option<Duration> {
@@ -131,6 +265,14 @@ fn downgrade(body: &mut Value, error: &str, implicit_limit: bool) -> bool {
     false
 }
 
+fn set_bearer(request: &mut reqwest::Request, key: &SecretApiKey) -> Result<(), LlmError> {
+    let mut value = HeaderValue::from_str(&format!("Bearer {}", key.expose()))
+        .map_err(|_| LlmError::Config("invalid OAuth token".into()))?;
+    value.set_sensitive(true);
+    request.headers_mut().insert(AUTHORIZATION, value);
+    Ok(())
+}
+
 impl LlmClient {
     pub fn with_refresh(mut self, refresh: Refresh) -> Self {
         self.credentials = Arc::new(Credentials {
@@ -138,6 +280,47 @@ impl LlmClient {
             ..Default::default()
         });
         self
+    }
+
+    /// Forces a ChatGPT token refresh through the Control Plane and caches the result in memory.
+    /// Returns the provider status text used in error messages on failure.
+    async fn force_refresh_chatgpt(
+        &self,
+        profile_id: &str,
+        cancel: &CancellationToken,
+        cache_failure: bool,
+    ) -> Result<Result<(), String>, LlmError> {
+        let Some(refresh) = &self.credentials.refresh else {
+            return Ok(Err("刷新不可用".into()));
+        };
+        let mut tokens = self.credentials.tokens.lock().await;
+        let result = tokio::select! {
+            _=cancel.cancelled()=>return Err(LlmError::Cancelled),
+            result=refresh(profile_id.to_string())=>result,
+        };
+        match result {
+            Ok(t) if !t.access_token.trim().is_empty() => {
+                let expires_at_unix_ms = t
+                    .expires_at_unix_ms
+                    .filter(|v| *v > 0)
+                    .or_else(|| jwt_expiry_unix_ms(&t.access_token));
+                tokens.insert(
+                    profile_id.to_string(),
+                    Ok(CachedToken {
+                        key: SecretApiKey::new(t.access_token),
+                        expires_at_unix_ms,
+                    }),
+                );
+                Ok(Ok(()))
+            }
+            Ok(_) => Ok(Err("控制端返回了空令牌".into())),
+            Err(e) => {
+                if cache_failure {
+                    tokens.insert(profile_id.to_string(), Err(e.clone()));
+                }
+                Ok(Err(e))
+            }
+        }
     }
 
     pub(super) async fn send_json(
@@ -148,21 +331,84 @@ impl LlmClient {
         cancel: &CancellationToken,
     ) -> Result<reqwest::Response, LlmError> {
         let chatgpt = ep.kind == ProviderKind::Chatgpt as i32;
+        // At most one forced auth refresh-retry and one comparison_response_id strip-retry.
+        let mut auth_retried = false;
+        let mut comparison_stripped = false;
+        let mut proactive_checked = false;
+        // Expiry supplied by the Control Plane for the dispatched token (internal header).
+        let dispatched_expiry = ep
+            .extra_headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(CHATGPT_TOKEN_EXPIRES_AT_HEADER))
+            .and_then(|(_, v)| parse_expiry_header(v));
         loop {
             let mut request = builder
                 .try_clone()
                 .ok_or_else(|| LlmError::Config("request cannot be retried".into()))?
                 .json(&body)
                 .build()?;
-            let mut refreshed = false;
+            // Internal HarnessGroup metadata headers must never reach a provider.
+            let internal: Vec<_> = request
+                .headers()
+                .keys()
+                .filter(|k| k.as_str().starts_with("x-harness-"))
+                .cloned()
+                .collect();
+            for k in internal {
+                request.headers_mut().remove(k);
+            }
             if chatgpt {
-                if let Some(result) = self.credentials.tokens.lock().await.get(&ep.profile_id) {
-                    let key = result.as_ref().map_err(|e| LlmError::Config(e.clone()))?;
-                    let mut value = HeaderValue::from_str(&format!("Bearer {}", key.expose()))
-                        .map_err(|_| LlmError::Config("invalid OAuth token".into()))?;
-                    value.set_sensitive(true);
-                    request.headers_mut().insert(AUTHORIZATION, value);
-                    refreshed = true;
+                // Resolve the token currently in use: a refreshed in-memory token, otherwise the
+                // dispatched endpoint token (already set as the request's bearer header).
+                let cached = self
+                    .credentials
+                    .tokens
+                    .lock()
+                    .await
+                    .get(&ep.profile_id)
+                    .cloned();
+                let expiry = match cached {
+                    Some(Ok(c)) => {
+                        set_bearer(&mut request, &c.key)?;
+                        c.expires_at_unix_ms
+                    }
+                    Some(Err(e)) => return Err(LlmError::Config(e)),
+                    None => {
+                        let jwt_exp = request
+                            .headers()
+                            .get(AUTHORIZATION)
+                            .and_then(|v| v.to_str().ok())
+                            .and_then(|v| v.strip_prefix("Bearer "))
+                            .and_then(jwt_expiry_unix_ms);
+                        dispatched_expiry.or(jwt_exp)
+                    }
+                };
+                if !proactive_checked && self.credentials.refresh.is_some() {
+                    proactive_checked = true;
+                    if let Some(exp) = expiry {
+                        if exp - now_unix_ms() <= PROACTIVE_REFRESH_WINDOW_MS {
+                            match self
+                                .force_refresh_chatgpt(&ep.profile_id, cancel, false)
+                                .await?
+                            {
+                                Ok(()) => {
+                                    if let Some(Ok(c)) = self
+                                        .credentials
+                                        .tokens
+                                        .lock()
+                                        .await
+                                        .get(&ep.profile_id)
+                                    {
+                                        set_bearer(&mut request, &c.key)?;
+                                    }
+                                }
+                                Err(e) => tracing::warn!(
+                                    "ChatGPT token for profile {} is near expiry; proactive refresh failed: {e}",
+                                    ep.profile_id
+                                ),
+                            }
+                        }
+                    }
                 }
             }
             let resp = tokio::select! {
@@ -173,35 +419,74 @@ impl LlmClient {
             if resp.status().is_success() {
                 return Ok(resp);
             }
-            if chatgpt && status == 401 && !refreshed {
-                if let Some(refresh) = &self.credentials.refresh {
-                    let mut tokens = self.credentials.tokens.lock().await;
-                    if !tokens.contains_key(&ep.profile_id) {
-                        let token = tokio::select! {
-                            _=cancel.cancelled()=>return Err(LlmError::Cancelled),
-                            result=refresh(ep.profile_id.clone())=>result.map_err(|e|format!("ChatGPT HTTP 401，刷新失败：{e}")),
-                        };
-                        tokens.insert(ep.profile_id.clone(), token.map(SecretApiKey::new));
-                    }
-                    continue;
-                }
+            let diag = diagnostic_suffix(resp.headers());
+            if chatgpt
+                && status == 401
+                && !auth_retried
+                && self.credentials.refresh.is_some()
+                && !self
+                    .credentials
+                    .tokens
+                    .lock()
+                    .await
+                    .contains_key(&ep.profile_id)
+            {
+                auth_retried = true;
+                self.force_refresh_chatgpt(&ep.profile_id, cancel, true)
+                    .await?
+                    .map_err(|e| {
+                        LlmError::Config(format!("ChatGPT HTTP 401，刷新失败：{e}{diag}"))
+                    })?;
+                continue;
             }
-            let wait = resp
-                .headers()
+            let resp_headers = resp.headers().clone();
+            let wait = resp_headers
                 .get(RETRY_AFTER)
                 .and_then(|v| retry_after(v.to_str().ok()?));
             let text = tokio::select! {_=cancel.cancelled()=>return Err(LlmError::Cancelled),t=resp.text()=>t.unwrap_or_default()};
+            if chatgpt
+                && status == 400
+                && !auth_retried
+                && self.credentials.refresh.is_some()
+                && is_chatgpt_auth_400(&resp_headers, &text)
+            {
+                auth_retried = true;
+                match self
+                    .force_refresh_chatgpt(&ep.profile_id, cancel, false)
+                    .await?
+                {
+                    Ok(()) => {
+                        tracing::warn!(
+                            "ChatGPT HTTP 400 looks like an authorization failure{diag}; refreshed token and retrying"
+                        );
+                        continue;
+                    }
+                    Err(e) => tracing::warn!(
+                        "ChatGPT HTTP 400 looks like an authorization failure{diag}; token refresh failed: {e}"
+                    ),
+                }
+            }
             if matches!(status, 400 | 422) && downgrade(&mut body, &text, ep.max_tokens <= 0) {
                 continue;
             }
-            let mut err = make_status_err(
-                status,
-                if chatgpt {
-                    chatgpt_plan_error_hint(&text).unwrap_or(text)
-                } else {
-                    text
-                },
-            );
+            if chatgpt
+                && status == 400
+                && !comparison_stripped
+                && strip_comparison_response_id(&mut body)
+            {
+                comparison_stripped = true;
+                tracing::warn!(
+                    "ChatGPT HTTP 400{diag}; retrying once without prompt_cache_options.comparison_response_id"
+                );
+                continue;
+            }
+            let mut text = if chatgpt {
+                chatgpt_plan_error_hint(&text).unwrap_or(text)
+            } else {
+                text
+            };
+            text.push_str(&diag);
+            let mut err = make_status_err(status, text);
             if let LlmError::ApiStatus { retry_after, .. } = &mut err {
                 *retry_after = wait
             }
@@ -235,12 +520,373 @@ mod tests {
             .get("prompt_cache_breakpoint")
             .is_none());
         assert_eq!(responses["input"][0]["content"][0]["text"], "sys");
-        assert!(responses["tools"][0]["parameters"]["properties"]["prompt_cache_breakpoint"].is_object());
+        assert!(
+            responses["tools"][0]["parameters"]["properties"]["prompt_cache_breakpoint"]
+                .is_object()
+        );
         assert!(!downgrade(&mut responses, rejected, true));
         assert_eq!(retry_after("2"), Some(Duration::from_secs(2)));
         assert_eq!(
             retry_after("Sun, 06 Nov 1994 08:49:37 GMT"),
             Some(Duration::ZERO)
         );
+    }
+
+    #[test]
+    fn chatgpt_auth_400_detection_and_comparison_strip() {
+        let h = reqwest::header::HeaderMap::new();
+        let generic = r#"{"error":{"message":"Bad Request","type":null,"code":null,"param":null},"status":400}"#;
+        assert!(is_chatgpt_auth_400(&h, generic));
+        assert!(is_chatgpt_auth_400(
+            &h,
+            r#"{"error":{"message":"Bad Request"}}"#
+        ));
+        assert!(!is_chatgpt_auth_400(
+            &h,
+            r#"{"error":{"message":"Bad Request","type":"invalid_request_error"}}"#
+        ));
+        assert!(!is_chatgpt_auth_400(
+            &h,
+            r#"{"error":{"message":"unsupported parameter","param":"x"}}"#
+        ));
+        let mut with_hdr = reqwest::header::HeaderMap::new();
+        with_hdr.insert(
+            "x-openai-authorization-error",
+            HeaderValue::from_static("400"),
+        );
+        assert!(is_chatgpt_auth_400(&with_hdr, "whatever"));
+        assert_eq!(
+            diagnostic_suffix(&with_hdr),
+            " [x-openai-authorization-error: 400]"
+        );
+
+        let mut body = json!({"prompt_cache_options":{"comparison_response_id":"resp_1"}});
+        assert!(strip_comparison_response_id(&mut body));
+        assert!(body.get("prompt_cache_options").is_none());
+        assert!(!strip_comparison_response_id(&mut body));
+        let mut body = json!({"prompt_cache_options":{"comparison_response_id":"r","mode":"x"}});
+        assert!(strip_comparison_response_id(&mut body));
+        assert_eq!(body["prompt_cache_options"], json!({"mode":"x"}));
+
+        assert_eq!(
+            parse_refresh_expiry("expires_at_unix_ms=1700000000000"),
+            Some(1700000000000)
+        );
+        assert_eq!(parse_refresh_expiry("请重新登录 ChatGPT"), None);
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod chatgpt_token_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    struct Reply {
+        status: &'static str,
+        headers: Vec<(&'static str, &'static str)>,
+        body: String,
+    }
+
+    const GENERIC_400: &str =
+        r#"{"error":{"message":"Bad Request","type":null,"code":null,"param":null},"status":400}"#;
+    const OK_SSE: &str = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\ndata: [DONE]\n\n";
+
+    fn ok() -> Reply {
+        Reply {
+            status: "200 OK",
+            headers: vec![("Content-Type", "text/event-stream")],
+            body: OK_SSE.into(),
+        }
+    }
+    fn bad(headers: Vec<(&'static str, &'static str)>, body: &str) -> Reply {
+        Reply {
+            status: "400 Bad Request",
+            headers,
+            body: body.into(),
+        }
+    }
+
+    /// Serves replies in order (last reply repeats) and records raw requests.
+    async fn serve(replies: Vec<Reply>) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen2 = seen.clone();
+        tokio::spawn(async move {
+            let mut i = 0usize;
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    return;
+                };
+                let mut buf = Vec::new();
+                let mut tmp = [0u8; 4096];
+                loop {
+                    let n = socket.read(&mut tmp).await.unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&tmp[..n]);
+                    let text = String::from_utf8_lossy(&buf).to_string();
+                    if let Some(pos) = text.find("\r\n\r\n") {
+                        let len = text[..pos]
+                            .lines()
+                            .find_map(|l| {
+                                let (k, v) = l.split_once(':')?;
+                                k.eq_ignore_ascii_case("content-length")
+                                    .then(|| v.trim().parse::<usize>().unwrap_or(0))
+                            })
+                            .unwrap_or(0);
+                        if buf.len() >= pos + 4 + len {
+                            break;
+                        }
+                    }
+                }
+                seen2
+                    .lock()
+                    .unwrap()
+                    .push(String::from_utf8_lossy(&buf).to_string());
+                let r = &replies[i.min(replies.len() - 1)];
+                i += 1;
+                let mut resp = format!(
+                    "HTTP/1.1 {}\r\nContent-Length: {}\r\nConnection: close\r\n",
+                    r.status,
+                    r.body.len()
+                );
+                for (k, v) in &r.headers {
+                    resp.push_str(&format!("{k}: {v}\r\n"));
+                }
+                resp.push_str("\r\n");
+                resp.push_str(&r.body);
+                let _ = socket.write_all(resp.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            }
+        });
+        (format!("http://{addr}/v1"), seen)
+    }
+
+    fn ep(url: String, expires_at_ms: Option<i64>) -> ModelEndpoint {
+        let mut extra_headers = HashMap::new();
+        if let Some(e) = expires_at_ms {
+            extra_headers.insert(CHATGPT_TOKEN_EXPIRES_AT_HEADER.to_string(), e.to_string());
+        }
+        ModelEndpoint {
+            profile_id: "p1".into(),
+            kind: ProviderKind::Chatgpt as i32,
+            base_url: url,
+            api_key: "dispatched-token".into(),
+            model: "gpt-5".into(),
+            stream: true,
+            extra_headers,
+            ..Default::default()
+        }
+    }
+
+    fn req(comparison: Option<&str>) -> LlmRequest {
+        LlmRequest {
+            system: String::new(),
+            messages: vec![ChatMessage {
+                role: "user".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("hi".to_string())),
+                }],
+                ..Default::default()
+            }],
+            tools: vec![],
+            prompt_cache_key: None,
+            runtime_context: None,
+            comparison_response_id: comparison.map(str::to_string),
+        }
+    }
+
+    fn client(counter: Arc<AtomicUsize>, result: Result<RefreshedToken, String>) -> LlmClient {
+        LlmClient::new().with_refresh(Arc::new(move |_| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            let result = result.clone();
+            Box::pin(async move { result })
+        }))
+    }
+
+    async fn run(
+        c: &LlmClient,
+        ep: &ModelEndpoint,
+        r: &LlmRequest,
+    ) -> Result<LlmResponse, LlmError> {
+        c.complete_streaming(ep, r, &CancellationToken::new(), |_| {})
+            .await
+    }
+
+    fn lower(s: &str) -> String {
+        s.to_ascii_lowercase()
+    }
+
+    #[tokio::test]
+    async fn proactive_refresh_when_dispatched_token_near_expiry() {
+        let (url, seen) = serve(vec![ok()]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Ok(RefreshedToken::new("fresh-token")));
+        let e = ep(url, Some(now_unix_ms() + 2 * 60 * 1000));
+        run(&c, &e, &req(None)).await.unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        let reqs = seen.lock().unwrap();
+        assert!(lower(&reqs[0]).contains("authorization: bearer fresh-token"));
+        assert!(
+            !lower(&reqs[0]).contains("x-harness-"),
+            "internal header leaked: {}",
+            reqs[0]
+        );
+    }
+
+    #[tokio::test]
+    async fn proactive_refresh_when_dispatched_token_already_expired() {
+        let (url, seen) = serve(vec![ok()]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Ok(RefreshedToken::new("fresh-token")));
+        run(&c, &ep(url, Some(now_unix_ms() - 1000)), &req(None))
+            .await
+            .unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        assert!(lower(&seen.lock().unwrap()[0]).contains("bearer fresh-token"));
+    }
+
+    #[tokio::test]
+    async fn no_proactive_refresh_when_plenty_of_time_remains() {
+        let (url, seen) = serve(vec![ok()]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Ok(RefreshedToken::new("fresh-token")));
+        let e = ep(url, Some(now_unix_ms() + 40 * 60 * 1000));
+        run(&c, &e, &req(None)).await.unwrap();
+        run(&c, &e, &req(None)).await.unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 0);
+        let reqs = seen.lock().unwrap();
+        assert!(lower(&reqs[0]).contains("bearer dispatched-token"));
+        assert!(!lower(&reqs[0]).contains("x-harness-"));
+    }
+
+    #[tokio::test]
+    async fn proactive_refresh_failure_falls_back_to_current_token() {
+        let (url, seen) = serve(vec![ok()]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Err("control offline".into()));
+        run(&c, &ep(url, Some(now_unix_ms() + 1000)), &req(None))
+            .await
+            .unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        assert!(lower(&seen.lock().unwrap()[0]).contains("bearer dispatched-token"));
+    }
+
+    #[tokio::test]
+    async fn refreshed_token_expiry_from_control_plane_drives_later_proactive_refresh() {
+        let (url, _) = serve(vec![ok()]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(
+            n.clone(),
+            Ok(RefreshedToken {
+                access_token: "short-lived".into(),
+                expires_at_unix_ms: Some(now_unix_ms() + 60 * 1000),
+            }),
+        );
+        let e = ep(url, Some(now_unix_ms() + 60 * 1000));
+        run(&c, &e, &req(None)).await.unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        run(&c, &e, &req(None)).await.unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn jwt_exp_claim_used_when_control_plane_sends_no_expiry() {
+        let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(format!("{{\"exp\":{}}}", now_unix_ms() / 1000 + 60));
+        let (url, _) = serve(vec![ok()]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Ok(RefreshedToken::new("fresh-token")));
+        let mut e = ep(url, None);
+        e.api_key = format!("eyJhbGciOiJIUzI1NiJ9.{payload}.sig");
+        run(&c, &e, &req(None)).await.unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn chatgpt_400_with_authorization_error_header_force_refreshes_once() {
+        let (url, seen) = serve(vec![
+            bad(
+                vec![("x-openai-authorization-error", "400")],
+                r#"{"detail":"nope"}"#,
+            ),
+            ok(),
+        ])
+        .await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Ok(RefreshedToken::new("fresh-token")));
+        run(&c, &ep(url, None), &req(None)).await.unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        let reqs = seen.lock().unwrap();
+        assert_eq!(reqs.len(), 2);
+        assert!(lower(&reqs[1]).contains("bearer fresh-token"));
+    }
+
+    #[tokio::test]
+    async fn chatgpt_generic_400_bad_request_force_refreshes_at_most_once() {
+        let (url, seen) = serve(vec![bad(vec![], GENERIC_400)]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Ok(RefreshedToken::new("fresh-token")));
+        let err = run(&c, &ep(url, None), &req(None)).await.unwrap_err();
+        assert!(err.to_string().contains("400"), "{err}");
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn chatgpt_400_strips_comparison_response_id_and_retries_once() {
+        let param_400 = r#"{"error":{"message":"Invalid prompt_cache_options","type":"invalid_request_error","code":"invalid_parameter","param":"prompt_cache_options"}}"#;
+        let (url, seen) = serve(vec![bad(vec![], param_400), ok()]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Ok(RefreshedToken::new("fresh-token")));
+        run(&c, &ep(url, None), &req(Some("resp_prev")))
+            .await
+            .unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 0, "non-auth 400 must not refresh");
+        let reqs = seen.lock().unwrap();
+        assert_eq!(reqs.len(), 2);
+        assert!(reqs[0].contains("comparison_response_id"));
+        assert!(!reqs[1].contains("comparison_response_id"));
+        assert!(!reqs[1].contains("prompt_cache_options"));
+    }
+
+    #[tokio::test]
+    async fn chatgpt_generic_400_after_refresh_retry_then_strips_comparison_id_once() {
+        let (url, seen) = serve(vec![bad(vec![], GENERIC_400)]).await;
+        let n = Arc::new(AtomicUsize::new(0));
+        let c = client(n.clone(), Ok(RefreshedToken::new("fresh-token")));
+        let err = run(&c, &ep(url, None), &req(Some("resp_prev")))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("400"));
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        let reqs = seen.lock().unwrap();
+        assert_eq!(reqs.len(), 3, "original + auth retry + strip retry");
+        assert!(reqs[1].contains("comparison_response_id"));
+        assert!(!reqs[2].contains("comparison_response_id"));
+    }
+
+    #[tokio::test]
+    async fn provider_errors_surface_diagnostic_headers() {
+        let (url, _) = serve(vec![bad(
+            vec![
+                ("x-openai-authorization-error", "400"),
+                ("x-request-id", "req_abc123"),
+            ],
+            GENERIC_400,
+        )])
+        .await;
+        // No refresh callback: error returned directly with diagnostics.
+        let err = run(&LlmClient::new(), &ep(url, None), &req(None))
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("x-openai-authorization-error: 400"), "{err}");
+        assert!(err.contains("x-request-id: req_abc123"), "{err}");
+        assert!(!err.contains("dispatched-token"), "{err}");
     }
 }

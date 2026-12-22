@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -193,11 +194,17 @@ func (s *WorkerTunnelService) OpenTunnel(
 					refreshCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 					defer cancel()
 					result := &v1.TokenRefreshResponse{RequestId: q.RequestId}
-					token, err := s.oauth.AccessToken(refreshCtx, q.ProfileId, true)
+					token, expiresAtMs, err := s.oauth.AccessTokenWithExpiry(refreshCtx, q.ProfileId, true)
 					if err != nil || token == "" {
 						result.Error = "请重新登录 ChatGPT"
 					} else {
 						result.AccessToken = token
+						if expiresAtMs > 0 {
+							// Backward-compatible expiry transport: on success `error` is unused (workers
+							// only read it when access_token is empty), so carry the expiry there as
+							// "expires_at_unix_ms=<n>" without changing the wire schema.
+							result.Error = chatGPTRefreshExpiryPrefix + strconv.FormatInt(expiresAtMs, 10)
+						}
 					}
 					conn.Send(&v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_Refreshed{Refreshed: result}})
 				}()

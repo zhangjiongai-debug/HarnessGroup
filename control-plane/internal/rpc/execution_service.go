@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -940,9 +941,21 @@ func (s *ExecutionService) loadDecryptedModelProfileAndEndpoint(ctx context.Cont
 	if p.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
 		// Obtain a fresh in-memory OAuth access token (auto-refreshing near expiry).
 		// The token is injected into TaskDispatchBundle strictly in memory for the worker.
-		apiKey, err = s.oauth.AccessToken(ctx, p.Id, false)
+		var expiresAtMs int64
+		apiKey, expiresAtMs, err = s.oauth.AccessTokenWithExpiry(ctx, p.Id, false)
 		if err != nil {
 			return nil, nil, err
+		}
+		if expiresAtMs > 0 {
+			// Tell the worker when this token expires so it can refresh proactively.
+			// Copied so the stored profile's header map is never mutated.
+			headers := make(map[string]string, len(p.ExtraHeaders)+1)
+			for k, v := range p.ExtraHeaders {
+				headers[k] = v
+			}
+			headers[ChatGPTTokenExpiresAtHeader] = strconv.FormatInt(expiresAtMs, 10)
+			p = proto.Clone(p).(*v1.ModelProfile)
+			p.ExtraHeaders = headers
 		}
 		if strings.TrimSpace(baseURL) == "" {
 			baseURL = chatGPTAPIBase
