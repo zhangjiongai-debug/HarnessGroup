@@ -12,3 +12,5 @@ prost-types = "0.14"
 serde = { version = "1.0", features = ["derive"] }
 tonic = { version = "0.14", features = ["transport", "gzip"] }
 tonic-prost = "0.14"
+
+[lints]

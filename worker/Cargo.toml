@@ -11,7 +11,6 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
@@ -19,23 +18,17 @@ expect_used = "deny"
 
 [workspace.dependencies]
 anyhow = "1.0"
-async-trait = "0.1"
 base64 = "0.22"
 bytes = "1.10"
 clap = { version = "4.5", features = ["derive", "env"] }
 dashmap = "6.1"
 flate2 = "1.1"
-futures-core = "0.3"
 futures-util = "0.3"
 harness-proto = { path = "../gen/rust" }
 hex = "0.4"
 ignore = "0.4"
 libc = "0.2"
-pbjson = "0.8"
-pbjson-types = "0.8"
 prost = "0.14"
-prost-types = "0.14"
-rand = "0.9"
 regex = "1.11"
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
@@ -49,7 +42,6 @@ tokio = { version = "1.44", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync", "net"] }
 tokio-util = { version = "0.7", features = ["rt", "io"] }
 tonic = { version = "0.14", features = ["transport", "gzip", "tls-ring", "tls-webpki-roots"] }
-tonic-prost = "0.14"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1.15", features = ["v4"] }

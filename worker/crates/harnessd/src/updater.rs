@@ -112,8 +112,6 @@ struct ReleaseManifest {
     tag_name: String,
     version: String,
     #[serde(default)]
-    commit: String,
-    #[serde(default)]
     assets: HashMap<String, PlatformAsset>,
 }
 
