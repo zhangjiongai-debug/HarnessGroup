@@ -73,11 +73,22 @@ struct ChatWorkbenchColumn: View {
         }) { BackgroundTaskCard(task: $0) }
     }
 
-    private var compactReceipt: some View {
-        let duration = store.compactDuration.map { "（\($0)）" } ?? ""
-        return Label("上下文压缩完成" + duration, systemImage: "checkmark.circle")
-            .font(.callout).foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    private func timelineRows(running: Bool) -> [TurnTimeline.Row] {
+        store.turnTimeline.rows(
+            for: store.activeSessionDetail?.messages ?? [], running: running, details: details
+        )
+    }
+
+    @ViewBuilder private func turnFooter(_ row: TurnTimeline.Row) -> some View {
+        if let seconds = row.totalSeconds {
+            Text("总耗时 " + TurnTimeline.elapsed(seconds))
+                .monospacedDigit().font(.callout).foregroundStyle(.secondary)
+        }
+        ForEach(row.receipts.indices, id: \.self) { index in
+            Label(row.receipts[index], systemImage: "checkmark.circle")
+                .font(.callout).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     @ViewBuilder private var runProgress: some View {
@@ -91,7 +102,7 @@ struct ChatWorkbenchColumn: View {
                 ProgressView().controlSize(.small)
                 Text("正在压缩上下文…")
                 TimelineView(.periodic(from: start, by: 1)) { tick in
-                    Text(EndpointStore.durationText(since: start, to: tick.date))
+                    Text(EndpointStore.durationText(since: start, to: store.runEndedAt ?? tick.date))
                 }
                 Spacer()
             }
@@ -104,9 +115,9 @@ struct ChatWorkbenchColumn: View {
                         ? "正在提交…" : store.runStatusDetail.isEmpty ? store.runStatus.badgeText : store.runStatusDetail
                 )
                 .lineLimit(2)
-                if let start = store.runStartedAt {
+                if store.isRunningTurn, let start = store.runStartedAt {
                     TimelineView(.periodic(from: start, by: 1)) { tick in
-                        compactElapsedText(from: start, to: tick.date)
+                        Text("耗时 " + TurnTimeline.elapsed(Int(tick.date.timeIntervalSince(start))))
                     }
                 }
                 Spacer()
@@ -143,77 +154,65 @@ struct ChatWorkbenchColumn: View {
         }
     }
 
-    /// Compact conversation view (精简显示), aligned 1:1 with HarnessStudio's progressView:
-    /// shows only user prompt bubbles, completed final replies, round/elapsed timer, todo checklist,
-    /// and pending approvals — hiding intermediate tool calls, tool results, and thinking blocks.
-    private var compactProgressView: some View {
-        let messages = store.activeSessionDetail?.messages ?? []
-        let requests = messages.indices.filter { messages[$0].isTaskAnchor }
-        let latestID = requests.last.map { messages[$0].id }
+    // A manual compact is a separate action, not a new assistant turn.
+    private var runningTurn: Bool {
+        store.compactStartedAt == nil && (store.isRunningTurn || store.submitting)
+    }
+
+    @ViewBuilder private func taskProgress(running: Bool) -> some View {
         let todos = store.activeSessionDetail?.todos ?? []
-        let running = store.isRunningTurn || store.submitting
+        agentCards
+        if !todos.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(todos) { item in
+                    let done = item.status == .completed
+                    let current = item.status == .inProgress
+                    HStack(alignment: .top, spacing: 8) {
+                        Group {
+                            if done {
+                                Image(systemName: "checkmark.circle")
+                                    .foregroundStyle(Color.primary.opacity(0.75))
+                            } else if current {
+                                FourDotSpinner(size: 14, animated: running)
+                            } else {
+                                Image(systemName: "circle")
+                                    .foregroundStyle(Color.secondary)
+                            }
+                        }
+                        .frame(width: 15, height: 15)
+                        .padding(.top, 1)
+                        Text(item.content)
+                            .foregroundStyle(done ? Color.secondary : Color.primary)
+                            .textSelection(.enabled)
+                        if current && !running {
+                            Text("停在此步")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var compactProgressView: some View {
+        let running = runningTurn
+        let rows = timelineRows(running: running)
+        let latestID = rows.last(where: { $0.message.isTaskAnchor })?.id
 
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ForEach(requests.indices, id: \.self) { turn in
-                        let request = messages[requests[turn]]
-                        compactRequestBubble(request).id(request.id)
-                        if request.isCompactSummary { compactReceipt }
-                        if turn + 1 < requests.count {
-                            let endIdx = requests[turn + 1] - 1
-                            if endIdx > requests[turn] {
-                                let reply = messages[endIdx]
-                                if reply.role == "assistant", !reply.hasToolUse, !reply.plainText.isEmpty {
-                                    compactAssistantReply(reply.plainText)
-                                }
-                            }
+                    ForEach(rows) { row in
+                        if row.message.isTaskAnchor {
+                            compactRequestBubble(row.message).id(row.id)
+                            if row.id == latestID { taskProgress(running: running) }
+                        } else if row.isReply {
+                            compactAssistantReply(row.message.plainText)
                         }
+                        turnFooter(row)
                     }
-
-                    agentCards
-                    if !todos.isEmpty {
-                        let doneCount = todos.filter { $0.status == .completed }.count
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("已完成 \(doneCount) / \(todos.count) 步")
-                                .font(.callout.weight(.medium))
-                                .foregroundStyle(.secondary)
-                            ForEach(Array(todos.enumerated()), id: \.element.id) { index, item in
-                                let done = item.status == .completed
-                                let current = item.status == .inProgress
-                                HStack(alignment: .top, spacing: 8) {
-                                    Group {
-                                        if done {
-                                            Image(systemName: "checkmark.circle")
-                                                .foregroundStyle(Color.primary.opacity(0.75))
-                                        } else if current {
-                                            FourDotSpinner(size: 14, animated: running)
-                                        } else {
-                                            Image(systemName: "circle")
-                                                .foregroundStyle(Color.secondary)
-                                        }
-                                    }
-                                    .frame(width: 15, height: 15)
-                                    .padding(.top, 1)
-                                    Text("第 \(index + 1) 步　\(item.content)")
-                                        .foregroundStyle(done ? Color.secondary : Color.primary)
-                                        .textSelection(.enabled)
-                                    if current && !running {
-                                        Text("停在此步")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if !running, let reply = messages.last, reply.role == "assistant",
-                       !reply.hasToolUse, !reply.plainText.isEmpty
-                    {
-                        compactAssistantReply(reply.plainText)
-                    }
-
+                    if latestID == nil { taskProgress(running: running) }
                     runProgress
                     ForEach(store.pendingInterrupts) { ApprovalCardView(request: $0) }
                     Color.clear.frame(height: 1).id("compact-end")
@@ -227,7 +226,11 @@ struct ChatWorkbenchColumn: View {
                 if store.compactResult != nil { proxy.scrollTo("compact-end", anchor: .bottom) }
             }
             .onChange(of: latestID, initial: true) { _, id in
-                if let id { proxy.scrollTo(id, anchor: .top) }
+                if rows.last?.receipts.isEmpty == false {
+                    proxy.scrollTo("compact-end", anchor: .bottom)
+                } else if let id {
+                    proxy.scrollTo(id, anchor: .top)
+                }
             }
             .onChange(of: store.pendingInterrupts.count) {
                 if !store.pendingInterrupts.isEmpty { proxy.scrollTo("compact-end", anchor: .bottom) }
@@ -271,19 +274,14 @@ struct ChatWorkbenchColumn: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func compactElapsedText(from start: Date, to end: Date) -> some View {
-        let seconds = max(0, Int(end.timeIntervalSince(start)))
-        return Text("耗时 " + String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60))
-    }
-
     private var transcript: some View {
         GeometryReader { viewport in
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
-                        ForEach(store.activeSessionDetail?.messages ?? []) { message in
-                            MessageBubbleView(message: message, details: details)
-                            if message.isCompactSummary { compactReceipt }
+                        ForEach(timelineRows(running: runningTurn)) { row in
+                            MessageBubbleView(message: row.message, details: details)
+                            turnFooter(row)
                         }
                         if let draft = store.liveDraft { LiveDraftBubbleView(draft: draft) }
                         agentCards

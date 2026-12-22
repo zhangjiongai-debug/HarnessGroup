@@ -52,7 +52,76 @@ struct ClientKitTestRunner {
         assert(!local.hasActiveUpdates && local.latestVersion == "1.2.0" && local.rows(for: []).isEmpty)
     }
 
+    static func testTurnPresentation() throws {
+        func event(_ json: String) throws -> RunEventDTO {
+            try JSONDecoder().decode(RunEventDTO.self, from: Data(json.utf8))
+        }
+        let round = try event(#"{"statusChanged":{"status":"RUN_STATUS_RUNNING","detail":"正在思考与执行 (第 13 轮)…","round":13}}"#)
+        assert(TurnPhase.change(for: round)?.label(round: 13, maxRounds: 0) == "正在思考 (第 13 轮)…")
+        let thinking = try event(#"{"streamDelta":{"messageId":"a","thinking":"..."}}"#)
+        let text = try event(#"{"streamDelta":{"messageId":"a","text":"answer"}}"#)
+        let tool = try event(#"{"streamDelta":{"messageId":"a","toolStart":{"toolUseId":"t","toolName":"glob"}}}"#)
+        let args = try event(#"{"streamDelta":{"messageId":"a","toolInput":{"toolUseId":"t","partialJson":"{}"}}}"#)
+        let approval = try event(#"{"statusChanged":{"status":"RUN_STATUS_WAITING_APPROVAL"}}"#)
+        let compact = try event(#"{"statusChanged":{"status":"RUN_STATUS_RUNNING","detail":"正在压缩上下文…"}}"#)
+        assert([thinking, tool, args, text, approval, compact].map(TurnPhase.change) == [.thinking, .executing, .executing, .thinking, nil, nil])
+        assert(TurnPhase.executing.label(round: 2, maxRounds: 5) == "正在执行 (第 2/5 轮)…")
+
+        let record = try JSONDecoder().decode(RunRecordDTO.self, from: Data(#"{"startedAtUnixMs":"10000","finishedAtUnixMs":341000}"#.utf8))
+        let start = Date(timeIntervalSince1970: Double(record.startedAtUnixMs) / 1000)
+        let end = Date(timeIntervalSince1970: Double(record.finishedAtUnixMs) / 1000)
+        assert(TurnTimeline.elapsed(-1) == "00:00:00" && TurnTimeline.elapsed(3601) == "01:00:01")
+        var timeline = TurnTimeline()
+        var question = ChatMessageDTO(id: "q", blocks: [.textBlock("问题")])
+        question.createdAtUnixMs = 10_000
+        let use = ChatMessageDTO(id: "use", role: "assistant", blocks: [.init(toolUse: ToolUseDTO())])
+        let result = ChatMessageDTO(id: "result", blocks: [.init(toolResult: ToolResultDTO(toolUseId: "t", content: "output"))])
+        var appended = try event("{}")
+        appended.messageAppended = use
+        assert(TurnPhase.change(for: appended) == .executing)
+        appended.messageAppended = result
+        assert(TurnPhase.change(for: appended) == .thinking)
+        var answer = ChatMessageDTO(id: "a", role: "assistant", blocks: [.textBlock("回答")])
+        answer.createdAtUnixMs = 338_000
+        let original = [question, use, result, answer]
+        assert(timeline.rows(for: original, running: true, details: false).map(\.id) == ["q"])
+        assert(timeline.rows(for: original, running: true, details: true).last?.totalSeconds == nil)
+        assert(timeline.rows(for: original, running: false, details: false).last?.totalSeconds == 328)
+        timeline.finish(messageID: answer.id, from: start, to: end)
+        let completed = timeline.rows(for: original, running: false, details: false)
+        assert(completed.map(\.id) == ["q", "a"] && completed.last?.isReply == true)
+        assert(TurnTimeline.elapsed(completed.last!.totalSeconds!) == "00:05:31")
+        assert(timeline.rows(for: original, running: false, details: true).map(\.id) == original.map(\.id))
+
+        var summary = ChatMessageDTO(id: "s", blocks: [.textBlock("[Context compacted]\n摘要")], synthetic: true)
+        summary.compactedRequest = "问题"
+        let receipt = "上下文压缩完成（用时 3 秒）"
+        assert(timeline.compact(before: original, after: [summary, answer], receipt: receipt))
+        var second = summary
+        second.id = "s2"
+        let nextQuestion = ChatMessageDTO(id: "q2", blocks: [.textBlock("下一问")])
+        let nextAnswer = ChatMessageDTO(id: "a2", role: "assistant", blocks: [.textBlock("下一答")])
+        let next = [summary, answer, nextQuestion, nextAnswer]
+        for details in [false, true] {
+            let rows = timeline.rows(for: next, running: false, details: details)
+            assert(rows.map(\.id) == ["q", "a", "q2", "a2"])
+            assert(rows[1].totalSeconds == 331 && rows[1].receipts == [receipt] && rows.last?.receipts == [])
+        }
+        assert(!timeline.compact(before: next, after: next, receipt: receipt))
+        assert(timeline.compact(before: next, after: [second], receipt: receipt))
+        let repeated = timeline.rows(for: [second], running: false, details: false)
+        assert(repeated.map(\.id) == ["q", "a", "q2", "a2"] && repeated[1].receipts == [receipt] && repeated.last?.receipts == [receipt])
+        var third = summary
+        third.id = "s3"
+        assert(timeline.compact(before: [second], after: [third], receipt: "再次压缩完成"))
+        let twice = timeline.rows(for: [third], running: false, details: true)
+        assert(twice.last?.receipts == [receipt, "再次压缩完成"] && twice.count == 4)
+        assert(timeline.rows(for: [nextQuestion], running: true, details: false).map(\.id) == ["q2"])
+        print("Turn phase, total duration and chronological compaction tests passed!")
+    }
+
     static func main() async throws {
+        try testTurnPresentation()
         testControlVersions()
         try testEndpointWorkerUpdates()
         let board = try JSONDecoder().decode(ProjectBoard.self, from: Data(#"{"tasks":[{"id":"t","subject":"test","owner":"dev","worktree":"tree","description":"","status":"running","level":1,"blockedBy":["a"]}],"plans":[{"id":"p","name":"dev","task":"t","body":"test","status":"pending","version":2,"feedback":""}]}"#.utf8))

@@ -112,7 +112,7 @@ final class EndpointStore: ObservableObject {
     /// When the running compaction started, nil when no compaction is running.
     @Published private(set) var compactStartedAt: Date?
     @Published private(set) var compactResult: String?
-    @Published private(set) var compactDuration: String?
+    @Published private(set) var turnTimeline = TurnTimeline()
     private var compactRunID = ""
     private var planModes: [String: Bool] =
         (UserDefaults.standard.dictionary(forKey: "composer.planModes") as? [String: Bool]) ?? [:]
@@ -425,6 +425,7 @@ final class EndpointStore: ObservableObject {
         let session: String
     }
     private var drafts: [DraftKey: ComposerDraft] = [:]
+    private var timelines: [DraftKey: TurnTimeline] = [:]
     private var draftKey: DraftKey { DraftKey(endpoint: selectedEndpointID, session: selectedSessionID) }
     private var currentDraft: ComposerDraft {
         get { ComposerDraft(text: composerText, attachments: composerAttachments) }
@@ -804,6 +805,7 @@ final class EndpointStore: ObservableObject {
         let revision = selectionRevision
         compactResult = nil
         compactStartedAt = Date()
+        runEndedAt = nil
         composerNotice = nil
         var req = SubmitTurnRequestDTO(
             projectId: selectedProjectID,
@@ -1221,6 +1223,7 @@ final class EndpointStore: ObservableObject {
         notifications.removeEndpoint(id)
         endpoints.removeAll { $0.id == id }
         endpointStates.removeValue(forKey: id)
+        timelines = timelines.filter { $0.key.endpoint != id }
         if endpoints.isEmpty {
             endpoints = [.defaultControlPlane]
         }
@@ -1238,6 +1241,9 @@ final class EndpointStore: ObservableObject {
         streamTask?.cancel()
         if !selectedSessionID.isEmpty {
             drafts[draftKey] = currentDraft.isEmpty ? nil : currentDraft
+            if !turnTimeline.isEmpty, endpoints.contains(where: { $0.id == selectedEndpointID }) {
+                timelines[draftKey] = turnTimeline
+            }
         }
         backgroundTasks = []
         selectedSessionID = id
@@ -1264,7 +1270,7 @@ final class EndpointStore: ObservableObject {
         loadingSession = false
         compactStartedAt = nil
         compactResult = nil
-        compactDuration = nil
+        turnTimeline = timelines.removeValue(forKey: draftKey) ?? TurnTimeline()
         compactRunID = ""
         composerNotice = nil
         planMode = planModes[sessionStateKey] ?? currentProject?.defaultPolicy?.planMode ?? false
@@ -1726,7 +1732,10 @@ final class EndpointStore: ObservableObject {
             do {
                 try await client.deleteSession(sessionID: id)
                 guard self.client(for: epID) === client else { return }
-                drafts[DraftKey(endpoint: epID, session: id)] = nil
+                let key = DraftKey(endpoint: epID, session: id)
+                drafts[key] = nil
+                timelines[key] = nil
+                if key == draftKey { turnTimeline = TurnTimeline() }
                 if epID == selectedEndpointID {
                     await reloadProjectScopedData()
                 } else if let list = try? await client.listSessions() {
@@ -1869,12 +1878,12 @@ final class EndpointStore: ObservableObject {
         }
         activeRunID = id
         runStatus = status
-        runStatusDetail = status.badgeText
+        runStatusDetail = status == .running ? TurnPhase.thinking.label(round: 0, maxRounds: 0) : status.badgeText
         pauseReason = .unspecified
         pauseDetail = ""
         goalUnverifiedReason = ""
         runRound = 0
-        runMaxRounds = Int32(runtimeSettings.effectiveInteractiveMaxTurns)
+        runMaxRounds = 0
         runStartedAt = Date()
         runEndedAt = nil
         liveDraft = nil
@@ -2055,7 +2064,7 @@ final class EndpointStore: ObservableObject {
                 if Task.isCancelled || selectionRevision != revision || activeRunID != runID { return }
                 if case .finished(let status) = outcome {
                     if !runStatus.isTerminal { runStatus = status }
-                    await finishStreamingRun(runID: runID, client: client, revision: revision, sessionID: sessionID)
+                    await finishStreamingRun(runID: runID, client: client, revision: revision, sessionID: sessionID, recovering: true)
                     return
                 }
 
@@ -2083,6 +2092,11 @@ final class EndpointStore: ObservableObject {
         // record can confirm a notification when we missed the terminal frame.
         if let rec = try? await client.getRun(runID: runID), rec.status.isTerminal {
             if !Task.isCancelled, rec.runId == runID, rec.sessionId == sessionID {
+                if activeRunID == runID, client === activeClient, sessionID == selectedSessionID,
+                   rec.startedAtUnixMs > 0, rec.finishedAtUnixMs >= rec.startedAtUnixMs {
+                    if compactRunID != runID { runStartedAt = Date(timeIntervalSince1970: Double(rec.startedAtUnixMs) / 1000) }
+                    runEndedAt = Date(timeIntervalSince1970: Double(rec.finishedAtUnixMs) / 1000)
+                }
                 notifications.finish(notice, status: rec.status)
             }
             return .finished(rec.status)
@@ -2091,12 +2105,27 @@ final class EndpointStore: ObservableObject {
     }
 
     /// Stream reached the end of the run: reload session state and report compaction result.
-    private func finishStreamingRun(runID: String, client: HarnessConnectClient, revision: Int, sessionID: String) async {
+    private func finishStreamingRun(
+        runID: String, client: HarnessConnectClient, revision: Int, sessionID: String, recovering: Bool = false
+    ) async {
+        let ended = runEndedAt ?? Date()
+        let wasCompactRun = compactRunID == runID
+        if runEndedAt == nil { runEndedAt = ended }
         let refreshed = try? await client.getSession(sessionID: sessionID)
+        guard !Task.isCancelled, selectionRevision == revision, activeRunID == runID else { return }
+        // After a disconnect the stream may have missed the final message as well
+        // as the terminal event. Never attribute its time to the next queued turn.
+        if recovering, !wasCompactRun, let start = runStartedAt {
+            let owner = refreshed?.summary?.activeRunId ?? ""
+            let messages = owner.isEmpty || owner == runID ? refreshed?.messages : nil
+            if let last = messages?.last ?? activeSessionDetail?.messages.last {
+                turnTimeline.finish(messageID: last.id, from: start, to: ended)
+            }
+        }
         let list = try? await client.listSessions()
         let mems = try? await client.listMemories(projectID: selectedProjectID)
         guard !Task.isCancelled, selectionRevision == revision, activeRunID == runID else { return }
-        let wasCompactRun = (compactRunID == runID)
+        let beforeCompact = wasCompactRun ? activeSessionDetail?.messages ?? [] : []
         if let refreshed {
             activeSessionDetail = refreshed
             pendingInterrupts = refreshed.pendingInterrupts
@@ -2121,10 +2150,11 @@ final class EndpointStore: ObservableObject {
             compactStartedAt = nil
             if runStatus == .failed || runStatus == .cancelled || runStatus == .failedWorkerLost {
                 compactResult = runStatus == .cancelled ? "压缩上下文已中止" : "压缩上下文失败"
-            } else if activeSessionDetail?.messages.first?.isCompactSummary == true {
-                compactDuration = Self.durationText(since: started)
             } else {
-                compactResult = "上下文压缩完成（\(Self.durationText(since: started))）"
+                let receipt = "上下文压缩完成（\(Self.durationText(since: started, to: ended))）"
+                if !turnTimeline.compact(before: beforeCompact, after: refreshed?.messages ?? [], receipt: receipt) {
+                    compactResult = receipt
+                }
             }
         }
         self.activeRunID = ""
@@ -2169,25 +2199,48 @@ final class EndpointStore: ObservableObject {
         // Keepalive frames (seq == 0, no payload) are ignored: never move the cursor or touch UI state.
         if RunStreamSupport.isKeepalive(ev) { return }
         let cursorKey = ev.runId.isEmpty ? activeRunID : ev.runId
-        if ev.seq > 0, ev.seq <= (lastSeenSeqByRun[cursorKey] ?? 0) { return }
-        lastSeenSeqByRun[cursorKey] = RunStreamSupport.advanceSeq(lastSeenSeqByRun[cursorKey] ?? 0, with: ev)
+        let cursor = lastSeenSeqByRun[cursorKey] ?? 0
+        if ev.seq > 0, ev.seq <= cursor { return }
+        lastSeenSeqByRun[cursorKey] = RunStreamSupport.advanceSeq(cursor, with: ev)
+
+        // Reopening a running session replays the stream from its first event.
+        let terminal = RunStreamSupport.isTerminalEvent(ev)
+        if cursor == 0, compactStartedAt == nil, ev.timestampUnixMs > 0, !terminal {
+            runStartedAt = Date(timeIntervalSince1970: Double(ev.timestampUnixMs) / 1000)
+        }
+        // Stop the clock at the first terminal frame, not when the server closes
+        // the stream or the session and sidebar refreshes finish.
+        if terminal, runEndedAt == nil {
+            let ended = ev.timestampUnixMs > 0 ? Date(timeIntervalSince1970: Double(ev.timestampUnixMs) / 1000) : Date()
+            runEndedAt = ended
+            if compactStartedAt == nil, let start = runStartedAt, let last = activeSessionDetail?.messages.last {
+                turnTimeline.finish(messageID: last.id, from: start, to: ended)
+            }
+        }
 
         if let discovery = ev.mcpDiscovery { activeSessionDetail?.mcpDiscovery = discovery }
         if let sb = ev.sandboxStatus { activeSessionDetail?.sandboxStatus = sb }
         if let sc = ev.statusChanged {
             runStatus = sc.status
-            runStatusDetail = sc.detail ?? sc.status.badgeText
             if sc.status == .cancelled {
                 pauseReason = .userStopped
                 pauseDetail = sc.detail ?? "已由用户停止，可继续执行"
             }
+            if sc.status == .running, sc.detail == "正在压缩上下文…", runRound == 0, compactStartedAt == nil {
+                // A session opened mid-compaction follows the existing run via replay.
+                compactRunID = activeRunID
+                compactStartedAt = runStartedAt ?? Date()
+            }
             if let r = sc.round, r > 0 { runRound = r }
             if let mr = sc.maxRounds { runMaxRounds = max(0, mr) }
-            if runStartedAt == nil && !sc.status.isTerminal { runStartedAt = Date() }
-            if sc.status.isTerminal {
-                liveDraft = nil
-                if runEndedAt == nil { runEndedAt = Date() }
-            }
+            if runStartedAt == nil && !sc.status.isTerminal && compactStartedAt == nil { runStartedAt = Date() }
+            if sc.status.isTerminal { liveDraft = nil }
+        }
+        if runStatus == .running, let phase = TurnPhase.change(for: ev) {
+            let label = phase.label(round: runRound, maxRounds: runMaxRounds)
+            if runStatusDetail != label { runStatusDetail = label }
+        } else if let sc = ev.statusChanged {
+            runStatusDetail = sc.detail ?? sc.status.badgeText
         }
 
         if let delta = ev.streamDelta {
@@ -2269,6 +2322,7 @@ final class EndpointStore: ObservableObject {
                 allPendingInterrupts.append(raised)
             }
             runStatus = .waitingApproval
+            runStatusDetail = runStatus.badgeText
             if raised.isBrowserTakeover || raised.isBrowserPayment {
                 browserUsedInActiveRun = true
                 browserHostActive = true
@@ -2289,7 +2343,6 @@ final class EndpointStore: ObservableObject {
             runStatusDetail = failed.message ?? "执行失败"
             if compactStartedAt == nil { connectionError = failed.message }
             liveDraft = nil
-            runEndedAt = Date()
         }
 
         if let paused = ev.runPaused {
@@ -2305,7 +2358,6 @@ final class EndpointStore: ObservableObject {
                 goalStatus = gs
             }
             liveDraft = nil
-            runEndedAt = Date()
         }
 
         if let completed = ev.runCompleted {
@@ -2323,7 +2375,6 @@ final class EndpointStore: ObservableObject {
                 runStatusDetail = "已完成"
             }
             liveDraft = nil
-            runEndedAt = Date()
         }
     }
 

@@ -94,12 +94,14 @@ struct RunRecordDTO: Codable, Equatable, Sendable {
     var runId: String = ""
     var sessionId: String = ""
     var status: RunStatusDTO = .unspecified
+    var startedAtUnixMs: Int64 = 0
+    var finishedAtUnixMs: Int64 = 0
     var pauseReason: PauseReasonDTO = .unspecified
     var pauseDetail: String = ""
     var goalUnverifiedReason: String = ""
 
     enum CodingKeys: String, CodingKey {
-        case runId, sessionId, status, pauseReason, pauseDetail, goalUnverifiedReason
+        case runId, sessionId, status, startedAtUnixMs, finishedAtUnixMs, pauseReason, pauseDetail, goalUnverifiedReason
     }
 
     init() {}
@@ -108,6 +110,8 @@ struct RunRecordDTO: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
         sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        startedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .startedAtUnixMs)
+        finishedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .finishedAtUnixMs)
         if let raw = try? c.decodeIfPresent(String.self, forKey: .status) {
             status = RunStatusDTO(rawValue: raw) ?? .unspecified
         } else if let num = try? c.decodeIfPresent(Int.self, forKey: .status) {
