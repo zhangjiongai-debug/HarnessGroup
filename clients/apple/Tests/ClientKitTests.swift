@@ -2,7 +2,30 @@ import Foundation
 
 @main
 struct ClientKitTestRunner {
+    static func testControlVersions() {
+        let local = ControlVersion(
+            status: UpdateStatusDTO(currentVersion: "v0.1.10", latestVersion: "control-v0.1.10"),
+            buildVersion: "0.1.9"
+        )
+        let remote = ControlVersion(
+            status: UpdateStatusDTO(currentVersion: "0.1.9", latestVersion: "v0.1.10"),
+            buildVersion: ""
+        )
+        assert(local.current == "0.1.10" && local.isUpToDate && local.updateTarget == nil)
+        assert(!remote.isUpToDate && remote.updateTarget == "0.1.10")
+        assert(ControlVersion.newest(["v0.1.9", "control-v0.1.10", "dev"]) == "0.1.10")
+        assert(ControlVersion.newest(["", "dev"]) == nil)
+
+        let ahead = ControlVersion(status: UpdateStatusDTO(latestVersion: "0.1.10"), buildVersion: "v0.1.11")
+        assert(ahead.isUpToDate && ahead.updateTarget == nil)
+        let unknown = ControlVersion(status: UpdateStatusDTO(latestVersion: "0.1.10"), buildVersion: "dev")
+        assert(!unknown.isUpToDate && unknown.updateTarget == nil)
+        let unchecked = ControlVersion(status: nil, buildVersion: "0.1.9")
+        assert(!unchecked.isUpToDate && unchecked.updateTarget == nil)
+    }
+
     static func main() async throws {
+        testControlVersions()
         let board = try JSONDecoder().decode(ProjectBoard.self, from: Data(#"{"tasks":[{"id":"t","subject":"test","owner":"dev","worktree":"tree","description":"","status":"running","level":1,"blockedBy":["a"]}],"plans":[{"id":"p","name":"dev","task":"t","body":"test","status":"pending","version":2,"feedback":""}]}"#.utf8))
         assert(board.tasks?.first?.blockedBy == ["a"] && board.plans?.first?.version == 2)
         let schedule = try JSONDecoder().decode(ProjectBoard.self, from: Data(#"{"rules":[{"id":"a","prompt":"check","mode":"session","session":"s","model":"","worker":"w","selector":"","template":"","cron":"0 9 * * *","timezone":"UTC","enabled":true,"recurring":false,"durable":true}],"runs":[{"id":"r","rule":"a","prompt":"check","mode":"session","session":"s","status":"COMPLETED","summary":"done","error":"","manual":true,"done":true,"at":12345,"input":12,"output":6}]}"#.utf8))
