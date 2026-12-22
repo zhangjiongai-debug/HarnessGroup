@@ -225,6 +225,9 @@ message ModelProfile {
   optional ReasoningEffort compaction_reasoning_effort = 21;
   string reasoning_level = 22;
   string compaction_reasoning_level = 23;
+  // Optional lower-tier model ID from the same provider used when a subagent
+  // chooses the lightweight tier. Empty means follow `model` (never cross providers).
+  string subagent_light_model = 24;
 }
 
 message UpsertModelProfileRequest {

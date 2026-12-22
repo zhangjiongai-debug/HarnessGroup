@@ -279,6 +279,9 @@ message ModelRouting {
   ModelEndpoint evaluator = 2;
   ModelEndpoint lightweight = 3;
   ModelEndpoint auxiliary = 4;
+  // Same-provider lower-tier endpoint derived from the main model profile's
+  // `subagent_light_model`. Used by subagents when choosing the lightweight tier.
+  ModelEndpoint subagent_light = 5;
 }
 
 enum PermissionMode {

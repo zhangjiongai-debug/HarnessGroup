@@ -201,4 +201,31 @@ func TestResolveModelRoutingCompactionOverrides(t *testing.T) {
 	if r.Lightweight == nil || r.Lightweight.Model != "gpt-5.4" || r.Lightweight.ReasoningEffort != v1.ReasoningEffort_REASONING_EFFORT_UNSPECIFIED {
 		t.Fatalf("case 7 unexpected lightweight: %+v", r.Lightweight)
 	}
+	if r.SubagentLight != nil {
+		t.Fatalf("case 7 expected nil subagent_light when unset, got %+v", r.SubagentLight)
+	}
+
+	// 8. Same-provider subagent lower-tier model configured on main profile.
+	if _, err := st.UpsertModelProfile(ctx, &v1.ModelProfile{
+		Id:                 "same-provider-subagent",
+		Name:               "OpenAI",
+		Kind:               v1.ProviderKind_PROVIDER_KIND_OPENAI_RESPONSES,
+		BaseUrl:            "https://api.openai.com/v1",
+		Model:              "gpt-5.4",
+		Stream:             true,
+		ReasoningEffort:    v1.ReasoningEffort_REASONING_EFFORT_HIGH,
+		SubagentLightModel: "gpt-5.4-mini",
+	}, &encKey); err != nil {
+		t.Fatalf("upsert same-provider-subagent: %v", err)
+	}
+	r, err = svc.resolveModelRouting(ctx, &v1.SubmitTurnRequest{
+		MainModelProfileId:      "same-provider-subagent",
+		AuxiliaryModelProfileId: "compact-high",
+	}, nil)
+	if err != nil {
+		t.Fatalf("case 8: %v", err)
+	}
+	if r.SubagentLight == nil || r.SubagentLight.Model != "gpt-5.4-mini" || r.SubagentLight.Kind != r.Main.Kind || r.SubagentLight.BaseUrl != r.Main.BaseUrl || r.SubagentLight.ApiKey != "sk-test" {
+		t.Fatalf("case 8 unexpected subagent_light: %+v", r.SubagentLight)
+	}
 }

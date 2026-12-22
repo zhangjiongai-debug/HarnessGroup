@@ -415,7 +415,7 @@ async fn m08_children_overlap_finish_in_reverse_and_return_in_model_order() {
         }),
         ..default_policy()
     });
-    b.models.as_mut().unwrap().auxiliary = chat_bundle(aux).models.unwrap().main;
+    b.models.as_mut().unwrap().subagent_light = chat_bundle(aux).models.unwrap().main;
     let (c, _) = tokio::time::timeout(Duration::from_secs(8), run_bundle(b))
         .await
         .unwrap();
@@ -1127,7 +1127,7 @@ async fn a02_a03_profile_light_budget_then_resume() {
         permission_mode: PermissionMode::AutoApprove as i32,
         ..default_policy()
     });
-    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    b.models.as_mut().unwrap().subagent_light = chat_bundle(light).models.unwrap().main;
     let (commit, events) = run_bundle(b).await;
     let task = events
         .into_iter()
@@ -1151,7 +1151,7 @@ async fn a02_a03_profile_light_budget_then_resume() {
     let (light, _, requests) = serve_http_replies(vec![chat_reply("resumed", &[])]).await;
     let mut b = chat_bundle(url);
     b.session_id = task.session_id.clone();
-    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    b.models.as_mut().unwrap().subagent_light = chat_bundle(light).models.unwrap().main;
     b.previous_tasks.push(task.clone());
     b.policy = Some(ExecutionPolicy {
         permission_mode: PermissionMode::AutoApprove as i32,
@@ -1179,7 +1179,7 @@ async fn a01_a03_background_completion_and_late_delivery() {
         permission_mode: PermissionMode::AutoApprove as i32,
         ..default_policy()
     });
-    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    b.models.as_mut().unwrap().subagent_light = chat_bundle(light).models.unwrap().main;
     let (c, events) = run_bundle(b).await;
     let tasks: Vec<_> = events
         .into_iter()
@@ -1221,7 +1221,7 @@ async fn a01_child_command_result_returns_only_to_owner() {
         permission_mode: PermissionMode::AutoApprove as i32,
         ..default_policy()
     });
-    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    b.models.as_mut().unwrap().subagent_light = chat_bundle(light).models.unwrap().main;
     let (_, events) = run_bundle(b).await;
     let tasks: Vec<_> = events
         .into_iter()
@@ -1278,7 +1278,7 @@ async fn subagent_readonly_inherits_auto_approve_and_explore_uses_lightweight() 
         permission_mode: PermissionMode::AutoApprove as i32,
         ..default_policy()
     });
-    b.models.as_mut().unwrap().lightweight = chat_bundle(light).models.unwrap().main;
+    b.models.as_mut().unwrap().subagent_light = chat_bundle(light).models.unwrap().main;
 
     let (c, events) = tokio::time::timeout(Duration::from_secs(10), run_bundle(b))
         .await
@@ -1297,4 +1297,41 @@ async fn subagent_readonly_inherits_auto_approve_and_explore_uses_lightweight() 
         second_req.contains("Permission denied") || second_req.contains("只读"),
         "write_file must still be denied in readonly subagent: {second_req}"
     );
+}
+
+#[tokio::test]
+async fn subagent_never_crosses_providers_and_stays_on_main_when_subagent_light_unset() {
+    let (main_url, main_count, _) = serve_http_replies(vec![
+        chat_reply(
+            "",
+            &[(
+                "subagent",
+                serde_json::json!({"role":"explore","model":"light","prompt":"quick check"}),
+            )],
+        ),
+        chat_reply("child on main", &[]),
+        chat_reply("parent done", &[]),
+    ])
+    .await;
+    let (other_url, _other_count, other_reqs) = serve_http_replies(vec![chat_reply("wrong provider", &[])]).await;
+    let mut b = chat_bundle(main_url);
+    b.policy = Some(ExecutionPolicy {
+        permission_mode: PermissionMode::AutoApprove as i32,
+        ..default_policy()
+    });
+    // Configure cross-provider lightweight and auxiliary endpoints; subagent must ignore both.
+    let mut other_ep = chat_bundle(other_url).models.unwrap().main.unwrap();
+    other_ep.kind = harness_proto::harness::v1::ProviderKind::Anthropic as i32;
+    b.models.as_mut().unwrap().lightweight = Some(other_ep.clone());
+    b.models.as_mut().unwrap().auxiliary = Some(other_ep.clone());
+    // Even if subagent_light somehow carries a different provider kind, guard rejects it.
+    b.models.as_mut().unwrap().subagent_light = Some(other_ep);
+
+    let (c, _) = run_bundle(b).await;
+    assert!(c.error_message.is_empty(), "{}", c.error_message);
+    assert!(
+        !other_reqs.lock().unwrap().iter().any(|r| r.contains("quick check")),
+        "subagent must never cross providers"
+    );
+    assert_eq!(main_count.load(Ordering::SeqCst), 3);
 }

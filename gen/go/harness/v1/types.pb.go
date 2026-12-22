@@ -2713,11 +2713,14 @@ func (x *ModelEndpoint) GetReasoningLevel() string {
 }
 
 type ModelRouting struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Main          *ModelEndpoint         `protobuf:"bytes,1,opt,name=main,proto3" json:"main,omitempty"`
-	Evaluator     *ModelEndpoint         `protobuf:"bytes,2,opt,name=evaluator,proto3" json:"evaluator,omitempty"`
-	Lightweight   *ModelEndpoint         `protobuf:"bytes,3,opt,name=lightweight,proto3" json:"lightweight,omitempty"`
-	Auxiliary     *ModelEndpoint         `protobuf:"bytes,4,opt,name=auxiliary,proto3" json:"auxiliary,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Main        *ModelEndpoint         `protobuf:"bytes,1,opt,name=main,proto3" json:"main,omitempty"`
+	Evaluator   *ModelEndpoint         `protobuf:"bytes,2,opt,name=evaluator,proto3" json:"evaluator,omitempty"`
+	Lightweight *ModelEndpoint         `protobuf:"bytes,3,opt,name=lightweight,proto3" json:"lightweight,omitempty"`
+	Auxiliary   *ModelEndpoint         `protobuf:"bytes,4,opt,name=auxiliary,proto3" json:"auxiliary,omitempty"`
+	// Same-provider lower-tier endpoint derived from the main model profile's
+	// `subagent_light_model`. Used by subagents when choosing the lightweight tier.
+	SubagentLight *ModelEndpoint `protobuf:"bytes,5,opt,name=subagent_light,json=subagentLight,proto3" json:"subagent_light,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2776,6 +2779,13 @@ func (x *ModelRouting) GetLightweight() *ModelEndpoint {
 func (x *ModelRouting) GetAuxiliary() *ModelEndpoint {
 	if x != nil {
 		return x.Auxiliary
+	}
+	return nil
+}
+
+func (x *ModelRouting) GetSubagentLight() *ModelEndpoint {
+	if x != nil {
+		return x.SubagentLight
 	}
 	return nil
 }
@@ -5258,12 +5268,13 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x11ExtraHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0e\n" +
-	"\f_temperature\"\xec\x01\n" +
+	"\f_temperature\"\xae\x02\n" +
 	"\fModelRouting\x12-\n" +
 	"\x04main\x18\x01 \x01(\v2\x19.harness.v1.ModelEndpointR\x04main\x127\n" +
 	"\tevaluator\x18\x02 \x01(\v2\x19.harness.v1.ModelEndpointR\tevaluator\x12;\n" +
 	"\vlightweight\x18\x03 \x01(\v2\x19.harness.v1.ModelEndpointR\vlightweight\x127\n" +
-	"\tauxiliary\x18\x04 \x01(\v2\x19.harness.v1.ModelEndpointR\tauxiliary\"\xb4\x01\n" +
+	"\tauxiliary\x18\x04 \x01(\v2\x19.harness.v1.ModelEndpointR\tauxiliary\x12@\n" +
+	"\x0esubagent_light\x18\x05 \x01(\v2\x19.harness.v1.ModelEndpointR\rsubagentLight\"\xb4\x01\n" +
 	"\rSandboxPolicy\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12#\n" +
 	"\rallow_network\x18\x02 \x01(\bR\fallowNetwork\x120\n" +
@@ -5736,32 +5747,33 @@ var file_harness_v1_types_proto_depIdxs = []int32{
 	36, // 24: harness.v1.ModelRouting.evaluator:type_name -> harness.v1.ModelEndpoint
 	36, // 25: harness.v1.ModelRouting.lightweight:type_name -> harness.v1.ModelEndpoint
 	36, // 26: harness.v1.ModelRouting.auxiliary:type_name -> harness.v1.ModelEndpoint
-	8,  // 27: harness.v1.BrowserPageState.controller:type_name -> harness.v1.BrowserController
-	9,  // 28: harness.v1.SessionGrant.kind:type_name -> harness.v1.GrantKind
-	10, // 29: harness.v1.ShellHookSpec.stage:type_name -> harness.v1.HookStage
-	7,  // 30: harness.v1.ExecutionPolicy.permission_mode:type_name -> harness.v1.PermissionMode
-	38, // 31: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
-	45, // 32: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
-	40, // 33: harness.v1.ExecutionPolicy.tool_features:type_name -> harness.v1.ToolFeaturePolicy
-	29, // 34: harness.v1.ExecutionPolicy.memory:type_name -> harness.v1.MemoryPolicy
-	50, // 35: harness.v1.CheckpointFileChange.before:type_name -> harness.v1.FileSnapshot
-	50, // 36: harness.v1.CheckpointFileChange.after:type_name -> harness.v1.FileSnapshot
-	12, // 37: harness.v1.CheckpointRecord.kind:type_name -> harness.v1.CheckpointKind
-	51, // 38: harness.v1.CheckpointRecord.changes:type_name -> harness.v1.CheckpointFileChange
-	64, // 39: harness.v1.CheckpointRecord.workspace_snapshot:type_name -> harness.v1.CheckpointRecord.WorkspaceSnapshotEntry
-	50, // 40: harness.v1.SessionFileChangeSummary.baseline:type_name -> harness.v1.FileSnapshot
-	50, // 41: harness.v1.SessionFileChangeSummary.current:type_name -> harness.v1.FileSnapshot
-	13, // 42: harness.v1.GitWorkspaceStatus.delivery_state:type_name -> harness.v1.GitDeliveryState
-	56, // 43: harness.v1.GitWorkspaceStatus.staged:type_name -> harness.v1.GitFileItem
-	56, // 44: harness.v1.GitWorkspaceStatus.unstaged:type_name -> harness.v1.GitFileItem
-	57, // 45: harness.v1.GitWorkspaceStatus.recent_commits:type_name -> harness.v1.GitCommitItem
-	14, // 46: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
-	50, // 47: harness.v1.CheckpointRecord.WorkspaceSnapshotEntry.value:type_name -> harness.v1.FileSnapshot
-	48, // [48:48] is the sub-list for method output_type
-	48, // [48:48] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	36, // 27: harness.v1.ModelRouting.subagent_light:type_name -> harness.v1.ModelEndpoint
+	8,  // 28: harness.v1.BrowserPageState.controller:type_name -> harness.v1.BrowserController
+	9,  // 29: harness.v1.SessionGrant.kind:type_name -> harness.v1.GrantKind
+	10, // 30: harness.v1.ShellHookSpec.stage:type_name -> harness.v1.HookStage
+	7,  // 31: harness.v1.ExecutionPolicy.permission_mode:type_name -> harness.v1.PermissionMode
+	38, // 32: harness.v1.ExecutionPolicy.sandbox:type_name -> harness.v1.SandboxPolicy
+	45, // 33: harness.v1.ExecutionPolicy.hooks:type_name -> harness.v1.ShellHookSpec
+	40, // 34: harness.v1.ExecutionPolicy.tool_features:type_name -> harness.v1.ToolFeaturePolicy
+	29, // 35: harness.v1.ExecutionPolicy.memory:type_name -> harness.v1.MemoryPolicy
+	50, // 36: harness.v1.CheckpointFileChange.before:type_name -> harness.v1.FileSnapshot
+	50, // 37: harness.v1.CheckpointFileChange.after:type_name -> harness.v1.FileSnapshot
+	12, // 38: harness.v1.CheckpointRecord.kind:type_name -> harness.v1.CheckpointKind
+	51, // 39: harness.v1.CheckpointRecord.changes:type_name -> harness.v1.CheckpointFileChange
+	64, // 40: harness.v1.CheckpointRecord.workspace_snapshot:type_name -> harness.v1.CheckpointRecord.WorkspaceSnapshotEntry
+	50, // 41: harness.v1.SessionFileChangeSummary.baseline:type_name -> harness.v1.FileSnapshot
+	50, // 42: harness.v1.SessionFileChangeSummary.current:type_name -> harness.v1.FileSnapshot
+	13, // 43: harness.v1.GitWorkspaceStatus.delivery_state:type_name -> harness.v1.GitDeliveryState
+	56, // 44: harness.v1.GitWorkspaceStatus.staged:type_name -> harness.v1.GitFileItem
+	56, // 45: harness.v1.GitWorkspaceStatus.unstaged:type_name -> harness.v1.GitFileItem
+	57, // 46: harness.v1.GitWorkspaceStatus.recent_commits:type_name -> harness.v1.GitCommitItem
+	14, // 47: harness.v1.UpdateStatus.phase:type_name -> harness.v1.UpdatePhase
+	50, // 48: harness.v1.CheckpointRecord.WorkspaceSnapshotEntry.value:type_name -> harness.v1.FileSnapshot
+	49, // [49:49] is the sub-list for method output_type
+	49, // [49:49] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_harness_v1_types_proto_init() }

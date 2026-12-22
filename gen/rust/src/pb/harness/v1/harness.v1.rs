@@ -345,6 +345,10 @@ pub struct ModelRouting {
     pub lightweight: ::core::option::Option<ModelEndpoint>,
     #[prost(message, optional, tag="4")]
     pub auxiliary: ::core::option::Option<ModelEndpoint>,
+    /// Same-provider lower-tier endpoint derived from the main model profile's
+    /// `subagent_light_model`. Used by subagents when choosing the lightweight tier.
+    #[prost(message, optional, tag="5")]
+    pub subagent_light: ::core::option::Option<ModelEndpoint>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SandboxPolicy {
@@ -2799,6 +2803,10 @@ pub struct ModelProfile {
     pub reasoning_level: ::prost::alloc::string::String,
     #[prost(string, tag="23")]
     pub compaction_reasoning_level: ::prost::alloc::string::String,
+    /// Optional lower-tier model ID from the same provider used when a subagent
+    /// chooses the lightweight tier. Empty means follow `model` (never cross providers).
+    #[prost(string, tag="24")]
+    pub subagent_light_model: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UpsertModelProfileRequest {

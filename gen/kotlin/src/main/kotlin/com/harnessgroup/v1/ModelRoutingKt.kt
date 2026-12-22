@@ -136,6 +136,48 @@ public object ModelRoutingKt {
 
     public val ModelRoutingKt.Dsl.auxiliaryOrNull: com.harnessgroup.v1.ModelEndpoint?
       get() = _builder.auxiliaryOrNull
+
+    /**
+     * ```
+     * Same-provider lower-tier endpoint derived from the main model profile's
+     * `subagent_light_model`. Used by subagents when choosing the lightweight tier.
+     * ```
+     *
+     * `.harness.v1.ModelEndpoint subagent_light = 5 [json_name = "subagentLight"];`
+     */
+    public var subagentLight: com.harnessgroup.v1.ModelEndpoint
+      @kotlin.jvm.JvmName("getSubagentLight")
+        get() = _builder.subagentLight
+      @kotlin.jvm.JvmName("setSubagentLight")
+        set(value) {
+        _builder.subagentLight = value
+      }
+    /**
+     * ```
+     * Same-provider lower-tier endpoint derived from the main model profile's
+     * `subagent_light_model`. Used by subagents when choosing the lightweight tier.
+     * ```
+     *
+     * `.harness.v1.ModelEndpoint subagent_light = 5 [json_name = "subagentLight"];`
+     */
+    public fun clearSubagentLight() {
+      _builder.clearSubagentLight()
+    }
+    /**
+     * ```
+     * Same-provider lower-tier endpoint derived from the main model profile's
+     * `subagent_light_model`. Used by subagents when choosing the lightweight tier.
+     * ```
+     *
+     * `.harness.v1.ModelEndpoint subagent_light = 5 [json_name = "subagentLight"];`
+     * @return Whether the subagentLight field is set.
+     */
+    public fun hasSubagentLight(): kotlin.Boolean {
+      return _builder.hasSubagentLight()
+    }
+
+    public val ModelRoutingKt.Dsl.subagentLightOrNull: com.harnessgroup.v1.ModelEndpoint?
+      get() = _builder.subagentLightOrNull
   }
 }
 @kotlin.jvm.JvmSynthetic
@@ -153,4 +195,7 @@ public val com.harnessgroup.v1.ModelRoutingOrBuilder.lightweightOrNull: com.harn
 
 public val com.harnessgroup.v1.ModelRoutingOrBuilder.auxiliaryOrNull: com.harnessgroup.v1.ModelEndpoint?
   get() = if (hasAuxiliary()) getAuxiliary() else null
+
+public val com.harnessgroup.v1.ModelRoutingOrBuilder.subagentLightOrNull: com.harnessgroup.v1.ModelEndpoint?
+  get() = if (hasSubagentLight()) getSubagentLight() else null
 

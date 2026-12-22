@@ -1785,6 +1785,7 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
     var oauthReauthRequired: Bool = false
     var compactionModel: String = ""
     var compactionReasoningEffort: String?
+    var subagentLightModel: String = ""
 
     var isCredentialReady: Bool {
         kind == .chatGPT ? (oauthConnected && oauthPlanUsageEnabled) : hasApiKey
@@ -1804,7 +1805,7 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
         case id, name, kind, baseUrl, model, hasApiKey, maskedApiKey, maxTokens, stream, isDefault
         case temperature, useMaxCompletionTokens, extraHeaders, reasoningEffort
         case oauthConnected, oauthEmail, oauthPlanUsageEnabled, oauthExpiresAtUnixMs, oauthReauthRequired
-        case compactionModel, compactionReasoningEffort
+        case compactionModel, compactionReasoningEffort, subagentLightModel
         case providerLevel = "reasoningLevel"
         case compactionProviderLevel = "compactionReasoningLevel"
     }
@@ -1852,6 +1853,7 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
         }
         oauthReauthRequired = (try? c.decodeIfPresent(Bool.self, forKey: .oauthReauthRequired)) ?? false
         compactionModel = (try? c.decodeIfPresent(String.self, forKey: .compactionModel)) ?? ""
+        subagentLightModel = (try? c.decodeIfPresent(String.self, forKey: .subagentLightModel)) ?? ""
         providerLevel = try? c.decodeIfPresent(String.self, forKey: .providerLevel)
         compactionProviderLevel = try? c.decodeIfPresent(String.self, forKey: .compactionProviderLevel)
         compactionReasoningEffort = try? c.decodeIfPresent(String.self, forKey: .compactionReasoningEffort)

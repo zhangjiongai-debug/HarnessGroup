@@ -1356,6 +1356,17 @@ public nonisolated struct HV1ModelRouting: @unchecked Sendable {
   /// Clears the value of `auxiliary`. Subsequent reads from it will return its default value.
   public mutating func clearAuxiliary() {_uniqueStorage()._auxiliary = nil}
 
+  /// Same-provider lower-tier endpoint derived from the main model profile's
+  /// `subagent_light_model`. Used by subagents when choosing the lightweight tier.
+  public var subagentLight: HV1ModelEndpoint {
+    get {_storage._subagentLight ?? HV1ModelEndpoint()}
+    set {_uniqueStorage()._subagentLight = newValue}
+  }
+  /// Returns true if `subagentLight` has been explicitly set.
+  public var hasSubagentLight: Bool {_storage._subagentLight != nil}
+  /// Clears the value of `subagentLight`. Subsequent reads from it will return its default value.
+  public mutating func clearSubagentLight() {_uniqueStorage()._subagentLight = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3481,13 +3492,14 @@ nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ModelRouting"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}main\0\u{1}evaluator\0\u{1}lightweight\0\u{1}auxiliary\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}main\0\u{1}evaluator\0\u{1}lightweight\0\u{1}auxiliary\0\u{3}subagent_light\0")
 
   fileprivate class _StorageClass {
     var _main: HV1ModelEndpoint? = nil
     var _evaluator: HV1ModelEndpoint? = nil
     var _lightweight: HV1ModelEndpoint? = nil
     var _auxiliary: HV1ModelEndpoint? = nil
+    var _subagentLight: HV1ModelEndpoint? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3502,6 +3514,7 @@ nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._Mes
       _evaluator = source._evaluator
       _lightweight = source._lightweight
       _auxiliary = source._auxiliary
+      _subagentLight = source._subagentLight
     }
   }
 
@@ -3524,6 +3537,7 @@ nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._Mes
         case 2: try { try decoder.decodeSingularMessageField(value: &_storage._evaluator) }()
         case 3: try { try decoder.decodeSingularMessageField(value: &_storage._lightweight) }()
         case 4: try { try decoder.decodeSingularMessageField(value: &_storage._auxiliary) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._subagentLight) }()
         default: break
         }
       }
@@ -3548,6 +3562,9 @@ nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._Mes
       try { if let v = _storage._auxiliary {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
       } }()
+      try { if let v = _storage._subagentLight {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3561,6 +3578,7 @@ nonisolated extension HV1ModelRouting: SwiftProtobuf.Message, SwiftProtobuf._Mes
         if _storage._evaluator != rhs_storage._evaluator {return false}
         if _storage._lightweight != rhs_storage._lightweight {return false}
         if _storage._auxiliary != rhs_storage._auxiliary {return false}
+        if _storage._subagentLight != rhs_storage._subagentLight {return false}
         return true
       }
       if !storagesAreEqual {return false}

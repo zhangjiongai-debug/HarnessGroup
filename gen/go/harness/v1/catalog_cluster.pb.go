@@ -1794,8 +1794,11 @@ type ModelProfile struct {
 	CompactionReasoningEffort *ReasoningEffort `protobuf:"varint,21,opt,name=compaction_reasoning_effort,json=compactionReasoningEffort,proto3,enum=harness.v1.ReasoningEffort,oneof" json:"compaction_reasoning_effort,omitempty"`
 	ReasoningLevel            string           `protobuf:"bytes,22,opt,name=reasoning_level,json=reasoningLevel,proto3" json:"reasoning_level,omitempty"`
 	CompactionReasoningLevel  string           `protobuf:"bytes,23,opt,name=compaction_reasoning_level,json=compactionReasoningLevel,proto3" json:"compaction_reasoning_level,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// Optional lower-tier model ID from the same provider used when a subagent
+	// chooses the lightweight tier. Empty means follow `model` (never cross providers).
+	SubagentLightModel string `protobuf:"bytes,24,opt,name=subagent_light_model,json=subagentLightModel,proto3" json:"subagent_light_model,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ModelProfile) Reset() {
@@ -1985,6 +1988,13 @@ func (x *ModelProfile) GetReasoningLevel() string {
 func (x *ModelProfile) GetCompactionReasoningLevel() string {
 	if x != nil {
 		return x.CompactionReasoningLevel
+	}
+	return ""
+}
+
+func (x *ModelProfile) GetSubagentLightModel() string {
+	if x != nil {
+		return x.SubagentLightModel
 	}
 	return ""
 }
@@ -6975,7 +6985,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"'\n" +
 	"\x15DeleteSessionResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok\"\xfc\b\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"\xae\t\n" +
 	"\fModelProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12,\n" +
@@ -7003,7 +7013,8 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x10compaction_model\x18\x14 \x01(\tR\x0fcompactionModel\x12`\n" +
 	"\x1bcompaction_reasoning_effort\x18\x15 \x01(\x0e2\x1b.harness.v1.ReasoningEffortH\x01R\x19compactionReasoningEffort\x88\x01\x01\x12'\n" +
 	"\x0freasoning_level\x18\x16 \x01(\tR\x0ereasoningLevel\x12<\n" +
-	"\x1acompaction_reasoning_level\x18\x17 \x01(\tR\x18compactionReasoningLevel\x1a?\n" +
+	"\x1acompaction_reasoning_level\x18\x17 \x01(\tR\x18compactionReasoningLevel\x120\n" +
+	"\x14subagent_light_model\x18\x18 \x01(\tR\x12subagentLightModel\x1a?\n" +
 	"\x11ExtraHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0e\n" +

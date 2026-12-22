@@ -19309,6 +19309,9 @@ impl serde::Serialize for ModelProfile {
         if !self.compaction_reasoning_level.is_empty() {
             len += 1;
         }
+        if !self.subagent_light_model.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ModelProfile", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -19387,6 +19390,9 @@ impl serde::Serialize for ModelProfile {
         if !self.compaction_reasoning_level.is_empty() {
             struct_ser.serialize_field("compactionReasoningLevel", &self.compaction_reasoning_level)?;
         }
+        if !self.subagent_light_model.is_empty() {
+            struct_ser.serialize_field("subagentLightModel", &self.subagent_light_model)?;
+        }
         struct_ser.end()
     }
 }
@@ -19437,6 +19443,8 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
             "reasoningLevel",
             "compaction_reasoning_level",
             "compactionReasoningLevel",
+            "subagent_light_model",
+            "subagentLightModel",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -19464,6 +19472,7 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
             CompactionReasoningEffort,
             ReasoningLevel,
             CompactionReasoningLevel,
+            SubagentLightModel,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -19508,6 +19517,7 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                             "compactionReasoningEffort" | "compaction_reasoning_effort" => Ok(GeneratedField::CompactionReasoningEffort),
                             "reasoningLevel" | "reasoning_level" => Ok(GeneratedField::ReasoningLevel),
                             "compactionReasoningLevel" | "compaction_reasoning_level" => Ok(GeneratedField::CompactionReasoningLevel),
+                            "subagentLightModel" | "subagent_light_model" => Ok(GeneratedField::SubagentLightModel),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -19550,6 +19560,7 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                 let mut compaction_reasoning_effort__ = None;
                 let mut reasoning_level__ = None;
                 let mut compaction_reasoning_level__ = None;
+                let mut subagent_light_model__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -19698,6 +19709,12 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                             }
                             compaction_reasoning_level__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::SubagentLightModel => {
+                            if subagent_light_model__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("subagentLightModel"));
+                            }
+                            subagent_light_model__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(ModelProfile {
@@ -19724,6 +19741,7 @@ impl<'de> serde::Deserialize<'de> for ModelProfile {
                     compaction_reasoning_effort: compaction_reasoning_effort__,
                     reasoning_level: reasoning_level__.unwrap_or_default(),
                     compaction_reasoning_level: compaction_reasoning_level__.unwrap_or_default(),
+                    subagent_light_model: subagent_light_model__.unwrap_or_default(),
                 })
             }
         }
@@ -19750,6 +19768,9 @@ impl serde::Serialize for ModelRouting {
         if self.auxiliary.is_some() {
             len += 1;
         }
+        if self.subagent_light.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.ModelRouting", len)?;
         if let Some(v) = self.main.as_ref() {
             struct_ser.serialize_field("main", v)?;
@@ -19762,6 +19783,9 @@ impl serde::Serialize for ModelRouting {
         }
         if let Some(v) = self.auxiliary.as_ref() {
             struct_ser.serialize_field("auxiliary", v)?;
+        }
+        if let Some(v) = self.subagent_light.as_ref() {
+            struct_ser.serialize_field("subagentLight", v)?;
         }
         struct_ser.end()
     }
@@ -19777,6 +19801,8 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
             "evaluator",
             "lightweight",
             "auxiliary",
+            "subagent_light",
+            "subagentLight",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -19785,6 +19811,7 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
             Evaluator,
             Lightweight,
             Auxiliary,
+            SubagentLight,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -19810,6 +19837,7 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
                             "evaluator" => Ok(GeneratedField::Evaluator),
                             "lightweight" => Ok(GeneratedField::Lightweight),
                             "auxiliary" => Ok(GeneratedField::Auxiliary),
+                            "subagentLight" | "subagent_light" => Ok(GeneratedField::SubagentLight),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -19833,6 +19861,7 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
                 let mut evaluator__ = None;
                 let mut lightweight__ = None;
                 let mut auxiliary__ = None;
+                let mut subagent_light__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Main => {
@@ -19859,6 +19888,12 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
                             }
                             auxiliary__ = map_.next_value()?;
                         }
+                        GeneratedField::SubagentLight => {
+                            if subagent_light__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("subagentLight"));
+                            }
+                            subagent_light__ = map_.next_value()?;
+                        }
                     }
                 }
                 Ok(ModelRouting {
@@ -19866,6 +19901,7 @@ impl<'de> serde::Deserialize<'de> for ModelRouting {
                     evaluator: evaluator__,
                     lightweight: lightweight__,
                     auxiliary: auxiliary__,
+                    subagent_light: subagent_light__,
                 })
             }
         }

@@ -269,7 +269,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		bundle.ChatOnly = chatOnly
 		// Inline endpoints are caller supplied and cannot claim a stored OAuth grant.
 		m := bundle.Models
-		for _, ep := range []*v1.ModelEndpoint{m.GetMain(), m.GetEvaluator(), m.GetAuxiliary(), m.GetLightweight()} {
+		for _, ep := range []*v1.ModelEndpoint{m.GetMain(), m.GetEvaluator(), m.GetAuxiliary(), m.GetLightweight(), m.GetSubagentLight()} {
 			if ep.GetKind() == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
 				ep.ProfileId = ""
 			}
@@ -887,6 +887,13 @@ func (s *ExecutionService) resolveModelRouting(
 			routing.Lightweight = lw
 		}
 	}
+	if mainProfile != nil {
+		if subLightModel := strings.TrimSpace(mainProfile.SubagentLightModel); subLightModel != "" {
+			sl := proto.Clone(mainEp).(*v1.ModelEndpoint)
+			sl.Model = subLightModel
+			routing.SubagentLight = sl
+		}
+	}
 	if routing.Lightweight == nil && routing.Auxiliary != nil {
 		routing.Lightweight = proto.Clone(routing.Auxiliary).(*v1.ModelEndpoint)
 	}
@@ -899,7 +906,7 @@ func (s *ExecutionService) resolveModelRouting(
 			routing.Lightweight.ReasoningEffort = req.GetLightweightReasoningEffort()
 		}
 	}
-	for _, ep := range []*v1.ModelEndpoint{routing.Main, routing.Lightweight, routing.Evaluator, routing.Auxiliary} {
+	for _, ep := range []*v1.ModelEndpoint{routing.Main, routing.Lightweight, routing.Evaluator, routing.Auxiliary, routing.SubagentLight} {
 		if ep.GetKind() == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
 			s.oauth.validateReasoning(ctx, ep)
 		}

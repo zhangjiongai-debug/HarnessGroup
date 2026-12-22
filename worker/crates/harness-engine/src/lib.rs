@@ -817,10 +817,15 @@ where
             zeroize::Zeroize::zeroize(&mut self.0.api_key);
         }
     }
-    let (extracted_main, extracted_evaluator, extracted_lightweight) = match bundle.models.as_mut()
+    let (extracted_main, extracted_evaluator, extracted_lightweight, extracted_subagent_light) = match bundle.models.as_mut()
     {
-        Some(m) => (m.main.take(), m.evaluator.take(), m.lightweight.take()),
-        None => (None, None, None),
+        Some(m) => (
+            m.main.take(),
+            m.evaluator.take(),
+            m.lightweight.take(),
+            m.subagent_light.take(),
+        ),
+        None => (None, None, None, None),
     };
     let auxiliary = bundle
         .models
@@ -829,6 +834,7 @@ where
         .map(EphemeralModelGuard);
     let evaluator_model = extracted_evaluator.map(EphemeralModelGuard);
     let lightweight_model = extracted_lightweight.map(EphemeralModelGuard);
+    let subagent_light_model = extracted_subagent_light.map(EphemeralModelGuard);
     let Some(main_model) = extracted_main.map(EphemeralModelGuard) else {
         let msg = "未配置主模型 (ModelRouting.main 为空)".to_string();
         seq.emit(run_event::Payload::RunFailed(RunFailed {
@@ -2113,7 +2119,9 @@ where
                 &policy,
                 &llm,
                 &main_model,
-                lightweight_model.as_deref().or(auxiliary.as_deref()),
+                subagent_light_model
+                    .as_deref()
+                    .filter(|m| m.kind == main_model.kind),
                 &approvals,
                 &seq,
             )
@@ -2306,9 +2314,9 @@ where
                             Err(e) => harness_tools::ToolExecutionOutput::err(e),
                             Ok(child) => {
                                 let model = if child.light() {
-                                    lightweight_model
+                                    subagent_light_model
                                         .as_deref()
-                                        .or(auxiliary.as_deref())
+                                        .filter(|m| m.kind == main_model.kind)
                                         .unwrap_or(&main_model)
                                 } else {
                                     &main_model

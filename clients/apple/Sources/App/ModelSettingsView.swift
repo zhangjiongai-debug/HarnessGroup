@@ -14,6 +14,7 @@ struct ModelSettingsView: View {
     @State private var options: [CatalogModel] = []
     @State private var showingModels = false
     @State private var showingCompactionModels = false
+    @State private var showingSubagentLightModels = false
     @State private var headerDraft = ""
     @State private var testing = false
     @State private var probeResult = ""
@@ -222,6 +223,7 @@ struct ModelSettingsView: View {
                     }
                     .help(selected.map(choices.detail) ?? "使用与任务模型相同的思考级别")
                 }
+                subagentLightModelField
             } footer: {
                 if let fetchError {
                     Text(fetchError).foregroundStyle(.orange).textSelection(.enabled)
@@ -336,12 +338,39 @@ struct ModelSettingsView: View {
         }
     }
 
+    private var subagentLightModelField: some View {
+        HStack(spacing: 8) {
+            TextField("子任务轻量模型", text: $profile.subagentLightModel, prompt: Text("留空跟随主模型")).font(.callout.monospaced())
+            if !profile.subagentLightModel.isEmpty {
+                Button {
+                    profile.subagentLightModel = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("清除，改为跟随主模型")
+            }
+            Button {
+                showingSubagentLightModels = true
+            } label: {
+                Image(systemName: "chevron.up.chevron.down")
+            }
+            .disabled(options.isEmpty)
+            .help("从同一供应商的模型列表选择子任务低级别模型")
+            .popover(isPresented: $showingSubagentLightModels, arrowEdge: .bottom) {
+                ModelOptionsView(options: options, selected: $profile.subagentLightModel, allowClear: true)
+            }
+        }
+    }
+
     private func resetCatalog() {
         fetchTask?.cancel()
         fetchTask = nil
         fetchError = nil
         showingModels = false
         showingCompactionModels = false
+        showingSubagentLightModels = false
         fetched = false
         options = apiKey.trimmed.isEmpty ? ModelCatalog.cached(endpointID: endpointID, profile: profile) : []
         if profile.kind == .chatGPT && !profile.id.isEmpty && profile.isCredentialReady
@@ -440,6 +469,7 @@ struct ModelSettingsView: View {
                 profile.baseUrl = profile.baseUrl.trimmed
                 profile.model = profile.model.trimmed
                 profile.compactionModel = profile.compactionModel.trimmed
+                profile.subagentLightModel = profile.subagentLightModel.trimmed
                 Task {
                     defer { saving = false }
                     do {

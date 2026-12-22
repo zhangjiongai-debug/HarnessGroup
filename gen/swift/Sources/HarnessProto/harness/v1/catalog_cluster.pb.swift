@@ -918,6 +918,13 @@ public nonisolated struct HV1ModelProfile: @unchecked Sendable {
     set {_uniqueStorage()._compactionReasoningLevel = newValue}
   }
 
+  /// Optional lower-tier model ID from the same provider used when a subagent
+  /// chooses the lightweight tier. Empty means follow `model` (never cross providers).
+  public var subagentLightModel: String {
+    get {_storage._subagentLightModel}
+    set {_uniqueStorage()._subagentLightModel = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3922,7 +3929,7 @@ nonisolated extension HV1DeleteSessionResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ModelProfile"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{1}model\0\u{3}has_api_key\0\u{3}masked_api_key\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}is_default\0\u{3}oauth_connected\0\u{3}oauth_email\0\u{3}oauth_plan_usage_enabled\0\u{3}oauth_expires_at_unix_ms\0\u{3}oauth_reauth_required\0\u{3}compaction_model\0\u{3}compaction_reasoning_effort\0\u{3}reasoning_level\0\u{3}compaction_reasoning_level\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{1}model\0\u{3}has_api_key\0\u{3}masked_api_key\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}is_default\0\u{3}oauth_connected\0\u{3}oauth_email\0\u{3}oauth_plan_usage_enabled\0\u{3}oauth_expires_at_unix_ms\0\u{3}oauth_reauth_required\0\u{3}compaction_model\0\u{3}compaction_reasoning_effort\0\u{3}reasoning_level\0\u{3}compaction_reasoning_level\0\u{3}subagent_light_model\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -3948,6 +3955,7 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
     var _compactionReasoningEffort: HV1ReasoningEffort? = nil
     var _reasoningLevel: String = String()
     var _compactionReasoningLevel: String = String()
+    var _subagentLightModel: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3981,6 +3989,7 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
       _compactionReasoningEffort = source._compactionReasoningEffort
       _reasoningLevel = source._reasoningLevel
       _compactionReasoningLevel = source._compactionReasoningLevel
+      _subagentLightModel = source._subagentLightModel
     }
   }
 
@@ -4022,6 +4031,7 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
         case 21: try { try decoder.decodeSingularEnumField(value: &_storage._compactionReasoningEffort) }()
         case 22: try { try decoder.decodeSingularStringField(value: &_storage._reasoningLevel) }()
         case 23: try { try decoder.decodeSingularStringField(value: &_storage._compactionReasoningLevel) }()
+        case 24: try { try decoder.decodeSingularStringField(value: &_storage._subagentLightModel) }()
         default: break
         }
       }
@@ -4103,6 +4113,9 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
       if !_storage._compactionReasoningLevel.isEmpty {
         try visitor.visitSingularStringField(value: _storage._compactionReasoningLevel, fieldNumber: 23)
       }
+      if !_storage._subagentLightModel.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._subagentLightModel, fieldNumber: 24)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4135,6 +4148,7 @@ nonisolated extension HV1ModelProfile: SwiftProtobuf.Message, SwiftProtobuf._Mes
         if _storage._compactionReasoningEffort != rhs_storage._compactionReasoningEffort {return false}
         if _storage._reasoningLevel != rhs_storage._reasoningLevel {return false}
         if _storage._compactionReasoningLevel != rhs_storage._compactionReasoningLevel {return false}
+        if _storage._subagentLightModel != rhs_storage._subagentLightModel {return false}
         return true
       }
       if !storagesAreEqual {return false}

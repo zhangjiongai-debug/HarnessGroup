@@ -554,7 +554,7 @@ func (h *Hub) assignToWorkerLocked(w *WorkerConn, bundle *v1.TaskDispatchBundle)
 	}
 	profiles := map[string]bool{}
 	m := bundle.Models
-	for _, ep := range []*v1.ModelEndpoint{m.GetMain(), m.GetEvaluator(), m.GetLightweight(), m.GetAuxiliary()} {
+	for _, ep := range []*v1.ModelEndpoint{m.GetMain(), m.GetEvaluator(), m.GetLightweight(), m.GetAuxiliary(), m.GetSubagentLight()} {
 		if ep.GetKind() == v1.ProviderKind_PROVIDER_KIND_CHATGPT && ep.ProfileId != "" {
 			profiles[ep.ProfileId] = true
 		}

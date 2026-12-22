@@ -538,6 +538,33 @@ public object ModelProfileKt {
     public fun clearCompactionReasoningLevel() {
       _builder.clearCompactionReasoningLevel()
     }
+
+    /**
+     * ```
+     * Optional lower-tier model ID from the same provider used when a subagent
+     * chooses the lightweight tier. Empty means follow `model` (never cross providers).
+     * ```
+     *
+     * `string subagent_light_model = 24 [json_name = "subagentLightModel"];`
+     */
+    public var subagentLightModel: kotlin.String
+      @kotlin.jvm.JvmName("getSubagentLightModel")
+        get() = _builder.subagentLightModel
+      @kotlin.jvm.JvmName("setSubagentLightModel")
+        set(value) {
+        _builder.subagentLightModel = value
+      }
+    /**
+     * ```
+     * Optional lower-tier model ID from the same provider used when a subagent
+     * chooses the lightweight tier. Empty means follow `model` (never cross providers).
+     * ```
+     *
+     * `string subagent_light_model = 24 [json_name = "subagentLightModel"];`
+     */
+    public fun clearSubagentLightModel() {
+      _builder.clearSubagentLightModel()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic
