@@ -12,12 +12,16 @@ struct EndpointWorkersView: View {
     var body: some View {
         let connecting = store.isEndpointConnecting(endpoint.id)
         let ready = store.isEndpointConnected(endpoint.id) && !connecting
-        let current = endpoint.id == store.selectedEndpointID
-        let rows = updates.rows(for: store.workers(for: endpoint.id), targetWorkerID: current ? store.targetWorkerID : "")
+        let rows = updates.rows(for: store.workers(for: endpoint.id))
+        let multiple = rows.count > 1
 
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Label("工作节点", systemImage: "square.stack.3d.up").fontWeight(.medium)
+                if rows.isEmpty {
+                    Image(systemName: "square.stack.3d.up").foregroundStyle(.gray).accessibilityHidden(true)
+                } else if !multiple, let row = rows.first {
+                    workerTitle(row.id, online: ready && row.online)
+                }
                 if ready {
                     Text("\(rows.filter(\.online).count)/\(rows.count) 在线").foregroundStyle(.secondary)
                     if !updates.latestVersion.isEmpty {
@@ -40,15 +44,6 @@ struct EndpointWorkersView: View {
             }
             .controlSize(.small)
 
-            if current {
-                Picker("项目「\(store.currentProject?.name ?? "默认")」调度", selection: $store.targetWorkerID) {
-                    Text("自动调度").tag("")
-                    ForEach(rows) { row in
-                        Text(row.id + (ready && row.online ? "" : "（离线）")).tag(row.id)
-                    }
-                }
-            }
-
             if ready {
                 if let error = updates.error {
                     Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
@@ -58,8 +53,12 @@ struct EndpointWorkersView: View {
                         .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 ForEach(rows) { row in
-                    Divider()
-                    workerRow(row)
+                    if multiple { Divider() }
+                    workerRow(row, showTitle: multiple)
+                }
+            } else if multiple {
+                ForEach(rows) { row in
+                    workerTitle(row.id, online: false)
                 }
             }
         }
@@ -78,15 +77,35 @@ struct EndpointWorkersView: View {
         clusterUpdater.performWorkerAction(action, store: store, endpointID: endpoint.id)
     }
 
-    @ViewBuilder private func workerRow(_ row: EndpointWorkerUpdates.Row) -> some View {
+    private func workerTitle(_ name: String, online: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "square.stack.3d.up")
+                .foregroundStyle(online ? Color.green : Color.gray)
+                .accessibilityLabel(online ? "在线" : "离线")
+            Text(name).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(name)
+        }
+    }
+
+    @ViewBuilder private func workerRow(_ row: EndpointWorkerUpdates.Row, showTitle: Bool) -> some View {
         let w = row.worker
         let status = row.entry?.status ?? w?.updateStatus
         let version = (row.entry?.currentVersion.isEmpty == false ? row.entry?.currentVersion : w?.version) ?? ""
+        let details = HStack(spacing: 10) {
+            if let w, !w.hostname.isEmpty { Text(w.hostname) }
+            let os = w?.os ?? row.entry?.os ?? ""
+            let arch = w?.arch ?? row.entry?.arch ?? ""
+            if !os.isEmpty || !arch.isEmpty { Text("\(os)/\(arch)") }
+            if !version.isEmpty { Text("v\(AppBuildVersion.normalizeVersionString(version))") }
+            if let w { Text("槽位 \(w.activeRuns)/\(w.maxConcurrency)") }
+        }
+        .font(.callout).foregroundStyle(.secondary)
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
-                Circle().fill(row.online ? Color.green : Color.gray).frame(width: 7, height: 7)
-                    .accessibilityLabel(row.online ? "在线" : "离线")
-                Text(row.id).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                if showTitle {
+                    workerTitle(row.id, online: row.online)
+                } else {
+                    details
+                }
                 Spacer()
                 if let status, status.phase != .idle && status.phase != .unspecified {
                     UpdatePhaseBadge(phase: status.phase, progressPercent: status.progressPercent)
@@ -100,15 +119,7 @@ struct EndpointWorkersView: View {
                 .controlSize(.small)
                 .disabled(!row.online || updates.isBusy || status?.phase.isActive == true)
             }
-            HStack(spacing: 10) {
-                if let w, !w.hostname.isEmpty { Text(w.hostname) }
-                let os = w?.os ?? row.entry?.os ?? ""
-                let arch = w?.arch ?? row.entry?.arch ?? ""
-                if !os.isEmpty || !arch.isEmpty { Text("\(os)/\(arch)") }
-                if !version.isEmpty { Text("v\(AppBuildVersion.normalizeVersionString(version))") }
-                if let w { Text("槽位 \(w.activeRuns)/\(w.maxConcurrency)") }
-            }
-            .font(.callout).foregroundStyle(.secondary)
+            if showTitle { details }
             if let w, !w.labels.isEmpty {
                 Text(w.labels.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ", "))
                     .font(.caption.monospaced()).foregroundStyle(.blue)

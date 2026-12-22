@@ -631,8 +631,6 @@ private struct EndpointSettingsView: View {
                     }
                     .disabled(store.isAnyEndpointConnecting)
                 }
-            } footer: {
-                Text("客户端会同时连接所有已配置的控制层，无需手动切换。可在「设置 → 项目」中为每个项目分别指定控制层与工作节点。")
             }
             ForEach(store.endpoints) { endpoint in
                 Section {
