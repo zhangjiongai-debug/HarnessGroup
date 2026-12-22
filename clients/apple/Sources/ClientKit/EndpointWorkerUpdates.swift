@@ -6,12 +6,28 @@ struct EndpointWorkerUpdates {
         var entry: WorkerUpdateEntryDTO?
 
         var online: Bool { worker?.online ?? entry?.online ?? false }
+        var status: UpdateStatusDTO? { entry?.status ?? worker?.updateStatus }
+    }
+
+    enum Action: Equatable {
+        case check
+        case update(workerID: String, target: String)
     }
 
     private(set) var latestVersion = ""
     private(set) var entries: [WorkerUpdateEntryDTO] = []
-    var isBusy = false
-    var error: String?
+    var pendingAction: Action?
+    var failure: (action: Action, message: String)?
+
+    var checkError: String? { failure?.action == .check ? failure?.message : nil }
+
+    // A failed trigger belongs only to that worker; the endpoint's version check is still valid.
+    func displayStatus(for row: Row) -> UpdateStatusDTO? {
+        if let failure, case .update(let id, let target) = failure.action, id == row.id {
+            return UpdateStatusDTO(phase: .failed, targetVersion: target, error: failure.message)
+        }
+        return row.status
+    }
 
     var hasActiveUpdates: Bool { entries.contains { $0.status?.phase.isActive == true } }
 

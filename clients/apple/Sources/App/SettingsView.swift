@@ -601,7 +601,7 @@ private struct EndpointSettingsView: View {
     @State private var removing: EndpointConfig?
 
     private var latestVersion: String? {
-        ControlVersion.newest(store.endpoints.compactMap { endpoint in
+        ClusterVersion.newest(store.endpoints.compactMap { endpoint in
             guard store.isEndpointConnected(endpoint.id) else { return nil }
             return clusterUpdater.controlStatuses[endpoint.id]?.latestVersion
         })
@@ -610,26 +610,24 @@ private struct EndpointSettingsView: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("控制层最新版本") {
-                    if let latestVersion {
-                        Text("v\(latestVersion)").textSelection(.enabled)
-                    } else if store.isAnyEndpointConnecting || clusterUpdater.controlStatuses.values.contains(where: { $0.phase == .checking }) {
-                        Text("检查中…")
-                    } else {
-                        Text("暂不可用")
+                HStack(spacing: 8) {
+                    Text("控制层最新版本")
+                    Group {
+                        if let latestVersion {
+                            Text("v\(latestVersion)").textSelection(.enabled)
+                        } else if store.isAnyEndpointConnecting || clusterUpdater.controlStatuses.values.contains(where: { $0.phase == .checking }) {
+                            Text("检查中…")
+                        } else {
+                            Text("暂不可用")
+                        }
                     }
-                }
-                HStack {
+                    .foregroundStyle(.secondary)
+                    Spacer()
                     Button {
                         adding = true
                     } label: {
                         Label("添加控制层…", systemImage: "plus")
                     }
-                    Spacer()
-                    Button("全部刷新") {
-                        Task { await store.connectAllEndpoints() }
-                    }
-                    .disabled(store.isAnyEndpointConnecting)
                 }
             }
             ForEach(store.endpoints) { endpoint in
@@ -682,78 +680,54 @@ private struct ControlEndpointRow: View {
         let ready = connected && !connecting
         let info = store.systemInfo(for: endpoint.id)
         let status = clusterUpdater.controlStatuses[endpoint.id]
-        let version = ControlVersion(status: status, buildVersion: info?.buildVersion ?? "")
+        let version = ClusterVersion(status: status, buildVersion: info?.buildVersion ?? "")
+        let name = endpoint.controlRowName
 
-        HStack(spacing: 12) {
+        ClusterNodeRow {
             Image(systemName: "server.rack")
                 .font(.title3)
                 .foregroundStyle(connected ? Color.green : Color.gray)
                 .accessibilityLabel(connected ? "控制层在线" : "控制层离线")
-            VStack(alignment: .leading, spacing: 3) {
-                let name = endpoint.controlRowName
-                Text(name ?? endpoint.baseURL).fontWeight(.medium)
-                    .textSelection(.enabled)
-                    .lineLimit(1).truncationMode(.middle)
-                if name != nil {
-                    Text(endpoint.baseURL).font(.callout.monospaced()).foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .lineLimit(1).truncationMode(.middle)
-                }
-                if connected, let info {
-                    let build = version.current.map { "当前版本 v\($0) · " } ?? ""
-                    Text("\(build)API \(info.apiVersion) · \(info.os)/\(info.arch)")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if let error = store.endpointError(endpoint.id) ?? (ready ? status?.error : nil), !error.isEmpty {
-                    Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled)
-                }
+            Text(name ?? endpoint.baseURL).fontWeight(.medium)
+                .textSelection(.enabled)
+                .lineLimit(1).truncationMode(.middle)
+                .help(endpoint.baseURL)
+            if connected, let current = version.current {
+                Text("v\(current)").font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
-            Spacer(minLength: 0)
+        } action: {
             if ready {
-                versionAction(version, status: status).fixedSize()
-            }
-            Button {
-                Task { await store.connectEndpoint(endpoint.id, focus: false) }
-            } label: {
-                if connecting {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "arrow.clockwise")
+                ClusterVersionAction(version: version, status: status) { target in
+                    clusterUpdater.checkControlUpdate(store: store, endpointID: endpoint.id, updateTo: target)
                 }
+            } else {
+                Text(connecting ? "连接中…" : "未连接").font(.callout).foregroundStyle(.secondary)
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("刷新")
-            .help("刷新连接和版本")
-            .disabled(connecting || status?.phase.isActive == true)
-            Button(role: .destructive, action: remove) {
-                Image(systemName: "trash")
+        } details: {
+            if name != nil || !connected {
+                Text(endpoint.baseURL).font(.callout.monospaced()).foregroundStyle(.secondary)
             }
-            .buttonStyle(.borderless).help("移除地址")
-            .disabled(store.endpoints == [.defaultControlPlane])
+            if connected, let info {
+                Text("API \(info.apiVersion) · \(info.os)/\(info.arch)").font(.caption).foregroundStyle(.secondary)
+            }
+            if let error = store.endpointError(endpoint.id), !error.isEmpty {
+                Text(error).font(.caption).foregroundStyle(.red)
+            }
+            if ready, let status, status.phase.isActive || status.phase == .failed {
+                UpdateStatusProgressView(status: status)
+            }
         }
-        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button("刷新连接和版本", systemImage: "arrow.clockwise") {
+                Task { await store.connectEndpoint(endpoint.id, focus: false) }
+            }
+            .disabled(connecting || status?.phase.isActive == true)
+            Button("移除控制层…", systemImage: "trash", role: .destructive, action: remove)
+                .disabled(store.endpoints == [.defaultControlPlane])
+        }
         .task(id: ready) {
             if ready { clusterUpdater.checkControlUpdate(store: store, endpointID: endpoint.id) }
-        }
-    }
-
-    @ViewBuilder
-    private func versionAction(_ version: ControlVersion, status: UpdateStatusDTO?) -> some View {
-        if let status, status.phase.isActive {
-            if status.phase == .downloading && status.progressPercent > 0 {
-                Text("下载中 \(Int(status.progressPercent.rounded()))%").font(.callout)
-            } else {
-                Text(status.phase == .checking ? "检查中…" : "更新中…").font(.callout).foregroundStyle(.secondary)
-            }
-        } else if let target = version.updateTarget {
-            Button("更新至 v\(target)") {
-                clusterUpdater.checkControlUpdate(store: store, endpointID: endpoint.id, updateTo: target)
-            }
-            .buttonStyle(.borderedProminent)
-        } else if version.isUpToDate {
-            Text("已是最新版本").font(.callout).foregroundStyle(.secondary)
-        } else {
-            Text(status?.phase == .failed ? "检查失败" : "版本未知").font(.callout).foregroundStyle(.secondary)
         }
     }
 }

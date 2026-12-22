@@ -3,24 +3,24 @@ import Foundation
 @main
 struct ClientKitTestRunner {
     static func testControlVersions() {
-        let local = ControlVersion(
+        let local = ClusterVersion(
             status: UpdateStatusDTO(currentVersion: "v0.1.10", latestVersion: "control-v0.1.10"),
             buildVersion: "0.1.9"
         )
-        let remote = ControlVersion(
+        let remote = ClusterVersion(
             status: UpdateStatusDTO(currentVersion: "0.1.9", latestVersion: "v0.1.10"),
             buildVersion: ""
         )
         assert(local.current == "0.1.10" && local.isUpToDate && local.updateTarget == nil)
         assert(!remote.isUpToDate && remote.updateTarget == "0.1.10")
-        assert(ControlVersion.newest(["v0.1.9", "control-v0.1.10", "dev"]) == "0.1.10")
-        assert(ControlVersion.newest(["", "dev"]) == nil)
+        assert(ClusterVersion.newest(["v0.1.9", "control-v0.1.10", "dev"]) == "0.1.10")
+        assert(ClusterVersion.newest(["", "dev"]) == nil)
 
-        let ahead = ControlVersion(status: UpdateStatusDTO(latestVersion: "0.1.10"), buildVersion: "v0.1.11")
+        let ahead = ClusterVersion(status: UpdateStatusDTO(latestVersion: "0.1.10"), buildVersion: "v0.1.11")
         assert(ahead.isUpToDate && ahead.updateTarget == nil)
-        let unknown = ControlVersion(status: UpdateStatusDTO(latestVersion: "0.1.10"), buildVersion: "dev")
+        let unknown = ClusterVersion(status: UpdateStatusDTO(latestVersion: "0.1.10"), buildVersion: "dev")
         assert(!unknown.isUpToDate && unknown.updateTarget == nil)
-        let unchecked = ControlVersion(status: nil, buildVersion: "0.1.9")
+        let unchecked = ClusterVersion(status: nil, buildVersion: "0.1.9")
         assert(!unchecked.isUpToDate && unchecked.updateTarget == nil)
     }
 
@@ -48,6 +48,29 @@ struct ClientKitTestRunner {
         let other = remote.rows(for: [])
         assert(other.count == 1 && other[0].online && other[0].entry?.currentVersion == "2.0.0")
         assert(!remote.hasActiveUpdates && remote.latestVersion == "2.1.0")
+        let worker = ClusterVersion(worker: other[0], latestVersion: remote.latestVersion)
+        assert(worker.updateTarget == "2.1.0" && !worker.isUpToDate)
+        let installed = ClusterVersion(worker: other[0], latestVersion: "worker-v2.0.0")
+        assert(installed.isUpToDate && installed.updateTarget == nil)
+        let unchecked = ClusterVersion(worker: other[0], latestVersion: "")
+        assert(!unchecked.isUpToDate && unchecked.updateTarget == nil)
+        let missing = ClusterVersion(worker: rows[1], latestVersion: local.latestVersion)
+        assert(!missing.isUpToDate && missing.updateTarget == nil)
+
+        let node = try decoder.decode(WorkerNodeInfoDTO.self, from: Data(#"""
+            {"workerId":"node","version":"v0.1.9","updateStatus":{"latestVersion":"0.1.9"}}
+            """#.utf8))
+        let row = EndpointWorkerUpdates.Row(id: node.id, worker: node)
+        assert(ClusterVersion(worker: row, latestVersion: "worker-v0.1.10").updateTarget == "0.1.10")
+        assert(ClusterVersion(worker: row, latestVersion: "").isUpToDate)
+        assert(ClusterVersion(worker: row, latestVersion: "0.1.8").isUpToDate)
+
+        remote.failure = (.update(workerID: other[0].id, target: "2.1.0"), "update failed")
+        assert(remote.checkError == nil && remote.displayStatus(for: other[0])?.phase == .failed)
+        assert(remote.displayStatus(for: row) == row.status)
+        remote.failure = (.check, "check failed")
+        assert(remote.checkError == "check failed" && remote.displayStatus(for: other[0]) == other[0].status)
+
         local.apply(try decoder.decode(CheckWorkerUpdatesResponseDTO.self, from: Data(#"{"workers":[]}"#.utf8)))
         assert(!local.hasActiveUpdates && local.latestVersion == "1.2.0" && local.rows(for: []).isEmpty)
     }

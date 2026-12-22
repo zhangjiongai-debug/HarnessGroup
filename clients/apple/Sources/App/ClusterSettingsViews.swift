@@ -1,5 +1,65 @@
 import SwiftUI
 
+/// The enclosing ForEach gives each control or worker its own disclosure state.
+struct ClusterNodeRow<Summary: View, Action: View, Details: View>: View {
+    @ViewBuilder let summary: () -> Summary
+    @ViewBuilder let action: () -> Action
+    @ViewBuilder let details: () -> Details
+    @State private var isExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                summary()
+                Spacer(minLength: 0)
+                action().fixedSize()
+                Button {
+                    isExpanded.toggle()
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(isExpanded ? "收起" : "详细")
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down").imageScale(.small)
+                    }
+                }
+                .buttonStyle(.borderless)
+                .fixedSize()
+            }
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 5) { details() }
+                    .padding(.leading, 28)
+                    .textSelection(.enabled)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+}
+
+struct ClusterVersionAction: View {
+    let version: ClusterVersion
+    let status: UpdateStatusDTO?
+    let update: (String) -> Void
+
+    var body: some View {
+        if let status, status.phase.isActive {
+            if status.phase == .downloading && status.progressPercent > 0 {
+                Text("下载中 \(Int(status.progressPercent.rounded()))%").font(.callout)
+            } else {
+                Text(status.phase == .checking ? "检查中…" : "更新中…").font(.callout).foregroundStyle(.secondary)
+            }
+        } else if let target = version.updateTarget {
+            if status?.phase == .failed {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityLabel("更新失败")
+            }
+            Button("更新至 v\(target)") { update(target) }
+                .buttonStyle(.borderedProminent)
+        } else if status?.phase == .failed {
+            Text("检查失败").font(.callout).foregroundStyle(.red)
+        } else {
+            Text(version.isUpToDate ? "当前是最新版本" : "版本未知").font(.callout).foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct EndpointWorkersView: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
@@ -13,113 +73,87 @@ struct EndpointWorkersView: View {
         let connecting = store.isEndpointConnecting(endpoint.id)
         let ready = store.isEndpointConnected(endpoint.id) && !connecting
         let rows = updates.rows(for: store.workers(for: endpoint.id))
-        let multiple = rows.count > 1
 
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                if rows.isEmpty {
-                    Image(systemName: "square.stack.3d.up").foregroundStyle(.gray).accessibilityHidden(true)
-                } else if !multiple, let row = rows.first {
-                    workerTitle(row.id, online: ready && row.online)
-                }
-                if ready {
-                    Text("\(rows.filter(\.online).count)/\(rows.count) 在线").foregroundStyle(.secondary)
-                    if !updates.latestVersion.isEmpty {
-                        Text("· 最新版本 v\(AppBuildVersion.normalizeVersionString(updates.latestVersion))")
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if updates.isBusy {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Button("检查更新") { perform(.check) }
-                    }
-                    Button("全部更新") { perform(.update(workerIDs: [])) }
-                        .buttonStyle(.borderedProminent)
-                        .help("仅更新「\(endpoint.name)」下的工作节点")
-                        .disabled(updates.isBusy || updates.hasActiveUpdates || !canUpdateAll)
-                } else {
+        VStack(alignment: .leading, spacing: 8) {
+            if rows.isEmpty {
+                if !ready {
                     Text(connecting ? "正在连接控制层…" : "未连接控制层").foregroundStyle(.secondary)
+                } else if updates.pendingAction == .check {
+                    Text("正在查询工作节点…").foregroundStyle(.secondary)
+                } else {
+                    ClusterNodeRow {
+                        Label(updates.checkError == nil ? "暂无工作节点" : "工作节点查询失败", systemImage: "square.stack.3d.up")
+                            .foregroundStyle(.secondary)
+                    } action: {
+                        EmptyView()
+                    } details: {
+                        if let error = updates.checkError {
+                            Text(error).foregroundStyle(.red)
+                        } else {
+                            Text("可在节点机器上运行：\n./bin/harnessd worker --control-url \(endpoint.baseURL)")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
                 }
-            }
-            .controlSize(.small)
-
-            if ready {
-                if let error = updates.error {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                }
-                if rows.isEmpty && !updates.isBusy {
-                    Text("暂无工作节点。可在节点机器上运行：\n./bin/harnessd worker --control-url \(endpoint.baseURL)")
-                        .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+            } else {
+                if ready && rows.count > 1 {
+                    Text("\(rows.filter(\.online).count)/\(rows.count) 在线").foregroundStyle(.secondary)
                 }
                 ForEach(rows) { row in
-                    if multiple { Divider() }
-                    workerRow(row, showTitle: multiple)
-                }
-            } else if multiple {
-                ForEach(rows) { row in
-                    workerTitle(row.id, online: false)
+                    if rows.count > 1 { Divider() }
+                    workerRow(row, ready: ready)
                 }
             }
         }
-        .padding(.vertical, 4)
+        .controlSize(.small)
         .task(id: ready) {
             if ready { perform(.check) }
         }
     }
 
-    private var canUpdateAll: Bool {
-        if updates.latestVersion.isEmpty { return updates.entries.contains(where: \.online) }
-        return ClusterUpdateDecision.anyWorkerOutdated(updates.entries, latest: updates.latestVersion)
-    }
-
-    private func perform(_ action: ClusterUpdater.WorkerAction) {
+    private func perform(_ action: EndpointWorkerUpdates.Action) {
         clusterUpdater.performWorkerAction(action, store: store, endpointID: endpoint.id)
     }
 
-    private func workerTitle(_ name: String, online: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "square.stack.3d.up")
-                .foregroundStyle(online ? Color.green : Color.gray)
-                .accessibilityLabel(online ? "在线" : "离线")
-            Text(name).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(name)
-        }
-    }
-
-    @ViewBuilder private func workerRow(_ row: EndpointWorkerUpdates.Row, showTitle: Bool) -> some View {
+    private func workerRow(_ row: EndpointWorkerUpdates.Row, ready: Bool) -> some View {
         let w = row.worker
-        let status = row.entry?.status ?? w?.updateStatus
-        let version = (row.entry?.currentVersion.isEmpty == false ? row.entry?.currentVersion : w?.version) ?? ""
-        let details = HStack(spacing: 10) {
-            if let w, !w.hostname.isEmpty { Text(w.hostname) }
-            let os = w?.os ?? row.entry?.os ?? ""
-            let arch = w?.arch ?? row.entry?.arch ?? ""
-            if !os.isEmpty || !arch.isEmpty { Text("\(os)/\(arch)") }
-            if !version.isEmpty { Text("v\(AppBuildVersion.normalizeVersionString(version))") }
-            if let w { Text("槽位 \(w.activeRuns)/\(w.maxConcurrency)") }
-        }
-        .font(.callout).foregroundStyle(.secondary)
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                if showTitle {
-                    workerTitle(row.id, online: row.online)
-                } else {
-                    details
-                }
-                Spacer()
-                if let status, status.phase != .idle && status.phase != .unspecified {
-                    UpdatePhaseBadge(phase: status.phase, progressPercent: status.progressPercent)
-                }
-                let latest = status?.latestVersion ?? ""
-                let workerLatest = latest.isEmpty ? updates.latestVersion : latest
-                let outdated = ClusterUpdateDecision.updateAvailable(current: version, latest: workerLatest)
-                Button(outdated || workerLatest.isEmpty ? "更新" : "重新安装") {
-                    perform(.update(workerIDs: [row.id]))
-                }
-                .controlSize(.small)
-                .disabled(!row.online || updates.isBusy || status?.phase.isActive == true)
+        let online = ready && row.online
+        let version = ClusterVersion(worker: row, latestVersion: updates.latestVersion)
+        let status = updates.displayStatus(for: row)
+        return ClusterNodeRow {
+            Image(systemName: "square.stack.3d.up")
+                .foregroundStyle(online ? Color.green : Color.gray).accessibilityHidden(true)
+            Text(row.id).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(row.id)
+            Text(online ? "在线" : "离线").foregroundStyle(.secondary).fixedSize()
+            if let current = version.current {
+                Text("v\(current)").font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
-            if showTitle { details }
+        } action: {
+            if online {
+                if updates.pendingAction == .check {
+                    Text("检查中…").foregroundStyle(.secondary)
+                } else if case .update(let id, _) = updates.pendingAction, id == row.id {
+                    Text("更新中…").foregroundStyle(.secondary)
+                } else if updates.checkError != nil {
+                    Text("检查失败").foregroundStyle(.red)
+                } else {
+                    ClusterVersionAction(version: version, status: status) { target in
+                        perform(.update(workerID: row.id, target: target))
+                    }
+                    .disabled(updates.pendingAction != nil)
+                }
+            }
+        } details: {
+            if let error = updates.checkError, ready { Text(error).font(.caption).foregroundStyle(.red) }
+            HStack(spacing: 10) {
+                let hostname = w?.hostname ?? row.entry?.hostname ?? ""
+                if !hostname.isEmpty { Text(hostname) }
+                let os = w?.os ?? row.entry?.os ?? ""
+                let arch = w?.arch ?? row.entry?.arch ?? ""
+                if !os.isEmpty || !arch.isEmpty { Text("\(os)/\(arch)") }
+                if let w { Text("槽位 \(w.activeRuns)/\(w.maxConcurrency)") }
+            }
+            .font(.callout).foregroundStyle(.secondary)
             if let w, !w.labels.isEmpty {
                 Text(w.labels.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ", "))
                     .font(.caption.monospaced()).foregroundStyle(.blue)
@@ -148,11 +182,10 @@ struct EndpointWorkersView: View {
                 }
                 .font(.caption)
             }
-            if let status, status.phase != .idle && status.phase != .unspecified {
+            if let status, status.phase.isActive || status.phase == .failed {
                 UpdateStatusProgressView(status: status)
             }
         }
-        .padding(.vertical, 3)
     }
 }
 

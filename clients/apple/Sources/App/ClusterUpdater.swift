@@ -20,7 +20,7 @@ final class ClusterUpdater: ObservableObject {
     func checkControlUpdate(store: EndpointStore, endpointID: String, updateTo target: String? = nil) {
         guard let client = store.client(for: endpointID) else { return }
         if let target {
-            let version = ControlVersion(status: controlStatuses[endpointID], buildVersion: store.systemInfo(for: endpointID)?.buildVersion ?? "")
+            let version = ClusterVersion(status: controlStatuses[endpointID], buildVersion: store.systemInfo(for: endpointID)?.buildVersion ?? "")
             guard controlTasks[endpointID] == nil, version.updateTarget == target else { return }
         } else {
             // A reconnect can replace an in-flight check, never an installation.
@@ -80,20 +80,21 @@ final class ClusterUpdater: ObservableObject {
         }
     }
 
-    enum WorkerAction {
-        case check
-        case update(workerIDs: [String])
-    }
-
-    func performWorkerAction(_ action: WorkerAction, store: EndpointStore, endpointID: String) {
+    func performWorkerAction(_ action: EndpointWorkerUpdates.Action, store: EndpointStore, endpointID: String) {
         guard let client = store.client(for: endpointID) else { return }
         var updates = workerUpdates[endpointID] ?? EndpointWorkerUpdates()
-        guard !updates.isBusy else { return }
+        guard updates.pendingAction == nil else { return }
+        if case .update(let workerID, let target) = action {
+            let rows = updates.rows(for: store.workers(for: endpointID))
+            guard let row = rows.first(where: { $0.id == workerID }), row.online,
+                  row.status?.phase.isActive != true, updates.checkError == nil,
+                  ClusterVersion(worker: row, latestVersion: updates.latestVersion).updateTarget == target else { return }
+        }
 
         // Replace only this endpoint's progress poll. A late poll must not overwrite a new request.
         workerTasks[endpointID]?.cancel()
-        updates.isBusy = true
-        updates.error = nil
+        updates.pendingAction = action
+        updates.failure = nil
         workerUpdates[endpointID] = updates
         workerTasks[endpointID] = Task { [weak store] in
             defer { if !Task.isCancelled { workerTasks[endpointID] = nil } }
@@ -103,13 +104,13 @@ final class ClusterUpdater: ObservableObject {
                     await store?.refreshWorkers(endpointID: endpointID)
                     try Task.checkCancellation()
                     updates.apply(try await client.checkWorkerUpdates(checkRemote: true))
-                case .update(let workerIDs):
-                    let result = try await client.triggerWorkerUpdate(workerIDs: workerIDs, targetVersion: updates.latestVersion)
+                case .update(let workerID, let target):
+                    let result = try await client.triggerWorkerUpdate(workerIDs: [workerID], targetVersion: target)
                     updates.merge(result)
                 }
             } catch {
                 if controlStatuses[endpointID]?.phase != .updating {
-                    updates.error = error.localizedDescription
+                    updates.failure = (action, error.localizedDescription)
                 }
             }
             guard !Task.isCancelled else { return }
@@ -118,7 +119,7 @@ final class ClusterUpdater: ObservableObject {
                 if let store { performWorkerAction(.check, store: store, endpointID: endpointID) }
                 return
             }
-            updates.isBusy = false
+            updates.pendingAction = nil
             workerUpdates[endpointID] = updates
 
             while updates.hasActiveUpdates {
@@ -135,75 +136,6 @@ final class ClusterUpdater: ObservableObject {
                     continue
                 }
             }
-        }
-    }
-}
-
-/// Pure UI decisions for worker updates. The control plane decides which
-/// version is latest and reports it; the client compares it with the installed version using the
-/// same semantic-version rules (never string comparison) and decides what to offer.
-enum ClusterUpdateDecision {
-    /// Whether `latest` (as reported by the control plane) is strictly newer than `current`.
-    static func updateAvailable(current: String, latest: String) -> Bool {
-        let cur = current.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cur.isEmpty else { return false }
-        return AppBuildVersion.isVersionString(latest, newerThan: cur)
-    }
-
-    /// Whether any online worker is older than the latest worker release reported by the control plane.
-    static func anyWorkerOutdated(_ entries: [WorkerUpdateEntryDTO], latest: String) -> Bool {
-        entries.contains { entry in
-            guard entry.online else { return false }
-            let cur = entry.currentVersion.isEmpty ? (entry.status?.currentVersion ?? "") : entry.currentVersion
-            return updateAvailable(current: cur, latest: latest)
-        }
-    }
-}
-
-struct UpdatePhaseBadge: View {
-    let phase: UpdatePhaseDTO
-    let progressPercent: Double
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(color)
-                .frame(width: 6, height: 6)
-            Text(label)
-                .font(.caption.weight(.medium))
-        }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 2)
-        .background(Capsule().fill(color.opacity(0.14)))
-        .foregroundStyle(color)
-    }
-
-    private var label: String {
-        switch phase {
-        case .downloading:
-            return progressPercent > 0 ? "下载中 \(Int(progressPercent.rounded()))%" : "下载中"
-        case .updating:
-            return "更新中"
-        case .completed:
-            return "更新完成"
-        case .failed:
-            return "更新失败"
-        case .available:
-            return "可更新"
-        case .checking:
-            return "检查中"
-        case .idle, .unspecified:
-            return "已是最新"
-        }
-    }
-
-    private var color: Color {
-        switch phase {
-        case .downloading, .available, .checking: return .blue
-        case .updating: return .orange
-        case .completed: return .green
-        case .failed: return .red
-        case .idle, .unspecified: return .secondary
         }
     }
 }
