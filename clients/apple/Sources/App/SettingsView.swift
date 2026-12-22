@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable {
-    case projects, models, github, general, endpoints, workers, permissions, hooks, mcp, acp
+    case projects, models, github, general, endpoints, permissions, hooks, mcp, acp
 
     var label: (title: String, symbol: String) {
         switch self {
@@ -10,7 +10,6 @@ enum SettingsTab: String, CaseIterable {
         case .github: ("GitHub", "arrow.triangle.branch")
         case .general: ("通用", "gearshape")
         case .endpoints: ("控制层", "server.rack")
-        case .workers: ("工作节点", "square.stack.3d.up")
         case .permissions: ("权限与沙箱", "lock.shield")
         case .hooks: ("钩子", "terminal")
         case .mcp: ("MCP", "puzzlepiece.extension")
@@ -85,7 +84,6 @@ struct SettingsView: View {
                 case .github: catalog { epID in GitHubAppSettingsView(endpointID: epID) }
                 case .general: GeneralSettingsView()
                 case .endpoints: EndpointSettingsView()
-                case .workers: WorkerSettingsView()
                 case .permissions: PermissionSettingsView()
                 case .hooks: catalog { epID in HooksSettingsView(endpointID: epID) }
                 case .mcp: catalog { epID in McpSettingsView(endpointID: epID) }
@@ -94,6 +92,9 @@ struct SettingsView: View {
             }
         }
         .onAppear {
+            if UserDefaults.standard.string(forKey: "settings.selectedTab") == "workers" {
+                tab = .endpoints
+            }
             if settingsEndpointID.isEmpty {
                 settingsEndpointID = store.selectedEndpointID
             }
@@ -618,11 +619,6 @@ private struct EndpointSettingsView: View {
                         Text("暂不可用")
                     }
                 }
-            }
-            Section {
-                ForEach(store.endpoints) { endpoint in
-                    ControlEndpointRow(endpoint: endpoint) { removing = endpoint }
-                }
                 HStack {
                     Button {
                         adding = true
@@ -639,6 +635,13 @@ private struct EndpointSettingsView: View {
                 Text("控制层地址")
             } footer: {
                 Text("客户端会同时连接所有已配置的控制层，无需手动切换。可在「设置 → 项目」中为每个项目分别指定控制层与工作节点。")
+            }
+            ForEach(store.endpoints) { endpoint in
+                Section {
+                    ControlEndpointRow(endpoint: endpoint) { removing = endpoint }
+                    EndpointWorkersView(endpoint: endpoint)
+                        .padding(.leading, 30)
+                }
             }
         }
         .formStyle(.grouped)
@@ -685,7 +688,7 @@ private struct ControlEndpointRow: View {
                     .lineLimit(1).truncationMode(.middle)
                 if connected, let info {
                     let build = version.current.map { "当前版本 v\($0) · " } ?? ""
-                    Text("\(build)API \(info.apiVersion) · \(info.os)/\(info.arch) · 在线节点 \(info.onlineWorkers) 个")
+                    Text("\(build)API \(info.apiVersion) · \(info.os)/\(info.arch)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let error = store.endpointError(endpoint.id) ?? (ready ? status?.error : nil), !error.isEmpty {

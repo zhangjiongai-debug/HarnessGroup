@@ -6,18 +6,14 @@ final class ClusterUpdater: ObservableObject {
     @Published private(set) var controlStatuses: [String: UpdateStatusDTO] = [:]
     private var controlTasks: [String: Task<Void, Never>] = [:]
 
-    @Published var workerLatestVersion: String = ""
-    @Published var workerLatestCommit: String = ""
-    @Published var workerEntries: [WorkerUpdateEntryDTO] = []
-    @Published var workersChecking: Bool = false
-    @Published var workersError: String?
-
-    private var pollTask: Task<Void, Never>?
-    private var pollingEndpointID: String?
+    @Published private(set) var workerUpdates: [String: EndpointWorkerUpdates] = [:]
+    private var workerTasks: [String: Task<Void, Never>] = [:]
 
     func forgetControl(_ endpointID: String) {
         controlTasks.removeValue(forKey: endpointID)?.cancel()
         controlStatuses.removeValue(forKey: endpointID)
+        workerTasks.removeValue(forKey: endpointID)?.cancel()
+        workerUpdates.removeValue(forKey: endpointID)
     }
 
     // Each endpoint owns its request and subsequent polling, independent of the worker selection.
@@ -84,98 +80,59 @@ final class ClusterUpdater: ObservableObject {
         }
     }
 
-    func checkWorkerUpdates(store: EndpointStore, endpointID: String? = nil, checkRemote: Bool = true) async {
-        let epID = endpointID ?? store.selectedEndpointID
-        guard let client = store.client(for: epID) else {
-            workersError = "尚未连接到控制端"
-            return
-        }
-        workersChecking = true
-        if checkRemote { workersError = nil }
-        defer { workersChecking = false }
-
-        do {
-            let res = try await client.checkWorkerUpdates(checkRemote: checkRemote)
-            if !res.latestVersion.isEmpty {
-                workerLatestVersion = res.latestVersion
-            }
-            if !res.latestCommit.isEmpty {
-                workerLatestCommit = res.latestCommit
-            }
-            workerEntries = res.workers
-            workersError = nil
-        } catch {
-            if controlStatuses[epID]?.phase != .updating {
-                workersError = error.localizedDescription
-            }
-        }
+    enum WorkerAction {
+        case check
+        case update(workerIDs: [String])
     }
 
-    func triggerWorkerUpdate(store: EndpointStore, endpointID: String? = nil, workerIDs: [String] = [], targetVersion: String = "") {
-        let epID = endpointID ?? store.selectedEndpointID
-        guard let client = store.client(for: epID) else {
-            workersError = "尚未连接到控制端"
-            return
-        }
-        let target = targetVersion.isEmpty ? workerLatestVersion : targetVersion
-        workersError = nil
+    func performWorkerAction(_ action: WorkerAction, store: EndpointStore, endpointID: String) {
+        guard let client = store.client(for: endpointID) else { return }
+        var updates = workerUpdates[endpointID] ?? EndpointWorkerUpdates()
+        guard !updates.isBusy else { return }
 
-        Task {
+        // Replace only this endpoint's progress poll. A late poll must not overwrite a new request.
+        workerTasks[endpointID]?.cancel()
+        updates.isBusy = true
+        updates.error = nil
+        workerUpdates[endpointID] = updates
+        workerTasks[endpointID] = Task { [weak store] in
+            defer { if !Task.isCancelled { workerTasks[endpointID] = nil } }
             do {
-                let updated = try await client.triggerWorkerUpdate(workerIDs: workerIDs, targetVersion: target)
-                mergeWorkerEntries(updated)
-                startPolling(store: store, endpointID: epID)
-            } catch {
-                workersError = error.localizedDescription
-            }
-        }
-    }
-
-    private func mergeWorkerEntries(_ updated: [WorkerUpdateEntryDTO]) {
-        var map = Dictionary(uniqueKeysWithValues: workerEntries.map { ($0.workerId, $0) })
-        for entry in updated {
-            map[entry.workerId] = entry
-        }
-        workerEntries = map.values.sorted { $0.workerId < $1.workerId }
-    }
-
-    private func startPolling(store: EndpointStore, endpointID: String? = nil) {
-        let epID = endpointID ?? store.selectedEndpointID
-        if pollTask != nil && pollingEndpointID == epID { return }
-        pollTask?.cancel()
-        pollingEndpointID = epID
-        pollTask = Task { [weak self] in
-            guard let self else { return }
-            defer { self.pollTask = nil }
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 800_000_000)
-                if Task.isCancelled { break }
-                guard let client = store.client(for: epID) else { break }
-
-                var stillActive = false
-
-                // Poll worker update statuses
-                if self.workerEntries.contains(where: { ($0.status?.phase.isActive) == true }) {
-                    do {
-                        let res = try await client.checkWorkerUpdates(checkRemote: false)
-                        if !res.latestVersion.isEmpty {
-                            self.workerLatestVersion = res.latestVersion
-                        }
-                        let hadActive = self.workerEntries.contains { ($0.status?.phase.isActive) == true }
-                        self.workerEntries = res.workers
-                        let nowActive = res.workers.contains { ($0.status?.phase.isActive) == true }
-                        if nowActive {
-                            stillActive = true
-                        } else if hadActive {
-                            await store.refreshWorkers(endpointID: epID)
-                        }
-                    } catch {
-                        stillActive = true
-                    }
+                switch action {
+                case .check:
+                    await store?.refreshWorkers(endpointID: endpointID)
+                    try Task.checkCancellation()
+                    updates.apply(try await client.checkWorkerUpdates(checkRemote: true))
+                case .update(let workerIDs):
+                    let result = try await client.triggerWorkerUpdate(workerIDs: workerIDs, targetVersion: updates.latestVersion)
+                    updates.merge(result)
                 }
+            } catch {
+                if controlStatuses[endpointID]?.phase != .updating {
+                    updates.error = error.localizedDescription
+                }
+            }
+            guard !Task.isCancelled else { return }
+            guard store?.client(for: endpointID) === client else {
+                workerUpdates[endpointID] = nil
+                if let store { performWorkerAction(.check, store: store, endpointID: endpointID) }
+                return
+            }
+            updates.isBusy = false
+            workerUpdates[endpointID] = updates
 
-                if !stillActive {
-                    break
+            while updates.hasActiveUpdates {
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                guard !Task.isCancelled, let client = store?.client(for: endpointID) else { return }
+                do {
+                    let result = try await client.checkWorkerUpdates(checkRemote: false)
+                    guard !Task.isCancelled, store?.client(for: endpointID) === client else { return }
+                    updates.apply(result)
+                    workerUpdates[endpointID] = updates
+                    if !updates.hasActiveUpdates { await store?.refreshWorkers(endpointID: endpointID) }
+                } catch {
+                    // The control layer may briefly disconnect during its own update.
+                    continue
                 }
             }
         }

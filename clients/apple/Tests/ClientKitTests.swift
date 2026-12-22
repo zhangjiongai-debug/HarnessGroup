@@ -24,8 +24,37 @@ struct ClientKitTestRunner {
         assert(!unchecked.isUpToDate && unchecked.updateTarget == nil)
     }
 
+    static func testEndpointWorkerUpdates() throws {
+        let decoder = JSONDecoder()
+        let localNodes = try decoder.decode([WorkerNodeInfoDTO].self, from: Data(#"""
+            [{"workerId":"shared","hostname":"local","online":true},{"workerId":"local-only","online":false}]
+            """#.utf8))
+        var local = EndpointWorkerUpdates()
+        var remote = EndpointWorkerUpdates()
+        local.apply(try decoder.decode(CheckWorkerUpdatesResponseDTO.self, from: Data(#"""
+            {"latestVersion":"1.2.0","workers":[{"workerId":"shared","currentVersion":"1.0.0"},{"workerId":"updating"}]}
+            """#.utf8)))
+        remote.apply(try decoder.decode(CheckWorkerUpdatesResponseDTO.self, from: Data(#"""
+            {"latestVersion":"2.1.0","workers":[{"workerId":"shared","currentVersion":"2.0.0","online":true}]}
+            """#.utf8)))
+        let result = try decoder.decode([WorkerUpdateEntryDTO].self, from: Data(#"""
+            [{"workerId":"shared","currentVersion":"1.0.0","status":{"phase":"UPDATE_PHASE_DOWNLOADING"}}]
+            """#.utf8))
+        local.merge(result)
+        let rows = local.rows(for: localNodes, targetWorkerID: "offline-target")
+        assert(rows.map(\.id) == ["local-only", "offline-target", "shared", "updating"])
+        assert(!rows[1].online && rows[2].online && rows[2].worker?.hostname == "local")
+        assert(rows[2].entry?.currentVersion == "1.0.0" && local.hasActiveUpdates)
+        let other = remote.rows(for: [])
+        assert(other.count == 1 && other[0].online && other[0].entry?.currentVersion == "2.0.0")
+        assert(!remote.hasActiveUpdates && remote.latestVersion == "2.1.0")
+        local.apply(try decoder.decode(CheckWorkerUpdatesResponseDTO.self, from: Data(#"{"workers":[]}"#.utf8)))
+        assert(!local.hasActiveUpdates && local.latestVersion == "1.2.0" && local.rows(for: []).isEmpty)
+    }
+
     static func main() async throws {
         testControlVersions()
+        try testEndpointWorkerUpdates()
         let board = try JSONDecoder().decode(ProjectBoard.self, from: Data(#"{"tasks":[{"id":"t","subject":"test","owner":"dev","worktree":"tree","description":"","status":"running","level":1,"blockedBy":["a"]}],"plans":[{"id":"p","name":"dev","task":"t","body":"test","status":"pending","version":2,"feedback":""}]}"#.utf8))
         assert(board.tasks?.first?.blockedBy == ["a"] && board.plans?.first?.version == 2)
         let schedule = try JSONDecoder().decode(ProjectBoard.self, from: Data(#"{"rules":[{"id":"a","prompt":"check","mode":"session","session":"s","model":"","worker":"w","selector":"","template":"","cron":"0 9 * * *","timezone":"UTC","enabled":true,"recurring":false,"durable":true}],"runs":[{"id":"r","rule":"a","prompt":"check","mode":"session","session":"s","status":"COMPLETED","summary":"done","error":"","manual":true,"done":true,"at":12345,"input":12,"output":6}]}"#.utf8))
