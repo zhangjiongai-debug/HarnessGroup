@@ -659,6 +659,19 @@ private struct EndpointSettingsView: View {
     }
 }
 
+private extension EndpointConfig {
+    var controlRowName: String? {
+        guard self != .defaultControlPlane else { return nil }
+        let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let slashes = CharacterSet(charactersIn: "/")
+        let address = baseURL.trimmingCharacters(in: slashes)
+        let shortAddress = address.components(separatedBy: "://").last ?? address
+        let candidate = label.trimmingCharacters(in: slashes)
+        guard !candidate.isEmpty, candidate != address, candidate != shortAddress else { return nil }
+        return label
+    }
+}
+
 private struct ControlEndpointRow: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
@@ -679,11 +692,15 @@ private struct ControlEndpointRow: View {
                 .foregroundStyle(connected ? Color.green : Color.gray)
                 .accessibilityLabel(connected ? "控制层在线" : "控制层离线")
             VStack(alignment: .leading, spacing: 3) {
-                Text(endpoint.name).fontWeight(.medium)
-                    .lineLimit(1).truncationMode(.middle)
-                Text(endpoint.baseURL).font(.callout.monospaced()).foregroundStyle(.secondary)
+                let name = endpoint.controlRowName
+                Text(name ?? endpoint.baseURL).fontWeight(.medium)
                     .textSelection(.enabled)
                     .lineLimit(1).truncationMode(.middle)
+                if name != nil {
+                    Text(endpoint.baseURL).font(.callout.monospaced()).foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .lineLimit(1).truncationMode(.middle)
+                }
                 if connected, let info {
                     let build = version.current.map { "当前版本 v\($0) · " } ?? ""
                     Text("\(build)API \(info.apiVersion) · \(info.os)/\(info.arch)")
