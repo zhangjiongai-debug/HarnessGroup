@@ -9,7 +9,7 @@ enum SettingsTab: String, CaseIterable {
         case .models: ("模型", "cpu")
         case .github: ("GitHub", "arrow.triangle.branch")
         case .general: ("通用", "gearshape")
-        case .endpoints: ("控制层", "server.rack")
+        case .endpoints: ("集群管理", "server.rack")
         case .permissions: ("权限与沙箱", "lock.shield")
         case .hooks: ("钩子", "terminal")
         case .mcp: ("MCP", "puzzlepiece.extension")
@@ -631,8 +631,6 @@ private struct EndpointSettingsView: View {
                     }
                     .disabled(store.isAnyEndpointConnecting)
                 }
-            } header: {
-                Text("控制层地址")
             } footer: {
                 Text("客户端会同时连接所有已配置的控制层，无需手动切换。可在「设置 → 项目」中为每个项目分别指定控制层与工作节点。")
             }
