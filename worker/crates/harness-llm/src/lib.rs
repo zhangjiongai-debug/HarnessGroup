@@ -762,6 +762,7 @@ impl LlmClient {
         let is_chatgpt = ProviderKind::try_from(endpoint.kind) == Ok(ProviderKind::Chatgpt);
         let stream_enabled = is_chatgpt || endpoint.stream;
         let body = build_openai_responses_body(endpoint, req);
+        let fp = responses_prefix_fingerprint(&body);
 
         let mut builder = self
             .http
@@ -920,6 +921,7 @@ impl LlmClient {
                     &raw,
                 ));
             }
+            log_responses_cache_metrics(&endpoint.model, &fp, &parsed.usage);
             return Ok(parsed);
         }
         if let Some(err) = diag.take_error(&meta) {
@@ -930,6 +932,7 @@ impl LlmClient {
         // deltas accumulated during the stream (some gateways send an empty `output` array).
         if let Some(done) = final_resp {
             if !response_is_empty(&done) {
+                log_responses_cache_metrics(&endpoint.model, &fp, &done.usage);
                 return Ok(done);
             }
         }
@@ -984,9 +987,11 @@ impl LlmClient {
             if reason.is_empty() || reason == "max_output_tokens" || reason == "max_tokens" {
                 let mut out = out;
                 out.stop_reason = "max_tokens".to_string();
+                log_responses_cache_metrics(&endpoint.model, &fp, &out.usage);
                 return Ok(out);
             }
         }
+        log_responses_cache_metrics(&endpoint.model, &fp, &out.usage);
         Ok(out)
     }
 
@@ -1978,6 +1983,86 @@ pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value
         body["tools"] = Value::Array(tools);
     }
     body
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ResponsesPrefixFingerprint {
+    tools_hash: String,
+    system_hash: String,
+    instructions_hash: String,
+    cache_key: String,
+    input_items: usize,
+}
+
+fn short_sha256(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(bytes);
+    hex::encode(&digest[..6])
+}
+
+fn responses_prefix_fingerprint(body: &Value) -> ResponsesPrefixFingerprint {
+    let tools_bytes = body
+        .get("tools")
+        .and_then(|v| serde_json::to_vec(v).ok())
+        .unwrap_or_default();
+    let system_bytes = body
+        .get("input")
+        .and_then(|v| v.as_array())
+        .and_then(|items| {
+            items
+                .first()
+                .filter(|item| item.get("role").and_then(|r| r.as_str()) == Some("developer"))
+        })
+        .and_then(|v| serde_json::to_vec(v).ok())
+        .unwrap_or_default();
+    let instructions_bytes = body
+        .get("instructions")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .as_bytes();
+    let cache_key = body
+        .get("prompt_cache_key")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let input_items = body
+        .get("input")
+        .and_then(|v| v.as_array())
+        .map_or(0, Vec::len);
+    ResponsesPrefixFingerprint {
+        tools_hash: short_sha256(&tools_bytes),
+        system_hash: short_sha256(&system_bytes),
+        instructions_hash: short_sha256(instructions_bytes),
+        cache_key,
+        input_items,
+    }
+}
+
+fn log_responses_cache_metrics(
+    model: &str,
+    fp: &ResponsesPrefixFingerprint,
+    usage: &TokenUsage,
+) {
+    let total_input = usage.input_tokens.saturating_add(usage.cache_read_tokens);
+    let hit_pct = if total_input > 0 {
+        (usage.cache_read_tokens as f64 / total_input as f64) * 100.0
+    } else {
+        0.0
+    };
+    tracing::info!(
+        model = %model,
+        cache_key = %fp.cache_key,
+        tools_hash = %fp.tools_hash,
+        system_hash = %fp.system_hash,
+        instructions_hash = %fp.instructions_hash,
+        input_items = fp.input_items,
+        input_tokens = usage.input_tokens,
+        cache_read_tokens = usage.cache_read_tokens,
+        cache_write_tokens = usage.cache_write_tokens,
+        output_tokens = usage.output_tokens,
+        cache_hit_pct = format_args!("{hit_pct:.1}%"),
+        "openai_responses_cache_metrics"
+    );
 }
 
 pub fn build_openai_responses_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
@@ -3557,5 +3642,49 @@ mod tests {
             context_exceeded: false,
         }
         .is_context_exceeded());
+    }
+
+    #[test]
+    fn responses_prefix_fingerprint_keeps_tools_and_system_stable_across_turns() {
+        let ep = ModelEndpoint {
+            kind: ProviderKind::Chatgpt as i32,
+            model: "gpt-6.3-astra".to_string(),
+            stream: true,
+            ..Default::default()
+        };
+        let tools = vec![ToolDefinition {
+            name: "read_file".to_string(),
+            description: "Read a file".to_string(),
+            input_schema: json!({"type": "object", "properties": {"path": {"type": "string"}}}),
+        }];
+        let req_turn1 = LlmRequest {
+            system: "Static system prompt".to_string(),
+            runtime_context: Some("Round 1 runtime state".to_string()),
+            messages: vec![ChatMessage {
+                role: "user".to_string(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("hello".to_string())),
+                }],
+                ..Default::default()
+            }],
+            tools: tools.clone(),
+            prompt_cache_key: Some("sess-123".to_string()),
+        };
+        let mut req_turn2 = req_turn1.clone();
+        req_turn2.runtime_context = Some("Round 2 updated todos".to_string());
+        req_turn2.messages.push(ChatMessage {
+            role: "assistant".to_string(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Text("hi".to_string())),
+            }],
+            ..Default::default()
+        });
+        let fp1 = responses_prefix_fingerprint(&build_openai_responses_body(&ep, &req_turn1));
+        let fp2 = responses_prefix_fingerprint(&build_openai_responses_body(&ep, &req_turn2));
+        assert_eq!(fp1.tools_hash, fp2.tools_hash);
+        assert_eq!(fp1.system_hash, fp2.system_hash);
+        assert_ne!(fp1.instructions_hash, fp2.instructions_hash);
+        assert_eq!(fp1.cache_key, "sess-123");
+        assert_eq!(fp2.input_items, fp1.input_items + 1);
     }
 }

@@ -1376,12 +1376,13 @@ where
 
         let requested = std::mem::take(&mut compact_requested);
         let over = compaction_cfg.exceeds_budget(&messages, last_usage_snapshot);
-        let aged = aged_consumed_tool_result_chars(&messages) > AGED_TOOL_RESULT_CHAR_BUDGET;
+        let aged = !compaction_cfg.preserve_prefix
+            && aged_consumed_tool_result_chars(&messages) > AGED_TOOL_RESULT_CHAR_BUDGET;
         let snip_needed = messages.len() > SNIP_TRIGGER;
         if requested || over || aged || snip_needed {
             archive.capture(&messages);
             let mut candidate = messages.clone();
-            if requested || over {
+            if !compaction_cfg.preserve_prefix && (requested || over) {
                 context::age_images(&mut candidate);
             }
             let end = context::pending_start(&candidate);
@@ -3356,7 +3357,7 @@ const AGED_TOOL_RESULT_CHAR_BUDGET: usize = 36_000;
 const DEFAULT_SOFT_CAP_TOKENS: i64 = 80_000;
 const DEFAULT_CONTEXT_CHAR_LIMIT: usize = 100_000;
 const CONTEXT_USAGE_RATIO: f64 = 0.80;
-const TOOL_RESULT_BATCH_CHAR_LIMIT: usize = 200_000;
+const TOOL_RESULT_BATCH_CHAR_LIMIT: usize = 64_000;
 const SNIP_TRIGGER: usize = 96;
 const SNIP_TARGET: usize = 52;
 
@@ -3453,6 +3454,9 @@ struct CompactionConfig {
     model_context_tokens: Option<i64>,
     soft_cap_tokens: Option<i64>,
     include_thinking: bool,
+    /// Keep historical messages strictly append-only until full summarization/snip
+    /// so prefix-based prompt caches (OpenAI Responses / ChatGPT) stay hot.
+    preserve_prefix: bool,
 }
 
 impl CompactionConfig {
@@ -3477,12 +3481,20 @@ impl CompactionConfig {
             model_context_tokens,
             soft_cap_tokens,
             include_thinking: true,
+            preserve_prefix: false,
         }
     }
 
     fn from_endpoint(policy: &ExecutionPolicy, endpoint: &ModelEndpoint) -> Self {
         let mut cfg = Self::from_policy(policy, &endpoint.model);
         cfg.include_thinking = provider_includes_thinking(endpoint.kind);
+        cfg.preserve_prefix = matches!(
+            harness_proto::harness::v1::ProviderKind::try_from(endpoint.kind),
+            Ok(
+                harness_proto::harness::v1::ProviderKind::OpenaiResponses
+                    | harness_proto::harness::v1::ProviderKind::Chatgpt
+            )
+        );
         cfg
     }
 
@@ -3597,20 +3609,7 @@ fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
         return 0;
     }
     let cutoff = positions.len() - KEEP_RECENT_RESULTS;
-    let strip_end = positions[cutoff - 1].0;
-    let aged_results: usize = positions[..cutoff].iter().map(|(_, len)| *len).sum();
-    let aged_reasoning: usize = messages[..strip_end]
-        .iter()
-        .filter(|m| m.role == "assistant")
-        .flat_map(|m| m.blocks.iter())
-        .map(|b| match &b.kind {
-            Some(content_block::Kind::Reasoning(enc)) => {
-                enc.encrypted_content.len() + enc.summary.iter().map(String::len).sum::<usize>()
-            }
-            _ => 0,
-        })
-        .sum();
-    aged_results + aged_reasoning
+    positions[..cutoff].iter().map(|(_, len)| *len).sum()
 }
 
 /// Batch-clears older consumed tool results (beyond KEEP_RECENT_RESULTS) in one pass,
@@ -3770,6 +3769,9 @@ fn prepare_messages_for_llm(
     snap: Option<UsageSnapshot>,
     cfg: &CompactionConfig,
 ) {
+    if cfg.preserve_prefix {
+        return;
+    }
     if aged_consumed_tool_result_chars(messages) > AGED_TOOL_RESULT_CHAR_BUDGET {
         micro_compact_messages(messages);
     }
@@ -5452,7 +5454,9 @@ where
         if compaction_cfg.exceeds_budget(&messages, last_usage_snapshot) && messages.len() > 1 {
             archive.capture(&messages);
             let mut candidate = messages.clone();
-            context::age_images(&mut candidate);
+            if !compaction_cfg.preserve_prefix {
+                context::age_images(&mut candidate);
+            }
             let end = context::pending_start(&candidate);
             if end > 0 {
                 let ep = lightweight_model.as_deref().unwrap_or(&main_model);
@@ -6018,8 +6022,9 @@ mod composer_feature_tests {
             }],
             ..Default::default()
         });
-        // 3 aged assistant turns * 20,000 = 60,000 > AGED_TOOL_RESULT_CHAR_BUDGET (36,000)
-        assert!(aged_consumed_tool_result_chars(&msgs) > AGED_TOOL_RESULT_CHAR_BUDGET);
+        // Encrypted Reasoning is never stripped by micro_compact_messages, so it must NOT
+        // count toward aged_consumed_tool_result_chars (otherwise it triggers an infinite loop).
+        assert!(aged_consumed_tool_result_chars(&msgs) < AGED_TOOL_RESULT_CHAR_BUDGET);
         micro_compact_messages(&mut msgs);
         // Encrypted Reasoning must be preserved on every assistant turn (paired with tool calls).
         for i in 0..3 {
@@ -6034,6 +6039,68 @@ mod composer_feature_tests {
                 .iter()
                 .any(|b| matches!(b.kind, Some(content_block::Kind::Reasoning(_)))));
         }
+    }
+
+    #[test]
+    fn preserve_prefix_enabled_for_responses_and_chatgpt_skips_in_place_mutation() {
+        use harness_proto::harness::v1::ProviderKind;
+        let policy = ExecutionPolicy::default();
+        let chatgpt_ep = ModelEndpoint {
+            kind: ProviderKind::Chatgpt as i32,
+            model: "gpt-6.3-astra".into(),
+            ..Default::default()
+        };
+        let responses_ep = ModelEndpoint {
+            kind: ProviderKind::OpenaiResponses as i32,
+            model: "gpt-5.4".into(),
+            ..Default::default()
+        };
+        let anthropic_ep = ModelEndpoint {
+            kind: ProviderKind::Anthropic as i32,
+            model: "claude-sonnet-4-5".into(),
+            ..Default::default()
+        };
+        let chatgpt_cfg = CompactionConfig::from_endpoint(&policy, &chatgpt_ep);
+        assert!(chatgpt_cfg.preserve_prefix);
+        assert!(CompactionConfig::from_endpoint(&policy, &responses_ep).preserve_prefix);
+        assert!(!CompactionConfig::from_endpoint(&policy, &anthropic_ep).preserve_prefix);
+
+        let mut msgs = Vec::new();
+        for i in 0..12 {
+            msgs.push(ChatMessage {
+                role: "assistant".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolUse(ToolUse {
+                        id: format!("call_{i}"),
+                        name: "read_file".into(),
+                        input_json: "{}".into(),
+                    })),
+                }],
+                ..Default::default()
+            });
+            msgs.push(ChatMessage {
+                role: "user".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolResult(ToolResult {
+                        tool_use_id: format!("call_{i}"),
+                        content: "x".repeat(15_000),
+                        is_error: false,
+                        images: Vec::new(),
+                    })),
+                }],
+                ..Default::default()
+            });
+        }
+        msgs.push(ChatMessage {
+            role: "assistant".into(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Text("ok".into())),
+            }],
+            ..Default::default()
+        });
+        let snapshot = msgs.clone();
+        prepare_messages_for_llm(&mut msgs, None, &chatgpt_cfg);
+        assert_eq!(msgs, snapshot);
     }
 
     #[test]

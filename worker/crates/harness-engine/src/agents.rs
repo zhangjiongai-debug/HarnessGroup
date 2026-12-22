@@ -23,8 +23,24 @@ fn valid(name: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
 }
+fn optional_arg<'a>(val: &'a Value, extra_empty: &[&str]) -> Option<&'a str> {
+    let raw = val.as_str()?.trim();
+    if raw.is_empty()
+        || raw.eq_ignore_ascii_case("none")
+        || extra_empty.iter().any(|s| raw.eq_ignore_ascii_case(s))
+    {
+        None
+    } else {
+        Some(raw)
+    }
+}
+
 fn profile(root: &Path, name: &str) -> Result<Profile, String> {
-    if name.is_empty() {
+    let name = name.trim();
+    if name.is_empty()
+        || name.eq_ignore_ascii_case("none")
+        || name.eq_ignore_ascii_case("default")
+    {
         return Ok(Profile {
             browser: true,
             ..Default::default()
@@ -40,6 +56,12 @@ fn profile(root: &Path, name: &str) -> Result<Profile, String> {
         || !path.is_file()
         || path.metadata().map_or(true, |m| m.len() > 65536)
     {
+        if name.eq_ignore_ascii_case("explore") {
+            return Ok(Profile {
+                readonly: true,
+                ..Default::default()
+            });
+        }
         return Err(format!("Missing or invalid agents/{name}.md"));
     }
     let raw = std::fs::read_to_string(path)
@@ -236,7 +258,7 @@ impl Child {
         tools: &ToolSuite,
         cancel: &CancellationToken,
     ) -> Result<Self, String> {
-        let mut task = if let Some(id) = input["agent_id"].as_str() {
+        let mut task = if let Some(id) = optional_arg(&input["agent_id"], &[]) {
             tools
                 .tasks
                 .get(id)
@@ -265,26 +287,32 @@ impl Child {
         if old["readonly"] == true {
             args["readonly"] = true.into()
         }
-        if !task.request_json.is_empty()
-            && (args["role"] != old["role"] || args["worktree"] != old["worktree"])
-        {
-            return Err("Cannot change role or worktree on resume".into());
-        }
-        if args.get("role").is_some_and(|v| !v.is_string())
-            || args.get("worktree").is_some_and(|v| !v.is_string())
+        if args.get("role").is_some_and(|v| !v.is_null() && !v.is_string())
+            || args
+                .get("worktree")
+                .is_some_and(|v| !v.is_null() && !v.is_string())
         {
             return Err("Invalid role or worktree".into());
+        }
+        let role_name = optional_arg(&args["role"], &["default"]).map(str::to_owned);
+        let old_role = optional_arg(&old["role"], &["default"]);
+        let worktree_name = optional_arg(&args["worktree"], &["false", "no"]).map(str::to_owned);
+        let old_worktree = optional_arg(&old["worktree"], &["false", "no"]);
+        if !task.request_json.is_empty()
+            && (role_name.as_deref() != old_role || worktree_name.as_deref() != old_worktree)
+        {
+            return Err("Cannot change role or worktree on resume".into());
         }
         let profile = if let Some(saved) = old.get("_profile") {
             serde_json::from_value(saved.clone()).map_err(|_| "Invalid saved profile")?
         } else {
-            profile(&tools.workspace, args["role"].as_str().unwrap_or(""))?
+            profile(&tools.workspace, role_name.as_deref().unwrap_or(""))?
         };
         args["_profile"] = serde_json::to_value(&profile).map_err(|_| "Cannot record profile")?;
         if profile.readonly {
             args["readonly"] = true.into()
         }
-        if let Some(name) = args["worktree"].as_str() {
+        if let Some(name) = worktree_name.as_deref() {
             if !valid(name) {
                 return Err("Invalid worktree name".into());
             }
@@ -301,7 +329,7 @@ impl Child {
         }
         if args
             .get("token_budget")
-            .is_some_and(|v| v.as_i64().unwrap_or(0) < 1)
+            .is_some_and(|v| !v.is_null() && v.as_i64().unwrap_or(0) < 1)
         {
             return Err("Invalid token_budget".into());
         }
@@ -543,5 +571,25 @@ mod tests {
         for t in [a, b, c] {
             std::fs::remove_dir_all(t.path).unwrap()
         }
+    }
+
+    #[test]
+    fn optional_arg_and_profile_sanitize_strict_schema_sentinels() {
+        assert_eq!(optional_arg(&serde_json::json!(""), &[]), None);
+        assert_eq!(optional_arg(&serde_json::json!("  "), &[]), None);
+        assert_eq!(optional_arg(&serde_json::json!("none"), &[]), None);
+        assert_eq!(optional_arg(&serde_json::json!("NONE"), &[]), None);
+        assert_eq!(optional_arg(&Value::Null, &[]), None);
+        assert_eq!(optional_arg(&serde_json::json!("false"), &["false", "no"]), None);
+        assert_eq!(optional_arg(&serde_json::json!("default"), &["default"]), None);
+        assert_eq!(optional_arg(&serde_json::json!("auto"), &["false", "no"]), Some("auto"));
+
+        let root = tempfile::tempdir().unwrap();
+        assert!(profile(root.path(), "").unwrap().browser);
+        assert!(profile(root.path(), "none").unwrap().browser);
+        assert!(profile(root.path(), "default").unwrap().browser);
+        let explore = profile(root.path(), "explore").unwrap();
+        assert!(explore.readonly);
+        assert!(profile(root.path(), "nonexistent_custom_role").is_err());
     }
 }
