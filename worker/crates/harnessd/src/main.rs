@@ -280,6 +280,11 @@ async fn run_worker_tunnel_loop(
                 let wait = backoffs[attempt.min(backoffs.len() - 1)];
                 attempt += 1;
                 tracing::warn!("Control Plane unreachable ({e}); retrying in {wait:?}…");
+                harness_llm::diagnostics::log("control_connect_failed", &Default::default(), serde_json::json!({
+                    "worker_id": worker_id, "control_url": control_url, "attempt": attempt,
+                    "retry_in_ms": wait.as_millis() as u64,
+                    "error": e.chars().take(500).collect::<String>(),
+                }));
                 tokio::select! {
                     _ = shutdown.cancelled() => break,
                     _ = tokio::time::sleep(wait) => continue,
@@ -335,6 +340,11 @@ async fn run_worker_tunnel_loop(
                 let wait = backoffs[attempt.min(backoffs.len() - 1)];
                 attempt += 1;
                 tracing::warn!("OpenTunnel handshake failed ({e}); retrying in {wait:?}…");
+                harness_llm::diagnostics::log("tunnel_handshake_failed", &Default::default(), serde_json::json!({
+                    "worker_id": worker_id, "control_url": control_url, "attempt": attempt,
+                    "retry_in_ms": wait.as_millis() as u64, "grpc_code": format!("{:?}", e.code()),
+                    "error": e.message().chars().take(500).collect::<String>(),
+                }));
                 tokio::select! {
                     _ = shutdown.cancelled() => break,
                     _ = tokio::time::sleep(wait) => continue,
@@ -380,10 +390,12 @@ async fn run_worker_tunnel_loop(
                         Ok(Some(f)) => f,
                         Ok(None) => {
                             tracing::warn!("Control Plane closed tunnel stream");
+                            harness_llm::diagnostics::log("tunnel_closed", &Default::default(), serde_json::json!({"worker_id": worker_id, "reason": "control_closed_stream"}));
                             break;
                         }
                         Err(e) => {
                             tracing::warn!("Tunnel stream error: {e}");
+                            harness_llm::diagnostics::log("tunnel_closed", &Default::default(), serde_json::json!({"worker_id": worker_id, "reason": "stream_error", "grpc_code": format!("{:?}", e.code()), "error": e.message().chars().take(500).collect::<String>()}));
                             break;
                         }
                     };
@@ -401,6 +413,11 @@ async fn run_worker_tunnel_loop(
                                 return;
                             }
                             ready = true;
+                            harness_llm::diagnostics::log("tunnel_connected", &Default::default(), serde_json::json!({
+                                "worker_id": worker_id, "control_url": control_url,
+                                "control_instance_id": w.instance_id, "api_version": w.api_version,
+                                "version": updater::BUILD_VERSION, "commit": updater::BUILD_COMMIT,
+                            }));
                             tracing::info!(
                                 "Connected to Control Plane replica '{}' (api_version={})",
                                 w.instance_id,
@@ -444,6 +461,10 @@ async fn run_worker_tunnel_loop(
                                 .is_ok()
                             {
                                 let target_ver = cmd.target_version.clone();
+                                harness_llm::diagnostics::log("worker_update_requested", &Default::default(), serde_json::json!({
+                                    "worker_id": worker_id, "target_version": target_ver,
+                                    "current_version": updater::BUILD_VERSION, "current_commit": updater::BUILD_COMMIT,
+                                }));
                                 let wid = worker_id.clone();
                                 let live_tx = Arc::clone(&live_tunnel_tx);
                                 let runs_ref = Arc::clone(&active_runs);
@@ -473,6 +494,7 @@ async fn run_worker_tunnel_loop(
                                         Ok(c) => c,
                                         Err(e) => {
                                             tracing::error!("Worker update init failed: {e}");
+                                            harness_llm::diagnostics::log("worker_update_failed", &Default::default(), serde_json::json!({"stage": "init", "target_version": target_ver, "error": e.to_string().chars().take(1000).collect::<String>()}));
                                             in_prog_flag.store(false, Ordering::SeqCst);
                                             return;
                                         }
@@ -528,13 +550,16 @@ async fn run_worker_tunnel_loop(
                                             tokio::time::sleep(Duration::from_millis(300)).await;
 
                                             if std::env::var("HARNESS_MANAGED_RESTART").ok().as_deref() == Some("1") {
-                                                tracing::info!("Worker updated to v{new_ver}; exiting for supervisor restart.");
+                                                harness_llm::diagnostics::log("worker_update_restart", &Default::default(), serde_json::json!({"new_version": new_ver, "mode": "supervisor_exit", "previous_version": updater::BUILD_VERSION}));
+                                            tracing::info!("Worker updated to v{new_ver}; exiting for supervisor restart.");
                                                 shut_upd.cancel();
                                                 return;
                                             }
+                                            harness_llm::diagnostics::log("worker_update_restart", &Default::default(), serde_json::json!({"new_version": new_ver, "mode": "exec_self", "previous_version": updater::BUILD_VERSION, "exe": cfg.exe_path.display().to_string()}));
                                             tracing::info!("Re-executing updated harnessd binary: {}", cfg.exe_path.display());
                                             if let Err(e) = updater::exec_self(&cfg.exe_path) {
                                                 tracing::error!("Failed to exec updated worker: {e}");
+                                                harness_llm::diagnostics::log("worker_update_failed", &Default::default(), serde_json::json!({"stage": "exec_self", "new_version": new_ver, "error": e.to_string().chars().take(1000).collect::<String>()}));
                                                 let err_st = updater::make_status(
                                                     &cfg,
                                                     UpdatePhase::Failed,
@@ -552,6 +577,7 @@ async fn run_worker_tunnel_loop(
                                         }
                                         Err(e) => {
                                             tracing::error!("Worker self-update failed: {e}");
+                                            harness_llm::diagnostics::log("worker_update_failed", &Default::default(), serde_json::json!({"stage": "download_or_replace", "target_version": target_ver, "current_version": updater::BUILD_VERSION, "error": e.to_string().chars().take(1000).collect::<String>()}));
                                             let err_st = updater::make_status(
                                                 &cfg,
                                                 UpdatePhase::Failed,

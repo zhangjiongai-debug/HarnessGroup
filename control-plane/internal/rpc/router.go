@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"connectrpc.com/connect"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -70,14 +71,14 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.HandleFunc(balancePath, catalog.providerBalance)
 	mux.HandleFunc(billingPath, catalog.billingSettings)
 	mux.HandleFunc(voicePath, catalog.transcribe)
-	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog)
+	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog, connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(catPath, catH)
 
 	updMgr := updater.NewManager(updater.Config{
 		DataDir:   cfg.DataDir,
 		RestartFn: cfg.RestartFn,
 	})
-	clusPath, clusH := harnessv1connect.NewClusterAdminServiceHandler(NewClusterAdminService(st, vault, hub, cfg.WorkerBinDir, cfg.PublicURL, updMgr))
+	clusPath, clusH := harnessv1connect.NewClusterAdminServiceHandler(NewClusterAdminService(st, vault, hub, cfg.WorkerBinDir, cfg.PublicURL, updMgr), connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(clusPath, clusH)
 
 	execSvc := NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr)
@@ -85,7 +86,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.HandleFunc(acpPath, execSvc.acpHandler)
 	go execSvc.runTeam(ctx)
 	go execSvc.runSchedules(ctx)
-	execPath, execH := harnessv1connect.NewExecutionServiceHandler(execSvc)
+	execPath, execH := harnessv1connect.NewExecutionServiceHandler(execSvc, connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(execPath, execH)
 
 	tunnel := NewWorkerTunnelService(st, eb, hub)
@@ -104,7 +105,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 			}
 		}()
 	}
-	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(tunnel)
+	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(tunnel, connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(tunPath, tunH)
 
 	mux.Handle("/api/v1/artifacts", artHandler)
@@ -137,7 +138,7 @@ code{background:#f5f5f7;padding:2px 6px;border-radius:4px}</style></head>
 	})
 
 	h2s := &http2.Server{}
-	wrapped := withCORS(mux)
+	wrapped := withCORS(diagHTTPMiddleware(mux))
 	return &ControlServer{
 		InstanceID: cfg.InstanceID,
 		Store:      st,

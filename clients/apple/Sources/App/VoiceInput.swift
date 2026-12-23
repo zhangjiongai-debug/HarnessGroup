@@ -61,6 +61,8 @@ struct VoiceInputButton: View {
     @State private var capture: Task<[String], Never>?
     @State private var lastApp: NSRunningApplication?
     @State private var source: [String] = []
+    @State private var voiceSessionID: String = ""
+    @State private var recordStartedAt: Date?
 
     private var profile: ModelProfileDTO? {
         VoiceInputSupport.profile(in: store.modelProfiles, selectedID: store.selectedModelProfileID)
@@ -72,7 +74,7 @@ struct VoiceInputButton: View {
     var body: some View {
         HStack(spacing: 5) {
             if operation != nil {
-                Button(action: cancel) { Image(systemName: "xmark.circle").frame(width: 24, height: 28) }
+                Button(action: { cancel(reason: "user_button") }) { Image(systemName: "xmark.circle").frame(width: 24, height: 28) }
                     .help("取消语音输入").accessibilityLabel("取消语音输入")
                 if recorder != nil {
                     Button(action: finish) {
@@ -99,9 +101,9 @@ struct VoiceInputButton: View {
                   app.activationPolicy == .regular, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
             lastApp = app
         }
-        .onChange(of: identity) { cancel() }
-        .onChange(of: includeWindow) { if !includeWindow { lastApp = nil; cancel() } }
-        .onDisappear { cancel() }
+        .onChange(of: identity) { cancel(reason: "identity_changed") }
+        .onChange(of: includeWindow) { if !includeWindow { lastApp = nil; cancel(reason: "include_window_disabled") } }
+        .onDisappear { cancel(reason: "view_disappeared") }
         .alert("使用千问语音输入？", isPresented: $confirming) {
             Button("取消", role: .cancel) {}
             Button("开始录音") { accepted = true; start() }
@@ -114,13 +116,30 @@ struct VoiceInputButton: View {
     }
 
     private func start() {
-        guard operation == nil, profile != nil else { return }
+        guard operation == nil, let currentProfile = profile else { return }
+        let sid = UUID().uuidString
+        voiceSessionID = sid
+        recordStartedAt = Date()
         source = identity
+        let profileHost = URL(string: currentProfile.baseUrl.trimmingCharacters(in: .whitespacesAndNewlines))?.host?.lowercased() ?? ""
+        VoiceDiag.log("voice_record_start", fields: [
+            "voice_session_id": sid,
+            "profile_id": currentProfile.id,
+            "profile_name": currentProfile.name,
+            "profile_host": profileHost,
+            "endpoint_id": store.selectedEndpointID,
+            "session_id": store.selectedSessionID,
+            "include_window": includeWindow,
+        ])
         operation = Task { @MainActor in
             let allowed = await AVCaptureDevice.requestAccess(for: .audio)
             guard !Task.isCancelled else { return }
             guard allowed else {
-                cancel()
+                VoiceDiag.log("voice_record_permission_denied", fields: [
+                    "voice_session_id": sid,
+                    "mic_permission_granted": false,
+                ])
+                cancel(reason: "permission_denied")
                 failure = "请在系统设置的「隐私与安全性 → 麦克风」中允许 HarnessGroup 访问。"
                 return
             }
@@ -132,6 +151,14 @@ struct VoiceInputButton: View {
                 ])
                 recorder = audio
                 guard audio.record(forDuration: 180) else { throw CocoaError(.fileWriteUnknown) }
+                recordStartedAt = Date()
+                VoiceDiag.log("voice_recorder_started", fields: [
+                    "voice_session_id": sid,
+                    "sample_rate": 16000,
+                    "channels": 1,
+                    "bits_per_sample": 16,
+                    "max_duration_sec": 180,
+                ])
                 if includeWindow, let app = lastApp, !app.isTerminated {
                     let pid = app.processIdentifier
                     capture = Task.detached { VoiceWindow.capture(pid: pid) }
@@ -140,7 +167,11 @@ struct VoiceInputButton: View {
                 finish()
             } catch {
                 if !Task.isCancelled {
-                    cancel()
+                    VoiceDiag.log("voice_record_start_failed", fields: [
+                        "voice_session_id": sid,
+                        "error_description": VoiceDiag.sanitize(error.localizedDescription, maxLength: 300),
+                    ])
+                    cancel(reason: "start_failed")
                     try? FileManager.default.removeItem(at: url)
                     failure = "无法开始录音，请检查麦克风。"
                 }
@@ -149,34 +180,134 @@ struct VoiceInputButton: View {
     }
 
     private func finish() {
-        guard let audio = recorder, let client = store.activeClient, let profile, identity == source else { cancel(); return }
+        let sid = voiceSessionID
+        let durationMs = recordStartedAt.map { Int64(Date().timeIntervalSince($0) * 1000) } ?? -1
+        guard let audio = recorder, let client = store.activeClient, let profile, identity == source else {
+            VoiceDiag.log("voice_record_stop", fields: [
+                "voice_session_id": sid,
+                "duration_ms": durationMs,
+                "guard_passed": false,
+                "has_recorder": recorder != nil,
+                "has_client": store.activeClient != nil,
+                "has_profile": profile != nil,
+                "identity_matched": identity == source,
+                "will_upload": false,
+            ])
+            cancel(reason: "finish_guard_failed")
+            return
+        }
         operation?.cancel()
         audio.stop()
         recorder = nil
         defer { try? FileManager.default.removeItem(at: audio.url) }
-        guard let data = try? Data(contentsOf: audio.url), !VoiceInputSupport.isSilent(data) else {
-            cancel()
+        let rawData = try? Data(contentsOf: audio.url)
+        let audioBytes = rawData?.count ?? 0
+        let peak = rawData.map { VoiceInputSupport.wavPeak($0) } ?? -1
+        let silent = rawData.map { VoiceInputSupport.isSilent($0) } ?? true
+        let willUpload = rawData != nil && !silent
+        VoiceDiag.log("voice_record_stop", fields: [
+            "voice_session_id": sid,
+            "duration_ms": durationMs,
+            "guard_passed": true,
+            "audio_readable": rawData != nil,
+            "audio_bytes": audioBytes,
+            "wav_peak": peak,
+            "is_silent": silent,
+            "will_upload": willUpload,
+        ])
+        guard let data = rawData, !silent else {
+            cancel(reason: rawData == nil ? "audio_unreadable" : "silent_audio")
             failure = "没有录到声音，请检查麦克风后重试。"
             return
         }
         operation = Task { @MainActor in
             defer { if !Task.isCancelled { operation = nil; capture = nil } }
             let window = await capture?.value ?? []
-            guard !Task.isCancelled, identity == source, client === store.activeClient else { return }
+            guard !Task.isCancelled, identity == source, client === store.activeClient else {
+                VoiceDiag.log("voice_transcribe_finished", fields: [
+                    "voice_session_id": sid,
+                    "outcome": "cancelled_before_upload",
+                    "task_cancelled": Task.isCancelled,
+                    "identity_matched": identity == source,
+                    "client_matched": client === store.activeClient,
+                ])
+                return
+            }
             let hints = VoiceInputSupport.hints(workspace: store.currentProject?.name ?? "",
                 title: store.activeSessionDetail?.summary?.title ?? "", draft: store.composerText,
                 window: includeWindow && AXIsProcessTrusted() ? window : [])
+            VoiceDiag.log("voice_transcribe_begin", fields: [
+                "voice_session_id": sid,
+                "profile_id": profile.id,
+                "audio_bytes": data.count,
+                "context_count": hints.count,
+                "context_lengths": hints.map { $0.count },
+                "window_hints_count": window.count,
+            ])
             do {
-                let text = try await client.transcribe(profileID: profile.id, audio: data, context: hints)
-                guard !Task.isCancelled, identity == source, client === store.activeClient else { return }
+                let text = try await client.transcribe(profileID: profile.id, audio: data, context: hints, voiceSessionID: sid)
+                guard !Task.isCancelled, identity == source, client === store.activeClient else {
+                    VoiceDiag.log("voice_transcribe_finished", fields: [
+                        "voice_session_id": sid,
+                        "outcome": "cancelled_after_response",
+                        "task_cancelled": Task.isCancelled,
+                        "identity_matched": identity == source,
+                        "client_matched": client === store.activeClient,
+                        "text_len": text.count,
+                    ])
+                    return
+                }
                 store.composerText += (store.composerText.isEmpty ? "" : " ") + text
+                VoiceDiag.log("voice_transcribe_finished", fields: [
+                    "voice_session_id": sid,
+                    "outcome": "success",
+                    "text_len": text.count,
+                ])
             } catch {
-                if !Task.isCancelled { failure = "未能转写，请检查千问密钥、语音模型权限和控制端连接后重试。" }
+                let msg = VoiceInputSupport.userFacingError(error)
+                var category = "other_error"
+                var httpStatus: Int?
+                if let ce = error as? ConnectClientError {
+                    switch ce {
+                    case let .serverError(_, _, status):
+                        category = "http_\(status)"
+                        httpStatus = status
+                    default:
+                        category = "client_error"
+                    }
+                } else if error is DecodingError {
+                    category = "decode_error"
+                } else if (error as NSError).domain == NSURLErrorDomain {
+                    category = (error as NSError).code == NSURLErrorCancelled ? "cancelled" : "transport_error"
+                }
+                var fields: [String: Any] = [
+                    "voice_session_id": sid,
+                    "outcome": Task.isCancelled ? "cancelled_in_catch" : "failed",
+                    "failure_category": category,
+                    "task_cancelled": Task.isCancelled,
+                    "error_description": VoiceDiag.sanitize(error.localizedDescription, maxLength: 300),
+                ]
+                if let httpStatus { fields["http_status"] = httpStatus }
+                if !Task.isCancelled {
+                    fields["ui_alert_shown"] = msg
+                    failure = msg
+                }
+                VoiceDiag.log("voice_transcribe_finished", fields: fields)
             }
         }
     }
 
-    private func cancel() {
+    private func cancel(reason: String = "unknown") {
+        let hadOp = operation != nil
+        let hadRec = recorder != nil
+        if hadOp || hadRec {
+            VoiceDiag.log("voice_record_cancel", fields: [
+                "voice_session_id": voiceSessionID,
+                "reason": reason,
+                "had_operation": hadOp,
+                "had_recorder": hadRec,
+            ])
+        }
         operation?.cancel()
         operation = nil
         capture?.cancel()
@@ -186,5 +317,6 @@ struct VoiceInputButton: View {
             try? FileManager.default.removeItem(at: audio.url)
             recorder = nil
         }
+        recordStartedAt = nil
     }
 }

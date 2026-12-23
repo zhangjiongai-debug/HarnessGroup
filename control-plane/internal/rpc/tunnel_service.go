@@ -224,6 +224,17 @@ func (s *WorkerTunnelService) OpenTunnel(
 				}
 			case *v1.WorkerToControlFrame_UpdateReport:
 				if f.UpdateReport != nil && f.UpdateReport.Status != nil {
+					st := f.UpdateReport.Status
+					diag.Log("worker_update_report", map[string]any{
+						"worker_id":       conn.WorkerID,
+						"phase":           st.GetPhase().String(),
+						"current_version": st.GetCurrentVersion(),
+						"target_version":  st.GetTargetVersion(),
+						"latest_version":  st.GetLatestVersion(),
+						"commit":          st.GetCommit(),
+						"message":         truncDiag(RedactSecrets(st.GetMessage()), 500),
+						"error":           truncDiag(RedactSecrets(st.GetError()), 1000),
+					})
 					s.hub.UpdateWorkerUpdateStatus(conn.WorkerID, f.UpdateReport.Status)
 				}
 			case *v1.WorkerToControlFrame_WorkspaceActionResult:

@@ -66,7 +66,19 @@ final class EndpointStore: ObservableObject {
     @Published var endpointStates: [String: EndpointConnectionState] = [:]
 
     @Published var isConnecting: Bool = false
-    @Published var connectionError: String?
+    @Published var connectionError: String? {
+        didSet {
+            if let msg = connectionError, !msg.isEmpty, msg != oldValue {
+                ClientDiag.log("ui_error_shown", fields: [
+                    "message": ClientDiag.sanitize(msg, maxLength: 600),
+                    "endpoint_id": selectedEndpointID,
+                    "session_id": selectedSessionID,
+                    "run_id": activeRunID,
+                    "run_status": runStatus.rawValue,
+                ])
+            }
+        }
+    }
     @Published var systemInfo: SystemInfoDTO?
 
     @Published var projects: [ProjectDTO] = []
@@ -2046,6 +2058,14 @@ final class EndpointStore: ObservableObject {
                 } catch {
                     streamError = error
                 }
+                if let streamError {
+                    var f = ClientDiag.errorFields(streamError)
+                    f["run_id"] = runID
+                    f["session_id"] = sessionID
+                    f["resume_seq"] = resumeSeq
+                    f["consecutive_failures"] = consecutiveFailures
+                    ClientDiag.log("run_stream_interrupted", fields: f)
+                }
                 if Task.isCancelled || selectionRevision != revision || activeRunID != runID { return }
                 if let streamError, RunStreamSupport.isCancellation(streamError) { return }
 
@@ -2070,6 +2090,11 @@ final class EndpointStore: ObservableObject {
 
                 // Still running (e.g. long silent context compaction): resubscribe from lastSeenSeq with backoff.
                 let delay = RunStreamSupport.reconnectDelay(consecutiveFailures: consecutiveFailures)
+                ClientDiag.log("run_stream_resubscribe", fields: [
+                    "run_id": runID, "session_id": sessionID, "resume_seq": lastSeenSeqByRun[runID] ?? 0,
+                    "consecutive_failures": consecutiveFailures, "delay_ms": Int(delay),
+                    "run_status": runStatus.rawValue,
+                ])
                 consecutiveFailures += 1
                 try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             }
@@ -2202,6 +2227,7 @@ final class EndpointStore: ObservableObject {
         let cursor = lastSeenSeqByRun[cursorKey] ?? 0
         if ev.seq > 0, ev.seq <= cursor { return }
         lastSeenSeqByRun[cursorKey] = RunStreamSupport.advanceSeq(cursor, with: ev)
+        ClientDiag.logRunEvent(ev)
 
         // Reopening a running session replays the stream from its first event.
         let terminal = RunStreamSupport.isTerminalEvent(ev)

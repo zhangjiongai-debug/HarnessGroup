@@ -222,5 +222,9 @@ func TestProviderHandlersKeepCredentialsSeparate(t *testing.T) {
 	call(svc.transcribe, string(data), 200, `{"text":"检查 SwiftUI 界面"}`)
 	fail = true
 	call(svc.providerBalance, `{"profileId":"m"}`, 502, "")
-	call(svc.transcribe, string(data), 502, "")
+	w := httptest.NewRecorder()
+	svc.transcribe(w, httptest.NewRequest("POST", "/", strings.NewReader(string(data))))
+	if w.Code != 502 || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), "model-secret") || !strings.Contains(w.Body.String(), `"code":"qwen_error"`) {
+		t.Errorf("unexpected transcribe 502: %d %s", w.Code, w.Body.String())
+	}
 }

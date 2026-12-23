@@ -241,6 +241,7 @@ extension AppUpdater {
 
     func runBackgroundUpdateCheck() async {
         if backgroundInstalling || backgroundBusy { return }
+        let diagCurrent = currentVersion.shortVersion
         backgroundBusy = true
         defer { backgroundBusy = false }
         do {
@@ -258,6 +259,7 @@ extension AppUpdater {
                 candidate = apiCandidate
             }
             guard candidate.version.isNewer(than: currentVersion) else {
+                ClientDiag.log("update_check", fields: ["current_version": diagCurrent, "latest_version": candidate.version.shortVersion, "from_channel": fromChannel, "result": "up_to_date"])
                 clearBackgroundUpdate()
                 return
             }
@@ -297,6 +299,10 @@ extension AppUpdater {
             await stageBackgroundUpdate(candidate)
         } catch {
             // Network hiccups / transient HTTP errors are silent in the background; the next check retries.
+            var f = ClientDiag.errorFields(error)
+            f["current_version"] = diagCurrent
+            f["result"] = "check_failed"
+            ClientDiag.log("update_check", fields: f)
         }
     }
 
@@ -385,6 +391,7 @@ extension AppUpdater {
             backgroundCandidate = candidate
             backgroundStagedZip = zipFile
             backgroundUpdate = .ready(version: version)
+            ClientDiag.log("update_staged", fields: ["current_version": currentVersion.shortVersion, "staged_version": version, "tag": candidate.tagName])
             removeStagedFiles(except: zipFile)
             if installWhenStaged {
                 installWhenStaged = false
@@ -404,6 +411,10 @@ extension AppUpdater {
             let wanted = installWhenStaged
             installWhenStaged = false
             backgroundUpdate = .none
+            var f = ClientDiag.errorFields(error)
+            f["target_version"] = version
+            f["shown_to_user"] = wanted
+            ClientDiag.log("update_stage_failed", fields: f)
             if wanted {
                 state = .failed("后台下载新版本失败：\(error.localizedDescription)")
                 isSheetPresented = true
@@ -445,6 +456,7 @@ extension AppUpdater {
             return
         }
         backgroundUpdate = .installing(version: candidate.version.shortVersion)
+        ClientDiag.log("update_install_start", fields: ["current_version": currentVersion.shortVersion, "target_version": candidate.version.shortVersion])
         let tempRoot = zipFile.deletingLastPathComponent()
         do {
             // Re-verify right before installing (fast: ~20 ms for a ~4 MB zip).
@@ -475,6 +487,7 @@ extension AppUpdater {
                 }
                 try await Task.sleep(for: .milliseconds(50))
             }
+            ClientDiag.log("update_install_relaunch", fields: ["current_version": currentVersion.shortVersion, "target_version": candidate.version.shortVersion])
             try Self.spawnAtomicSwapAndRelaunchHelper(
                 currentPID: ProcessInfo.processInfo.processIdentifier,
                 targetAppURL: bundleURL,
@@ -483,6 +496,10 @@ extension AppUpdater {
             )
             NSApp.terminate(nil)
         } catch {
+            var f = ClientDiag.errorFields(error)
+            f["current_version"] = currentVersion.shortVersion
+            f["target_version"] = candidate.version.shortVersion
+            ClientDiag.log("update_install_failed", fields: f)
             backgroundUpdate = .ready(version: candidate.version.shortVersion)
             state = .failed(error.localizedDescription)
             isSheetPresented = true

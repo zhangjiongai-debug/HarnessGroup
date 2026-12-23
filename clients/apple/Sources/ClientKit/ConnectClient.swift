@@ -109,13 +109,39 @@ final class HarnessConnectClient: Sendable {
         return req
     }
 
-    func callUnary<Req: Encodable, Res: Decodable>(procedure: String, request: Req) async throws -> Res {
+    func callUnary<Req: Encodable, Res: Decodable>(
+        procedure: String,
+        request: Req,
+        onHTTPResponse: ((Int, Int) -> Void)? = nil
+    ) async throws -> Res {
+        let started = Date()
+        let host = URL(string: baseURL)?.host ?? baseURL
+        func elapsedMs() -> Int { Int(Date().timeIntervalSince(started) * 1000) }
         let body = try JSONEncoder().encode(request)
         let req = try makeRequest(procedure: procedure, contentType: "application/json", body: body)
-        let (data, resp) = try await session.data(for: req)
+        let data: Data
+        let resp: URLResponse
+        do {
+            (data, resp) = try await session.data(for: req)
+        } catch {
+            var f = ClientDiag.errorFields(error)
+            f["procedure"] = procedure
+            f["host"] = host
+            f["duration_ms"] = elapsedMs()
+            f["request_bytes"] = body.count
+            ClientDiag.log("rpc_transport_error", fields: f)
+            throw error
+        }
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 500
+        onHTTPResponse?(status, data.count)
         guard (200..<300).contains(status) else {
             if let errObj = try? JSONDecoder().decode(ConnectErrorPayload.self, from: data) {
+                ClientDiag.log("rpc_error", fields: [
+                    "procedure": procedure, "host": host, "http_status": status,
+                    "connect_code": errObj.code ?? "error",
+                    "message": ClientDiag.sanitize(errObj.message ?? "", maxLength: 600),
+                    "duration_ms": elapsedMs(), "response_bytes": data.count,
+                ])
                 throw ConnectClientError.serverError(
                     code: errObj.code ?? "error",
                     message: errObj.message ?? "请求失败",
@@ -123,10 +149,25 @@ final class HarnessConnectClient: Sendable {
                 )
             }
             let raw = String(data: data, encoding: .utf8) ?? "请求失败"
+            ClientDiag.log("rpc_error", fields: [
+                "procedure": procedure, "host": host, "http_status": status,
+                "connect_code": "http_\(status)",
+                "message": ClientDiag.sanitize(raw, maxLength: 300),
+                "duration_ms": elapsedMs(), "response_bytes": data.count,
+            ])
             throw ConnectClientError.serverError(code: "http_\(status)", message: raw, status: status)
         }
         let payload = data.isEmpty ? Data("{}".utf8) : data
-        return try JSONDecoder().decode(Res.self, from: payload)
+        do {
+            return try JSONDecoder().decode(Res.self, from: payload)
+        } catch {
+            ClientDiag.log("rpc_decode_error", fields: [
+                "procedure": procedure, "host": host, "http_status": status,
+                "response_bytes": data.count, "duration_ms": elapsedMs(),
+                "error": ClientDiag.sanitize(String(describing: error), maxLength: 600),
+            ])
+            throw error
+        }
     }
 
     // MARK: - CatalogService
@@ -861,6 +902,7 @@ final class HarnessConnectClient: Sendable {
                     )
                     let (bytes, response) = try await self.streamSession.bytes(for: req)
                     let status = (response as? HTTPURLResponse)?.statusCode ?? 500
+                    ClientDiag.log("run_stream_open", fields: ["run_id": runID, "after_seq": afterSeq, "http_status": status])
                     guard (200..<300).contains(status) else {
                         throw ConnectClientError.serverError(
                             code: "stream_http_\(status)",
@@ -893,6 +935,11 @@ final class HarnessConnectClient: Sendable {
                     }
                     continuation.finish()
                 } catch {
+                    var f = ClientDiag.errorFields(error)
+                    f["run_id"] = runID
+                    f["after_seq"] = afterSeq
+                    f["task_cancelled"] = Task.isCancelled
+                    ClientDiag.log("run_stream_error", fields: f)
                     if !Task.isCancelled {
                         continuation.finish(throwing: error)
                     } else {

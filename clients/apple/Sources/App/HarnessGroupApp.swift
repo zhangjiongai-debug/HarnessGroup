@@ -93,6 +93,7 @@ struct HarnessGroupApp: App {
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .background(WindowAnchor { appDelegate.workbenchAnchor = $0 })
                 .onAppear {
+                    ClientDiag.logLaunch()
                     appDelegate.openWindow = openWindow
                     appDelegate.store = store
                     appDelegate.routePendingNotice()

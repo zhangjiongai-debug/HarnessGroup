@@ -238,7 +238,18 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 		}
 		prev.mu.Unlock()
 	}
+	_, replaced := h.workers[hello.WorkerId]
 	h.workers[hello.WorkerId] = conn
+	diag.Log("worker_connected", map[string]any{
+		"worker_id":                    hello.WorkerId,
+		"conn_id":                      conn.ConnID,
+		"hostname":                     hello.Hostname,
+		"os":                           hello.Os,
+		"arch":                         hello.Arch,
+		"build_version":                hello.BuildVersion,
+		"build_commit":                 hello.BuildCommit,
+		"replaced_previous_connection": replaced,
+	})
 	h.onWorkerRegisteredLocked(conn)
 	h.drainPendingLocked()
 	h.mu.Unlock()
@@ -276,6 +287,13 @@ func (h *Hub) Unregister(conn *WorkerConn, gracePeriod time.Duration) {
 			h.failOrphanedRun(runID, conn.WorkerID)
 		}
 		h.onBrowserWorkerDisconnected(conn.WorkerID)
+		diag.Log("worker_disconnected", map[string]any{
+			"worker_id":     conn.WorkerID,
+			"conn_id":       conn.ConnID,
+			"build_version": conn.BuildVersion,
+			"orphaned_runs": orphaned,
+			"grace_ms":      gracePeriod.Milliseconds(),
+		})
 	}
 
 	if gracePeriod <= 0 {
