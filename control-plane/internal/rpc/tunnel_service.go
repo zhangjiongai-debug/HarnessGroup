@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/bus"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/diag"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
@@ -187,6 +188,7 @@ func (s *WorkerTunnelService) OpenTunnel(
 					continue
 				}
 				if s.oauth == nil || !conn.ClaimRefresh(q.RunId, q.ProfileId) {
+					diag.Log("worker_token_refresh_request", map[string]any{"run_id": q.RunId, "profile_id": q.ProfileId, "worker_id": conn.WorkerID, "granted": false})
 					conn.Send(&v1.ControlToWorkerFrame{Frame: &v1.ControlToWorkerFrame_Refreshed{Refreshed: &v1.TokenRefreshResponse{RequestId: q.RequestId, Error: "无有效的运行刷新授权"}}})
 					continue
 				}
@@ -194,10 +196,18 @@ func (s *WorkerTunnelService) OpenTunnel(
 					refreshCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 					defer cancel()
 					result := &v1.TokenRefreshResponse{RequestId: q.RequestId}
+					diag.Log("worker_token_refresh_request", map[string]any{"run_id": q.RunId, "profile_id": q.ProfileId, "worker_id": conn.WorkerID, "granted": true})
 					token, expiresAtMs, err := s.oauth.AccessTokenWithExpiry(refreshCtx, q.ProfileId, true)
 					if err != nil || token == "" {
 						result.Error = "请重新登录 ChatGPT"
+						errText := ""
+						if err != nil {
+							errText = err.Error()
+						}
+						diag.Log("worker_token_refresh_result", map[string]any{"run_id": q.RunId, "profile_id": q.ProfileId, "worker_id": conn.WorkerID, "success": false, "error": errText})
 					} else {
+						diag.Log("worker_token_refresh_result", map[string]any{"run_id": q.RunId, "profile_id": q.ProfileId, "worker_id": conn.WorkerID, "success": true, "expiry_remaining_ms": diag.RemainingMs(expiresAtMs)})
+
 						result.AccessToken = token
 						if expiresAtMs > 0 {
 							// Backward-compatible expiry transport: on success `error` is unused (workers
@@ -232,6 +242,7 @@ func (s *WorkerTunnelService) OpenTunnel(
 				if ev.TimestampUnixMs == 0 {
 					ev.TimestampUnixMs = time.Now().UnixMilli()
 				}
+				diagRunEvent(conn.WorkerID, ev)
 				if al := ev.GetActivityLogged(); al != nil && strings.HasPrefix(al.Detail, acpAuditActivityPrefix) {
 					var projID string
 					if sess, err := s.store.GetSession(durable, ev.SessionId); err == nil && sess != nil && sess.Summary != nil {

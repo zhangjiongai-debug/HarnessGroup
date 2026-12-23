@@ -1,3 +1,4 @@
+pub mod diagnostics;
 mod gateway;
 pub use gateway::{parse_refresh_expiry, RefreshedToken, CHATGPT_TOKEN_EXPIRES_AT_HEADER};
 use std::collections::HashMap;
@@ -565,6 +566,23 @@ impl LlmClient {
     }
 
     pub async fn complete_streaming<F>(
+        &self,
+        endpoint: &ModelEndpoint,
+        req: &LlmRequest,
+        cancel: &CancellationToken,
+        on_delta: F,
+    ) -> Result<LlmResponse, LlmError>
+    where
+        F: FnMut(LlmStreamDelta) + Send,
+    {
+        diagnostics::track_call(
+            endpoint,
+            Box::pin(self.complete_streaming_inner(endpoint, req, cancel, on_delta)),
+        )
+            .await
+    }
+
+    async fn complete_streaming_inner<F>(
         &self,
         endpoint: &ModelEndpoint,
         req: &LlmRequest,
@@ -1661,7 +1679,7 @@ fn sanitize_body_preview(raw: &str) -> String {
     }
 }
 
-fn redact_secrets(input: &str) -> String {
+pub(crate) fn redact_secrets(input: &str) -> String {
     let lower = input.to_ascii_lowercase();
     let bytes = input.as_bytes();
     let mut out = String::with_capacity(input.len());
@@ -2644,6 +2662,7 @@ fn encode_anthropic_messages(messages: &[ChatMessage], accepts_images: bool) -> 
 }
 
 fn parse_openai_usage(u: &Value) -> TokenUsage {
+    diagnostics::note_usage_value(u);
     let input = u.get("prompt_tokens").and_then(Value::as_i64).unwrap_or(0);
     let output = u
         .get("completion_tokens")
@@ -2684,6 +2703,7 @@ fn parse_responses_usage(u: &Value) -> TokenUsage {
 }
 
 fn parse_anthropic_usage(u: &Value) -> TokenUsage {
+    diagnostics::note_usage_value(u);
     TokenUsage {
         input_tokens: u.get("input_tokens").and_then(Value::as_i64).unwrap_or(0),
         output_tokens: u.get("output_tokens").and_then(Value::as_i64).unwrap_or(0),
@@ -2798,6 +2818,7 @@ fn parse_responses_completed_object<F>(
 where
     F: FnMut(LlmStreamDelta),
 {
+    diagnostics::note_completed(v);
     let usage = v
         .get("usage")
         .map(parse_responses_usage)

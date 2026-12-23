@@ -13,8 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/diag"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/rpc"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater"
 )
 
 func main() {
@@ -30,6 +32,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	diag.Init(*dataDir)
 	dbPath := filepath.Join(*dataDir, "control.db")
 	st, err := store.OpenSQLite(dbPath)
 	if err != nil {
@@ -72,6 +75,20 @@ func main() {
 		_ = httpServer.Shutdown(shutCtx)
 	}()
 
+	host, _ := os.Hostname()
+	diag.Log("control_startup", map[string]any{
+		"version":              updater.Version,
+		"build":                updater.Build,
+		"commit":               updater.Commit,
+		"instance_id":          srv.InstanceID,
+		"hostname":             host,
+		"data_dir":             *dataDir,
+		"listen":               *listenAddr,
+		"fly_app":              os.Getenv("FLY_APP_NAME"),
+		"fly_machine_id":       os.Getenv("FLY_MACHINE_ID"),
+		"fly_region":           os.Getenv("FLY_REGION"),
+		"diagnostics_log_path": diag.Path(),
+	})
 	fmt.Printf("HarnessGroup Control Plane (%s, %s) listening on %s (data=%s)\n", srv.InstanceID, srv.Updater.CurrentVersion(), *listenAddr, *dataDir)
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("listen: %v", err)

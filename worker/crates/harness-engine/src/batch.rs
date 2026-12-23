@@ -92,11 +92,17 @@ pub(super) async fn execute<S: Fn(RunEvent) + Send + Sync>(
             let tools = tools.clone();
             let cancel = gate.cancel.clone();
             let runtime = tokio::runtime::Handle::current();
+            // Diagnostics only: task locals are not inherited by spawn_blocking, so carry the
+            // run/session correlation into the blocking task for tool_output_spill logging.
+            let diag_ctx = harness_llm::diagnostics::current();
             tokio::task::spawn_blocking(move || {
                 if cancel.is_cancelled() {
                     return ToolExecutionOutput::err("Cancelled");
                 }
-                runtime.block_on(tools.execute(&tu.name, &input, &cancel))
+                runtime.block_on(harness_llm::diagnostics::scope(
+                    diag_ctx,
+                    tools.execute(&tu.name, &input, &cancel),
+                ))
             })
             .await
             .unwrap_or_else(|_| ToolExecutionOutput::err("Read task failed"))

@@ -186,6 +186,16 @@ pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> Strin
     );
     let spill_path = out_dir.join(&file_name);
     let partial = out_dir.join(format!(".{file_name}.partial"));
+    harness_llm::diagnostics::log_here(
+        "tool_output_spill",
+        serde_json::json!({
+            "label": label,
+            "raw_chars": raw.chars().count(),
+            "raw_bytes": raw.len(),
+            "raw_sha256": harness_llm::diagnostics::sha256_hex(raw.as_bytes()),
+            "spill_path": spill_path.display().to_string(),
+        }),
+    );
     let preview = head_tail_preview(raw, LARGE_RESULT_PREVIEW_CHARS);
     // Partial writes must never be selected for delivery.
     if let Err(e) = std::fs::create_dir_all(&out_dir)
@@ -1170,6 +1180,8 @@ impl ToolSuite {
             let cancel_clone = cancel.child_token();
 
             let jid = job_id.clone();
+            // Diagnostics only: spawned tasks do not inherit task locals.
+            let diag_ctx = harness_llm::diagnostics::current();
             let tasks = self.tasks.clone();
             let mut task = harness_proto::harness::v1::BackgroundTask {
                 id: jid.clone(),
@@ -1182,7 +1194,7 @@ impl ToolSuite {
                 return ToolExecutionOutput::err(e);
             }
             jobs.lock().unwrap_or_else(|e| e.into_inner()).running += 1;
-            tokio::spawn(async move {
+            tokio::spawn(harness_llm::diagnostics::scope(diag_ctx, async move {
                 let outcome = run_shell_command(
                     &cmd_owned,
                     &sb_cfg,
@@ -1219,7 +1231,7 @@ impl ToolSuite {
                 state.ready.push(result);
                 state.running -= 1;
                 notify.notify_one();
-            });
+            }));
             return ToolExecutionOutput::ok(format!(
                 "Started background job {job_id}. Its output will be injected automatically in <background-results> once it completes."
             ));

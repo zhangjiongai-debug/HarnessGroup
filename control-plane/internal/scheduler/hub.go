@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/bus"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/diag"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 	"google.golang.org/protobuf/proto"
@@ -394,6 +395,12 @@ func (h *Hub) Dispatch(bundle *v1.TaskDispatchBundle, warmWorkerID string) (disp
 			return w.WorkerID, false
 		}
 	}
+	diag.Log("run_queued", map[string]any{
+		"run_id":         bundle.RunId,
+		"session_id":     bundle.SessionId,
+		"warm_worker_id": warmWorkerID,
+		"pending_before": len(h.pending),
+	})
 	h.pending = append(h.pending, &queuedTask{
 		bundle:       bundle,
 		warmWorkerID: warmWorkerID,
@@ -403,6 +410,7 @@ func (h *Hub) Dispatch(bundle *v1.TaskDispatchBundle, warmWorkerID string) (disp
 }
 
 func (h *Hub) CompleteRun(workerID, runID string, next *store.ReadyTurn) {
+	diag.Log("run_released", map[string]any{"run_id": runID, "worker_id": workerID})
 	h.mu.Lock()
 	delete(h.runToWork, runID)
 	if w, ok := h.workers[workerID]; ok {
@@ -571,6 +579,14 @@ func (h *Hub) assignToWorkerLocked(w *WorkerConn, bundle *v1.TaskDispatchBundle)
 		return false
 	}
 	h.runToWork[bundle.RunId] = w.WorkerID
+	diag.Log("run_assigned", map[string]any{
+		"run_id":       bundle.RunId,
+		"session_id":   bundle.SessionId,
+		"worker_id":    w.WorkerID,
+		"compact":      bundle.GetCompactContext(),
+		"chat_only":    bundle.ChatOnly,
+		"continue_run": bundle.ContinueRun,
+	})
 	return true
 }
 

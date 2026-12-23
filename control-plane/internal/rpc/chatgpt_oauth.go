@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/diag"
 	"io"
 	"math/big"
 	"net"
@@ -536,7 +537,24 @@ func IsInternalEndpointHeader(name string) bool {
 
 // AccessTokenWithExpiry is AccessToken plus the access token's expiry as Unix milliseconds
 // (0 when unknown), so callers can tell workers when the token expires.
-func (m *ChatGPTOAuthManager) AccessTokenWithExpiry(ctx context.Context, profileID string, forceRefresh bool) (string, int64, error) {
+func (m *ChatGPTOAuthManager) AccessTokenWithExpiry(ctx context.Context, profileID string, forceRefresh bool) (token string, expiresAt int64, retErr error) {
+	refreshed := false
+	var remainingBefore any
+	defer func() {
+		fields := map[string]any{
+			"profile_id":                 profileID,
+			"force_refresh":              forceRefresh,
+			"refreshed":                  refreshed,
+			"success":                    retErr == nil,
+			"expiry_remaining_before_ms": remainingBefore,
+			"expiry_remaining_ms":        diag.RemainingMs(expiresAt),
+			"purpose":                    map[bool]string{true: "worker_refresh_request", false: "dispatch_or_control_use"}[forceRefresh],
+		}
+		if retErr != nil {
+			fields["error"] = retErr.Error()
+		}
+		diag.Log("chatgpt_token_access", fields)
+	}()
 	cred, _, err := m.loadOAuthState(ctx, profileID)
 	if err != nil {
 		return "", 0, err
@@ -553,6 +571,10 @@ func (m *ChatGPTOAuthManager) AccessTokenWithExpiry(ctx context.Context, profile
 	if !forceRefresh && cred.AccessToken != "" && !cred.NeedsRefresh(m.now(), chatGPTAccessTokenRefreshMargin) {
 		return cred.AccessToken, cred.ExpiresAt * 1000, nil
 	}
+	if cred.ExpiresAt > 0 {
+		remainingBefore = cred.ExpiresAt*1000 - m.now().UnixMilli()
+	}
+	refreshed = true
 	updated, err := m.Refresh(ctx, profileID)
 	if err != nil {
 		return "", 0, err

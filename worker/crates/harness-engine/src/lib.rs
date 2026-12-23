@@ -207,6 +207,7 @@ where
             timestamp_unix_ms: now_ms(),
             payload: Some(payload),
         };
+        log_run_event_diag(&ev);
         (self.sink)(ev);
     }
 
@@ -264,6 +265,132 @@ where
             .map(|mut list| std::mem::take(&mut *list))
             .unwrap_or_default()
     }
+}
+
+
+/// Diagnostics only: mirrors lifecycle, status, usage and activity events into the
+/// diagnostic log. Never alters the event.
+
+/// Diagnostics only: mirrors CompactionConfig::exceeds_budget's token estimate.
+fn diag_estimate_tokens(
+    cfg: &CompactionConfig,
+    chars: usize,
+    snap: Option<(i64, usize)>,
+) -> Option<i64> {
+    let _ = cfg;
+    snap.and_then(|(input_tokens, message_chars)| {
+        if input_tokens > 0 {
+            let delta = chars as i64 - message_chars as i64;
+            Some((input_tokens + delta / 3).max(1))
+        } else {
+            None
+        }
+    })
+}
+
+/// Diagnostics only: total length of encrypted reasoning ciphertext (length only).
+fn diag_encrypted_reasoning_chars(messages: &[ChatMessage]) -> usize {
+    messages
+        .iter()
+        .flat_map(|m| m.blocks.iter())
+        .map(|b| match &b.kind {
+            Some(content_block::Kind::Reasoning(enc)) => enc.encrypted_content.len(),
+            _ => 0,
+        })
+        .sum()
+}
+
+fn log_run_event_diag(ev: &RunEvent) {
+    use harness_llm::diagnostics::log_run;
+    let Some(p) = ev.payload.as_ref() else { return };
+    let base = serde_json::json!({"seq": ev.seq, "event_ts_unix_ms": ev.timestamp_unix_ms});
+    let trunc = |s: &str, n: usize| s.chars().take(n).collect::<String>();
+    let usage_json = |u: Option<&TokenUsage>| {
+        u.map(|u| {
+            serde_json::json!({
+                "input_tokens": u.input_tokens,
+                "output_tokens": u.output_tokens,
+                "cache_read_tokens": u.cache_read_tokens,
+                "cache_write_tokens": u.cache_write_tokens,
+            })
+        })
+    };
+    let (name, mut fields) = match p {
+        run_event::Payload::StatusChanged(s) => (
+            "run_status_changed",
+            serde_json::json!({
+                "status": RunStatus::try_from(s.status).map(|v| format!("{v:?}")).unwrap_or_else(|_| s.status.to_string()),
+                "detail": trunc(&s.detail, 500),
+                "worker_id": s.worker_id,
+                "status_round": s.round,
+                "max_rounds": s.max_rounds,
+            }),
+        ),
+        run_event::Payload::UsageRecorded(u) => (
+            "usage_recorded",
+            serde_json::json!({
+                "category": UsageCategory::try_from(u.category).map(|v| format!("{v:?}")).unwrap_or_else(|_| u.category.to_string()),
+                "provider_name": u.provider_name,
+                "model": u.model,
+                "usage": usage_json(u.usage.as_ref()),
+            }),
+        ),
+        run_event::Payload::RunCompleted(c) => (
+            "run_completed",
+            serde_json::json!({"total_usage": usage_json(c.total_usage.as_ref())}),
+        ),
+        run_event::Payload::RunFailed(f) => (
+            "run_failed",
+            serde_json::json!({"code": f.code, "message": trunc(&f.message, 4000), "retryable": f.retryable}),
+        ),
+        run_event::Payload::RunPaused(pz) => (
+            "run_paused",
+            serde_json::json!({
+                "reason": format!("{:?}", PauseReason::try_from(pz.reason).ok()),
+                "detail": trunc(&pz.detail, 1000),
+                "total_usage": usage_json(pz.total_usage.as_ref()),
+            }),
+        ),
+        run_event::Payload::ActivityLogged(a) => (
+            "activity",
+            serde_json::json!({
+                "category": format!("{:?}", ActivityCategory::try_from(a.category).ok()),
+                "source": a.source,
+                "summary": trunc(&a.summary, 500),
+                "detail": trunc(&a.detail, 2000),
+            }),
+        ),
+        run_event::Payload::MessageAppended(m) => {
+            let mut tools = Vec::new();
+            let mut results = Vec::new();
+            for b in &m.blocks {
+                match &b.kind {
+                    Some(content_block::Kind::ToolUse(tu)) => tools.push(serde_json::json!({
+                        "id": tu.id, "name": tu.name, "input_chars": tu.input_json.chars().count(),
+                    })),
+                    Some(content_block::Kind::ToolResult(tr)) => results.push(serde_json::json!({
+                        "tool_use_id": tr.tool_use_id,
+                        "is_error": tr.is_error,
+                        "chars": tr.content.chars().count(),
+                        "sha256": harness_llm::diagnostics::sha256_hex(tr.content.as_bytes()),
+                        "persisted_output": tr.content.starts_with("<persisted-output>"),
+                    })),
+                    _ => {}
+                }
+            }
+            (
+                "message_appended",
+                serde_json::json!({"role": m.role, "message_id": m.id, "tool_uses": tools, "tool_results": results}),
+            )
+        }
+        _ => return,
+    };
+    if let (Some(b), Some(f)) = (base.as_object(), fields.as_object_mut()) {
+        for (k, v) in b {
+            f.insert(k.clone(), v.clone());
+        }
+    }
+    log_run(name, &ev.session_id, &ev.run_id, fields);
 }
 
 fn append_background<F: Fn(RunEvent) + Send + Sync>(
@@ -596,6 +723,56 @@ impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
         policy: &ExecutionPolicy,
         deadline: Option<std::time::Instant>,
     ) -> harness_tools::ToolExecutionOutput {
+        let diag_started = std::time::Instant::now();
+        let out = self
+            .execute_tool_call_inner(agent, tools, tool, parsed_input, policy, deadline)
+            .await;
+        let input_text = tool.input_json.as_str();
+        let reads_spill = input_text.contains("tool-results");
+        let spilled = out.content.starts_with("<persisted-output>");
+        let spill_path = if spilled {
+            out.content
+                .lines()
+                .find_map(|l| l.strip_prefix("Full output: "))
+                .map(|p| p.trim().to_string())
+        } else {
+            None
+        };
+        harness_llm::diagnostics::log_run(
+            "tool_call",
+            &self.seq.session_id,
+            &self.seq.run_id,
+            serde_json::json!({
+                "agent": agent,
+                "gate_round": self.round,
+                "tool_use_id": tool.id,
+                "tool_name": tool.name,
+                "duration_ms": diag_started.elapsed().as_millis() as u64,
+                "input_chars": input_text.chars().count(),
+                "input_sha256": harness_llm::diagnostics::sha256_hex(input_text.as_bytes()),
+                "reads_spill_file": reads_spill,
+                "output_chars": out.content.chars().count(),
+                "output_bytes": out.content.len(),
+                "output_sha256": harness_llm::diagnostics::sha256_hex(out.content.as_bytes()),
+                "is_error": out.is_error,
+                "error": if out.is_error { Some(out.content.chars().take(500).collect::<String>()) } else { None },
+                "spilled": spilled,
+                "spill_path": spill_path,
+                "images": out.images.len(),
+            }),
+        );
+        out
+    }
+
+    async fn execute_tool_call_inner(
+        &self,
+        agent: &str,
+        tools: &ToolSuite,
+        tool: &ToolUse,
+        parsed_input: &Value,
+        policy: &ExecutionPolicy,
+        deadline: Option<std::time::Instant>,
+    ) -> harness_tools::ToolExecutionOutput {
         if tool.name == "browser_click" {
             return tools
                 .exec_browser_click(parsed_input, self.cancel, |label| {
@@ -703,6 +880,68 @@ where
 }
 
 pub async fn execute_stateless_run_with_browser<F>(
+    bundle: TaskDispatchBundle,
+    worker_id: String,
+    llm: LlmClient,
+    interrupts: InterruptBridge,
+    browser: Option<Arc<BrowserManager>>,
+    cancel: CancellationToken,
+    event_sink: F,
+) -> TaskCommitBundle
+where
+    F: Fn(RunEvent) + Send + Sync + 'static,
+{
+    let diag_kind = if bundle.compact_context {
+        "manual_compaction_run"
+    } else if bundle.chat_only {
+        "chat_only"
+    } else {
+        "main"
+    };
+    let ctx = harness_llm::diagnostics::DiagCtx::new(
+        &bundle.session_id,
+        &bundle.run_id,
+        0,
+        diag_kind,
+    );
+    harness_llm::diagnostics::log(
+        "run_start",
+        &ctx,
+        serde_json::json!({
+            "worker_id": worker_id,
+            "compact_context": bundle.compact_context,
+            "chat_only": bundle.chat_only,
+            "continue_run": bundle.continue_run,
+            "history_messages": bundle.history_messages.len(),
+            "models": bundle.models.as_ref().map(|m| serde_json::json!({
+                "main": m.main.as_ref().map(|e| e.model.clone()),
+                "main_kind": m.main.as_ref().map(|e| e.kind),
+                "lightweight": m.lightweight.as_ref().map(|e| e.model.clone()),
+                "evaluator": m.evaluator.as_ref().map(|e| e.model.clone()),
+            })),
+        }),
+    );
+    // Box the run future so the diagnostic wrapper does not grow the stack frame.
+    let result = harness_llm::diagnostics::scope(
+        ctx.clone(),
+        Box::pin(execute_stateless_run_scoped(
+            bundle, worker_id, llm, interrupts, browser, cancel, event_sink,
+        )),
+    )
+    .await;
+    harness_llm::diagnostics::log(
+        "run_end",
+        &ctx,
+        serde_json::json!({
+            "commit_cancelled": result.cancelled,
+            "commit_error": result.error_message.chars().take(2000).collect::<String>(),
+            "final_messages": result.final_messages.len(),
+        }),
+    );
+    result
+}
+
+async fn execute_stateless_run_scoped<F>(
     mut bundle: TaskDispatchBundle,
     worker_id: String,
     llm: LlmClient,
@@ -1393,11 +1632,19 @@ where
         let bg_done = tools.drain_background_results();
         append_background(&seq, &mut messages, bg_done);
 
+        harness_llm::diagnostics::set_round(round as i64, "main");
         let requested = std::mem::take(&mut compact_requested);
         let over = compaction_cfg.exceeds_budget(&messages, last_usage_snapshot);
         let aged = !compaction_cfg.preserve_prefix
             && aged_consumed_tool_result_chars(&messages) > AGED_TOOL_RESULT_CHAR_BUDGET;
         let snip_needed = messages.len() > SNIP_TRIGGER;
+        let diag_before_messages = messages.len();
+        let diag_before_chars =
+            estimate_message_chars(&messages, compaction_cfg.include_thinking);
+        let diag_snapshot_before =
+            last_usage_snapshot.map(|s| (s.input_tokens, s.message_chars));
+        let mut diag_action = "none";
+        let mut diag_candidate_changed = false;
         if requested || over || aged || snip_needed {
             archive.capture(&messages);
             let mut candidate = messages.clone();
@@ -1405,10 +1652,12 @@ where
                 context::age_images(&mut candidate);
             }
             let end = context::pending_start(&candidate);
+            let diag_pre_prepare = candidate.clone();
             prepare_messages_for_llm(&mut candidate[..end], last_usage_snapshot, &compaction_cfg);
             if snip_needed {
                 snip_compact_messages(&mut candidate, end);
             }
+            diag_candidate_changed = diag_pre_prepare != candidate;
             if (requested || compaction_cfg.exceeds_budget(&candidate, last_usage_snapshot))
                 && end > 0
                 && messages.len() > 1
@@ -1421,7 +1670,8 @@ where
                     max_rounds,
                 }));
                 let ep = lightweight_model.as_deref().unwrap_or(&main_model);
-                match context::summarize(
+                harness_llm::diagnostics::set_round(round as i64, "compaction");
+                let diag_sum = context::summarize(
                     &llm,
                     ep,
                     &messages[..end],
@@ -1432,9 +1682,12 @@ where
                     80000,
                     Some(&archive),
                 )
-                .await
+                .await;
+                harness_llm::diagnostics::set_round(round as i64, "main");
+                match diag_sum
                 {
                     Ok(summary) => {
+                        diag_action = "summary_compaction";
                         let label = if requested {
                             "模型主动压缩上下文完成"
                         } else {
@@ -1455,6 +1708,7 @@ where
                         last_response_id = None;
                     }
                     Err(e) => {
+                        diag_action = "summary_compaction_failed";
                         seq.emit_activity(
                             ActivityCategory::Compaction,
                             "压缩",
@@ -1467,9 +1721,34 @@ where
                     }
                 }
             } else {
+                if diag_candidate_changed {
+                    diag_action = "in_place_compaction_or_micro_compaction";
+                }
                 messages = candidate;
             }
         }
+        harness_llm::diagnostics::log_here(
+            "round_compaction_decision",
+            serde_json::json!({
+                "requested_by_model": requested,
+                "over_budget": over,
+                "aged_tool_results": aged,
+                "snip_needed": snip_needed,
+                "preserve_prefix": compaction_cfg.preserve_prefix,
+                "action": diag_action,
+                "candidate_changed": diag_candidate_changed,
+                "messages_before": diag_before_messages,
+                "messages_after": messages.len(),
+                "estimated_chars_before": diag_before_chars,
+                "estimated_chars_after": estimate_message_chars(&messages, compaction_cfg.include_thinking),
+                "estimated_tokens_before": diag_estimate_tokens(&compaction_cfg, diag_before_chars, diag_snapshot_before),
+                "snapshot_before": diag_snapshot_before.map(|(i, c)| serde_json::json!({"input_tokens": i, "message_chars": c})),
+                "last_usage_snapshot": last_usage_snapshot.map(|s| serde_json::json!({"input_tokens": s.input_tokens, "message_chars": s.message_chars})),
+                "token_limit": compaction_cfg.effective_token_limit(),
+                "char_limit": compaction_cfg.effective_char_limit(),
+                "encrypted_reasoning_chars": diag_encrypted_reasoning_chars(&messages),
+            }),
+        );
         let round_detail = if max_rounds > 0 {
             format!("正在思考与执行 (第 {round}/{max_rounds} 轮)…")
         } else {
@@ -1548,6 +1827,19 @@ where
             runtime_context,
             comparison_response_id: last_response_id.clone(),
         };
+        harness_llm::diagnostics::log_here(
+            "round_request_estimate",
+            serde_json::json!({
+                "outgoing_chars": outgoing_chars,
+                "estimated_tokens": diag_estimate_tokens(&compaction_cfg, outgoing_chars, last_usage_snapshot.map(|s| (s.input_tokens, s.message_chars))),
+                "last_usage_snapshot": last_usage_snapshot.map(|s| serde_json::json!({"input_tokens": s.input_tokens, "message_chars": s.message_chars})),
+                "token_limit": compaction_cfg.effective_token_limit(),
+                "outgoing_messages": req.messages.len(),
+                "encrypted_reasoning_chars": diag_encrypted_reasoning_chars(&req.messages),
+                "comparison_response_id": req.comparison_response_id,
+                "model": main_model.model,
+            }),
+        );
 
         let llm_res =
             complete_model_with_retry(&llm, &main_model, &req, &cancel, &seq, &assistant_msg_id)
@@ -1557,6 +1849,10 @@ where
             Ok(r) => r,
             Err(LlmError::Cancelled) => break,
             Err(e) if e.is_context_exceeded() && reactive_retries < 1 => {
+                harness_llm::diagnostics::log_here(
+                    "reactive_compaction",
+                    serde_json::json!({"reason": e.to_string().chars().take(1000).collect::<String>()}),
+                );
                 reactive_retries += 1;
                 seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
                     status: RunStatus::Running as i32,
@@ -3014,6 +3310,14 @@ where
             }) => *wait,
             _ => llm_retry_delay(attempt),
         };
+        harness_llm::diagnostics::note_decision(
+            "engine_model_retry",
+            serde_json::json!({
+                "retry_attempt": attempt,
+                "reason": reason.chars().take(2000).collect::<String>(),
+                "delay_ms": delay.as_millis() as u64,
+            }),
+        );
         tracing::warn!(attempt, delay_ms = delay.as_millis() as u64, reason = %reason, "retrying model call after transient failure");
         seq.emit(run_event::Payload::StatusChanged(RunStatusChanged {
             status: RunStatus::Running as i32,
@@ -5696,6 +6000,10 @@ where
             Ok(r) => r,
             Err(LlmError::Cancelled) => break,
             Err(e) if e.is_context_exceeded() && reactive_retries < 1 => {
+                harness_llm::diagnostics::log_here(
+                    "reactive_compaction",
+                    serde_json::json!({"reason": e.to_string().chars().take(1000).collect::<String>()}),
+                );
                 reactive_retries += 1;
                 let comp_ep = lightweight_model.as_deref().unwrap_or(&main_model);
                 archive.capture(&messages);

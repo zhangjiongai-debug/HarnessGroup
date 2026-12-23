@@ -148,6 +148,19 @@ async fn main() {
         )
         .init();
 
+    harness_llm::diagnostics::log(
+        "worker_startup",
+        &harness_llm::diagnostics::DiagCtx::default(),
+        serde_json::json!({
+            "version": updater::BUILD_VERSION,
+            "commit": updater::BUILD_COMMIT,
+            "exe": std::env::current_exe().ok().map(|p| p.display().to_string()),
+            "args": std::env::args().skip(1).collect::<Vec<_>>(),
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
+        }),
+    );
+
     let cli = Cli::parse();
     let shutdown = CancellationToken::new();
     let shut_sig = shutdown.clone();

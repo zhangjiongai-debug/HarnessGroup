@@ -323,6 +323,17 @@ impl LlmClient {
         }
     }
 
+    /// Diagnostics only: expiry of the cached refreshed token for a profile, if any.
+    async fn cached_expiry_for_diag(&self, profile_id: &str) -> Option<i64> {
+        self.credentials
+            .tokens
+            .lock()
+            .await
+            .get(profile_id)
+            .and_then(|c| c.as_ref().ok())
+            .and_then(|c| c.expires_at_unix_ms)
+    }
+
     pub(super) async fn send_json(
         &self,
         builder: reqwest::RequestBuilder,
@@ -387,9 +398,31 @@ impl LlmClient {
                     proactive_checked = true;
                     if let Some(exp) = expiry {
                         if exp - now_unix_ms() <= PROACTIVE_REFRESH_WINDOW_MS {
-                            match self
+                            let refresh_res = self
                                 .force_refresh_chatgpt(&ep.profile_id, cancel, false)
-                                .await?
+                                .await?;
+                            let new_exp = if refresh_res.is_ok() {
+                                self.credentials
+                                    .tokens
+                                    .lock()
+                                    .await
+                                    .get(&ep.profile_id)
+                                    .and_then(|c| c.as_ref().ok())
+                                    .and_then(|c| c.expires_at_unix_ms)
+                            } else {
+                                None
+                            };
+                            crate::diagnostics::note_token_refresh(
+                                &ep.profile_id,
+                                "proactive",
+                                Some(exp),
+                                &refresh_res.as_ref().map(|_| new_exp).map_err(|e| e.clone()),
+                            );
+                            crate::diagnostics::note_decision(
+                                "proactive_refresh",
+                                serde_json::json!({"success": refresh_res.is_ok(), "expiry_remaining_ms": exp - now_unix_ms()}),
+                            );
+                            match refresh_res
                             {
                                 Ok(()) => {
                                     if let Some(Ok(c)) = self
@@ -411,12 +444,28 @@ impl LlmClient {
                     }
                 }
             }
+            // Diagnostics only: hash the exact serialized body that is about to be sent.
+            crate::diagnostics::note_attempt_request(
+                request.body().and_then(|b| b.as_bytes()).unwrap_or(&[]),
+                ep,
+                request.method().as_str(),
+                request.url(),
+                request.headers(),
+            );
             let resp = tokio::select! {
                 _=cancel.cancelled()=>return Err(LlmError::Cancelled),
-                r=self.http.execute(request)=>r?,
+                r=self.http.execute(request)=>match r {
+                    Ok(resp)=>resp,
+                    Err(e)=>{
+                        crate::diagnostics::note_transport_error(&e.to_string());
+                        return Err(e.into());
+                    }
+                },
             };
             let status = resp.status().as_u16();
             if resp.status().is_success() {
+                crate::diagnostics::note_attempt_response(status, resp.headers());
+                crate::diagnostics::note_attempt_response_meta(&resp);
                 return Ok(resp);
             }
             let diag = diagnostic_suffix(resp.headers());
@@ -432,18 +481,32 @@ impl LlmClient {
                     .contains_key(&ep.profile_id)
             {
                 auth_retried = true;
-                self.force_refresh_chatgpt(&ep.profile_id, cancel, true)
-                    .await?
-                    .map_err(|e| {
-                        LlmError::Config(format!("ChatGPT HTTP 401，刷新失败：{e}{diag}"))
-                    })?;
+                crate::diagnostics::note_decision(
+                    "http_401_refresh_retry",
+                    serde_json::json!({"status": status}),
+                );
+                let refresh_res = self
+                    .force_refresh_chatgpt(&ep.profile_id, cancel, true)
+                    .await?;
+                let new_exp = self.cached_expiry_for_diag(&ep.profile_id).await;
+                crate::diagnostics::note_token_refresh(
+                    &ep.profile_id,
+                    "reactive_401",
+                    None,
+                    &refresh_res.as_ref().map(|_| new_exp).map_err(|e| e.clone()),
+                );
+                refresh_res.map_err(|e| {
+                    LlmError::Config(format!("ChatGPT HTTP 401，刷新失败：{e}{diag}"))
+                })?;
                 continue;
             }
+            crate::diagnostics::note_attempt_response_meta(&resp);
             let resp_headers = resp.headers().clone();
             let wait = resp_headers
                 .get(RETRY_AFTER)
                 .and_then(|v| retry_after(v.to_str().ok()?));
             let text = tokio::select! {_=cancel.cancelled()=>return Err(LlmError::Cancelled),t=resp.text()=>t.unwrap_or_default()};
+            crate::diagnostics::note_attempt_error(status, &resp_headers, &text);
             if chatgpt
                 && status == 400
                 && !auth_retried
@@ -451,11 +514,22 @@ impl LlmClient {
                 && is_chatgpt_auth_400(&resp_headers, &text)
             {
                 auth_retried = true;
-                match self
+                let refresh_res = self
                     .force_refresh_chatgpt(&ep.profile_id, cancel, false)
-                    .await?
-                {
+                    .await?;
+                let new_exp = self.cached_expiry_for_diag(&ep.profile_id).await;
+                crate::diagnostics::note_token_refresh(
+                    &ep.profile_id,
+                    "reactive_400",
+                    None,
+                    &refresh_res.as_ref().map(|_| new_exp).map_err(|e| e.clone()),
+                );
+                match refresh_res {
                     Ok(()) => {
+                        crate::diagnostics::note_decision(
+                            "http_400_auth_refresh_retry",
+                            serde_json::json!({"status": status}),
+                        );
                         tracing::warn!(
                             "ChatGPT HTTP 400 looks like an authorization failure{diag}; refreshed token and retrying"
                         );
@@ -467,6 +541,10 @@ impl LlmClient {
                 }
             }
             if matches!(status, 400 | 422) && downgrade(&mut body, &text, ep.max_tokens <= 0) {
+                crate::diagnostics::note_decision(
+                    "request_downgrade_retry",
+                    serde_json::json!({"status": status}),
+                );
                 continue;
             }
             if chatgpt
@@ -475,6 +553,10 @@ impl LlmClient {
                 && strip_comparison_response_id(&mut body)
             {
                 comparison_stripped = true;
+                crate::diagnostics::note_decision(
+                    "strip_comparison_response_id_retry",
+                    serde_json::json!({"status": status}),
+                );
                 tracing::warn!(
                     "ChatGPT HTTP 400{diag}; retrying once without prompt_cache_options.comparison_response_id"
                 );

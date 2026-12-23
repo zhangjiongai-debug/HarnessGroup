@@ -382,7 +382,7 @@ impl<'a, S> From<&ApprovalGate<'a, S>> for Parent<'a> {
 }
 
 pub(super) async fn execute<S: Fn(RunEvent) + Send + Sync>(
-    mut child: Child,
+    child: Child,
     policy: &ExecutionPolicy,
     llm: &LlmClient,
     model: &ModelEndpoint,
@@ -393,6 +393,80 @@ pub(super) async fn execute<S: Fn(RunEvent) + Send + Sync>(
     usage: &mut TokenUsage,
     changes: &mut Vec<FileChangeDiff>,
     pause: &mut Option<(PauseReason, &'static str)>,
+) -> Output {
+    let diag_ctx = harness_llm::diagnostics::DiagCtx::new(
+        &seq.session_id,
+        &seq.run_id,
+        0,
+        &format!("subagent:{}", child.task.id),
+    );
+    harness_llm::diagnostics::scope(diag_ctx, Box::pin(execute_diag_inner(
+        child, policy, llm, model, tools, gate, seq, records, usage, changes, pause,
+    )))
+    .await
+}
+
+async fn execute_diag_inner<S: Fn(RunEvent) + Send + Sync>(
+    child: Child,
+    policy: &ExecutionPolicy,
+    llm: &LlmClient,
+    model: &ModelEndpoint,
+    tools: &ToolSuite,
+    gate: Parent<'_>,
+    seq: &Arc<EventSequencer<S>>,
+    records: &mut Vec<UsageRecord>,
+    usage: &mut TokenUsage,
+    changes: &mut Vec<FileChangeDiff>,
+    pause: &mut Option<(PauseReason, &'static str)>,
+) -> Output {
+    let usage_before = (
+        usage.input_tokens,
+        usage.output_tokens,
+        usage.cache_read_tokens,
+        usage.cache_write_tokens,
+    );
+    harness_llm::diagnostics::log_here(
+        "subagent_start",
+        serde_json::json!({
+            "agent_id": child.task.id,
+            "background": child.background,
+            "model": model.model,
+            "provider_kind": model.kind,
+        }),
+    );
+    let out = execute_body(
+        child, policy, llm, model, tools, gate, seq, usage, changes, pause, records,
+    )
+    .await;
+    harness_llm::diagnostics::log_here(
+        "subagent_end",
+        serde_json::json!({
+            "is_error": out.is_error,
+            "output_chars": out.content.chars().count(),
+            "output_sha256": harness_llm::diagnostics::sha256_hex(out.content.as_bytes()),
+            "usage_delta": {
+                "input_tokens": usage.input_tokens - usage_before.0,
+                "output_tokens": usage.output_tokens - usage_before.1,
+                "cache_read_tokens": usage.cache_read_tokens - usage_before.2,
+                "cache_write_tokens": usage.cache_write_tokens - usage_before.3,
+            },
+        }),
+    );
+    out
+}
+
+async fn execute_body<S: Fn(RunEvent) + Send + Sync>(
+    mut child: Child,
+    policy: &ExecutionPolicy,
+    llm: &LlmClient,
+    model: &ModelEndpoint,
+    tools: &ToolSuite,
+    gate: Parent<'_>,
+    seq: &Arc<EventSequencer<S>>,
+    usage: &mut TokenUsage,
+    changes: &mut Vec<FileChangeDiff>,
+    pause: &mut Option<(PauseReason, &'static str)>,
+    records: &mut Vec<UsageRecord>,
 ) -> Output {
     let task = &mut child.task;
     let mut suite = tools.for_subagent().with_model_vision(
