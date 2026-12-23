@@ -64,36 +64,28 @@ struct EndpointWorkersView: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
     let endpoint: EndpointConfig
-
-    private var updates: EndpointWorkerUpdates {
-        clusterUpdater.workerUpdates[endpoint.id] ?? EndpointWorkerUpdates()
-    }
+    let updates: EndpointWorkerUpdates
+    let rows: [EndpointWorkerUpdates.Row]
 
     var body: some View {
         let connecting = store.isEndpointConnecting(endpoint.id)
         let ready = store.isEndpointConnected(endpoint.id) && !connecting
-        let rows = updates.rows(for: store.workers(for: endpoint.id))
 
         VStack(alignment: .leading, spacing: 8) {
             if rows.isEmpty {
                 if !ready {
                     Text(connecting ? "正在连接控制层…" : "未连接控制层").foregroundStyle(.secondary)
-                } else if updates.pendingAction == .check {
-                    Text("正在查询工作节点…").foregroundStyle(.secondary)
-                } else {
+                } else if let error = updates.checkError {
                     ClusterNodeRow {
-                        Label(updates.checkError == nil ? "暂无工作节点" : "工作节点查询失败", systemImage: "square.stack.3d.up")
+                        Label("工作节点查询失败", systemImage: "square.stack.3d.up")
                             .foregroundStyle(.secondary)
                     } action: {
                         EmptyView()
                     } details: {
-                        if let error = updates.checkError {
-                            Text(error).foregroundStyle(.red)
-                        } else {
-                            Text("可在节点机器上运行：\n./bin/harnessd worker --control-url \(endpoint.baseURL)")
-                                .font(.callout).foregroundStyle(.secondary)
-                        }
+                        Text(error).foregroundStyle(.red)
                     }
+                } else {
+                    Text("正在查询工作节点…").foregroundStyle(.secondary)
                 }
             } else {
                 if ready && rows.count > 1 {
@@ -106,9 +98,6 @@ struct EndpointWorkersView: View {
             }
         }
         .controlSize(.small)
-        .task(id: ready) {
-            if ready { perform(.check) }
-        }
     }
 
     private func perform(_ action: EndpointWorkerUpdates.Action) {

@@ -631,10 +631,18 @@ private struct EndpointSettingsView: View {
                 }
             }
             ForEach(store.endpoints) { endpoint in
+                let result = clusterUpdater.workerUpdates[endpoint.id]
+                let updates = result ?? EndpointWorkerUpdates()
+                let rows = updates.rows(for: store.workers(for: endpoint.id))
+                let ready = store.isEndpointConnected(endpoint.id) && !store.isEndpointConnecting(endpoint.id)
+                let checked = result != nil && updates.pendingAction != .check && updates.checkError == nil
+                let noWorkers = ready && checked && rows.isEmpty
                 Section {
-                    ControlEndpointRow(endpoint: endpoint) { removing = endpoint }
-                    EndpointWorkersView(endpoint: endpoint)
-                        .padding(.leading, 30)
+                    ControlEndpointRow(endpoint: endpoint, noWorkers: noWorkers) { removing = endpoint }
+                    if !noWorkers {
+                        EndpointWorkersView(endpoint: endpoint, updates: updates, rows: rows)
+                            .padding(.leading, 30)
+                    }
                 }
             }
         }
@@ -672,6 +680,7 @@ private struct ControlEndpointRow: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
     let endpoint: EndpointConfig
+    let noWorkers: Bool
     let remove: () -> Void
 
     var body: some View {
@@ -686,8 +695,8 @@ private struct ControlEndpointRow: View {
         ClusterNodeRow {
             Image(systemName: "server.rack")
                 .font(.title3)
-                .foregroundStyle(connected ? Color.green : Color.gray)
-                .accessibilityLabel(connected ? "控制层在线" : "控制层离线")
+                .foregroundStyle(noWorkers ? Color.yellow : connected ? Color.green : Color.gray)
+                .accessibilityLabel(noWorkers ? "控制层在线，无工作节点" : connected ? "控制层在线" : "控制层离线")
             Text(name ?? endpoint.baseURL).fontWeight(.medium)
                 .textSelection(.enabled)
                 .lineLimit(1).truncationMode(.middle)
@@ -727,7 +736,9 @@ private struct ControlEndpointRow: View {
                 .disabled(store.endpoints == [.defaultControlPlane])
         }
         .task(id: ready) {
-            if ready { clusterUpdater.checkControlUpdate(store: store, endpointID: endpoint.id) }
+            guard ready else { return }
+            clusterUpdater.checkControlUpdate(store: store, endpointID: endpoint.id)
+            clusterUpdater.performWorkerAction(.check, store: store, endpointID: endpoint.id)
         }
     }
 }
