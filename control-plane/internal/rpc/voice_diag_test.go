@@ -129,6 +129,15 @@ func TestVoiceDiagnosticsLoggingAndRedaction(t *testing.T) {
 		}
 		events = append(events, ev)
 	}
+	// Other tests' background goroutines may append unrelated diagnostic events to the
+	// shared log path, so only look at the voice events, in order.
+	voiceEvents := events[:0]
+	for _, ev := range events {
+		if name, _ := ev["event"].(string); strings.HasPrefix(name, "voice_") {
+			voiceEvents = append(voiceEvents, ev)
+		}
+	}
+	events = voiceEvents
 	if len(events) < 6 {
 		t.Fatalf("expected at least 6 events, got %d", len(events))
 	}
