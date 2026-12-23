@@ -6,10 +6,28 @@ import UserNotifications
 final class HarnessGroupAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     weak var store: EndpointStore?
     private var pendingNotice: RunNotice?
+    weak var workbenchAnchor: NSView?
+    weak var settingsAnchor: NSView?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.willCloseNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(updateSettingsOrder(_:)), name: name, object: nil)
+        }
         if Bundle.main.bundleIdentifier != nil {
             UNUserNotificationCenter.current().delegate = self
+        }
+    }
+
+    // Keep Settings above the workbench, not above other apps or unrelated windows.
+    @objc private func updateSettingsOrder(_ notification: Notification) {
+        guard let main = workbenchAnchor?.window, let settings = settingsAnchor?.window,
+              let window = notification.object as? NSWindow,
+              window === main || window === settings else { return }
+
+        if notification.name == NSWindow.willCloseNotification {
+            if settings.parent === main { main.removeChildWindow(settings) }
+        } else if main.isVisible, settings.isVisible, settings.parent == nil {
+            main.addChildWindow(settings, ordered: .above)
         }
     }
 
@@ -73,6 +91,7 @@ struct HarnessGroupApp: App {
                 .environmentObject(updater)
                 .environmentObject(clusterUpdater)
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                .background(WindowAnchor { appDelegate.workbenchAnchor = $0 })
                 .onAppear {
                     appDelegate.openWindow = openWindow
                     appDelegate.store = store
@@ -155,8 +174,21 @@ struct HarnessGroupApp: App {
                 .environmentObject(updater)
                 .environmentObject(clusterUpdater)
                 .frame(width: 880, height: 640)
+                .background(WindowAnchor { appDelegate.settingsAnchor = $0 })
         }
     }
+}
+
+private struct WindowAnchor: NSViewRepresentable {
+    let register: (NSView) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        register(view)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 private struct UserIDPrompt: View {
