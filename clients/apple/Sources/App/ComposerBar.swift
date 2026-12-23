@@ -242,10 +242,9 @@ struct ComposerBar: View {
 
     private var usageSummary: some View {
         let current = ConversationUsage(store.activeSessionDetail)
-        let auxiliary = current.auxiliary
         let prefix = current.estimated ? "≈" : ""
-        let total = auxiliary.reduce(Int64(0)) { $0 + $1.usage.inputTokens + $1.usage.outputTokens }
-        let auxPart = total > 0 ? " · 辅助 \(SidebarCatalog.tokenText(total))" : ""
+        let auxTotal = current.currentAuxiliaryTotal
+        let auxPart = auxTotal > 0 ? " · 辅助 \(SidebarCatalog.tokenText(auxTotal))" : ""
         let input = current.input, output = current.output
         let cacheRead = current.cache, cacheWrite = current.cacheWrite
         let count =
@@ -254,14 +253,20 @@ struct ComposerBar: View {
         let cachePart = cacheRead > 0 ? "（缓存 \(SidebarCatalog.tokenText(cacheRead))）" : ""
         var help = "当前阶段主对话：输入 \(input) / 输出 \(output)（缓存读 \(cacheRead)，缓存写 \(cacheWrite)）"
         if current.estimated { help += "\n压缩后文本估算，不含图片及系统提示；下一轮使用实际用量。" }
+        if !current.currentAuxiliaryBreakdown.isEmpty {
+            let parts = current.currentAuxiliaryBreakdown.map {
+                "\($0.label) \($0.callCount)次(\($0.inputTokens)/\($0.outputTokens))"
+            }.joined(separator: " · ")
+            help += "\n当前阶段辅助调用（共 \(auxTotal) tokens）：\(parts)"
+        }
         if current.historyMainInput + current.historyMainOutput > input + output {
             help += "\n历史累计主对话（含压缩前）：输入 \(current.historyMainInput) / 输出 \(current.historyMainOutput)"
         }
-        if !current.auxiliaryBreakdown.isEmpty {
+        if !current.auxiliaryBreakdown.isEmpty && current.historyAuxiliaryTotal > auxTotal {
             let parts = current.auxiliaryBreakdown.map {
                 "\($0.label) \($0.callCount)次(\($0.inputTokens)/\($0.outputTokens))"
             }.joined(separator: " · ")
-            help += "\n辅助调用历史累计（共 \(total) tokens）：\(parts)"
+            help += "\n历史累计辅助调用（含压缩前，共 \(current.historyAuxiliaryTotal) tokens）：\(parts)"
         }
         if let last = current.lastModel, !last.model.isEmpty {
             help += "\n最近模型：" + (last.providerName.isEmpty ? "" : "\(last.providerName) · ") + last.model

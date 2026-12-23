@@ -92,9 +92,8 @@ struct MainWorkbenchView: View {
 
     private var tokenUsageSubtitle: String {
         let current = ConversationUsage(store.activeSessionDetail)
-        let auxiliary = current.auxiliary
-        let auxInput = auxiliary.reduce(Int64(0)) { $0 + $1.usage.inputTokens }
-        let auxOutput = auxiliary.reduce(Int64(0)) { $0 + $1.usage.outputTokens }
+        let auxInput = current.currentAuxiliaryInput
+        let auxOutput = current.currentAuxiliaryOutput
         let auxPart = auxInput + auxOutput > 0 ? "　辅助 \(auxInput)/\(auxOutput)" : ""
         let input = (current.estimated ? "≈" : "") + String(current.input)
         let output = current.output, cache = current.cache
