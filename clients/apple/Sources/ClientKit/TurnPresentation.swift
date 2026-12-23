@@ -20,7 +20,7 @@ enum TurnPhase: String {
         }
         if let message = event.messageAppended {
             if message.hasToolUse { return .executing }
-            if message.hasOnlyToolResults { return .thinking }
+            if message.isToolResultMessage { return .thinking }
         }
         return nil
     }

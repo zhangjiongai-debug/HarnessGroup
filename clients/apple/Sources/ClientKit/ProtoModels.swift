@@ -396,13 +396,18 @@ struct ChatMessageDTO: Codable, Equatable, Identifiable, Sendable {
         blocks.contains { $0.toolUse != nil }
     }
 
+    /// Aligns with HarnessStudio ChatMessage.isToolResultMessage.
+    var isToolResultMessage: Bool {
+        role == "user" && blocks.contains { $0.toolResult != nil }
+    }
+
     var hasOnlyToolResults: Bool {
         role == "user" && !blocks.isEmpty && blocks.allSatisfy { $0.toolResult != nil }
     }
 
     /// Aligns with HarnessStudio ChatMessage.isTaskAnchor for compact progressView.
     var isTaskAnchor: Bool {
-        role == "user" && !hasOnlyToolResults && (!synthetic || !compactedRequest.isEmpty)
+        role == "user" && !isToolResultMessage && (!synthetic || !compactedRequest.isEmpty)
     }
 
     var taskRequestText: String {

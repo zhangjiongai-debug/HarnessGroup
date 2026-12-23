@@ -403,18 +403,18 @@ private struct MessageBubbleView: View {
 
     var body: some View {
         let isUser = message.role == "user"
-        let hasOnlyToolResults = isUser && message.blocks.allSatisfy { $0.toolResult != nil }
+        let isToolResult = message.isToolResultMessage
 
-        let prompt = isUser && !message.synthetic && !hasOnlyToolResults
+        let prompt = isUser && !message.synthetic && !isToolResult
         VStack(alignment: .leading, spacing: 8) {
             if details || !prompt {
                 HStack(spacing: 6) {
                     Image(
-                        systemName: hasOnlyToolResults
+                        systemName: isToolResult
                             ? "wrench.and.screwdriver" : (isUser ? "person.circle.fill" : "sparkles")
                     )
-                    .foregroundStyle(hasOnlyToolResults ? .orange : (isUser ? .blue : .purple))
-                    Text(hasOnlyToolResults ? "工具执行结果" : (isUser ? (message.synthetic ? "系统注入" : "用户") : "HarnessGroup"))
+                    .foregroundStyle(isToolResult ? .orange : (isUser ? .blue : .purple))
+                    Text(isToolResult ? "工具执行结果" : (isUser ? (message.synthetic ? "系统注入" : "用户") : "HarnessGroup"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     if details && message.createdAtUnixMs > 0 {
@@ -455,7 +455,7 @@ private struct MessageBubbleView: View {
                         .textSelection(.enabled)
                 }
 
-                if let image = block.image {
+                if !isToolResult, let image = block.image {
                     AttachmentThumb(data: image.inlineBytes, side: isUser ? 160 : 120)
                 }
 
