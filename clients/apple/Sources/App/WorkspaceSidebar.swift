@@ -273,7 +273,6 @@ struct WorkspaceSidebar: View {
         let active = store.selectedEndpointID == scoped.endpointID && store.selectedProjectID == project.id
         let expanded = !collapsed.contains(scoped.id)
         let hovered = hoveredProject == scoped.id
-        let showEndpointBadge = store.endpoints.count > 1
         return HStack(spacing: 0) {
             Button {
                 if !active { store.focusProject(endpointID: scoped.endpointID, projectID: project.id) }
@@ -296,15 +295,6 @@ struct WorkspaceSidebar: View {
                     Text(project.name)
                         .fontWeight(active ? .semibold : .regular)
                         .lineLimit(1)
-                    Spacer(minLength: 4)
-                    if showEndpointBadge && !hovered {
-                        Text(scoped.endpointName)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .frame(maxWidth: 68, alignment: .trailing)
-                    }
                 }
                 .foregroundStyle(SidebarRowText.color(emphasized: active || hovered))
                 .padding(.leading, 8)
@@ -344,7 +334,7 @@ struct WorkspaceSidebar: View {
                 hoveredProject = nil
             }
         }
-        .help(showEndpointBadge ? "\(project.name) · 控制层：\(scoped.endpointName)" : project.name)
+        .help(store.endpoints.count > 1 ? "\(project.name) · 控制层：\(scoped.endpointName)" : project.name)
         .contextMenu {
             Button("在此项目新建会话") { store.focusProject(endpointID: scoped.endpointID, projectID: project.id, create: true) }
             Button(expanded ? "折叠会话" : "展开会话") {
