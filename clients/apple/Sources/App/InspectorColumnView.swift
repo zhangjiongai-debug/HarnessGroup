@@ -14,7 +14,7 @@ enum InspectorTab: String, CaseIterable {
     case skills = "技能"
     case browser = "浏览器"
 
-    static let topTabs = allCases.filter { $0 != .overview && $0 != .memory && $0 != .skills }
+    static let topTabs = allCases.filter { $0 != .overview && $0 != .tasks && $0 != .memory && $0 != .skills }
 
     var icon: String {
         switch self {
@@ -206,7 +206,6 @@ struct InspectorColumnView: View {
         }
         Text("当前会话").font(.headline)
         let detail = store.activeSessionDetail
-        let completed = detail?.todos.filter { $0.status == .completed }.count ?? 0
         VStack(spacing: 2) {
             let pendingCount = store.pendingInterrupts.count + store.otherSessionPendingInterrupts.count
             let grantsCount = detail?.sessionGrants.count ?? 0
@@ -215,35 +214,10 @@ struct InspectorColumnView: View {
             let auxCount = ConversationUsage(detail).auxiliary.count
             link(.activity, auxCount > 0 ? "\(actCount) 条 · \(auxCount) 次辅助" : "\(actCount) 条记录")
             link(.artifacts, "下载与续用")
-            link(.tasks, "\(completed) / \(detail?.todos.count ?? 0)")
             let changeFilesCount = !store.sessionChanges.isEmpty ? store.sessionChanges.count : Set(detail?.fileChanges.map(\.path) ?? []).count
             let cpCount = max(store.checkpoints.count, Int(detail?.checkpointCount ?? 0))
             link(.changes, cpCount > 0 ? "\(changeFilesCount) 文件 · \(cpCount) 快照" : "\(changeFilesCount) 个文件")
             link(.browser, store.browserState?.active == true ? (store.browserState?.controller == .user ? "人工接管中" : "运行中") : (store.browserEnabled ? "已启用" : "未启用"))
-        }
-        if let sb = detail?.sandboxStatus {
-            Divider()
-            Text("终端沙箱状态").font(.headline)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Label(sb.backendDisplayName, systemImage: sb.filesystemRestricted ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(sb.filesystemRestricted ? .green : .orange)
-                    Spacer()
-                }
-                HStack(spacing: 12) {
-                    Text("文件限制：\(sb.filesystemRestricted ? "已生效" : "未生效")")
-                        .foregroundStyle(sb.filesystemRestricted ? Color.secondary : Color.orange)
-                    Text("网络限制：\(sb.networkRestricted ? "已阻断" : "未限制")")
-                        .foregroundStyle(sb.networkRestricted ? Color.secondary : Color.orange)
-                }
-                .font(.caption)
-                if !sb.detail.isEmpty {
-                    Text(sb.detail).font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-            .padding(9)
-            .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
         }
         Divider()
         Text("工作区配置").font(.headline)
