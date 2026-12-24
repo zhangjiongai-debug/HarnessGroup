@@ -14,6 +14,8 @@ enum InspectorTab: String, CaseIterable {
     case skills = "技能"
     case browser = "浏览器"
 
+    static let topTabs = allCases.filter { $0 != .memory && $0 != .skills }
+
     var icon: String {
         switch self {
         case .overview: "square.grid.2x2"
@@ -46,8 +48,8 @@ struct InspectorColumnView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 6), spacing: 3) {
-                ForEach(InspectorTab.allCases, id: \.self) { item in
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 5), spacing: 3) {
+                ForEach(InspectorTab.topTabs, id: \.self) { item in
                     Button {
                         tab = item
                     } label: {
