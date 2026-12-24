@@ -10,12 +10,12 @@ const PENDING: i32 = TodoStatus::Pending as i32;
 #[derive(Default)]
 pub struct TodoRound {
     initial: Option<String>,
+    todo_switched: bool,
     declared: bool,
     background: bool,
     check: Option<Receipt>,
     error: Option<Receipt>,
     release: Option<Receipt>,
-    legacy_release: Option<Receipt>,
 }
 
 struct Receipt {
@@ -23,6 +23,11 @@ struct Receipt {
     target: String,
     outcome: &'static str,
     reason: String,
+    after_switch: bool,
+}
+
+fn is_release_target(target: &str) -> bool {
+    target.starts_with("github:") && target != "github:unverified"
 }
 
 impl TodoRound {
@@ -47,7 +52,12 @@ impl TodoRound {
     ) {
         if name == "todo_write" {
             if !error {
-                self.declared = input["complete_on_success"] == true;
+                if input.get("todos").and_then(Value::as_array).is_some() {
+                    self.todo_switched = true;
+                }
+                if input["complete_on_success"] == true {
+                    self.declared = true;
+                }
             }
             return;
         }
@@ -80,13 +90,8 @@ impl TodoRound {
             target,
             outcome: "verified",
             reason: String::new(),
+            after_switch: self.todo_switched,
         };
-        let legacy = name == "bash"
-            && crate::release::verify_release_spec(input).is_none()
-            && permissions::release_command(input["command"].as_str().unwrap_or_default());
-        if legacy {
-            receipt.target = "github:unverified".into();
-        }
         if let Some(Ok(release)) = release_check {
             receipt.target = release;
             self.release = Some(receipt);
@@ -114,10 +119,6 @@ impl TodoRound {
             if self.error.is_none() || denied {
                 self.error = Some(receipt);
             }
-        } else if legacy {
-            receipt.outcome = "unverified";
-            receipt.reason = "尚未核对发布版本、提交和附件".into();
-            self.legacy_release = Some(receipt);
         } else {
             self.check = Some(receipt);
         }
@@ -128,35 +129,44 @@ impl TodoRound {
     pub fn apply(self, tools: &ToolSuite) -> Option<Vec<TodoItem>> {
         let mut items = tools.todos.lock().unwrap_or_else(|e| e.into_inner());
         let from_release = self.release.is_some() && self.error.is_none();
-        let pos = items
-            .iter()
-            .position(|t| t.status == ACTIVE)
-            .or_else(|| {
-                items
-                    .iter()
-                    .position(|t| Some(&t.id) == self.initial.as_ref() && t.status == DONE)
-            })
-            .or_else(|| {
-                from_release.then(|| {
-                    items.iter().position(|t| {
-                        t.status == PENDING
-                            && t.target.starts_with("github:")
-                            && t.outcome != "verified"
-                    })
-                })?
-            })?;
-        let item = &mut items[pos];
         let result = self.error.or_else(|| {
             if self.background {
                 return None;
             }
             self.release
-                .or(self.legacy_release)
                 .or_else(|| self.check.filter(|_| self.declared))
         })?;
-        let old_release = item.target.starts_with("github:");
-        let new_release = result.target.starts_with("github:");
-        if old_release && (!new_release || result.target == "github:unverified") {
+        let pending_release = |items: &[TodoItem]| {
+            items.iter().position(|t| {
+                t.status == PENDING && is_release_target(&t.target) && t.outcome != "verified"
+            })
+        };
+        let pos = if result.after_switch || self.declared {
+            items
+                .iter()
+                .position(|t| t.status == ACTIVE)
+                .or_else(|| from_release.then(|| pending_release(&items))?)
+        } else if let Some(init_id) = self.initial.as_ref() {
+            items
+                .iter()
+                .position(|t| &t.id == init_id)
+                .or_else(|| from_release.then(|| pending_release(&items))?)
+        } else if from_release {
+            items
+                .iter()
+                .position(|t| t.status == ACTIVE)
+                .or_else(|| pending_release(&items))
+        } else {
+            None
+        }?;
+        let has_other_active = items
+            .iter()
+            .enumerate()
+            .any(|(i, t)| i != pos && t.status == ACTIVE);
+        let item = &mut items[pos];
+        let old_release = is_release_target(&item.target);
+        let new_release = is_release_target(&result.target);
+        if old_release && !new_release {
             return None;
         }
         if item.outcome == "blocked"
@@ -175,7 +185,7 @@ impl TodoRound {
         {
             return None;
         }
-        if old_release && new_release && item.target != "github:unverified" {
+        if old_release && new_release {
             let before: Vec<_> = item.target.split_whitespace().collect();
             let after: Vec<_> = result.target.split_whitespace().collect();
             // A retry can change the tag and SHA, never silently switch
@@ -189,7 +199,11 @@ impl TodoRound {
             {
                 item.outcome = "unverified".into();
                 item.reason = "发布核验目标与原步骤不一致".into();
-                item.status = ACTIVE;
+                if item.status == DONE {
+                    item.status = if has_other_active { PENDING } else { ACTIVE };
+                } else if !has_other_active {
+                    item.status = ACTIVE;
+                }
                 return Some(items.clone());
             }
         }
@@ -212,8 +226,19 @@ impl TodoRound {
         .into();
         item.outcome = result.outcome.into();
         item.reason = result.reason;
-        if item.status == DONE || (from_release && item.status == PENDING) {
-            item.status = ACTIVE;
+        if result.outcome == "verified" {
+            if item.status == DONE {
+                item.outcome.clear();
+            } else if from_release && item.status == PENDING {
+                if has_other_active {
+                    item.status = DONE;
+                    item.outcome.clear();
+                } else {
+                    item.status = ACTIVE;
+                }
+            }
+        } else if item.status == DONE {
+            item.status = if has_other_active { PENDING } else { ACTIVE };
         }
         Some(items.clone())
     }
@@ -300,7 +325,7 @@ impl ToolSuite {
                     active = true;
                     if t.status != ACTIVE
                         && !matches!(t.outcome.as_str(), "failed" | "blocked")
-                        && !t.target.starts_with("github:")
+                        && !is_release_target(&t.target)
                     {
                         t.outcome.clear();
                         t.reason.clear();
@@ -311,7 +336,7 @@ impl ToolSuite {
                     t.status = ACTIVE;
                 }
                 "completed" | "done" => {
-                    let needs_release_verify = t.target.starts_with("github:")
+                    let needs_release_verify = is_release_target(&t.target)
                         && t.status != DONE
                         && t.outcome != "verified";
                     let locked_error = matches!(t.outcome.as_str(), "failed" | "blocked")
@@ -320,21 +345,11 @@ impl ToolSuite {
                     if needs_release_verify || locked_error {
                         t.status = PENDING;
                         if needs_release_verify {
-                            if let Some(spec) = t
-                                .target
-                                .strip_prefix("github:")
-                                .filter(|s| !s.is_empty() && *s != "unverified")
-                            {
-                                held_back.push(format!(
-                                    "「{}」仍未通过 GitHub 发布核验（保持 pending），请在工作流完成后通过前台 bash 携带 verify_release=\"{}\" 完成核验。",
-                                    t.content, spec
-                                ));
-                            } else {
-                                held_back.push(format!(
-                                    "「{}」尚未通过 verify_release 核验（保持 pending），请通过前台 bash 携带 verify_release 完成 GitHub 发布核验。",
-                                    t.content
-                                ));
-                            }
+                            let spec = t.target.strip_prefix("github:").unwrap_or_default();
+                            held_back.push(format!(
+                                "「{}」仍未通过 GitHub 发布核验（保持 pending），请在工作流完成后通过前台 bash 携带 verify_release=\"{}\" 完成核验。",
+                                t.content, spec
+                            ));
                         } else {
                             held_back.push(format!(
                                 "「{}」上次校验状态为 {}（保持 pending），请重新执行并通过对应校验后再标记完成。",
@@ -480,43 +495,150 @@ mod tests {
     }
 
     #[test]
-    fn legacy_release_exit_code_and_model_claim_are_not_verification() {
+    fn plain_gh_release_view_batched_with_step_switch_does_not_taint_next_step() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+        let before = tools.current_todos();
+        let mut batch = TodoRound::new(&before);
+        // Read-only gh release lookup before todo_write transitions to the next step.
+        batch.observe(
+            "bash",
+            &json!({"command": "gh release view --json tagName", "verify_release": ""}),
+            "shell_gh",
+            false,
+            false,
+            None,
+        );
+        let switch_input = json!({"todos": [
+            {"content": "new", "status": "pending"},
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "in_progress"}
+        ]});
+        let switch_res = tools.exec_todo_write(&switch_input);
+        assert!(!switch_res.is_error);
+        batch.observe("todo_write", &switch_input, "switch", false, false, None);
+        assert!(batch.apply(&tools).is_none());
+
+        let after = tools.current_todos();
+        assert_eq!(after[1].id, before[0].id);
+        assert_eq!(after[2].id, before[1].id);
+        assert_eq!(after[2].status, DONE);
+        assert_eq!(after[3].id, before[2].id);
+        assert_eq!(after[3].status, ACTIVE);
+        assert!(after[3].outcome.is_empty());
+        assert!(after[3].target.is_empty());
+        assert!(before.iter().all(|t| t.id != after[0].id));
+
+        // Completing the newly active step later succeeds without being held back.
+        let complete = tools.exec_todo_write(&json!({"todos": [
+            {"content": "new", "status": "waiting", "reason": "confirm"},
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "completed"}
+        ]}));
+        assert!(!complete.is_error);
+        assert!(!complete.content.contains("Note:"));
+        let final_items = complete.updated_todos.unwrap();
+        assert_eq!(final_items[0].outcome, "waiting");
+        assert_eq!(final_items[0].reason, "confirm");
+        assert_eq!(final_items[0].source, "model");
+        assert_eq!(final_items[3].status, DONE);
+        assert!(final_items[3].outcome.is_empty());
+    }
+
+    #[test]
+    fn pre_switch_failure_attributes_to_initial_step_not_newly_activated_step() {
         let tmp = tempfile::tempdir().unwrap();
         let tools = suite(tmp.path());
         let mut batch = TodoRound::new(&tools.current_todos());
+
+        // A failing command runs while "publish" is active, before todo_write activates "later".
         batch.observe(
             "bash",
-            &json!({"command":"gh run watch 123 && gh release view v1"}),
-            "shell",
-            false,
+            &json!({"command": "cargo test"}),
+            "fail_before_switch",
+            true,
             false,
             None,
         );
+        let switch_input = json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "in_progress"}
+        ]});
+        let switch_res = tools.exec_todo_write(&switch_input);
+        assert!(!switch_res.is_error);
+        batch.observe("todo_write", &switch_input, "switch", false, false, None);
+
+        let updated = batch.apply(&tools).unwrap();
+        // Failure is attributed to "publish" (demoted to PENDING since "later" is ACTIVE).
+        assert_eq!(updated[1].status, PENDING);
+        assert_eq!(updated[1].outcome, "failed");
+        assert_eq!(updated[1].source, "attempt");
+        assert_eq!(updated[1].tool_use_id, "fail_before_switch");
+        // "later" remains the sole ACTIVE step and is completely untainted.
+        assert_eq!(updated[2].status, ACTIVE);
+        assert!(updated[2].outcome.is_empty());
+        assert!(updated[2].target.is_empty());
+        assert_eq!(updated.iter().filter(|t| t.status == ACTIVE).count(), 1);
+    }
+
+    #[test]
+    fn post_switch_failure_attributes_to_newly_activated_step() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+        let mut batch = TodoRound::new(&tools.current_todos());
+
+        // todo_write activates "later" first, then bash fails.
+        let switch_input = json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "in_progress"}
+        ]});
+        let switch_res = tools.exec_todo_write(&switch_input);
+        assert!(!switch_res.is_error);
+        batch.observe("todo_write", &switch_input, "switch", false, false, None);
         batch.observe(
-            "todo_write",
-            &json!({"complete_on_success":true}),
-            "report",
-            false,
+            "bash",
+            &json!({"command": "cargo test"}),
+            "fail_after_switch",
+            true,
             false,
             None,
         );
-        let old = batch.apply(&tools).unwrap();
-        assert_eq!(old[1].outcome, "unverified");
-        let result = tools.exec_todo_write(&json!({"todos":[
-            {"content":"new","status":"pending"},
-            {"content":"later","status":"waiting","reason":"confirm"},
-            {"content":"publish","status":"completed"},
-            {"content":"done","status":"completed"}
+
+        let updated = batch.apply(&tools).unwrap();
+        assert_eq!(updated[1].status, DONE);
+        assert!(updated[1].outcome.is_empty());
+        assert_eq!(updated[2].status, ACTIVE);
+        assert_eq!(updated[2].outcome, "failed");
+        assert_eq!(updated[2].tool_use_id, "fail_after_switch");
+    }
+
+    #[test]
+    fn legacy_github_unverified_target_does_not_deadlock_completion() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+        {
+            let mut guard = tools.todos.lock().unwrap();
+            guard[1].status = PENDING;
+            guard[1].outcome = "unverified".into();
+            guard[1].reason = "尚未核对发布版本、提交和附件".into();
+            guard[1].target = "github:unverified".into();
+            guard[1].source = "tool".into();
+        }
+        let res = tools.exec_todo_write(&json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "pending"}
         ]}));
-        let items = result.updated_todos.unwrap();
-        assert_eq!(items[2].id, old[1].id);
-        assert_eq!(items[2].status, PENDING);
-        assert_eq!(items[2].outcome, "unverified");
-        assert_eq!(items[1].id, old[2].id);
-        assert_eq!(items[1].reason, "confirm");
-        assert_eq!(items[1].source, "model");
-        assert_eq!(items[3].id, old[0].id);
-        assert!(old.iter().all(|t| t.id != items[0].id));
+        assert!(!res.is_error);
+        assert!(!res.content.contains("Note:"));
+        let items = res.updated_todos.unwrap();
+        assert_eq!(items[1].status, DONE);
+        assert!(items[1].outcome.is_empty());
+        assert!(items[1].target.is_empty());
     }
 
     #[test]

@@ -160,17 +160,6 @@ fn command_segments(command: &str) -> impl Iterator<Item = Vec<String>> + '_ {
         })
 }
 
-// Legacy gh invocations may query a failed workflow and still exit zero.
-// They can require stronger verification, never establish success on their own.
-pub(crate) fn release_command(cmd: &str) -> bool {
-    command_segments(cmd).any(|args| {
-        args.first().is_some_and(|bin| bin == "gh")
-            && (args.iter().any(|s| s == "release")
-                || args.windows(2).any(|w| w == ["run", "watch"] || w == ["run", "view"])
-                || args.iter().any(|s| s.contains("/releases/")))
-    })
-}
-
 pub fn matches_denied_prefix(command: &str, raw_prefix: &str) -> bool {
     let prefix = normalize_prefix(raw_prefix).to_lowercase();
     !prefix.is_empty()
