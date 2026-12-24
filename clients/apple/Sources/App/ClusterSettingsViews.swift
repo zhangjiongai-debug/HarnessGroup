@@ -13,15 +13,17 @@ struct ClusterNodeRow<Summary: View, Action: View, Details: View>: View {
                 summary()
                 Spacer(minLength: 0)
                 action().fixedSize()
+                let disclosureLabel = isExpanded ? "收起详情" : "展开详情"
                 Button {
                     isExpanded.toggle()
                 } label: {
-                    HStack(spacing: 3) {
-                        Text(isExpanded ? "收起" : "详细")
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down").imageScale(.small)
-                    }
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .frame(width: 24, height: 20)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel(disclosureLabel)
+                .help(disclosureLabel)
                 .fixedSize()
             }
             if isExpanded {
@@ -54,8 +56,6 @@ struct ClusterVersionAction: View {
                 .buttonStyle(.borderedProminent)
         } else if status?.phase == .failed {
             Text("检查失败").font(.callout).foregroundStyle(.red)
-        } else {
-            Text(version.isUpToDate ? "当前是最新版本" : "版本未知").font(.callout).foregroundStyle(.secondary)
         }
     }
 }
@@ -111,12 +111,9 @@ struct EndpointWorkersView: View {
         let status = updates.displayStatus(for: row)
         return ClusterNodeRow {
             Image(systemName: "square.stack.3d.up")
-                .foregroundStyle(online ? Color.green : Color.gray).accessibilityHidden(true)
+                .foregroundStyle(online ? Color.green : Color.gray)
+                .accessibilityLabel(online ? "工作节点在线" : "工作节点离线")
             Text(row.id).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(row.id)
-            Text(online ? "在线" : "离线").foregroundStyle(.secondary).fixedSize()
-            if let current = version.current {
-                Text("v\(current)").font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            }
         } action: {
             if online {
                 if updates.pendingAction == .check {
@@ -135,6 +132,7 @@ struct EndpointWorkersView: View {
         } details: {
             if let error = updates.checkError, ready { Text(error).font(.caption).foregroundStyle(.red) }
             HStack(spacing: 10) {
+                if let current = version.current { Text("v\(current)").fixedSize() }
                 let hostname = w?.hostname ?? row.entry?.hostname ?? ""
                 if !hostname.isEmpty { Text(hostname) }
                 let os = w?.os ?? row.entry?.os ?? ""
