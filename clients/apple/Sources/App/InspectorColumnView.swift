@@ -46,6 +46,16 @@ struct InspectorColumnView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if store.isConnected, !store.isChatOnly, let project = store.currentProject {
+                Text(project.name)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .help(project.name)
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 5), spacing: 3) {
                 ForEach(InspectorTab.topTabs, id: \.self) { item in
                     Button {
@@ -171,29 +181,11 @@ struct InspectorColumnView: View {
             .padding(10)
             .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
             Divider()
-        } else if let project = store.currentProject {
-            Text(project.name).font(.body).foregroundStyle(.secondary).lineLimit(2)
-            if !project.defaultRepoUrl.isEmpty {
-                Text(project.defaultRepoUrl).font(.callout).textSelection(.enabled).foregroundStyle(.secondary)
-                Label(project.defaultBranch, systemImage: "arrow.triangle.branch").font(.callout)
-            }
+        } else if let project = store.currentProject, !project.defaultRepoUrl.isEmpty {
+            Text(project.defaultRepoUrl).font(.callout).textSelection(.enabled).foregroundStyle(.secondary)
+            Label(project.defaultBranch, systemImage: "arrow.triangle.branch").font(.callout)
             Divider()
         }
-        Text("当前会话").font(.headline)
-        let detail = store.activeSessionDetail
-        VStack(spacing: 2) {
-            let pendingCount = store.pendingInterrupts.count + store.otherSessionPendingInterrupts.count
-            let grantsCount = detail?.sessionGrants.count ?? 0
-            link(.approvals, pendingCount > 0 ? "\(pendingCount) 待审 · \(grantsCount) 授权" : "\(grantsCount) 项授权")
-            let actCount = detail?.activityLogs.count ?? 0
-            let auxCount = ConversationUsage(detail).auxiliary.count
-            link(.activity, auxCount > 0 ? "\(actCount) 条 · \(auxCount) 次辅助" : "\(actCount) 条记录")
-            link(.artifacts, "下载与续用")
-            let changeFilesCount = !store.sessionChanges.isEmpty ? store.sessionChanges.count : Set(detail?.fileChanges.map(\.path) ?? []).count
-            let cpCount = max(store.checkpoints.count, Int(detail?.checkpointCount ?? 0))
-            link(.changes, cpCount > 0 ? "\(changeFilesCount) 文件 · \(cpCount) 快照" : "\(changeFilesCount) 个文件")
-        }
-        Divider()
         Text("工作区配置").font(.headline)
         VStack(spacing: 2) {
             link(.memory, "\(store.memories.count) 条")
@@ -209,7 +201,7 @@ struct InspectorColumnView: View {
                     } else {
                         Text("当前会话工具发现与连接状态").font(.caption).foregroundStyle(.secondary)
                         ForEach(enabled) { server in
-                            let status = detail?.mcpDiscovery?.servers?.first(where: { $0.serverId == server.id })
+                            let status = store.activeSessionDetail?.mcpDiscovery?.servers?.first(where: { $0.serverId == server.id })
                             HStack(spacing: 6) {
                                 Text(server.name).fontWeight(.medium)
                                 Spacer()
