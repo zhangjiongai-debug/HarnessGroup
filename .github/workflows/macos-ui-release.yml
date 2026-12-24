@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build-and-release:
     name: Build & Publish macOS App
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64, harnessgroup-mac]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
