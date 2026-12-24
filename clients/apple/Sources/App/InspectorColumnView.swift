@@ -12,7 +12,6 @@ enum InspectorTab: String, CaseIterable {
     case artifacts = "产物"
     case memory = "记忆"
     case skills = "技能"
-    case browser = "浏览器"
 
     static let topTabs = allCases.filter { $0 != .overview && $0 != .tasks && $0 != .memory && $0 != .skills }
 
@@ -29,7 +28,6 @@ enum InspectorTab: String, CaseIterable {
         case .artifacts: "arrow.down.doc"
         case .memory: "brain"
         case .skills: "bolt"
-        case .browser: "globe"
         }
     }
 }
@@ -63,16 +61,6 @@ struct InspectorColumnView: View {
                                         .padding(.horizontal, 4)
                                         .background(Color.orange, in: Capsule())
                                         .offset(x: 10, y: -4)
-                                } else if item == .browser && store.browserNeedsIntervention {
-                                    Circle()
-                                        .fill(Color.orange)
-                                        .frame(width: 7, height: 7)
-                                        .offset(x: 8, y: -2)
-                                } else if item == .browser && store.browserState?.active == true {
-                                    Circle()
-                                        .fill(Color.accentColor)
-                                        .frame(width: 6, height: 6)
-                                        .offset(x: 8, y: -2)
                                 }
                             }
                             Text(item.rawValue).font(.system(size: 11, weight: .medium))
@@ -102,68 +90,55 @@ struct InspectorColumnView: View {
                 }
             }.padding(9)
             Divider()
-            if tab == .browser {
-                if !store.isConnected {
-                    VStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !store.isConnected {
                         Label("等待连接控制层", systemImage: "network.slash").foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    BrowserPanelView(frames: store.browserFrames, docked: true)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        if !store.isConnected {
-                            Label("等待连接控制层", systemImage: "network.slash").foregroundStyle(.secondary)
-                        } else {
-                            switch tab {
-                            case .overview: overview
-                            case .approvals:
-                                boardPanel
-                                Divider()
-                                approvalsSection
-                            case .team, .schedules, .workflows: boardPanel
-                            case .activity: activitySection
-                            case .tasks:
-                                boardPanel
-                                Divider()
-                                Text("后台任务").font(.headline)
-                                let runningSubagents = store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
-                                let otherTasks = store.backgroundTasks.filter { $0.kind != "subagent" }
-                                if runningSubagents > 0 {
-                                    HStack(spacing: 8) {
-                                        ProgressView().controlSize(.small)
-                                        Text("正在运行 \(runningSubagents) 个子任务")
-                                            .font(.callout)
-                                            .foregroundStyle(.secondary)
-                                        Spacer()
-                                    }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 8)
-                                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    } else {
+                        switch tab {
+                        case .overview: overview
+                        case .approvals:
+                            boardPanel
+                            Divider()
+                            approvalsSection
+                        case .team, .schedules, .workflows: boardPanel
+                        case .activity: activitySection
+                        case .tasks:
+                            boardPanel
+                            Divider()
+                            Text("后台任务").font(.headline)
+                            let runningSubagents = store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
+                            let otherTasks = store.backgroundTasks.filter { $0.kind != "subagent" }
+                            if runningSubagents > 0 {
+                                HStack(spacing: 8) {
+                                    ProgressView().controlSize(.small)
+                                    Text("正在运行 \(runningSubagents) 个子任务")
+                                        .font(.callout)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
                                 }
-                                if runningSubagents == 0 && otherTasks.isEmpty {
-                                    Text("暂无后台任务").foregroundStyle(.secondary)
-                                }
-                                ForEach(otherTasks) { BackgroundTaskCard(task: $0) }
-                                Divider()
-                                todosSection
-                            case .changes: changesSection
-                            case .artifacts:
-                                ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
-                            case .memory: memoriesSection
-                            case .skills: SkillsPanelView()
-                            case .browser: EmptyView()
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                             }
+                            if runningSubagents == 0 && otherTasks.isEmpty {
+                                Text("暂无后台任务").foregroundStyle(.secondary)
+                            }
+                            ForEach(otherTasks) { BackgroundTaskCard(task: $0) }
+                            Divider()
+                            todosSection
+                        case .changes: changesSection
+                        case .artifacts:
+                            ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
+                        case .memory: memoriesSection
+                        case .skills: SkillsPanelView()
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
                 }
-                .id(tab)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
             }
+            .id(tab)
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .alert("保存失败", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
@@ -217,7 +192,6 @@ struct InspectorColumnView: View {
             let changeFilesCount = !store.sessionChanges.isEmpty ? store.sessionChanges.count : Set(detail?.fileChanges.map(\.path) ?? []).count
             let cpCount = max(store.checkpoints.count, Int(detail?.checkpointCount ?? 0))
             link(.changes, cpCount > 0 ? "\(changeFilesCount) 文件 · \(cpCount) 快照" : "\(changeFilesCount) 个文件")
-            link(.browser, store.browserState?.active == true ? (store.browserState?.controller == .user ? "人工接管中" : "运行中") : (store.browserEnabled ? "已启用" : "未启用"))
         }
         Divider()
         Text("工作区配置").font(.headline)

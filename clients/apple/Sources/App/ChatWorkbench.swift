@@ -640,7 +640,7 @@ struct ApprovalCardView: View {
                 if isBrowserTakeover {
                     HStack(spacing: 8) {
                         Button("打开接管窗口") {
-                            store.openBrowserFloatManually()
+                            store.showBrowserManually()
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.orange)

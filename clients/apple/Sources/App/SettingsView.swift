@@ -236,7 +236,7 @@ private struct GeneralSettingsView: View {
                 Toggle("启用定时工具", isOn: store.toolSwitch(\.scheduleToolsEnabled))
                 Toggle("启用工作流工具", isOn: store.toolSwitch(\.workflowToolsEnabled))
                 Text("功能开关仅影响工作端已提供的工具。").font(.caption).foregroundStyle(.secondary)
-                Toggle("启用 AI 浏览器（browser_* 工具，右栏/悬浮窗口实时查看和接管）", isOn: $store.browserEnabled)
+                Toggle("启用 AI 浏览器（browser_* 工具）", isOn: $store.browserEnabled)
                 if store.browserEnabled {
                     HStack {
                         Text("需要你介入时的悬浮窗尺寸")
@@ -247,7 +247,7 @@ private struct GeneralSettingsView: View {
                         Stepper("\(Int(store.browserFloatHeight)) px", value: $store.browserFloatHeight, in: 300...1600, step: 40)
                             .monospacedDigit()
                     }
-                    Text("AI 操作时浏览器显示在右栏；需要登录、支付确认、接管或交接时，会放大成置顶悬浮窗并居中于主窗口，处理完交还 AI 后回到右栏。")
+                    Text("AI 在后台操作浏览器。需要登录、支付确认或接管时，会自动打开悬浮窗。也可按 ⌥⌘B 手动查看。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

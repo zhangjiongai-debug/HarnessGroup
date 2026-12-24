@@ -1,6 +1,13 @@
 import Foundation
 
 extension ExecutionPolicyDTO {
+    /// Send the client default explicitly: an omitted browser flag is off on the worker.
+    func toolOverrides(inheriting project: ExecutionPolicyDTO?) -> ToolFeaturePolicyDTO {
+        var features = toolFeatures ?? ToolFeaturePolicyDTO()
+        features.browserEnabled = features.browserEnabled ?? project?.toolFeatures?.browserEnabled ?? true
+        return features
+    }
+
     /// Proto3 drops zero values for these non-optional fields in a queued request.
     var explicitZeroFields: [String]? {
         var fields: [String] = []

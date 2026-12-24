@@ -1279,6 +1279,16 @@ extension ClientKitTestRunner {
     }
 
     static func testX03X04BrowserAndToolFeatures() throws {
+        let defaults = ExecutionPolicyDTO()
+        let disabled = ExecutionPolicyDTO(toolFeatures: ToolFeaturePolicyDTO(browserEnabled: false))
+        let enabled = ExecutionPolicyDTO(toolFeatures: ToolFeaturePolicyDTO(browserEnabled: true))
+        assert(defaults.toolOverrides(inheriting: nil) == ToolFeaturePolicyDTO(browserEnabled: true))
+        assert(defaults.toolOverrides(inheriting: disabled).browserEnabled == false)
+        assert(disabled.toolOverrides(inheriting: enabled).browserEnabled == false)
+        assert(enabled.toolOverrides(inheriting: disabled).browserEnabled == true)
+        let otherTools = ExecutionPolicyDTO(toolFeatures: ToolFeaturePolicyDTO(teamToolsEnabled: false))
+        assert(otherTools.toolOverrides(inheriting: defaults) == ToolFeaturePolicyDTO(browserEnabled: true, teamToolsEnabled: false))
+
         // 1. M07 explicitZeroFields includes tool_features.* leaf paths.
         let policy = ExecutionPolicyDTO(
             toolFeatures: ToolFeaturePolicyDTO(
