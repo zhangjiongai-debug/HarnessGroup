@@ -265,7 +265,7 @@ struct RuntimeSettings: Codable, Equatable, Sendable {
     var customContextLimit: Bool = false
     var contextCharLimit: Int = 100_000
     /// Soft token cap for auto-compaction (0 disables the soft cap).
-    var contextSoftCapTokens: Int = 80_000
+    var contextSoftCapTokens: Int = 160_000
     /// Auto-wake the agent when background tasks or team messages complete.
     var autoWake: Bool = true
 

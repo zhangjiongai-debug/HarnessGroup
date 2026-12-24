@@ -725,14 +725,14 @@ struct ClientKitTestRunner {
         assert(settings.subagentTimeoutSeconds == 900)
         assert(settings.customContextLimit == false)
         assert(settings.contextCharLimit == 100_000)
-        assert(settings.contextSoftCapTokens == 80_000)
+        assert(settings.contextSoftCapTokens == 160_000)
         assert(settings.autoWake == true)
 
         // Estimated context window & effective auto compaction tokens
         assert(ModelCatalog.estimatedContextWindow(model: "gpt-5.4") == 272_000)
         assert(ModelCatalog.estimatedContextWindow(model: "claude-sonnet-4-5") == 200_000)
         assert(ModelCatalog.estimatedContextWindow(model: "gemini-2.5-pro") == 1_000_000)
-        assert(settings.effectiveAutoCompactionTokens(forModel: "gpt-5.4") == 80_000)
+        assert(settings.effectiveAutoCompactionTokens(forModel: "gpt-5.4") == 160_000)
         settings.contextSoftCapTokens = 0
         assert(settings.effectiveAutoCompactionTokens(forModel: "gpt-5.4") == 217_600)
 

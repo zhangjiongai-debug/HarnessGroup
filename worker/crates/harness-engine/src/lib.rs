@@ -1577,6 +1577,7 @@ where
         ..Default::default()
     };
     let mut pending_stall_warning: Option<String> = None;
+    let mut needs_todos_snapshot = !tools.current_todos().is_empty();
     let mut doom_loop_bypassed = false;
 
     let mut catalog_revision = tools.mcp_hub.revision();
@@ -1719,7 +1720,7 @@ where
                     &seq,
                     &mut usage_records,
                     &mut total_usage,
-                    80000,
+                    summary_chunk_char_limit(&ep.model),
                     Some(&archive),
                 )
                 .await;
@@ -1746,6 +1747,7 @@ where
                         );
                         last_usage_snapshot = None;
                         last_response_id = None;
+                        needs_todos_snapshot = !tools.current_todos().is_empty();
                     }
                     Err(e) => {
                         diag_action = "summary_compaction_failed";
@@ -1845,14 +1847,42 @@ where
                 }
             }
         }
-        let runtime_context = build_transient_runtime_context(
-            &policy,
-            &current_todos,
-            round,
-            max_rounds,
-            pending_stall_warning.as_deref(),
-            Some(&prepared.workspace_dir),
-        );
+        let runtime_context = if compaction_cfg.preserve_prefix {
+            // Keep top-level `instructions` immutable on Responses/ChatGPT endpoints so
+            // encrypted reasoning items never fail server-side `prefix_mismatch` checks
+            // and roll back KV cache. Dynamic reminders are appended strictly append-only.
+            if let Some(note) = build_append_only_runtime_note(
+                &current_todos,
+                needs_todos_snapshot,
+                round,
+                max_rounds,
+                pending_stall_warning.as_deref(),
+            ) {
+                let note_msg = ChatMessage {
+                    id: Uuid::new_v4().to_string(),
+                    role: "user".to_string(),
+                    blocks: vec![ContentBlock {
+                        kind: Some(content_block::Kind::Text(note)),
+                    }],
+                    synthetic: true,
+                    created_at_unix_ms: now_ms(),
+                    ..Default::default()
+                };
+                seq.emit(run_event::Payload::MessageAppended(note_msg.clone()));
+                messages.push(note_msg);
+            }
+            needs_todos_snapshot = false;
+            build_static_runtime_context(&policy, Some(&prepared.workspace_dir))
+        } else {
+            build_transient_runtime_context(
+                &policy,
+                &current_todos,
+                round,
+                max_rounds,
+                pending_stall_warning.as_deref(),
+                Some(&prepared.workspace_dir),
+            )
+        };
         pending_stall_warning = None;
         let mut outgoing_messages = messages.clone();
         append_correction(&mut outgoing_messages, correction.take());
@@ -1931,6 +1961,7 @@ where
                         build_compacted_history_with_label(&messages, &summary, "Reactive compact");
                     last_usage_snapshot = None;
                     last_response_id = None;
+                    needs_todos_snapshot = !tools.current_todos().is_empty();
                     advance_round = false;
                     continue;
                 }
@@ -3586,7 +3617,7 @@ fn default_policy() -> ExecutionPolicy {
         subagent_timeout_seconds: 900,
         custom_context_limit: false,
         context_char_limit: 100_000,
-        context_soft_cap_tokens: Some(80_000),
+        context_soft_cap_tokens: Some(DEFAULT_SOFT_CAP_TOKENS as i32),
         auto_wake: Some(true),
         headless_background: false,
         goal_block_limit: 0,
@@ -3849,7 +3880,7 @@ const KEEP_RECENT_RESULTS: usize = 8;
 const AGED_TOOL_RESULT_CHAR_BUDGET: usize = 36_000;
 const BREAKER_KEEP_RECENT_RESULTS: usize = 3;
 const BREAKER_AGED_TOOL_RESULT_CHAR_BUDGET: usize = 8_000;
-const DEFAULT_SOFT_CAP_TOKENS: i64 = 80_000;
+const DEFAULT_SOFT_CAP_TOKENS: i64 = 160_000;
 const DEFAULT_CONTEXT_CHAR_LIMIT: usize = 100_000;
 const CONTEXT_USAGE_RATIO: f64 = 0.80;
 const TOOL_RESULT_BATCH_CHAR_LIMIT: usize = 64_000;
@@ -3927,6 +3958,12 @@ fn estimated_context_window(model: &str) -> i64 {
         return 64_000;
     }
     128_000
+}
+
+/// Scales compaction summary chunk size to the summarization model's context window
+/// so large-window models (e.g. 272k) summarize in one call instead of multiple uncached chunks.
+fn summary_chunk_char_limit(model: &str) -> usize {
+    ((estimated_context_window(model) as usize).saturating_mul(2)).clamp(80_000, 240_000)
 }
 
 /// OpenAI-compatible chat models send `reasoning_content` (Thinking) back in history,
@@ -4079,7 +4116,11 @@ fn estimate_message_chars(messages: &[ChatMessage], include_thinking: bool) -> u
                         }
                     }
                     Some(content_block::Kind::Reasoning(enc)) => {
-                        enc.encrypted_content.len()
+                        // Encrypted reasoning payloads are opaque Base64 ciphertext (~23 bytes per
+                        // actual token due to encryption framing/padding), not 3 chars/token text.
+                        // Weight at 1/8 of text chars so `chars / 3` approximates `len / 24` tokens
+                        // instead of inflating estimates by 30k-40k tokens and triggering premature compaction.
+                        (enc.encrypted_content.len() / 8)
                             + enc.summary.iter().map(String::len).sum::<usize>()
                     }
                     Some(content_block::Kind::ToolUse(tu)) => tu.name.len() + tu.input_json.len(),
@@ -4755,28 +4796,67 @@ where
             sub_tools = definitions();
             sub_tool_names = sub_tools.iter().map(|d| d.name.clone()).collect();
         }
-        let budget_note = if budget < i64::MAX {
-            format!(
-                " Token budget: {spent}/{budget} used ({} remaining).",
-                budget.saturating_sub(spent)
-            )
+        let sub_runtime_context = if sub_compaction.preserve_prefix {
+            // Keep subagent `instructions` immutable across turns for prefix caching;
+            // append budget/turn warnings strictly append-only when nearing limits.
+            let low_budget = if budget < i64::MAX && spent >= (budget * 4) / 5 {
+                Some(format!(
+                    "Token budget warning: {spent}/{budget} used ({} remaining). Wrap up now.",
+                    budget.saturating_sub(spent)
+                ))
+            } else {
+                None
+            };
+            if let Some(note) = build_append_only_runtime_note(
+                &[],
+                false,
+                round,
+                max_turns,
+                low_budget.as_deref(),
+            ) {
+                sub_messages.push(ChatMessage {
+                    id: Uuid::new_v4().to_string(),
+                    role: "user".to_string(),
+                    blocks: vec![ContentBlock {
+                        kind: Some(content_block::Kind::Text(note)),
+                    }],
+                    synthetic: true,
+                    created_at_unix_ms: now_ms(),
+                    ..Default::default()
+                });
+            }
+            let sub_meta = format!(
+                "Subagent workspace: {}. Turn limit: {max_turns}, timeout: {timeout_secs}s.",
+                workspace_dir.display()
+            );
+            match build_static_runtime_context(&sub_policy, None) {
+                Some(ctx) => Some(format!("{sub_meta}\n{ctx}")),
+                None => Some(sub_meta),
+            }
         } else {
-            String::new()
-        };
-        let sub_meta = format!(
-            "Subagent workspace: {}. Turn limit: {max_turns}, timeout: {timeout_secs}s.{budget_note}",
-            workspace_dir.display()
-        );
-        let sub_runtime_context = match build_transient_runtime_context(
-            &sub_policy,
-            &tools.current_todos(),
-            round,
-            max_turns,
-            None,
-            None,
-        ) {
-            Some(ctx) => Some(format!("{sub_meta}\n{ctx}")),
-            None => Some(sub_meta),
+            let budget_note = if budget < i64::MAX {
+                format!(
+                    " Token budget: {spent}/{budget} used ({} remaining).",
+                    budget.saturating_sub(spent)
+                )
+            } else {
+                String::new()
+            };
+            let sub_meta = format!(
+                "Subagent workspace: {}. Turn limit: {max_turns}, timeout: {timeout_secs}s.{budget_note}",
+                workspace_dir.display()
+            );
+            match build_transient_runtime_context(
+                &sub_policy,
+                &tools.current_todos(),
+                round,
+                max_turns,
+                None,
+                None,
+            ) {
+                Some(ctx) => Some(format!("{sub_meta}\n{ctx}")),
+                None => Some(sub_meta),
+            }
         };
         let outgoing_chars = estimate_message_chars(
             &sub_messages,
@@ -5226,9 +5306,82 @@ where
     }
 }
 
-/// Builds volatile per-round runtime state (`<runtime-context>`) without mutating
-/// persisted or outgoing history messages, so each provider codec can place it in the
-/// optimal cache-preserving slot (e.g. top-level `instructions` on GPT-6.2+ Responses).
+/// Builds run-static runtime context (`<runtime-context>`) safe to place in top-level
+/// `instructions` on GPT-6.2+ Responses endpoints without ever changing mid-run and
+/// triggering server-side `prefix_mismatch` reasoning removals.
+fn build_static_runtime_context(
+    policy: &ExecutionPolicy,
+    workspace_dir: Option<&std::path::Path>,
+) -> Option<String> {
+    let mut items: Vec<String> = Vec::new();
+    if let Some(ws) = workspace_dir {
+        items.push(format!("Workspace directory: {}", ws.display()));
+    }
+    if has_active_goal(policy) {
+        items.push(format!("Completion condition: {}", policy.goal_condition));
+    }
+    if policy.plan_mode {
+        items.push(
+            "[Plan Mode Active — Read-Only]\nYou are in Plan Mode. Do NOT modify files, run mutating commands, or implement changes yet.\n1. Investigate the codebase using read-only tools only.\n2. Produce a clear, structured implementation plan in the user's language.\n3. Stop and wait for the user to approve or revise the plan."
+                .to_string(),
+        );
+    }
+    if items.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "<runtime-context>\n{}\n</runtime-context>",
+        items.join("\n\n")
+    ))
+}
+
+/// Builds a sparse, append-only `<runtime-note>` for dynamic mid-run events (initial or
+/// post-compaction todos snapshot, near-limit turn budget warnings, and stall/todo/inbox
+/// reminders) so prefix-preserving endpoints never mutate `instructions`.
+fn build_append_only_runtime_note(
+    todos: &[harness_proto::harness::v1::TodoItem],
+    include_todos: bool,
+    round: i32,
+    max_rounds: i32,
+    stall_warning: Option<&str>,
+) -> Option<String> {
+    let mut items: Vec<String> = Vec::new();
+    if include_todos && !todos.is_empty() {
+        let mut lines = vec!["Current todos:".to_string()];
+        for t in todos {
+            let mark = match harness_proto::harness::v1::TodoStatus::try_from(t.status)
+                .unwrap_or(harness_proto::harness::v1::TodoStatus::Pending)
+            {
+                harness_proto::harness::v1::TodoStatus::Completed => "[x]",
+                harness_proto::harness::v1::TodoStatus::InProgress => "[>]",
+                _ => "[ ]",
+            };
+            lines.push(format!("{mark} {}", t.content));
+        }
+        items.push(lines.join("\n"));
+    }
+    if max_rounds > 0 && round >= (max_rounds - 2).max((max_rounds * 4) / 5 + 1) {
+        let remaining = (max_rounds - round).max(0);
+        items.push(format!(
+            "Turn budget warning: round {round} of {max_rounds} ({remaining} remaining). Stop open-ended exploration now; complete pending edits/checks or summarize confirmed state and next steps."
+        ));
+    }
+    if let Some(w) = stall_warning {
+        if !w.trim().is_empty() {
+            items.push(w.to_string());
+        }
+    }
+    if items.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "<runtime-note>\n{}\n</runtime-note>",
+        items.join("\n\n")
+    ))
+}
+
+/// Builds volatile per-round runtime state (`<runtime-context>`) for non-prefix-preserving
+/// endpoints (e.g. Anthropic / OpenAI-compatible).
 fn build_transient_runtime_context(
     policy: &ExecutionPolicy,
     todos: &[harness_proto::harness::v1::TodoItem],
@@ -5923,7 +6076,7 @@ where
         &seq,
         &mut records,
         &mut usage,
-        80000,
+        summary_chunk_char_limit(&endpoint.model),
         Some(&archive),
     )
     .await
@@ -6127,7 +6280,7 @@ where
                     &seq,
                     &mut usage_records,
                     &mut total_usage,
-                    80000,
+                    summary_chunk_char_limit(&ep.model),
                     Some(&archive),
                 )
                 .await
@@ -6595,7 +6748,9 @@ mod composer_feature_tests {
 
         // Compaction config: auto mode uses min(window * 0.80, soft_cap)
         let cfg_gpt5 = CompactionConfig::from_policy(&p, "gpt-5");
-        assert_eq!(cfg_gpt5.effective_token_limit(), Some(80_000));
+        assert_eq!(cfg_gpt5.effective_token_limit(), Some(160_000));
+        assert_eq!(summary_chunk_char_limit("gpt-6.2-sol"), 240_000);
+        assert_eq!(summary_chunk_char_limit("gpt-3.5-turbo"), 80_000);
 
         // Soft cap = 0 disables soft cap -> uses 80% of 272k = 217,600
         p.context_soft_cap_tokens = Some(0);
@@ -6620,7 +6775,34 @@ mod composer_feature_tests {
     }
 
     #[test]
-    fn estimate_message_chars_counts_encrypted_reasoning_and_gates_thinking() {
+    fn static_runtime_context_and_append_only_note_keep_instructions_immutable() {
+        let mut p = default_policy();
+        p.plan_mode = true;
+        let ws = std::path::Path::new("/tmp/ws");
+        let s1 = build_static_runtime_context(&p, Some(ws)).unwrap();
+        let s2 = build_static_runtime_context(&p, Some(ws)).unwrap();
+        assert_eq!(s1, s2);
+        assert!(s1.contains("Workspace directory: /tmp/ws"));
+        assert!(s1.contains("Plan Mode Active"));
+
+        // Normal mid-run round without warnings or todo snapshot emits nothing.
+        assert!(build_append_only_runtime_note(&[], false, 5, 40, None).is_none());
+        // Todo reminder or near-limit turn budget emits a sparse append-only note.
+        let note = build_append_only_runtime_note(
+            &[],
+            false,
+            38,
+            40,
+            Some("Update open todos alongside the next tool call."),
+        )
+        .unwrap();
+        assert!(note.starts_with("<runtime-note>"));
+        assert!(note.contains("Turn budget warning: round 38 of 40"));
+        assert!(note.contains("Update open todos alongside the next tool call."));
+    }
+
+    #[test]
+    fn estimate_message_chars_weights_encrypted_reasoning_and_gates_thinking() {
         let msgs = vec![ChatMessage {
             role: "assistant".into(),
             blocks: vec![
@@ -6642,7 +6824,8 @@ mod composer_feature_tests {
         let with_thinking = estimate_message_chars(&msgs, true);
         let without_thinking = estimate_message_chars(&msgs, false);
         assert_eq!(with_thinking - without_thinking, 500);
-        assert!(without_thinking > 10_000);
+        // 10_000 / 8 = 1_250 weighted chars + 3 ("sum") + 16 message overhead = 1_269
+        assert_eq!(without_thinking, 1_269);
     }
 
     #[test]

@@ -48,6 +48,7 @@ async fn m02_all_segments_and_archive_survive_migration_and_failure() {
     ])
     .await;
     let mut b = chat_bundle(url);
+    b.models.as_mut().unwrap().main.as_mut().unwrap().model = "gpt-3.5-turbo".into();
     b.compact_context = true;
     b.history_messages = vec![
         ChatMessage {

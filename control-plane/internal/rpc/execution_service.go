@@ -1124,7 +1124,7 @@ func (s *ExecutionService) resolveMcpServers(
 func defaultPolicy() *v1.ExecutionPolicy {
 	limitTurns := false
 	doomLoop := true
-	softCap := int32(80_000)
+	softCap := int32(160_000)
 	autoWake := true
 	return &v1.ExecutionPolicy{
 		PermissionMode:         v1.PermissionMode_PERMISSION_MODE_ASK,
