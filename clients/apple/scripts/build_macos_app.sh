@@ -24,17 +24,47 @@ GITHUB_REPO="${GITHUB_REPOSITORY:-zhangjiongai-debug/HarnessGroup}"
 
 SOURCES=$(find "$APP_ROOT/Sources" -name '*.swift' | sort)
 DEV_DIR="$(xcode-select -p 2>/dev/null || echo "/Applications/Xcode.app/Contents/Developer")"
-PLUGIN_PATH="$DEV_DIR/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins"
-if [ ! -d "$PLUGIN_PATH" ]; then
-    PLUGIN_PATH="$DEV_DIR/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins"
-fi
-if [ ! -d "$PLUGIN_PATH" ]; then
-    PLUGIN_PATH="/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins"
-fi
+PLUGIN_PATH=""
+for candidate in \
+    "$DEV_DIR/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins" \
+    "$DEV_DIR/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins" \
+    "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins" \
+    "$DEV_DIR/usr/lib/swift/host/plugins"; do
+    if [ -d "$candidate" ]; then
+        PLUGIN_PATH="$candidate"
+        break
+    fi
+done
 
 PLUGIN_ARGS=()
-if [ -d "$PLUGIN_PATH" ]; then
+if [ -n "$PLUGIN_PATH" ]; then
     PLUGIN_ARGS=(-plugin-path "$PLUGIN_PATH")
+fi
+
+sdk_needs_swiftui_macros() {
+    grep -q "StateMacro" "$1/System/Library/Frameworks/SwiftUICore.framework/Versions/A/Modules/SwiftUICore.swiftmodule/arm64e-apple-macos.swiftinterface" 2>/dev/null
+}
+
+# CommandLineTools without Xcode.app lacks libSwiftUIMacros.dylib. If the active SDK's
+# SwiftUICore requires SwiftUIMacros and no SwiftUIMacros plugin is installed, fall back
+# to an installed macOS SDK that does not require SwiftUIMacros (e.g. MacOSX26.5.sdk).
+SDK_ARGS=()
+if [ -z "${SDKROOT:-}" ]; then
+    HAS_SWIFTUI_MACROS=0
+    if [ -n "$PLUGIN_PATH" ] && ls "$PLUGIN_PATH"/*SwiftUIMacros* >/dev/null 2>&1; then
+        HAS_SWIFTUI_MACROS=1
+    fi
+    ACTIVE_SDK="$(xcrun --show-sdk-path 2>/dev/null || true)"
+    if [ "$HAS_SWIFTUI_MACROS" = "0" ] && [ -n "$ACTIVE_SDK" ] && sdk_needs_swiftui_macros "$ACTIVE_SDK"; then
+        for sdk in $(ls -d "$DEV_DIR"/SDKs/MacOSX*.sdk 2>/dev/null | sort -rV); do
+            [ -L "$sdk" ] && continue
+            if ! sdk_needs_swiftui_macros "$sdk"; then
+                SDK_ARGS=(-sdk "$sdk")
+                echo "Using CommandLineTools-compatible SDK: $sdk"
+                break
+            fi
+        done
+    fi
 fi
 
 compile_arch() {
@@ -45,7 +75,8 @@ compile_arch() {
         -parse-as-library -swift-version 5 -O \
         -module-name HarnessGroup \
         -module-cache-path "$BUILD_DIR/module-cache-${arch}" \
-        "${PLUGIN_ARGS[@]}" \
+        ${SDK_ARGS[@]+"${SDK_ARGS[@]}"} \
+        ${PLUGIN_ARGS[@]+"${PLUGIN_ARGS[@]}"} \
         -target "${arch}-apple-macos14.0" \
         -framework SwiftUI -framework AppKit -framework Security -framework CryptoKit \
         $SOURCES \
@@ -65,9 +96,7 @@ else
 fi
 
 chmod +x "$APP_BUNDLE/Contents/MacOS/HarnessGroup"
-mkdir -p "$BUILD_DIR/AppIcon.iconset"
-xcrun swift "$APP_ROOT/scripts/AppIcon.swift" "$APP_ROOT/Resources/HarnessGroup.png" "$BUILD_DIR/AppIcon.iconset"
-iconutil -c icns "$BUILD_DIR/AppIcon.iconset" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+xcrun swift "$APP_ROOT/scripts/AppIcon.swift" "$APP_ROOT/Resources/HarnessGroup.png" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 cp "$APP_ROOT/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${APP_BUILD}" "$APP_BUNDLE/Contents/Info.plist"
