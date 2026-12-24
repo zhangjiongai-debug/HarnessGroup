@@ -1,0 +1,526 @@
+//! Evidence is held next to the checklist, never in the model's conversation.
+//! A batch is attributed after execution so todo_write can precede or follow its checks.
+use super::*;
+use std::collections::VecDeque;
+
+const ACTIVE: i32 = TodoStatus::InProgress as i32;
+const DONE: i32 = TodoStatus::Completed as i32;
+const PENDING: i32 = TodoStatus::Pending as i32;
+
+#[derive(Default)]
+pub struct TodoRound {
+    initial: Option<String>,
+    declared: bool,
+    background: bool,
+    check: Option<Receipt>,
+    error: Option<Receipt>,
+    release: Option<Receipt>,
+    legacy_release: Option<Receipt>,
+}
+
+struct Receipt {
+    id: String,
+    target: String,
+    outcome: &'static str,
+    reason: String,
+}
+
+impl TodoRound {
+    pub fn new(items: &[TodoItem]) -> Self {
+        Self {
+            initial: items
+                .iter()
+                .find(|t| t.status == ACTIVE)
+                .map(|t| t.id.clone()),
+            ..Default::default()
+        }
+    }
+
+    pub fn observe(
+        &mut self,
+        name: &str,
+        input: &Value,
+        id: &str,
+        error: bool,
+        denied: bool,
+        release_check: Option<Result<String, ReleaseFailure>>,
+    ) {
+        if name == "todo_write" {
+            if !error {
+                self.declared = input["complete_on_success"] == true;
+            }
+            return;
+        }
+        if matches!(
+            name,
+            "compact"
+                | "load_skill"
+                | "save_memory"
+                | "read_archive"
+                | "subagent_status"
+                | "check_background"
+                | "list_tasks"
+        ) {
+            return;
+        }
+        if input["run_in_background"] == true || input["background"] == true {
+            self.background = true;
+        }
+        // Persist a fingerprint for matching retries, never file contents or shell arguments.
+        let key = if let Some(path) = input["path"].as_str() {
+            path.to_owned()
+        } else if let Some(command) = input["command"].as_str() {
+            command.to_owned()
+        } else {
+            input.to_string()
+        };
+        let target = format!("{name}:{:x}", Sha256::digest(key.as_bytes()));
+        let mut receipt = Receipt {
+            id: id.into(),
+            target,
+            outcome: "verified",
+            reason: String::new(),
+        };
+        let legacy = name == "bash"
+            && input["verify_release"].is_null()
+            && permissions::release_command(input["command"].as_str().unwrap_or_default());
+        if legacy {
+            receipt.target = "github:unverified".into();
+        }
+        if let Some(Ok(release)) = release_check {
+            receipt.target = release;
+            self.release = Some(receipt);
+        } else if error {
+            if denied {
+                receipt.outcome = "blocked";
+                receipt.reason = format!("{name} 未获授权");
+            } else {
+                receipt.outcome = "failed";
+                receipt.reason = format!("{name} 执行失败");
+            }
+            if let Some(spec) = input["verify_release"].as_str() {
+                if let Ok(spec) = crate::release::Release::parse(spec) {
+                    receipt.target = spec.target(spec.sha);
+                    if let Some(Err(failure)) = release_check {
+                        receipt.reason = failure.reason().into();
+                        if matches!(failure, ReleaseFailure::Unavailable(_)) {
+                            receipt.outcome = "unverified";
+                        }
+                    } else if !denied {
+                        receipt.reason = "发布命令执行失败".into();
+                    }
+                }
+            }
+            if self.error.is_none() || denied {
+                self.error = Some(receipt);
+            }
+        } else if legacy {
+            receipt.outcome = "unverified";
+            receipt.reason = "尚未核对发布版本、提交和附件".into();
+            self.legacy_release = Some(receipt);
+        } else {
+            self.check = Some(receipt);
+        }
+    }
+
+    /// Only an explicit check in this batch, or a trusted release receipt, can
+    /// establish success. An unrelated lookup can never clear an older error.
+    pub fn apply(self, tools: &ToolSuite) -> Option<Vec<TodoItem>> {
+        let mut items = tools.todos.lock().unwrap_or_else(|e| e.into_inner());
+        let pos = items.iter().position(|t| t.status == ACTIVE).or_else(|| {
+            items
+                .iter()
+                .position(|t| Some(&t.id) == self.initial.as_ref() && t.status == DONE)
+        })?;
+        let item = &mut items[pos];
+        let from_release = self.release.is_some() && self.error.is_none();
+        let result = self.error.or_else(|| {
+            if self.background {
+                return None;
+            }
+            self.release
+                .or(self.legacy_release)
+                .or_else(|| self.check.filter(|_| self.declared))
+        })?;
+        let old_release = item.target.starts_with("github:");
+        let new_release = result.target.starts_with("github:");
+        if old_release && (!new_release || result.target == "github:unverified") {
+            return None;
+        }
+        if matches!(item.outcome.as_str(), "failed" | "blocked")
+            && !item.target.is_empty()
+            && item.target != result.target
+            && item.source != "attempt"
+            && !(new_release && old_release)
+        {
+            return None;
+        }
+        if old_release && new_release && item.target != "github:unverified" {
+            let before: Vec<_> = item.target.split_whitespace().collect();
+            let after: Vec<_> = result.target.split_whitespace().collect();
+            // A retry can change the tag and SHA, never silently switch
+            // repositories, workflows, or omit an expected asset.
+            if before.len() != 5
+                || after.len() != 5
+                || before[..2] != after[..2]
+                || !before[3]
+                    .split(',')
+                    .all(|asset| after[3].split(',').any(|x| x == asset))
+            {
+                item.outcome = "unverified".into();
+                item.reason = "发布核验目标与原步骤不一致".into();
+                item.status = ACTIVE;
+                return Some(items.clone());
+            }
+        }
+        item.attempt = item.attempt.saturating_add(1);
+        item.tool_use_id = result.id;
+        item.target = result.target;
+        item.source = if from_release {
+            "github"
+        } else if !self.declared && !new_release && result.outcome == "failed" {
+            // An exploratory command can fail without invalidating a later
+            // explicit report. A failed declared check always requires a retry.
+            "attempt"
+        } else {
+            "tool"
+        }
+        .into();
+        item.outcome = result.outcome.into();
+        item.reason = result.reason;
+        if item.status == DONE {
+            item.status = ACTIVE;
+        }
+        Some(items.clone())
+    }
+}
+
+/// The same snapshot goes to the event stream and the commit. No model calls.
+pub fn settle(items: &mut [TodoItem], stop: &str) -> bool {
+    let mut changed = false;
+    for t in items.iter_mut().filter(|t| t.status == ACTIVE) {
+        changed = true;
+        if t.outcome == "verified"
+            && !t.tool_use_id.is_empty()
+            && !t.target.is_empty()
+            && matches!(t.source.as_str(), "tool" | "github")
+            && stop.is_empty()
+        {
+            t.status = DONE;
+            t.outcome.clear();
+            continue;
+        }
+        t.status = PENDING;
+        if matches!(stop, "paused" | "cancelled")
+            || !matches!(
+                t.outcome.as_str(),
+                "failed" | "blocked" | "waiting" | "unverified"
+            )
+        {
+            t.outcome = if stop.is_empty() { "unverified" } else { stop }.into();
+            t.reason = match stop {
+                "failed" => "运行异常结束",
+                "paused" => "可继续执行",
+                "cancelled" => "运行已取消",
+                "blocked" => "操作未获授权",
+                _ => "缺少本步骤的完成凭据",
+            }
+            .into();
+        }
+    }
+    changed
+}
+
+impl ToolSuite {
+    pub(super) fn exec_todo_write(&self, input: &Value) -> ToolExecutionOutput {
+        let mut guard = self.todos.lock().unwrap_or_else(|e| e.into_inner());
+        if input["complete_on_success"] == true && input["todos"].is_null() {
+            if !guard.iter().any(|item| item.status == ACTIVE) {
+                return ToolExecutionOutput::err("No active step to verify");
+            }
+            return ToolExecutionOutput::ok("Checking active step.");
+        }
+        let Some(arr) = input.get("todos").and_then(Value::as_array) else {
+            return ToolExecutionOutput::err("todos array is required");
+        };
+        // Reordering or inserting a step must not transfer a previous step's evidence.
+        let mut previous = std::collections::HashMap::<&str, VecDeque<&TodoItem>>::new();
+        for t in guard.iter() {
+            previous.entry(t.content.as_str()).or_default().push_back(t);
+        }
+        let mut items = Vec::with_capacity(arr.len());
+        let mut active = false;
+        for raw in arr {
+            let text = raw["content"].as_str().unwrap_or_default().trim();
+            if text.is_empty() {
+                return ToolExecutionOutput::err("todo content is required");
+            }
+            let mut t = previous
+                .get_mut(text)
+                .and_then(VecDeque::pop_front)
+                .cloned()
+                .unwrap_or_default();
+            if t.id.is_empty() {
+                t.id = Uuid::new_v4().to_string();
+            }
+            t.content = text.into();
+            t.active_form = raw["active_form"].as_str().unwrap_or_default().into();
+            match raw["status"].as_str().unwrap_or("pending") {
+                "in_progress" => {
+                    if active {
+                        return ToolExecutionOutput::err(
+                            "At most one todo item may be 'in_progress' at a time.",
+                        );
+                    }
+                    active = true;
+                    if t.status != ACTIVE
+                        && !matches!(t.outcome.as_str(), "failed" | "blocked")
+                        && !t.target.starts_with("github:")
+                    {
+                        t.outcome.clear();
+                        t.reason.clear();
+                        t.source.clear();
+                        t.tool_use_id.clear();
+                        t.target.clear();
+                    }
+                    t.status = ACTIVE;
+                }
+                "completed" | "done" => {
+                    if (t.target.starts_with("github:")
+                        && t.status != DONE
+                        && t.outcome != "verified")
+                        || (matches!(t.outcome.as_str(), "failed" | "blocked")
+                            && !t.target.is_empty()
+                            && t.source != "attempt")
+                    {
+                        t.status = PENDING;
+                    } else {
+                        if t.status != DONE && t.outcome != "verified" {
+                            t.source = "model".into();
+                            t.target.clear();
+                            t.tool_use_id.clear();
+                        }
+                        t.outcome.clear();
+                        t.reason.clear();
+                        t.status = DONE;
+                    }
+                }
+                state @ ("blocked" | "failed" | "waiting") => {
+                    t.status = PENDING;
+                    if t.target.is_empty() || t.source == "attempt" || t.outcome == "verified" {
+                        t.source = "model".into();
+                        t.outcome = state.into();
+                        t.reason = raw["reason"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .chars()
+                            .take(160)
+                            .collect();
+                    }
+                }
+                "pending" => {
+                    t.status = PENDING;
+                    if t.outcome == "verified" {
+                        t.outcome.clear();
+                    }
+                }
+                _ => return ToolExecutionOutput::err("Invalid todo status"),
+            }
+            items.push(t);
+        }
+        if input["complete_on_success"] == true && !active {
+            return ToolExecutionOutput::err("complete_on_success requires an in_progress step");
+        }
+        *guard = items.clone();
+        let mut out = ToolExecutionOutput::ok(format!("Updated {} todo items.", items.len()));
+        out.updated_todos = Some(items);
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn suite(root: &Path) -> ToolSuite {
+        let tools = ToolSuite::new(
+            root.into(),
+            root.into(),
+            SandboxPolicy::default(),
+            vec![],
+            vec![],
+            McpHub::default(),
+            ProcessRegistry::new(),
+        );
+        let r = tools.exec_todo_write(&json!({"todos":[
+            {"content":"done","status":"completed"},
+            {"content":"publish","status":"in_progress"},
+            {"content":"later","status":"pending"}
+        ]}));
+        assert!(!r.is_error);
+        tools
+    }
+
+    #[test]
+    fn release_retry_requires_matching_repo_workflow_and_assets() {
+        for (receipt, expected) in [
+            ("github:o/r ci.yml v2 app,manifest sha", true),
+            ("github:o/other ci.yml v2 app,manifest sha", false),
+            ("github:o/r wrong.yml v2 app,manifest sha", false),
+            ("github:o/r ci.yml v2 app sha", false),
+        ] {
+            let tmp = tempfile::tempdir().unwrap();
+            let tools = suite(tmp.path());
+            let mut attempt = TodoRound::new(&tools.current_todos());
+            attempt.observe(
+                "bash",
+                &json!({"command":"exit 1","verify_release":"o/r ci.yml v1 app,manifest"}),
+                "first",
+                true,
+                false,
+                None,
+            );
+            let previous = attempt.apply(&tools).unwrap();
+            assert_eq!(previous[1].outcome, "failed");
+            let mut unrelated = TodoRound::new(&previous);
+            unrelated.observe(
+                "todo_write",
+                &json!({"complete_on_success":true}),
+                "declare",
+                false,
+                false,
+                None,
+            );
+            unrelated.observe(
+                "glob",
+                &json!({"pattern":"*.log"}),
+                "lookup",
+                false,
+                false,
+                None,
+            );
+            assert!(unrelated.apply(&tools).is_none());
+            let mut retry = TodoRound::new(&tools.current_todos());
+            retry.observe(
+                "bash",
+                &json!({}),
+                "second",
+                false,
+                false,
+                Some(Ok(receipt.into())),
+            );
+            let mut items = retry.apply(&tools).unwrap();
+            assert!(settle(&mut items, ""));
+            assert_eq!(items[1].status == DONE, expected);
+            if expected {
+                assert_eq!(items[1].attempt, 2);
+                assert_eq!(items[1].source, "github");
+                assert_eq!(items[1].tool_use_id, "second");
+            }
+            assert_eq!(items[0], previous[0]);
+            assert_eq!(items[2], previous[2]);
+            assert!(!settle(&mut items, ""));
+        }
+    }
+
+    #[test]
+    fn legacy_release_exit_code_and_model_claim_are_not_verification() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+        let mut batch = TodoRound::new(&tools.current_todos());
+        batch.observe(
+            "bash",
+            &json!({"command":"gh run watch 123 && gh release view v1"}),
+            "shell",
+            false,
+            false,
+            None,
+        );
+        batch.observe(
+            "todo_write",
+            &json!({"complete_on_success":true}),
+            "report",
+            false,
+            false,
+            None,
+        );
+        let old = batch.apply(&tools).unwrap();
+        assert_eq!(old[1].outcome, "unverified");
+        let result = tools.exec_todo_write(&json!({"todos":[
+            {"content":"new","status":"pending"},
+            {"content":"later","status":"waiting","reason":"confirm"},
+            {"content":"publish","status":"completed"},
+            {"content":"done","status":"completed"}
+        ]}));
+        let items = result.updated_todos.unwrap();
+        assert_eq!(items[2].id, old[1].id);
+        assert_eq!(items[2].status, PENDING);
+        assert_eq!(items[2].outcome, "unverified");
+        assert_eq!(items[1].id, old[2].id);
+        assert_eq!(items[1].reason, "confirm");
+        assert_eq!(items[1].source, "model");
+        assert_eq!(items[3].id, old[0].id);
+        assert!(old.iter().all(|t| t.id != items[0].id));
+    }
+
+    #[test]
+    fn interrupted_work_is_not_auto_approved_and_successful_retry_can_recover() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+        let request = json!({"path":"result.txt"});
+        for denied in [true, false] {
+            let mut batch = TodoRound::new(&tools.current_todos());
+            batch.observe(
+                "todo_write",
+                &json!({"complete_on_success":true}),
+                "declare",
+                false,
+                false,
+                None,
+            );
+            batch.observe("write_file", &request, "write", denied, denied, None);
+            let items = batch.apply(&tools).unwrap();
+            if denied {
+                assert_eq!(items[1].outcome, "blocked");
+                continue;
+            }
+            assert_eq!(items[1].attempt, 2);
+            for stop in ["paused", "cancelled", "failed", "unverified", ""] {
+                let mut final_items = items.clone();
+                settle(&mut final_items, stop);
+                assert_eq!(final_items[1].status == DONE, stop.is_empty());
+                assert_eq!(final_items[1].outcome, stop);
+                assert_eq!(final_items[0], items[0]);
+                assert_eq!(final_items[2], items[2]);
+            }
+        }
+    }
+
+    #[test]
+    fn background_launch_or_empty_declaration_cannot_verify() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+        for bg in [true, false] {
+            let mut batch = TodoRound::new(&tools.current_todos());
+            batch.observe(
+                "todo_write",
+                &json!({"complete_on_success":true}),
+                "declare",
+                false,
+                false,
+                None,
+            );
+            if bg {
+                batch.observe(
+                    "bash",
+                    &json!({"command":"make","run_in_background":true}),
+                    "bg",
+                    false,
+                    false,
+                    None,
+                );
+            }
+            assert!(batch.apply(&tools).is_none());
+        }
+    }
+}

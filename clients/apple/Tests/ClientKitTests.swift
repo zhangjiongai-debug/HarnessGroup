@@ -224,7 +224,30 @@ struct ClientKitTestRunner {
         print("Multi-endpoint model alignment tests passed!")
     }
 
+    static func testTodoOutcomes() throws {
+        let decoder = JSONDecoder()
+        let legacy = try decoder.decode(TodoItemDTO.self, from: Data(#"{"status":2}"#.utf8))
+        assert(legacy.display(running: true, run: .running) == .active)
+        assert(legacy.display(running: false, run: .completed) == .unverified)
+        assert(legacy.display(running: true, run: .paused) == .paused)
+        assert(legacy.display(running: false, run: .cancelled) == .cancelled)
+        assert(legacy.display(running: false, run: .failedWorkerLost) == .failed)
+        let event = try decoder.decode(RunEventDTO.self, from: Data(#"""
+        {"todosUpdated":{"todos":[
+          {"status":3,"source":"github","toolUseId":"r","attempt":2,"target":"release"},
+          {"status":1,"outcome":"blocked","reason":"denied"},
+          {"status":1,"outcome":"waiting"},{"status":1},{"status":1,"outcome":"failed"}
+        ]}}
+        """#.utf8))
+        let todos = event.todosUpdated!.todos!
+        assert(todos.map { $0.display(running: false, run: .completed) } == [.done, .blocked, .waiting, .pending, .failed])
+        assert(todos[0].toolUseId == "r" && todos[0].source == "github" && todos[0].attempt == 2)
+        assert(todos[0].target == "release" && todos[1].reason == "denied")
+        print("Todo outcome and legacy display tests passed!")
+    }
+
     static func main() async throws {
+        try testTodoOutcomes()
         try await testModelAlignment()
         try testTurnPresentation()
         testControlVersions()

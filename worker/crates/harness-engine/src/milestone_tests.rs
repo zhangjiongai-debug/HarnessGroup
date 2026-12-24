@@ -187,10 +187,10 @@ async fn m05_goal_limit_is_independent_and_pause_skips_evaluation() {
 
 #[tokio::test]
 async fn m06_todo_nudge_and_wait_for_user() {
-    for (first, n_calls, done) in [
-        ("下一步我将执行验证。", 2, true),
-        ("请确认是否继续？", 1, false),
-        ("等待批准，全部完成", 1, false),
+    for (first, n_calls) in [
+        ("下一步我将执行验证。", 2),
+        ("请确认是否继续？", 1),
+        ("等待批准，全部完成", 1),
     ] {
         let (url, n, _) =
             serve_http_replies(vec![chat_reply(first, &[]), chat_reply("全部完成", &[])]).await;
@@ -201,70 +201,141 @@ async fn m06_todo_nudge_and_wait_for_user() {
         });
         let (c, _) = run_bundle(b).await;
         assert_eq!(n.load(Ordering::SeqCst), n_calls);
-        assert_eq!(
-            c.final_todos[0].status == harness_proto::harness::v1::TodoStatus::Completed as i32,
-            done
-        );
+        assert_eq!(c.final_todos[0].outcome, "unverified");
     }
 }
 
 #[tokio::test]
 async fn m06_todo_final_summary_updates_event_and_commit() {
     use harness_proto::harness::v1::{TodoItem, TodoStatus};
-    for (summary, expected) in [
-        ("完成修改，检查均已通过，自动发布成功。", true),
-        ("此前构建失败已修复，未修改其他文件。", true),
-        ("此前构建失败，重试已通过，无阻塞。", true),
-        ("Tests passed, 0 failures. Published.", true),
-        ("测试报告：10项失败。", false),
-        ("Deployment blocked by permissions.", false),
-        ("修改已完成，但发布失败。", false),
+    let active = TodoStatus::InProgress as i32;
+    let done = TodoStatus::Completed as i32;
+    for (summary, verified) in [
+        ("完成修改，检查均已通过，自动发布成功。", false),
+        ("提交已完成，GitHub 发布结果未知。", false),
         ("此前构建失败已修复，发布仍未完成。", false),
-        ("测试通过，尚未推送。", false),
-        ("Changes saved, deployment not verified.", false),
-        ("权限不足，无法发布。", false),
+        (
+            "同步完成后逐端核对，失败时显示具体原因，支持重新同步。",
+            true,
+        ),
+        (
+            "同步完成后逐端核对，出错时显示具体原因，支持重新同步。",
+            true,
+        ),
+        ("已加入“请确认”按钮，发布成功。", true),
     ] {
-        let (url, _, _) = serve_http_replies(vec![chat_reply(summary, &[])]).await;
+        let (url, count, _) = serve_http_replies(vec![chat_reply(summary, &[])]).await;
         let mut b = chat_bundle(url);
         b.todos = vec![
             TodoItem {
-                status: TodoStatus::Completed as i32,
+                status: done,
                 ..Default::default()
             };
-            4
+            3
         ];
-        b.todos[3].status = TodoStatus::InProgress as i32;
+        b.todos.push(TodoItem {
+            id: "publish".into(),
+            content: "提交并确认 GitHub 发布结果".into(),
+            status: active,
+            outcome: if verified { "verified" } else { "" }.into(),
+            source: if verified { "github" } else { "" }.into(),
+            tool_use_id: if verified { "verify" } else { "" }.into(),
+            target: if verified {
+                "github:owner/repo release.yml v1 app.zip sha"
+            } else {
+                ""
+            }
+            .into(),
+            ..Default::default()
+        });
+        b.todos.push(TodoItem {
+            status: TodoStatus::Pending as i32,
+            content: "future".into(),
+            ..Default::default()
+        });
         let (c, events) = run_bundle(b).await;
-        let completed = TodoStatus::Completed as i32;
-        assert_eq!(c.final_todos[3].status == completed, expected, "{summary}");
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        assert_eq!(c.final_todos[3].status == done, verified, "{summary}");
         assert_eq!(
-            events.iter().any(|event| matches!(
-                &event.payload, Some(run_event::Payload::TodosUpdated(update))
-                if update.todos.len() == 4 && update.todos.iter().all(|t| t.status == completed)
-            )),
-            expected,
-            "{summary}"
+            c.final_todos[3].outcome,
+            if verified { "" } else { "unverified" }
         );
+        assert!(c.final_todos[..3].iter().all(|t| t.status == done));
+        assert_eq!(c.final_todos[4].status, TodoStatus::Pending as i32);
+        assert!(c.final_todos[4].outcome.is_empty());
+        assert!(events.iter().any(|e| matches!(&e.payload,
+            Some(run_event::Payload::TodosUpdated(update)) if update.todos == c.final_todos)));
     }
 }
 
 #[tokio::test]
-async fn m06_todo_denial_requires_later_successful_work() {
+async fn m06_todo_check_preserves_responses_prefix_and_call_count() {
+    use serde_json::json;
+    let call = |id: &str, name: &str, input: Value| {
+        json!({
+            "type":"function_call","call_id":id,"name":name,"arguments":input.to_string()
+        })
+    };
+    let response = |output: Value| MockHttpReply {
+        status: "200 OK",
+        content_type: "application/json",
+        body: json!({"status":"completed","output":output}).to_string(),
+    };
+    let (url, count, requests) = serve_http_replies(vec![
+        response(json!([
+            call("list","todo_write",json!({"todos":[{"content":"检查目录","status":"in_progress"}]})),
+            call("scan","glob",json!({"pattern":"*.rs"}))
+        ])),
+        response(json!([
+            call("check","glob",json!({"pattern":"*.toml"})),
+            call("receipt","todo_write",json!({"complete_on_success":true}))
+        ])),
+        response(json!([{"type":"message","content":[{"type":"output_text","text":"检查通过，新增失败时的提示。"}]}])),
+    ]).await;
+    let mut b = chat_bundle(url);
+    let key = format!("hg-{}", b.session_id);
+    let model = b.models.as_mut().unwrap().main.as_mut().unwrap();
+    model.kind = ProviderKind::OpenaiResponses as i32;
+    model.model = "gpt-6.3-astra".into();
+    let (commit, events) = run_bundle(b).await;
+    assert!(commit.error_message.is_empty(), "{}", commit.error_message);
+    assert_eq!(count.load(Ordering::SeqCst), 3);
+    let t = &commit.final_todos[0];
+    assert_eq!(
+        t.status,
+        harness_proto::harness::v1::TodoStatus::Completed as i32
+    );
+    assert_eq!(t.tool_use_id, "check");
+    assert_eq!(t.attempt, 1);
+    assert!(events.iter().any(|e| matches!(&e.payload,
+        Some(run_event::Payload::TodosUpdated(update)) if update.todos == commit.final_todos)));
+    let raw = requests.lock().unwrap();
+    let bodies: Vec<Value> = raw
+        .iter()
+        .map(|s| serde_json::from_str(s.split_once("\r\n\r\n").unwrap().1).unwrap())
+        .collect();
+    for body in &bodies {
+        assert_eq!(body["prompt_cache_key"], key);
+        assert_eq!(body["tools"], bodies[0]["tools"]);
+        assert!(!body.to_string().contains(&t.target));
+        assert!(!body.to_string().contains(&t.id));
+    }
+    for pair in bodies.windows(2) {
+        assert!(pair[1]["input"]
+            .as_array()
+            .unwrap()
+            .starts_with(pair[0]["input"].as_array().unwrap()));
+    }
+}
+
+#[tokio::test]
+async fn m06_todo_denial_is_not_cleared_by_unrelated_work() {
     use harness_proto::harness::v1::{TodoItem, TodoStatus};
-    for (retry, expected) in [
-        (None, false),
-        (
-            Some((
-                "todo_write",
-                serde_json::json!({"todos":[{"content":"检查文件","status":"in_progress"}]}),
-            )),
-            false,
-        ),
-        (
-            Some(("read_file", serde_json::json!({"path":"nonexistent.txt"}))),
-            false,
-        ),
-        (Some(("glob", serde_json::json!({"pattern":"*.txt"}))), true),
+    for retry in [
+        None,
+        Some(("todo_write", serde_json::json!({"todos":[{"content":"检查文件","status":"in_progress"}]}))),
+        Some(("read_file", serde_json::json!({"path":"nonexistent.txt"}))),
+        Some(("glob", serde_json::json!({"pattern":"*.txt"}))),
     ] {
         let mut replies = vec![chat_reply(
             "",
@@ -280,15 +351,16 @@ async fn m06_todo_denial_requires_later_successful_work() {
         let (url, _, requests) = serve_http_replies(replies).await;
         let mut b = chat_bundle(url);
         b.todos.push(TodoItem {
+            id: "check".into(),
+            content: "检查文件".into(),
             status: TodoStatus::InProgress as i32,
             ..Default::default()
         });
         let (c, _) = run_bundle(b).await;
         assert!(requests.lock().unwrap()[1].contains("Permission denied"));
-        assert_eq!(
-            c.final_todos[0].status == TodoStatus::Completed as i32,
-            expected
-        );
+        assert_eq!(c.final_todos[0].status, TodoStatus::Pending as i32);
+        assert_eq!(c.final_todos[0].outcome, "blocked");
+        assert_eq!(c.final_todos[0].id, "check");
     }
 }
 
@@ -318,7 +390,8 @@ async fn m06_denied_write_is_not_recovered_by_a_lookup() {
     });
     let (c, _) = run_bundle(b).await;
     assert!(requests.lock().unwrap()[1].contains("Permission denied"));
-    assert_eq!(c.final_todos[0].status, TodoStatus::InProgress as i32);
+    assert_eq!(c.final_todos[0].status, TodoStatus::Pending as i32);
+    assert_eq!(c.final_todos[0].outcome, "blocked");
 }
 
 #[tokio::test]

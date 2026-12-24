@@ -1009,6 +1009,14 @@ where
         .artifact_upload_token
         .starts_with("team-v1:planning:");
     let teammate = planning || bundle.artifact_upload_token.starts_with("team-v1:member:");
+    let failed_todos = |mut todos: Vec<_>| {
+        if harness_tools::todos::settle(&mut todos, "failed") {
+            seq.emit(run_event::Payload::TodosUpdated(TodosUpdated {
+                todos: todos.clone(),
+            }));
+        }
+        todos
+    };
     let prepared = match async {
         let mut ws =
             PreparedWorkspace::materialize(&bundle.run_id, bundle.workspace.take().as_ref(), &[])
@@ -1026,6 +1034,7 @@ where
         Ok(ws) => ws,
         Err(e) => {
             let msg = e.to_string();
+            let final_todos = failed_todos(bundle.todos);
             seq.emit(run_event::Payload::RunFailed(RunFailed {
                 code: "WORKSPACE_ERROR".to_string(),
                 message: msg.clone(),
@@ -1038,7 +1047,7 @@ where
                 error_message: msg,
                 final_messages: messages,
                 commit_version: 1,
-                final_todos: bundle.todos,
+                final_todos,
                 ..Default::default()
             };
         }
@@ -1077,6 +1086,7 @@ where
     let subagent_light_model = extracted_subagent_light.map(EphemeralModelGuard);
     let Some(main_model) = extracted_main.map(EphemeralModelGuard) else {
         let msg = "未配置主模型 (ModelRouting.main 为空)".to_string();
+        let final_todos = failed_todos(bundle.todos);
         seq.emit(run_event::Payload::RunFailed(RunFailed {
             code: "MISSING_MODEL".to_string(),
             message: msg.clone(),
@@ -1088,7 +1098,7 @@ where
             error_message: msg,
             final_messages: messages,
             commit_version: 1,
-            final_todos: bundle.todos,
+            final_todos,
             ..Default::default()
         };
     };
@@ -1103,6 +1113,7 @@ where
             "当前模型 {} 不支持图片输入：请切换到支持图片的模型",
             main_model.0.model
         );
+        let final_todos = failed_todos(bundle.todos);
         seq.emit(run_event::Payload::RunFailed(RunFailed {
             code: "IMAGE_NOT_SUPPORTED".to_string(),
             message: msg.clone(),
@@ -1114,7 +1125,7 @@ where
             error_message: msg,
             final_messages: messages,
             commit_version: 1,
-            final_todos: bundle.todos,
+            final_todos,
             ..Default::default()
         };
     }
@@ -1298,6 +1309,15 @@ where
         bundle.run_id.clone(),
     );
     let seq_for_mcp = Arc::clone(&seq);
+    if is_continue || is_wake {
+        // Resume the previously executing step without reopening other pending work.
+        if let Some(item) = bundle.todos.iter_mut().find(|t| matches!(t.outcome.as_str(), "paused" | "cancelled")) {
+            item.status = harness_proto::harness::v1::TodoStatus::InProgress as i32;
+            item.outcome.clear();
+            item.reason.clear();
+            seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos: bundle.todos.clone() }));
+        }
+    }
     let mut tools = ToolSuite::new(
         prepared.workspace_dir.clone(),
         prepared.runtime_dir.clone(),
@@ -2219,7 +2239,8 @@ where
             let open = tools
                 .current_todos()
                 .iter()
-                .any(|t| t.status != harness_proto::harness::v1::TodoStatus::Completed as i32);
+                .any(|t| t.status != harness_proto::harness::v1::TodoStatus::Completed as i32
+                    && !matches!(t.outcome.as_str(), "verified" | "waiting" | "blocked" | "failed"));
             let answer = joined_text.trim().to_lowercase();
             let can_finish = open
                 && !policy.plan_mode
@@ -2418,17 +2439,7 @@ where
                 }
             }
 
-            if can_finish
-                && goal_unverified_reason.is_empty()
-                && !policy.goal_paused
-                && !promised
-                && !cancel.is_cancelled()
-                && (has_goal || !reports_unfinished_work(&answer))
-            {
-                seq.emit(run_event::Payload::TodosUpdated(TodosUpdated {
-                    todos: tools.finish_todos(),
-                }));
-            }
+            // Text can nudge continued execution, never settle the checklist.
             // Normal end of turn!
             break;
         }
@@ -2457,6 +2468,7 @@ where
         let mut result_blocks: Vec<ContentBlock> = Vec::with_capacity(tool_uses.len());
         let mut round_calls: Vec<(String, Value, bool)> = Vec::with_capacity(tool_uses.len());
         let mut round_denied = false;
+        let mut todo_round = harness_tools::todos::TodoRound::new(&current_todos);
         for tu in tool_uses {
             if !parallel && cancel.is_cancelled() {
                 break;
@@ -2471,6 +2483,7 @@ where
                 if let Some((reason, detail)) = row.pause {
                     pause_state = Some((reason, detail.into(), out.content.clone()));
                 }
+                todo_round.observe(&tu.name, &parsed_input, &tu.id, out.is_error, false, None);
                 round_calls.push((tu.name, parsed_input, out.is_error));
                 result_blocks.push(ContentBlock {
                     kind: Some(content_block::Kind::ToolResult(ToolResult {
@@ -2549,6 +2562,7 @@ where
                 let kind = WorkKind::of(&tu.name, &parsed_input);
                 unresolved_denial = unresolved_denial.max(Some(kind));
             }
+            let mut release_check = None;
             let (mut tool_result, attached_images) = match allowed {
                 Ok(()) => {
                     let acp_routed = if tu.name == "delegate_agent" {
@@ -2811,6 +2825,7 @@ where
                         if let Some(cp) = out.checkpoint {
                             seq.emit(run_event::Payload::CheckpointCreated(cp));
                         }
+                        release_check = out.release_check;
                         if let Some(todos) = out.updated_todos {
                             last_todo = round;
                             seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos }));
@@ -2862,6 +2877,14 @@ where
                     .await;
             }
 
+            todo_round.observe(
+                &tu.name,
+                &parsed_input,
+                &tool_result.tool_use_id,
+                tool_result.is_error,
+                !tool_executed,
+                release_check,
+            );
             round_calls.push((tu.name.clone(), parsed_input, tool_result.is_error));
             result_blocks.push(ContentBlock {
                 kind: Some(content_block::Kind::ToolResult(tool_result)),
@@ -2877,6 +2900,9 @@ where
         }
 
         if !result_blocks.is_empty() {
+            if let Some(todos) = todo_round.apply(&tools) {
+                seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos }));
+            }
             cap_tool_result_batch(&mut result_blocks, TOOL_RESULT_BATCH_CHAR_LIMIT);
             let tool_msg = ChatMessage {
                 id: Uuid::new_v4().to_string(),
@@ -3149,7 +3175,23 @@ where
         }
         error_message.push_str(reason);
     }
-    let final_todos = tools.current_todos();
+    let mut final_todos = tools.current_todos();
+    let stop = if was_cancelled {
+        "cancelled"
+    } else if !error_message.is_empty() {
+        "failed"
+    } else if pause_state.is_some() {
+        "paused"
+    } else if policy.plan_mode || policy.goal_paused || !goal_unverified_reason.is_empty() {
+        "unverified"
+    } else {
+        ""
+    };
+    if harness_tools::todos::settle(&mut final_todos, stop) {
+        seq.emit(run_event::Payload::TodosUpdated(TodosUpdated {
+            todos: final_todos.clone(),
+        }));
+    }
     let mut memory_mutations = tools.drain_memory_mutations();
     if !bundle.chat_only
         && !memory_disabled
@@ -3517,30 +3559,6 @@ impl WorkKind {
     }
 }
 
-// Ordinary final summaries need no magic success phrase. Match unfinished work,
-// not isolated negations (e.g. “未修改其他文件”) or already resolved failures.
-fn reports_unfinished_work(answer: &str) -> bool {
-    use std::sync::LazyLock;
-    // Strip only the negated/resolved signal, not the whole sentence: a
-    // different step may still be blocked in the same summary.
-    static RESOLVED: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::Regex::new(concat!(
-            r"(?:没有|无|零|(?:^|[^0-9])0\s*(?:个|项)?|未发现)(?:任何)?(?:失败|阻塞|未完成)",
-            r"|(?:失败|阻塞|受阻|被拒绝)(?:问题)?[，, ]*(?:现|现已|已|后)?(?:重试|重新运行|改用其他方案)?(?:已)?(?:修复|解决|解除|成功|通过)",
-            r"|\b(?:no|0) (?:blockers?|failed|failures?|pending|unresolved)\b",
-        )).unwrap()
-    });
-    static UNFINISHED: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::Regex::new(concat!(
-            r"未(?:能|全部|完全)?(?:完成|通过|成功|解决|修复|执行|运行|测试|验证|发布|部署|提交|推送|实现|做|处理)",
-            r"|尚未|无法|不能继续|做不到|没(?:有)?(?:完成|通过|执行|运行|验证|测试)|还需|仍需",
-            r"|待(?:完成|确认|验证|处理|发布)|仅完成|只完成|部分完成|受阻|被拒绝|权限不足|失败|阻塞",
-            r"|\b(?:blocked|blockers?|failed|failures?|incomplete|unfinished|pending|unresolved|unable to|cannot|can't|couldn't|permission denied|still need|remaining work)\b",
-            r"|\b(?:not|never) (?:yet |fully |all )?(?:done|completed?|finished|implemented|fixed|resolved|verified|tested|run|deployed|published|pushed|passed|pass)\b",
-        )).unwrap()
-    });
-    answer.is_empty() || UNFINISHED.is_match(&RESOLVED.replace_all(answer, " "))
-}
 fn default_policy() -> ExecutionPolicy {
     ExecutionPolicy {
         permission_mode: PermissionMode::Ask as i32,
@@ -3735,7 +3753,7 @@ fn build_system_prompt(
     );
 
     let guidance = [
-        "Planning: for multi-step work, track steps with todo_write in the user's language, ALWAYS batching todo_write in the same turn alongside real tool calls (e.g. load_skill, grep, glob, read_file, edit_file, bash) — never spend a standalone turn calling only todo_write. When all work is verified, reply directly with your final summary without an extra todo_write-only closing turn. The engine closes open todos on a normal finish. If work remains, explicitly state which step is incomplete and why.",
+        "Planning: track multi-step work with todo_write in the user's language. Keep step names stable. Batch it with real tools, never spend a turn only updating todos. Mark verified steps completed. Batch final foreground checks with todo_write(complete_on_success=true) for the active step; omit unchanged todos. For GitHub releases use bash.verify_release instead. Report blocked/failed/waiting steps explicitly. Then reply directly.",
         "Investigation: before calling tools, briefly state what you already confirmed and what specific gap the next call resolves. Do not re-read the same file range or re-run searches already confirmed; once you have enough facts to implement the change, edit the code and verify.",
         "Efficiency: batch independent read-only lookups (grep, glob, read_file, web_fetch) — and any todo_write update — in the same turn rather than one tool call per turn. Prefer the native grep tool over shell grep/rg, read complete relevant sections (200-400 lines) instead of tiny slices, and pass unique old_text to edit_file.",
         "Delegation & context hygiene: for single-file or config lookups and targeted edits, use grep and read_file directly instead of spawning a subagent. Delegate read-only searches to subagent(readonly=true, model=\"auto\") only for broad multi-directory research spanning 5+ files so raw search noise stays out of the main context. When a long conversation accumulates many completed turns and earlier file dumps are no longer needed, call compact to keep context lean.",

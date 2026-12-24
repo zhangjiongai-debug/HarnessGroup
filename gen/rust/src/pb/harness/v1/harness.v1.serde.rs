@@ -31026,6 +31026,24 @@ impl serde::Serialize for TodoItem {
         if !self.active_form.is_empty() {
             len += 1;
         }
+        if !self.outcome.is_empty() {
+            len += 1;
+        }
+        if !self.reason.is_empty() {
+            len += 1;
+        }
+        if !self.source.is_empty() {
+            len += 1;
+        }
+        if !self.tool_use_id.is_empty() {
+            len += 1;
+        }
+        if self.attempt != 0 {
+            len += 1;
+        }
+        if !self.target.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.TodoItem", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -31040,6 +31058,24 @@ impl serde::Serialize for TodoItem {
         }
         if !self.active_form.is_empty() {
             struct_ser.serialize_field("activeForm", &self.active_form)?;
+        }
+        if !self.outcome.is_empty() {
+            struct_ser.serialize_field("outcome", &self.outcome)?;
+        }
+        if !self.reason.is_empty() {
+            struct_ser.serialize_field("reason", &self.reason)?;
+        }
+        if !self.source.is_empty() {
+            struct_ser.serialize_field("source", &self.source)?;
+        }
+        if !self.tool_use_id.is_empty() {
+            struct_ser.serialize_field("toolUseId", &self.tool_use_id)?;
+        }
+        if self.attempt != 0 {
+            struct_ser.serialize_field("attempt", &self.attempt)?;
+        }
+        if !self.target.is_empty() {
+            struct_ser.serialize_field("target", &self.target)?;
         }
         struct_ser.end()
     }
@@ -31056,6 +31092,13 @@ impl<'de> serde::Deserialize<'de> for TodoItem {
             "status",
             "active_form",
             "activeForm",
+            "outcome",
+            "reason",
+            "source",
+            "tool_use_id",
+            "toolUseId",
+            "attempt",
+            "target",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -31064,6 +31107,12 @@ impl<'de> serde::Deserialize<'de> for TodoItem {
             Content,
             Status,
             ActiveForm,
+            Outcome,
+            Reason,
+            Source,
+            ToolUseId,
+            Attempt,
+            Target,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -31089,6 +31138,12 @@ impl<'de> serde::Deserialize<'de> for TodoItem {
                             "content" => Ok(GeneratedField::Content),
                             "status" => Ok(GeneratedField::Status),
                             "activeForm" | "active_form" => Ok(GeneratedField::ActiveForm),
+                            "outcome" => Ok(GeneratedField::Outcome),
+                            "reason" => Ok(GeneratedField::Reason),
+                            "source" => Ok(GeneratedField::Source),
+                            "toolUseId" | "tool_use_id" => Ok(GeneratedField::ToolUseId),
+                            "attempt" => Ok(GeneratedField::Attempt),
+                            "target" => Ok(GeneratedField::Target),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -31112,6 +31167,12 @@ impl<'de> serde::Deserialize<'de> for TodoItem {
                 let mut content__ = None;
                 let mut status__ = None;
                 let mut active_form__ = None;
+                let mut outcome__ = None;
+                let mut reason__ = None;
+                let mut source__ = None;
+                let mut tool_use_id__ = None;
+                let mut attempt__ = None;
+                let mut target__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -31138,6 +31199,44 @@ impl<'de> serde::Deserialize<'de> for TodoItem {
                             }
                             active_form__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Outcome => {
+                            if outcome__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("outcome"));
+                            }
+                            outcome__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Reason => {
+                            if reason__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("reason"));
+                            }
+                            reason__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Source => {
+                            if source__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("source"));
+                            }
+                            source__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ToolUseId => {
+                            if tool_use_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("toolUseId"));
+                            }
+                            tool_use_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Attempt => {
+                            if attempt__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("attempt"));
+                            }
+                            attempt__ =
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Target => {
+                            if target__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("target"));
+                            }
+                            target__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(TodoItem {
@@ -31145,6 +31244,12 @@ impl<'de> serde::Deserialize<'de> for TodoItem {
                     content: content__.unwrap_or_default(),
                     status: status__.unwrap_or_default(),
                     active_form: active_form__.unwrap_or_default(),
+                    outcome: outcome__.unwrap_or_default(),
+                    reason: reason__.unwrap_or_default(),
+                    source: source__.unwrap_or_default(),
+                    tool_use_id: tool_use_id__.unwrap_or_default(),
+                    attempt: attempt__.unwrap_or_default(),
+                    target: target__.unwrap_or_default(),
                 })
             }
         }

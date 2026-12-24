@@ -1396,11 +1396,19 @@ func (x *ChatMessage) GetCompactedImages() []*ImageRef {
 }
 
 type TodoItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Content       string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
-	Status        TodoStatus             `protobuf:"varint,3,opt,name=status,proto3,enum=harness.v1.TodoStatus" json:"status,omitempty"`
-	ActiveForm    string                 `protobuf:"bytes,4,opt,name=active_form,json=activeForm,proto3" json:"active_form,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Content    string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Status     TodoStatus             `protobuf:"varint,3,opt,name=status,proto3,enum=harness.v1.TodoStatus" json:"status,omitempty"`
+	ActiveForm string                 `protobuf:"bytes,4,opt,name=active_form,json=activeForm,proto3" json:"active_form,omitempty"`
+	// Pending remains compatible with older clients. A stopped step can have
+	// outcome failed, blocked, waiting, paused, cancelled or unverified.
+	Outcome       string `protobuf:"bytes,5,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Reason        string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	Source        string `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
+	ToolUseId     string `protobuf:"bytes,8,opt,name=tool_use_id,json=toolUseId,proto3" json:"tool_use_id,omitempty"`
+	Attempt       uint32 `protobuf:"varint,9,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	Target        string `protobuf:"bytes,10,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1459,6 +1467,48 @@ func (x *TodoItem) GetStatus() TodoStatus {
 func (x *TodoItem) GetActiveForm() string {
 	if x != nil {
 		return x.ActiveForm
+	}
+	return ""
+}
+
+func (x *TodoItem) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *TodoItem) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *TodoItem) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *TodoItem) GetToolUseId() string {
+	if x != nil {
+		return x.ToolUseId
+	}
+	return ""
+}
+
+func (x *TodoItem) GetAttempt() uint32 {
+	if x != nil {
+		return x.Attempt
+	}
+	return 0
+}
+
+func (x *TodoItem) GetTarget() string {
+	if x != nil {
+		return x.Target
 	}
 	return ""
 }
@@ -5137,13 +5187,20 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x12created_at_unix_ms\x18\x04 \x01(\x03R\x0fcreatedAtUnixMs\x12\x1c\n" +
 	"\tsynthetic\x18\x05 \x01(\bR\tsynthetic\x12+\n" +
 	"\x11compacted_request\x18\x06 \x01(\tR\x10compactedRequest\x12?\n" +
-	"\x10compacted_images\x18\a \x03(\v2\x14.harness.v1.ImageRefR\x0fcompactedImages\"\x85\x01\n" +
+	"\x10compacted_images\x18\a \x03(\v2\x14.harness.v1.ImageRefR\x0fcompactedImages\"\xa1\x02\n" +
 	"\bTodoItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12.\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x16.harness.v1.TodoStatusR\x06status\x12\x1f\n" +
 	"\vactive_form\x18\x04 \x01(\tR\n" +
-	"activeForm\"\xae\x01\n" +
+	"activeForm\x12\x18\n" +
+	"\aoutcome\x18\x05 \x01(\tR\aoutcome\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06source\x18\a \x01(\tR\x06source\x12\x1e\n" +
+	"\vtool_use_id\x18\b \x01(\tR\ttoolUseId\x12\x18\n" +
+	"\aattempt\x18\t \x01(\rR\aattempt\x12\x16\n" +
+	"\x06target\x18\n" +
+	" \x01(\tR\x06target\"\xae\x01\n" +
 	"\n" +
 	"TokenUsage\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x03R\vinputTokens\x12#\n" +

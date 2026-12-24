@@ -104,6 +104,20 @@ pub struct TodoItem {
     pub status: i32,
     #[prost(string, tag="4")]
     pub active_form: ::prost::alloc::string::String,
+    /// Pending remains compatible with older clients. A stopped step can have
+    /// outcome failed, blocked, waiting, paused, cancelled or unverified.
+    #[prost(string, tag="5")]
+    pub outcome: ::prost::alloc::string::String,
+    #[prost(string, tag="6")]
+    pub reason: ::prost::alloc::string::String,
+    #[prost(string, tag="7")]
+    pub source: ::prost::alloc::string::String,
+    #[prost(string, tag="8")]
+    pub tool_use_id: ::prost::alloc::string::String,
+    #[prost(uint32, tag="9")]
+    pub attempt: u32,
+    #[prost(string, tag="10")]
+    pub target: ::prost::alloc::string::String,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct TokenUsage {

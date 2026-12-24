@@ -421,7 +421,16 @@ struct TodoItemDTO: Codable, Equatable, Identifiable, Sendable {
     var status: TodoStatusDTO = .pending
     var activeForm: String = ""
 
-    enum CodingKeys: String, CodingKey { case id, content, status, activeForm }
+    var outcome = ""
+    var reason = ""
+    var source = ""
+    var toolUseId = ""
+    var attempt = 0
+    var target = ""
+
+    enum CodingKeys: String, CodingKey {
+        case id, content, status, activeForm, outcome, reason, source, toolUseId, attempt, target
+    }
     init(id: String = UUID().uuidString, content: String, status: TodoStatusDTO = .pending, activeForm: String = "") {
         self.id = id
         self.content = content
@@ -434,6 +443,39 @@ struct TodoItemDTO: Codable, Equatable, Identifiable, Sendable {
         content = (try? c.decodeIfPresent(String.self, forKey: .content)) ?? ""
         status = (try? c.decodeIfPresent(TodoStatusDTO.self, forKey: .status)) ?? .pending
         activeForm = (try? c.decodeIfPresent(String.self, forKey: .activeForm)) ?? ""
+        outcome = (try? c.decode(String.self, forKey: .outcome)) ?? ""
+        reason = (try? c.decode(String.self, forKey: .reason)) ?? ""
+        source = (try? c.decode(String.self, forKey: .source)) ?? ""
+        toolUseId = (try? c.decode(String.self, forKey: .toolUseId)) ?? ""
+        attempt = (try? c.decode(Int.self, forKey: .attempt)) ?? 0
+        target = (try? c.decode(String.self, forKey: .target)) ?? ""
+    }
+
+    enum Display: String {
+        case done = "已完成", active = "进行中", pending = "待处理", unverified = "未确认"
+        case blocked = "受阻", failed = "失败", waiting = "待确认", paused = "已暂停", cancelled = "已中止"
+    }
+
+    func display(running: Bool, run: RunStatusDTO) -> Display {
+        if status == .completed { return .done }
+        if status == .inProgress && running && !run.isTerminal { return .active }
+        switch outcome {
+        case "blocked": return .blocked
+        case "failed": return .failed
+        case "waiting": return .waiting
+        case "paused": return .paused
+        case "cancelled": return .cancelled
+        case "unverified": return .unverified
+        default: break
+        }
+        guard status == .inProgress else { return .pending }
+        // Old workers may leave a live item behind when a run stops.
+        switch run {
+        case .paused: return .paused
+        case .cancelled: return .cancelled
+        case .failed, .failedWorkerLost: return .failed
+        default: return .unverified
+        }
     }
 }
 

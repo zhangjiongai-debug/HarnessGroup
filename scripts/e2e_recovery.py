@@ -163,8 +163,9 @@ def check(args, root, server, log):
         print("M04 saved model inference passed")
         archived, _ = turn("M02-original-marker", ["first"], image="large")
         archive_sid = archived["sessionId"]
+        # Isolate the compaction call count from optional post-run memory extraction.
         _, compacted = turn("M01 compact", [tool("compact"), "working state", "done"],
-                            sid=archive_sid, auxiliary="eval")
+                            sid=archive_sid, auxiliary="eval", policy={"memory": {"autoExtractDisabled": True}})
         assert [m for m, _, _ in server.calls] == ["main", "eval", "main"]
         assert "archive" not in compacted and compacted["messages"][0]["compactedRequest"] == "M01 compact"
         write = tool("write_file", path="proof.txt", content="once")

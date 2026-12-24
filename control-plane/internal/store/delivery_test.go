@@ -101,3 +101,78 @@ func TestFinalVersionAtomicReplay(t *testing.T) {
 		t.Fatal("redispatched cleared todos")
 	}
 }
+
+func TestTodoSnapshotSurvivesDisconnectAndLegacyCommit(t *testing.T) {
+	ctx := t.Context()
+	st, err := OpenSQLite(filepath.Join(t.TempDir(), "control.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for _, mode := range []string{"lost", "legacy", "verified", "cancelled", "paused"} {
+		t.Run(mode, func(t *testing.T) {
+			sess, err := st.CreateSession(ctx, "default", mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sid := sess.Summary.Id
+			_, err = st.EnqueueTurn(ctx, &v1.RunRecord{RunId: mode, SessionId: sid}, &v1.SubmitTurnRequest{UserInput: &v1.ChatMessage{Role: "user", Id: mode}}, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			items := []*v1.TodoItem{
+				{Id: "first", Status: v1.TodoStatus_TODO_STATUS_COMPLETED, Source: "model"},
+				{Id: "pub", Status: v1.TodoStatus_TODO_STATUS_IN_PROGRESS, Content: "publish", ToolUseId: "call", Attempt: 2},
+				{Id: "later", Status: v1.TodoStatus_TODO_STATUS_PENDING},
+			}
+			ev := &v1.RunEvent{RunId: mode, SessionId: sid, Seq: 1, Payload: &v1.RunEvent_TodosUpdated{TodosUpdated: &v1.TodosUpdated{Todos: items}}}
+			if _, err := st.AppendWorkerEvents(ctx, "w", []*v1.RunEvent{ev}); err != nil {
+				t.Fatal(err)
+			}
+			live, err := st.GetSession(ctx, sid)
+			if err != nil || !proto.Equal(live.Todos[1], items[1]) {
+				t.Fatal(err, live)
+			}
+			want := "unverified"
+			if mode == "lost" {
+				want = "failed"
+				_, err = st.UpdateRunStatus(ctx, mode, v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST, "w", "lost", 100)
+			} else {
+				c := &v1.TaskCommitBundle{RunId: mode, SessionId: sid, CommitVersion: 1, FinalTodos: items, ReplaceTodos: true}
+				switch mode {
+				case "verified":
+					items[1].Status = v1.TodoStatus_TODO_STATUS_COMPLETED
+					items[1].Source = "github"
+					items[1].Target = "github:owner/repo publish.yml v1 app.zip abc"
+					want = ""
+				case "cancelled":
+					c.Cancelled = true
+					want = mode
+				case "paused":
+					c.PauseDetail = "test"
+					want = mode
+				}
+				_, err = st.CommitRunBundle(ctx, "w", c, 0)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			final, err := st.GetSession(ctx, sid)
+			if err != nil || len(final.Todos) != 3 {
+				t.Fatal(err, final)
+			}
+			result := final.Todos[1]
+			if result.Outcome != want || result.ToolUseId != "call" || result.Attempt != 2 ||
+				!proto.Equal(final.Todos[0], items[0]) || !proto.Equal(final.Todos[2], items[2]) {
+				t.Fatal(final.Todos)
+			}
+			if mode == "verified" {
+				if !proto.Equal(result, items[1]) {
+					t.Fatal(result)
+				}
+			} else if result.Status != v1.TodoStatus_TODO_STATUS_PENDING {
+				t.Fatal(result)
+			}
+		})
+	}
+}

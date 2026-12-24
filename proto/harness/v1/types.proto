@@ -76,6 +76,14 @@ message TodoItem {
   string content = 2;
   TodoStatus status = 3;
   string active_form = 4;
+  // Pending remains compatible with older clients. A stopped step can have
+  // outcome failed, blocked, waiting, paused, cancelled or unverified.
+  string outcome = 5;
+  string reason = 6;
+  string source = 7;
+  string tool_use_id = 8;
+  uint32 attempt = 9;
+  string target = 10;
 }
 
 message TokenUsage {

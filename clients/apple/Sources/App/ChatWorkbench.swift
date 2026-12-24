@@ -165,31 +165,7 @@ struct ChatWorkbenchColumn: View {
         if !todos.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(todos) { item in
-                    let done = item.status == .completed
-                    let current = item.status == .inProgress
-                    HStack(alignment: .top, spacing: 8) {
-                        Group {
-                            if done {
-                                Image(systemName: "checkmark.circle")
-                                    .foregroundStyle(Color.primary.opacity(0.75))
-                            } else if current {
-                                FourDotSpinner(size: 14, animated: running)
-                            } else {
-                                Image(systemName: "circle")
-                                    .foregroundStyle(Color.secondary)
-                            }
-                        }
-                        .frame(width: 15, height: 15)
-                        .padding(.top, 1)
-                        Text(item.content)
-                            .foregroundStyle(done ? Color.secondary : Color.primary)
-                            .textSelection(.enabled)
-                        if current && !running {
-                            Text("停在此步")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    TodoProgressRow(item: item, running: running, run: store.runStatus)
                 }
             }
         }
@@ -770,6 +746,42 @@ private struct PauseNoticeRow: View {
 }
 
 /// 2×2 四圆点顺时针灰度渐变旋转动画，用于正在执行的步骤与运行中会话指示。
+struct TodoProgressRow: View {
+    let item: TodoItemDTO
+    let running: Bool
+    let run: RunStatusDTO
+    var inspector = false
+
+    var body: some View {
+        let state = item.display(running: running, run: run)
+        HStack(alignment: .top, spacing: 8) {
+            Group {
+                switch state {
+                case .done:
+                    Image(systemName: inspector ? "checkmark.circle.fill" : "checkmark.circle")
+                        .foregroundStyle(inspector ? Color.green : .primary.opacity(0.75))
+                case .active: FourDotSpinner(size: 14, animated: true)
+                case .pending: Image(systemName: "circle").foregroundStyle(.secondary)
+                case .paused, .cancelled: Image(systemName: "pause.circle").foregroundStyle(.secondary)
+                case .failed: Image(systemName: "xmark.circle").foregroundStyle(.red)
+                default: Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+                }
+            }
+            .frame(width: 15, height: 15)
+            .padding(.top, 1)
+            .accessibilityLabel(state.rawValue)
+            Text(item.content)
+                .foregroundStyle(state == .done ? Color.secondary : Color.primary)
+                .strikethrough(inspector && state == .done)
+                .textSelection(.enabled)
+            if ![.done, .active, .pending].contains(state) {
+                Text(state.rawValue).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .help(item.reason.isEmpty ? (item.source == "github" ? item.target : state.rawValue) : item.reason)
+    }
+}
+
 struct FourDotSpinner: View {
     var size: CGFloat = 14
     var animated: Bool = true

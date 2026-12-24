@@ -56,4 +56,80 @@ public interface TodoItemOrBuilder extends
    */
   com.google.protobuf.ByteString
       getActiveFormBytes();
+
+  /**
+   * <pre>
+   * Pending remains compatible with older clients. A stopped step can have
+   * outcome failed, blocked, waiting, paused, cancelled or unverified.
+   * </pre>
+   *
+   * <code>string outcome = 5 [json_name = "outcome"];</code>
+   * @return The outcome.
+   */
+  java.lang.String getOutcome();
+  /**
+   * <pre>
+   * Pending remains compatible with older clients. A stopped step can have
+   * outcome failed, blocked, waiting, paused, cancelled or unverified.
+   * </pre>
+   *
+   * <code>string outcome = 5 [json_name = "outcome"];</code>
+   * @return The bytes for outcome.
+   */
+  com.google.protobuf.ByteString
+      getOutcomeBytes();
+
+  /**
+   * <code>string reason = 6 [json_name = "reason"];</code>
+   * @return The reason.
+   */
+  java.lang.String getReason();
+  /**
+   * <code>string reason = 6 [json_name = "reason"];</code>
+   * @return The bytes for reason.
+   */
+  com.google.protobuf.ByteString
+      getReasonBytes();
+
+  /**
+   * <code>string source = 7 [json_name = "source"];</code>
+   * @return The source.
+   */
+  java.lang.String getSource();
+  /**
+   * <code>string source = 7 [json_name = "source"];</code>
+   * @return The bytes for source.
+   */
+  com.google.protobuf.ByteString
+      getSourceBytes();
+
+  /**
+   * <code>string tool_use_id = 8 [json_name = "toolUseId"];</code>
+   * @return The toolUseId.
+   */
+  java.lang.String getToolUseId();
+  /**
+   * <code>string tool_use_id = 8 [json_name = "toolUseId"];</code>
+   * @return The bytes for toolUseId.
+   */
+  com.google.protobuf.ByteString
+      getToolUseIdBytes();
+
+  /**
+   * <code>uint32 attempt = 9 [json_name = "attempt"];</code>
+   * @return The attempt.
+   */
+  int getAttempt();
+
+  /**
+   * <code>string target = 10 [json_name = "target"];</code>
+   * @return The target.
+   */
+  java.lang.String getTarget();
+  /**
+   * <code>string target = 10 [json_name = "target"];</code>
+   * @return The bytes for target.
+   */
+  com.google.protobuf.ByteString
+      getTargetBytes();
 }

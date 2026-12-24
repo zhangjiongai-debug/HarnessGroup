@@ -936,6 +936,20 @@ public nonisolated struct HV1TodoItem: Sendable {
 
   public var activeForm: String = String()
 
+  /// Pending remains compatible with older clients. A stopped step can have
+  /// outcome failed, blocked, waiting, paused, cancelled or unverified.
+  public var outcome: String = String()
+
+  public var reason: String = String()
+
+  public var source: String = String()
+
+  public var toolUseID: String = String()
+
+  public var attempt: UInt32 = 0
+
+  public var target: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2608,7 +2622,7 @@ nonisolated extension HV1ChatMessage: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 nonisolated extension HV1TodoItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TodoItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}content\0\u{1}status\0\u{3}active_form\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}content\0\u{1}status\0\u{3}active_form\0\u{1}outcome\0\u{1}reason\0\u{1}source\0\u{3}tool_use_id\0\u{1}attempt\0\u{1}target\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2620,6 +2634,12 @@ nonisolated extension HV1TodoItem: SwiftProtobuf.Message, SwiftProtobuf._Message
       case 2: try { try decoder.decodeSingularStringField(value: &self.content) }()
       case 3: try { try decoder.decodeSingularEnumField(value: &self.status) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.activeForm) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.outcome) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.reason) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.source) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.toolUseID) }()
+      case 9: try { try decoder.decodeSingularUInt32Field(value: &self.attempt) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.target) }()
       default: break
       }
     }
@@ -2638,6 +2658,24 @@ nonisolated extension HV1TodoItem: SwiftProtobuf.Message, SwiftProtobuf._Message
     if !self.activeForm.isEmpty {
       try visitor.visitSingularStringField(value: self.activeForm, fieldNumber: 4)
     }
+    if !self.outcome.isEmpty {
+      try visitor.visitSingularStringField(value: self.outcome, fieldNumber: 5)
+    }
+    if !self.reason.isEmpty {
+      try visitor.visitSingularStringField(value: self.reason, fieldNumber: 6)
+    }
+    if !self.source.isEmpty {
+      try visitor.visitSingularStringField(value: self.source, fieldNumber: 7)
+    }
+    if !self.toolUseID.isEmpty {
+      try visitor.visitSingularStringField(value: self.toolUseID, fieldNumber: 8)
+    }
+    if self.attempt != 0 {
+      try visitor.visitSingularUInt32Field(value: self.attempt, fieldNumber: 9)
+    }
+    if !self.target.isEmpty {
+      try visitor.visitSingularStringField(value: self.target, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2646,6 +2684,12 @@ nonisolated extension HV1TodoItem: SwiftProtobuf.Message, SwiftProtobuf._Message
     if lhs.content != rhs.content {return false}
     if lhs.status != rhs.status {return false}
     if lhs.activeForm != rhs.activeForm {return false}
+    if lhs.outcome != rhs.outcome {return false}
+    if lhs.reason != rhs.reason {return false}
+    if lhs.source != rhs.source {return false}
+    if lhs.toolUseID != rhs.toolUseID {return false}
+    if lhs.attempt != rhs.attempt {return false}
+    if lhs.target != rhs.target {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

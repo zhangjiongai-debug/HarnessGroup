@@ -60,6 +60,34 @@ def check_delivery(args, root, url, server, script, rpc, wait, tool, turn, log):
     _, detail = turn("S01 cancel", [tool("bash", command="sleep 30", run_in_background=True),
                                       "hold"], "CANCELLED", cancel=True)
     assert str(detail["messages"]).count("<background-results job=") == 1
+    plan = tool("todo_write", todos=[{"content": "implementation", "status": "completed"},
+                                    {"content": "check", "status": "in_progress"},
+                                    {"content": "later", "status": "pending"}], complete_on_success=True)
+    check = tool("glob", pattern="*.md")["tool_calls"][0]
+    check["index"] = 1
+    plan["tool_calls"].append(check)
+    rec, detail = turn("Todo settlement", [plan, "验证通过，失败时显示具体原因。"])
+    items = detail["todos"]
+    assert [x["status"] for x in items] == ["TODO_STATUS_COMPLETED", "TODO_STATUS_COMPLETED", "TODO_STATUS_PENDING"]
+    assert items[1]["source"] == "tool" and items[1]["toolUseId"] == "call_glob"
+    events = connect_stream_events(url, rec["runId"])
+    assert [e["todosUpdated"]["todos"] for e in events if "todosUpdated" in e][-1] == items
+    assert server.calls[0][2]["tools"] == server.calls[1][2]["tools"]
+    assert items[1]["target"] not in str(server.calls[1][2])
+    active = tool("todo_write", todos=[{"content": "publish", "status": "in_progress"}])
+    _, unknown = turn("Todo unverified", [active, "提交已完成，GitHub 发布结果未知。"])
+    assert unknown["todos"][0]["outcome"] == "unverified"
+    _, cancelled = turn("Todo cancelled", [active, "hold"], "CANCELLED", cancel=True)
+    assert cancelled["todos"][0]["outcome"] == "cancelled"
+    scan = tool("todo_write", todos=[{"content": "扫描目录", "status": "in_progress"}])
+    _, paused = turn("Todo paused", [scan, "handoff"], "PAUSED", "TURN_LIMIT",
+                     policy={"limitTurns": True, "maxRounds": 1})
+    assert paused["todos"][0]["outcome"] == "paused"
+    reuse = tool("todo_write", complete_on_success=True)
+    reuse["tool_calls"].append(check)
+    _, resumed = turn("Todo resumed", [reuse, "验证通过"], resume=True, sid=paused["summary"]["id"])
+    assert resumed["todos"][0]["id"] == paused["todos"][0]["id"]
+    assert resumed["todos"][0]["status"] == "TODO_STATUS_COMPLETED"
     todo = tool("todo_write", todos=[{"content": "parent"}])
     child = tool("todo_write", todos=[{"content": "child"}])
     sub = tool("subagent", prompt="plan", readonly=True)

@@ -124,7 +124,7 @@ func appendEvents(ctx context.Context, tx *sql.Tx, workerID string, events []*v1
 				return nil, err
 			}
 		}
-		if status != 0 || ev.GetMcpDiscovery() != nil || ev.GetSandboxStatus() != nil {
+		if status != 0 || ev.GetMcpDiscovery() != nil || ev.GetSandboxStatus() != nil || ev.GetTodosUpdated() != nil {
 			detail, err := readSession(ctx, tx, run.session)
 			if err != nil {
 				return nil, err
@@ -138,6 +138,11 @@ func appendEvents(ctx context.Context, tx *sql.Tx, workerID string, events []*v1
 				}
 				detail.Summary.LastRunStatus = status
 				detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
+			}
+			// A disconnected worker may never deliver a commit. Keep the most
+			// recent checklist in the transaction that acknowledges its event.
+			if update := ev.GetTodosUpdated(); update != nil {
+				detail.Todos = update.Todos
 			}
 			if d := ev.GetMcpDiscovery(); d != nil {
 				detail.McpDiscovery = d
@@ -315,4 +320,31 @@ func (s *SQLiteStore) PendingResolutions(ctx context.Context, workerID string) (
 		pending = append(pending, &res)
 	}
 	return pending, rows.Err()
+}
+
+// A legacy worker or a lost worker may leave a live step behind. Never guess
+// success from the run status. Preserve already settled steps and untouched work.
+func settleStoppedTodos(items []*v1.TodoItem, status v1.RunStatus) {
+	for _, item := range items {
+		if item.GetStatus() != v1.TodoStatus_TODO_STATUS_IN_PROGRESS {
+			continue
+		}
+		item.Status = v1.TodoStatus_TODO_STATUS_PENDING
+		switch item.Outcome {
+		case "blocked", "failed", "waiting":
+			continue
+		}
+		switch status {
+		case v1.RunStatus_RUN_STATUS_CANCELLED:
+			item.Outcome, item.Reason = "cancelled", "运行已取消"
+		case v1.RunStatus_RUN_STATUS_PAUSED:
+			item.Outcome, item.Reason = "paused", "可继续执行"
+		case v1.RunStatus_RUN_STATUS_FAILED_WORKER_LOST:
+			item.Outcome, item.Reason = "failed", "工作节点失联"
+		case v1.RunStatus_RUN_STATUS_FAILED:
+			item.Outcome, item.Reason = "failed", "运行异常结束"
+		default:
+			item.Outcome, item.Reason = "unverified", "缺少本步骤的完成凭据"
+		}
+	}
 }

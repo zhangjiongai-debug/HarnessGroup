@@ -1659,6 +1659,7 @@ func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status 
 	detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
 	var next *ReadyTurn
 	if finishedAtMs > 0 {
+		settleStoppedTodos(detail.Todos, status)
 		if _, err = tx.ExecContext(ctx, "DELETE FROM wake_options WHERE run_id=?", runID); err != nil {
 			return nil, err
 		}
@@ -1927,6 +1928,7 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	if commit.ReplaceTodos || len(commit.FinalTodos) != 0 {
 		detail.Todos = commit.FinalTodos
 	}
+	settleStoppedTodos(detail.Todos, finalStatus)
 	// The tunnel strips unverified empty outcomes. Only a complete capture
 	// replaces the snapshot, independently of push or model success. Missing
 	// outcomes (capture failed, setup, scratch or compaction) preserve it.

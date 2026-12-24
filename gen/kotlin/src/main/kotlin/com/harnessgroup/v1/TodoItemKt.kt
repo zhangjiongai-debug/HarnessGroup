@@ -103,6 +103,118 @@ public object TodoItemKt {
     public fun clearActiveForm() {
       _builder.clearActiveForm()
     }
+
+    /**
+     * ```
+     * Pending remains compatible with older clients. A stopped step can have
+     * outcome failed, blocked, waiting, paused, cancelled or unverified.
+     * ```
+     *
+     * `string outcome = 5 [json_name = "outcome"];`
+     */
+    public var outcome: kotlin.String
+      @kotlin.jvm.JvmName("getOutcome")
+        get() = _builder.outcome
+      @kotlin.jvm.JvmName("setOutcome")
+        set(value) {
+        _builder.outcome = value
+      }
+    /**
+     * ```
+     * Pending remains compatible with older clients. A stopped step can have
+     * outcome failed, blocked, waiting, paused, cancelled or unverified.
+     * ```
+     *
+     * `string outcome = 5 [json_name = "outcome"];`
+     */
+    public fun clearOutcome() {
+      _builder.clearOutcome()
+    }
+
+    /**
+     * `string reason = 6 [json_name = "reason"];`
+     */
+    public var reason: kotlin.String
+      @kotlin.jvm.JvmName("getReason")
+        get() = _builder.reason
+      @kotlin.jvm.JvmName("setReason")
+        set(value) {
+        _builder.reason = value
+      }
+    /**
+     * `string reason = 6 [json_name = "reason"];`
+     */
+    public fun clearReason() {
+      _builder.clearReason()
+    }
+
+    /**
+     * `string source = 7 [json_name = "source"];`
+     */
+    public var source: kotlin.String
+      @kotlin.jvm.JvmName("getSource")
+        get() = _builder.source
+      @kotlin.jvm.JvmName("setSource")
+        set(value) {
+        _builder.source = value
+      }
+    /**
+     * `string source = 7 [json_name = "source"];`
+     */
+    public fun clearSource() {
+      _builder.clearSource()
+    }
+
+    /**
+     * `string tool_use_id = 8 [json_name = "toolUseId"];`
+     */
+    public var toolUseId: kotlin.String
+      @kotlin.jvm.JvmName("getToolUseId")
+        get() = _builder.toolUseId
+      @kotlin.jvm.JvmName("setToolUseId")
+        set(value) {
+        _builder.toolUseId = value
+      }
+    /**
+     * `string tool_use_id = 8 [json_name = "toolUseId"];`
+     */
+    public fun clearToolUseId() {
+      _builder.clearToolUseId()
+    }
+
+    /**
+     * `uint32 attempt = 9 [json_name = "attempt"];`
+     */
+    public var attempt: kotlin.Int
+      @kotlin.jvm.JvmName("getAttempt")
+        get() = _builder.attempt
+      @kotlin.jvm.JvmName("setAttempt")
+        set(value) {
+        _builder.attempt = value
+      }
+    /**
+     * `uint32 attempt = 9 [json_name = "attempt"];`
+     */
+    public fun clearAttempt() {
+      _builder.clearAttempt()
+    }
+
+    /**
+     * `string target = 10 [json_name = "target"];`
+     */
+    public var target: kotlin.String
+      @kotlin.jvm.JvmName("getTarget")
+        get() = _builder.target
+      @kotlin.jvm.JvmName("setTarget")
+        set(value) {
+        _builder.target = value
+      }
+    /**
+     * `string target = 10 [json_name = "target"];`
+     */
+    public fun clearTarget() {
+      _builder.clearTarget()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -614,16 +614,10 @@ struct InspectorColumnView: View {
                 .foregroundStyle(.secondary)
         } else {
             ForEach(todos) { item in
-                HStack(alignment: .top, spacing: 8) {
-                    Image(
-                        systemName: item.status == .completed
-                            ? "checkmark.circle.fill" : (item.status == .inProgress ? "clock.fill" : "circle")
-                    )
-                    .foregroundStyle(item.status == .completed ? .green : (item.status == .inProgress ? .blue : .secondary))
-                    Text(item.content)
-                        .font(.callout)
-                        .strikethrough(item.status == .completed)
-                }
+                TodoProgressRow(
+                    item: item, running: store.compactStartedAt == nil && (store.isRunningTurn || store.submitting),
+                    run: store.runStatus, inspector: true
+                ).font(.callout)
             }
         }
 

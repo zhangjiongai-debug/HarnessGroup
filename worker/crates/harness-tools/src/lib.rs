@@ -5,8 +5,11 @@ pub mod collaboration;
 pub mod images;
 pub mod mcp;
 pub mod permissions;
+mod release;
+pub use release::ReleaseFailure;
 pub mod skills;
 pub mod tasks;
+pub mod todos;
 pub mod tool_access;
 pub mod web_fetch;
 
@@ -42,6 +45,7 @@ pub struct ToolExecutionOutput {
     pub file_diffs: Vec<FileChangeDiff>,
     pub checkpoint: Option<CheckpointRecord>,
     pub updated_todos: Option<Vec<TodoItem>>,
+    pub release_check: Option<Result<String, ReleaseFailure>>,
     pub images: Vec<ImageRef>,
     pub updated_mcp_discovery: Option<McpDiscovery>,
 }
@@ -54,6 +58,7 @@ impl ToolExecutionOutput {
             file_diffs: Vec::new(),
             checkpoint: None,
             updated_todos: None,
+            release_check: None,
             images: Vec::new(),
             updated_mcp_discovery: None,
         }
@@ -66,6 +71,7 @@ impl ToolExecutionOutput {
             file_diffs: Vec::new(),
             checkpoint: None,
             updated_todos: None,
+            release_check: None,
             images: Vec::new(),
             updated_mcp_discovery: None,
         }
@@ -374,13 +380,6 @@ impl ToolSuite {
         self
     }
 
-    pub fn finish_todos(&self) -> Vec<TodoItem> {
-        let mut items = self.todos.lock().unwrap_or_else(|e| e.into_inner());
-        for item in items.iter_mut() {
-            item.status = TodoStatus::Completed as i32;
-        }
-        items.clone()
-    }
     pub fn current_todos(&self) -> Vec<TodoItem> {
         self.todos.lock().map(|g| g.clone()).unwrap_or_default()
     }
@@ -472,6 +471,7 @@ impl ToolSuite {
                         "command": { "type": "string" },
                         "bypass_sandbox": { "type": "boolean", "description": "Need network or outside-workspace paths" },
                         "run_in_background": { "type": "boolean" },
+                        "verify_release": { "type": "string", "description": "After foreground success check via gh: owner/repo workflow.yml tag asset1,asset2 [SHA or @repo-dir, default workspace HEAD]" },
                         "timeout": { "type": "integer", "description": "Seconds (default 120, max 1800)" }
                     },
                     "required": ["command"]
@@ -589,20 +589,21 @@ impl ToolSuite {
                 input_schema: json!({
                     "type": "object",
                     "properties": {
+                        "complete_on_success": { "type": "boolean", "description": "Verify active step with this batch. Omit todos to keep list." },
                         "todos": {
                             "type": "array",
                             "items": {
                                 "type": "object",
                                 "properties": {
                                     "content": { "type": "string" },
-                                    "status": { "type": "string", "enum": ["pending", "in_progress", "completed"] },
+                                    "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "failed", "blocked", "waiting"] },
+                                    "reason": { "type": "string" },
                                     "active_form": { "type": "string" }
                                 },
                                 "required": ["content", "status"]
                             }
                         }
-                    },
-                    "required": ["todos"]
+                    }
                 }),
             },
         ];
@@ -944,6 +945,7 @@ impl ToolSuite {
                                 file_diffs: Vec::new(),
                                 checkpoint: None,
                                 updated_todos: None,
+                                release_check: None,
                                 images: vec![img_ref],
                                 updated_mcp_discovery: None,
                             },
@@ -1035,6 +1037,7 @@ impl ToolSuite {
                         file_diffs: Vec::new(),
                         checkpoint: None,
                         updated_todos: None,
+                        release_check: None,
                         images: outcome.images,
                         updated_mcp_discovery: None,
                     },
@@ -1148,6 +1151,20 @@ impl ToolSuite {
                 .as_ref()
                 .map(|g| g.subprocess_env())
                 .unwrap_or_default(),
+        };
+
+        let release = if let Some(value) = input.get("verify_release").filter(|v| !v.is_null()) {
+            if input["run_in_background"] == true || (sb_cfg.enabled && !sb_cfg.allow_network) {
+                return ToolExecutionOutput::err(
+                    "verify_release requires a foreground command with network access",
+                );
+            }
+            match release::Release::parse(value.as_str().unwrap_or_default()) {
+                Ok(check) => Some(check),
+                Err(e) => return ToolExecutionOutput::err(e),
+            }
+        } else {
+            None
         };
 
         if input
@@ -1266,12 +1283,26 @@ impl ToolSuite {
                     ));
                 }
                 let mut out = ToolExecutionOutput::ok(formatted);
-                out.is_error = res.exit_code != 0;
+                out.is_error = res.timed_out || res.exit_code != 0;
                 out
             }
             Err(e) => ToolExecutionOutput::err(e.to_string()),
         };
 
+        if let Some(check) = release.filter(|_| !out.is_error) {
+            let result = check.verify(&sb_cfg, &self.proc_registry, cancel).await;
+            match &result {
+                Ok(_) => {
+                    out.content.push_str("\nGitHub release verified.");
+                }
+                Err(e) => {
+                    out.is_error = true;
+                    out.content
+                        .push_str(&format!("\nGitHub verification failed: {}", e.reason()));
+                }
+            }
+            out.release_check = Some(result);
+        }
         if let Some(ref before) = before_tree {
             let (diffs, cp) = self.checkpoints.record_workspace_mutation(before, cmd);
             out.file_diffs = diffs;
@@ -1955,59 +1986,6 @@ impl ToolSuite {
             self.sandbox_policy.allow_network,
         );
         web_fetch::fetch(url, max_chars, raw, &cfg, cancel).await
-    }
-
-    fn exec_todo_write(&self, input: &Value) -> ToolExecutionOutput {
-        let Some(arr) = input.get("todos").and_then(Value::as_array) else {
-            return ToolExecutionOutput::err("todos array is required");
-        };
-        let mut items = Vec::with_capacity(arr.len());
-        let mut in_progress_count = 0usize;
-        for (idx, raw) in arr.iter().enumerate() {
-            let content = raw
-                .get("content")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .trim()
-                .to_string();
-            if content.is_empty() {
-                continue;
-            }
-            let st_str = raw
-                .get("status")
-                .and_then(Value::as_str)
-                .unwrap_or("pending");
-            let status = match st_str {
-                "in_progress" => {
-                    in_progress_count += 1;
-                    TodoStatus::InProgress
-                }
-                "completed" | "done" => TodoStatus::Completed,
-                _ => TodoStatus::Pending,
-            };
-            if in_progress_count > 1 {
-                return ToolExecutionOutput::err(
-                    "At most one todo item may be 'in_progress' at a time.",
-                );
-            }
-            let active_form = raw
-                .get("active_form")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string();
-            items.push(TodoItem {
-                id: format!("todo_{}", idx + 1),
-                content,
-                status: status as i32,
-                active_form,
-            });
-        }
-        if let Ok(mut guard) = self.todos.lock() {
-            *guard = items.clone();
-        }
-        let mut out = ToolExecutionOutput::ok(format!("Updated {} todo items.", items.len()));
-        out.updated_todos = Some(items);
-        out
     }
 
     fn exec_save_memory(&self, input: &Value) -> ToolExecutionOutput {

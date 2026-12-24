@@ -160,6 +160,17 @@ fn command_segments(command: &str) -> impl Iterator<Item = Vec<String>> + '_ {
         })
 }
 
+// Legacy gh invocations may query a failed workflow and still exit zero.
+// They can require stronger verification, never establish success on their own.
+pub(crate) fn release_command(cmd: &str) -> bool {
+    command_segments(cmd).any(|args| {
+        args.first().is_some_and(|bin| bin == "gh")
+            && (args.iter().any(|s| s == "release")
+                || args.windows(2).any(|w| w == ["run", "watch"] || w == ["run", "view"])
+                || args.iter().any(|s| s.contains("/releases/")))
+    })
+}
+
 pub fn matches_denied_prefix(command: &str, raw_prefix: &str) -> bool {
     let prefix = normalize_prefix(raw_prefix).to_lowercase();
     !prefix.is_empty()
@@ -451,6 +462,35 @@ pub fn evaluate_permission(
     }
     if tool_name == "bash" {
         let cmd = input["command"].as_str().unwrap_or_default();
+        if let Some(spec) = input.get("verify_release").filter(|v| !v.is_null()) {
+            let Ok(check) = crate::release::Release::parse(spec.as_str().unwrap_or_default())
+            else {
+                return Deny("GitHub 发布核验参数无效".into());
+            };
+            if readonly
+                || input["run_in_background"] == true
+                || (policy
+                    .sandbox
+                    .as_ref()
+                    .is_some_and(|s| s.enabled && !s.allow_network)
+                    && input["bypass_sandbox"] != true)
+            {
+                return Deny("发布核验需要已授权的前台联网命令".into());
+            }
+            if check.directory().is_some_and(|dir| {
+                !matches!(path_permission(dir, workspace, policy, false), Allow)
+            }) && input["bypass_sandbox"] != true
+            {
+                return Deny("核验工作区外的仓库需显式请求脱离沙箱".into());
+            }
+            if policy
+                .denied_command_prefixes
+                .iter()
+                .any(|p| matches_denied_prefix(&check.command(), p))
+            {
+                return Deny("发布核验命令命中禁止前缀规则".into());
+            }
+        }
         if forbidden_shell(cmd) {
             return Deny("命令命中内置禁止规则".into());
         }
@@ -469,6 +509,12 @@ pub fn evaluate_permission(
         }
         if auto_mode {
             return Allow;
+        }
+        if bypass && !input["verify_release"].is_null() {
+            return Ask {
+                reason: "请求脱离沙箱执行命令，并通过 gh 核验 GitHub 发布".into(),
+                suggested_prefix: String::new(),
+            };
         }
         if risky_shell(cmd) {
             return Ask {
@@ -544,6 +590,34 @@ pub fn evaluate_permission(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn release_check_respects_network_and_command_denials() {
+        let mut policy = ExecutionPolicy {
+            permission_mode: PermissionMode::AutoApprove as i32,
+            sandbox: Some(harness_proto::harness::v1::SandboxPolicy {
+                enabled: true, allow_network: false, ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let mut args = json!({"command":"true","verify_release":"owner/repo ci.yml v1 app.zip"});
+        let check = |input: &Value, policy: &ExecutionPolicy| {
+            evaluate_permission("bash", input, Path::new("/tmp"), policy, &[], false)
+        };
+        assert!(matches!(check(&args,&policy), PermissionOutcome::Deny(_)));
+        args["bypass_sandbox"] = json!(true);
+        assert_eq!(check(&args,&policy), PermissionOutcome::Allow);
+        for prefix in ["gh api", "git rev-parse"] {
+            policy.denied_command_prefixes = vec![prefix.into()];
+            assert!(matches!(check(&args,&policy), PermissionOutcome::Deny(_)));
+        }
+        policy.denied_command_prefixes.clear();
+        policy.permission_mode = PermissionMode::Ask as i32;
+        policy.allowed_command_prefixes = vec!["true".into()];
+        assert!(matches!(check(&args,&policy), PermissionOutcome::Ask { .. }));
+        args["run_in_background"] = json!(true);
+        assert!(matches!(check(&args,&policy), PermissionOutcome::Deny(_)));
+    }
 
     #[test]
     fn deny_precedes_approvals_and_auto_mode() {
