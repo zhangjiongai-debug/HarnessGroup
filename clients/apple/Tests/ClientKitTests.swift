@@ -533,6 +533,19 @@ struct ClientKitTestRunner {
         assert(SidebarCatalog.recentSessions(sessions).map { $0.id } == ["a1", "b1", "d1"])
         assert(SidebarCatalog.recentSessions(sessions, query: "B1").map { $0.id } == ["b1"])
 
+        // No project opens until the selected session resolves on the selected endpoint.
+        typealias Location = SidebarCatalog.SessionLocation
+        let current = sess("current", project: "p2", messages: 1, updated: 10)
+        let listed = [sess("other", project: "p1", messages: 2, updated: 20), current]
+        assert(Location(endpointID: "a", sessionID: "", sessions: listed) == nil)
+        assert(Location(endpointID: "a", sessionID: current.id, sessions: []) == nil)
+        assert(Location(endpointID: "a", sessionID: "d1", sessions: sessions) == nil)
+        let location = Location(endpointID: "a", sessionID: current.id, sessions: listed)
+        assert(location?.scopedProjectID == "a/p2")
+        assert(Location(endpointID: "b", sessionID: current.id, sessions: listed)?.scopedProjectID == "b/p2")
+        let refreshed = sess(current.id, project: "p2", messages: 2, updated: 30, title: "Renamed")
+        assert(location == Location(endpointID: "a", sessionID: current.id, sessions: [refreshed]))
+
         assert(SidebarCatalog.tokenText(0) == "0.0k")
         assert(SidebarCatalog.tokenText(1234) == "1.2k")
         assert(SidebarCatalog.tokenText(12500) == "12.5k")

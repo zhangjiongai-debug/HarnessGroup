@@ -112,7 +112,7 @@ struct WorkspaceSidebar: View {
     @AppStorage("sidebar.projectsExpanded") private var projectsExpanded = true
     @AppStorage("sidebar.recentExpanded") private var recentExpanded = true
     @State private var search = ""
-    @State private var collapsed: Set<String> = []
+    @State private var expandedProjectIDs: Set<String> = []
     @State private var showAll: Set<String> = []
     @State private var showAllRecent = false
     @State private var deleting: ScopedSession?
@@ -146,8 +146,8 @@ struct WorkspaceSidebar: View {
         }
         // Needed on the sidebar column AND on the split view: each owns a system toggle.
         .modifier(UseCustomSidebarToggle())
-        .onChange(of: store.selectedSessionID) {
-            collapsed.remove("\(store.selectedEndpointID)/\(store.selectedProjectID)")
+        .onChange(of: selectedSessionLocation, initial: true) { _, location in
+            if let location { expandedProjectIDs.insert(location.scopedProjectID) }
         }
         .alert(
             "删除会话？", isPresented: .init(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting
@@ -228,6 +228,12 @@ struct WorkspaceSidebar: View {
 
     // MARK: 项目
 
+    private var selectedSessionLocation: SidebarCatalog.SessionLocation? {
+        SidebarCatalog.SessionLocation(
+            endpointID: store.selectedEndpointID, sessionID: store.selectedSessionID,
+            sessions: store.sessions(for: store.selectedEndpointID))
+    }
+
     private var visibleProjects: [ScopedProject] {
         store.allVisibleProjects
     }
@@ -261,7 +267,7 @@ struct WorkspaceSidebar: View {
             }
             ForEach(projects, id: \.0.id) { scoped, items in
                 projectRow(scoped)
-                if !query.isEmpty || !collapsed.contains(scoped.id) {
+                if !query.isEmpty || expandedProjectIDs.contains(scoped.id) {
                     projectSessions(scoped, items: items)
                 }
             }
@@ -271,14 +277,15 @@ struct WorkspaceSidebar: View {
     private func projectRow(_ scoped: ScopedProject) -> some View {
         let project = scoped.project
         let active = store.selectedEndpointID == scoped.endpointID && store.selectedProjectID == project.id
-        let expanded = !collapsed.contains(scoped.id)
+        let expanded = expandedProjectIDs.contains(scoped.id)
         let hovered = hoveredProject == scoped.id
+        func toggleExpansion() {
+            if expanded { expandedProjectIDs.remove(scoped.id) } else { expandedProjectIDs.insert(scoped.id) }
+        }
         return HStack(spacing: 0) {
             Button {
                 if !active { store.focusProject(endpointID: scoped.endpointID, projectID: project.id) }
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    if expanded { collapsed.insert(scoped.id) } else { collapsed.remove(scoped.id) }
-                }
+                withAnimation(.easeInOut(duration: 0.15)) { toggleExpansion() }
             } label: {
                 HStack(spacing: 8) {
                     Group {
@@ -306,7 +313,7 @@ struct WorkspaceSidebar: View {
             .accessibilityValue(expanded ? "已展开" : "已折叠")
             if hovered {
                 Button {
-                    collapsed.remove(scoped.id)
+                    expandedProjectIDs.insert(scoped.id)
                     store.focusProject(endpointID: scoped.endpointID, projectID: project.id, create: true)
                 } label: {
                     Image(systemName: "square.and.pencil")
@@ -337,9 +344,7 @@ struct WorkspaceSidebar: View {
         .help(store.endpoints.count > 1 ? "\(project.name) · 控制层：\(scoped.endpointName)" : project.name)
         .contextMenu {
             Button("在此项目新建会话") { store.focusProject(endpointID: scoped.endpointID, projectID: project.id, create: true) }
-            Button(expanded ? "折叠会话" : "展开会话") {
-                if expanded { collapsed.insert(scoped.id) } else { collapsed.remove(scoped.id) }
-            }
+            Button(expanded ? "折叠会话" : "展开会话", action: toggleExpansion)
             Button("切换到此项目") { store.focusProject(endpointID: scoped.endpointID, projectID: project.id) }
         }
     }

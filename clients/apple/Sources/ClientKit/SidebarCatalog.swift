@@ -13,6 +13,20 @@ enum SidebarCatalog {
         return trimmedID.isEmpty && trimmedName == defaultProjectID
     }
 
+    /// Use the restored session, not the fallback project selected while connecting.
+    /// Ignore title and activity changes so refreshes don't reopen a manually closed folder.
+    struct SessionLocation: Equatable {
+        let sessionID: String
+        let scopedProjectID: String
+
+        init?(endpointID: String, sessionID: String, sessions: [SessionSummaryDTO]) {
+            guard !sessionID.isEmpty, let session = sessions.first(where: { $0.id == sessionID }),
+                  !session.projectId.isEmpty, !SidebarCatalog.isDefaultProject(id: session.projectId) else { return nil }
+            self.sessionID = sessionID
+            scopedProjectID = "\(endpointID)/\(session.projectId)"
+        }
+    }
+
     /// Projects shown in the sidebar「项目」section and in the composer project picker.
     static func visibleProjects(_ projects: [ProjectDTO]) -> [ProjectDTO] {
         projects.filter { !isDefaultProject(id: $0.id, name: $0.name) }
