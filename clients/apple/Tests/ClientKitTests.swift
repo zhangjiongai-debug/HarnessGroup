@@ -143,7 +143,89 @@ struct ClientKitTestRunner {
         print("Turn phase, total duration and chronological compaction tests passed!")
     }
 
+    @MainActor
+    static func testModelAlignment() async throws {
+        typealias Snapshot = ModelAlignment.Snapshot
+        var a = ModelProfileDTO(id: "shared", name: "主模型", isDefault: true)
+        a.hasApiKey = true
+        a.maskedApiKey = "sk-***"
+        var b = a
+        b.name = "改名"
+        b.isDefault = false
+        b.temperature = 0.4
+        b.extraHeaders = ["X-Project": "demo"]
+        b.compactionModel = "small"
+        b.subagentLightModel = "light"
+        var x = ModelProfileDTO(id: "x", name: "独立创建", kind: .chatGPT)
+        x.oauthEmail = "local@example.com"
+        x.oauthConnected = true
+        x.oauthPlanUsageEnabled = true
+        x.oauthExpiresAtUnixMs = 123
+        var y = x
+        y.id = "y"
+        y.isDefault = true
+        y.model = "other"
+        let unique = ModelProfileDTO(id: "extra", name: "第三端独有")
+        var db = ["A": [a, x], "B": [b, y], "C": [unique]]
+        func snapshots() -> [Snapshot] { db.keys.sorted().map { Snapshot(endpointID: $0, profiles: db[$0]!) } }
+        var plan = try ModelAlignment(snapshots())
+        assert(plan.groups.count == 3 && plan.groups.filter(\.conflict).count == 2)
+        assert(plan.targets == nil && plan.defaults.count == 2)
+        plan.choices["shared"] = "B"
+        plan.choices["x"] = "A"
+        assert(plan.targets == nil)
+        plan.defaultID = "x"
+        let targets = plan.targets!
+        assert(targets[0].changes.first?.isDefault == true)
+        assert(targets[1].expected.profiles.contains { $0.id == "y" && $0.model == x.model && $0.isDefault })
+        assert(targets[2].changes.contains { $0.id == "shared" && $0.extraHeaders == b.extraHeaders && $0.subagentLightModel == "light" })
+        assert(targets.flatMap(\.changes).allSatisfy {
+            !$0.hasApiKey && $0.maskedApiKey.isEmpty && !$0.oauthConnected && $0.oauthEmail.isEmpty
+                && !$0.oauthPlanUsageEnabled && $0.oauthExpiresAtUnixMs == 0
+        })
+
+        // A change on the last endpoint invalidates the whole preview before the first write.
+        db["C"]![0].stream.toggle()
+        do {
+            _ = try await plan.synchronize(read: { db[$0]! }, write: { _, _ in assertionFailure("stale write") })
+            assertionFailure("stale preview accepted")
+        } catch is ModelAlignment.Issue {}
+        db["C"] = [unique]
+        let failed = try await plan.synchronize(read: { db[$0]! }) { id, _ in
+            if id == "A" { throw URLError(.notConnectedToInternet) }
+            // Ignore the other writes to test read-back verification.
+        }
+        assert(failed.count == 3 && failed.allSatisfy { $0.error != nil })
+
+        let results = try await plan.synchronize(read: { db[$0]! }) { id, profile in
+            db[id]!.removeAll { $0.id == profile.id }
+            db[id]!.append(profile)
+        }
+        assert(results.allSatisfy { $0.error == nil })
+        assert(db.values.allSatisfy { $0.count == 3 && $0.filter(\.isDefault).count == 1 })
+        // Server-local credential metadata and list order must not generate new changes.
+        db["C"]![0].oauthReauthRequired = true
+        db["C"]![0].maskedApiKey = "different"
+        db["C"]!.reverse()
+        let repeated = try ModelAlignment(snapshots())
+        assert(repeated.targets?.allSatisfy { $0.changes.isEmpty } == true)
+        let duplicateNames = try ModelAlignment([Snapshot(endpointID: "A", profiles: [x, y]), Snapshot(endpointID: "B", profiles: [])])
+        assert(duplicateNames.groups.count == 2 && duplicateNames.targets?[1].changes.count == 2)
+
+        var moved = x
+        moved.baseUrl = "https://other.example.com"
+        let auth = ["A": [x], "B": [moved]]
+        var redirected = try ModelAlignment(auth.map { Snapshot(endpointID: $0.key, profiles: $0.value) })
+        redirected.choices[x.id] = "B"
+        do {
+            _ = try await redirected.synchronize(read: { auth[$0]! }, write: { _, _ in assertionFailure("OAuth redirect") })
+            assertionFailure("redirected an active OAuth session")
+        } catch is ModelAlignment.Issue {}
+        print("Multi-endpoint model alignment tests passed!")
+    }
+
     static func main() async throws {
+        try await testModelAlignment()
         try testTurnPresentation()
         testControlVersions()
         try testEndpointWorkerUpdates()

@@ -12,6 +12,7 @@ struct ModelSettingsView: View {
     @State private var error: String?
     @State private var saved = false
     @State private var options: [CatalogModel] = []
+    @State private var showingAlignment = false
     @State private var showingModels = false
     @State private var showingCompactionModels = false
     @State private var showingSubagentLightModels = false
@@ -42,8 +43,15 @@ struct ModelSettingsView: View {
                 HStack {
                     Text(profile.id.isEmpty ? "新建模型" : "模型配置").font(.headline)
                     Spacer()
-                    Label(store.currentEndpoint.baseURL, systemImage: "server.rack")
+                    Label(store.endpoint(for: endpointID)?.baseURL ?? "", systemImage: "server.rack")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    if store.endpoints.count > 1 {
+                        Button { showingAlignment = true } label: {
+                            Label("多端对齐…", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .disabled(changed || testing)
+                        .help(changed ? "请先保存或放弃当前修改" : "合并并同步多个控制端的模型配置")
+                    }
                 }.padding(.horizontal, 20).padding(.vertical, 12)
                 editor
                 Divider()
@@ -51,6 +59,11 @@ struct ModelSettingsView: View {
             }
         }
         .disabled(saving || store.isConnecting)
+        .sheet(isPresented: $showingAlignment, onDismiss: {
+            if let current { load(current) } else { selectActiveProfile() }
+        }) {
+            ModelAlignmentView(endpoints: store.endpoints.filter { store.isEndpointConnected($0.id) })
+        }
         .onChange(of: current?.reasoningLevel) { _, _ in
             guard let current, original?.id == current.id else { return }
             if profile.reasoningLevel == original?.reasoningLevel {

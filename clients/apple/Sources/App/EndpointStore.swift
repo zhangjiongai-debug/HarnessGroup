@@ -2596,6 +2596,14 @@ final class EndpointStore: ObservableObject {
         }
     }
 
+    func refreshModelProfiles(endpointID: String) async throws -> [ModelProfileDTO] {
+        let client = try settingsClient(for: endpointID)
+        let profiles = try await client.listModelProfiles()
+        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        updateEndpointState(endpointID) { $0.modelProfiles = profiles }
+        return profiles
+    }
+
     func saveModelProfile(_ profile: ModelProfileDTO, apiKey: String, endpointID: String) async throws -> ModelProfileDTO {
         let client = try settingsClient(for: endpointID)
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
