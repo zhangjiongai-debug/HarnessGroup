@@ -127,13 +127,25 @@ impl TodoRound {
     /// establish success. An unrelated lookup can never clear an older error.
     pub fn apply(self, tools: &ToolSuite) -> Option<Vec<TodoItem>> {
         let mut items = tools.todos.lock().unwrap_or_else(|e| e.into_inner());
-        let pos = items.iter().position(|t| t.status == ACTIVE).or_else(|| {
-            items
-                .iter()
-                .position(|t| Some(&t.id) == self.initial.as_ref() && t.status == DONE)
-        })?;
-        let item = &mut items[pos];
         let from_release = self.release.is_some() && self.error.is_none();
+        let pos = items
+            .iter()
+            .position(|t| t.status == ACTIVE)
+            .or_else(|| {
+                items
+                    .iter()
+                    .position(|t| Some(&t.id) == self.initial.as_ref() && t.status == DONE)
+            })
+            .or_else(|| {
+                from_release.then(|| {
+                    items.iter().position(|t| {
+                        t.status == PENDING
+                            && t.target.starts_with("github:")
+                            && t.outcome != "verified"
+                    })
+                })?
+            })?;
+        let item = &mut items[pos];
         let result = self.error.or_else(|| {
             if self.background {
                 return None;
@@ -200,7 +212,7 @@ impl TodoRound {
         .into();
         item.outcome = result.outcome.into();
         item.reason = result.reason;
-        if item.status == DONE {
+        if item.status == DONE || (from_release && item.status == PENDING) {
             item.status = ACTIVE;
         }
         Some(items.clone())
@@ -262,6 +274,7 @@ impl ToolSuite {
         }
         let mut items = Vec::with_capacity(arr.len());
         let mut active = false;
+        let mut held_back = Vec::new();
         for raw in arr {
             let text = raw["content"].as_str().unwrap_or_default().trim();
             if text.is_empty() {
@@ -298,14 +311,36 @@ impl ToolSuite {
                     t.status = ACTIVE;
                 }
                 "completed" | "done" => {
-                    if (t.target.starts_with("github:")
+                    let needs_release_verify = t.target.starts_with("github:")
                         && t.status != DONE
-                        && t.outcome != "verified")
-                        || (matches!(t.outcome.as_str(), "failed" | "blocked")
-                            && !t.target.is_empty()
-                            && t.source != "attempt")
-                    {
+                        && t.outcome != "verified";
+                    let locked_error = matches!(t.outcome.as_str(), "failed" | "blocked")
+                        && !t.target.is_empty()
+                        && t.source != "attempt";
+                    if needs_release_verify || locked_error {
                         t.status = PENDING;
+                        if needs_release_verify {
+                            if let Some(spec) = t
+                                .target
+                                .strip_prefix("github:")
+                                .filter(|s| !s.is_empty() && *s != "unverified")
+                            {
+                                held_back.push(format!(
+                                    "「{}」仍未通过 GitHub 发布核验（保持 pending），请在工作流完成后通过前台 bash 携带 verify_release=\"{}\" 完成核验。",
+                                    t.content, spec
+                                ));
+                            } else {
+                                held_back.push(format!(
+                                    "「{}」尚未通过 verify_release 核验（保持 pending），请通过前台 bash 携带 verify_release 完成 GitHub 发布核验。",
+                                    t.content
+                                ));
+                            }
+                        } else {
+                            held_back.push(format!(
+                                "「{}」上次校验状态为 {}（保持 pending），请重新执行并通过对应校验后再标记完成。",
+                                t.content, t.outcome
+                            ));
+                        }
                     } else {
                         if t.status != DONE && t.outcome != "verified" {
                             t.source = "model".into();
@@ -344,7 +379,16 @@ impl ToolSuite {
             return ToolExecutionOutput::err("complete_on_success requires an in_progress step");
         }
         *guard = items.clone();
-        let mut out = ToolExecutionOutput::ok(format!("Updated {} todo items.", items.len()));
+        let summary = if held_back.is_empty() {
+            format!("Updated {} todo items.", items.len())
+        } else {
+            format!(
+                "Updated {} todo items. Note: {}",
+                items.len(),
+                held_back.join(" ")
+            )
+        };
+        let mut out = ToolExecutionOutput::ok(summary);
         out.updated_todos = Some(items);
         out
     }
@@ -600,5 +644,64 @@ mod tests {
         let bypass_items = bypass_res.updated_todos.unwrap();
         assert_eq!(bypass_items[2].status, PENDING);
         assert_eq!(bypass_items[2].outcome, "blocked");
+        assert!(bypass_res.content.contains("上次校验状态为 blocked"));
+    }
+
+    #[test]
+    fn unverified_release_completion_returns_hint_and_recovers_from_pending() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+
+        // Early verify_release before workflow finishes marks the active step unverified.
+        let mut early = TodoRound::new(&tools.current_todos());
+        early.observe(
+            "bash",
+            &json!({"command": "git push", "verify_release": "o/r ci.yml v1 app,manifest @/tmp/repo"}),
+            "push_1",
+            true,
+            false,
+            Some(Err(ReleaseFailure::Unavailable(
+                "目标提交的工作流尚未完成或未找到，请在工作流完成后重新带 verify_release 核验",
+            ))),
+        );
+        let after_early = early.apply(&tools).unwrap();
+        assert_eq!(after_early[1].outcome, "unverified");
+
+        // Model attempts to mark it completed without re-verifying: held back with explicit hint.
+        let held = tools.exec_todo_write(&json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "pending"}
+        ]}));
+        assert!(!held.is_error);
+        assert!(
+            held.content
+                .contains("verify_release=\"o/r ci.yml v1 app,manifest @/tmp/repo\""),
+            "unexpected content: {}",
+            held.content
+        );
+        let held_items = held.updated_todos.unwrap();
+        assert_eq!(held_items[1].status, PENDING);
+        assert_eq!(held_items[1].outcome, "unverified");
+
+        // Model follows the hint with a verified release receipt even without setting in_progress again.
+        let mut verify = TodoRound::new(&tools.current_todos());
+        verify.observe(
+            "bash",
+            &json!({"command": "true", "verify_release": "o/r ci.yml v1 app,manifest @/tmp/repo"}),
+            "verify_2",
+            false,
+            false,
+            Some(Ok(
+                "github:o/r ci.yml v1 app,manifest 76b44224b014b267aa70355eb729031a2a1a1c17".into(),
+            )),
+        );
+        let mut recovered = verify.apply(&tools).unwrap();
+        assert_eq!(recovered[1].status, ACTIVE);
+        assert_eq!(recovered[1].outcome, "verified");
+        assert_eq!(recovered[1].source, "github");
+        assert!(settle(&mut recovered, ""));
+        assert_eq!(recovered[1].status, DONE);
+        assert!(recovered[1].outcome.is_empty());
     }
 }

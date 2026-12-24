@@ -122,8 +122,8 @@ impl<'a> Release<'a> {
             r#"{resolve} &&
 printf '%s\n' "$sha" &&
 gh api --hostname github.com "repos/{repo}/actions/workflows/{workflow}/runs?head_sha=$sha&per_page=1" --jq '.workflow_runs[0] | {{head_sha,conclusion,status}}' &&
-gh api --hostname github.com 'repos/{repo}/commits/refs%2Ftags%2F{tag}' --jq '{{sha}}' &&
-gh api --hostname github.com 'repos/{repo}/releases/tags/{tag}' --jq '{{tag_name,draft,published_at,assets:[.assets[] | {{name,state,size}}]}}'"#
+{{ tag_json=$(gh api --hostname github.com 'repos/{repo}/commits/refs%2Ftags%2F{tag}' --jq '{{sha}}' 2>/dev/null) && [ -n "$tag_json" ] || tag_json='{{}}'; printf '%s\n' "$tag_json"; }} &&
+{{ rel_json=$(gh api --hostname github.com 'repos/{repo}/releases/tags/{tag}' --jq '{{tag_name,draft,published_at,assets:[.assets[] | {{name,state,size}}]}}' 2>/dev/null) && [ -n "$rel_json" ] || rel_json='{{}}'; printf '%s\n' "$rel_json"; }}"#
         )
     }
 
@@ -142,7 +142,9 @@ gh api --hostname github.com 'repos/{repo}/releases/tags/{tag}' --jq '{{tag_name
             return Err(Unavailable("GitHub 返回结果不完整"));
         };
         if run["head_sha"] != sha || run["status"] != "completed" {
-            return Err(Unavailable("目标提交的工作流尚未完成或未找到"));
+            return Err(Unavailable(
+                "目标提交的工作流尚未完成或未找到，请在工作流完成后重新带 verify_release 核验",
+            ));
         }
         if run["conclusion"] != "success" {
             return Err(Rejected("目标提交的工作流未成功"));
@@ -275,5 +277,27 @@ mod tests {
             verify_release_spec(&json!({"verify_release": 123})),
             Some(Err(_))
         ));
+    }
+
+    #[test]
+    fn missing_tag_and_release_yield_workflow_pending_or_rejected_instead_of_generic_error() {
+        let sha = "76b44224b014b267aa70355eb729031a2a1a1c17";
+        let spec = format!("owner/repo publish.yml v1 app.zip,manifest.json {sha}");
+        let check = Release::parse(&spec).unwrap();
+        let in_progress = format!(
+            "{sha}\n{}\n{{}}\n{{}}",
+            json!({"head_sha": sha, "status": "in_progress", "conclusion": null})
+        );
+        assert!(matches!(
+            check.validate(&in_progress),
+            Err(Unavailable(msg)) if msg.contains("verify_release")
+        ));
+        let missing_tag = format!(
+            "{sha}\n{}\n{{}}\n{{}}",
+            json!({"head_sha": sha, "status": "completed", "conclusion": "success"})
+        );
+        assert!(matches!(check.validate(&missing_tag), Err(Rejected(_))));
+        assert!(check.command().contains("|| tag_json='{}'"));
+        assert!(check.command().contains("|| rel_json='{}'"));
     }
 }
