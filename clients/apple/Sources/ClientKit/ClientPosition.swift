@@ -35,6 +35,7 @@ struct ClientPosition: Codable, Equatable, Sendable {
 struct ClientSessionPreferences: Codable, Equatable, Sendable {
     var modelProfileId: String
     var reasoningEffort: ReasoningLevel
+    var priority: Bool?
     var permissionMode: PermissionModeDTO?
     var updatedAtMs: Int64
 

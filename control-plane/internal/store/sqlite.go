@@ -139,6 +139,7 @@ CREATE TABLE IF NOT EXISTS client_session_preferences (
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     model_profile_id TEXT NOT NULL,
     reasoning_effort TEXT NOT NULL,
+    priority INTEGER NOT NULL DEFAULT 0,
     permission_mode TEXT NOT NULL,
     updated_at_ms INTEGER NOT NULL,
     PRIMARY KEY (session_id, user_key)
@@ -347,6 +348,7 @@ CREATE TABLE IF NOT EXISTS checkpoint_blobs (
 	}
 	for _, alter := range []string{
 		`ALTER TABLE model_profiles ADD COLUMN encrypted_billing TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE client_session_preferences ADD COLUMN priority INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE runs ADD COLUMN pause_reason INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE runs ADD COLUMN pause_detail TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE runs ADD COLUMN goal_unverified_reason TEXT NOT NULL DEFAULT ''`,

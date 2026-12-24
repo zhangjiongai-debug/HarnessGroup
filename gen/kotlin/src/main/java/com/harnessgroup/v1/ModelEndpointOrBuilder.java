@@ -166,4 +166,14 @@ java.lang.String defaultValue);
    */
   com.google.protobuf.ByteString
       getReasoningLevelBytes();
+
+  /**
+   * <pre>
+   * ChatGPT only. When false, omit service_tier from the provider request.
+   * </pre>
+   *
+   * <code>bool priority = 14 [json_name = "priority"];</code>
+   * @return The priority.
+   */
+  boolean getPriority();
 }

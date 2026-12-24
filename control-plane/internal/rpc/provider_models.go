@@ -241,6 +241,7 @@ func fetchModelsPage(client *http.Client, req *http.Request) ([]*v1.ProviderMode
 			id = field(obj, "slug", "id", "model", "name")
 			model.DisplayName = field(obj, "display_name", "displayName", "name")
 			model.DefaultReasoningLevel = field(obj, "default_reasoning_level")
+			model.SupportsPriority = prioritySupport(obj)
 			levels, _ := obj["supported_reasoning_levels"].([]any)
 			seen := make(map[string]bool)
 			for _, item := range levels {
@@ -266,4 +267,35 @@ func fetchModelsPage(client *http.Client, req *http.Request) ([]*v1.ProviderMode
 		}
 	}
 	return models, next, nil
+}
+
+// The current catalog calls Priority "fast". Older catalogs may list only
+// additional_speed_tiers. Missing metadata is not evidence of a denial.
+func prioritySupport(model map[string]any) *bool {
+	var supported *bool
+	for _, key := range []string{"service_tiers", "additional_speed_tiers"} {
+		tiers, ok := model[key].([]any)
+		if !ok {
+			continue
+		}
+		if len(tiers) == 0 {
+			supported = new(bool)
+		}
+		for _, tier := range tiers {
+			id, _ := tier.(string)
+			if obj, ok := tier.(map[string]any); ok {
+				id, _ = obj["id"].(string)
+			}
+			switch strings.ToLower(strings.TrimSpace(id)) {
+			case "priority", "fast":
+				ok := true
+				return &ok
+			case "":
+				continue
+			default:
+				supported = new(bool)
+			}
+		}
+	}
+	return supported
 }

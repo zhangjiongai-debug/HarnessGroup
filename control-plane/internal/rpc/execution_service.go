@@ -943,9 +943,15 @@ func (s *ExecutionService) resolveModelRouting(
 			routing.Lightweight.ReasoningEffort = req.GetLightweightReasoningEffort()
 		}
 	}
+	// Set Priority after cloning auxiliary routes. Never transfer an opt-in to a
+	// different account when a deleted profile falls back to the default.
+	mainEp.Priority = req.MainPriority && !req.CompactContext && mainEp.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT &&
+		(mainID == "" || mainEp.ProfileId == mainID)
 	for _, ep := range []*v1.ModelEndpoint{routing.Main, routing.Lightweight, routing.Evaluator, routing.Auxiliary, routing.SubagentLight} {
 		if ep.GetKind() == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
-			s.oauth.validateReasoning(ctx, ep)
+			if err := s.oauth.validateModelOptions(ctx, ep); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return routing, nil

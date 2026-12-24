@@ -2128,6 +2128,7 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var mainModelProfileId: String?
     var mainReasoningEffort: String?
     var mainReasoningLevel: String?
+    var mainPriority: Bool?
     var evaluatorModelProfileId: String?
     var auxiliaryModelProfileId: String?
     var lightweightModelProfileId: String?

@@ -1106,6 +1106,16 @@ public nonisolated struct HV1ProviderModel: Sendable {
 
   public var supportedReasoningLevels: [HV1SupportedReasoningLevel] = []
 
+  /// Unset if the provider did not advertise speed tiers.
+  public var supportsPriority: Bool {
+    get {_supportsPriority ?? false}
+    set {_supportsPriority = newValue}
+  }
+  /// Returns true if `supportsPriority` has been explicitly set.
+  public var hasSupportsPriority: Bool {self._supportsPriority != nil}
+  /// Clears the value of `supportsPriority`. Subsequent reads from it will return its default value.
+  public mutating func clearSupportsPriority() {self._supportsPriority = nil}
+
   public var id: String = String()
 
   public var displayName: String = String()
@@ -1113,6 +1123,8 @@ public nonisolated struct HV1ProviderModel: Sendable {
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _supportsPriority: Bool? = nil
 }
 
 public nonisolated struct HV1ListProviderModelsResponse: Sendable {
@@ -4479,7 +4491,7 @@ nonisolated extension HV1SupportedReasoningLevel: SwiftProtobuf.Message, SwiftPr
 
 nonisolated extension HV1ProviderModel: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ProviderModel"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0\u{3}default_reasoning_level\0\u{3}supported_reasoning_levels\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_name\0\u{3}default_reasoning_level\0\u{3}supported_reasoning_levels\0\u{3}supports_priority\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4491,12 +4503,17 @@ nonisolated extension HV1ProviderModel: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 2: try { try decoder.decodeSingularStringField(value: &self.displayName) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.defaultReasoningLevel) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.supportedReasoningLevels) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self._supportsPriority) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.id.isEmpty {
       try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
     }
@@ -4509,12 +4526,16 @@ nonisolated extension HV1ProviderModel: SwiftProtobuf.Message, SwiftProtobuf._Me
     if !self.supportedReasoningLevels.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.supportedReasoningLevels, fieldNumber: 4)
     }
+    try { if let v = self._supportsPriority {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 5)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1ProviderModel, rhs: HV1ProviderModel) -> Bool {
     if lhs.defaultReasoningLevel != rhs.defaultReasoningLevel {return false}
     if lhs.supportedReasoningLevels != rhs.supportedReasoningLevels {return false}
+    if lhs._supportsPriority != rhs._supportsPriority {return false}
     if lhs.id != rhs.id {return false}
     if lhs.displayName != rhs.displayName {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}

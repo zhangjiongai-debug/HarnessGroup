@@ -318,6 +318,31 @@ public object ModelEndpointKt {
     public fun clearReasoningLevel() {
       _builder.clearReasoningLevel()
     }
+
+    /**
+     * ```
+     * ChatGPT only. When false, omit service_tier from the provider request.
+     * ```
+     *
+     * `bool priority = 14 [json_name = "priority"];`
+     */
+    public var priority: kotlin.Boolean
+      @kotlin.jvm.JvmName("getPriority")
+        get() = _builder.priority
+      @kotlin.jvm.JvmName("setPriority")
+        set(value) {
+        _builder.priority = value
+      }
+    /**
+     * ```
+     * ChatGPT only. When false, omit service_tier from the provider request.
+     * ```
+     *
+     * `bool priority = 14 [json_name = "priority"];`
+     */
+    public fun clearPriority() {
+      _builder.clearPriority()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

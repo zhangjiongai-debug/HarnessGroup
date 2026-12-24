@@ -54,6 +54,12 @@ func TestResolveModelRoutingCompactionOverrides(t *testing.T) {
 
 	svc := &ExecutionService{store: st, vault: vault}
 
+	// A ChatGPT-only session option cannot enable Priority on an API-key provider.
+	api, err := svc.resolveModelRouting(ctx, &v1.SubmitTurnRequest{MainModelProfileId: "task-high", MainPriority: true}, nil)
+	if err != nil || api.Main.Priority {
+		t.Fatalf("unexpected API-key Priority routing: %v", err)
+	}
+
 	// 1. No override: lightweight stays nil.
 	r, err := svc.resolveModelRouting(ctx, &v1.SubmitTurnRequest{
 		MainModelProfileId: "task-high",

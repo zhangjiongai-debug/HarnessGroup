@@ -882,6 +882,7 @@ mod chatgpt_token_tests {
             tools: vec![],
             prompt_cache_key: None,
             runtime_context: None,
+            is_main_turn: true,
             comparison_response_id: comparison.map(str::to_string),
         }
     }

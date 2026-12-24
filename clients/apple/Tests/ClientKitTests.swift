@@ -817,6 +817,24 @@ struct ClientKitTestRunner {
         let catalog = try JSONDecoder().decode([CatalogModel].self, from: Data(#"[{"id":"a","defaultReasoningLevel":"low","supportedReasoningLevels":[{"effort":"low"},{"effort":"medium"},{"effort":"high"},{"effort":"xhigh"},{"effort":"max"},{"effort":"ultra","description":"Deep"},{"effort":"ultra"},{"effort":"persistent"}]},{"id":"b","supportedReasoningLevels":[{"effort":"max"}]}]"#.utf8))
         let choices = ReasoningOptions(profile: chat, catalog: catalog)
         assert(choices.hasCatalogLevels)
+        assert(choices.supportsPriority == nil)
+        for supported in [true, false] {
+            let model = try JSONDecoder().decode(CatalogModel.self, from: Data("{\"id\":\"a\",\"supportsPriority\":\(supported)}".utf8))
+            assert(ReasoningOptions(profile: chat, catalog: [model]).supportsPriority == supported)
+            assert(ReasoningOptions(profile: profile, catalog: [model]).supportsPriority == false)
+        }
+        let old = try JSONDecoder().decode(ClientSessionPreferences.self, from: Data(#"{"modelProfileId":"a","reasoningEffort":"provider:max","updatedAtMs":123}"#.utf8))
+        assert(old.priority == nil)
+        var enabled = old
+        enabled.priority = true
+        let restored = try JSONDecoder().decode(ClientSessionPreferences.self, from: JSONEncoder().encode(enabled))
+        assert(restored.priority == true && restored.reasoningEffort == .provider("max"))
+        var turn = SubmitTurnRequestDTO(projectId: "p", sessionId: "s", mainReasoningLevel: "max")
+        let standard = try JSONSerialization.jsonObject(with: JSONEncoder().encode(turn)) as! [String: Any]
+        assert(standard["mainPriority"] == nil)
+        turn.mainPriority = restored.priority
+        let fast = try JSONSerialization.jsonObject(with: JSONEncoder().encode(turn)) as! [String: Any]
+        assert(fast["mainPriority"] as? Bool == true && fast["mainReasoningLevel"] as? String == "max")
         assert(choices.levels == [.automatic, .low, .medium, .high, .provider("xhigh"), .provider("max")])
         assert(!choices.levels.contains(.provider("ultra")))
         assert(choices.validated(.provider("ultra")) == .provider("max"))

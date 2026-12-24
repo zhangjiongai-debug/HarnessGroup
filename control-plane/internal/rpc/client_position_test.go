@@ -83,7 +83,7 @@ func TestClientPosition(t *testing.T) {
 		}
 		return res.Preferences
 	}
-	saved := store.ClientSessionPreferences{ModelProfileID: "alpha", ReasoningEffort: "REASONING_EFFORT_HIGH", PermissionMode: "PERMISSION_MODE_AUTO_APPROVE", UpdatedAtMS: 200}
+	saved := store.ClientSessionPreferences{ModelProfileID: "alpha", Priority: true, ReasoningEffort: "REASONING_EFFORT_HIGH", PermissionMode: "PERMISSION_MODE_AUTO_APPROVE", UpdatedAtMS: 200}
 	prefs(alice, b, &saved, 204)
 	older := store.ClientSessionPreferences{ModelProfileID: "beta", ReasoningEffort: "REASONING_EFFORT_UNSPECIFIED", UpdatedAtMS: 100}
 	prefs(alice, b, &older, 409)
@@ -102,6 +102,12 @@ func TestClientPosition(t *testing.T) {
 	}
 	if got := prefs(alice, a, nil, 200); got == nil || *got != older {
 		t.Fatalf("wrong second session: %+v", got)
+	}
+	saved.Priority = false
+	saved.UpdatedAtMS++
+	prefs(alice, b, &saved, 204)
+	if got := prefs(alice, b, nil, 200); got == nil || *got != saved {
+		t.Fatalf("turning Priority off changed other settings: %+v", got)
 	}
 	for user, want := range map[string]*store.ClientPosition{alice: last, bob: first} {
 		if got := request(user, nil, 200); got == nil || *got != *want {

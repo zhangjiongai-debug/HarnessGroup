@@ -47,6 +47,25 @@ public interface ProviderModelOrBuilder extends
       int index);
 
   /**
+   * <pre>
+   * Unset if the provider did not advertise speed tiers.
+   * </pre>
+   *
+   * <code>optional bool supports_priority = 5 [json_name = "supportsPriority"];</code>
+   * @return Whether the supportsPriority field is set.
+   */
+  boolean hasSupportsPriority();
+  /**
+   * <pre>
+   * Unset if the provider did not advertise speed tiers.
+   * </pre>
+   *
+   * <code>optional bool supports_priority = 5 [json_name = "supportsPriority"];</code>
+   * @return The supportsPriority.
+   */
+  boolean getSupportsPriority();
+
+  /**
    * <code>string id = 1 [json_name = "id"];</code>
    * @return The id.
    */

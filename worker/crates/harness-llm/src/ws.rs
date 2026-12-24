@@ -608,6 +608,7 @@ mod tests {
             "input": [{"type": "message", "role": "user", "content": []}],
             "store": false,
             "stream": true,
+            "service_tier": "priority",
             "background": false
         });
         let delta = vec![json!({"type": "function_call_output", "call_id": "c1", "output": "hi"})];
@@ -615,6 +616,7 @@ mod tests {
         assert_eq!(p["type"], "response.create");
         assert!(p.get("stream").is_none());
         assert!(p.get("background").is_none());
+        assert_eq!(p["service_tier"], "priority");
         assert_eq!(p["previous_response_id"], "resp_1");
         assert_eq!(p["input"].as_array().unwrap().len(), 1);
     }
@@ -725,6 +727,7 @@ mod tests {
             tools: vec![],
             prompt_cache_key: Some("sess-ws-42".into()),
             runtime_context: Some("round 1".into()),
+            is_main_turn: true,
             comparison_response_id: None,
         };
         let r1 = client
@@ -858,6 +861,7 @@ mod tests {
             tools: vec![],
             prompt_cache_key: Some("sess-fb".into()),
             runtime_context: None,
+            is_main_turn: true,
             comparison_response_id: None,
         };
         let resp = client

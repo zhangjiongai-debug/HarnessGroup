@@ -348,6 +348,9 @@ pub struct ModelEndpoint {
     pub reasoning_effort: i32,
     #[prost(string, tag="13")]
     pub reasoning_level: ::prost::alloc::string::String,
+    /// ChatGPT only. When false, omit service_tier from the provider request.
+    #[prost(bool, tag="14")]
+    pub priority: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ModelRouting {
@@ -1892,6 +1895,9 @@ pub struct SubmitTurnRequest {
     pub main_reasoning_level: ::prost::alloc::string::String,
     #[prost(string, tag="24")]
     pub lightweight_reasoning_level: ::prost::alloc::string::String,
+    /// Opt in to priority processing for this turn's ChatGPT main model only.
+    #[prost(bool, tag="25")]
+    pub main_priority: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {
@@ -2891,6 +2897,9 @@ pub struct ProviderModel {
     pub default_reasoning_level: ::prost::alloc::string::String,
     #[prost(message, repeated, tag="4")]
     pub supported_reasoning_levels: ::prost::alloc::vec::Vec<SupportedReasoningLevel>,
+    /// Unset if the provider did not advertise speed tiers.
+    #[prost(bool, optional, tag="5")]
+    pub supports_priority: ::core::option::Option<bool>,
     #[prost(string, tag="1")]
     pub id: ::prost::alloc::string::String,
     #[prost(string, tag="2")]

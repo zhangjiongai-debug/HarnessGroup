@@ -143,6 +143,33 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int SUPPORTS_PRIORITY_FIELD_NUMBER = 5;
+  private boolean supportsPriority_ = false;
+  /**
+   * <pre>
+   * Unset if the provider did not advertise speed tiers.
+   * </pre>
+   *
+   * <code>optional bool supports_priority = 5 [json_name = "supportsPriority"];</code>
+   * @return Whether the supportsPriority field is set.
+   */
+  @java.lang.Override
+  public boolean hasSupportsPriority() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * Unset if the provider did not advertise speed tiers.
+   * </pre>
+   *
+   * <code>optional bool supports_priority = 5 [json_name = "supportsPriority"];</code>
+   * @return The supportsPriority.
+   */
+  @java.lang.Override
+  public boolean getSupportsPriority() {
+    return supportsPriority_;
+  }
+
   public static final int ID_FIELD_NUMBER = 1;
   @SuppressWarnings("serial")
   private volatile java.lang.Object id_ = "";
@@ -245,6 +272,9 @@ private static final long serialVersionUID = 0L;
       com.google.protobuf.GeneratedMessage.writeString(output, 3, defaultReasoningLevel_);
     }
     writeSupportedReasoningLevelsField(output);
+    if (((bitField0_ & 0x00000001) != 0)) {
+      output.writeBool(5, supportsPriority_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -267,6 +297,10 @@ private static final long serialVersionUID = 0L;
           }
           size += 1 * count;
         }
+    if (((bitField0_ & 0x00000001) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(5, supportsPriority_);
+    }
     return size;
   }
   @java.lang.Override
@@ -295,6 +329,11 @@ private static final long serialVersionUID = 0L;
         .equals(other.getDefaultReasoningLevel())) return false;
     if (!getSupportedReasoningLevelsList()
         .equals(other.getSupportedReasoningLevelsList())) return false;
+    if (hasSupportsPriority() != other.hasSupportsPriority()) return false;
+    if (hasSupportsPriority()) {
+      if (getSupportsPriority()
+          != other.getSupportsPriority()) return false;
+    }
     if (!getId()
         .equals(other.getId())) return false;
     if (!getDisplayName()
@@ -315,6 +354,11 @@ private static final long serialVersionUID = 0L;
     if (getSupportedReasoningLevelsCount() > 0) {
       hash = (37 * hash) + SUPPORTED_REASONING_LEVELS_FIELD_NUMBER;
       hash = (53 * hash) + getSupportedReasoningLevelsList().hashCode();
+    }
+    if (hasSupportsPriority()) {
+      hash = (37 * hash) + SUPPORTS_PRIORITY_FIELD_NUMBER;
+      hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+          getSupportsPriority());
     }
     hash = (37 * hash) + ID_FIELD_NUMBER;
     hash = (53 * hash) + getId().hashCode();
@@ -458,7 +502,8 @@ private static final long serialVersionUID = 0L;
         supportedReasoningLevels_ = null;
         supportedReasoningLevelsBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000002);;
+      bitField0_ = (bitField0_ & ~0x00000004);;
+      supportsPriority_ = false;
       id_ = "";
       displayName_ = "";
       return this;
@@ -496,10 +541,14 @@ private static final long serialVersionUID = 0L;
       int from_bitField0_ = bitField0_;
       int to_bitField0_ = 0;
       if (((from_bitField0_ & 0x00000001) != 0)) {
+        result.supportsPriority_ = supportsPriority_;
+        to_bitField0_ |= 0x00000001;
+      }
+      if (((from_bitField0_ & 0x00000002) != 0)) {
         result.defaultReasoningLevel_ = defaultReasoningLevel_;
         ;
       }
-      if (((from_bitField0_ & 0x00000002) != 0)) {
+      if (((from_bitField0_ & 0x00000004) != 0)) {
       if (supportedReasoningLevelsBuilder_ == null) {
         supportedReasoningLevels_.makeImmutable();
         result.supportedReasoningLevels_ = supportedReasoningLevels_;
@@ -507,11 +556,11 @@ private static final long serialVersionUID = 0L;
         result.supportedReasoningLevels_ = supportedReasoningLevelsBuilder_.buildProtobufList();
       }
       }
-      if (((from_bitField0_ & 0x00000004) != 0)) {
+      if (((from_bitField0_ & 0x00000008) != 0)) {
         result.id_ = id_;
         ;
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000010) != 0)) {
         result.displayName_ = displayName_;
         ;
       }
@@ -532,14 +581,14 @@ private static final long serialVersionUID = 0L;
       if (other == com.harnessgroup.v1.ProviderModel.getDefaultInstance()) return this;
       if (!other.getDefaultReasoningLevel().isEmpty()) {
         defaultReasoningLevel_ = other.defaultReasoningLevel_;
-        bitField0_ |= 0x00000001;
+        bitField0_ |= 0x00000002;
         onChanged();
       }
       if (supportedReasoningLevelsBuilder_ == null) {
         if (!other.supportedReasoningLevels_.isEmpty()) {
           if (supportedReasoningLevels_.isEmpty()) {
             supportedReasoningLevels_ = other.supportedReasoningLevels_;
-            bitField0_ |= 0x00000002;
+            bitField0_ |= 0x00000004;
           } else {
             ensureSupportedReasoningLevelsIsMutable();
             supportedReasoningLevels_.addAll(other.supportedReasoningLevels_);
@@ -552,25 +601,28 @@ private static final long serialVersionUID = 0L;
             supportedReasoningLevelsBuilder_.dispose();
             supportedReasoningLevelsBuilder_ = null;
             supportedReasoningLevels_ = other.supportedReasoningLevels_;
-            bitField0_ |= 0x00000002;
+            bitField0_ |= 0x00000004;
             supportedReasoningLevelsBuilder_ = 
               com.google.protobuf.GeneratedMessage.alwaysUseFieldBuilders ?
                  internalGetSupportedReasoningLevelsFieldBuilder() : null;
           } else {
             supportedReasoningLevelsBuilder_.addAllMessages(other.supportedReasoningLevels_);
-            bitField0_ |= 0x00000002;
+            bitField0_ |= 0x00000004;
           }
           onChanged();
         }
       }
+      if (other.hasSupportsPriority()) {
+        setSupportsPriority(other.getSupportsPriority());
+      }
       if (!other.getId().isEmpty()) {
         id_ = other.id_;
-        bitField0_ |= 0x00000004;
+        bitField0_ |= 0x00000008;
         onChanged();
       }
       if (!other.getDisplayName().isEmpty()) {
         displayName_ = other.displayName_;
-        bitField0_ |= 0x00000008;
+        bitField0_ |= 0x00000010;
         onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
@@ -599,17 +651,17 @@ private static final long serialVersionUID = 0L;
               break;
             case 10: {
               id_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000004;
+              bitField0_ |= 0x00000008;
               break;
             } // case 10
             case 18: {
               displayName_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000008;
+              bitField0_ |= 0x00000010;
               break;
             } // case 18
             case 26: {
               defaultReasoningLevel_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000001;
+              bitField0_ |= 0x00000002;
               break;
             } // case 26
             case 34: {
@@ -621,11 +673,16 @@ private static final long serialVersionUID = 0L;
                 supportedReasoningLevels_.add(m);
               } else {
                 supportedReasoningLevelsBuilder_.addMessage(m);
-                bitField0_ |= 0x00000002;
+                bitField0_ |= 0x00000004;
                 onChanged();
               }
               break;
             } // case 34
+            case 40: {
+              supportsPriority_ = input.readBool();
+              bitField0_ |= 0x00000001;
+              break;
+            } // case 40
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -686,7 +743,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       defaultReasoningLevel_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -696,7 +753,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearDefaultReasoningLevel() {
       defaultReasoningLevel_ = getDefaultInstance().getDefaultReasoningLevel();
-      bitField0_ = (bitField0_ & ~0x00000001);
+      bitField0_ = (bitField0_ & ~0x00000002);
       onChanged();
       return this;
     }
@@ -710,7 +767,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       defaultReasoningLevel_ = value;
-      bitField0_ |= 0x00000001;
+      bitField0_ |= 0x00000002;
       onChanged();
       return this;
     }
@@ -721,7 +778,7 @@ private static final long serialVersionUID = 0L;
       if (!supportedReasoningLevels_.isModifiable()) {
         supportedReasoningLevels_ = makeMutableCopy(supportedReasoningLevels_);
       }
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
     }
     private com.google.protobuf.RepeatedFieldBuilder<
         com.harnessgroup.v1.SupportedReasoningLevel, com.harnessgroup.v1.SupportedReasoningLevel.Builder, com.harnessgroup.v1.SupportedReasoningLevelOrBuilder> supportedReasoningLevelsBuilder_;
@@ -769,7 +826,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         supportedReasoningLevelsBuilder_.setMessage(index, value);
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       return this;
@@ -793,7 +850,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         supportedReasoningLevelsBuilder_.addMessage(value);
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       return this;
@@ -810,7 +867,7 @@ private static final long serialVersionUID = 0L;
         onChanged();
       } else {
         supportedReasoningLevelsBuilder_.addMessage(index, value);
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       return this;
@@ -843,7 +900,7 @@ private static final long serialVersionUID = 0L;
         supportedReasoningLevelsBuilder_.addAllMessages(values);
       }
       if (getSupportedReasoningLevelsCount() > 0) {
-        bitField0_ |= 0x00000002;;
+        bitField0_ |= 0x00000004;;
       }
       onChanged();
       return this;
@@ -857,7 +914,7 @@ private static final long serialVersionUID = 0L;
       } else {
         supportedReasoningLevelsBuilder_.clear();
       }
-      bitField0_ = (bitField0_ & ~0x00000002);
+      bitField0_ = (bitField0_ & ~0x00000004);
       onChanged();
       return this;
     }
@@ -872,7 +929,7 @@ private static final long serialVersionUID = 0L;
         supportedReasoningLevelsBuilder_.remove(index);
       }
       if (getSupportedReasoningLevelsCount() == 0) {
-        bitField0_ = (bitField0_ & ~0x00000002);;
+        bitField0_ = (bitField0_ & ~0x00000004);;
       }
       onChanged();
       return this;
@@ -910,7 +967,7 @@ private static final long serialVersionUID = 0L;
      * <code>repeated .harness.v1.SupportedReasoningLevel supported_reasoning_levels = 4 [json_name = "supportedReasoningLevels"];</code>
      */
     public com.harnessgroup.v1.SupportedReasoningLevel.Builder addSupportedReasoningLevelsBuilder() {
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return internalGetSupportedReasoningLevelsFieldBuilder().addBuilder(
           com.harnessgroup.v1.SupportedReasoningLevel.getDefaultInstance());
@@ -920,7 +977,7 @@ private static final long serialVersionUID = 0L;
      */
     public com.harnessgroup.v1.SupportedReasoningLevel.Builder addSupportedReasoningLevelsBuilder(
         int index) {
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return internalGetSupportedReasoningLevelsFieldBuilder().addBuilder(
           index, com.harnessgroup.v1.SupportedReasoningLevel.getDefaultInstance());
@@ -944,9 +1001,65 @@ private static final long serialVersionUID = 0L;
                 isClean());
         supportedReasoningLevels_ = null;
       }
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return supportedReasoningLevelsBuilder_;
+    }
+
+    private boolean supportsPriority_ ;
+    /**
+     * <pre>
+     * Unset if the provider did not advertise speed tiers.
+     * </pre>
+     *
+     * <code>optional bool supports_priority = 5 [json_name = "supportsPriority"];</code>
+     * @return Whether the supportsPriority field is set.
+     */
+    @java.lang.Override
+    public boolean hasSupportsPriority() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <pre>
+     * Unset if the provider did not advertise speed tiers.
+     * </pre>
+     *
+     * <code>optional bool supports_priority = 5 [json_name = "supportsPriority"];</code>
+     * @return The supportsPriority.
+     */
+    @java.lang.Override
+    public boolean getSupportsPriority() {
+      return supportsPriority_;
+    }
+    /**
+     * <pre>
+     * Unset if the provider did not advertise speed tiers.
+     * </pre>
+     *
+     * <code>optional bool supports_priority = 5 [json_name = "supportsPriority"];</code>
+     * @param value The supportsPriority to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSupportsPriority(boolean value) {
+
+      supportsPriority_ = value;
+      bitField0_ |= 0x00000001;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Unset if the provider did not advertise speed tiers.
+     * </pre>
+     *
+     * <code>optional bool supports_priority = 5 [json_name = "supportsPriority"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSupportsPriority() {
+      bitField0_ = (bitField0_ & ~0x00000001);
+      supportsPriority_ = false;
+      onChanged();
+      return this;
     }
 
     private java.lang.Object id_ = "";
@@ -992,7 +1105,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       id_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -1002,7 +1115,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearId() {
       id_ = getDefaultInstance().getId();
-      bitField0_ = (bitField0_ & ~0x00000004);
+      bitField0_ = (bitField0_ & ~0x00000008);
       onChanged();
       return this;
     }
@@ -1016,7 +1129,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       id_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -1064,7 +1177,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       displayName_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1074,7 +1187,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearDisplayName() {
       displayName_ = getDefaultInstance().getDisplayName();
-      bitField0_ = (bitField0_ & ~0x00000008);
+      bitField0_ = (bitField0_ & ~0x00000010);
       onChanged();
       return this;
     }
@@ -1088,7 +1201,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       displayName_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }

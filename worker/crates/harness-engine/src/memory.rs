@@ -205,6 +205,7 @@ pub async fn recall_relevant_memories<S: Fn(RunEvent) + Send + Sync>(
             tools: Vec::new(),
             prompt_cache_key: None,
             runtime_context: None,
+            is_main_turn: false,
             comparison_response_id: None,
         };
         match tokio::time::timeout(
@@ -410,6 +411,7 @@ Dialogue:\n{dialogue}"
         tools: Vec::new(),
         prompt_cache_key: None,
         runtime_context: None,
+        is_main_turn: false,
         comparison_response_id: None,
     };
 

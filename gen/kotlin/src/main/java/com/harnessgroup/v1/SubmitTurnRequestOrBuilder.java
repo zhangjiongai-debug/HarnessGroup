@@ -426,4 +426,14 @@ public interface SubmitTurnRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLightweightReasoningLevelBytes();
+
+  /**
+   * <pre>
+   * Opt in to priority processing for this turn's ChatGPT main model only.
+   * </pre>
+   *
+   * <code>bool main_priority = 25 [json_name = "mainPriority"];</code>
+   * @return The mainPriority.
+   */
+  boolean getMainPriority();
 }

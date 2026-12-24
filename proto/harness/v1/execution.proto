@@ -356,6 +356,8 @@ message SubmitTurnRequest {
   optional ReasoningEffort main_reasoning_effort = 22;
   string main_reasoning_level = 23;
   string lightweight_reasoning_level = 24;
+  // Opt in to priority processing for this turn's ChatGPT main model only.
+  bool main_priority = 25;
 }
 
 message SubmitTurnResponse {

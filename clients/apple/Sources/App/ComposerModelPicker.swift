@@ -24,6 +24,9 @@ struct ComposerModelButton: View {
         } label: {
             HStack(spacing: 6) {
                 HStack(spacing: 5) {
+                    if store.priorityOverride == true {
+                        Image(systemName: "bolt.fill").foregroundStyle(.yellow).accessibilityLabel("Priority")
+                    }
                     Text(title).truncationMode(.middle)
                     if let profile, profile.showsReasoning {
                         Text(store.reasoningLevel(for: profile).title).foregroundStyle(.secondary).fixedSize()
@@ -43,6 +46,7 @@ struct ComposerModelButton: View {
         .accessibilityIdentifier("composer-model-button")
         .help(profile.map {
             "当前模型：\($0.name) · \(title)" + ($0.showsReasoning ? " · 思考级别 \(store.reasoningLevel(for: $0).title)" : "")
+                + (store.priorityOverride == true ? " · Priority" : "")
         } ?? "选择模型")
     }
 }
@@ -142,6 +146,9 @@ struct ComposerModelPicker: View {
                     modelRows
                 }
                 Rectangle().fill(.white.opacity(0.09)).frame(height: 1).padding(.vertical, 5)
+                if let profile = store.selectedModelProfile, profile.kind == .chatGPT {
+                    prioritySwitch(for: profile)
+                }
                 ModelSettingsButton(beforeOpen: close) {
                     HStack(spacing: 10) {
                         Image(systemName: "gearshape").foregroundStyle(secondary).frame(width: 20)
@@ -188,6 +195,26 @@ struct ComposerModelPicker: View {
                 if !Task.isCancelled, keyboardLevel == nil { activeID = nil }
             }
         }
+    }
+
+    private func prioritySwitch(for profile: ModelProfileDTO) -> some View {
+        let support = store.reasoningOptions(for: profile).supportsPriority
+        let detail = support == false ? "当前模型不支持" : (support == nil ? "可尝试，可能消耗更多额度" : "可能消耗更多额度")
+        return Toggle(isOn: Binding(get: { store.priorityOverride == true }, set: { store.setPriority($0) })) {
+            HStack(spacing: 10) {
+                Image(systemName: "bolt.fill").foregroundStyle(store.priorityOverride == true ? Color.yellow : secondary).frame(width: 20)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Priority")
+                    Text(detail).font(.caption).foregroundStyle(secondary)
+                }
+                Spacer(minLength: 8)
+            }
+        }
+        .toggleStyle(.switch).controlSize(.small)
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .disabled(support == false)
+        .accessibilityIdentifier("composer-priority-switch")
+        .help("仅对当前会话的 ChatGPT 主模型请求优先处理，不改变思考级别。实际可用性和速度取决于账号及模型。")
     }
 
     private func header(_ title: String, hint: String? = nil) -> some View {

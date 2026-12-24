@@ -276,6 +276,8 @@ message SupportedReasoningLevel {
 message ProviderModel {
   string default_reasoning_level = 3;
   repeated SupportedReasoningLevel supported_reasoning_levels = 4;
+  // Unset if the provider did not advertise speed tiers.
+  optional bool supports_priority = 5;
   string id = 1;
   string display_name = 2;
 }

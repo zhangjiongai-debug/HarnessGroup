@@ -475,6 +475,21 @@ java.lang.String defaultValue) {
     }
   }
 
+  public static final int PRIORITY_FIELD_NUMBER = 14;
+  private boolean priority_ = false;
+  /**
+   * <pre>
+   * ChatGPT only. When false, omit service_tier from the provider request.
+   * </pre>
+   *
+   * <code>bool priority = 14 [json_name = "priority"];</code>
+   * @return The priority.
+   */
+  @java.lang.Override
+  public boolean getPriority() {
+    return priority_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -532,6 +547,9 @@ java.lang.String defaultValue) {
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(reasoningLevel_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 13, reasoningLevel_);
+    }
+    if (priority_ != false) {
+      output.writeBool(14, priority_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -591,6 +609,10 @@ java.lang.String defaultValue) {
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(reasoningLevel_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(13, reasoningLevel_);
     }
+    if (priority_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(14, priority_);
+    }
     return size;
   }
   @java.lang.Override
@@ -643,6 +665,8 @@ java.lang.String defaultValue) {
     if (reasoningEffort_ != other.reasoningEffort_) return false;
     if (!getReasoningLevel()
         .equals(other.getReasoningLevel())) return false;
+    if (getPriority()
+        != other.getPriority()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -687,6 +711,9 @@ java.lang.String defaultValue) {
     hash = (53 * hash) + reasoningEffort_;
     hash = (37 * hash) + REASONING_LEVEL_FIELD_NUMBER;
     hash = (53 * hash) + getReasoningLevel().hashCode();
+    hash = (37 * hash) + PRIORITY_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getPriority());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -857,6 +884,7 @@ java.lang.String defaultValue) {
       internalGetMutableExtraHeaders().clear();
       reasoningEffort_ = 0;
       reasoningLevel_ = "";
+      priority_ = false;
       return this;
     }
 
@@ -943,6 +971,10 @@ java.lang.String defaultValue) {
         result.reasoningLevel_ = reasoningLevel_;
         ;
       }
+      if (((from_bitField0_ & 0x00002000) != 0)) {
+        result.priority_ = priority_;
+
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1010,6 +1042,9 @@ java.lang.String defaultValue) {
         reasoningLevel_ = other.reasoningLevel_;
         bitField0_ |= 0x00001000;
         onChanged();
+      }
+      if (other.getPriority() != false) {
+        setPriority(other.getPriority());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1104,6 +1139,11 @@ java.lang.String defaultValue) {
               bitField0_ |= 0x00001000;
               break;
             } // case 106
+            case 112: {
+              priority_ = input.readBool();
+              bitField0_ |= 0x00002000;
+              break;
+            } // case 112
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -1917,6 +1957,50 @@ java.lang.String defaultValue) {
       checkByteStringIsUtf8(value);
       reasoningLevel_ = value;
       bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+
+    private boolean priority_ ;
+    /**
+     * <pre>
+     * ChatGPT only. When false, omit service_tier from the provider request.
+     * </pre>
+     *
+     * <code>bool priority = 14 [json_name = "priority"];</code>
+     * @return The priority.
+     */
+    @java.lang.Override
+    public boolean getPriority() {
+      return priority_;
+    }
+    /**
+     * <pre>
+     * ChatGPT only. When false, omit service_tier from the provider request.
+     * </pre>
+     *
+     * <code>bool priority = 14 [json_name = "priority"];</code>
+     * @param value The priority to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPriority(boolean value) {
+
+      priority_ = value;
+      bitField0_ |= 0x00002000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * ChatGPT only. When false, omit service_tier from the provider request.
+     * </pre>
+     *
+     * <code>bool priority = 14 [json_name = "priority"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPriority() {
+      bitField0_ = (bitField0_ & ~0x00002000);
+      priority_ = false;
       onChanged();
       return this;
     }

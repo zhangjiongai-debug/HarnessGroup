@@ -817,6 +817,31 @@ public object SubmitTurnRequestKt {
     public fun clearLightweightReasoningLevel() {
       _builder.clearLightweightReasoningLevel()
     }
+
+    /**
+     * ```
+     * Opt in to priority processing for this turn's ChatGPT main model only.
+     * ```
+     *
+     * `bool main_priority = 25 [json_name = "mainPriority"];`
+     */
+    public var mainPriority: kotlin.Boolean
+      @kotlin.jvm.JvmName("getMainPriority")
+        get() = _builder.mainPriority
+      @kotlin.jvm.JvmName("setMainPriority")
+        set(value) {
+        _builder.mainPriority = value
+      }
+    /**
+     * ```
+     * Opt in to priority processing for this turn's ChatGPT main model only.
+     * ```
+     *
+     * `bool main_priority = 25 [json_name = "mainPriority"];`
+     */
+    public fun clearMainPriority() {
+      _builder.clearMainPriority()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

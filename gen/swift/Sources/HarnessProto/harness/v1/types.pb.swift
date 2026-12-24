@@ -1322,6 +1322,9 @@ public nonisolated struct HV1ModelEndpoint: Sendable {
 
   public var reasoningLevel: String = String()
 
+  /// ChatGPT only. When false, omit service_tier from the provider request.
+  public var priority: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3442,7 +3445,7 @@ nonisolated extension HV1AcpAgentSpec: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ModelEndpoint"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}profile_id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{3}api_key\0\u{1}model\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}reasoning_level\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}profile_id\0\u{1}name\0\u{1}kind\0\u{3}base_url\0\u{3}api_key\0\u{1}model\0\u{3}max_tokens\0\u{1}temperature\0\u{1}stream\0\u{3}use_max_completion_tokens\0\u{3}extra_headers\0\u{3}reasoning_effort\0\u{3}reasoning_level\0\u{1}priority\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3463,6 +3466,7 @@ nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 11: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: &self.extraHeaders) }()
       case 12: try { try decoder.decodeSingularEnumField(value: &self.reasoningEffort) }()
       case 13: try { try decoder.decodeSingularStringField(value: &self.reasoningLevel) }()
+      case 14: try { try decoder.decodeSingularBoolField(value: &self.priority) }()
       default: break
       }
     }
@@ -3512,6 +3516,9 @@ nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._Me
     if !self.reasoningLevel.isEmpty {
       try visitor.visitSingularStringField(value: self.reasoningLevel, fieldNumber: 13)
     }
+    if self.priority != false {
+      try visitor.visitSingularBoolField(value: self.priority, fieldNumber: 14)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3529,6 +3536,7 @@ nonisolated extension HV1ModelEndpoint: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.extraHeaders != rhs.extraHeaders {return false}
     if lhs.reasoningEffort != rhs.reasoningEffort {return false}
     if lhs.reasoningLevel != rhs.reasoningLevel {return false}
+    if lhs.priority != rhs.priority {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

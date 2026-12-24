@@ -2965,8 +2965,10 @@ type SubmitTurnRequest struct {
 	MainReasoningEffort       *ReasoningEffort `protobuf:"varint,22,opt,name=main_reasoning_effort,json=mainReasoningEffort,proto3,enum=harness.v1.ReasoningEffort,oneof" json:"main_reasoning_effort,omitempty"`
 	MainReasoningLevel        string           `protobuf:"bytes,23,opt,name=main_reasoning_level,json=mainReasoningLevel,proto3" json:"main_reasoning_level,omitempty"`
 	LightweightReasoningLevel string           `protobuf:"bytes,24,opt,name=lightweight_reasoning_level,json=lightweightReasoningLevel,proto3" json:"lightweight_reasoning_level,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// Opt in to priority processing for this turn's ChatGPT main model only.
+	MainPriority  bool `protobuf:"varint,25,opt,name=main_priority,json=mainPriority,proto3" json:"main_priority,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubmitTurnRequest) Reset() {
@@ -3172,6 +3174,13 @@ func (x *SubmitTurnRequest) GetLightweightReasoningLevel() string {
 		return x.LightweightReasoningLevel
 	}
 	return ""
+}
+
+func (x *SubmitTurnRequest) GetMainPriority() bool {
+	if x != nil {
+		return x.MainPriority
+	}
+	return false
 }
 
 type SubmitTurnResponse struct {
@@ -5532,7 +5541,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\fpause_reason\x18\n" +
 	" \x01(\x0e2\x17.harness.v1.PauseReasonR\vpauseReason\x12!\n" +
 	"\fpause_detail\x18\v \x01(\tR\vpauseDetail\x124\n" +
-	"\x16goal_unverified_reason\x18\f \x01(\tR\x14goalUnverifiedReason\"\x9c\v\n" +
+	"\x16goal_unverified_reason\x18\f \x01(\tR\x14goalUnverifiedReason\"\xc1\v\n" +
 	"\x11SubmitTurnRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
@@ -5564,7 +5573,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"auto_title\x18\x15 \x01(\bR\tautoTitle\x12T\n" +
 	"\x15main_reasoning_effort\x18\x16 \x01(\x0e2\x1b.harness.v1.ReasoningEffortH\x02R\x13mainReasoningEffort\x88\x01\x01\x120\n" +
 	"\x14main_reasoning_level\x18\x17 \x01(\tR\x12mainReasoningLevel\x12>\n" +
-	"\x1blightweight_reasoning_level\x18\x18 \x01(\tR\x19lightweightReasoningLevelB\x1f\n" +
+	"\x1blightweight_reasoning_level\x18\x18 \x01(\tR\x19lightweightReasoningLevel\x12#\n" +
+	"\rmain_priority\x18\x19 \x01(\bR\fmainPriorityB\x1f\n" +
 	"\x1d_lightweight_reasoning_effortB\f\n" +
 	"\n" +
 	"_chat_onlyB\x18\n" +

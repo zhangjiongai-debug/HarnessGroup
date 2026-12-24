@@ -2463,10 +2463,12 @@ type ProviderModel struct {
 	state                    protoimpl.MessageState     `protogen:"open.v1"`
 	DefaultReasoningLevel    string                     `protobuf:"bytes,3,opt,name=default_reasoning_level,json=defaultReasoningLevel,proto3" json:"default_reasoning_level,omitempty"`
 	SupportedReasoningLevels []*SupportedReasoningLevel `protobuf:"bytes,4,rep,name=supported_reasoning_levels,json=supportedReasoningLevels,proto3" json:"supported_reasoning_levels,omitempty"`
-	Id                       string                     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	DisplayName              string                     `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Unset if the provider did not advertise speed tiers.
+	SupportsPriority *bool  `protobuf:"varint,5,opt,name=supports_priority,json=supportsPriority,proto3,oneof" json:"supports_priority,omitempty"`
+	Id               string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	DisplayName      string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ProviderModel) Reset() {
@@ -2511,6 +2513,13 @@ func (x *ProviderModel) GetSupportedReasoningLevels() []*SupportedReasoningLevel
 		return x.SupportedReasoningLevels
 	}
 	return nil
+}
+
+func (x *ProviderModel) GetSupportsPriority() bool {
+	if x != nil && x.SupportsPriority != nil {
+		return *x.SupportsPriority
+	}
+	return false
 }
 
 func (x *ProviderModel) GetId() string {
@@ -7046,12 +7055,14 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\x06source\"S\n" +
 	"\x17SupportedReasoningLevel\x12\x16\n" +
 	"\x06effort\x18\x01 \x01(\tR\x06effort\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\"\xdd\x01\n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\"\xa5\x02\n" +
 	"\rProviderModel\x126\n" +
 	"\x17default_reasoning_level\x18\x03 \x01(\tR\x15defaultReasoningLevel\x12a\n" +
-	"\x1asupported_reasoning_levels\x18\x04 \x03(\v2#.harness.v1.SupportedReasoningLevelR\x18supportedReasoningLevels\x12\x0e\n" +
+	"\x1asupported_reasoning_levels\x18\x04 \x03(\v2#.harness.v1.SupportedReasoningLevelR\x18supportedReasoningLevels\x120\n" +
+	"\x11supports_priority\x18\x05 \x01(\bH\x00R\x10supportsPriority\x88\x01\x01\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"O\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayNameB\x14\n" +
+	"\x12_supports_priority\"O\n" +
 	"\x1aListProviderModelsResponse\x121\n" +
 	"\x06models\x18\x01 \x03(\v2\x19.harness.v1.ProviderModelR\x06models\":\n" +
 	"\x19DeleteModelProfileRequest\x12\x1d\n" +
@@ -7782,6 +7793,7 @@ func file_harness_v1_catalog_cluster_proto_init() {
 		(*ListProviderModelsRequest_ProfileId)(nil),
 		(*ListProviderModelsRequest_Preview)(nil),
 	}
+	file_harness_v1_catalog_cluster_proto_msgTypes[35].OneofWrappers = []any{}
 	file_harness_v1_catalog_cluster_proto_msgTypes[48].OneofWrappers = []any{}
 	file_harness_v1_catalog_cluster_proto_msgTypes[86].OneofWrappers = []any{}
 	file_harness_v1_catalog_cluster_proto_msgTypes[95].OneofWrappers = []any{}

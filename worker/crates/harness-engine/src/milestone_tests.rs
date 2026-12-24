@@ -93,6 +93,7 @@ async fn m03_provider_downgrades_and_single_refresh() {
         tools: vec![],
         prompt_cache_key: None,
         runtime_context: None,
+        is_main_turn: false,
         comparison_response_id: None,
     };
     for (kind, key) in [

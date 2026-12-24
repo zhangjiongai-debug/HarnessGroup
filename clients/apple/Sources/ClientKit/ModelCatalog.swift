@@ -6,6 +6,7 @@ struct CatalogModel: Codable, Identifiable, Equatable, Sendable {
     let displayName: String?
     var defaultReasoningLevel: String? = nil
     var supportedReasoningLevels: [SupportedLevel]? = nil
+    var supportsPriority: Bool? = nil
 
     struct SupportedLevel: Codable, Equatable, Sendable {
         let effort: String
@@ -89,6 +90,9 @@ struct ReasoningOptions {
     let hasCatalogLevels: Bool
     private let model: CatalogModel?
     private let isChatGPT: Bool
+
+    // Older catalogs omit speed tiers. Only an explicit denial should prevent opting in.
+    var supportsPriority: Bool? { isChatGPT ? model?.supportsPriority : false }
 
     init(profile: ModelProfileDTO, catalog: [CatalogModel], compaction: Bool = false) {
         let id = (compaction && !profile.compactionModel.isEmpty ? profile.compactionModel : profile.model)

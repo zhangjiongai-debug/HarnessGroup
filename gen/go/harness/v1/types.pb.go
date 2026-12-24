@@ -2637,8 +2637,10 @@ type ModelEndpoint struct {
 	ExtraHeaders           map[string]string      `protobuf:"bytes,11,rep,name=extra_headers,json=extraHeaders,proto3" json:"extra_headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	ReasoningEffort        ReasoningEffort        `protobuf:"varint,12,opt,name=reasoning_effort,json=reasoningEffort,proto3,enum=harness.v1.ReasoningEffort" json:"reasoning_effort,omitempty"`
 	ReasoningLevel         string                 `protobuf:"bytes,13,opt,name=reasoning_level,json=reasoningLevel,proto3" json:"reasoning_level,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// ChatGPT only. When false, omit service_tier from the provider request.
+	Priority      bool `protobuf:"varint,14,opt,name=priority,proto3" json:"priority,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ModelEndpoint) Reset() {
@@ -2760,6 +2762,13 @@ func (x *ModelEndpoint) GetReasoningLevel() string {
 		return x.ReasoningLevel
 	}
 	return ""
+}
+
+func (x *ModelEndpoint) GetPriority() bool {
+	if x != nil {
+		return x.Priority
+	}
+	return false
 }
 
 type ModelRouting struct {
@@ -5304,7 +5313,7 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	"\x03env\x18\x05 \x03(\v2!.harness.v1.AcpAgentSpec.EnvEntryR\x03env\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe7\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x83\x05\n" +
 	"\rModelEndpoint\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x12\n" +
@@ -5321,7 +5330,8 @@ const file_harness_v1_types_proto_rawDesc = "" +
 	" \x01(\bR\x16useMaxCompletionTokens\x12P\n" +
 	"\rextra_headers\x18\v \x03(\v2+.harness.v1.ModelEndpoint.ExtraHeadersEntryR\fextraHeaders\x12F\n" +
 	"\x10reasoning_effort\x18\f \x01(\x0e2\x1b.harness.v1.ReasoningEffortR\x0freasoningEffort\x12'\n" +
-	"\x0freasoning_level\x18\r \x01(\tR\x0ereasoningLevel\x1a?\n" +
+	"\x0freasoning_level\x18\r \x01(\tR\x0ereasoningLevel\x12\x1a\n" +
+	"\bpriority\x18\x0e \x01(\bR\bpriority\x1a?\n" +
 	"\x11ExtraHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0e\n" +

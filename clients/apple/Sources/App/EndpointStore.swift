@@ -89,7 +89,12 @@ final class EndpointStore: ObservableObject {
     @Published var activeSessionDetail: SessionDetailDTO?
 
     @Published var modelProfiles: [ModelProfileDTO] = []
-    @Published private(set) var selectedModelProfileID: String = ""
+    @Published private(set) var selectedModelProfileID: String = "" {
+        didSet {
+            if oldValue != selectedModelProfileID { sessionPriority = false }
+        }
+    }
+    @Published private var sessionPriority = false
     @Published private var sessionEffort: ReasoningLevel?
     @Published private var sessionPermission: PermissionModeDTO?
     private var lastPreferenceTime: Int64 = 0
@@ -1258,6 +1263,7 @@ final class EndpointStore: ObservableObject {
         selectedSessionID = id
         sessionPermission = nil
         sessionEffort = nil
+        sessionPriority = false
         selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
         currentDraft = drafts.removeValue(forKey: draftKey) ?? ComposerDraft()
         queueRevision += 1
@@ -1858,6 +1864,7 @@ final class EndpointStore: ObservableObject {
             policyOverrideFields: currentPolicyFields
         )
         req.continueRun = true
+        req.mainPriority = priorityOverride
         applyTurnSkillSelection(to: &req)
         let key = draftKey
 
@@ -1951,6 +1958,7 @@ final class EndpointStore: ObservableObject {
             policyOverride: policy,
             policyOverrideFields: currentPolicyFields
         )
+        req.mainPriority = priorityOverride
         applyTurnSkillSelection(to: &req)
 
         Task {
@@ -2526,6 +2534,20 @@ final class EndpointStore: ObservableObject {
         return reasoningOptions(for: profile).validated(level)
     }
 
+    var priorityOverride: Bool? {
+        guard sessionPriority, let profile = selectedModelProfile, profile.kind == .chatGPT,
+              profile.id == selectedModelProfileID else { return nil }
+        return reasoningOptions(for: profile).supportsPriority == false ? nil : true
+    }
+
+    func setPriority(_ enabled: Bool) {
+        guard !loadingSession, activeSessionDetail?.summary?.id == selectedSessionID,
+              let profile = selectedModelProfile, profile.kind == .chatGPT,
+              !enabled || reasoningOptions(for: profile).supportsPriority != false else { return }
+        sessionPriority = enabled
+        saveSessionPreferences()
+    }
+
     private var validatedSessionEffort: ReasoningLevel? {
         guard sessionEffort != nil, let profile = selectedModelProfile else { return nil }
         return reasoningLevel(for: profile)
@@ -2562,6 +2584,7 @@ final class EndpointStore: ObservableObject {
             if modelProfiles.contains(where: { $0.id == saved.modelProfileId }) {
                 selectedModelProfileID = saved.modelProfileId
                 sessionEffort = saved.reasoningEffort
+                sessionPriority = saved.priority == true
             } else if !saved.modelProfileId.isEmpty {
                 composerNotice = "上次选择的模型已不可用，已切换到默认模型。"
             }
@@ -2579,7 +2602,7 @@ final class EndpointStore: ObservableObject {
         lastPreferenceTime = max(lastPreferenceTime + 1, Int64(Date().timeIntervalSince1970 * 1000))
         let saved = ClientSessionPreferences(modelProfileId: selectedModelProfileID,
             reasoningEffort: selectedModelProfile.map { reasoningLevel(for: $0) } ?? .automatic,
-            permissionMode: sessionPermission, updatedAtMs: lastPreferenceTime)
+            priority: priorityOverride, permissionMode: sessionPermission, updatedAtMs: lastPreferenceTime)
         let previous = preferenceWrites[key]
         preferenceWrites[key] = Task {
             await previous?.value

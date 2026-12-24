@@ -1868,6 +1868,7 @@ where
             tools: active_tool_defs.clone(),
             prompt_cache_key: prompt_cache_key.clone(),
             runtime_context,
+            is_main_turn: true,
             comparison_response_id: last_response_id.clone(),
         };
         harness_llm::diagnostics::log_here(
@@ -4535,6 +4536,7 @@ where
         tools: Vec::new(),
         prompt_cache_key,
         runtime_context: None,
+        is_main_turn: false,
         comparison_response_id: None,
     };
     let resp = llm
@@ -4791,6 +4793,7 @@ where
             tools: sub_tools.clone(),
             prompt_cache_key: sub_cache_key,
             runtime_context: sub_runtime_context,
+            is_main_turn: false,
             comparison_response_id: last_sub_response_id.clone(),
         };
         append_correction(&mut req.messages, correction.take());
@@ -4930,6 +4933,7 @@ where
                         Some(format!("hg-sub-{}", task.id))
                     },
                     runtime_context: None,
+                    is_main_turn: false,
                     comparison_response_id: last_sub_response_id.clone(),
                 };
                 let synth_remaining = deadline.saturating_duration_since(std::time::Instant::now());
@@ -5663,6 +5667,7 @@ where
         tools: Vec::new(),
         prompt_cache_key: None,
         runtime_context: None,
+        is_main_turn: false,
         comparison_response_id: None,
     };
 
@@ -6153,6 +6158,7 @@ where
             tools: Vec::new(),
             prompt_cache_key: prompt_cache_key.clone(),
             runtime_context: None,
+            is_main_turn: true,
             comparison_response_id: last_response_id.clone(),
         };
 

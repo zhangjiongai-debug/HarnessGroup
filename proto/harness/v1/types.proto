@@ -280,6 +280,8 @@ message ModelEndpoint {
   map<string, string> extra_headers = 11;
   ReasoningEffort reasoning_effort = 12;
   string reasoning_level = 13;
+  // ChatGPT only. When false, omit service_tier from the provider request.
+  bool priority = 14;
 }
 
 message ModelRouting {

@@ -908,6 +908,21 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int MAIN_PRIORITY_FIELD_NUMBER = 25;
+  private boolean mainPriority_ = false;
+  /**
+   * <pre>
+   * Opt in to priority processing for this turn's ChatGPT main model only.
+   * </pre>
+   *
+   * <code>bool main_priority = 25 [json_name = "mainPriority"];</code>
+   * @return The mainPriority.
+   */
+  @java.lang.Override
+  public boolean getMainPriority() {
+    return mainPriority_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -993,6 +1008,9 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lightweightReasoningLevel_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 24, lightweightReasoningLevel_);
+    }
+    if (mainPriority_ != false) {
+      output.writeBool(25, mainPriority_);
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 40, auxiliaryModelProfileId_);
@@ -1101,6 +1119,10 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(lightweightReasoningLevel_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(24, lightweightReasoningLevel_);
     }
+    if (mainPriority_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(25, mainPriority_);
+    }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(40, auxiliaryModelProfileId_);
     }
@@ -1200,6 +1222,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getMainReasoningLevel())) return false;
     if (!getLightweightReasoningLevel()
         .equals(other.getLightweightReasoningLevel())) return false;
+    if (getMainPriority()
+        != other.getMainPriority()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1289,6 +1313,9 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getMainReasoningLevel().hashCode();
     hash = (37 * hash) + LIGHTWEIGHT_REASONING_LEVEL_FIELD_NUMBER;
     hash = (53 * hash) + getLightweightReasoningLevel().hashCode();
+    hash = (37 * hash) + MAIN_PRIORITY_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getMainPriority());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1478,6 +1505,7 @@ private static final long serialVersionUID = 0L;
       mainReasoningEffort_ = 0;
       mainReasoningLevel_ = "";
       lightweightReasoningLevel_ = "";
+      mainPriority_ = false;
       return this;
     }
 
@@ -1622,6 +1650,10 @@ private static final long serialVersionUID = 0L;
         result.lightweightReasoningLevel_ = lightweightReasoningLevel_;
         ;
       }
+      if (((from_bitField0_ & 0x02000000) != 0)) {
+        result.mainPriority_ = mainPriority_;
+
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1750,6 +1782,9 @@ private static final long serialVersionUID = 0L;
         lightweightReasoningLevel_ = other.lightweightReasoningLevel_;
         bitField0_ |= 0x01000000;
         onChanged();
+      }
+      if (other.getMainPriority() != false) {
+        setMainPriority(other.getMainPriority());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1890,6 +1925,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x01000000;
               break;
             } // case 194
+            case 200: {
+              mainPriority_ = input.readBool();
+              bitField0_ |= 0x02000000;
+              break;
+            } // case 200
             case 322: {
               auxiliaryModelProfileId_ = input.readStringRequireUtf8();
               bitField0_ |= 0x00080000;
@@ -4049,6 +4089,50 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       lightweightReasoningLevel_ = value;
       bitField0_ |= 0x01000000;
+      onChanged();
+      return this;
+    }
+
+    private boolean mainPriority_ ;
+    /**
+     * <pre>
+     * Opt in to priority processing for this turn's ChatGPT main model only.
+     * </pre>
+     *
+     * <code>bool main_priority = 25 [json_name = "mainPriority"];</code>
+     * @return The mainPriority.
+     */
+    @java.lang.Override
+    public boolean getMainPriority() {
+      return mainPriority_;
+    }
+    /**
+     * <pre>
+     * Opt in to priority processing for this turn's ChatGPT main model only.
+     * </pre>
+     *
+     * <code>bool main_priority = 25 [json_name = "mainPriority"];</code>
+     * @param value The mainPriority to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMainPriority(boolean value) {
+
+      mainPriority_ = value;
+      bitField0_ |= 0x02000000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Opt in to priority processing for this turn's ChatGPT main model only.
+     * </pre>
+     *
+     * <code>bool main_priority = 25 [json_name = "mainPriority"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMainPriority() {
+      bitField0_ = (bitField0_ & ~0x02000000);
+      mainPriority_ = false;
       onChanged();
       return this;
     }

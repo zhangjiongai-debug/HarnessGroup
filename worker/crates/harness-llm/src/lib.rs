@@ -84,6 +84,39 @@ pub enum LlmError {
 }
 
 impl LlmError {
+    // HTTP errors and Responses events (SSE or WS) can both reject a service tier.
+    fn with_priority_hint(mut self) -> Self {
+        let text = match &mut self {
+            Self::ApiStatus { body, .. } => body,
+            Self::StreamFailure { message, .. } => message,
+            _ => return self,
+        };
+        let lower = text.to_ascii_lowercase();
+        if (lower.contains("service_tier")
+            || lower.contains("service tier")
+            || lower.contains("priority"))
+            && [
+                "unsupported",
+                "not supported",
+                "not available",
+                "not allowed",
+                "not enabled",
+                "invalid",
+                "not eligible",
+                "does not support",
+                "unrecognized",
+            ]
+            .iter()
+            .any(|marker| lower.contains(marker))
+        {
+            text.insert_str(
+                0,
+                "当前 ChatGPT 账号或模型未接受 Priority，请在模型菜单中关闭 Priority 后重试。 ",
+            );
+        }
+        self
+    }
+
     /// Whether retrying the same request may succeed (transient stream / provider failures).
     pub fn is_retryable(&self) -> bool {
         match self {
@@ -193,6 +226,9 @@ pub struct LlmRequest {
     /// (appended after `input`, outside cache breakpoints per OpenAI Prompt Caching docs)
     /// so the `input` prefix remains 100% append-only and cacheable.
     pub runtime_context: Option<String>,
+    /// Only the interactive agent and chat loops qualify for Priority. Background
+    /// requests may borrow the same endpoint for compaction, evaluation, etc.
+    pub is_main_turn: bool,
     /// Previous Responses API `response.id` from the same run, passed via
     /// `prompt_cache_options.comparison_response_id` (zero-cost, ZDR-compatible)
     /// so OpenAI reports server-side cache miss causes in `prompt_cache_diagnostics`.
@@ -555,6 +591,12 @@ impl ResponsesReplayMeta {
     }
 }
 
+impl LlmRequest {
+    fn requests_priority(&self, endpoint: &ModelEndpoint) -> bool {
+        self.is_main_turn && endpoint.priority && endpoint.kind == ProviderKind::Chatgpt as i32
+    }
+}
+
 #[derive(Clone)]
 pub struct LlmClient {
     credentials: std::sync::Arc<gateway::Credentials>,
@@ -620,8 +662,14 @@ impl LlmClient {
                     .await
             }
             ProviderKind::OpenaiResponses | ProviderKind::Chatgpt => {
-                self.call_openai_responses(endpoint, &secret, req, cancel, &mut on_delta)
-                    .await
+                let result = self
+                    .call_openai_responses(endpoint, &secret, req, cancel, &mut on_delta)
+                    .await;
+                if req.requests_priority(endpoint) {
+                    result.map_err(LlmError::with_priority_hint)
+                } else {
+                    result
+                }
             }
             ProviderKind::Anthropic => {
                 self.call_anthropic(endpoint, &secret, req, cancel, &mut on_delta)
@@ -1745,6 +1793,12 @@ fn provider_error_message(v: &Value, fallback: &str) -> String {
         v.get("response").and_then(|r| r.get("error")),
         v.get("error"),
     ];
+    // Some tier rejections name the field only in `param`, not the message or code.
+    let tier_param = objs
+        .into_iter()
+        .flatten()
+        .chain([v])
+        .any(|o| o.get("param").and_then(Value::as_str) == Some("service_tier"));
     let mut msg: Option<String> = None;
     let mut code: Option<String> = None;
     for o in objs.into_iter().flatten() {
@@ -1792,6 +1846,9 @@ fn provider_error_message(v: &Value, fallback: &str) -> String {
         if !msg.contains(&code) {
             msg = format!("{msg} ({code})");
         }
+    }
+    if tier_param && !msg.contains("service_tier") {
+        msg = format!("service_tier: {msg}");
     }
     sanitize_body_preview(&msg)
 }
@@ -2509,6 +2566,9 @@ fn build_openai_responses_body_with_meta(
                 "comparison_response_id": prev_id.trim(),
             });
         }
+    }
+    if req.requests_priority(endpoint) {
+        body["service_tier"] = json!("priority");
     }
     if !is_chatgpt && endpoint.max_tokens > 0 {
         body["max_output_tokens"] = json!(endpoint.max_tokens);
@@ -3296,6 +3356,36 @@ mod tests {
     }
 
     #[test]
+    fn priority_only_applies_to_opted_in_chatgpt_main_turns() {
+        let mut ep = ModelEndpoint {
+            kind: ProviderKind::Chatgpt as i32,
+            model: "gpt-5".into(),
+            ..Default::default()
+        };
+        let mut req = request();
+        assert!(build_openai_responses_body(&ep, &req)
+            .get("service_tier")
+            .is_none());
+        ep.priority = true;
+        let fast = build_openai_responses_body(&ep, &req);
+        assert_eq!(fast["service_tier"], "priority");
+        assert!(fast.get("reasoning").is_none());
+        ep.reasoning_level = "max".into();
+        let max = build_openai_responses_body(&ep, &req);
+        assert_eq!(max["service_tier"], "priority");
+        assert_eq!(max["reasoning"], json!({"effort":"max"}));
+        req.is_main_turn = false;
+        let summary = build_openai_responses_body(&ep, &req);
+        assert!(summary.get("service_tier").is_none());
+        assert_eq!(summary["reasoning"], max["reasoning"]);
+        req.is_main_turn = true;
+        ep.kind = ProviderKind::OpenaiResponses as i32;
+        assert!(build_openai_responses_body(&ep, &req)
+            .get("service_tier")
+            .is_none());
+    }
+
+    #[test]
     fn chatgpt_responses_body_omits_restricted_fields_and_namespaces_tools() {
         let ep = ModelEndpoint {
             kind: ProviderKind::Chatgpt as i32,
@@ -3327,6 +3417,7 @@ mod tests {
             }],
             prompt_cache_key: None,
             runtime_context: None,
+            is_main_turn: true,
             comparison_response_id: None,
         };
         let body = build_openai_responses_body(&ep, &req);
@@ -3381,6 +3472,7 @@ mod tests {
             tools: vec![],
             prompt_cache_key: Some("hg-sess-astra".to_string()),
             runtime_context: Some("<runtime-context>\nround 2\n</runtime-context>".to_string()),
+            is_main_turn: true,
             comparison_response_id: None,
         };
         let body = build_openai_responses_body(&ep_astra, &req);
@@ -3426,6 +3518,7 @@ mod tests {
             tools: vec![],
             prompt_cache_key: Some("hg-sess-bp".to_string()),
             runtime_context: None,
+            is_main_turn: true,
             comparison_response_id: None,
         }
     }
@@ -3599,6 +3692,7 @@ mod tests {
             tools: vec![],
             prompt_cache_key: None,
             runtime_context: None,
+            is_main_turn: true,
             comparison_response_id: None,
         }
     }
@@ -3773,6 +3867,7 @@ mod tests {
             tools: vec![],
             prompt_cache_key: Some("hg-sess-123".to_string()),
             runtime_context: None,
+            is_main_turn: true,
             comparison_response_id: Some("resp_prev_123".to_string()),
         };
         let body_diag = build_openai_responses_body(&ep, &req);
@@ -3808,6 +3903,7 @@ mod tests {
             }],
             prompt_cache_key: None,
             runtime_context: None,
+            is_main_turn: true,
             comparison_response_id: None,
         };
         let body = build_anthropic_body(&ep, &req);
@@ -3836,6 +3932,46 @@ mod tests {
         match res {
             Ok(r) => panic!("expected error, got Ok with {} blocks", r.blocks.len()),
             Err(e) => e.to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn priority_rejection_hint_requires_an_opted_in_request_and_a_tier_error() {
+        let tier =
+            json!({"param":"service_tier", "code":"unsupported_value", "message":"Invalid value"});
+        let failed = json!({"type":"response.failed", "response":{"error":tier}});
+        let other =
+            json!({"type":"error", "error":{"code":"invalid_prompt", "message":"Bad prompt"}});
+        for (status, error, enabled, expect_hint) in [
+            ("400 Bad Request", json!({"error":tier}), true, true),
+            ("200 OK", failed.clone(), true, true),
+            ("200 OK", failed, false, false),
+            ("200 OK", other, true, false),
+        ] {
+            let stream = status == "200 OK";
+            let (url, _) = serve_once(Canned {
+                status,
+                content_type: Some(if stream {
+                    "text/event-stream"
+                } else {
+                    "application/json"
+                }),
+                body: if stream {
+                    format!("data: {error}\n\n")
+                } else {
+                    error.to_string()
+                },
+            })
+            .await;
+            let mut ep = endpoint(ProviderKind::Chatgpt, url, true);
+            ep.priority = enabled;
+            let err = call(&ep).await.0.unwrap_err();
+            assert!(!err.is_retryable(), "{err}");
+            assert_eq!(
+                err.to_string().contains("关闭 Priority"),
+                expect_hint,
+                "{err}"
+            );
         }
     }
 
@@ -4236,6 +4372,7 @@ mod tests {
             }],
             tools: tools.clone(),
             prompt_cache_key: Some("sess-123".to_string()),
+            is_main_turn: true,
             comparison_response_id: None,
         };
         let mut req_turn2 = req_turn1.clone();

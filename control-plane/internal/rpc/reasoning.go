@@ -2,9 +2,11 @@ package rpc
 
 import (
 	"context"
-	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
+	"errors"
 	"strings"
 	"time"
+
+	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 )
 
 type reasoningSnapshot struct {
@@ -22,13 +24,13 @@ func (m *ChatGPTOAuthManager) rememberReasoning(id string, models []*v1.Provider
 }
 
 // Validate after all session and compaction overrides. Omission selects the provider default.
-func (m *ChatGPTOAuthManager) validateReasoning(ctx context.Context, ep *v1.ModelEndpoint) {
+func (m *ChatGPTOAuthManager) validateModelOptions(ctx context.Context, ep *v1.ModelEndpoint) error {
 	effort := strings.TrimSpace(ep.ReasoningLevel)
-	if effort == "" {
-		if ep.ReasoningEffort == 0 {
-			return
-		}
+	if effort == "" && ep.ReasoningEffort != 0 {
 		effort = strings.ToLower(strings.TrimPrefix(ep.ReasoningEffort.String(), "REASONING_EFFORT_"))
+	}
+	if effort == "" && !ep.Priority {
+		return nil
 	}
 	// "ultra" is a catalog preset (max reasoning with automatic task delegation), not a
 	// Responses API reasoning.effort value; the API rejects it with HTTP 400. Send "max".
@@ -53,15 +55,20 @@ func (m *ChatGPTOAuthManager) validateReasoning(ctx context.Context, ep *v1.Mode
 			snapshot = m.rememberReasoning(ep.ProfileId, models)
 		}
 	}
-	supported := snapshot.models[modelID].GetSupportedReasoningLevels()
-	if len(supported) == 0 {
-		return
+	model := snapshot.models[modelID]
+	if ep.Priority && model != nil && model.SupportsPriority != nil && !model.GetSupportsPriority() {
+		return errors.New("当前 ChatGPT 模型不支持 Priority，请在模型菜单中关闭 Priority 或更换模型")
+	}
+	supported := model.GetSupportedReasoningLevels()
+	if effort == "" || len(supported) == 0 {
+		return nil
 	}
 	for _, level := range supported {
 		if level.Effort == effort {
-			return
+			return nil
 		}
 	}
 	ep.ReasoningEffort = 0
 	ep.ReasoningLevel = ""
+	return nil
 }

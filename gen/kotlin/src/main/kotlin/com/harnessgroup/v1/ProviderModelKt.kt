@@ -118,6 +118,42 @@ public object ProviderModelKt {
     }
 
     /**
+     * ```
+     * Unset if the provider did not advertise speed tiers.
+     * ```
+     *
+     * `optional bool supports_priority = 5 [json_name = "supportsPriority"];`
+     */
+    public var supportsPriority: kotlin.Boolean
+      @kotlin.jvm.JvmName("getSupportsPriority")
+        get() = _builder.supportsPriority
+      @kotlin.jvm.JvmName("setSupportsPriority")
+        set(value) {
+        _builder.supportsPriority = value
+      }
+    /**
+     * ```
+     * Unset if the provider did not advertise speed tiers.
+     * ```
+     *
+     * `optional bool supports_priority = 5 [json_name = "supportsPriority"];`
+     */
+    public fun clearSupportsPriority() {
+      _builder.clearSupportsPriority()
+    }
+    /**
+     * ```
+     * Unset if the provider did not advertise speed tiers.
+     * ```
+     *
+     * `optional bool supports_priority = 5 [json_name = "supportsPriority"];`
+     * @return Whether the supportsPriority field is set.
+     */
+    public fun hasSupportsPriority(): kotlin.Boolean {
+      return _builder.hasSupportsPriority()
+    }
+
+    /**
      * `string id = 1 [json_name = "id"];`
      */
     public var id: kotlin.String
