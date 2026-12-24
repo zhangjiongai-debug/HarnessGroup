@@ -36,6 +36,24 @@ struct ClusterNodeRow<Summary: View, Action: View, Details: View>: View {
     }
 }
 
+struct LatestVersionBadge: View {
+    let version: ClusterVersion
+    let status: UpdateStatusDTO?
+
+    var body: some View {
+        if version.isUpToDate, status?.phase.isActive != true, status?.phase != .failed {
+            Text(verbatim: "latest")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.green)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(.green.opacity(0.12), in: Capsule())
+                .fixedSize()
+                .accessibilityLabel("已是最新版本")
+        }
+    }
+}
+
 struct ClusterVersionAction: View {
     let version: ClusterVersion
     let status: UpdateStatusDTO?
@@ -114,6 +132,9 @@ struct EndpointWorkersView: View {
                 .foregroundStyle(online ? Color.green : Color.gray)
                 .accessibilityLabel(online ? "工作节点在线" : "工作节点离线")
             Text(row.id).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(row.id)
+            if online, updates.pendingAction != .check, updates.checkError == nil {
+                LatestVersionBadge(version: version, status: status)
+            }
         } action: {
             if online {
                 if updates.pendingAction == .check {

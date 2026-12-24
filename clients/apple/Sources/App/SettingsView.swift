@@ -600,28 +600,10 @@ private struct EndpointSettingsView: View {
     @State private var adding = false
     @State private var removing: EndpointConfig?
 
-    private var latestVersion: String? {
-        ClusterVersion.newest(store.endpoints.compactMap { endpoint in
-            guard store.isEndpointConnected(endpoint.id) else { return nil }
-            return clusterUpdater.controlStatuses[endpoint.id]?.latestVersion
-        })
-    }
-
     var body: some View {
         Form {
             Section {
-                HStack(spacing: 8) {
-                    Text("控制层最新版本")
-                    Group {
-                        if let latestVersion {
-                            Text("v\(latestVersion)").textSelection(.enabled)
-                        } else if store.isAnyEndpointConnecting || clusterUpdater.controlStatuses.values.contains(where: { $0.phase == .checking }) {
-                            Text("检查中…")
-                        } else {
-                            Text("暂不可用")
-                        }
-                    }
-                    .foregroundStyle(.secondary)
+                HStack {
                     Spacer()
                     Button {
                         adding = true
@@ -629,6 +611,7 @@ private struct EndpointSettingsView: View {
                         Label("添加控制层…", systemImage: "plus")
                     }
                 }
+                .listRowBackground(Color.clear)
             }
             ForEach(store.endpoints) { endpoint in
                 let result = clusterUpdater.workerUpdates[endpoint.id]
@@ -701,6 +684,9 @@ private struct ControlEndpointRow: View {
                 .textSelection(.enabled)
                 .lineLimit(1).truncationMode(.middle)
                 .help(endpoint.baseURL)
+            if ready {
+                LatestVersionBadge(version: version, status: status)
+            }
         } action: {
             if ready {
                 ClusterVersionAction(version: version, status: status) { target in
