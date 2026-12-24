@@ -701,9 +701,6 @@ private struct ControlEndpointRow: View {
                 .textSelection(.enabled)
                 .lineLimit(1).truncationMode(.middle)
                 .help(endpoint.baseURL)
-            if connected, let current = version.current {
-                Text("v\(current)").font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            }
         } action: {
             if ready {
                 ClusterVersionAction(version: version, status: status) { target in
@@ -716,8 +713,12 @@ private struct ControlEndpointRow: View {
             if name != nil || !connected {
                 Text(endpoint.baseURL).font(.callout.monospaced()).foregroundStyle(.secondary)
             }
-            if connected, let info {
-                Text("API \(info.apiVersion) · \(info.os)/\(info.arch)").font(.caption).foregroundStyle(.secondary)
+            if connected {
+                HStack(spacing: 10) {
+                    if let current = version.current { Text("v\(current)").fixedSize() }
+                    if let info { Text("API \(info.apiVersion) · \(info.os)/\(info.arch)") }
+                }
+                .font(.caption).foregroundStyle(.secondary)
             }
             if let error = store.endpointError(endpoint.id), !error.isEmpty {
                 Text(error).font(.caption).foregroundStyle(.red)
