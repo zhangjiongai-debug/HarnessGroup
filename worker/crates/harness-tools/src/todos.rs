@@ -30,6 +30,13 @@ fn is_release_target(target: &str) -> bool {
     target.starts_with("github:") && target != "github:unverified"
 }
 
+fn same_tool_kind(a: &str, b: &str) -> bool {
+    match (a.split_once(':'), b.split_once(':')) {
+        (Some((ta, _)), Some((tb, _))) => !ta.is_empty() && ta == tb,
+        _ => false,
+    }
+}
+
 impl TodoRound {
     pub fn new(items: &[TodoItem]) -> Self {
         Self {
@@ -177,11 +184,16 @@ impl TodoRound {
         {
             return None;
         }
+        let same_tool_recovery = item.outcome == "failed"
+            && self.declared
+            && result.outcome == "verified"
+            && same_tool_kind(&item.target, &result.target);
         if matches!(item.outcome.as_str(), "failed" | "blocked")
             && !item.target.is_empty()
             && item.target != result.target
             && item.source != "attempt"
             && !(new_release && old_release)
+            && !same_tool_recovery
         {
             return None;
         }
@@ -825,5 +837,89 @@ mod tests {
         assert!(settle(&mut recovered, ""));
         assert_eq!(recovered[1].status, DONE);
         assert!(recovered[1].outcome.is_empty());
+    }
+
+    #[test]
+    fn declared_failure_recovers_with_modified_same_tool_check_but_not_unrelated_tool() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+
+        // First declared bash verification fails.
+        let mut first = TodoRound::new(&tools.current_todos());
+        first.observe(
+            "todo_write",
+            &json!({"complete_on_success": true}),
+            "decl_1",
+            false,
+            false,
+            None,
+        );
+        first.observe(
+            "bash",
+            &json!({"command": "git diff && ./run_tests.sh"}),
+            "bash_fail",
+            true,
+            false,
+            None,
+        );
+        let after_fail = first.apply(&tools).unwrap();
+        assert_eq!(after_fail[1].outcome, "failed");
+        assert_eq!(after_fail[1].source, "tool");
+
+        // An unrelated tool (glob) with complete_on_success=true cannot clear the bash failure.
+        let mut unrelated = TodoRound::new(&tools.current_todos());
+        unrelated.observe(
+            "todo_write",
+            &json!({"complete_on_success": true}),
+            "decl_2",
+            false,
+            false,
+            None,
+        );
+        unrelated.observe(
+            "glob",
+            &json!({"pattern": "*.swift"}),
+            "glob_ok",
+            false,
+            false,
+            None,
+        );
+        assert!(unrelated.apply(&tools).is_none());
+
+        // A modified bash verification command passing with complete_on_success=true recovers it.
+        let mut retry = TodoRound::new(&tools.current_todos());
+        retry.observe(
+            "todo_write",
+            &json!({"complete_on_success": true}),
+            "decl_3",
+            false,
+            false,
+            None,
+        );
+        retry.observe(
+            "bash",
+            &json!({"command": "./run_tests.sh && ./build_app.sh"}),
+            "bash_pass",
+            false,
+            false,
+            None,
+        );
+        let after_pass = retry.apply(&tools).unwrap();
+        assert_eq!(after_pass[1].outcome, "verified");
+        assert_eq!(after_pass[1].tool_use_id, "bash_pass");
+        assert!(after_pass[1].reason.is_empty());
+
+        // Advancing to the next step now marks the recovered step completed cleanly.
+        let complete = tools.exec_todo_write(&json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "in_progress"}
+        ]}));
+        assert!(!complete.is_error);
+        assert!(!complete.content.contains("Note:"));
+        let final_items = complete.updated_todos.unwrap();
+        assert_eq!(final_items[1].status, DONE);
+        assert!(final_items[1].outcome.is_empty());
+        assert_eq!(final_items[2].status, ACTIVE);
     }
 }
