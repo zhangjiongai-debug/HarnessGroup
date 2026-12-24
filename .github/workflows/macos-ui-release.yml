@@ -43,7 +43,7 @@ jobs:
           APP_VERSION="$APP_VERSION" \
           APP_BUILD="$BUILD_NUM" \
           APP_COMMIT="$SHORT_SHA" \
-          BUILD_UNIVERSAL=1 \
+          BUILD_UNIVERSAL=0 \
           ./clients/apple/scripts/build_macos_app.sh
 
           ditto -c -k --sequesterRsrc --keepParent dist/HarnessGroup.app dist/HarnessGroup-macos.zip
