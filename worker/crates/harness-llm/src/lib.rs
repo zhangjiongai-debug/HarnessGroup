@@ -458,9 +458,26 @@ struct ResponsesCallMeta {
 struct ResponsesReplayMeta {
     messages: HashMap<String, ResponsesMessageMeta>,
     calls: HashMap<String, ResponsesCallMeta>,
+    turn_states: HashMap<String, String>,
 }
 
 impl ResponsesReplayMeta {
+    fn record_turn_state(&mut self, cache_key: &str, state: &str) {
+        let key = cache_key.trim();
+        let val = state.trim();
+        if key.is_empty() || val.is_empty() {
+            return;
+        }
+        if self.turn_states.len() > 2048 {
+            self.turn_states.clear();
+        }
+        self.turn_states.insert(key.to_string(), val.to_string());
+    }
+
+    fn turn_state(&self, cache_key: &str) -> Option<String> {
+        self.turn_states.get(cache_key.trim()).cloned()
+    }
+
     fn record_from_completed(&mut self, v: &Value) {
         if self.messages.len() > 2048 {
             self.messages.clear();
@@ -910,8 +927,47 @@ impl LlmClient {
         for (k, v) in &endpoint.extra_headers {
             builder = builder.header(k, v);
         }
+        let has_explicit_turn_state = endpoint
+            .extra_headers
+            .keys()
+            .any(|k| k.eq_ignore_ascii_case("x-codex-turn-state"));
+        if !has_explicit_turn_state {
+            if let Some(cache_key) = req
+                .prompt_cache_key
+                .as_deref()
+                .map(str::trim)
+                .filter(|k| !k.is_empty())
+            {
+                if let Some(state) = self
+                    .responses_meta
+                    .lock()
+                    .ok()
+                    .and_then(|m| m.turn_state(cache_key))
+                {
+                    builder = builder.header("x-codex-turn-state", state);
+                }
+            }
+        }
 
         let resp = self.send_json(builder, body, endpoint, cancel).await?;
+        if let Some(cache_key) = req
+            .prompt_cache_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+        {
+            if let Some(turn_state) = resp
+                .headers()
+                .get("x-codex-turn-state")
+                .and_then(|v| v.to_str().ok())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                if let Ok(mut rm) = self.responses_meta.lock() {
+                    rm.record_turn_state(cache_key, turn_state);
+                }
+            }
+        }
         let meta = ResponseMeta::from_response(&resp);
 
         let mut final_resp: Option<LlmResponse> = None;
@@ -4185,5 +4241,84 @@ mod tests {
         assert_eq!(items[2]["type"], "message");
         assert_eq!(items[2]["phase"], "final_answer");
         assert_eq!(items[2]["status"], "completed");
+    }
+
+    #[tokio::test]
+    async fn responses_captures_and_echoes_codex_turn_state_header() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let seen_requests = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let seen_clone = seen_requests.clone();
+        tokio::spawn(async move {
+            for turn in 0..2 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut buf = Vec::new();
+                let mut tmp = [0u8; 4096];
+                loop {
+                    let n = socket.read(&mut tmp).await.unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&tmp[..n]);
+                    let text = String::from_utf8_lossy(&buf).to_string();
+                    if let Some(pos) = text.find("\r\n\r\n") {
+                        let headers = &text[..pos];
+                        let len = headers
+                            .lines()
+                            .find_map(|l| {
+                                let (k, v) = l.split_once(':')?;
+                                k.eq_ignore_ascii_case("content-length")
+                                    .then(|| v.trim().parse::<usize>().unwrap_or(0))
+                            })
+                            .unwrap_or(0);
+                        if buf.len() >= pos + 4 + len {
+                            break;
+                        }
+                    }
+                }
+                seen_clone
+                    .lock()
+                    .unwrap()
+                    .push(String::from_utf8_lossy(&buf).to_string());
+                let body = r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"ok"}]}]}"#;
+                let turn_header = if turn == 0 {
+                    "x-codex-turn-state: ts-sticky-1\r\n"
+                } else {
+                    ""
+                };
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n{turn_header}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(resp.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            }
+        });
+
+        let client = LlmClient::new();
+        let ep = endpoint(ProviderKind::Chatgpt, format!("http://{addr}"), false);
+        let mut req = request();
+        req.prompt_cache_key = Some("hg-sticky-sess".to_string());
+
+        let _ = client
+            .complete_streaming(&ep, &req, &CancellationToken::new(), |_| {})
+            .await
+            .unwrap();
+        let _ = client
+            .complete_streaming(&ep, &req, &CancellationToken::new(), |_| {})
+            .await
+            .unwrap();
+
+        let reqs = seen_requests.lock().unwrap();
+        assert_eq!(reqs.len(), 2);
+        assert!(!reqs[0].to_ascii_lowercase().contains("x-codex-turn-state"));
+        assert!(
+            reqs[1]
+                .to_ascii_lowercase()
+                .contains("x-codex-turn-state: ts-sticky-1"),
+            "second request missing sticky header: {}",
+            reqs[1]
+        );
     }
 }

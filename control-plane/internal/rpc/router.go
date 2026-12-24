@@ -105,7 +105,11 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 			}
 		}()
 	}
-	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(tunnel, connect.WithInterceptors(DiagInterceptor()))
+	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(
+		tunnel,
+		connect.WithInterceptors(DiagInterceptor()),
+		connect.WithReadMaxBytes(64*1024*1024),
+	)
 	mux.Handle(tunPath, tunH)
 
 	mux.Handle("/api/v1/artifacts", artHandler)

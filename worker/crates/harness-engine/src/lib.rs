@@ -36,6 +36,7 @@ use harness_tools::permissions::{evaluate_permission, is_read_only_shell, Permis
 use harness_tools::skills::{materialize_resolved_skills, resolve_skills, ResolvedSkill};
 use harness_tools::tool_access::{AgentRole, ToolAccessConfig};
 use harness_tools::{EphemeralGitHubAuth, ToolSuite};
+use prost::Message as _;
 use serde_json::Value;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -1542,6 +1543,9 @@ where
     // inference replica and hit the OpenAI/ChatGPT prompt cache.
     let prompt_cache_key = Some(format!("hg-{}", bundle.session_id));
     let compaction_cfg = CompactionConfig::from_endpoint(&policy, &main_model);
+    const CACHE_MISS_BREAKER_THRESHOLD: usize = 3;
+    const CACHE_MISS_BREAKER_MIN_INPUT_TOKENS: i64 = 16_000;
+    let mut consecutive_cache_misses: usize = 0;
     let mut last_usage_snapshot: Option<UsageSnapshot> = None;
     let mut last_response_id: Option<String> = None;
     let mut stall_tracker = InvestigationStallTracker {
@@ -1634,13 +1638,19 @@ where
 
         harness_llm::diagnostics::set_round(round as i64, "main");
         let requested = std::mem::take(&mut compact_requested);
-        let over = compaction_cfg.exceeds_budget(&messages, last_usage_snapshot);
-        let aged = !compaction_cfg.preserve_prefix
+        let effective_preserve_prefix =
+            compaction_cfg.preserve_prefix && consecutive_cache_misses < CACHE_MISS_BREAKER_THRESHOLD;
+        let effective_compaction_cfg = CompactionConfig {
+            preserve_prefix: effective_preserve_prefix,
+            ..compaction_cfg.clone()
+        };
+        let over = effective_compaction_cfg.exceeds_budget(&messages, last_usage_snapshot);
+        let aged = !effective_preserve_prefix
             && aged_consumed_tool_result_chars(&messages) > AGED_TOOL_RESULT_CHAR_BUDGET;
         let snip_needed = messages.len() > SNIP_TRIGGER;
         let diag_before_messages = messages.len();
         let diag_before_chars =
-            estimate_message_chars(&messages, compaction_cfg.include_thinking);
+            estimate_message_chars(&messages, effective_compaction_cfg.include_thinking);
         let diag_snapshot_before =
             last_usage_snapshot.map(|s| (s.input_tokens, s.message_chars));
         let mut diag_action = "none";
@@ -1648,12 +1658,16 @@ where
         if requested || over || aged || snip_needed {
             archive.capture(&messages);
             let mut candidate = messages.clone();
-            if !compaction_cfg.preserve_prefix && (requested || over) {
+            if !effective_preserve_prefix && (requested || over) {
                 context::age_images(&mut candidate);
             }
             let end = context::pending_start(&candidate);
             let diag_pre_prepare = candidate.clone();
-            prepare_messages_for_llm(&mut candidate[..end], last_usage_snapshot, &compaction_cfg);
+            prepare_messages_for_llm(
+                &mut candidate[..end],
+                last_usage_snapshot,
+                &effective_compaction_cfg,
+            );
             if snip_needed {
                 snip_compact_messages(&mut candidate, end);
             }
@@ -1734,7 +1748,8 @@ where
                 "over_budget": over,
                 "aged_tool_results": aged,
                 "snip_needed": snip_needed,
-                "preserve_prefix": compaction_cfg.preserve_prefix,
+                "preserve_prefix": effective_preserve_prefix,
+                "consecutive_cache_misses": consecutive_cache_misses,
                 "action": diag_action,
                 "candidate_changed": diag_candidate_changed,
                 "messages_before": diag_before_messages,
@@ -1928,6 +1943,11 @@ where
         }
 
         accumulate_usage(&mut total_usage, &resp.usage);
+        if resp.usage.cache_read_tokens > 0 {
+            consecutive_cache_misses = 0;
+        } else if resp.usage.input_tokens >= CACHE_MISS_BREAKER_MIN_INPUT_TOKENS {
+            consecutive_cache_misses = consecutive_cache_misses.saturating_add(1);
+        }
         if resp.usage.input_tokens > 0 {
             last_usage_snapshot = Some(UsageSnapshot {
                 input_tokens: resp.usage.input_tokens,
@@ -3204,8 +3224,9 @@ where
 
     let (checkpoints, checkpoint_blobs) = tools.checkpoints.snapshot_for_commit();
     let activity_logs = seq.take_activities();
+    compact_file_changes_for_commit(&mut file_changes);
 
-    TaskCommitBundle {
+    let mut commit = TaskCommitBundle {
         run_id: bundle.run_id,
         session_id: bundle.session_id,
         pending_results: remaining,
@@ -3230,7 +3251,95 @@ where
         goal_unverified_reason,
         checkpoints,
         checkpoint_blobs,
+    };
+    enforce_commit_bundle_budget(&mut commit, MAX_COMMIT_BUNDLE_BYTES);
+    commit
+}
+
+const MAX_COMMIT_FILE_DIFF_BYTES: usize = 256 * 1024;
+const MAX_COMMIT_BUNDLE_BYTES: usize = 48 * 1024 * 1024;
+
+fn truncate_utf8_prefix(s: &str, max_bytes: usize) -> &str {
+    if s.len() <= max_bytes {
+        return s;
     }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
+/// Drops net-empty ephemeral `created` -> `deleted` pairs for the same path within a run
+/// and bounds per-file `unified_diff` size before serializing `TaskCommitBundle`.
+fn compact_file_changes_for_commit(file_changes: &mut Vec<FileChangeDiff>) {
+    use std::collections::{HashMap, HashSet};
+
+    let mut first_kind: HashMap<String, String> = HashMap::new();
+    let mut last_kind: HashMap<String, String> = HashMap::new();
+    for fc in file_changes.iter() {
+        first_kind
+            .entry(fc.path.clone())
+            .or_insert_with(|| fc.change_kind.clone());
+        last_kind.insert(fc.path.clone(), fc.change_kind.clone());
+    }
+    let net_empty_paths: HashSet<String> = first_kind
+        .into_iter()
+        .filter(|(path, first)| {
+            first == "created" && last_kind.get(path).map(String::as_str) == Some("deleted")
+        })
+        .map(|(path, _)| path)
+        .collect();
+    if !net_empty_paths.is_empty() {
+        file_changes.retain(|fc| !net_empty_paths.contains(&fc.path));
+    }
+    for fc in file_changes.iter_mut() {
+        if fc.unified_diff.len() > MAX_COMMIT_FILE_DIFF_BYTES {
+            let orig_len = fc.unified_diff.len();
+            let prefix = truncate_utf8_prefix(&fc.unified_diff, MAX_COMMIT_FILE_DIFF_BYTES);
+            fc.unified_diff = format!(
+                "{prefix}\n... [diff truncated from {orig_len} bytes to stay within commit budget]\n"
+            );
+        }
+    }
+}
+
+/// Ensures `TaskCommitBundle` stays comfortably under the 64 MiB gRPC tunnel frame limit.
+fn enforce_commit_bundle_budget(commit: &mut TaskCommitBundle, max_bytes: usize) {
+    let original_bytes = commit.encoded_len();
+    if original_bytes <= max_bytes {
+        return;
+    }
+    while commit.encoded_len() > max_bytes {
+        if commit.checkpoint_blobs.pop().is_some() {
+            continue;
+        }
+        let mut compacted_diff = false;
+        for fc in &mut commit.file_changes {
+            if fc.unified_diff.len() > 256 {
+                fc.unified_diff = format!(
+                    "[diff omitted to stay within commit budget (+{}/-{} lines)]",
+                    fc.added_lines, fc.removed_lines
+                );
+                compacted_diff = true;
+            }
+        }
+        if compacted_diff {
+            continue;
+        }
+        if !commit.checkpoints.is_empty() {
+            commit.checkpoints.clear();
+            continue;
+        }
+        break;
+    }
+    tracing::warn!(
+        run_id = %commit.run_id,
+        original_bytes,
+        trimmed_bytes = commit.encoded_len(),
+        max_bytes,
+        "Trimmed oversized TaskCommitBundle to stay under tunnel frame limit"
+    );
 }
 
 /// Bounded retries for transient model failures (aligned with HarnessStudio: up to 3 retries).
@@ -7586,5 +7695,63 @@ mod stream_failure_tests {
         );
         assert!(has_failed(&events2));
         assert!(!has_completed(&events2));
+    }
+
+    #[test]
+    fn compact_file_changes_drops_ephemeral_created_deleted_and_truncates_large_diffs() {
+        let mut changes = vec![
+            FileChangeDiff {
+                path: "tmp/ephemeral.txt".into(),
+                change_kind: "created".into(),
+                unified_diff: "+temp\n".into(),
+                ..Default::default()
+            },
+            FileChangeDiff {
+                path: "tmp/ephemeral.txt".into(),
+                change_kind: "deleted".into(),
+                unified_diff: "-temp\n".into(),
+                ..Default::default()
+            },
+            FileChangeDiff {
+                path: "src/big.rs".into(),
+                change_kind: "modified".into(),
+                unified_diff: "x".repeat(MAX_COMMIT_FILE_DIFF_BYTES + 1024),
+                ..Default::default()
+            },
+        ];
+        compact_file_changes_for_commit(&mut changes);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].path, "src/big.rs");
+        assert!(changes[0].unified_diff.contains("diff truncated"));
+        assert!(changes[0].unified_diff.len() < MAX_COMMIT_FILE_DIFF_BYTES + 256);
+    }
+
+    #[test]
+    fn enforce_commit_bundle_budget_trims_oversized_commit_under_limit() {
+        use harness_proto::harness::v1::CheckpointBlob;
+        let mut commit = TaskCommitBundle {
+            run_id: "run-budget".into(),
+            checkpoint_blobs: vec![
+                CheckpointBlob {
+                    sha256: "a".into(),
+                    content: vec![1u8; 8 * 1024],
+                },
+                CheckpointBlob {
+                    sha256: "b".into(),
+                    content: vec![2u8; 8 * 1024],
+                },
+            ],
+            file_changes: vec![FileChangeDiff {
+                path: "src/a.rs".into(),
+                unified_diff: "+line\n".repeat(2000),
+                added_lines: 2000,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        enforce_commit_bundle_budget(&mut commit, 2048);
+        assert!(commit.encoded_len() <= 2048);
+        assert!(commit.checkpoint_blobs.is_empty());
+        assert!(commit.file_changes[0].unified_diff.contains("diff omitted"));
     }
 }

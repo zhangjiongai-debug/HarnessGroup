@@ -26,6 +26,7 @@ use tonic::transport::{ClientTlsConfig, Endpoint};
 use uuid::Uuid;
 
 const EVENT_WINDOW_BYTES: usize = 64 * 1024 * 1024;
+const MAX_TUNNEL_FRAME_BYTES: usize = 60 * 1024 * 1024;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -101,7 +102,54 @@ impl Outbox {
         }
     }
 
-    fn push(&mut self, frame: WorkerToControlFrame) {
+    fn push(&mut self, mut frame: WorkerToControlFrame) {
+        if frame.encoded_len() > MAX_TUNNEL_FRAME_BYTES {
+            let original_bytes = frame.encoded_len();
+            if matches!(
+                frame.frame,
+                Some(worker_to_control_frame::Frame::RunCommit(_))
+            ) {
+                while frame.encoded_len() > MAX_TUNNEL_FRAME_BYTES {
+                    let Some(worker_to_control_frame::Frame::RunCommit(c)) = frame.frame.as_mut()
+                    else {
+                        break;
+                    };
+                    if c.checkpoint_blobs.pop().is_some() {
+                        continue;
+                    }
+                    let mut compacted_diff = false;
+                    for fc in &mut c.file_changes {
+                        if fc.unified_diff.len() > 256 {
+                            fc.unified_diff = format!(
+                                "[diff omitted to stay under tunnel frame limit (+{}/-{} lines)]",
+                                fc.added_lines, fc.removed_lines
+                            );
+                            compacted_diff = true;
+                        }
+                    }
+                    if compacted_diff {
+                        continue;
+                    }
+                    if !c.checkpoints.is_empty() {
+                        c.checkpoints.clear();
+                        continue;
+                    }
+                    break;
+                }
+                tracing::warn!(
+                    original_bytes,
+                    trimmed_bytes = frame.encoded_len(),
+                    limit = MAX_TUNNEL_FRAME_BYTES,
+                    "Trimmed oversized RunCommit frame before queuing to tunnel outbox"
+                );
+            } else {
+                tracing::warn!(
+                    original_bytes,
+                    limit = MAX_TUNNEL_FRAME_BYTES,
+                    "Tunnel frame exceeds MAX_TUNNEL_FRAME_BYTES"
+                );
+            }
+        }
         self.bytes += Self::event_bytes(&frame);
         self.frames.push_back(frame);
     }
@@ -352,7 +400,8 @@ async fn run_worker_tunnel_loop(
             }
         };
 
-        attempt = 0;
+        let connected_at = std::time::Instant::now();
+        let mut made_progress = false;
         let mut inbound = response.into_inner();
 
         let mut ready = false;
@@ -426,6 +475,7 @@ async fn run_worker_tunnel_loop(
                         }
                         Some(control_to_worker_frame::Frame::AckEventSeq(_)) => {}
                         Some(control_to_worker_frame::Frame::RunAck(ack)) => {
+                            made_progress = true;
                             if ack.rejected && ack.commit_version == 0 {
                                 if let Some(tok) = active_runs.get(&ack.run_id) { tok.cancel(); }
                             }
@@ -675,8 +725,16 @@ async fn run_worker_tunnel_loop(
         }
 
         *live_tunnel_tx.lock().await = None;
+        if ready && (made_progress || connected_at.elapsed() >= Duration::from_secs(10)) {
+            attempt = 0;
+        }
         if !shutdown.is_cancelled() {
-            tokio::time::sleep(backoffs[0]).await;
+            let wait = backoffs[attempt.min(backoffs.len() - 1)];
+            attempt = attempt.saturating_add(1);
+            tokio::select! {
+                _ = shutdown.cancelled() => break,
+                _ = tokio::time::sleep(wait) => {}
+            }
         }
     }
     browser.shutdown().await;
@@ -833,5 +891,36 @@ mod tests {
         ack.commit_version = 0;
         assert!(!outbox.acknowledge(&ack));
         assert_eq!((outbox.sent, outbox.frames.len(), outbox.bytes), (0, 0, 0));
+    }
+
+    #[test]
+    fn outbox_trims_oversized_run_commit_below_tunnel_limit() {
+        use harness_proto::harness::v1::{CheckpointBlob, FileChangeDiff};
+        let mut outbox = Outbox::default();
+        let big_blobs = (0..4)
+            .map(|i| CheckpointBlob {
+                sha256: format!("blob-{i}"),
+                content: vec![b'x'; 20 * 1024 * 1024],
+            })
+            .collect();
+        let commit = TaskCommitBundle {
+            run_id: "run-big".into(),
+            commit_version: 1,
+            checkpoint_blobs: big_blobs,
+            file_changes: vec![FileChangeDiff {
+                path: "src/app.rs".into(),
+                unified_diff: "+a\n".repeat(1000),
+                added_lines: 1000,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let frame = WorkerToControlFrame {
+            frame: Some(Frame::RunCommit(commit)),
+        };
+        assert!(frame.encoded_len() > MAX_TUNNEL_FRAME_BYTES);
+        outbox.push(frame);
+        assert_eq!(outbox.frames.len(), 1);
+        assert!(outbox.frames[0].encoded_len() <= MAX_TUNNEL_FRAME_BYTES);
     }
 }

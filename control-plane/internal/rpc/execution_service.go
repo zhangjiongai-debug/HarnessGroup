@@ -757,7 +757,43 @@ func (s *ExecutionService) CancelRun(
 		return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
 	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		rec, getErr := s.store.GetRun(ctx, req.Msg.RunId)
+		if getErr != nil {
+			if errors.Is(getErr, store.ErrNotFound) {
+				return nil, connect.NewError(connect.CodeNotFound, getErr)
+			}
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		if isTerminalRunStatus(rec.Status) {
+			return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
+		}
+		// Never bypass the scheduler queue for a QUEUED run still in-flight to hub.Dispatch;
+		// only fall back when a run was already assigned to a worker that is now unreachable.
+		if rec.Status == v1.RunStatus_RUN_STATUS_QUEUED {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		wctx := context.WithoutCancel(ctx)
+		now := time.Now().UnixMilli()
+		next, uerr := s.store.UpdateRunStatus(wctx, req.Msg.RunId, v1.RunStatus_RUN_STATUS_CANCELLED, rec.WorkerId, "cancelled (worker unreachable)", now)
+		if uerr != nil {
+			return nil, connect.NewError(connect.CodeInternal, uerr)
+		}
+		s.hub.CompleteRun(rec.WorkerId, req.Msg.RunId, next)
+		ev := &v1.RunEvent{
+			RunId:           req.Msg.RunId,
+			SessionId:       rec.SessionId,
+			Seq:             rec.LatestSeq + 1,
+			TimestampUnixMs: now,
+			Payload: &v1.RunEvent_StatusChanged{
+				StatusChanged: &v1.RunStatusChanged{
+					Status: v1.RunStatus_RUN_STATUS_CANCELLED,
+					Detail: "cancelled (worker unreachable)",
+				},
+			},
+		}
+		_ = s.store.AppendRunEvents(wctx, []*v1.RunEvent{ev})
+		s.bus.Publish(ev)
+		return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
 	}
 	return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
 }

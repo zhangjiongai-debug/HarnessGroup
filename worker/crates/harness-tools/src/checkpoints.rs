@@ -33,6 +33,8 @@ pub const EXCLUDED_DIRECTORIES: &[&str] = &[
     "__pycache__",
     ".venv",
     "venv",
+    ".release",
+    ".check",
 ];
 
 #[derive(Debug, Clone)]
@@ -671,4 +673,38 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capture_workspace_tree_excludes_release_and_check_dirs() {
+        let base = std::env::temp_dir().join(format!("hg-cp-test-{}", Uuid::new_v4().simple()));
+        let ws = base.join("ws");
+        let rt = base.join("rt");
+        std::fs::create_dir_all(ws.join("src")).unwrap();
+        std::fs::create_dir_all(ws.join(".release")).unwrap();
+        std::fs::create_dir_all(ws.join(".check")).unwrap();
+        std::fs::write(ws.join("src/main.rs"), "fn main() {}\n").unwrap();
+        std::fs::write(ws.join(".release/app.bin"), "release-artifact").unwrap();
+        std::fs::write(ws.join(".check/tmp.log"), "check-output").unwrap();
+
+        let tracker = CheckpointTracker::new(
+            ws.clone(),
+            &rt,
+            "sess-1".into(),
+            "run-1".into(),
+            "main".into(),
+            true,
+        );
+        let (tree, _skipped) = tracker.capture_workspace_tree();
+        assert!(tree.contains_key("src/main.rs"));
+        assert!(!tree.keys().any(|k| k.starts_with(".release/")));
+        assert!(!tree.keys().any(|k| k.starts_with(".check/")));
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

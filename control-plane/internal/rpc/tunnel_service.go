@@ -253,7 +253,6 @@ func (s *WorkerTunnelService) OpenTunnel(
 				if ev.TimestampUnixMs == 0 {
 					ev.TimestampUnixMs = time.Now().UnixMilli()
 				}
-				diagRunEvent(conn.WorkerID, ev)
 				if al := ev.GetActivityLogged(); al != nil && strings.HasPrefix(al.Detail, acpAuditActivityPrefix) {
 					var projID string
 					if sess, err := s.store.GetSession(durable, ev.SessionId); err == nil && sess != nil && sess.Summary != nil {
@@ -280,6 +279,7 @@ func (s *WorkerTunnelService) OpenTunnel(
 								if err := s.store.AppendRunEvents(durable, []*v1.RunEvent{ev}); err != nil {
 									return err
 								}
+								diagRunEvent(conn.WorkerID, ev)
 								s.bus.Publish(ev)
 							}
 							continue
@@ -288,6 +288,7 @@ func (s *WorkerTunnelService) OpenTunnel(
 					terminal[ev.RunId] = ev
 					continue
 				}
+				diagRunEvent(conn.WorkerID, ev)
 				batches[ev.RunId] = append(batches[ev.RunId], ev)
 				count++
 				if !isStreamDelta(ev) || count >= 128 {
@@ -358,6 +359,7 @@ func (s *WorkerTunnelService) commit(ctx context.Context, workerID string, verif
 		return nil, err
 	}
 	if ev != nil {
+		diagRunEvent(workerID, ev)
 		s.bus.Publish(ev)
 	}
 	s.hub.CompleteRun(workerID, c.RunId, next)
