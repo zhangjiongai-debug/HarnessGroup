@@ -50,10 +50,12 @@ enum VoiceWindow {
 
 struct VoiceInputButton: View {
     @EnvironmentObject private var store: EndpointStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openSettings) private var openSettings
     @AppStorage("settings.selectedTab") private var tab = SettingsTab.models
     @AppStorage(VoiceWindow.preference) private var includeWindow = false
     @AppStorage("voice.disclosureAccepted") private var accepted = false
+    @State private var hovered = false
     @State private var confirming = false
     @State private var failure: String?
     @State private var recorder: AVAudioRecorder?
@@ -71,34 +73,45 @@ struct VoiceInputButton: View {
         [store.selectedEndpointID, store.selectedSessionID, profile?.id ?? "", profile?.baseUrl ?? ""]
     }
 
+    private var voiceHelp: String {
+        if recorder != nil { return "正在录音，点击停止并识别" }
+        if operation != nil { return "正在准备或识别语音，点击取消" }
+        return profile.map { "语音输入 · 通过当前控制端使用「\($0.name)」转写，最长 3 分钟" }
+            ?? "语音输入需要在模型设置中配置千问和 API 密钥"
+    }
+
+    @ViewBuilder private var voiceIcon: some View {
+        if recorder != nil {
+            Image(systemName: "waveform")
+                .foregroundStyle(.red)
+                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+        } else if operation != nil {
+            Image(systemName: "waveform")
+                .foregroundStyle(.blue)
+                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+        } else {
+            Image(systemName: "mic.fill")
+        }
+    }
+
     var body: some View {
-        HStack(spacing: 5) {
-            if operation != nil {
-                if recorder != nil {
-                    Button(action: finish) {
-                        Image(systemName: "stop.circle.fill")
-                            .font(.system(size: 16)).foregroundStyle(.red)
-                            .frame(width: 28, height: 30).contentShape(Circle())
-                    }
-                    .accessibilityLabel("停止录音并识别")
-                } else {
-                    Button(action: { cancel(reason: "user_button") }) { Image(systemName: "xmark.circle").frame(width: 24, height: 28) }
-                        .help("取消语音输入").accessibilityLabel("取消语音输入")
-                    ProgressView().controlSize(.small).frame(width: 28).accessibilityLabel("正在准备或识别语音")
-                }
-            } else {
-                Button {
-                    if profile == nil { tab = .models; openSettings() }
-                    else if accepted { start() }
-                    else { confirming = true }
-                } label: {
-                    Image(systemName: "mic.fill").font(.system(size: 16)).frame(width: 28, height: 30).contentShape(Circle())
-                }
-                .help(profile.map { "语音输入 · 通过当前控制端使用「\($0.name)」转写，最长 3 分钟" } ?? "语音输入需要在模型设置中配置千问和 API 密钥")
-                .accessibilityLabel("语音输入")
-            }
+        Button {
+            if recorder != nil { finish() }
+            else if operation != nil { cancel(reason: "user_button") }
+            else if profile == nil { tab = .models; openSettings() }
+            else if accepted { start() }
+            else { confirming = true }
+        } label: {
+            voiceIcon
+                .font(.system(size: 16, weight: .medium))
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(Color.primary.opacity(hovered ? 0.10 : 0)))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(voiceHelp)
+        .accessibilityLabel(recorder != nil ? "停止录音并识别" : operation != nil ? "取消语音输入" : "语音输入")
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)) { note in
             guard includeWindow, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                   app.activationPolicy == .regular, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
