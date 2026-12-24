@@ -14,7 +14,7 @@ enum InspectorTab: String, CaseIterable {
     case skills = "技能"
     case browser = "浏览器"
 
-    static let topTabs = allCases.filter { $0 != .memory && $0 != .skills }
+    static let topTabs = allCases.filter { $0 != .overview && $0 != .memory && $0 != .skills }
 
     var icon: String {
         switch self {
@@ -85,6 +85,20 @@ struct InspectorColumnView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).help(item.rawValue).accessibilityAddTraits(tab == item ? .isSelected : [])
+                }
+                if tab != .overview {
+                    Button {
+                        tab = .overview
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: "chevron.backward").font(.system(size: 14)).frame(height: 18)
+                            Text("返回").font(.system(size: 11, weight: .medium))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).help("返回工作区首页")
                 }
             }.padding(9)
             Divider()
@@ -183,20 +197,8 @@ struct InspectorColumnView: View {
             .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
             Divider()
         } else if let project = store.currentProject {
-            HStack {
-                Label(project.name, systemImage: "folder").font(.headline).lineLimit(2)
-                Spacer()
-                Button {
-                    store.editProject(new: false)
-                } label: {
-                    Image(systemName: "pencil")
-                }
-                .buttonStyle(.plain).help("编辑工作区")
-            }
-            if project.defaultRepoUrl.isEmpty {
-                Label("临时工作区", systemImage: "shippingbox").foregroundStyle(.secondary)
-                Text("每轮结束后清理。可继续读取的文件见「产物」。").font(.caption).foregroundStyle(.secondary)
-            } else {
+            Text(project.name).font(.body).foregroundStyle(.secondary).lineLimit(2)
+            if !project.defaultRepoUrl.isEmpty {
                 Text(project.defaultRepoUrl).font(.callout).textSelection(.enabled).foregroundStyle(.secondary)
                 Label(project.defaultBranch, systemImage: "arrow.triangle.branch").font(.callout)
             }
