@@ -1,5 +1,6 @@
 pub mod diagnostics;
 mod gateway;
+mod ws;
 pub use gateway::{parse_refresh_expiry, RefreshedToken, CHATGPT_TOKEN_EXPIRES_AT_HEADER};
 use std::collections::HashMap;
 use std::fmt;
@@ -559,6 +560,7 @@ pub struct LlmClient {
     credentials: std::sync::Arc<gateway::Credentials>,
     http: reqwest::Client,
     responses_meta: std::sync::Arc<std::sync::Mutex<ResponsesReplayMeta>>,
+    ws_pool: std::sync::Arc<ws::ResponsesWsPool>,
 }
 
 impl Default for LlmClient {
@@ -579,6 +581,7 @@ impl LlmClient {
             responses_meta: std::sync::Arc::new(std::sync::Mutex::new(
                 ResponsesReplayMeta::default(),
             )),
+            ws_pool: std::sync::Arc::new(ws::ResponsesWsPool::default()),
         }
     }
 
@@ -906,17 +909,55 @@ impl LlmClient {
         F: FnMut(LlmStreamDelta) + Send,
     {
         let url = resolve_endpoint_url(endpoint)?;
-        let is_chatgpt = ProviderKind::try_from(endpoint.kind) == Ok(ProviderKind::Chatgpt);
-        let stream_enabled = is_chatgpt || endpoint.stream;
         let body = {
             let guard = self.responses_meta.lock().ok();
             build_openai_responses_body_with_meta(endpoint, req, guard.as_deref())
         };
         let fp = responses_prefix_fingerprint(&body);
 
+        if ws::should_use_responses_websocket(endpoint, &url) {
+            match self
+                .call_openai_responses_ws(&url, endpoint, secret, req, &body, &fp, cancel, on_delta)
+                .await
+            {
+                ws::WsCallOutcome::Done(res) => return res,
+                ws::WsCallOutcome::FallbackHttp(reason) => {
+                    tracing::warn!(%reason, url = %url, "Responses WebSocket fell back to HTTP SSE");
+                    let http_url = ws::to_http_fallback_url(&url);
+                    return self
+                        .call_openai_responses_http(
+                            &http_url, endpoint, secret, req, body, &fp, cancel, on_delta,
+                        )
+                        .await;
+                }
+            }
+        }
+
+        self.call_openai_responses_http(&url, endpoint, secret, req, body, &fp, cancel, on_delta)
+            .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn call_openai_responses_http<F>(
+        &self,
+        url: &str,
+        endpoint: &ModelEndpoint,
+        secret: &SecretApiKey,
+        req: &LlmRequest,
+        body: Value,
+        fp: &ResponsesPrefixFingerprint,
+        cancel: &CancellationToken,
+        on_delta: &mut F,
+    ) -> Result<LlmResponse, LlmError>
+    where
+        F: FnMut(LlmStreamDelta) + Send,
+    {
+        let is_chatgpt = ProviderKind::try_from(endpoint.kind) == Ok(ProviderKind::Chatgpt);
+        let stream_enabled = is_chatgpt || endpoint.stream;
+
         let mut builder = self
             .http
-            .post(&url)
+            .post(url)
             .header("Content-Type", "application/json");
         if !secret.is_empty() {
             builder = builder.bearer_auth(secret.expose());
@@ -931,13 +972,27 @@ impl LlmClient {
             .extra_headers
             .keys()
             .any(|k| k.eq_ignore_ascii_case("x-codex-turn-state"));
-        if !has_explicit_turn_state {
-            if let Some(cache_key) = req
-                .prompt_cache_key
-                .as_deref()
-                .map(str::trim)
-                .filter(|k| !k.is_empty())
-            {
+        let has_explicit_session_id = endpoint
+            .extra_headers
+            .keys()
+            .any(|k| k.eq_ignore_ascii_case("session-id"));
+        let has_explicit_thread_id = endpoint
+            .extra_headers
+            .keys()
+            .any(|k| k.eq_ignore_ascii_case("thread-id"));
+        if let Some(cache_key) = req
+            .prompt_cache_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+        {
+            if !has_explicit_session_id {
+                builder = builder.header("session-id", cache_key);
+            }
+            if !has_explicit_thread_id {
+                builder = builder.header("thread-id", cache_key);
+            }
+            if !has_explicit_turn_state {
                 if let Some(state) = self
                     .responses_meta
                     .lock()
@@ -969,251 +1024,39 @@ impl LlmClient {
             }
         }
         let meta = ResponseMeta::from_response(&resp);
-
-        let mut final_resp: Option<LlmResponse> = None;
-        let mut text_acc = String::new();
-        let mut thinking_acc = String::new();
-        let mut fc_calls: HashMap<String, (String, String, String)> = HashMap::new();
-        let mut fc_order: Vec<String> = Vec::new();
-        let mut usage = TokenUsage::default();
-        let mut diag = StreamDiag::default();
-        let mut incomplete_reason: Option<String> = None;
+        let mut acc = ResponsesStreamAccumulator::new();
 
         let body_kind = read_provider_body(resp, cancel, stream_enabled, |event_name, data| {
-            if data == "[DONE]" {
-                diag.note("[DONE]", data);
-                return;
-            }
-            let Ok(v) = serde_json::from_str::<Value>(data) else {
-                diag.note(event_name, data);
-                return;
-            };
-            let ev_type = v.get("type").and_then(Value::as_str).unwrap_or(event_name);
-            diag.note(ev_type, data);
-            if diag.failed() {
-                return;
-            }
-            match ev_type {
-                "response.output_text.delta" => {
-                    if let Some(d) = v.get("delta").and_then(Value::as_str) {
-                        text_acc.push_str(d);
-                        on_delta(LlmStreamDelta::Text(d.to_string()));
-                    }
-                }
-                "response.reasoning_summary_text.delta" => {
-                    if let Some(d) = v.get("delta").and_then(Value::as_str) {
-                        thinking_acc.push_str(d);
-                        on_delta(LlmStreamDelta::Thinking(d.to_string()));
-                    }
-                }
-                "response.output_item.added" => {
-                    if let Some(item) = v.get("item") {
-                        if item.get("type").and_then(Value::as_str) == Some("function_call") {
-                            let item_id = item
-                                .get("id")
-                                .and_then(Value::as_str)
-                                .unwrap_or("")
-                                .to_string();
-                            let call_id = item
-                                .get("call_id")
-                                .and_then(Value::as_str)
-                                .unwrap_or(&item_id)
-                                .to_string();
-                            let name = item
-                                .get("name")
-                                .and_then(Value::as_str)
-                                .unwrap_or("")
-                                .to_string();
-                            fc_order.push(item_id.clone());
-                            fc_calls
-                                .insert(item_id, (call_id.clone(), name.clone(), String::new()));
-                            on_delta(LlmStreamDelta::ToolStart { id: call_id, name });
-                        }
-                    }
-                }
-                "response.function_call_arguments.delta" => {
-                    let item_id = v.get("item_id").and_then(Value::as_str).unwrap_or("");
-                    if let Some(d) = v.get("delta").and_then(Value::as_str) {
-                        if let Some((call_id, _, args)) = fc_calls.get_mut(item_id) {
-                            args.push_str(d);
-                            on_delta(LlmStreamDelta::ToolInput {
-                                id: call_id.clone(),
-                                partial_json: d.to_string(),
-                            });
-                        }
-                    }
-                }
-                "response.completed" | "response.incomplete" => {
-                    diag.terminal = true;
-                    if let Some(r_obj) = v.get("response") {
-                        if let Ok(mut meta) = self.responses_meta.lock() {
-                            meta.record_from_completed(r_obj);
-                        }
-                        let mut parsed = parse_responses_completed_object(r_obj, false, on_delta);
-                        if ev_type == "response.incomplete" {
-                            let reason = r_obj
-                                .get("incomplete_details")
-                                .and_then(|d| d.get("reason"))
-                                .and_then(Value::as_str)
-                                .unwrap_or("")
-                                .to_string();
-                            if reason.is_empty()
-                                || reason == "max_output_tokens"
-                                || reason == "max_tokens"
-                            {
-                                parsed.stop_reason = "max_tokens".to_string();
-                            }
-                            incomplete_reason = Some(reason);
-                        }
-                        final_resp = Some(parsed);
-                    } else if ev_type == "response.incomplete" {
-                        incomplete_reason = Some(String::new());
-                    }
-                }
-                "response.failed" => {
-                    let msg = provider_error_message(&v, "Response failed");
-                    diag.fail(
-                        format!("provider response failed: {msg}"),
-                        provider_error_is_transient(&msg),
-                    );
-                }
-                "error" => {
-                    let msg = provider_error_message(&v, "provider stream error");
-                    diag.fail(
-                        format!("provider stream error: {msg}"),
-                        provider_error_is_transient(&msg),
-                    );
-                }
-                _ => {
-                    if let Some(err) = v.get("error").filter(|e| !e.is_null()) {
-                        let _ = err;
-                        let msg = provider_error_message(&v, "provider stream error");
-                        diag.fail(
-                            format!("provider stream error: {msg}"),
-                            provider_error_is_transient(&msg),
-                        );
-                    } else if let Some(u) = v.get("usage") {
-                        usage = parse_responses_usage(u);
-                    }
-                }
-            }
+            acc.feed_raw(event_name, data, &self.responses_meta, on_delta);
         })
         .await?;
         if let ProviderBody::Json(raw) = body_kind {
             let v: Value = serde_json::from_str(&raw).map_err(|e| meta.invalid_json(e, &raw))?;
             if let Some((msg, retryable)) = responses_json_error(&v) {
-                return Err(meta.stream_failure(msg, retryable, &diag, &raw));
+                return Err(meta.stream_failure(msg, retryable, &acc.diag, &raw));
             }
-            if let Ok(mut meta) = self.responses_meta.lock() {
-                meta.record_from_completed(&v);
+            if let Ok(mut rm) = self.responses_meta.lock() {
+                rm.record_from_completed(&v);
             }
             let parsed = parse_responses_completed_object(&v, true, on_delta);
             if response_is_empty(&parsed) {
                 return Err(meta.stream_failure(
                     "provider returned an empty response (no text or tool call)".to_string(),
                     true,
-                    &diag,
+                    &acc.diag,
                     &raw,
                 ));
             }
             log_responses_cache_metrics(
                 &endpoint.model,
-                &fp,
+                fp,
                 &parsed.usage,
                 parsed.response_id.as_deref(),
                 parsed.cache_diagnostics.as_deref(),
             );
             return Ok(parsed);
         }
-        if let Some(err) = diag.take_error(&meta) {
-            return Err(err);
-        }
-
-        // Use the terminal response object when it carries output; otherwise fall back to the
-        // deltas accumulated during the stream (some gateways send an empty `output` array).
-        if let Some(done) = final_resp {
-            if !response_is_empty(&done) {
-                log_responses_cache_metrics(
-                    &endpoint.model,
-                    &fp,
-                    &done.usage,
-                    done.response_id.as_deref(),
-                    done.cache_diagnostics.as_deref(),
-                );
-                return Ok(done);
-            }
-        }
-
-        let mut blocks = Vec::new();
-        if !thinking_acc.is_empty() {
-            blocks.push(ContentBlock {
-                kind: Some(content_block::Kind::Thinking(thinking_acc)),
-            });
-        }
-        if !text_acc.is_empty() {
-            blocks.push(ContentBlock {
-                kind: Some(content_block::Kind::Text(text_acc)),
-            });
-        }
-        let mut stop_reason = "end_turn".to_string();
-        for item_id in fc_order {
-            if let Some((call_id, name, args)) = fc_calls.remove(&item_id) {
-                blocks.push(ContentBlock {
-                    kind: Some(content_block::Kind::ToolUse(ToolUse {
-                        id: call_id,
-                        name,
-                        input_json: normalize_tool_json(&args),
-                    })),
-                });
-                stop_reason = "tool_use".to_string();
-            }
-        }
-
-        // No response.completed / response.incomplete was observed.
-        let out = LlmResponse {
-            blocks,
-            stop_reason,
-            usage,
-            response_id: None,
-            cache_diagnostics: None,
-        };
-        if response_is_empty(&out) {
-            let why = if let Some(reason) = &incomplete_reason {
-                let reason = if reason.is_empty() {
-                    "unknown"
-                } else {
-                    reason.as_str()
-                };
-                format!("provider response incomplete ({reason}) with no usable output")
-            } else if diag.terminal {
-                "provider completed the response without any text or tool call".to_string()
-            } else {
-                "provider stream ended without response.completed and produced no text or tool call (truncated or empty reply)".to_string()
-            };
-            return Err(meta.stream_failure(why, incomplete_reason.is_none(), &diag, ""));
-        }
-        if let Some(reason) = &incomplete_reason {
-            if reason.is_empty() || reason == "max_output_tokens" || reason == "max_tokens" {
-                let mut out = out;
-                out.stop_reason = "max_tokens".to_string();
-                log_responses_cache_metrics(
-                    &endpoint.model,
-                    &fp,
-                    &out.usage,
-                    out.response_id.as_deref(),
-                    out.cache_diagnostics.as_deref(),
-                );
-                return Ok(out);
-            }
-        }
-        log_responses_cache_metrics(
-            &endpoint.model,
-            &fp,
-            &out.usage,
-            out.response_id.as_deref(),
-            out.cache_diagnostics.as_deref(),
-        );
-        Ok(out)
+        acc.finish(&meta, &endpoint.model, fp)
     }
 
     async fn call_anthropic<F>(
@@ -1609,6 +1452,291 @@ impl StreamDiag {
         let (message, retryable) = self.error.take()?;
         Some(meta.stream_failure(message, retryable, self, ""))
     }
+}
+
+/// Shared event accumulator for OpenAI Responses streaming (both HTTP SSE and WebSocket).
+pub(crate) struct ResponsesStreamAccumulator {
+    final_resp: Option<LlmResponse>,
+    text_acc: String,
+    thinking_acc: String,
+    fc_calls: HashMap<String, (String, String, String)>,
+    fc_order: Vec<String>,
+    usage: TokenUsage,
+    pub(crate) diag: StreamDiag,
+    incomplete_reason: Option<String>,
+    last_error_code: Option<String>,
+}
+
+impl ResponsesStreamAccumulator {
+    pub(crate) fn new() -> Self {
+        Self {
+            final_resp: None,
+            text_acc: String::new(),
+            thinking_acc: String::new(),
+            fc_calls: HashMap::new(),
+            fc_order: Vec::new(),
+            usage: TokenUsage::default(),
+            diag: StreamDiag::default(),
+            incomplete_reason: None,
+            last_error_code: None,
+        }
+    }
+
+    pub(crate) fn is_terminal(&self) -> bool {
+        self.diag.terminal || self.diag.failed()
+    }
+
+    pub(crate) fn error_code(&self) -> Option<&str> {
+        self.last_error_code.as_deref()
+    }
+
+    pub(crate) fn feed_raw<F>(
+        &mut self,
+        event_name: &str,
+        data: &str,
+        responses_meta: &std::sync::Mutex<ResponsesReplayMeta>,
+        on_delta: &mut F,
+    ) where
+        F: FnMut(LlmStreamDelta),
+    {
+        if data == "[DONE]" {
+            self.diag.note("[DONE]", data);
+            return;
+        }
+        let Ok(v) = serde_json::from_str::<Value>(data) else {
+            self.diag.note(event_name, data);
+            return;
+        };
+        let ev_type = v.get("type").and_then(Value::as_str).unwrap_or(event_name);
+        self.diag.note(ev_type, data);
+        if self.diag.failed() {
+            return;
+        }
+        match ev_type {
+            "response.output_text.delta" => {
+                if let Some(d) = v.get("delta").and_then(Value::as_str) {
+                    self.text_acc.push_str(d);
+                    on_delta(LlmStreamDelta::Text(d.to_string()));
+                }
+            }
+            "response.reasoning_summary_text.delta" => {
+                if let Some(d) = v.get("delta").and_then(Value::as_str) {
+                    self.thinking_acc.push_str(d);
+                    on_delta(LlmStreamDelta::Thinking(d.to_string()));
+                }
+            }
+            "response.output_item.added" => {
+                if let Some(item) = v.get("item") {
+                    if item.get("type").and_then(Value::as_str) == Some("function_call") {
+                        let item_id = item
+                            .get("id")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        let call_id = item
+                            .get("call_id")
+                            .and_then(Value::as_str)
+                            .unwrap_or(&item_id)
+                            .to_string();
+                        let name = item
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        self.fc_order.push(item_id.clone());
+                        self.fc_calls
+                            .insert(item_id, (call_id.clone(), name.clone(), String::new()));
+                        on_delta(LlmStreamDelta::ToolStart { id: call_id, name });
+                    }
+                }
+            }
+            "response.function_call_arguments.delta" => {
+                let item_id = v.get("item_id").and_then(Value::as_str).unwrap_or("");
+                if let Some(d) = v.get("delta").and_then(Value::as_str) {
+                    if let Some((call_id, _, args)) = self.fc_calls.get_mut(item_id) {
+                        args.push_str(d);
+                        on_delta(LlmStreamDelta::ToolInput {
+                            id: call_id.clone(),
+                            partial_json: d.to_string(),
+                        });
+                    }
+                }
+            }
+            "response.completed" | "response.incomplete" => {
+                self.diag.terminal = true;
+                if let Some(r_obj) = v.get("response") {
+                    if let Ok(mut meta) = responses_meta.lock() {
+                        meta.record_from_completed(r_obj);
+                    }
+                    let mut parsed = parse_responses_completed_object(r_obj, false, on_delta);
+                    if ev_type == "response.incomplete" {
+                        let reason = r_obj
+                            .get("incomplete_details")
+                            .and_then(|d| d.get("reason"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        if reason.is_empty()
+                            || reason == "max_output_tokens"
+                            || reason == "max_tokens"
+                        {
+                            parsed.stop_reason = "max_tokens".to_string();
+                        }
+                        self.incomplete_reason = Some(reason);
+                    }
+                    self.final_resp = Some(parsed);
+                } else if ev_type == "response.incomplete" {
+                    self.incomplete_reason = Some(String::new());
+                }
+            }
+            "response.failed" => {
+                self.last_error_code = extract_provider_error_code(&v);
+                let msg = provider_error_message(&v, "Response failed");
+                self.diag.fail(
+                    format!("provider response failed: {msg}"),
+                    provider_error_is_transient(&msg),
+                );
+            }
+            "error" => {
+                self.last_error_code = extract_provider_error_code(&v);
+                let msg = provider_error_message(&v, "provider stream error");
+                self.diag.fail(
+                    format!("provider stream error: {msg}"),
+                    provider_error_is_transient(&msg),
+                );
+            }
+            _ => {
+                if v.get("error").is_some_and(|e| !e.is_null()) {
+                    self.last_error_code = extract_provider_error_code(&v);
+                    let msg = provider_error_message(&v, "provider stream error");
+                    self.diag.fail(
+                        format!("provider stream error: {msg}"),
+                        provider_error_is_transient(&msg),
+                    );
+                } else if let Some(u) = v.get("usage") {
+                    self.usage = parse_responses_usage(u);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn finish(
+        mut self,
+        meta: &ResponseMeta,
+        model: &str,
+        fp: &ResponsesPrefixFingerprint,
+    ) -> Result<LlmResponse, LlmError> {
+        if let Some(err) = self.diag.take_error(meta) {
+            return Err(err);
+        }
+        if let Some(done) = self.final_resp {
+            if !response_is_empty(&done) {
+                log_responses_cache_metrics(
+                    model,
+                    fp,
+                    &done.usage,
+                    done.response_id.as_deref(),
+                    done.cache_diagnostics.as_deref(),
+                );
+                return Ok(done);
+            }
+        }
+
+        let mut blocks = Vec::new();
+        if !self.thinking_acc.is_empty() {
+            blocks.push(ContentBlock {
+                kind: Some(content_block::Kind::Thinking(self.thinking_acc)),
+            });
+        }
+        if !self.text_acc.is_empty() {
+            blocks.push(ContentBlock {
+                kind: Some(content_block::Kind::Text(self.text_acc)),
+            });
+        }
+        let mut stop_reason = "end_turn".to_string();
+        for item_id in self.fc_order {
+            if let Some((call_id, name, args)) = self.fc_calls.remove(&item_id) {
+                blocks.push(ContentBlock {
+                    kind: Some(content_block::Kind::ToolUse(ToolUse {
+                        id: call_id,
+                        name,
+                        input_json: normalize_tool_json(&args),
+                    })),
+                });
+                stop_reason = "tool_use".to_string();
+            }
+        }
+
+        let out = LlmResponse {
+            blocks,
+            stop_reason,
+            usage: self.usage,
+            response_id: None,
+            cache_diagnostics: None,
+        };
+        if response_is_empty(&out) {
+            let why = if let Some(reason) = &self.incomplete_reason {
+                let reason = if reason.is_empty() {
+                    "unknown"
+                } else {
+                    reason.as_str()
+                };
+                format!("provider response incomplete ({reason}) with no usable output")
+            } else if self.diag.terminal {
+                "provider completed the response without any text or tool call".to_string()
+            } else {
+                "provider stream ended without response.completed and produced no text or tool call (truncated or empty reply)".to_string()
+            };
+            return Err(meta.stream_failure(
+                why,
+                self.incomplete_reason.is_none(),
+                &self.diag,
+                "",
+            ));
+        }
+        if let Some(reason) = &self.incomplete_reason {
+            if reason.is_empty() || reason == "max_output_tokens" || reason == "max_tokens" {
+                let mut out = out;
+                out.stop_reason = "max_tokens".to_string();
+                log_responses_cache_metrics(
+                    model,
+                    fp,
+                    &out.usage,
+                    out.response_id.as_deref(),
+                    out.cache_diagnostics.as_deref(),
+                );
+                return Ok(out);
+            }
+        }
+        log_responses_cache_metrics(
+            model,
+            fp,
+            &out.usage,
+            out.response_id.as_deref(),
+            out.cache_diagnostics.as_deref(),
+        );
+        Ok(out)
+    }
+}
+
+fn extract_provider_error_code(v: &Value) -> Option<String> {
+    for obj in [
+        v.get("response").and_then(|r| r.get("error")),
+        v.get("error"),
+        Some(v),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if let Some(code) = obj
+            .get("code")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+        {
+            return Some(code.to_string());
+        }
+    }
+    None
 }
 
 /// Extracts a readable message (with code) from a provider error payload.

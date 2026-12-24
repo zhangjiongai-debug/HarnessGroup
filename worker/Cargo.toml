@@ -40,6 +40,7 @@ tempfile = "3.19"
 thiserror = "2.0"
 tokio = { version = "1.44", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync", "net"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
 tokio-util = { version = "0.7", features = ["rt", "io"] }
 tonic = { version = "0.14", features = ["transport", "gzip", "tls-ring", "tls-webpki-roots"] }
 tracing = "0.1"

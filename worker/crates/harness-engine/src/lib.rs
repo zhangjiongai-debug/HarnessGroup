@@ -1543,8 +1543,8 @@ where
     // inference replica and hit the OpenAI/ChatGPT prompt cache.
     let prompt_cache_key = Some(format!("hg-{}", bundle.session_id));
     let compaction_cfg = CompactionConfig::from_endpoint(&policy, &main_model);
-    const CACHE_MISS_BREAKER_THRESHOLD: usize = 3;
-    const CACHE_MISS_BREAKER_MIN_INPUT_TOKENS: i64 = 16_000;
+    const CACHE_MISS_BREAKER_THRESHOLD: usize = 2;
+    const CACHE_MISS_BREAKER_MIN_INPUT_TOKENS: i64 = 4_000;
     let mut consecutive_cache_misses: usize = 0;
     let mut last_usage_snapshot: Option<UsageSnapshot> = None;
     let mut last_response_id: Option<String> = None;
@@ -1640,14 +1640,20 @@ where
         let requested = std::mem::take(&mut compact_requested);
         let effective_preserve_prefix =
             compaction_cfg.preserve_prefix && consecutive_cache_misses < CACHE_MISS_BREAKER_THRESHOLD;
+        let breaker_tripped = compaction_cfg.preserve_prefix && !effective_preserve_prefix;
         let effective_compaction_cfg = CompactionConfig {
             preserve_prefix: effective_preserve_prefix,
+            breaker_tripped,
             ..compaction_cfg.clone()
         };
         let over = effective_compaction_cfg.exceeds_budget(&messages, last_usage_snapshot);
         let aged = !effective_preserve_prefix
-            && aged_consumed_tool_result_chars(&messages) > AGED_TOOL_RESULT_CHAR_BUDGET;
+            && aged_consumed_tool_result_chars_with(
+                &messages,
+                effective_compaction_cfg.keep_recent_results(),
+            ) > effective_compaction_cfg.aged_tool_result_char_budget();
         let snip_needed = messages.len() > SNIP_TRIGGER;
+        let anchor_img_age = breaker_tripped && context::has_archivable_anchor_images(&messages);
         let diag_before_messages = messages.len();
         let diag_before_chars =
             estimate_message_chars(&messages, effective_compaction_cfg.include_thinking);
@@ -1655,14 +1661,14 @@ where
             last_usage_snapshot.map(|s| (s.input_tokens, s.message_chars));
         let mut diag_action = "none";
         let mut diag_candidate_changed = false;
-        if requested || over || aged || snip_needed {
+        if requested || over || aged || snip_needed || anchor_img_age {
             archive.capture(&messages);
             let mut candidate = messages.clone();
-            if !effective_preserve_prefix && (requested || over) {
-                context::age_images(&mut candidate);
+            let diag_pre_prepare = candidate.clone();
+            if anchor_img_age || (!effective_preserve_prefix && (requested || over)) {
+                context::age_images_with_options(&mut candidate, breaker_tripped);
             }
             let end = context::pending_start(&candidate);
-            let diag_pre_prepare = candidate.clone();
             prepare_messages_for_llm(
                 &mut candidate[..end],
                 last_usage_snapshot,
@@ -1749,6 +1755,8 @@ where
                 "aged_tool_results": aged,
                 "snip_needed": snip_needed,
                 "preserve_prefix": effective_preserve_prefix,
+                "breaker_tripped": breaker_tripped,
+                "anchor_image_aged": anchor_img_age,
                 "consecutive_cache_misses": consecutive_cache_misses,
                 "action": diag_action,
                 "candidate_changed": diag_candidate_changed,
@@ -3820,6 +3828,8 @@ fn accumulate_usage(total: &mut TokenUsage, delta: &TokenUsage) {
 /// Aligns with HarnessStudio Harness.swift ContextCompactor overrides.
 const KEEP_RECENT_RESULTS: usize = 8;
 const AGED_TOOL_RESULT_CHAR_BUDGET: usize = 36_000;
+const BREAKER_KEEP_RECENT_RESULTS: usize = 3;
+const BREAKER_AGED_TOOL_RESULT_CHAR_BUDGET: usize = 8_000;
 const DEFAULT_SOFT_CAP_TOKENS: i64 = 80_000;
 const DEFAULT_CONTEXT_CHAR_LIMIT: usize = 100_000;
 const CONTEXT_USAGE_RATIO: f64 = 0.80;
@@ -3923,6 +3933,9 @@ struct CompactionConfig {
     /// Keep historical messages strictly append-only until full summarization/snip
     /// so prefix-based prompt caches (OpenAI Responses / ChatGPT) stay hot.
     preserve_prefix: bool,
+    /// Set when a cache-preserving endpoint trips the consecutive cache-miss breaker,
+    /// enabling tighter uncached tool-result micro-compaction.
+    breaker_tripped: bool,
 }
 
 impl CompactionConfig {
@@ -3948,6 +3961,7 @@ impl CompactionConfig {
             soft_cap_tokens,
             include_thinking: true,
             preserve_prefix: false,
+            breaker_tripped: false,
         }
     }
 
@@ -3962,6 +3976,22 @@ impl CompactionConfig {
             )
         );
         cfg
+    }
+
+    fn keep_recent_results(&self) -> usize {
+        if self.breaker_tripped {
+            BREAKER_KEEP_RECENT_RESULTS
+        } else {
+            KEEP_RECENT_RESULTS
+        }
+    }
+
+    fn aged_tool_result_char_budget(&self) -> usize {
+        if self.breaker_tripped {
+            BREAKER_AGED_TOOL_RESULT_CHAR_BUDGET
+        } else {
+            AGED_TOOL_RESULT_CHAR_BUDGET
+        }
     }
 
     fn effective_token_limit(&self) -> Option<i64> {
@@ -4053,7 +4083,12 @@ fn consumed_message_end(messages: &[ChatMessage]) -> usize {
         .unwrap_or(0)
 }
 
+#[cfg(test)]
 fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
+    aged_consumed_tool_result_chars_with(messages, KEEP_RECENT_RESULTS)
+}
+
+fn aged_consumed_tool_result_chars_with(messages: &[ChatMessage], keep_recent: usize) -> usize {
     let consumed_end = consumed_message_end(messages);
     let mut positions: Vec<(usize, usize)> = Vec::new();
     for (mi, m) in messages[..consumed_end].iter().enumerate() {
@@ -4071,10 +4106,10 @@ fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
             }
         }
     }
-    if positions.len() <= KEEP_RECENT_RESULTS {
+    if positions.len() <= keep_recent {
         return 0;
     }
-    let cutoff = positions.len() - KEEP_RECENT_RESULTS;
+    let cutoff = positions.len() - keep_recent;
     positions[..cutoff].iter().map(|(_, len)| *len).sum()
 }
 
@@ -4082,7 +4117,12 @@ fn aged_consumed_tool_result_chars(messages: &[ChatMessage]) -> usize {
 /// mirroring HarnessStudio ContextCompactor.microCompact for prompt-cache stability.
 /// Encrypted `Reasoning` blocks are kept so replayed function_call items keep their
 /// required reasoning item (Responses API / ChatGPT reject otherwise with HTTP 400).
+#[cfg(test)]
 fn micro_compact_messages(messages: &mut [ChatMessage]) {
+    micro_compact_messages_with(messages, KEEP_RECENT_RESULTS);
+}
+
+fn micro_compact_messages_with(messages: &mut [ChatMessage], keep_recent: usize) {
     let consumed_end = consumed_message_end(messages);
     let mut positions: Vec<(usize, usize)> = Vec::new();
     for (mi, m) in messages[..consumed_end].iter().enumerate() {
@@ -4095,10 +4135,10 @@ fn micro_compact_messages(messages: &mut [ChatMessage]) {
             }
         }
     }
-    if positions.len() <= KEEP_RECENT_RESULTS {
+    if positions.len() <= keep_recent {
         return;
     }
-    let cutoff = positions.len() - KEEP_RECENT_RESULTS;
+    let cutoff = positions.len() - keep_recent;
     for &(mi, bi) in &positions[..cutoff] {
         if let Some(content_block::Kind::ToolResult(tr)) = &mut messages[mi].blocks[bi].kind {
             if tr.content.len() > 400 && !tr.content.starts_with("[Earlier tool result compacted") {
@@ -4238,13 +4278,15 @@ fn prepare_messages_for_llm(
     if cfg.preserve_prefix {
         return;
     }
-    if aged_consumed_tool_result_chars(messages) > AGED_TOOL_RESULT_CHAR_BUDGET {
-        micro_compact_messages(messages);
+    let keep_recent = cfg.keep_recent_results();
+    let aged_budget = cfg.aged_tool_result_char_budget();
+    if aged_consumed_tool_result_chars_with(messages, keep_recent) > aged_budget {
+        micro_compact_messages_with(messages, keep_recent);
     }
     if !cfg.exceeds_budget(messages, snap) {
         return;
     }
-    micro_compact_messages(messages);
+    micro_compact_messages_with(messages, keep_recent);
     if !cfg.exceeds_budget(messages, snap) {
         return;
     }
@@ -7753,5 +7795,136 @@ mod stream_failure_tests {
         assert!(commit.encoded_len() <= 2048);
         assert!(commit.checkpoint_blobs.is_empty());
         assert!(commit.file_changes[0].unified_diff.contains("diff omitted"));
+    }
+
+    #[test]
+    fn breaker_tripped_uses_tighter_micro_compaction_budget() {
+        let mut msgs = Vec::new();
+        for idx in 0..6 {
+            msgs.push(ChatMessage {
+                role: "user".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::ToolResult(ToolResult {
+                        tool_use_id: format!("call-{idx}"),
+                        content: "x".repeat(4_000),
+                        is_error: false,
+                        images: vec![],
+                    })),
+                }],
+                ..Default::default()
+            });
+            msgs.push(ChatMessage {
+                role: "assistant".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text(format!("turn-{idx}"))),
+                }],
+                ..Default::default()
+            });
+        }
+        let mut normal_cfg = CompactionConfig::from_policy(&ExecutionPolicy::default(), "gpt-6.3");
+        normal_cfg.preserve_prefix = false;
+        assert_eq!(normal_cfg.keep_recent_results(), KEEP_RECENT_RESULTS);
+        assert_eq!(
+            normal_cfg.aged_tool_result_char_budget(),
+            AGED_TOOL_RESULT_CHAR_BUDGET
+        );
+        let mut normal_msgs = msgs.clone();
+        prepare_messages_for_llm(&mut normal_msgs, None, &normal_cfg);
+        assert!(
+            matches!(
+                &normal_msgs[0].blocks[0].kind,
+                Some(content_block::Kind::ToolResult(tr)) if tr.content.len() == 4_000
+            ),
+            "non-breaker mode should retain up to KEEP_RECENT_RESULTS=8 results"
+        );
+
+        let mut breaker_cfg = normal_cfg.clone();
+        breaker_cfg.breaker_tripped = true;
+        assert_eq!(breaker_cfg.keep_recent_results(), BREAKER_KEEP_RECENT_RESULTS);
+        assert_eq!(
+            breaker_cfg.aged_tool_result_char_budget(),
+            BREAKER_AGED_TOOL_RESULT_CHAR_BUDGET
+        );
+        let mut breaker_msgs = msgs;
+        prepare_messages_for_llm(&mut breaker_msgs, None, &breaker_cfg);
+        for mi in [0usize, 2, 4] {
+            assert!(
+                matches!(
+                    &breaker_msgs[mi].blocks[0].kind,
+                    Some(content_block::Kind::ToolResult(tr))
+                        if tr.content.starts_with("[Earlier tool result compacted")
+                ),
+                "expected message {mi} to be micro-compacted under breaker_tripped"
+            );
+        }
+        for mi in [6usize, 8, 10] {
+            assert!(
+                matches!(
+                    &breaker_msgs[mi].blocks[0].kind,
+                    Some(content_block::Kind::ToolResult(tr)) if tr.content.len() == 4_000
+                ),
+                "expected recent message {mi} to remain intact under breaker_tripped"
+            );
+        }
+    }
+
+    #[test]
+    fn age_images_with_options_archives_anchor_image_only_after_assistant_turn() {
+        let anchor_msg = ChatMessage {
+            role: "user".into(),
+            blocks: vec![
+                ContentBlock {
+                    kind: Some(content_block::Kind::Text("Please fix this bug".into())),
+                },
+                ContentBlock {
+                    kind: Some(content_block::Kind::Image(ImageRef {
+                        mime_type: "image/png".into(),
+                        inline_bytes: vec![137, 80, 78, 71],
+                        filename: "shot.png".into(),
+                        ..Default::default()
+                    })),
+                },
+            ],
+            ..Default::default()
+        };
+
+        let mut before_assistant = vec![anchor_msg.clone()];
+        assert!(!context::has_archivable_anchor_images(&before_assistant));
+        context::age_images_with_options(&mut before_assistant, true);
+        assert!(matches!(
+            &before_assistant[0].blocks[1].kind,
+            Some(content_block::Kind::Image(_))
+        ));
+
+        let with_assistant = vec![
+            anchor_msg,
+            ChatMessage {
+                role: "assistant".into(),
+                blocks: vec![ContentBlock {
+                    kind: Some(content_block::Kind::Text("I see the screenshot.".into())),
+                }],
+                ..Default::default()
+            },
+        ];
+        assert!(context::has_archivable_anchor_images(&with_assistant));
+
+        let mut keep_anchor = with_assistant.clone();
+        context::age_images(&mut keep_anchor);
+        assert!(matches!(
+            &keep_anchor[0].blocks[1].kind,
+            Some(content_block::Kind::Image(_))
+        ));
+
+        let mut archive_anchor = with_assistant;
+        context::age_images_with_options(&mut archive_anchor, true);
+        assert!(matches!(
+            &archive_anchor[0].blocks[0].kind,
+            Some(content_block::Kind::Text(t)) if t == "Please fix this bug"
+        ));
+        assert!(matches!(
+            &archive_anchor[0].blocks[1].kind,
+            Some(content_block::Kind::Text(t)) if t == "[archived image: shot.png]"
+        ));
+        assert!(!context::has_archivable_anchor_images(&archive_anchor));
     }
 }

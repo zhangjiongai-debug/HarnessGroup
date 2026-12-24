@@ -324,7 +324,7 @@ impl LlmClient {
     }
 
     /// Diagnostics only: expiry of the cached refreshed token for a profile, if any.
-    async fn cached_expiry_for_diag(&self, profile_id: &str) -> Option<i64> {
+    pub(super) async fn cached_expiry_for_diag(&self, profile_id: &str) -> Option<i64> {
         self.credentials
             .tokens
             .lock()
@@ -332,6 +332,110 @@ impl LlmClient {
             .get(profile_id)
             .and_then(|c| c.as_ref().ok())
             .and_then(|c| c.expires_at_unix_ms)
+    }
+
+    /// Resolves the active ChatGPT bearer token for a WebSocket handshake, performing
+    /// proactive refresh within `PROACTIVE_REFRESH_WINDOW_MS` just like `send_json`.
+    pub(super) async fn resolve_chatgpt_bearer_token(
+        &self,
+        ep: &ModelEndpoint,
+        dispatched: &SecretApiKey,
+        cancel: &CancellationToken,
+    ) -> Result<SecretApiKey, LlmError> {
+        let dispatched_expiry = ep
+            .extra_headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(CHATGPT_TOKEN_EXPIRES_AT_HEADER))
+            .and_then(|(_, v)| parse_expiry_header(v));
+        let cached = self
+            .credentials
+            .tokens
+            .lock()
+            .await
+            .get(&ep.profile_id)
+            .cloned();
+        let (mut token, expiry) = match cached {
+            Some(Ok(c)) => (c.key, c.expires_at_unix_ms),
+            Some(Err(e)) => return Err(LlmError::Config(e)),
+            None => (
+                dispatched.clone(),
+                dispatched_expiry.or_else(|| jwt_expiry_unix_ms(dispatched.expose())),
+            ),
+        };
+        if self.credentials.refresh.is_some() {
+            if let Some(exp) = expiry {
+                if exp - now_unix_ms() <= PROACTIVE_REFRESH_WINDOW_MS {
+                    let refresh_res = self
+                        .force_refresh_chatgpt(&ep.profile_id, cancel, false)
+                        .await?;
+                    let new_exp = if refresh_res.is_ok() {
+                        self.cached_expiry_for_diag(&ep.profile_id).await
+                    } else {
+                        None
+                    };
+                    crate::diagnostics::note_token_refresh(
+                        &ep.profile_id,
+                        "proactive_ws",
+                        Some(exp),
+                        &refresh_res.as_ref().map(|_| new_exp).map_err(|e| e.clone()),
+                    );
+                    if refresh_res.is_ok() {
+                        if let Some(Ok(c)) = self
+                            .credentials
+                            .tokens
+                            .lock()
+                            .await
+                            .get(&ep.profile_id)
+                        {
+                            token = c.key.clone();
+                        }
+                    } else if let Err(e) = refresh_res {
+                        tracing::warn!(
+                            "ChatGPT WS token for profile {} is near expiry; proactive refresh failed: {e}",
+                            ep.profile_id
+                        );
+                    }
+                }
+            }
+        }
+        Ok(token)
+    }
+
+    /// Forces a reactive token refresh for WebSocket auth failures (HTTP 401/400 on upgrade).
+    pub(super) async fn refresh_chatgpt_token_for_ws(
+        &self,
+        profile_id: &str,
+        trigger: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Result<SecretApiKey, String>, LlmError> {
+        let refresh_res = self
+            .force_refresh_chatgpt(profile_id, cancel, false)
+            .await?;
+        let new_exp = if refresh_res.is_ok() {
+            self.cached_expiry_for_diag(profile_id).await
+        } else {
+            None
+        };
+        crate::diagnostics::note_token_refresh(
+            profile_id,
+            trigger,
+            None,
+            &refresh_res.as_ref().map(|_| new_exp).map_err(|e| e.clone()),
+        );
+        match refresh_res {
+            Ok(()) => {
+                if let Some(Ok(c)) = self.credentials.tokens.lock().await.get(profile_id) {
+                    Ok(Ok(c.key.clone()))
+                } else {
+                    Ok(Err("刷新后未缓存有效令牌".into()))
+                }
+            }
+            Err(e) => Ok(Err(e)),
+        }
+    }
+
+    pub(super) fn has_chatgpt_refresh(&self) -> bool {
+        self.credentials.refresh.is_some()
     }
 
     pub(super) async fn send_json(

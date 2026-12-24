@@ -154,6 +154,8 @@ impl Drop for EphemeralGitHubAuth {
 
 /// Aligns with HarnessStudio ContextCompactor.largeResultCharLimit (8,000 chars).
 pub const LARGE_RESULT_CHAR_LIMIT: usize = 8_000;
+/// Cap read_file output safely below LARGE_RESULT_CHAR_LIMIT to prevent double-spill loops.
+pub const READ_FILE_MAX_CHARS: usize = 6_500;
 const LARGE_RESULT_PREVIEW_CHARS: usize = 2_000;
 
 /// Persists oversized tool output to runtime_dir/tool-results and returns a compact
@@ -459,50 +461,50 @@ impl ToolSuite {
 
     fn all_definitions(&self) -> Vec<ToolDefinition> {
         let mut defs = vec![
- ToolDefinition{name:"compact".into(),description:"Schedule a context summary at the next safe turn boundary.".into(),input_schema:json!({"type":"object","properties":{}})},
- ToolDefinition{name:"read_archive".into(),description:"Read an original session record and attachments by 1-based position. Use offset to page through long records.".into(),input_schema:json!({"type":"object","properties":{"position":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0}},"required":["position"]})},
+ ToolDefinition{name:"compact".into(),description:"Schedule context summary at next turn boundary.".into(),input_schema:json!({"type":"object","properties":{}})},
+ ToolDefinition{name:"read_archive".into(),description:"Read archived record by 1-based position (optional offset).".into(),input_schema:json!({"type":"object","properties":{"position":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0}},"required":["position"]})},
             ToolDefinition {
                 name: "bash".to_string(),
-                description: "Run a zsh shell command inside the macOS Seatbelt sandbox by default (writable: workspace and /tmp; network disabled unless allowed). Set bypass_sandbox=true ONLY when network access or host paths outside workspace are required.".to_string(),
+                description: "Run zsh command in sandbox (workspace + /tmp writable). Set bypass_sandbox=true only when network or outside-workspace paths are required.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "command": { "type": "string", "description": "Shell command to execute" },
-                        "bypass_sandbox": { "type": "boolean", "description": "Set true only when network or paths outside workspace are needed" },
-                        "run_in_background": { "type": "boolean", "description": "Run asynchronously in background" },
-                        "timeout": { "type": "integer", "description": "Timeout in seconds (default 120, max 1800)" }
+                        "command": { "type": "string" },
+                        "bypass_sandbox": { "type": "boolean", "description": "Need network or outside-workspace paths" },
+                        "run_in_background": { "type": "boolean" },
+                        "timeout": { "type": "integer", "description": "Seconds (default 120, max 1800)" }
                     },
                     "required": ["command"]
                 }),
             },
             ToolDefinition {
                 name: "read_file".to_string(),
-                description: "Read UTF-8 text by path or artifact://ID (1-based offset and line limit). For images, use read_image.".to_string(),
+                description: "Read UTF-8 text by path or artifact://ID (1-based offset/limit). Use read_image for images.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
                         "path": { "type": "string" },
-                        "offset": { "type": "integer", "description": "1-based starting line" },
-                        "byte_offset": { "type": "integer", "description": "For artifact:// only, read a binary slice as base64 from this zero-based byte offset" },
-                        "limit": { "type": "integer", "description": "Maximum number of lines to return" }
+                        "offset": { "type": "integer", "description": "1-based start line" },
+                        "byte_offset": { "type": "integer", "description": "artifact:// base64 slice start byte" },
+                        "limit": { "type": "integer", "description": "Max lines" }
                     },
                     "required": ["path"]
                 }),
             },
             ToolDefinition {
                 name: "read_image".to_string(),
-                description: "Read an image file (PNG, JPEG, WebP, GIF, HEIC, TIFF, BMP) by workspace path or artifact://ID and attach it for visual inspection.".to_string(),
+                description: "Read image by path or artifact://ID for visual inspection.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "path": { "type": "string", "description": "Path to the image file or artifact://ID" }
+                        "path": { "type": "string" }
                     },
                     "required": ["path"]
                 }),
             },
             ToolDefinition {
                 name: "write_file".to_string(),
-                description: "Write UTF-8 content to a file (automatically creates parent directories).".to_string(),
+                description: "Write UTF-8 file (creates parent dirs).".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -514,7 +516,7 @@ impl ToolSuite {
             },
             ToolDefinition {
                 name: "edit_file".to_string(),
-                description: "Replace exact text in a file. Pass old_text + new_text for a single edit, or edits=[{old_text, new_text, replace_all?}] for atomic multi-edit.".to_string(),
+                description: "Exact text replace: old_text+new_text, or edits=[{old_text,new_text,replace_all?}].".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -540,50 +542,50 @@ impl ToolSuite {
             },
             ToolDefinition {
                 name: "glob".to_string(),
-                description: "Find files matching a glob pattern; ** matches recursively.".to_string(),
+                description: "Find files by glob pattern (** recursive).".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "pattern": { "type": "string", "description": "Glob pattern (e.g. '*.rs', 'src/**/*.rs')" },
-                        "path": { "type": "string", "description": "Optional directory path to search within (defaults to workspace root)" },
-                        "limit": { "type": "integer", "description": "Max matches to return (1-1000, default 200)" }
+                        "pattern": { "type": "string" },
+                        "path": { "type": "string", "description": "Root dir (default workspace)" },
+                        "limit": { "type": "integer", "description": "1-1000, default 200" }
                     },
                     "required": ["pattern"]
                 }),
             },
             ToolDefinition {
                 name: "grep".to_string(),
-                description: "Search file contents by regex or literal text (skips binaries, .git, .build, node_modules). Prefer this over bash grep/rg.".to_string(),
+                description: "Search files by regex or literal (prefer over bash grep/rg).".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "pattern": { "type": "string", "description": "Regular expression or literal search text" },
-                        "path": { "type": "string", "description": "Optional file or directory path (defaults to workspace root)" },
-                        "include": { "type": "string", "description": "Optional file glob filter, e.g. '*.rs' or 'src/**/*.rs'" },
-                        "case_insensitive": { "type": "boolean", "description": "Case-insensitive search, default false" },
-                        "literal": { "type": "boolean", "description": "Match pattern as literal text instead of regex, default false" },
-                        "context": { "type": "integer", "description": "Surrounding context lines (0-5), default 0" },
-                        "limit": { "type": "integer", "description": "Max matches to return (1-500), default 100" }
+                        "pattern": { "type": "string" },
+                        "path": { "type": "string", "description": "File or dir (default workspace)" },
+                        "include": { "type": "string", "description": "File glob filter" },
+                        "case_insensitive": { "type": "boolean" },
+                        "literal": { "type": "boolean" },
+                        "context": { "type": "integer", "description": "0-5, default 0" },
+                        "limit": { "type": "integer", "description": "1-500, default 100" }
                     },
                     "required": ["pattern"]
                 }),
             },
             ToolDefinition {
                 name: "web_fetch".to_string(),
-                description: "Fetch an HTTP/HTTPS URL (documentation, API JSON, or web page) and return readable text without requiring any API key.".to_string(),
+                description: "Fetch HTTP/HTTPS URL as readable text.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "url": { "type": "string", "description": "HTTP or HTTPS URL to fetch" },
-                        "max_chars": { "type": "integer", "description": "Maximum characters to return (500-100000, default 25000)" },
-                        "raw": { "type": "boolean", "description": "Return raw body instead of converting HTML to readable text, default false" }
+                        "url": { "type": "string" },
+                        "max_chars": { "type": "integer", "description": "500-100000, default 25000" },
+                        "raw": { "type": "boolean", "description": "Return raw body" }
                     },
                     "required": ["url"]
                 }),
             },
             ToolDefinition {
                 name: "todo_write".to_string(),
-                description: "Update the structured todo checklist for the current task (at most one item may be in_progress).".to_string(),
+                description: "Update task todo list (max one in_progress).".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -608,18 +610,17 @@ impl ToolSuite {
         if self.memory_enabled {
             defs.push(ToolDefinition {
                 name: "save_memory".to_string(),
-                description: "Save a durable memory for future sessions (user preference, feedback, project fact, or reference).".to_string(),
+                description: "Save durable cross-session memory.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "name": { "type": "string", "description": "Short memorable title" },
+                        "name": { "type": "string" },
                         "type": {
                             "type": "string",
-                            "enum": ["user", "feedback", "project", "reference"],
-                            "description": "Memory category"
+                            "enum": ["user", "feedback", "project", "reference"]
                         },
-                        "description": { "type": "string", "description": "One-line summary" },
-                        "body": { "type": "string", "description": "Full durable memory content" }
+                        "description": { "type": "string" },
+                        "body": { "type": "string" }
                     },
                     "required": ["name", "type", "description", "body"]
                 }),
@@ -629,13 +630,11 @@ impl ToolSuite {
         if !self.skills.is_empty() {
             defs.push(ToolDefinition {
                 name: "load_skill".to_string(),
-                description:
-                    "Load full SKILL.md instructions and bundled script paths for a named skill."
-                        .to_string(),
+                description: "Load SKILL.md and script paths for a named skill.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "name": { "type": "string", "description": "Skill name to load" }
+                        "name": { "type": "string" }
                     },
                     "required": ["name"]
                 }),
@@ -643,14 +642,8 @@ impl ToolSuite {
         }
 
         for (name, description) in [
-            (
-                "create_worktree",
-                "Prepare a named isolated snapshot for a subagent in this run",
-            ),
-            (
-                "remove_worktree",
-                "Release an unused clean worktree. Refuses unsaved changes",
-            ),
+            ("create_worktree", "Create isolated worktree for a subagent"),
+            ("remove_worktree", "Remove a clean unused worktree"),
         ] {
             defs.push(ToolDefinition {
                 name: name.into(),
@@ -664,23 +657,15 @@ impl ToolSuite {
             (
                 "check_background",
                 "job_id",
-                "List background commands or inspect one by job_id. Set cancel=true to stop it.",
+                "List or inspect background jobs (cancel=true to stop)",
             ),
-            (
-                "cancel_background",
-                "job_id",
-                "Cancel one background command",
-            ),
+            ("cancel_background", "job_id", "Cancel a background job"),
             (
                 "subagent_status",
                 "agent_id",
-                "List child agents or inspect one including its review patch",
+                "List child agents or inspect one with review patch",
             ),
-            (
-                "cancel_subagent",
-                "agent_id",
-                "Cancel one child without stopping its parent",
-            ),
+            ("cancel_subagent", "agent_id", "Cancel a child agent"),
         ] {
             defs.push(ToolDefinition {
                 name: name.into(),
@@ -1423,17 +1408,33 @@ impl ToolSuite {
             .filter(|&v| v > 0)
             .unwrap_or(350);
 
-        let mut rendered: Vec<String> = slice
-            .iter()
-            .take(max_lines)
-            .enumerate()
-            .map(|(idx, line)| format!("{:>5}: {}", offset + idx + 1, line))
-            .collect();
-        if slice.len() > max_lines {
+        let mut rendered: Vec<String> = Vec::new();
+        let mut total_chars: usize = 0;
+        let mut emitted: usize = 0;
+        for (idx, line) in slice.iter().take(max_lines).enumerate() {
+            let formatted = format!("{:>5}: {}", offset + idx + 1, line);
+            let line_chars = formatted.chars().count();
+            let sep_chars = usize::from(!rendered.is_empty());
+            if emitted > 0 && total_chars + sep_chars + line_chars > READ_FILE_MAX_CHARS {
+                break;
+            }
+            if emitted == 0 && line_chars > READ_FILE_MAX_CHARS {
+                let cap = READ_FILE_MAX_CHARS.saturating_sub(24);
+                let truncated: String = formatted.chars().take(cap).collect();
+                let entry = format!("{truncated}... [line truncated]");
+                rendered.push(entry);
+                emitted = 1;
+                break;
+            }
+            total_chars += sep_chars + line_chars;
+            rendered.push(formatted);
+            emitted += 1;
+        }
+        if emitted < slice.len() {
+            let remaining = slice.len() - emitted;
+            let next_offset = offset + emitted + 1;
             rendered.push(format!(
-                "... ({} more lines; total {} lines. Pass offset/limit to read more.)",
-                slice.len() - max_lines,
-                total
+                "... ({remaining} more lines; total {total} lines. Pass offset={next_offset} to continue.)"
             ));
         }
         ToolExecutionOutput::ok(rendered.join("\n"))
@@ -2213,111 +2214,107 @@ fn glob_to_regex(pat: &str, case_insensitive: bool) -> String {
 
 /// The 11 built-in AI browser tools (X03/X04), aligned 1:1 with HarnessStudio BrowserTools.swift.
 pub fn browser_tool_definitions() -> Vec<ToolDefinition> {
-    const SAFETY: &str = "安全规则：不得替用户完成付款/下单，不得输入密码、银行卡号、验证码；遇到登录、验证码、支付或最终确认下单时，调用 browser_handoff 请用户接管。";
+    const SAFETY: &str = "安全规则：禁止代付/下单或输入密码、银行卡、验证码；遇到登录、验证码、支付或下单确认时调用 browser_handoff。";
     vec![
         ToolDefinition {
             name: "browser_navigate".to_string(),
             description: format!(
-                "在内置 AI 浏览器（独立的无头 Chromium，不影响用户的键盘鼠标，用户可随时在右栏面板接管）中打开网址；首次调用会启动浏览器。可传完整网址、域名或搜索词（搜索词用 Bing）。打开后用 browser_snapshot 读取页面。{SAFETY}"
+                "在内置无头浏览器打开 URL、域名或搜索词（Bing）；打开后用 browser_snapshot 读取页面。{SAFETY}"
             ),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "url": { "type": "string", "description": "网址，如 https://www.jd.com；也可以是搜索词" }
+                    "url": { "type": "string", "description": "URL、域名或搜索词" }
                 },
                 "required": ["url"]
             }),
         },
         ToolDefinition {
             name: "browser_snapshot".to_string(),
-            description: "读取内置浏览器当前页面：标题、URL、带编号 [ref] 的可交互元素列表（链接、按钮、输入框等，视口内优先）和页面文字摘录。ref 只在下一次 snapshot 前有效；页面变化或滚动后请重新 snapshot。".to_string(),
+            description: "读取当前页标题、URL、带 [ref] 编号的可交互元素和文本摘录（页面变化后需重新获取）。".to_string(),
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDefinition {
             name: "browser_click".to_string(),
-            description: format!(
-                "点击上一次 browser_snapshot 中编号为 ref 的元素（以真实鼠标事件发送到页面）。疑似支付/下单的按钮会被拦截并请求用户确认。{SAFETY}"
-            ),
+            description: "点击 snapshot 编号为 ref 的元素（支付/下单按钮会被拦截；需接管时用 browser_handoff）。".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "ref": { "type": "integer", "description": "browser_snapshot 给出的元素编号" }
+                    "ref": { "type": "integer" }
                 },
                 "required": ["ref"]
             }),
         },
         ToolDefinition {
             name: "browser_type".to_string(),
-            description: format!(
-                "在编号为 ref 的输入框中输入文字（会先清空原内容）；submit=true 时随后按回车。密码、银行卡、验证码类输入框会被拒绝。{SAFETY}"
-            ),
+            description: "清空并在 ref 输入框输入文字（submit=true 按回车；拒绝密码/银行卡/验证码框）。".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "ref": { "type": "integer", "description": "browser_snapshot 给出的输入框编号" },
-                    "text": { "type": "string", "description": "要输入的文字" },
-                    "submit": { "type": "boolean", "description": "输入后按回车（如提交搜索），默认 false" }
+                    "ref": { "type": "integer" },
+                    "text": { "type": "string" },
+                    "submit": { "type": "boolean", "description": "输入后按回车，默认 false" }
                 },
                 "required": ["ref", "text"]
             }),
         },
         ToolDefinition {
             name: "browser_scroll".to_string(),
-            description: "滚动内置浏览器页面。direction=down/up，amount 为像素（默认约一屏）。滚动后元素编号失效，需重新 browser_snapshot。".to_string(),
+            description: "滚动页面（down/up，amount 像素，默认一屏；滚动后需重新 snapshot）。".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "direction": { "type": "string", "enum": ["down", "up"], "description": "滚动方向，默认 down" },
-                    "amount": { "type": "integer", "description": "滚动像素，默认约一屏" }
+                    "direction": { "type": "string", "enum": ["down", "up"] },
+                    "amount": { "type": "integer" }
                 }
             }),
         },
         ToolDefinition {
             name: "browser_press_key".to_string(),
-            description: "在内置浏览器中按一个键：Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, PageUp, PageDown, Home, End, Space。".to_string(),
+            description: "按键：Enter, Tab, Escape, Backspace, Delete, Arrow*, PageUp/Down, Home, End, Space。".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "key": { "type": "string", "description": "按键名" }
+                    "key": { "type": "string" }
                 },
                 "required": ["key"]
             }),
         },
         ToolDefinition {
             name: "browser_screenshot".to_string(),
-            description: "截取内置浏览器当前视口的图片并附给模型（需要当前模型支持图片输入）。优先用 browser_snapshot，只有需要看图片、布局或验证码时才截图。".to_string(),
+            description: "截取当前视口图片（优先用 browser_snapshot，仅需看图/布局/验证码时使用）。".to_string(),
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDefinition {
             name: "browser_wait".to_string(),
-            description: "等待页面变化：给 text 时最多等待 seconds 秒直到页面出现该文字，否则单纯等待 seconds 秒（最多 30）。".to_string(),
+            description: "等待页面出现 text 或单纯等待 seconds 秒（默认 3，最多 30）。".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "seconds": { "type": "integer", "description": "最长等待秒数，默认 3，最多 30" },
-                    "text": { "type": "string", "description": "等待出现的文字（可选）" }
+                    "seconds": { "type": "integer", "description": "默认 3，最多 30" },
+                    "text": { "type": "string" }
                 }
             }),
         },
         ToolDefinition {
             name: "browser_back".to_string(),
-            description: "内置浏览器后退到上一页。".to_string(),
+            description: "后退到上一页。".to_string(),
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolDefinition {
             name: "browser_handoff".to_string(),
-            description: "把内置浏览器交给用户操作（登录、扫码、验证码、填写密码/支付信息、最终确认下单或付款等），面板会显示 reason 并等待用户完成后点「交还给 AI」；本工具会一直等到用户交还。".to_string(),
+            description: "交由用户操作（登录/扫码/验证码/支付/下单确认），阻塞直至用户交还。".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "reason": { "type": "string", "description": "请用户做什么，例如：请登录京东账号，完成后点「交还给 AI」" }
+                    "reason": { "type": "string", "description": "需用户完成的操作说明" }
                 },
                 "required": ["reason"]
             }),
         },
         ToolDefinition {
             name: "browser_close".to_string(),
-            description: "关闭本会话的内置浏览器标签页（登录状态保留在浏览器配置中）。".to_string(),
+            description: "关闭本会话浏览器标签页（保留登录态）。".to_string(),
             input_schema: json!({ "type": "object", "properties": {} }),
         },
     ]
@@ -2802,6 +2799,37 @@ mod isolation_tests {
         assert!(!capped.is_error);
         assert!(capped.content.contains("7 more matches omitted"));
         assert!(capped.content.contains("narrow"));
+        Ok(())
+    }
+
+    #[test]
+    fn read_file_caps_output_below_large_result_spill_limit() -> std::io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let mut content = String::new();
+        for i in 1..=150 {
+            content.push_str(&format!("line-{i:03}-{}\n", "a".repeat(92)));
+        }
+        std::fs::write(root.join("big.txt"), content)?;
+        let tools = suite(root);
+        let first = tools.exec_read_file(&json!({"path": "big.txt", "offset": 1, "limit": 350}));
+        assert!(!first.is_error);
+        assert!(
+            first.content.chars().count() <= LARGE_RESULT_CHAR_LIMIT,
+            "read_file output ({} chars) must stay under LARGE_RESULT_CHAR_LIMIT ({})",
+            first.content.chars().count(),
+            LARGE_RESULT_CHAR_LIMIT
+        );
+        let persisted = persist_large_output(root, "read_file", &first.content);
+        assert_eq!(persisted, first.content);
+        assert!(first.content.contains("Pass offset="));
+        assert!(first.content.contains("to continue."));
+
+        std::fs::write(root.join("single_long.txt"), "z".repeat(12_000))?;
+        let single = tools.exec_read_file(&json!({"path": "single_long.txt"}));
+        assert!(!single.is_error);
+        assert!(single.content.chars().count() <= LARGE_RESULT_CHAR_LIMIT);
+        assert!(single.content.contains("[line truncated]"));
         Ok(())
     }
 }

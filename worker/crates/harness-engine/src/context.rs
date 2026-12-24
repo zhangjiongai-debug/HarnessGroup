@@ -119,11 +119,34 @@ pub(super) fn pending_start(ms: &[ChatMessage]) -> usize {
         })
         .unwrap_or(ms.len())
 }
+pub(super) fn has_archivable_anchor_images(ms: &[ChatMessage]) -> bool {
+    if !ms.iter().any(|m| m.role == "assistant") {
+        return false;
+    }
+    let end = pending_start(ms);
+    let Some(anchor) = ms.iter().rposition(is_task_anchor) else {
+        return false;
+    };
+    if anchor >= end {
+        return false;
+    }
+    let m = &ms[anchor];
+    !m.compacted_images.is_empty()
+        || m.blocks.iter().any(|b| match &b.kind {
+            Some(content_block::Kind::Image(_)) => true,
+            Some(content_block::Kind::ToolResult(t)) => !t.images.is_empty(),
+            _ => false,
+        })
+}
 pub(super) fn age_images(ms: &mut [ChatMessage]) {
+    age_images_with_options(ms, false);
+}
+pub(super) fn age_images_with_options(ms: &mut [ChatMessage], archive_anchor_images: bool) {
     let end = pending_start(ms);
     let anchor = ms.iter().rposition(is_task_anchor);
+    let allow_anchor = archive_anchor_images && ms.iter().any(|m| m.role == "assistant");
     for (i, m) in ms[..end].iter_mut().enumerate() {
-        if Some(i) == anchor {
+        if Some(i) == anchor && !allow_anchor {
             continue;
         }
         m.compacted_images.clear();
