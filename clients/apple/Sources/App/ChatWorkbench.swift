@@ -99,7 +99,7 @@ struct ChatWorkbenchColumn: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else if let start = store.compactStartedAt {
             HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
+                FourDotSpinner(size: 14)
                 Text("正在压缩上下文…")
                 TimelineView(.periodic(from: start, by: 1)) { tick in
                     Text(EndpointStore.durationText(since: start, to: store.runEndedAt ?? tick.date))

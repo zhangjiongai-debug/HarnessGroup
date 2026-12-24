@@ -74,13 +74,16 @@ struct VoiceInputButton: View {
     var body: some View {
         HStack(spacing: 5) {
             if operation != nil {
-                Button(action: { cancel(reason: "user_button") }) { Image(systemName: "xmark.circle").frame(width: 24, height: 28) }
-                    .help("取消语音输入").accessibilityLabel("取消语音输入")
                 if recorder != nil {
                     Button(action: finish) {
-                        Label("停止录音", systemImage: "stop.circle.fill").foregroundStyle(.red)
-                    }.help("停止录音并识别")
+                        Image(systemName: "stop.circle.fill")
+                            .font(.system(size: 16)).foregroundStyle(.red)
+                            .frame(width: 28, height: 30).contentShape(Circle())
+                    }
+                    .accessibilityLabel("停止录音并识别")
                 } else {
+                    Button(action: { cancel(reason: "user_button") }) { Image(systemName: "xmark.circle").frame(width: 24, height: 28) }
+                        .help("取消语音输入").accessibilityLabel("取消语音输入")
                     ProgressView().controlSize(.small).frame(width: 28).accessibilityLabel("正在准备或识别语音")
                 }
             } else {
