@@ -82,7 +82,7 @@ impl TodoRound {
             reason: String::new(),
         };
         let legacy = name == "bash"
-            && input["verify_release"].is_null()
+            && crate::release::verify_release_spec(input).is_none()
             && permissions::release_command(input["command"].as_str().unwrap_or_default());
         if legacy {
             receipt.target = "github:unverified".into();
@@ -98,7 +98,7 @@ impl TodoRound {
                 receipt.outcome = "failed";
                 receipt.reason = format!("{name} 执行失败");
             }
-            if let Some(spec) = input["verify_release"].as_str() {
+            if let Some(Ok(spec)) = crate::release::verify_release_spec(input) {
                 if let Ok(spec) = crate::release::Release::parse(spec) {
                     receipt.target = spec.target(spec.sha);
                     if let Some(Err(failure)) = release_check {
@@ -147,6 +147,14 @@ impl TodoRound {
         if old_release && (!new_release || result.target == "github:unverified") {
             return None;
         }
+        if item.outcome == "blocked"
+            && result.outcome != "verified"
+            && !item.target.is_empty()
+            && item.target != result.target
+            && !(new_release && old_release)
+        {
+            return None;
+        }
         if matches!(item.outcome.as_str(), "failed" | "blocked")
             && !item.target.is_empty()
             && item.target != result.target
@@ -178,9 +186,13 @@ impl TodoRound {
         item.target = result.target;
         item.source = if from_release {
             "github"
-        } else if !self.declared && !new_release && result.outcome == "failed" {
-            // An exploratory command can fail without invalidating a later
-            // explicit report. A failed declared check always requires a retry.
+        } else if !self.declared
+            && !new_release
+            && matches!(result.outcome, "failed" | "blocked")
+        {
+            // An exploratory command can fail or be denied without permanently
+            // locking the step when a later alternative succeeds. A declared
+            // check or release check always requires a retry.
             "attempt"
         } else {
             "tool"
@@ -522,5 +534,71 @@ mod tests {
             }
             assert!(batch.apply(&tools).is_none());
         }
+    }
+
+    #[test]
+    fn exploratory_denial_can_recover_while_declared_denial_stays_blocked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+
+        // Undeclared exploratory bash denial sets outcome="blocked" with source="attempt".
+        let mut explore = TodoRound::new(&tools.current_todos());
+        explore.observe(
+            "bash",
+            &json!({"command": "git status", "verify_release": ""}),
+            "call_1",
+            true,
+            true,
+            None,
+        );
+        let after_explore = explore.apply(&tools).unwrap();
+        assert_eq!(after_explore[1].outcome, "blocked");
+        assert_eq!(after_explore[1].source, "attempt");
+
+        // If the run ends without recovery, settle() still preserves "blocked".
+        let mut unsettled = after_explore.clone();
+        assert!(settle(&mut unsettled, ""));
+        assert_eq!(unsettled[1].status, PENDING);
+        assert_eq!(unsettled[1].outcome, "blocked");
+
+        // When the model completes the step via alternative permitted work, todo_write clears it.
+        let done_res = tools.exec_todo_write(&json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "in_progress"}
+        ]}));
+        let done_items = done_res.updated_todos.unwrap();
+        assert_eq!(done_items[1].status, DONE);
+        assert!(done_items[1].outcome.is_empty());
+
+        // By contrast, a declared check denial keeps source="tool" and cannot be bypassed by model claim.
+        let mut declared = TodoRound::new(&tools.current_todos());
+        declared.observe(
+            "todo_write",
+            &json!({"complete_on_success": true}),
+            "decl",
+            false,
+            false,
+            None,
+        );
+        declared.observe(
+            "write_file",
+            &json!({"path": "out.txt"}),
+            "call_2",
+            true,
+            true,
+            None,
+        );
+        let after_decl = declared.apply(&tools).unwrap();
+        assert_eq!(after_decl[2].outcome, "blocked");
+        assert_eq!(after_decl[2].source, "tool");
+        let bypass_res = tools.exec_todo_write(&json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "completed"}
+        ]}));
+        let bypass_items = bypass_res.updated_todos.unwrap();
+        assert_eq!(bypass_items[2].status, PENDING);
+        assert_eq!(bypass_items[2].outcome, "blocked");
     }
 }

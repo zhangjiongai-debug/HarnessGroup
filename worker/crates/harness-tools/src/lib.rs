@@ -1153,13 +1153,17 @@ impl ToolSuite {
                 .unwrap_or_default(),
         };
 
-        let release = if let Some(value) = input.get("verify_release").filter(|v| !v.is_null()) {
+        let release = if let Some(spec) = release::verify_release_spec(input) {
+            let spec = match spec {
+                Ok(s) => s,
+                Err(e) => return ToolExecutionOutput::err(e),
+            };
             if input["run_in_background"] == true || (sb_cfg.enabled && !sb_cfg.allow_network) {
                 return ToolExecutionOutput::err(
                     "verify_release requires a foreground command with network access",
                 );
             }
-            match release::Release::parse(value.as_str().unwrap_or_default()) {
+            match release::Release::parse(spec) {
                 Ok(check) => Some(check),
                 Err(e) => return ToolExecutionOutput::err(e),
             }

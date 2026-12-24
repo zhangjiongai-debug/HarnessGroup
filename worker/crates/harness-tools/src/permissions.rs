@@ -462,11 +462,9 @@ pub fn evaluate_permission(
     }
     if tool_name == "bash" {
         let cmd = input["command"].as_str().unwrap_or_default();
-        if let Some(spec) = input.get("verify_release").filter(|v| !v.is_null()) {
-            let Ok(check) = crate::release::Release::parse(spec.as_str().unwrap_or_default())
-            else {
-                return Deny("GitHub 发布核验参数无效".into());
-            };
+        let parsed_release = crate::release::verify_release_spec(input)
+            .and_then(|spec| spec.and_then(crate::release::Release::parse).ok());
+        if let Some(ref check) = parsed_release {
             if readonly
                 || input["run_in_background"] == true
                 || (policy
@@ -510,7 +508,7 @@ pub fn evaluate_permission(
         if auto_mode {
             return Allow;
         }
-        if bypass && !input["verify_release"].is_null() {
+        if bypass && parsed_release.is_some() {
             return Ask {
                 reason: "请求脱离沙箱执行命令，并通过 gh 核验 GitHub 发布".into(),
                 suggested_prefix: String::new(),
@@ -617,6 +615,18 @@ mod tests {
         assert!(matches!(check(&args,&policy), PermissionOutcome::Ask { .. }));
         args["run_in_background"] = json!(true);
         assert!(matches!(check(&args,&policy), PermissionOutcome::Deny(_)));
+
+        // Empty/whitespace/"none" verify_release is treated as omitted, and malformed specs
+        // fall through to tool parameter validation rather than triggering PermissionOutcome::Deny.
+        policy.permission_mode = PermissionMode::AutoApprove as i32;
+        for ignored in [
+            json!({"command": "pwd", "verify_release": ""}),
+            json!({"command": "pwd", "verify_release": "   "}),
+            json!({"command": "pwd", "verify_release": "none"}),
+            json!({"command": "pwd", "verify_release": "bad-spec"}),
+        ] {
+            assert_eq!(check(&ignored, &policy), PermissionOutcome::Allow, "{ignored}");
+        }
     }
 
     #[test]

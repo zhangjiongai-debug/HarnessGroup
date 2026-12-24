@@ -44,6 +44,23 @@ fn valid_sha(s: &str) -> bool {
     s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+pub(crate) fn verify_release_spec(input: &Value) -> Option<Result<&str, &'static str>> {
+    match input.get("verify_release") {
+        None | Some(Value::Null) | Some(Value::Bool(false)) => None,
+        Some(Value::String(s)) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("none") {
+                None
+            } else {
+                Some(Ok(trimmed))
+            }
+        }
+        Some(_) => Some(Err(
+            "verify_release expects: owner/repo workflow.yml tag asset1,asset2 [SHA or @repo-dir]",
+        )),
+    }
+}
+
 impl<'a> Release<'a> {
     pub(super) fn parse(spec: &'a str) -> Result<Self, &'static str> {
         let mut args = spec.split_whitespace();
@@ -235,5 +252,28 @@ mod tests {
         ] {
             assert!(Release::parse(bad).is_err());
         }
+    }
+
+    #[test]
+    fn verify_release_spec_normalizes_empty_and_none() {
+        for empty in [
+            json!({"command": "pwd"}),
+            json!({"command": "pwd", "verify_release": null}),
+            json!({"command": "pwd", "verify_release": false}),
+            json!({"command": "pwd", "verify_release": ""}),
+            json!({"command": "pwd", "verify_release": "   \t\n "}),
+            json!({"command": "pwd", "verify_release": "none"}),
+            json!({"command": "pwd", "verify_release": "None"}),
+        ] {
+            assert_eq!(verify_release_spec(&empty), None, "{empty}");
+        }
+        assert_eq!(
+            verify_release_spec(&json!({"verify_release": "  o/r ci.yml v1 app  "})),
+            Some(Ok("o/r ci.yml v1 app"))
+        );
+        assert!(matches!(
+            verify_release_spec(&json!({"verify_release": 123})),
+            Some(Err(_))
+        ));
     }
 }
