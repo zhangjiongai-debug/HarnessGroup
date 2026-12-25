@@ -35,7 +35,7 @@ enum TurnPhase: String {
 /// Display-only history. The session's actual messages must stay compacted for
 /// usage accounting and for the next turn sent to the worker.
 struct TurnTimeline {
-    struct Row: Identifiable {
+    struct Row: Identifiable, Equatable {
         var id: String { message.id }
         let message: ChatMessageDTO
         let isReply: Bool

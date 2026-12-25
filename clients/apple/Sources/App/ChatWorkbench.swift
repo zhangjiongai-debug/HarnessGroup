@@ -6,7 +6,6 @@ struct ChatWorkbenchColumn: View {
     @Binding var showModelPicker: Bool
     @Binding var showComposerMenu: Bool
     let details: Bool
-    @State private var follow = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,10 +30,8 @@ struct ChatWorkbenchColumn: View {
                 && store.pendingInterrupts.isEmpty && !store.isRunningTurn && !store.submitting && store.compactStartedAt == nil && store.compactResult == nil
             {
                 WelcomeView()
-            } else if details {
-                transcript.id(store.selectedSessionID)
             } else {
-                compactProgressView.id(store.selectedSessionID)
+                transcript.id(store.selectedSessionID)
             }
             if let notice = store.composerNotice {
                 HStack {
@@ -50,11 +47,19 @@ struct ChatWorkbenchColumn: View {
         .task(id: "\(store.selectedEndpointID)/\(store.selectedSessionID)/\(store.isConnected)") {
             if store.isConnected { await store.loadBackgroundTasks() }
         }
-        .onChange(of: store.selectedSessionID) { follow = true }
+    }
+
+    private var runningSubagents: Int {
+        store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
+    }
+
+    private var visibleAgents: [BackgroundTaskDTO] {
+        store.backgroundTasks.filter {
+            $0.kind == "acp" && ($0.status == "running" || $0.runId == store.backgroundTasks.first?.runId)
+        }
     }
 
     @ViewBuilder private var agentCards: some View {
-        let runningSubagents = store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
         if runningSubagents > 0 {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -67,10 +72,7 @@ struct ChatWorkbenchColumn: View {
             .padding(.vertical, 8)
             .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         }
-        ForEach(store.backgroundTasks.filter {
-            $0.kind == "acp"
-                && ($0.status == "running" || $0.runId == store.backgroundTasks.first?.runId)
-        }) { BackgroundTaskCard(task: $0) }
+        ForEach(visibleAgents) { BackgroundTaskCard(task: $0) }
     }
 
     private func timelineRows(running: Bool) -> [TurnTimeline.Row] {
@@ -171,17 +173,53 @@ struct ChatWorkbenchColumn: View {
         }
     }
 
-    private var compactProgressView: some View {
+    // Observe rendered data, not scroll offsets or the elapsed-time ticker.
+    // A streaming update can change text without changing row IDs or height.
+    private struct TranscriptUpdate: Equatable {
+        let rows: [TurnTimeline.Row]
+        let draft: LiveStreamingDraft?
+        let todos: [TodoItemDTO]
+        let agents: [BackgroundTaskDTO]
+        let runningSubagents: Int
+        let interrupts: [InterruptRequestDTO]
+        let submitting: Bool
+        let status: RunStatusDTO
+        let statusDetail: String
+        let pause: String?
+        let goalNotice: String
+        let compactStartedAt: Date?
+        let compactResult: String?
+    }
+
+    private var transcript: some View {
         let running = runningTurn
         let rows = timelineRows(running: running)
-        let latestID = rows.last(where: { $0.message.isTaskAnchor })?.id
-
-        return ScrollViewReader { proxy in
-            ScrollView {
+        let update = TranscriptUpdate(
+            rows: rows, draft: details ? store.liveDraft : nil,
+            todos: details ? [] : (store.activeSessionDetail?.todos ?? []),
+            agents: visibleAgents, runningSubagents: runningSubagents, interrupts: store.pendingInterrupts,
+            submitting: store.submitting, status: store.runStatus, statusDetail: store.runStatusDetail,
+            pause: store.resumablePauseText ?? (store.runStatus == .paused ? store.pauseDetail : nil),
+            goalNotice: store.goalCondition == nil ? store.goalUnverifiedReason : "",
+            compactStartedAt: store.compactStartedAt, compactResult: store.compactResult
+        )
+        return TranscriptScrollView(update: update) {
+            if details {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    ForEach(rows) { row in
+                        MessageBubbleView(message: row.message, details: details)
+                        turnFooter(row)
+                    }
+                    if let draft = update.draft { LiveDraftBubbleView(draft: draft) }
+                    agentCards
+                    transcriptFooter
+                }
+            } else {
+                let latestID = rows.last(where: { $0.message.isTaskAnchor })?.id
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(rows) { row in
                         if row.message.isTaskAnchor {
-                            compactRequestBubble(row.message).id(row.id)
+                            compactRequestBubble(row.message)
                             if row.id == latestID { taskProgress(running: running) }
                         } else if row.isReply {
                             compactAssistantReply(row.message.plainText)
@@ -189,34 +227,16 @@ struct ChatWorkbenchColumn: View {
                         turnFooter(row)
                     }
                     if latestID == nil { taskProgress(running: running) }
-                    runProgress
-                    ForEach(store.pendingInterrupts) { ApprovalCardView(request: $0) }
-                    Color.clear.frame(height: 1).id("compact-end")
-                }
-                .padding(20)
-                .frame(maxWidth: 880, alignment: .leading)
-                .frame(maxWidth: .infinity)
-            }
-            .onChange(of: store.compactStartedAt) { proxy.scrollTo("compact-end", anchor: .bottom) }
-            .onChange(of: store.compactResult) {
-                if store.compactResult != nil { proxy.scrollTo("compact-end", anchor: .bottom) }
-            }
-            .onChange(of: latestID, initial: true) { _, id in
-                if rows.last?.receipts.isEmpty == false {
-                    proxy.scrollTo("compact-end", anchor: .bottom)
-                } else if let id {
-                    proxy.scrollTo(id, anchor: .top)
-                }
-            }
-            .onChange(of: store.pendingInterrupts.count) {
-                if !store.pendingInterrupts.isEmpty { proxy.scrollTo("compact-end", anchor: .bottom) }
-            }
-            .onChange(of: store.runStatus) {
-                if store.runStatus == .paused || store.canContinueRun {
-                    proxy.scrollTo("compact-end", anchor: .bottom)
+                    transcriptFooter
                 }
             }
         }
+        .id(details)
+    }
+
+    @ViewBuilder private var transcriptFooter: some View {
+        runProgress
+        ForEach(store.pendingInterrupts) { ApprovalCardView(request: $0) }
     }
 
     private func compactRequestBubble(_ message: ChatMessageDTO) -> some View {
@@ -244,74 +264,6 @@ struct ChatWorkbenchColumn: View {
         Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var transcript: some View {
-        GeometryReader { viewport in
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 18) {
-                        ForEach(timelineRows(running: runningTurn)) { row in
-                            MessageBubbleView(message: row.message, details: details)
-                            turnFooter(row)
-                        }
-                        if let draft = store.liveDraft { LiveDraftBubbleView(draft: draft) }
-                        agentCards
-                        runProgress
-                        ForEach(store.pendingInterrupts) { ApprovalCardView(request: $0) }
-                        Color.clear.frame(height: 1).id("end")
-                    }
-                    .padding(20)
-                    .frame(maxWidth: 880)
-                    .frame(maxWidth: .infinity)
-                    .background {
-                        GeometryReader { bounds in
-                            Color.clear.onChange(of: bounds.frame(in: .named("chat"))) { old, frame in
-                                if frame.maxY <= viewport.size.height + 40 {
-                                    follow = true
-                                } else if frame.minY > old.minY && frame.height == old.height {
-                                    follow = false
-                                } else if follow && frame.height > old.height {
-                                    proxy.scrollTo("end", anchor: .bottom)
-                                }
-                            }
-                        }
-                    }
-                }
-                .coordinateSpace(name: "chat")
-                .onAppear { proxy.scrollTo("end", anchor: .bottom) }
-                .onChange(of: store.activeSessionDetail?.messages.last?.id) {
-                    if follow || store.submitting { proxy.scrollTo("end", anchor: .bottom) }
-                }
-                .onChange(of: store.compactStartedAt) {
-                    if follow { proxy.scrollTo("end", anchor: .bottom) }
-                }
-                .onChange(of: store.compactResult) {
-                    if follow { proxy.scrollTo("end", anchor: .bottom) }
-                }
-                .onChange(of: store.liveDraft?.text) {
-                    if follow { proxy.scrollTo("end", anchor: .bottom) }
-                }
-                .onChange(of: store.pendingInterrupts.count) {
-                    if !store.pendingInterrupts.isEmpty { proxy.scrollTo("end", anchor: .bottom) }
-                }
-                .onChange(of: store.runStatus) {
-                    if follow && (store.runStatus == .paused || store.canContinueRun) {
-                        proxy.scrollTo("end", anchor: .bottom)
-                    }
-                }
-                .overlay(alignment: .bottom) {
-                    if !follow {
-                        Button {
-                            follow = true; proxy.scrollTo("end", anchor: .bottom)
-                        } label: {
-                            Image(systemName: "arrow.down").padding(9).background(.regularMaterial, in: Circle())
-                        }
-                        .buttonStyle(.plain).help("回到最新消息").padding(8)
-                    }
-                }
-            }
-        }
     }
 }
 
