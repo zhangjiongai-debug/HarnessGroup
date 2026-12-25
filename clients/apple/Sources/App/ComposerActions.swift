@@ -237,14 +237,204 @@ struct PlanApprovalBar: View {
     }
 }
 
+/// Full-size image lightbox sheet with zoom and copy controls.
+struct ImagePreviewSheet: View {
+    let image: NSImage
+    var title: String = ""
+    @Environment(\.dismiss) private var dismiss
+    @State private var scale: CGFloat = 1.0
+    @State private var gestureScale: CGFloat = 1.0
+    @State private var copied = false
+
+    private var effectiveScale: CGFloat {
+        min(max(scale * gestureScale, 0.25), 5.0)
+    }
+
+    private var pixelDimensions: String {
+        if let rep = image.representations.first, rep.pixelsWide > 0, rep.pixelsHigh > 0 {
+            return "\(rep.pixelsWide) × \(rep.pixelsHigh)"
+        }
+        return "\(Int(image.size.width)) × \(Int(image.size.height))"
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                if !title.isEmpty {
+                    Text(title)
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Text(pixelDimensions)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                HStack(spacing: 4) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            scale = max(scale / 1.25, 0.25)
+                        }
+                    } label: {
+                        Image(systemName: "minus.magnifyingglass")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("缩小")
+                    .disabled(scale <= 0.26)
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            scale = 1.0
+                        }
+                    } label: {
+                        Text("\(Int((effectiveScale * 100).rounded()))%")
+                            .font(.caption.monospacedDigit())
+                            .frame(minWidth: 42)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("重置为适应窗口")
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            scale = min(scale * 1.25, 5.0)
+                        }
+                    } label: {
+                        Image(systemName: "plus.magnifyingglass")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("放大")
+                    .disabled(scale >= 4.99)
+                }
+                Divider().frame(height: 16)
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.writeObjects([image])
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                } label: {
+                    Label(copied ? "已复制" : "复制图片", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .help("关闭 (Esc)")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color(nsColor: .windowBackgroundColor))
+
+            Divider()
+
+            GeometryReader { geo in
+                let canvasW = max(geo.size.width - 24, 100)
+                let canvasH = max(geo.size.height - 24, 100)
+                let imgW = max(image.size.width, 1)
+                let imgH = max(image.size.height, 1)
+                let fitRatio = min(canvasW / imgW, canvasH / imgH)
+                let baseW = imgW * fitRatio
+                let baseH = imgH * fitRatio
+                let displayW = baseW * effectiveScale
+                let displayH = baseH * effectiveScale
+
+                ScrollView([.horizontal, .vertical]) {
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: displayW, height: displayH)
+                        .frame(
+                            minWidth: geo.size.width,
+                            minHeight: geo.size.height,
+                            alignment: .center
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                scale = scale > 1.1 ? 1.0 : 2.0
+                            }
+                        }
+                }
+                .gesture(
+                    MagnificationGesture()
+                        .onChanged { value in
+                            gestureScale = value
+                        }
+                        .onEnded { value in
+                            scale = min(max(scale * value, 0.25), 5.0)
+                            gestureScale = 1.0
+                        }
+                )
+            }
+            .background(Color.black.opacity(0.88))
+        }
+        .frame(minWidth: 560, idealWidth: 860, maxWidth: 1200, minHeight: 420, idealHeight: 680, maxHeight: 900)
+    }
+}
+
+/// Click-to-zoom fit image for message bubbles (e.g. compact request view).
+struct ZoomableFitImage: View {
+    let data: Data
+    var maxWidth: CGFloat = 180
+    var maxHeight: CGFloat = 140
+    var filename: String = ""
+    @State private var showPreview = false
+    @State private var hovered = false
+
+    var body: some View {
+        if let nsImg = NSImage(data: data) {
+            Image(nsImage: nsImg)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(maxWidth: maxWidth, maxHeight: maxHeight)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(Color.primary.opacity(hovered ? 0.35 : 0.12))
+                )
+                .overlay(alignment: .bottomTrailing) {
+                    if hovered {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(4)
+                            .background(Color.black.opacity(0.6), in: Circle())
+                            .padding(5)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+                .onHover { hovered = $0 }
+                .onTapGesture { showPreview = true }
+                .help("点击放大查看")
+                .sheet(isPresented: $showPreview) {
+                    ImagePreviewSheet(image: nsImg, title: filename)
+                }
+        }
+    }
+}
+
 /// Thumbnail for an attached or sent image.
 struct AttachmentThumb: View {
     let data: Data?
     let side: CGFloat
+    var filename: String = ""
+    @State private var showPreview = false
+    @State private var hovered = false
 
     var body: some View {
+        let decoded = data.flatMap { NSImage(data: $0) }
         Group {
-            if let data, let image = NSImage(data: data) {
+            if let image = decoded {
                 Image(nsImage: image).resizable().scaledToFill()
             } else {
                 Image(systemName: "photo").foregroundStyle(.secondary)
@@ -252,7 +442,29 @@ struct AttachmentThumb: View {
         }
         .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12)))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(hovered && decoded != nil ? 0.35 : 0.12)))
+        .overlay(alignment: .bottomTrailing) {
+            if hovered, decoded != nil {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(3.5)
+                    .background(Color.black.opacity(0.6), in: Circle())
+                    .padding(4)
+                    .allowsHitTesting(false)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .onHover { hovered = $0 }
+        .onTapGesture {
+            if decoded != nil { showPreview = true }
+        }
+        .help(decoded != nil ? "点击放大查看" : "")
+        .sheet(isPresented: $showPreview) {
+            if let image = decoded {
+                ImagePreviewSheet(image: image, title: filename)
+            }
+        }
     }
 }
 
@@ -264,7 +476,7 @@ struct ComposerAttachmentStrip: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(store.composerAttachments) { ref in
-                    AttachmentThumb(data: ref.data, side: 64)
+                    AttachmentThumb(data: ref.data, side: 64, filename: ref.filename)
                         .overlay(alignment: .topTrailing) {
                             Button { store.removeAttachment(ref) } label: {
                                 Image(systemName: "xmark.circle.fill")

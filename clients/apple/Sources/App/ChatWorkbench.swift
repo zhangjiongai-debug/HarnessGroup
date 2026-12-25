@@ -231,12 +231,8 @@ struct ChatWorkbenchColumn: View {
                     .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
             }
             ForEach(Array(images.enumerated()), id: \.offset) { _, img in
-                if let data = img.inlineBytes, let nsImg = NSImage(data: data) {
-                    Image(nsImage: nsImg)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: 180, maxHeight: 140)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                if let data = img.inlineBytes {
+                    ZoomableFitImage(data: data, maxWidth: 180, maxHeight: 140)
                 }
             }
         }

@@ -90,7 +90,8 @@ struct VoiceInputButton: View {
                 .foregroundStyle(.blue)
                 .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
         } else {
-            Image(systemName: "mic.fill")
+            Image(systemName: "waveform")
+                .foregroundStyle(.white)
         }
     }
 
