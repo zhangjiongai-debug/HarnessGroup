@@ -180,11 +180,14 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 				req.Header.Set(name, value)
 			}
 		}
-		entries, next, err := fetchModelsPage(client, req, gemini)
+		entries, next, err := fetchModelsPage(client, req)
 		if err != nil {
 			return nil, err
 		}
 		for _, entry := range entries {
+			if gemini {
+				entry.Id = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(entry.Id), "models/"))
+			}
 			if entry.Id == "" || seen[entry.Id] {
 				continue
 			}
@@ -208,7 +211,7 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 	return models, nil
 }
 
-func fetchModelsPage(client *http.Client, req *http.Request, stripModelsPrefix bool) ([]*v1.ProviderModel, string, error) {
+func fetchModelsPage(client *http.Client, req *http.Request) ([]*v1.ProviderModel, string, error) {
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, "", errors.New("控制层无法连接模型服务，请检查地址与网络")
@@ -273,9 +276,6 @@ func fetchModelsPage(client *http.Client, req *http.Request, stripModelsPrefix b
 				seen[effort] = true
 				model.SupportedReasoningLevels = append(model.SupportedReasoningLevels, &v1.SupportedReasoningLevel{Effort: effort, Description: field(level, "description")})
 			}
-		}
-		if stripModelsPrefix {
-			id = strings.TrimPrefix(strings.TrimSpace(id), "models/")
 		}
 		if id = strings.TrimSpace(id); id != "" {
 			model.Id = id

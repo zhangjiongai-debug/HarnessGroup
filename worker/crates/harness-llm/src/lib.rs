@@ -5344,7 +5344,7 @@ mod tests {
 
     #[test]
     fn gemini_request_body_encodes_steps_thoughts_tools_images_and_cache_prefix() {
-        use harness_proto::harness::v1::{ImageRef, ToolResult};
+        use harness_proto::harness::v1::ToolResult;
         let ep = ModelEndpoint {
             kind: ProviderKind::Gemini as i32,
             model: "gemini-2.5-pro".to_string(),
@@ -5401,12 +5401,13 @@ mod tests {
                             tool_use_id: "call_1".to_string(),
                             content: "Sunny 20C".to_string(),
                             is_error: false,
+                            images: Vec::new(),
                         })),
                     }],
                     ..Default::default()
                 },
             ],
-            tools: vec![ToolSpec {
+            tools: vec![ToolDefinition {
                 name: "get_weather".to_string(),
                 description: "Fetch weather".to_string(),
                 input_schema: json!({"type": "object", "properties": {"city": {"type": "string"}}}),
