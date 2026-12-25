@@ -284,7 +284,6 @@ struct WorkspaceSidebar: View {
         }
         return HStack(spacing: 0) {
             Button {
-                if !active { store.focusProject(endpointID: scoped.endpointID, projectID: project.id) }
                 withAnimation(.easeInOut(duration: 0.15)) { toggleExpansion() }
             } label: {
                 HStack(spacing: 8) {
