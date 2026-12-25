@@ -2,20 +2,6 @@ import AppKit
 import Foundation
 import SwiftUI
 
-struct EndpointConfig: Codable, Identifiable, Equatable {
-    static let defaultID = "default-control-plane"
-
-    var id: String
-    var name: String
-    var baseURL: String
-
-    static let defaultControlPlane = EndpointConfig(
-        id: defaultID,
-        name: "默认控制层 (127.0.0.1:8080)",
-        baseURL: "http://127.0.0.1:8080"
-    )
-}
-
 struct StreamingToolDraft: Equatable, Identifiable {
     var id: String
     var name: String
@@ -61,8 +47,14 @@ struct ScopedSession: Identifiable {
 
 @MainActor
 final class EndpointStore: ObservableObject {
-    @Published var endpoints: [EndpointConfig] = [.defaultControlPlane]
-    @Published var selectedEndpointID: String = EndpointConfig.defaultID
+    @Published private(set) var endpoints: [EndpointConfig] = []
+    @Published var selectedEndpointID = ""
+    @Published private(set) var directory = ControlDirectory()
+    @Published private(set) var directoryBusy = false
+    @Published private(set) var directoryReady = false
+    @Published private(set) var directoryError: String?
+    private var directoryRequested = false
+    private var pendingNotification: RunNotice?
     @Published var endpointStates: [String: EndpointConnectionState] = [:]
 
     @Published var isConnecting: Bool = false
@@ -943,7 +935,7 @@ final class EndpointStore: ObservableObject {
     private var lastSeenSeqByRun: [String: UInt64] = [:]
 
     var currentEndpoint: EndpointConfig {
-        endpoints.first(where: { $0.id == selectedEndpointID }) ?? endpoints.first ?? .defaultControlPlane
+        endpoints.first(where: { $0.id == selectedEndpointID }) ?? endpoints.first ?? EndpointConfig(id: "", name: "未配置控制层", baseURL: "")
     }
 
     var currentProject: ProjectDTO? {
@@ -1022,7 +1014,7 @@ final class EndpointStore: ObservableObject {
     }
 
     var isAnyEndpointConnecting: Bool {
-        endpoints.contains { isEndpointConnecting($0.id) }
+        directoryBusy || endpoints.contains { isEndpointConnecting($0.id) }
     }
 
     var allVisibleProjects: [ScopedProject] {
@@ -1056,6 +1048,7 @@ final class EndpointStore: ObservableObject {
     }
 
     private func updateEndpointState(_ endpointID: String, _ mutate: (inout EndpointConnectionState) -> Void) {
+        guard endpoint(for: endpointID) != nil else { return }
         var state = endpointStates[endpointID] ?? EndpointConnectionState()
         mutate(&state)
         endpointStates[endpointID] = state
@@ -1079,12 +1072,22 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    init(endpoints initial: [EndpointConfig]? = nil) {
+    private let directoryFile: URL
+
+    init(endpoints initial: [EndpointConfig]? = nil, directoryFile: URL? = nil) {
+        self.directoryFile = directoryFile ?? Self.defaultDirectoryFile
         if let initial, let first = initial.first {
             endpoints = initial
             selectedEndpointID = first.id
-        } else {
-            loadSavedEndpoints()
+            directoryRequested = true
+            directoryReady = true
+        } else if FileManager.default.fileExists(atPath: self.directoryFile.path) {
+            do {
+                directory = try JSONDecoder().decode(ControlDirectory.self, from: Data(contentsOf: self.directoryFile))
+            } catch {
+                directoryRequested = true
+                directoryError = "读取本机 harness-server 配置失败，请重新设置。"
+            }
         }
         evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
     }
@@ -1100,8 +1103,15 @@ final class EndpointStore: ObservableObject {
         bootstrap()
     }
 
+    func discoverOnLaunch() {
+        guard !directoryRequested else { return }
+        directoryRequested = true
+        Task { await refreshDirectory() }
+    }
+
     func bootstrap() {
-        guard let userKey, !isAnyEndpointConnecting else { return }
+        guard directoryReady else { discoverOnLaunch(); return }
+        guard let userKey, !isConnecting, !endpoints.isEmpty else { return }
         let revision = connectionRevision
         let available = endpoints
         for ep in available {
@@ -1143,6 +1153,13 @@ final class EndpointStore: ObservableObject {
 
             let (latest, complete) = await positionResult
             guard revision == connectionRevision else { return }
+            if let notice = pendingNotification {
+                pendingNotification = nil
+                if endpoint(for: notice.endpoint) != nil {
+                    openNotification(notice)
+                    return
+                }
+            }
             let targetEndpointID: String
             if let (index, position) = latest, isEndpointConnected(available[index].id) {
                 targetEndpointID = available[index].id
@@ -1185,67 +1202,102 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    // MARK: - Persistence of Remote Control Plane URLs
+    // MARK: - harness-server discovery
 
-    private var endpointsConfigURL: URL {
-        let appSup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    private static var defaultDirectoryFile: URL {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser
-        let dir = appSup.appendingPathComponent("HarnessGroup", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("endpoints.json")
+        return root.appendingPathComponent("HarnessGroup/server.json")
     }
 
-    private func loadSavedEndpoints() {
-        guard let data = try? Data(contentsOf: endpointsConfigURL),
-              let saved = try? JSONDecoder().decode([EndpointConfig].self, from: data) else {
-            endpoints = [.defaultControlPlane]
-            selectedEndpointID = EndpointConfig.defaultID
-            return
+    // Legacy files are only read for explicit, user-confirmed imports.
+    var legacyEndpoints: [EndpointConfig] {
+        let file = directoryFile.deletingLastPathComponent().appendingPathComponent("endpoints.json")
+        guard let data = try? Data(contentsOf: file),
+              let saved = try? JSONDecoder().decode([EndpointConfig].self, from: data) else { return [] }
+        return saved.filter { ep in
+            guard ep.id != "local-machine", let url = ControlDirectory.normalized(ep.baseURL) else { return false }
+            return !endpoints.contains { $0.baseURL == url }
         }
-        let validControlPlanes = saved.filter {
-            $0.id != "local-machine" && ($0.baseURL.hasPrefix("http://") || $0.baseURL.hasPrefix("https://"))
+    }
+
+    func refreshDirectory(using config: ControlDirectory? = nil) async {
+        guard !directoryBusy else { return }
+        directoryRequested = true
+        do {
+            if var config, config != directory || !directoryReady {
+                guard let address = ControlDirectory.normalized(config.address) else {
+                    throw DirectoryError(message: "请输入有效的 harness-server 地址。")
+                }
+                config.address = address
+                config.token = config.token.trimmingCharacters(in: .whitespacesAndNewlines)
+                let file = directoryFile
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                        attributes: [.posixPermissions: 0o700])
+                let tmp = file.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+                let data = try JSONEncoder().encode(config)
+                guard FileManager.default.createFile(atPath: tmp.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
+                    throw DirectoryError(message: "无法保存本机 harness-server 配置。")
+                }
+                defer { try? FileManager.default.removeItem(at: tmp) }
+                if rename(tmp.path, file.path) != 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                directory = config
+                directoryReady = false
+                applyDirectory([])
+            }
+            try await performDirectoryRequest(.list)
+        } catch {
+            directoryError = error.localizedDescription
         }
-        if validControlPlanes.isEmpty {
-            endpoints = [.defaultControlPlane]
-            selectedEndpointID = EndpointConfig.defaultID
+    }
+
+    func performDirectoryRequest(_ operation: ControlDirectory.Operation) async throws {
+        guard !directoryBusy else { throw DirectoryError(message: "目录正在更新，请稍后重试。") }
+        directoryBusy = true
+        directoryError = nil
+        let list: [EndpointConfig]
+        do {
+            list = try await directory.request(operation)
+        } catch {
+            directoryBusy = false
+            directoryError = error.localizedDescription
+            throw error
+        }
+        directoryBusy = false
+        directoryReady = true
+        applyDirectory(list)
+    }
+
+    private func applyDirectory(_ list: [EndpointConfig]) {
+        let old = Dictionary(uniqueKeysWithValues: endpoints.map { ($0.id, $0.baseURL) })
+        let new = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0.baseURL) })
+        let invalid = Set(old.keys.filter { old[$0] != new[$0] })
+        let reset = selectedEndpointID.isEmpty || invalid.contains(selectedEndpointID)
+        if reset {
+            connectionRevision += 1
+            switchSession(to: "")
+            selectedProjectID = "default"
+            memories = []
+            skills = []
+            mirrorStateToActive(EndpointConnectionState())
+        }
+        for id in invalid {
+            notifications.removeEndpoint(id)
+            endpointStates.removeValue(forKey: id)
+        }
+        timelines = timelines.filter { !invalid.contains($0.key.endpoint) }
+        drafts = drafts.filter { !invalid.contains($0.key.endpoint) }
+        endpoints = list
+        if reset {
+            if new[selectedEndpointID] == nil { selectedEndpointID = list.first?.id ?? "" }
+            evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
+        }
+        guard hasUserID, !list.isEmpty else { return }
+        if reset || (!isConnected && !isConnecting) {
+            bootstrap()
         } else {
-            endpoints = validControlPlanes
-            selectedEndpointID = validControlPlanes.first?.id ?? EndpointConfig.defaultID
-        }
-    }
-
-    private func saveEndpoints() {
-        if let data = try? JSONEncoder().encode(endpoints) {
-            try? data.write(to: endpointsConfigURL, options: .atomic)
-        }
-    }
-
-    func addRemoteControlPlane(name: String, url: String) {
-        let cleanURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanURL.isEmpty else { return }
-        let display = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? cleanURL : name
-        let ep = EndpointConfig(id: UUID().uuidString, name: display, baseURL: cleanURL)
-        endpoints.append(ep)
-        saveEndpoints()
-        let shouldFocus = !isConnected
-        Task {
-            await connectEndpoint(ep.id, focus: shouldFocus)
-        }
-    }
-
-    func removeRemoteEndpoint(_ id: String) {
-        notifications.removeEndpoint(id)
-        endpoints.removeAll { $0.id == id }
-        endpointStates.removeValue(forKey: id)
-        timelines = timelines.filter { $0.key.endpoint != id }
-        if endpoints.isEmpty {
-            endpoints = [.defaultControlPlane]
-        }
-        saveEndpoints()
-        if selectedEndpointID == id {
-            let next = endpoints.first(where: { isEndpointConnected($0.id) }) ?? endpoints.first
-            if let next {
-                selectEndpoint(next.id)
+            for ep in list where old[ep.id] != ep.baseURL {
+                Task { await connectEndpoint(ep.id) }
             }
         }
     }
@@ -1305,6 +1357,10 @@ final class EndpointStore: ObservableObject {
     }
 
     func openNotification(_ notice: RunNotice) {
+        if !directoryReady || (isAnyEndpointConnecting && activeSessionDetail == nil && !isConnected) {
+            pendingNotification = notice
+            return
+        }
         guard endpoints.contains(where: { $0.id == notice.endpoint }) else {
             connectionError = "通知对应的控制层已移除。"
             return
@@ -1458,6 +1514,7 @@ final class EndpointStore: ObservableObject {
         recordSelection: Bool = true
     ) async {
         guard let ep = endpoint(for: id) else { return }
+        let revision = connectionRevision
         updateEndpointState(id) {
             $0.isConnecting = true
             $0.connectionError = nil
@@ -1472,7 +1529,7 @@ final class EndpointStore: ObservableObject {
             async let sessTask = client.listSessions()
 
             let (projs, profs, mcps, nodes, sessList) = try await (projsTask, profsTask, mcpsTask, workersTask, sessTask)
-            guard endpoints.contains(where: { $0.id == id }) else { return }
+            guard endpoint(for: id)?.baseURL == ep.baseURL else { return }
             updateEndpointState(id) {
                 $0.client = client
                 $0.systemInfo = info
@@ -1485,7 +1542,7 @@ final class EndpointStore: ObservableObject {
                 $0.isConnecting = false
             }
             Task { await self.refreshReasoningCatalogs(endpointID: id) }
-            if focus {
+            if focus && revision == connectionRevision {
                 selectedEndpointID = id
                 evaluatorModelProfileID = evaluatorModels[id] ?? ""
                 if let state = endpointStates[id] {
@@ -1504,7 +1561,7 @@ final class EndpointStore: ObservableObject {
                 }
             }
         } catch {
-            guard endpoints.contains(where: { $0.id == id }) else { return }
+            guard endpoint(for: id)?.baseURL == ep.baseURL else { return }
             updateEndpointState(id) {
                 $0.client = nil
                 $0.systemInfo = nil
@@ -1515,6 +1572,7 @@ final class EndpointStore: ObservableObject {
     }
 
     func connectToSelectedEndpoint(notification: RunNotice? = nil, restoring position: ClientPosition? = nil, recordSelection: Bool = true) async {
+        if endpoints.isEmpty { await refreshDirectory(); return }
         await connectEndpoint(selectedEndpointID, focus: true, notification: notification, restoring: position, recordSelection: recordSelection)
     }
 

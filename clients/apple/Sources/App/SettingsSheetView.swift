@@ -3,39 +3,69 @@ import SwiftUI
 struct AddRemoteEndpointSheet: View {
     @EnvironmentObject private var store: EndpointStore
     @Environment(\.dismiss) private var dismiss
-
+    var editing: EndpointConfig?
     @State private var name = ""
     @State private var url = ""
-
-    private var validURL: Bool {
-        let input = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let parts = URLComponents(string: input),
-            ["https", "http"].contains(parts.scheme), parts.host?.isEmpty == false,
-            parts.password == nil, parts.user == nil, parts.query == nil, parts.fragment == nil
-        else { return false }
-        return true
-    }
+    @State private var error: String?
+    @State private var saving = false
+    @State private var originalDirectory: ControlDirectory?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("添加控制层")
-                .font(.headline)
-            TextField("显示名称（选填）", text: $name)
-                .textFieldStyle(.roundedBorder)
-            TextField("https://harness.example.com", text: $url)
-                .textFieldStyle(.roundedBorder)
+            HStack {
+                Text(editing == nil ? "添加控制层" : "编辑控制层").font(.headline)
+                Spacer()
+                if editing == nil {
+                    Menu("填入地址") {
+                        Button("本机控制层 · 127.0.0.1:8080") {
+                            name = "本机控制层"
+                            url = "http://127.0.0.1:8080"
+                        }
+                        let legacy = store.legacyEndpoints
+                        if !legacy.isEmpty {
+                            Section("从旧版本机列表导入") {
+                                ForEach(legacy) { ep in
+                                    Button("\(ep.name) · \(ep.baseURL)") { name = ep.name; url = ep.baseURL }
+                                }
+                            }
+                        }
+                    }.fixedSize()
+                }
+            }
+            Text("保存到 \(store.directory.address)，使用该目录的客户端都会看到此配置。")
+                .font(.callout).foregroundStyle(.secondary)
+            TextField("显示名称（选填）", text: $name).textFieldStyle(.roundedBorder)
+            TextField("https://harness.example.com", text: $url).textFieldStyle(.roundedBorder)
+            if let error { Text(error).foregroundStyle(.red) }
             HStack {
                 Spacer()
                 Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("连接并添加") {
-                    store.addRemoteControlPlane(name: name, url: url)
-                    dismiss()
+                Button(editing == nil ? "添加并连接" : "保存") {
+                    guard originalDirectory == store.directory, store.directoryReady else {
+                        error = "目录已变更或尚未连接，请重新打开。"
+                        return
+                    }
+                    saving = true
+                    Task {
+                        defer { saving = false }
+                        do {
+                            try await store.performDirectoryRequest(.save(id: editing?.id, name: name, url: url))
+                            dismiss()
+                        } catch { self.error = error.localizedDescription }
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(!validURL)
+                .disabled(ControlDirectory.normalized(url) == nil || store.directoryBusy)
             }
         }
+        .onAppear {
+            originalDirectory = store.directory
+            name = editing?.name ?? ""
+            url = editing?.baseURL ?? ""
+        }
+        .disabled(saving)
+        .interactiveDismissDisabled(saving)
         .padding(20)
         .frame(width: 460)
     }

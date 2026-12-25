@@ -257,7 +257,25 @@ struct ClientKitTestRunner {
         print("Todo outcome and legacy display tests passed!")
     }
 
+    static func testControlDirectory() throws {
+        assert(ControlDirectory.normalized(" https://host:8090/path/ ") == "https://host:8090/path")
+        for bad in ["file:///tmp", "http://", "https://x:99999", "http://u:p@h", "http://host?a", "http://host#f"] {
+            assert(ControlDirectory.normalized(bad) == nil)
+        }
+        let id = UUID().uuidString
+        let ep = EndpointConfig(id: id, name: "A", baseURL: "http://127.0.0.1:8080")
+        let valid = try ControlDirectory.decode(JSONEncoder().encode([ep]))
+        assert(valid == [ep])
+        let empty = try ControlDirectory.decode(Data("[]".utf8))
+        assert(empty.isEmpty)
+        for invalid in [[ep, ep], [EndpointConfig(id: id, name: "B", baseURL: "file:///tmp")]] {
+            let data = try JSONEncoder().encode(invalid)
+            assert((try? ControlDirectory.decode(data)) == nil)
+        }
+    }
+
     static func main() async throws {
+        try testControlDirectory()
         try testTodoOutcomes()
         try await testModelAlignment()
         try testTurnPresentation()

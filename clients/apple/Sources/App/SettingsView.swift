@@ -598,18 +598,42 @@ private struct EndpointSettingsView: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
     @State private var adding = false
+    @State private var editing: EndpointConfig?
     @State private var removing: EndpointConfig?
+    @State private var config = ControlDirectory()
 
     var body: some View {
         Form {
+            Section("harness-server · 本机配置") {
+                TextField("目录地址", text: $config.address, prompt: Text("http://127.0.0.1:8090"))
+                    .onChange(of: config.address) {
+                        if config.address != store.directory.address { config.token = "" }
+                    }
+                SecureField("访问令牌（选填）", text: $config.token)
+                HStack {
+                    if store.directoryBusy {
+                        ProgressView().controlSize(.small)
+                    } else if let error = store.directoryError {
+                        Text(error).foregroundStyle(.red).textSelection(.enabled)
+                    } else if store.directoryReady {
+                        Text("已连接 · \(store.endpoints.count) 个控制层").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(config == store.directory ? "刷新目录" : "保存并连接") {
+                        Task {
+                            await store.refreshDirectory(using: config)
+                            config = store.directory
+                        }
+                    }
+                    .disabled(ControlDirectory.normalized(config.address) == nil)
+                }
+            }.disabled(store.directoryBusy)
             Section {
                 HStack {
+                    Text("共享控制层").font(.headline)
                     Spacer()
-                    Button {
-                        adding = true
-                    } label: {
-                        Label("添加控制层…", systemImage: "plus")
-                    }
+                    Button { adding = true } label: { Label("添加控制层…", systemImage: "plus") }
+                        .disabled(!store.directoryReady || store.directoryBusy || config != store.directory)
                 }
                 .listRowBackground(Color.clear)
             }
@@ -621,7 +645,9 @@ private struct EndpointSettingsView: View {
                 let checked = result != nil && updates.pendingAction != .check && updates.checkError == nil
                 let noWorkers = ready && checked && rows.isEmpty
                 Section {
-                    ControlEndpointRow(endpoint: endpoint, noWorkers: noWorkers) { removing = endpoint }
+                    ControlEndpointRow(endpoint: endpoint, noWorkers: noWorkers,
+                                       edit: { editing = endpoint }, remove: { removing = endpoint })
+                        .disabled(config != store.directory || store.directoryBusy)
                     if !noWorkers {
                         EndpointWorkersView(endpoint: endpoint, updates: updates, rows: rows)
                             .padding(.leading, 30)
@@ -630,25 +656,30 @@ private struct EndpointSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { config = store.directory }
+        .onChange(of: store.endpoints) { old, updated in
+            for ep in old where !updated.contains(where: { $0.id == ep.id && $0.baseURL == ep.baseURL }) {
+                clusterUpdater.forgetControl(ep.id)
+            }
+        }
         .sheet(isPresented: $adding) { AddRemoteEndpointSheet() }
+        .sheet(item: $editing) { AddRemoteEndpointSheet(editing: $0) }
         .alert(
             "移除控制层？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             presenting: removing
         ) { ep in
             Button("移除", role: .destructive) {
-                clusterUpdater.forgetControl(ep.id)
-                store.removeRemoteEndpoint(ep.id)
+                Task { try? await store.performDirectoryRequest(.remove(id: ep.id)) }
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("从本机列表移除 \($0.baseURL)，服务器上的数据会保留。")
+            Text("从共享目录移除 \($0.baseURL)，其他客户端刷新后也会移除。控制层上的数据会保留。")
         }
     }
 }
 
 private extension EndpointConfig {
     var controlRowName: String? {
-        guard self != .defaultControlPlane else { return nil }
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let slashes = CharacterSet(charactersIn: "/")
         let address = baseURL.trimmingCharacters(in: slashes)
@@ -664,6 +695,7 @@ private struct ControlEndpointRow: View {
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
     let endpoint: EndpointConfig
     let noWorkers: Bool
+    let edit: () -> Void
     let remove: () -> Void
 
     var body: some View {
@@ -688,6 +720,8 @@ private struct ControlEndpointRow: View {
                 LatestVersionBadge(version: version, status: status)
             }
         } action: {
+            Button("编辑", systemImage: "pencil", action: edit).labelStyle(.iconOnly).help("编辑控制层")
+            Button("移除", systemImage: "trash", role: .destructive, action: remove).labelStyle(.iconOnly).help("移除控制层")
             if ready {
                 ClusterVersionAction(version: version, status: status) { target in
                     clusterUpdater.checkControlUpdate(store: store, endpointID: endpoint.id, updateTo: target)
@@ -720,7 +754,7 @@ private struct ControlEndpointRow: View {
             }
             .disabled(connecting || status?.phase.isActive == true)
             Button("移除控制层…", systemImage: "trash", role: .destructive, action: remove)
-                .disabled(store.endpoints == [.defaultControlPlane])
+            Button("编辑控制层…", systemImage: "pencil", action: edit)
         }
         .task(id: ready) {
             guard ready else { return }

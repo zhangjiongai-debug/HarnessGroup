@@ -4,9 +4,11 @@
 
 <h1 align="center">HarnessGroup</h1>
 
-控制面与工作面分离的三层无状态智能体集群系统（演进自单机版 HarnessStudio）。所有 UI 客户端操作均统一经过控制层下发与持久化。
+控制面与工作面分离的智能体集群系统（演进自单机版 HarnessStudio）。客户端通过独立目录发现控制端，集群操作仍由控制端下发与持久化。
 
-## 三层架构概览
+## 架构概览
+
+**服务发现（`server/` — Go `harness-server`）**：提供共享的控制端地址簿，使用独立的 SQLite 数据库。只负责配置和地址发现，不代理业务流量。
 
 1. **协议契约层（`proto/` -> `gen/`）**：基于 Protobuf v3 与 ConnectRPC 统一定义接口契约，通过 `make proto`（`buf generate`）一键生成 **Go、Rust、TypeScript（Web 与鸿蒙共用）、Swift、Kotlin、C#** 六套强类型客户端/服务端代码。
 2. **控制层（`control-plane/` — Go `harness-control`）**：进程完全无状态，单端口（HTTP/2 `h2c`）同时兼容 gRPC、ConnectRPC（Proto/JSON）、大产物 HTTP 流传输与静态 Web 服务；默认极简部署内嵌纯 Go SQLite（WAL），生产集群可无状态水平扩展；统一管理加密密钥库、Project/Memory/Skill/MCP 装配、Worker 反向隧道调度、SSH 远程部署与 K8s 环境模板。**控制层不做 LLM 代理网关**，仅在任务下发包内存态下发密钥由工作层直连模型厂商。
@@ -18,10 +20,11 @@
 
 ```text
 HarnessGroup/
-├── .github/workflows/        # macOS 客户端自动构建与 GitHub Release 发布流水线
+├── .github/workflows/        # 各组件自动构建与 GitHub Release 发布流水线
 ├── buf.yaml / buf.gen.yaml   # Buf 协议检查与 6 语言代码生成配置
 ├── proto/harness/v1/         # 唯一协议源 (types / execution / catalog_cluster / tunnel)
 ├── gen/                      # 自动生成的协议 SDK (go / rust / ts / swift / kotlin / csharp)
+├── server/                   # Go 控制端目录 (harness-server)
 ├── control-plane/            # Go 无状态控制层服务 (harness-control)
 ├── worker/                   # Rust 无状态工作层 Cargo Workspace (harnessd)
 └── clients/
@@ -34,7 +37,7 @@ HarnessGroup/
 # 1. 生成全语言协议代码
 make proto
 
-# 2. 编译 Go 控制层 + Rust 工作层 + macOS 客户端应用包
+# 2. 编译 Go 目录服务、控制层 + Rust 工作层 + macOS 客户端应用包
 make all
 
 # 3. 运行全栈测试与端到端验证
@@ -51,15 +54,27 @@ make e2e
 # 终端 2：启动 macOS Rust 工作层反向连入控制层
 ./bin/harnessd worker --control-url http://127.0.0.1:8080 --labels os=macos,arch=arm64
 
-# 终端 3：打开 macOS 客户端（默认连接 http://127.0.0.1:8080，也可添加多个远程控制层端点）
+# 终端 3：启动目录服务（单独编译：make server）
+./bin/harness-server --listen 127.0.0.1:8090 --data-dir ./data
+
+# 终端 4：打开 macOS 客户端，输入用户 ID 后在「集群管理」添加控制层
 open ./dist/HarnessGroup.app
 ```
+
+### 配置 harness-server 与控制端
+
+- 应用启动时从本机 `~/Library/Application Support/HarnessGroup/server.json` 读取目录地址和可选令牌（文件权限 `0600`，首次默认 `http://127.0.0.1:8090`）。在 **设置 → 集群管理** 修改并点「保存并连接」。目录不可达时可以从工作台直接进入这里，不会回退到旧本机控制端。
+- 新目录为空。在「添加控制层 → 填入地址」选择本机 `http://127.0.0.1:8080`、旧版 `endpoints.json` 中的某一项，或手动输入名称和地址后保存。旧文件不会自动上传或删除。**地址由客户端直连**，远程集群请填写从各客户端可达的地址，而不是目录服务器的 `localhost`。
+- 控制端名称、地址和稳定 ID 保存在目录服务器 `--data-dir` 下的 `server.db`。编辑、移除对共享目录生效，其他客户端点「刷新目录」或重启可见。删除最后一项后目录仍为空，删除不会清除控制端上的项目和会话。迁移服务器时请保留该数据库。
+- 默认仅监听本机。远程部署请在启动前设置环境变量 `HARNESS_SERVER_TOKEN`，非回环监听必须提供令牌；用受信任的 HTTPS 反向代理转发到服务，限制可访问的网络，在客户端填写同一令牌。令牌以明文保存在上述仅当前用户可读写的配置文件中。持有令牌者可读写整个地址簿，请只使用可信目录和控制端。
+- 本地验证：`(cd server && go test -race ./...)` 检查目录接口与持久化。macOS 上 `make test-directory` 使用临时目录和两个回环控制端，验证真实 Swift 客户端的发现、重连、增删改和鉴权失败。
+- HTTP API：`GET /api/v1/controls` 查询，`POST /api/v1/controls` 新增，`PUT /api/v1/controls/{id}` 修改，`DELETE /api/v1/controls/{id}` 删除。写入内容为 `application/json`，例如 `{"name":"本机","baseURL":"http://127.0.0.1:8080"}`。成功返回完整列表，重复地址返回 409。启用令牌时需要 `Authorization: Bearer <token>`。
 
 ### 按用户 ID 恢复会话（macOS）
 
 每次启动输入用户 ID。下次打开或升级客户端后，输入相同的 ID 即可恢复上次使用的控制端、项目和会话。ID 区分大小写，忽略首尾空白；它仅用于区分使用位置，不提供登录或访问隔离。请勿输入密码。
 
-- 客户端保留原有控制端列表，启动时并行查询已配置的控制端。每个控制端在自己的 SQLite 数据库中按 ID 摘要保存会话引用和打开时间，客户端选择最近的一条并加载会话当前所属的项目。换设备时需先配置相同的控制端。
+- 客户端先从 harness-server 获取列表，输入用户 ID 后并行查询目录中的控制端。每个控制端在自己的 SQLite 数据库中按 ID 摘要保存会话引用和打开时间，客户端选择最近的一条并加载会话当前所属的项目。换设备时配置同一个 harness-server 即可。
 - 请同时更新客户端与控制端。首次使用或原会话已删除时沿用默认选择逻辑。部分端点不可达时，自动回退不会覆盖记录；主动切换会话或发送消息时再保存。点击通知时优先打开通知指定的会话。
 
 ### 项目策略与 MCP（控制端 API v1.3）
@@ -135,6 +150,10 @@ open ./dist/HarnessGroup.app
 本地回归可运行 `(cd control-plane && go test ./...)` 和 `bash clients/apple/scripts/run_tests.sh`。macOS 上运行 `(cd control-plane && go test -count=1 -tags desktopintegration ./internal/rpc -run "^TestDesktopIntegration$" -v)` 可启动两个临时回环控制端，用 Swift 客户端验证余额、语音降级、取消和通知跳转。厂商请求使用模拟响应。
 
 实机验收可试读「在 HarnessGroup 工作区运行 Go tests，再检查 SwiftUI 界面」，对比开启与拒绝窗口辅助时的草稿。另测试录音中取消、静音录制和切换会话。通知验收可分别提交成功与失败任务，切换端点后将应用移到后台，点击通知检查会话定位，再断线重连检查是否重复提醒。
+
+### harness-server 自动发布
+
+`.github/workflows/server-release.yml` 在 `main` 或 `release-server` 上目录服务、版本脚本或该工作流变更时自动运行，也可手动触发。执行 Go 检查和测试，交叉构建 macOS / Linux 的 arm64、amd64 包，并发布 `server-v*` GitHub Release、SHA-256、manifest 和 `latest-channels/HarnessGroup-server-latest.json`。`server/VERSION` 使用 `主.次` 自动递增补丁版本。由 `main` 发布成功后自动快进 `release-server`；若在发布分支单独改动，请先合回 `main`，以免产生分叉。
 
 ### macOS 客户端自动发布与在线更新
 

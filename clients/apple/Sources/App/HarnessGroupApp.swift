@@ -96,6 +96,7 @@ struct HarnessGroupApp: App {
                     ClientDiag.logLaunch()
                     appDelegate.openWindow = openWindow
                     appDelegate.store = store
+                    store.discoverOnLaunch()
                     appDelegate.routePendingNotice()
                     if store.hasUserID && !store.isConnected && !store.isConnecting {
                         store.bootstrap()
@@ -126,7 +127,7 @@ struct HarnessGroupApp: App {
                     store.showAddEndpointSheet = true
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
-                .disabled(!store.hasUserID)
+                .disabled(!store.hasUserID || !store.directoryReady || store.directoryBusy)
             }
 
             CommandMenu("智能体") {
