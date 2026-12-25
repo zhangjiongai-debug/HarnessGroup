@@ -2,7 +2,6 @@
 package main
 
 import (
-	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -11,7 +10,6 @@ import (
 	"io"
 	"log"
 	"mime"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -71,14 +69,10 @@ func normalizeAddress(raw string) (string, error) {
 	return strings.TrimRight(u.String(), "/"), nil
 }
 
-func directoryHandler(db *sql.DB, token string) http.Handler {
+func directoryHandler(db *sql.DB) http.Handler {
 	mux := http.NewServeMux()
 	handle := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		if token != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
 		// This API is only used by native clients, not cross-origin web pages.
 		if r.Header.Get("Origin") != "" {
 			http.Error(w, "forbidden", 403)
@@ -194,20 +188,12 @@ func main() {
 		fmt.Println(version)
 		return
 	}
-	token := strings.TrimSpace(os.Getenv("HARNESS_SERVER_TOKEN"))
-	host, _, err := net.SplitHostPort(*listen)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if token == "" && !net.ParseIP(host).IsLoopback() && host != "localhost" {
-		log.Fatal("set HARNESS_SERVER_TOKEN before listening outside loopback")
-	}
 	db, err := openDirectory(*dir)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer db.Close()
-	srv := http.Server{Addr: *listen, Handler: directoryHandler(db, token), ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	srv := http.Server{Addr: *listen, Handler: directoryHandler(db), ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Printf("harness-server %s listening on %s", version, *listen)
 	log.Fatal(srv.ListenAndServe())
 }

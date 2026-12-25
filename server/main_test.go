@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -14,13 +13,12 @@ func TestDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := directoryHandler(db, "secret")
+	handler := directoryHandler(db)
 	const path = "/api/v1/controls"
-	request := func(method, suffix, body, token string, status int) []endpoint {
+	request := func(method, suffix, body string, status int) []endpoint {
 		t.Helper()
 		req := httptest.NewRequest(method, path+suffix, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, req)
 		if w.Code != status {
@@ -35,26 +33,24 @@ func TestDirectory(t *testing.T) {
 		}
 		return list
 	}
-	request(http.MethodGet, "", "", "", 401)
-	request("POST", "", `{"baseURL":"http://localhost"}`, "wrong", 401)
 	for _, body := range []string{`{}`, `{"baseURL":"file:///tmp/test"}`, `{"baseURL":"http://u:p@host"}`, `{"baseURL":"http://host?x=1"}`, `{"baseURL":"http://host:99999"}`, `{"baseURL":"http://host"} {}`} {
-		request("POST", "", body, "secret", 400)
+		request("POST", "", body, 400)
 	}
 	const first = `{"baseURL":"http://HOST:8080/","name":" A "}`
-	list := request("POST", "", first, "secret", 201)
+	list := request("POST", "", first, 201)
 	if len(list) != 1 || list[0].Name != "A" || list[0].BaseURL != "http://host:8080" || list[0].ID == "" {
 		t.Fatal(list)
 	}
 	id := list[0].ID
-	request("POST", "", `{"baseURL":"http://host:8080"}`, "secret", 409)
-	list = request("POST", "", `{"baseURL":"https://b/control/"}`, "secret", 201)
+	request("POST", "", `{"baseURL":"http://host:8080"}`, 409)
+	list = request("POST", "", `{"baseURL":"https://b/control/"}`, 201)
 	if len(list) != 2 || list[1].Name != "https://b/control" {
 		t.Fatal(list)
 	}
-	request("PUT", "/"+list[1].ID, first, "secret", 409)
-	request("DELETE", "/"+list[1].ID, "", "secret", 200)
-	request("PUT", "/missing", first, "secret", 404)
-	request("PUT", "/"+id, `{"baseURL":"https://new","name":"B"}`, "secret", 200)
+	request("PUT", "/"+list[1].ID, first, 409)
+	request("DELETE", "/"+list[1].ID, "", 200)
+	request("PUT", "/missing", first, 404)
+	request("PUT", "/"+id, `{"baseURL":"https://new","name":"B"}`, 200)
 	if err = db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -63,16 +59,16 @@ func TestDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	handler = directoryHandler(db, "secret")
-	list = request("GET", "", "", "secret", 200)
+	handler = directoryHandler(db)
+	list = request("GET", "", "", 200)
 	if len(list) != 1 || list[0] != (endpoint{id, "B", "https://new"}) {
 		t.Fatal(list)
 	}
-	if len(request("DELETE", "/"+id, "", "secret", 200)) != 0 {
+	if len(request("DELETE", "/"+id, "", 200)) != 0 {
 		t.Fatal("last entry was not removed")
 	}
-	request("DELETE", "/"+id, "", "secret", 404)
-	if len(request("GET", "", "", "secret", 200)) != 0 {
+	request("DELETE", "/"+id, "", 404)
+	if len(request("GET", "", "", 200)) != 0 {
 		t.Fatal("unexpected default")
 	}
 }

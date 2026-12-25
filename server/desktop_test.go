@@ -17,7 +17,7 @@ func TestDirectoryDesktop(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	srv := httptest.NewServer(directoryHandler(db, "integration-test"))
+	srv := httptest.NewServer(directoryHandler(db))
 	defer srv.Close()
 	cmd := exec.Command("go", "test", "-count=1", "-tags", "desktopintegration", "./internal/rpc", "-run", "^TestDesktopIntegration$", "-v")
 	cmd.Dir = "../control-plane"

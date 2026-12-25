@@ -66,7 +66,7 @@ open ./dist/HarnessGroup.app
 - 应用启动时从本机 `~/Library/Application Support/HarnessGroup/server.json` 读取目录地址和可选令牌（文件权限 `0600`，首次默认 `http://127.0.0.1:8090`）。在 **设置 → 集群管理** 修改并点「保存并连接」。目录不可达时可以从工作台直接进入这里，不会回退到旧本机控制端。
 - 新目录为空。在「添加控制层 → 填入地址」选择本机 `http://127.0.0.1:8080`、旧版 `endpoints.json` 中的某一项，或手动输入名称和地址后保存。旧文件不会自动上传或删除。**地址由客户端直连**，远程集群请填写从各客户端可达的地址，而不是目录服务器的 `localhost`。
 - 控制端名称、地址和稳定 ID 保存在目录服务器 `--data-dir` 下的 `server.db`。编辑、移除对共享目录生效，其他客户端点「刷新目录」或重启可见。删除最后一项后目录仍为空，删除不会清除控制端上的项目和会话。迁移服务器时请保留该数据库。
-- 默认仅监听本机。远程部署请在启动前设置环境变量 `HARNESS_SERVER_TOKEN`，非回环监听必须提供令牌；用受信任的 HTTPS 反向代理转发到服务，限制可访问的网络，在客户端填写同一令牌。令牌以明文保存在上述仅当前用户可读写的配置文件中。持有令牌者可读写整个地址簿，请只使用可信目录和控制端。
+- 默认仅监听本机。远程部署时可通过 `--listen` 指定监听地址（例如 `:8080`），建议通过受信任的 HTTPS 反向代理暴露并限制访问范围。
 - 本地验证：`(cd server && go test -race ./...)` 检查目录接口与持久化。macOS 上 `make test-directory` 使用临时目录和两个回环控制端，验证真实 Swift 客户端的发现、重连、增删改和鉴权失败。
 - HTTP API：`GET /api/v1/controls` 查询，`POST /api/v1/controls` 新增，`PUT /api/v1/controls/{id}` 修改，`DELETE /api/v1/controls/{id}` 删除。写入内容为 `application/json`，例如 `{"name":"本机","baseURL":"http://127.0.0.1:8080"}`。成功返回完整列表，重复地址返回 409。启用令牌时需要 `Authorization: Bearer <token>`。
 
