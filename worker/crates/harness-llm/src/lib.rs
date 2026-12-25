@@ -3002,10 +3002,9 @@ fn parse_gemini_usage(u: &Value) -> TokenUsage {
 
 fn parse_gemini_non_stream<F>(raw: &str, on_delta: &mut F) -> Result<LlmResponse, LlmError>
 where
-    F: FnMut(LlmStreamDelta) + Send,
+    F: FnMut(LlmStreamDelta),
 {
-    let v: Value = serde_json::from_str(raw)
-        .map_err(|e| LlmError::Parse(format!("gemini json parse: {e}")))?;
+    let v: Value = serde_json::from_str(raw)?;
     diagnostics::note_completed(&v);
     let interaction_id = v
         .get("id")
