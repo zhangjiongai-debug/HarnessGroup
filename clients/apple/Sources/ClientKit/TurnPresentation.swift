@@ -59,6 +59,14 @@ struct TurnTimeline {
         totals[messageID] = max(0, Int(end.timeIntervalSince(start)))
     }
 
+    /// Returns the final assistant reply message ID in the latest turn, ignoring trailing synthetic messages.
+    static func latestReplyID(in messages: [ChatMessageDTO]) -> String? {
+        let start = messages.lastIndex(where: \.isTaskAnchor).map { $0 + 1 } ?? messages.startIndex
+        return messages[start...].last {
+            $0.role == "assistant" && !$0.hasToolUse && !$0.plainText.isEmpty
+        }?.id
+    }
+
     /// The worker replaces the old conversation with a synthetic first message.
     /// Keep the visible turns, not tool payloads, and put the receipt *after* them.
     mutating func compact(before: [ChatMessageDTO], after: [ChatMessageDTO], receipt: String) -> Bool {
@@ -86,7 +94,11 @@ struct TurnTimeline {
             if restored && retainedIDs.contains(message.id) { continue }
             let anchor = message.isTaskAnchor
             if anchor { requestTime = message.synthetic ? nil : message.createdAtUnixMs }
-            let endOfTurn = i + 1 < messages.count ? messages[i + 1].isTaskAnchor : !running
+            let nextAnchor = messages[(i + 1)...].firstIndex(where: \.isTaskAnchor)
+            let turnEnd = nextAnchor ?? messages.endIndex
+            let turnClosed = nextAnchor != nil || !running
+            let hasLaterAssistant = messages[(i + 1)..<turnEnd].contains { $0.role == "assistant" }
+            let endOfTurn = turnClosed && !hasLaterAssistant
             var seconds = totals[message.id]
             let reply = (endOfTurn || seconds != nil) && message.role == "assistant" && !message.hasToolUse && !message.plainText.isEmpty
             // On a freshly opened session only message timestamps are available.

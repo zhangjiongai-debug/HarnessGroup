@@ -986,26 +986,110 @@ impl LlmClient {
         };
         let fp = responses_prefix_fingerprint(&body);
 
-        if ws::should_use_responses_websocket(endpoint, &url) {
-            match self
-                .call_openai_responses_ws(&url, endpoint, secret, req, &body, &fp, cancel, on_delta)
-                .await
-            {
-                ws::WsCallOutcome::Done(res) => return res,
-                ws::WsCallOutcome::FallbackHttp(reason) => {
-                    tracing::warn!(%reason, url = %url, "Responses WebSocket fell back to HTTP SSE");
-                    let http_url = ws::to_http_fallback_url(&url);
+        let mut emitted_any = false;
+        let res = {
+            let mut tracking_delta = |d: LlmStreamDelta| {
+                emitted_any = true;
+                on_delta(d);
+            };
+            self.call_openai_responses_once(
+                &url,
+                endpoint,
+                secret,
+                req,
+                &body,
+                &fp,
+                cancel,
+                &mut tracking_delta,
+            )
+            .await
+        };
+
+        if let Err(ref err) = res {
+            if !emitted_any && is_invalid_encrypted_content_error(err) {
+                if let Some(stripped_body) = strip_reasoning_items_from_responses_body(&body) {
+                    diagnostics::note_decision(
+                        "responses_strip_invalid_encrypted_content_retry",
+                        json!({
+                            "model": endpoint.model.trim(),
+                            "error": err.to_string(),
+                        }),
+                    );
+                    tracing::warn!(
+                        model = %endpoint.model.trim(),
+                        "Responses API rejected encrypted_content; retrying without prior reasoning items"
+                    );
+                    let stripped_fp = responses_prefix_fingerprint(&stripped_body);
                     return self
-                        .call_openai_responses_http(
-                            &http_url, endpoint, secret, req, body, &fp, cancel, on_delta,
+                        .call_openai_responses_once(
+                            &url,
+                            endpoint,
+                            secret,
+                            req,
+                            &stripped_body,
+                            &stripped_fp,
+                            cancel,
+                            on_delta,
                         )
                         .await;
                 }
             }
         }
 
-        self.call_openai_responses_http(&url, endpoint, secret, req, body, &fp, cancel, on_delta)
-            .await
+        res
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn call_openai_responses_once<F>(
+        &self,
+        url: &str,
+        endpoint: &ModelEndpoint,
+        secret: &SecretApiKey,
+        req: &LlmRequest,
+        body: &Value,
+        fp: &ResponsesPrefixFingerprint,
+        cancel: &CancellationToken,
+        on_delta: &mut F,
+    ) -> Result<LlmResponse, LlmError>
+    where
+        F: FnMut(LlmStreamDelta) + Send,
+    {
+        if ws::should_use_responses_websocket(endpoint, url) {
+            match self
+                .call_openai_responses_ws(url, endpoint, secret, req, body, fp, cancel, on_delta)
+                .await
+            {
+                ws::WsCallOutcome::Done(res) => return res,
+                ws::WsCallOutcome::FallbackHttp(reason) => {
+                    tracing::warn!(%reason, url = %url, "Responses WebSocket fell back to HTTP SSE");
+                    let http_url = ws::to_http_fallback_url(url);
+                    return self
+                        .call_openai_responses_http(
+                            &http_url,
+                            endpoint,
+                            secret,
+                            req,
+                            body.clone(),
+                            fp,
+                            cancel,
+                            on_delta,
+                        )
+                        .await;
+                }
+            }
+        }
+
+        self.call_openai_responses_http(
+            url,
+            endpoint,
+            secret,
+            req,
+            body.clone(),
+            fp,
+            cancel,
+            on_delta,
+        )
+        .await
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3427,6 +3511,28 @@ fn build_replayed_assistant_message(
     item
 }
 
+fn is_invalid_encrypted_content_error(err: &LlmError) -> bool {
+    let msg = err.to_string().to_lowercase();
+    msg.contains("invalid_encrypted_content")
+        || msg.contains("encrypted content could not be decrypted")
+        || (msg.contains("encrypted content") && msg.contains("could not be verified"))
+}
+
+fn strip_reasoning_items_from_responses_body(body: &Value) -> Option<Value> {
+    let items = body.get("input").and_then(Value::as_array)?;
+    let filtered: Vec<Value> = items
+        .iter()
+        .filter(|item| item.get("type").and_then(Value::as_str) != Some("reasoning"))
+        .cloned()
+        .collect();
+    if filtered.len() == items.len() {
+        return None;
+    }
+    let mut next = body.clone();
+    next["input"] = Value::Array(filtered);
+    Some(next)
+}
+
 fn encode_responses_input_with_meta(
     messages: &[ChatMessage],
     tool_namespace: Option<&str>,
@@ -3444,7 +3550,7 @@ fn encode_responses_input_with_meta(
             let mut content = Vec::new();
             for b in &msg.blocks {
                 match &b.kind {
-                    Some(content_block::Kind::Reasoning(enc)) => {
+                    Some(content_block::Kind::Reasoning(enc)) if !enc.encrypted_content.is_empty() => {
                         if !content.is_empty() {
                             items.push(build_replayed_assistant_message(
                                 std::mem::take(&mut content),
@@ -5534,5 +5640,49 @@ mod tests {
         assert_eq!(ns_resp.usage.input_tokens, 100);
         assert_eq!(ns_resp.usage.output_tokens, 30);
         assert_eq!(ns_resp.usage.cache_read_tokens, 75);
+    }
+
+    #[test]
+    fn invalid_encrypted_content_detection_and_strip() {
+        let err = LlmError::StreamFailure {
+            message: "provider stream error: The encrypted content EuwM...UoZm could not be verified. Reason: Encrypted content could not be decrypted or parsed. (invalid_encrypted_content)".to_string(),
+            status: 101,
+            content_type: "application/websocket+json".to_string(),
+            events: "codex.response.metadata, error".to_string(),
+            preview: String::new(),
+            retryable: false,
+        };
+        assert!(is_invalid_encrypted_content_error(&err));
+        let http_err = LlmError::ApiStatus {
+            status: 400,
+            body: r#"{"error":{"code":"invalid_encrypted_content","message":"Encrypted content could not be decrypted or parsed."}}"#.to_string(),
+            retry_after: None,
+            context_exceeded: false,
+        };
+        assert!(is_invalid_encrypted_content_error(&http_err));
+        let other = LlmError::StreamFailure {
+            message: "rate limit exceeded".to_string(),
+            status: 429,
+            content_type: "text/event-stream".to_string(),
+            events: "error".to_string(),
+            preview: String::new(),
+            retryable: true,
+        };
+        assert!(!is_invalid_encrypted_content_error(&other));
+
+        let body = json!({
+            "model": "gpt-6.3-astra",
+            "input": [
+                {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hi"}]},
+                {"type": "reasoning", "summary": [], "encrypted_content": "EuwM...UoZm"},
+                {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "hello"}]},
+                {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "next"}]}
+            ]
+        });
+        let stripped = strip_reasoning_items_from_responses_body(&body).expect("should strip");
+        let items = stripped["input"].as_array().unwrap();
+        assert_eq!(items.len(), 3);
+        assert!(items.iter().all(|it| it["type"] != "reasoning"));
+        assert!(strip_reasoning_items_from_responses_body(&stripped).is_none());
     }
 }

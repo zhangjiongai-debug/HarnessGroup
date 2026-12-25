@@ -140,6 +140,17 @@ struct ClientKitTestRunner {
         let twice = timeline.rows(for: [third], running: false, details: true)
         assert(twice.last?.receipts == [receipt, "再次压缩完成"] && twice.count == 4)
         assert(timeline.rows(for: [nextQuestion], running: true, details: false).map(\.id) == ["q2"])
+
+        // Synthetic messages between turns or trailing a reply must not hide the previous answer.
+        let syntheticCtx = ChatMessageDTO(id: "syn1", blocks: [.textBlock("<runtime-context>ctx</runtime-context>")], synthetic: true)
+        let syntheticTail = ChatMessageDTO(id: "syn2", blocks: [.textBlock("<runtime-note>note</runtime-note>")], synthetic: true)
+        let multiTurnWithSynthetic = [question, use, result, answer, syntheticCtx, nextQuestion, nextAnswer, syntheticTail]
+        let freshTimeline = TurnTimeline()
+        let runningSecondTurn = freshTimeline.rows(for: [question, use, result, answer, syntheticCtx, nextQuestion], running: true, details: false)
+        assert(runningSecondTurn.map(\.id) == ["q", "a", "q2"] && runningSecondTurn[1].isReply == true)
+        let finishedMulti = freshTimeline.rows(for: multiTurnWithSynthetic, running: false, details: false)
+        assert(finishedMulti.map(\.id) == ["q", "a", "q2", "a2"] && finishedMulti[1].isReply == true && finishedMulti[3].isReply == true)
+        assert(TurnTimeline.latestReplyID(in: multiTurnWithSynthetic) == "a2")
         print("Turn phase, total duration and chronological compaction tests passed!")
     }
 

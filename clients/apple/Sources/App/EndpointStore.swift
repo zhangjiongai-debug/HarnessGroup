@@ -2148,8 +2148,8 @@ final class EndpointStore: ObservableObject {
         if recovering, !wasCompactRun, let start = runStartedAt {
             let owner = refreshed?.summary?.activeRunId ?? ""
             let messages = owner.isEmpty || owner == runID ? refreshed?.messages : nil
-            if let last = messages?.last ?? activeSessionDetail?.messages.last {
-                turnTimeline.finish(messageID: last.id, from: start, to: ended)
+            if let lastID = TurnTimeline.latestReplyID(in: messages ?? activeSessionDetail?.messages ?? []) {
+                turnTimeline.finish(messageID: lastID, from: start, to: ended)
             }
         }
         let list = try? await client.listSessions()
@@ -2244,8 +2244,9 @@ final class EndpointStore: ObservableObject {
         if terminal, runEndedAt == nil {
             let ended = ev.timestampUnixMs > 0 ? Date(timeIntervalSince1970: Double(ev.timestampUnixMs) / 1000) : Date()
             runEndedAt = ended
-            if compactStartedAt == nil, let start = runStartedAt, let last = activeSessionDetail?.messages.last {
-                turnTimeline.finish(messageID: last.id, from: start, to: ended)
+            if compactStartedAt == nil, let start = runStartedAt,
+               let lastID = TurnTimeline.latestReplyID(in: activeSessionDetail?.messages ?? []) {
+                turnTimeline.finish(messageID: lastID, from: start, to: ended)
             }
         }
 
