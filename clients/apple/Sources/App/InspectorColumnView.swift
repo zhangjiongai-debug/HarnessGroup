@@ -12,8 +12,9 @@ enum InspectorTab: String, CaseIterable {
     case artifacts = "产物"
     case memory = "记忆"
     case skills = "技能"
+    case mcp = "MCP"
 
-    static let topTabs = allCases.filter { $0 != .overview && $0 != .tasks && $0 != .memory && $0 != .skills }
+    static let topTabs = allCases.filter { $0 != .overview && $0 != .tasks }
 
     var icon: String {
         switch self {
@@ -28,6 +29,7 @@ enum InspectorTab: String, CaseIterable {
         case .artifacts: "arrow.down.doc"
         case .memory: "brain"
         case .skills: "bolt"
+        case .mcp: "puzzlepiece.extension"
         }
     }
 }
@@ -84,20 +86,6 @@ struct InspectorColumnView: View {
                     }
                     .buttonStyle(.plain).help(item.rawValue).accessibilityAddTraits(tab == item ? .isSelected : [])
                 }
-                if tab != .overview {
-                    Button {
-                        tab = .overview
-                    } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: "chevron.backward").font(.system(size: 14)).frame(height: 18)
-                            Text("返回").font(.system(size: 11, weight: .medium))
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).help("返回工作区首页")
-                }
             }.padding(9)
             Divider()
             ScrollView {
@@ -142,6 +130,7 @@ struct InspectorColumnView: View {
                             ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
                         case .memory: memoriesSection
                         case .skills: SkillsPanelView()
+                        case .mcp: mcpSection
                         }
                     }
                 }
@@ -186,56 +175,80 @@ struct InspectorColumnView: View {
             Label(project.defaultBranch, systemImage: "arrow.triangle.branch").font(.callout)
             Divider()
         }
-        Text("工作区配置").font(.headline)
-        VStack(spacing: 2) {
-            link(.memory, "\(store.memories.count) 条")
-            link(.skills, "\(store.skills.count) 个")
-            let enabled = store.currentProject?.enabledServers(store.mcpServers) ?? []
-            DisclosureGroup("MCP 服务（\(enabled.count)）") {
-                VStack(alignment: .leading, spacing: 8) {
+        Text("选择上方功能查看对应配置与状态")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var mcpSection: some View {
+        let enabled = store.currentProject?.enabledServers(store.mcpServers) ?? []
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("MCP 服务（\(enabled.count)）").font(.headline)
+                Spacer()
+                if !store.isChatOnly {
                     Button("选择工作区服务…") { store.editProject(new: false) }
-                    if !store.supportsProjectPolicy {
-                        Text("旧版控制端，无法确认启用范围")
-                    } else if enabled.isEmpty {
-                        Text("当前未启用服务").foregroundStyle(.secondary)
-                    } else {
-                        Text("当前会话工具发现与连接状态").font(.caption).foregroundStyle(.secondary)
-                        ForEach(enabled) { server in
-                            let status = store.activeSessionDetail?.mcpDiscovery?.servers?.first(where: { $0.serverId == server.id })
-                            HStack(spacing: 6) {
-                                Text(server.name).fontWeight(.medium)
-                                Spacer()
-                                mcpStateBadge(status)
-                                if !store.activeRunID.isEmpty,
-                                   status?.state == .failed || status?.state == .disconnected || (status?.error?.isEmpty == false) {
-                                    Button("重试") {
-                                        store.retryMcpServer(server.id)
-                                    }
-                                    .controlSize(.mini)
+                        .controlSize(.small)
+                }
+            }
+            if store.isChatOnly {
+                Text("当前为纯聊天会话，不加载项目或全局 MCP 服务。绑定项目后即可启用。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
+            } else if !store.supportsProjectPolicy {
+                Text("旧版控制端，无法确认启用范围")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else if enabled.isEmpty {
+                Text("当前未启用服务")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("当前会话工具发现与连接状态")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                ForEach(enabled) { server in
+                    let status = store.activeSessionDetail?.mcpDiscovery?.servers?.first(where: { $0.serverId == server.id })
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(server.name).font(.callout.weight(.medium))
+                            Spacer()
+                            mcpStateBadge(status)
+                            if !store.activeRunID.isEmpty,
+                               status?.state == .failed || status?.state == .disconnected || (status?.error?.isEmpty == false) {
+                                Button("重试") {
+                                    store.retryMcpServer(server.id)
                                 }
-                            }
-                            if let status {
-                                if status.state == .connecting {
-                                    HStack(spacing: 6) {
-                                        ProgressView().controlSize(.mini)
-                                        Text("正在连接并发现工具…").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                } else if let error = status.error, !error.isEmpty {
-                                    Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
-                                } else if let tools = status.tools, !tools.isEmpty {
-                                    Text(tools.joined(separator: "\n")).font(.caption.monospaced()).textSelection(.enabled)
-                                } else {
-                                    Text("已连接，未发现工具").font(.caption).foregroundStyle(.secondary)
-                                }
-                            } else {
-                                Text("暂无发现记录").font(.caption).foregroundStyle(.secondary)
+                                .controlSize(.mini)
                             }
                         }
+                        if let status {
+                            if status.state == .connecting {
+                                HStack(spacing: 6) {
+                                    ProgressView().controlSize(.mini)
+                                    Text("正在连接并发现工具…").font(.caption).foregroundStyle(.secondary)
+                                }
+                            } else if let error = status.error, !error.isEmpty {
+                                Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                            } else if let tools = status.tools, !tools.isEmpty {
+                                Text(tools.joined(separator: "\n")).font(.caption.monospaced()).textSelection(.enabled)
+                            } else {
+                                Text("已连接，未发现工具").font(.caption).foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Text("暂无发现记录").font(.caption).foregroundStyle(.secondary)
+                        }
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                }
             }
-            .font(.callout).padding(9)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -534,19 +547,6 @@ struct InspectorColumnView: View {
                 )
         }
         .buttonStyle(.plain)
-    }
-
-    private func link(_ item: InspectorTab, _ value: String) -> some View {
-        Button {
-            tab = item
-        } label: {
-            HStack {
-                Label(item.rawValue, systemImage: item.icon)
-                Spacer()
-                Text(value).monospacedDigit().foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-            }
-        }.buttonStyle(HoverRow())
     }
 
     @ViewBuilder
