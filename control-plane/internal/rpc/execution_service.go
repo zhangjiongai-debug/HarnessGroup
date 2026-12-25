@@ -1004,6 +1004,9 @@ func (s *ExecutionService) loadDecryptedModelProfileAndEndpoint(ctx context.Cont
 		}
 		stream = true
 	} else {
+		if p.Kind == v1.ProviderKind_PROVIDER_KIND_GEMINI && strings.TrimSpace(baseURL) == "" {
+			baseURL = geminiAPIBase
+		}
 		apiKey, err = s.vault.Decrypt(stored.EncryptedApiKey)
 		if err != nil {
 			return nil, nil, err

@@ -74,11 +74,15 @@ struct ModelSettingsView: View {
         .onChange(of: profile.baseUrl) { resetCatalog() }
         .onChange(of: profile.kind) { _, newKind in
             if newKind == .chatGPT {
-                if !profile.baseUrl.isServiceURL || profile.baseUrl.trimmed.contains("deepseek") || profile.baseUrl.trimmed.contains("anthropic") {
+                if !profile.baseUrl.isServiceURL || profile.baseUrl.trimmed.contains("deepseek") || profile.baseUrl.trimmed.contains("anthropic") || profile.baseUrl.trimmed.contains("googleapis.com") {
                     profile.baseUrl = ChatGPTOAuthClient.defaultAPIBase
                 }
                 profile.stream = true
                 apiKey = ""
+            } else if newKind == .gemini {
+                if !profile.baseUrl.isServiceURL || profile.baseUrl.trimmed.contains("openai.com") || profile.baseUrl.trimmed.contains("deepseek") || profile.baseUrl.trimmed.contains("anthropic") {
+                    profile.baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+                }
             }
             resetCatalog()
         }
@@ -159,6 +163,7 @@ struct ModelSettingsView: View {
                     }
                     Button("OpenAI Responses") { add("OpenAI", .openAIResponses, "https://api.openai.com/v1") }
                     Button("Anthropic Messages") { add("Anthropic", .anthropic, "https://api.anthropic.com") }
+                    Button("Gemini Interactions") { add("Gemini", .gemini, "https://generativelanguage.googleapis.com/v1beta") }
                     Divider()
                     Button("自定义 OpenAI 兼容接口") { add("自定义", .openAICompatible, "https://") }
                 } label: {
@@ -218,7 +223,7 @@ struct ModelSettingsView: View {
                     Text(changed || current == nil ? "保存配置后可测试" : (probeResult.isEmpty ? "发送一次简短请求，可能产生费用" : probeResult))
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                if profile.kind.usesResponsesAPI {
+                if profile.kind.supportsReasoning {
                     let choices = ReasoningOptions(profile: profile, catalog: options)
                     let selected = choices.validated(profile.reasoningLevel)
                     Picker("任务思考级别", selection: Binding(get: { selected }, set: { profile.reasoningLevel = $0 })) {
@@ -226,7 +231,7 @@ struct ModelSettingsView: View {
                     }
                 }
                 compactionModelField
-                if profile.kind.usesResponsesAPI {
+                if profile.kind.supportsReasoning {
                     let choices = ReasoningOptions(profile: profile, catalog: options, compaction: true)
                     let selected = profile.compactionReasoningLevel.map(choices.validated)
                     Picker("压缩思考级别", selection: Binding(get: { selected }, set: { profile.compactionReasoningLevel = $0 })) {

@@ -54,6 +54,13 @@ func probeInference(ctx context.Context, client *http.Client, ep *v1.ModelEndpoi
 			body["stream"] = true
 			body["instructions"] = "Respond concisely."
 		}
+	case v1.ProviderKind_PROVIDER_KIND_GEMINI:
+		u.Path = path + "/interactions"
+		body["input"] = prompt
+		body["store"] = false
+		if ep.Temperature != nil {
+			body["generation_config"] = map[string]any{"temperature": *ep.Temperature}
+		}
 	default:
 		u.Path = path + "/chat/completions"
 		body["messages"] = []any{map[string]string{"role": "user", "content": prompt}}
@@ -62,7 +69,7 @@ func probeInference(ctx context.Context, client *http.Client, ep *v1.ModelEndpoi
 			body["max_tokens"] = 64
 		}
 	}
-	if ep.Temperature != nil && ep.Kind != v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+	if ep.Temperature != nil && ep.Kind != v1.ProviderKind_PROVIDER_KIND_CHATGPT && ep.Kind != v1.ProviderKind_PROVIDER_KIND_GEMINI {
 		body["temperature"] = *ep.Temperature
 	}
 	data, err := json.Marshal(body)
@@ -83,6 +90,10 @@ func probeInference(ctx context.Context, client *http.Client, ep *v1.ModelEndpoi
 	if ep.Kind == v1.ProviderKind_PROVIDER_KIND_ANTHROPIC {
 		r.Header.Set("anthropic-version", "2023-06-01")
 		r.Header.Set("x-api-key", ep.ApiKey)
+	} else if ep.Kind == v1.ProviderKind_PROVIDER_KIND_GEMINI {
+		if ep.ApiKey != "" {
+			r.Header.Set("x-goog-api-key", ep.ApiKey)
+		}
 	} else if ep.ApiKey != "" {
 		r.Header.Set("Authorization", "Bearer "+ep.ApiKey)
 	}
@@ -105,6 +116,10 @@ func probeInference(ctx context.Context, client *http.Client, ep *v1.ModelEndpoi
 		Choices    []struct{ Message struct{ Content string } }
 		Content    []struct{ Text string }
 		Output     []struct{ Content []struct{ Text string } }
+		Steps      []struct {
+			Type    string
+			Content []struct{ Text string }
+		}
 		OutputText string `json:"output_text"`
 	}
 	if json.Unmarshal(raw, &result) == nil {
@@ -128,12 +143,27 @@ func probeInference(ctx context.Context, client *http.Client, ep *v1.ModelEndpoi
 				}
 			}
 		}
+		for _, step := range result.Steps {
+			if step.Type != "" && step.Type != "model_output" {
+				continue
+			}
+			for _, c := range step.Content {
+				if strings.TrimSpace(c.Text) != "" {
+					return nil
+				}
+			}
+		}
 	}
 	var text bool
 	for _, line := range strings.Split(string(raw), "\n") {
 		var event struct {
-			Type    string
-			Delta   json.RawMessage
+			Type      string
+			EventType string `json:"event_type"`
+			Delta     json.RawMessage
+			Step      struct {
+				Type    string
+				Content []struct{ Text string }
+			}
 			Choices []struct {
 				Delta  struct{ Content string }
 				Finish string `json:"finish_reason"`
@@ -148,7 +178,11 @@ func probeInference(ctx context.Context, client *http.Client, ep *v1.ModelEndpoi
 					return nil
 				}
 			}
-			switch event.Type {
+			evType := event.Type
+			if evType == "" {
+				evType = event.EventType
+			}
+			switch evType {
 			case "response.output_text.delta":
 				var piece string
 				if json.Unmarshal(event.Delta, &piece) == nil && strings.TrimSpace(piece) != "" {
@@ -159,12 +193,28 @@ func probeInference(ctx context.Context, client *http.Client, ep *v1.ModelEndpoi
 				if json.Unmarshal(event.Delta, &delta) == nil && strings.TrimSpace(delta.Text) != "" {
 					text = true
 				}
-			case "message_stop":
+			case "step.start":
+				if event.Step.Type == "model_output" {
+					for _, c := range event.Step.Content {
+						if strings.TrimSpace(c.Text) != "" {
+							text = true
+						}
+					}
+				}
+			case "step.delta":
+				var delta struct {
+					Type string
+					Text string
+				}
+				if json.Unmarshal(event.Delta, &delta) == nil && delta.Type == "text" && strings.TrimSpace(delta.Text) != "" {
+					text = true
+				}
+			case "message_stop", "interaction.completed":
 				if text {
 					return nil
 				}
 			}
-			if text && event.Type == "response.completed" {
+			if text && evType == "response.completed" {
 				return nil
 			}
 		}

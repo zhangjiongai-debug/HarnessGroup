@@ -487,6 +487,7 @@ namespace Harness.V1 {
     [pbr::OriginalName("PROVIDER_KIND_OPENAI_RESPONSES")] OpenaiResponses = 2,
     [pbr::OriginalName("PROVIDER_KIND_ANTHROPIC")] Anthropic = 3,
     [pbr::OriginalName("PROVIDER_KIND_CHATGPT")] Chatgpt = 4,
+    [pbr::OriginalName("PROVIDER_KIND_GEMINI")] Gemini = 5,
   }
 
   public enum ReasoningEffort {

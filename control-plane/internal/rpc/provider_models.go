@@ -93,13 +93,19 @@ func catalogHTTPClient(peer string) *http.Client {
 	}
 }
 
+const geminiAPIBase = "https://generativelanguage.googleapis.com/v1beta"
+
 func providerModelsURL(profile *v1.ModelProfile) (*url.URL, error) {
-	u, err := url.Parse(strings.TrimSpace(profile.BaseUrl))
+	rawBase := strings.TrimSpace(profile.BaseUrl)
+	if rawBase == "" && profile.Kind == v1.ProviderKind_PROVIDER_KIND_GEMINI {
+		rawBase = geminiAPIBase
+	}
+	u, err := url.Parse(rawBase)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
 		return nil, errors.New("请检查模型服务的 Base URL")
 	}
 	path := strings.TrimRight(u.Path, "/")
-	for _, suffix := range []string{"/chat/completions", "/responses", "/messages"} {
+	for _, suffix := range []string{"/chat/completions", "/responses", "/messages", "/interactions"} {
 		if strings.HasSuffix(path, suffix) {
 			path = strings.TrimSuffix(path, suffix)
 			break
@@ -109,6 +115,8 @@ func providerModelsURL(profile *v1.ModelProfile) (*url.URL, error) {
 		if (profile.Kind == v1.ProviderKind_PROVIDER_KIND_ANTHROPIC && !strings.HasSuffix(path, "/v1")) ||
 			(path == "" && strings.EqualFold(u.Hostname(), "api.openai.com")) {
 			path += "/v1"
+		} else if profile.Kind == v1.ProviderKind_PROVIDER_KIND_GEMINI && path == "" && strings.EqualFold(u.Hostname(), "generativelanguage.googleapis.com") {
+			path += "/v1beta"
 		}
 		path += "/models"
 	}
@@ -124,6 +132,7 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 	var models []*v1.ProviderModel
 	seen := make(map[string]bool)
 	anthropic := profile.Kind == v1.ProviderKind_PROVIDER_KIND_ANTHROPIC
+	gemini := profile.Kind == v1.ProviderKind_PROVIDER_KIND_GEMINI
 	cursor := ""
 	for page := 0; page < 8; page++ {
 		if anthropic {
@@ -132,6 +141,13 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 			query.Del("after_id")
 			if cursor != "" {
 				query.Set("after_id", cursor)
+			}
+			u.RawQuery = query.Encode()
+		} else if gemini {
+			query := u.Query()
+			query.Del("pageToken")
+			if cursor != "" {
+				query.Set("pageToken", cursor)
 			}
 			u.RawQuery = query.Encode()
 		}
@@ -144,6 +160,10 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 			req.Header.Set("anthropic-version", "2023-06-01")
 			if key != "" {
 				req.Header.Set("x-api-key", key)
+			}
+		} else if gemini {
+			if key != "" {
+				req.Header.Set("x-goog-api-key", key)
 			}
 		} else if key != "" {
 			req.Header.Set("Authorization", "Bearer "+key)
@@ -160,7 +180,7 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 				req.Header.Set(name, value)
 			}
 		}
-		entries, next, err := fetchModelsPage(client, req)
+		entries, next, err := fetchModelsPage(client, req, gemini)
 		if err != nil {
 			return nil, err
 		}
@@ -177,7 +197,7 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 				return nil, errors.New("模型列表过大")
 			}
 		}
-		if !anthropic || next == "" || cursor == next {
+		if (!anthropic && !gemini) || next == "" || cursor == next {
 			break
 		}
 		cursor = next
@@ -188,7 +208,7 @@ func fetchProviderModels(ctx context.Context, client *http.Client, profile *v1.M
 	return models, nil
 }
 
-func fetchModelsPage(client *http.Client, req *http.Request) ([]*v1.ProviderModel, string, error) {
+func fetchModelsPage(client *http.Client, req *http.Request, stripModelsPrefix bool) ([]*v1.ProviderModel, string, error) {
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, "", errors.New("控制层无法连接模型服务，请检查地址与网络")
@@ -254,13 +274,16 @@ func fetchModelsPage(client *http.Client, req *http.Request) ([]*v1.ProviderMode
 				model.SupportedReasoningLevels = append(model.SupportedReasoningLevels, &v1.SupportedReasoningLevel{Effort: effort, Description: field(level, "description")})
 			}
 		}
+		if stripModelsPrefix {
+			id = strings.TrimPrefix(strings.TrimSpace(id), "models/")
+		}
 		if id = strings.TrimSpace(id); id != "" {
 			model.Id = id
 			models = append(models, model)
 		}
 	}
-	next := ""
-	if root["has_more"] == true || root["hasMore"] == true {
+	next := field(root, "nextPageToken", "next_page_token")
+	if next == "" && (root["has_more"] == true || root["hasMore"] == true) {
 		next = field(root, "last_id", "lastId")
 		if next == "" && len(models) > 0 {
 			next = models[len(models)-1].Id

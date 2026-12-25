@@ -2495,6 +2495,11 @@ export enum ProviderKind {
    * @generated from enum value: PROVIDER_KIND_CHATGPT = 4;
    */
   CHATGPT = 4,
+
+  /**
+   * @generated from enum value: PROVIDER_KIND_GEMINI = 5;
+   */
+  GEMINI = 5,
 }
 
 /**

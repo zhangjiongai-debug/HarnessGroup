@@ -265,7 +265,7 @@ func (s *CatalogService) generateSessionTitleInternal(
 	}, nil
 }
 
-// completeShortText executes a lightweight single-turn text completion across all 4 ProviderKinds
+// completeShortText executes a lightweight single-turn text completion across all ProviderKinds
 // and returns the text content together with token usage (supporting both JSON and SSE responses).
 func completeShortText(
 	ctx context.Context,
@@ -299,6 +299,16 @@ func completeText(ctx context.Context, client *http.Client, ep *v1.ModelEndpoint
 			body["stream"] = true
 		} else if maxTokens > 0 {
 			body["max_output_tokens"] = maxTokens
+		}
+	case v1.ProviderKind_PROVIDER_KIND_GEMINI:
+		u.Path = basePath + "/interactions"
+		body["store"] = false
+		if strings.TrimSpace(systemPrompt) != "" {
+			body["system_instruction"] = systemPrompt
+		}
+		body["input"] = userPrompt
+		if maxTokens > 0 {
+			body["generation_config"] = map[string]any{"max_output_tokens": maxTokens}
 		}
 	case v1.ProviderKind_PROVIDER_KIND_ANTHROPIC:
 		u.Path = basePath + "/messages"
@@ -343,6 +353,10 @@ func completeText(ctx context.Context, client *http.Client, ep *v1.ModelEndpoint
 	if ep.Kind == v1.ProviderKind_PROVIDER_KIND_ANTHROPIC {
 		r.Header.Set("anthropic-version", "2023-06-01")
 		r.Header.Set("x-api-key", ep.ApiKey)
+	} else if ep.Kind == v1.ProviderKind_PROVIDER_KIND_GEMINI {
+		if ep.ApiKey != "" {
+			r.Header.Set("x-goog-api-key", ep.ApiKey)
+		}
 	} else if ep.ApiKey != "" {
 		r.Header.Set("Authorization", "Bearer "+ep.ApiKey)
 	}
@@ -390,12 +404,23 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 				Text string `json:"text"`
 			} `json:"content"`
 		} `json:"output"`
+		Steps []struct {
+			Type    string `json:"type"`
+			Content []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"steps"`
 		OutputText string `json:"output_text"`
 		Usage      *struct {
 			PromptTokens             int64 `json:"prompt_tokens"`
 			CompletionTokens         int64 `json:"completion_tokens"`
 			InputTokens              int64 `json:"input_tokens"`
 			OutputTokens             int64 `json:"output_tokens"`
+			TotalInputTokens         int64 `json:"total_input_tokens"`
+			TotalOutputTokens        int64 `json:"total_output_tokens"`
+			TotalThoughtTokens       int64 `json:"total_thought_tokens"`
+			TotalCachedTokens        int64 `json:"total_cached_tokens"`
 			CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
 			CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
 			PromptTokensDetails      *struct {
@@ -409,9 +434,9 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 	if json.Unmarshal(raw, &j) == nil {
 		usage := &v1.TokenUsage{}
 		if j.Usage != nil {
-			usage.InputTokens = max(j.Usage.PromptTokens, j.Usage.InputTokens)
-			usage.OutputTokens = max(j.Usage.CompletionTokens, j.Usage.OutputTokens)
-			usage.CacheReadTokens = j.Usage.CacheReadInputTokens
+			usage.InputTokens = max(max(j.Usage.PromptTokens, j.Usage.InputTokens), j.Usage.TotalInputTokens)
+			usage.OutputTokens = max(max(j.Usage.CompletionTokens, j.Usage.OutputTokens), j.Usage.TotalOutputTokens+j.Usage.TotalThoughtTokens)
+			usage.CacheReadTokens = max(j.Usage.CacheReadInputTokens, j.Usage.TotalCachedTokens)
 			if j.Usage.PromptTokensDetails != nil {
 				usage.CacheReadTokens = max(usage.CacheReadTokens, j.Usage.PromptTokensDetails.CachedTokens)
 			}
@@ -447,9 +472,22 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 		if len(parts) > 0 {
 			return strings.Join(parts, ""), usage, nil
 		}
+		for _, step := range j.Steps {
+			if step.Type != "" && step.Type != "model_output" {
+				continue
+			}
+			for _, c := range step.Content {
+				if (c.Type == "" || c.Type == "text") && strings.TrimSpace(c.Text) != "" {
+					parts = append(parts, c.Text)
+				}
+			}
+		}
+		if len(parts) > 0 {
+			return strings.Join(parts, ""), usage, nil
+		}
 	}
 
-	// 2. Parse SSE frames (OpenAI Chat, OpenAI Responses / ChatGPT, Anthropic).
+	// 2. Parse SSE frames (OpenAI Chat, OpenAI Responses / ChatGPT, Anthropic, Gemini Interactions).
 	var sb strings.Builder
 	usage := &v1.TokenUsage{}
 	for _, line := range strings.Split(string(raw), "\n") {
@@ -462,8 +500,16 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 			continue
 		}
 		var ev struct {
-			Type    string          `json:"type"`
-			Delta   json.RawMessage `json:"delta"`
+			Type      string          `json:"type"`
+			EventType string          `json:"event_type"`
+			Delta     json.RawMessage `json:"delta"`
+			Step      *struct {
+				Type    string `json:"type"`
+				Content []struct {
+					Type string `json:"type"`
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"step"`
 			Choices []struct {
 				Delta struct {
 					Content string `json:"content"`
@@ -491,6 +537,14 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 					OutputTokens int64 `json:"output_tokens"`
 				} `json:"usage"`
 			} `json:"response"`
+			Interaction *struct {
+				Usage *struct {
+					TotalInputTokens   int64 `json:"total_input_tokens"`
+					TotalOutputTokens  int64 `json:"total_output_tokens"`
+					TotalThoughtTokens int64 `json:"total_thought_tokens"`
+					TotalCachedTokens  int64 `json:"total_cached_tokens"`
+				} `json:"usage"`
+			} `json:"interaction"`
 		}
 		if json.Unmarshal([]byte(payload), &ev) != nil {
 			continue
@@ -498,7 +552,11 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 		for _, c := range ev.Choices {
 			sb.WriteString(c.Delta.Content)
 		}
-		switch ev.Type {
+		evType := ev.Type
+		if evType == "" {
+			evType = ev.EventType
+		}
+		switch evType {
 		case "response.output_text.delta":
 			var piece string
 			if json.Unmarshal(ev.Delta, &piece) == nil {
@@ -509,6 +567,22 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 				Text string `json:"text"`
 			}
 			if json.Unmarshal(ev.Delta, &delta) == nil {
+				sb.WriteString(delta.Text)
+			}
+		case "step.start":
+			if ev.Step != nil && ev.Step.Type == "model_output" {
+				for _, c := range ev.Step.Content {
+					if c.Type == "" || c.Type == "text" {
+						sb.WriteString(c.Text)
+					}
+				}
+			}
+		case "step.delta":
+			var delta struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			}
+			if json.Unmarshal(ev.Delta, &delta) == nil && delta.Type == "text" {
 				sb.WriteString(delta.Text)
 			}
 		}
@@ -528,6 +602,11 @@ func parseCompletionTextAndUsage(raw []byte) (string, *v1.TokenUsage, error) {
 			usage.InputTokens = max(usage.InputTokens, ev.Response.Usage.InputTokens)
 			usage.OutputTokens = max(usage.OutputTokens, ev.Response.Usage.OutputTokens)
 		}
+		if ev.Interaction != nil && ev.Interaction.Usage != nil {
+			usage.InputTokens = max(usage.InputTokens, ev.Interaction.Usage.TotalInputTokens)
+			usage.OutputTokens = max(usage.OutputTokens, ev.Interaction.Usage.TotalOutputTokens+ev.Interaction.Usage.TotalThoughtTokens)
+			usage.CacheReadTokens = max(usage.CacheReadTokens, ev.Interaction.Usage.TotalCachedTokens)
+		}
 	}
 	if strings.TrimSpace(sb.String()) == "" {
 		return "", usage, errors.New("模型未返回有效文本")
@@ -541,28 +620,34 @@ func checkCompletionEnd(raw []byte) error {
 	check := func(payload []byte) error {
 		var event struct {
 			Type, Status string
+			EventType    string `json:"event_type"`
 			Stop         string `json:"stop_reason"`
 			Choices      []struct {
 				Finish string `json:"finish_reason"`
 			}
-			Delta    json.RawMessage
-			Response struct{ Status string }
+			Delta       json.RawMessage
+			Response    struct{ Status string }
+			Interaction struct{ Status string }
 		}
 		if json.Unmarshal(payload, &event) != nil {
 			return errors.New("无效模型响应")
 		}
+		evType := event.Type
+		if evType == "" {
+			evType = event.EventType
+		}
 		var delta struct {
 			Stop string `json:"stop_reason"`
 		}
-		if event.Type == "message_delta" {
+		if evType == "message_delta" {
 			if err := json.Unmarshal(event.Delta, &delta); err != nil {
 				return err
 			}
 		}
-		if event.Type == "error" || event.Type == "response.failed" || event.Type == "response.incomplete" || event.Status == "incomplete" || event.Status == "failed" || event.Response.Status == "incomplete" || event.Response.Status == "failed" {
+		if evType == "error" || evType == "response.failed" || evType == "response.incomplete" || event.Status == "incomplete" || event.Status == "failed" || event.Response.Status == "incomplete" || event.Response.Status == "failed" || event.Interaction.Status == "incomplete" || event.Interaction.Status == "failed" {
 			return errors.New("模型输出失败或被截断")
 		}
-		if event.Type == "response.completed" || event.Type == "message_stop" {
+		if evType == "response.completed" || evType == "message_stop" || evType == "interaction.completed" {
 			complete = true
 		}
 		reasons := []string{event.Stop, delta.Stop}

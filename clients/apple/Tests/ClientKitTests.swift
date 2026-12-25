@@ -968,6 +968,22 @@ extension ClientKitTestRunner {
         prof.oauthReauthRequired = true
         assert(prof.credentialStatusHint == "需重新登录")
 
+        // 3. ProviderKindDTO.gemini decoding (string & int) and reasoning options
+        let geminiStr = """
+        {"id":"gem-1","name":"Gemini","kind":"PROVIDER_KIND_GEMINI","baseUrl":"https://generativelanguage.googleapis.com/v1beta","model":"gemini-2.5-pro","stream":true,"hasApiKey":true}
+        """
+        let gemProf = try JSONDecoder().decode(ModelProfileDTO.self, from: Data(geminiStr.utf8))
+        assert(gemProf.kind == .gemini)
+        assert(!gemProf.kind.usesResponsesAPI)
+        assert(gemProf.kind.supportsReasoning)
+        assert(gemProf.isCredentialReady)
+        let gemInt = try JSONDecoder().decode(ProviderKindDTO.self, from: Data("5".utf8))
+        assert(gemInt == .gemini)
+        let gemOpts = ReasoningOptions(profile: gemProf, catalog: [])
+        assert(gemOpts.levels.contains(.minimal))
+        assert(gemOpts.levels.contains(.high))
+        assert(gemOpts.levels.contains(.provider("xhigh")))
+
         let intKind = try JSONDecoder().decode(ProviderKindDTO.self, from: Data("4".utf8))
         assert(intKind == .chatGPT)
 

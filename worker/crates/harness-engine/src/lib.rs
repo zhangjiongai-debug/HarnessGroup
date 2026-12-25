@@ -3976,6 +3976,7 @@ fn provider_includes_thinking(kind: i32) -> bool {
             harness_proto::harness::v1::ProviderKind::Anthropic
                 | harness_proto::harness::v1::ProviderKind::OpenaiResponses
                 | harness_proto::harness::v1::ProviderKind::Chatgpt
+                | harness_proto::harness::v1::ProviderKind::Gemini
         )
     )
 }
@@ -4029,6 +4030,7 @@ impl CompactionConfig {
             Ok(
                 harness_proto::harness::v1::ProviderKind::OpenaiResponses
                     | harness_proto::harness::v1::ProviderKind::Chatgpt
+                    | harness_proto::harness::v1::ProviderKind::Gemini
             )
         );
         cfg
@@ -5789,8 +5791,11 @@ where
     S: Fn(RunEvent) + Send + Sync,
 {
     if endpoint.base_url.trim().is_empty()
-        && harness_proto::harness::v1::ProviderKind::try_from(endpoint.kind)
-            != Ok(harness_proto::harness::v1::ProviderKind::Chatgpt)
+        && !matches!(
+            harness_proto::harness::v1::ProviderKind::try_from(endpoint.kind),
+            Ok(harness_proto::harness::v1::ProviderKind::Chatgpt
+                | harness_proto::harness::v1::ProviderKind::Gemini)
+        )
     {
         return GoalEvalOutcome::Unverified("评估器配置错误：base_url 为空".to_string());
     }

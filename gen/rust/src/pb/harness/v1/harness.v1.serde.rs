@@ -20429,6 +20429,7 @@ impl serde::Serialize for ProviderKind {
             Self::OpenaiResponses => "PROVIDER_KIND_OPENAI_RESPONSES",
             Self::Anthropic => "PROVIDER_KIND_ANTHROPIC",
             Self::Chatgpt => "PROVIDER_KIND_CHATGPT",
+            Self::Gemini => "PROVIDER_KIND_GEMINI",
         };
         serializer.serialize_str(variant)
     }
@@ -20445,6 +20446,7 @@ impl<'de> serde::Deserialize<'de> for ProviderKind {
             "PROVIDER_KIND_OPENAI_RESPONSES",
             "PROVIDER_KIND_ANTHROPIC",
             "PROVIDER_KIND_CHATGPT",
+            "PROVIDER_KIND_GEMINI",
         ];
 
         struct GeneratedVisitor;
@@ -20490,6 +20492,7 @@ impl<'de> serde::Deserialize<'de> for ProviderKind {
                     "PROVIDER_KIND_OPENAI_RESPONSES" => Ok(ProviderKind::OpenaiResponses),
                     "PROVIDER_KIND_ANTHROPIC" => Ok(ProviderKind::Anthropic),
                     "PROVIDER_KIND_CHATGPT" => Ok(ProviderKind::Chatgpt),
+                    "PROVIDER_KIND_GEMINI" => Ok(ProviderKind::Gemini),
                     _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
                 }
             }

@@ -31,6 +31,10 @@ public enum ProviderKind
    * <code>PROVIDER_KIND_CHATGPT = 4;</code>
    */
   PROVIDER_KIND_CHATGPT(4),
+  /**
+   * <code>PROVIDER_KIND_GEMINI = 5;</code>
+   */
+  PROVIDER_KIND_GEMINI(5),
   UNRECOGNIZED(-1),
   ;
 
@@ -63,6 +67,10 @@ public enum ProviderKind
    * <code>PROVIDER_KIND_CHATGPT = 4;</code>
    */
   public static final int PROVIDER_KIND_CHATGPT_VALUE = 4;
+  /**
+   * <code>PROVIDER_KIND_GEMINI = 5;</code>
+   */
+  public static final int PROVIDER_KIND_GEMINI_VALUE = 5;
 
 
   public final int getNumber() {
@@ -94,6 +102,7 @@ public enum ProviderKind
       case 2: return PROVIDER_KIND_OPENAI_RESPONSES;
       case 3: return PROVIDER_KIND_ANTHROPIC;
       case 4: return PROVIDER_KIND_CHATGPT;
+      case 5: return PROVIDER_KIND_GEMINI;
       default: return null;
     }
   }

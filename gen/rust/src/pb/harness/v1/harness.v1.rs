@@ -1041,6 +1041,7 @@ pub enum ProviderKind {
     OpenaiResponses = 2,
     Anthropic = 3,
     Chatgpt = 4,
+    Gemini = 5,
 }
 impl ProviderKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -1054,6 +1055,7 @@ impl ProviderKind {
             Self::OpenaiResponses => "PROVIDER_KIND_OPENAI_RESPONSES",
             Self::Anthropic => "PROVIDER_KIND_ANTHROPIC",
             Self::Chatgpt => "PROVIDER_KIND_CHATGPT",
+            Self::Gemini => "PROVIDER_KIND_GEMINI",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -1064,6 +1066,7 @@ impl ProviderKind {
             "PROVIDER_KIND_OPENAI_RESPONSES" => Some(Self::OpenaiResponses),
             "PROVIDER_KIND_ANTHROPIC" => Some(Self::Anthropic),
             "PROVIDER_KIND_CHATGPT" => Some(Self::Chatgpt),
+            "PROVIDER_KIND_GEMINI" => Some(Self::Gemini),
             _ => None,
         }
     }

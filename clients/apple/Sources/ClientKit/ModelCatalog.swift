@@ -113,6 +113,9 @@ struct ReasoningOptions {
             let supported = standard.isEmpty ? rawSupported : standard
             hasCatalogLevels = !supported.isEmpty
             levels = [.automatic] + supported
+        } else if profile.kind == .gemini {
+            hasCatalogLevels = true
+            levels = [.automatic, .minimal, .low, .medium, .high, .provider("xhigh")]
         } else {
             hasCatalogLevels = true
             levels = ReasoningLevel.allCases

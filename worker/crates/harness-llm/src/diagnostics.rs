@@ -441,6 +441,7 @@ fn provider_name(kind: i32) -> &'static str {
         Ok(ProviderKind::OpenaiResponses) => "openai_responses",
         Ok(ProviderKind::Anthropic) => "anthropic",
         Ok(ProviderKind::OpenaiCompatible) => "openai_compatible",
+        Ok(ProviderKind::Gemini) => "gemini",
         _ => "unspecified",
     }
 }
@@ -659,6 +660,7 @@ where
                     u.get("output_tokens_details")
                         .and_then(|d| d.get("reasoning_tokens"))
                         .or_else(|| u.get("reasoning_tokens"))
+                        .or_else(|| u.get("total_thought_tokens"))
                         .cloned()
                         .unwrap_or(Value::Null),
                 );

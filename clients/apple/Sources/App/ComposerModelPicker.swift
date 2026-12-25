@@ -8,7 +8,7 @@ struct ModelButtonBounds: PreferenceKey {
 }
 
 private extension ModelProfileDTO {
-    var showsReasoning: Bool { kind.usesResponsesAPI }
+    var showsReasoning: Bool { kind.supportsReasoning }
 }
 
 struct ComposerModelButton: View {

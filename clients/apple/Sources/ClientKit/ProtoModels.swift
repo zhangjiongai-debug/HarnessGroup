@@ -39,15 +39,18 @@ enum ProviderKindDTO: String, Codable, CaseIterable, Identifiable, Sendable {
     case openAIResponses = "PROVIDER_KIND_OPENAI_RESPONSES"
     case anthropic = "PROVIDER_KIND_ANTHROPIC"
     case chatGPT = "PROVIDER_KIND_CHATGPT"
+    case gemini = "PROVIDER_KIND_GEMINI"
 
     var id: String { rawValue }
     var usesResponsesAPI: Bool { self == .openAIResponses || self == .chatGPT }
+    var supportsReasoning: Bool { self == .openAIResponses || self == .chatGPT || self == .gemini }
     var displayName: String {
         switch self {
         case .openAICompatible: return "OpenAI 兼容 (Chat Completions)"
         case .openAIResponses: return "OpenAI Responses (/responses)"
         case .anthropic: return "Anthropic Messages (/v1/messages)"
         case .chatGPT: return "ChatGPT 登录（使用 ChatGPT 套餐）"
+        case .gemini: return "Gemini Interactions (/v1beta/interactions)"
         }
     }
 
@@ -59,6 +62,7 @@ enum ProviderKindDTO: String, Codable, CaseIterable, Identifiable, Sendable {
             case 2: self = .openAIResponses
             case 3: self = .anthropic
             case 4: self = .chatGPT
+            case 5: self = .gemini
             default: self = .openAICompatible
             }
             return

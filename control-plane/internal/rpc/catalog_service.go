@@ -236,6 +236,8 @@ func (s *CatalogService) UpsertModelProfile(
 			prof.BaseUrl = chatGPTAPIBase
 		}
 		prof.Stream = true
+	} else if prof.Kind == v1.ProviderKind_PROVIDER_KIND_GEMINI && strings.TrimSpace(prof.BaseUrl) == "" {
+		prof.BaseUrl = geminiAPIBase
 	}
 	// Never reuse a stored secret on a different origin.
 	if prof.Id != "" && req.Msg.ApiKey == nil {

@@ -52,6 +52,15 @@ func TestProviderModelCatalog(t *testing.T) {
 			} else {
 				fmt.Fprint(w, `{"data":[{"id":"a"},{"id":"b"}]}`)
 			}
+		case "/gemini/v1beta/models":
+			if r.Header.Get("x-goog-api-key") != "gemini-key" || r.Header.Get("Authorization") != "" {
+				t.Error("invalid gemini models auth header")
+			}
+			if r.URL.Query().Get("pageToken") == "" {
+				fmt.Fprint(w, `{"models":[{"name":"models/gemini-2.5-pro","displayName":"Gemini 2.5 Pro"}],"nextPageToken":"p2"}`)
+			} else {
+				fmt.Fprint(w, `{"models":[{"name":"models/gemini-2.5-flash","displayName":"Gemini 2.5 Flash"}]}`)
+			}
 		case "/error/models":
 			http.Error(w, secret, http.StatusUnauthorized)
 		case "/redirect/models":
@@ -85,6 +94,10 @@ func TestProviderModelCatalog(t *testing.T) {
 	result, err = preview(provider.URL + "/anthropic/v1/messages")
 	if err != nil || len(result.Msg.Models) != 2 || result.Msg.Models[0].DisplayName != "Alpha" {
 		t.Fatalf("unexpected pages: %v", err)
+	}
+	geminiRes, err := client.ListProviderModels(ctx, connect.NewRequest(&v1.ListProviderModelsRequest{Source: &v1.ListProviderModelsRequest_Preview{Preview: &v1.ProviderPreview{BaseUrl: provider.URL + "/gemini/v1beta/interactions", Kind: v1.ProviderKind_PROVIDER_KIND_GEMINI, ApiKey: "gemini-key"}}}))
+	if err != nil || len(geminiRes.Msg.Models) != 2 || geminiRes.Msg.Models[0].Id != "gemini-2.5-pro" || geminiRes.Msg.Models[1].Id != "gemini-2.5-flash" {
+		t.Fatalf("unexpected gemini models: %+v err=%v", geminiRes, err)
 	}
 	profiles, err := client.ListModelProfiles(ctx, connect.NewRequest(&v1.ListModelProfilesRequest{}))
 	if err != nil || len(profiles.Msg.Profiles) != len(before.Msg.Profiles) {

@@ -436,6 +436,8 @@ pub fn resolve_endpoint_url(endpoint: &ModelEndpoint) -> Result<String, LlmError
     let mut base = endpoint.base_url.trim().trim_end_matches('/').to_string();
     if base.is_empty() && kind == ProviderKind::Chatgpt {
         base = "https://api.openai.com/v1".to_string();
+    } else if base.is_empty() && kind == ProviderKind::Gemini {
+        base = "https://generativelanguage.googleapis.com/v1beta".to_string();
     }
     if base.is_empty() {
         return Err(LlmError::Config("model base_url is empty".to_string()));
@@ -469,6 +471,23 @@ pub fn resolve_endpoint_url(endpoint: &ModelEndpoint) -> Result<String, LlmError
                 format!("{base}/messages")
             } else {
                 format!("{base}/v1/messages")
+            }
+        }
+        ProviderKind::Gemini => {
+            if base.ends_with("/interactions") {
+                base
+            } else {
+                for suffix in ["/chat/completions", "/responses", "/messages"] {
+                    if let Some(stripped) = base.strip_suffix(suffix) {
+                        base = stripped.trim_end_matches('/').to_string();
+                        break;
+                    }
+                }
+                if base.eq_ignore_ascii_case("https://generativelanguage.googleapis.com") {
+                    format!("{base}/v1beta/interactions")
+                } else {
+                    format!("{base}/interactions")
+                }
             }
         }
     };
@@ -673,6 +692,10 @@ impl LlmClient {
             }
             ProviderKind::Anthropic => {
                 self.call_anthropic(endpoint, &secret, req, cancel, &mut on_delta)
+                    .await
+            }
+            ProviderKind::Gemini => {
+                self.call_gemini(endpoint, &secret, req, cancel, &mut on_delta)
                     .await
             }
         }
@@ -1363,6 +1386,380 @@ impl LlmClient {
                 "provider stream completed without any text or tool call"
             } else {
                 "provider stream ended before message_stop (truncated) with no text or tool call"
+            };
+            return Err(meta.stream_failure(why.to_string(), true, &diag, ""));
+        }
+        Ok(out)
+    }
+
+    async fn call_gemini<F>(
+        &self,
+        endpoint: &ModelEndpoint,
+        secret: &SecretApiKey,
+        req: &LlmRequest,
+        cancel: &CancellationToken,
+        on_delta: &mut F,
+    ) -> Result<LlmResponse, LlmError>
+    where
+        F: FnMut(LlmStreamDelta) + Send,
+    {
+        let url = resolve_endpoint_url(endpoint)?;
+        let body = build_gemini_interactions_body(endpoint, req);
+
+        let mut builder = self
+            .http
+            .post(&url)
+            .header("Content-Type", "application/json");
+        if !secret.is_empty() {
+            builder = builder.header("x-goog-api-key", secret.expose());
+        }
+        if endpoint.stream {
+            builder = builder.header(reqwest::header::ACCEPT, "text/event-stream");
+        }
+        for (k, v) in &endpoint.extra_headers {
+            builder = builder.header(k, v);
+        }
+
+        let resp = self.send_json(builder, body, endpoint, cancel).await?;
+        let meta = ResponseMeta::from_response(&resp);
+
+        enum GeminiStep {
+            Thought {
+                summary: String,
+                signature: String,
+            },
+            ModelOutput(String),
+            FunctionCall {
+                id: String,
+                name: String,
+                args_buf: String,
+                initial_args: Option<Value>,
+            },
+        }
+        let mut steps: Vec<GeminiStep> = Vec::new();
+        let mut usage = TokenUsage::default();
+        let mut interaction_id: Option<String> = None;
+        let mut incomplete = false;
+        let mut diag = StreamDiag::default();
+
+        let body_kind = read_provider_body(resp, cancel, endpoint.stream, |event_name, data| {
+            let Ok(v) = serde_json::from_str::<Value>(data) else {
+                diag.note(event_name, data);
+                return;
+            };
+            let ev_type = v
+                .get("event_type")
+                .and_then(Value::as_str)
+                .or_else(|| v.get("type").and_then(Value::as_str))
+                .unwrap_or(event_name);
+            diag.note(ev_type, data);
+            if diag.failed() {
+                return;
+            }
+            match ev_type {
+                "interaction.created" => {
+                    if let Some(id) = v
+                        .get("interaction")
+                        .and_then(|i| i.get("id"))
+                        .and_then(Value::as_str)
+                    {
+                        if !id.is_empty() {
+                            interaction_id = Some(id.to_string());
+                        }
+                    }
+                }
+                "step.start" => {
+                    let idx = v
+                        .get("index")
+                        .and_then(Value::as_u64)
+                        .and_then(|i| usize::try_from(i).ok())
+                        .unwrap_or(steps.len());
+                    while steps.len() <= idx {
+                        steps.push(GeminiStep::ModelOutput(String::new()));
+                    }
+                    if let Some(st) = v.get("step") {
+                        match st.get("type").and_then(Value::as_str).unwrap_or("") {
+                            "thought" => {
+                                let signature = st
+                                    .get("signature")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string();
+                                let mut summary = String::new();
+                                if let Some(arr) = st.get("summary").and_then(Value::as_array) {
+                                    for item in arr {
+                                        if let Some(t) = item.get("text").and_then(Value::as_str) {
+                                            summary.push_str(t);
+                                        }
+                                    }
+                                }
+                                if !summary.is_empty() {
+                                    on_delta(LlmStreamDelta::Thinking(summary.clone()));
+                                }
+                                if let Some(slot) = steps.get_mut(idx) {
+                                    *slot = GeminiStep::Thought { summary, signature };
+                                }
+                            }
+                            "function_call" => {
+                                let id = st
+                                    .get("id")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string();
+                                let name = st
+                                    .get("name")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string();
+                                let initial_args = st
+                                    .get("arguments")
+                                    .filter(|a| !a.is_null() && a.as_object().is_some_and(|m| !m.is_empty()))
+                                    .cloned();
+                                if !name.is_empty() {
+                                    on_delta(LlmStreamDelta::ToolStart {
+                                        id: id.clone(),
+                                        name: name.clone(),
+                                    });
+                                }
+                                if let Some(slot) = steps.get_mut(idx) {
+                                    *slot = GeminiStep::FunctionCall {
+                                        id,
+                                        name,
+                                        args_buf: String::new(),
+                                        initial_args,
+                                    };
+                                }
+                            }
+                            _ => {
+                                let mut init = String::new();
+                                if let Some(arr) = st.get("content").and_then(Value::as_array) {
+                                    for item in arr {
+                                        let ctype = item.get("type").and_then(Value::as_str).unwrap_or("text");
+                                        if ctype == "text" {
+                                            if let Some(t) = item.get("text").and_then(Value::as_str) {
+                                                init.push_str(t);
+                                            }
+                                        }
+                                    }
+                                }
+                                if !init.is_empty() {
+                                    on_delta(LlmStreamDelta::Text(init.clone()));
+                                }
+                                if let Some(slot) = steps.get_mut(idx) {
+                                    *slot = GeminiStep::ModelOutput(init);
+                                }
+                            }
+                        }
+                    }
+                }
+                "step.delta" => {
+                    let idx = v
+                        .get("index")
+                        .and_then(Value::as_u64)
+                        .and_then(|i| usize::try_from(i).ok())
+                        .unwrap_or(0);
+                    if let (Some(slot), Some(d)) = (steps.get_mut(idx), v.get("delta")) {
+                        match d.get("type").and_then(Value::as_str).unwrap_or("") {
+                            "text" => {
+                                if let Some(t) = d.get("text").and_then(Value::as_str) {
+                                    if let GeminiStep::ModelOutput(buf) = slot {
+                                        buf.push_str(t);
+                                    }
+                                    if !t.is_empty() {
+                                        on_delta(LlmStreamDelta::Text(t.to_string()));
+                                    }
+                                }
+                            }
+                            "thought_summary" => {
+                                let t = d
+                                    .get("content")
+                                    .and_then(|c| c.get("text"))
+                                    .and_then(Value::as_str)
+                                    .or_else(|| d.get("text").and_then(Value::as_str))
+                                    .unwrap_or("");
+                                if !t.is_empty() {
+                                    if let GeminiStep::Thought { summary, .. } = slot {
+                                        summary.push_str(t);
+                                    }
+                                    on_delta(LlmStreamDelta::Thinking(t.to_string()));
+                                }
+                            }
+                            "thought_signature" => {
+                                if let Some(sig) = d.get("signature").and_then(Value::as_str) {
+                                    if let GeminiStep::Thought { signature, .. } = slot {
+                                        signature.push_str(sig);
+                                    }
+                                }
+                            }
+                            "arguments_delta" => {
+                                if let Some(chunk) = d.get("arguments").and_then(Value::as_str) {
+                                    if let GeminiStep::FunctionCall { id, args_buf, .. } = slot {
+                                        args_buf.push_str(chunk);
+                                        on_delta(LlmStreamDelta::ToolInput {
+                                            id: id.clone(),
+                                            partial_json: chunk.to_string(),
+                                        });
+                                    }
+                                }
+                            }
+                            "arguments" => {
+                                if let Some(pa) = d.get("partial_arguments") {
+                                    if let GeminiStep::FunctionCall { id, args_buf, initial_args, .. } = slot {
+                                        if let Some(s) = pa.as_str() {
+                                            args_buf.push_str(s);
+                                            on_delta(LlmStreamDelta::ToolInput {
+                                                id: id.clone(),
+                                                partial_json: s.to_string(),
+                                            });
+                                        } else if pa.is_object() {
+                                            *initial_args = Some(pa.clone());
+                                        }
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                "interaction.completed" => {
+                    diag.terminal = true;
+                    if let Some(inter) = v.get("interaction") {
+                        diagnostics::note_completed(inter);
+                        if let Some(id) = inter.get("id").and_then(Value::as_str) {
+                            if !id.is_empty() {
+                                interaction_id = Some(id.to_string());
+                            }
+                        }
+                        if let Some(u) = inter.get("usage") {
+                            usage = parse_gemini_usage(u);
+                        }
+                        match inter.get("status").and_then(Value::as_str).unwrap_or("") {
+                            "failed" => {
+                                let msg = provider_error_message(inter, "Gemini interaction failed");
+                                diag.fail(
+                                    format!("provider interaction failed: {msg}"),
+                                    provider_error_is_transient(&msg),
+                                );
+                            }
+                            "incomplete" => {
+                                incomplete = true;
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                "error" => {
+                    let msg = provider_error_message(&v, "provider stream error");
+                    diag.fail(
+                        format!("provider stream error: {msg}"),
+                        provider_error_is_transient(&msg),
+                    );
+                }
+                _ => {}
+            }
+        })
+        .await?;
+
+        if let ProviderBody::Json(raw) = body_kind {
+            if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+                if v.get("error").is_some_and(|e| !e.is_null())
+                    || v.get("status").and_then(Value::as_str) == Some("failed")
+                {
+                    let msg = provider_error_message(&v, "Gemini interaction error");
+                    return Err(meta.stream_failure(
+                        format!("provider returned an error: {msg}"),
+                        provider_error_is_transient(&msg),
+                        &diag,
+                        &raw,
+                    ));
+                }
+            }
+            return parse_gemini_non_stream(&raw, on_delta)
+                .map_err(|e| meta.attach_json_context(e, &raw));
+        }
+        if let Some(err) = diag.take_error(&meta) {
+            return Err(err);
+        }
+
+        let mut blocks = Vec::new();
+        let mut has_tool_use = false;
+        for (idx, step) in steps.into_iter().enumerate() {
+            match step {
+                GeminiStep::Thought { summary, signature } => {
+                    if !summary.is_empty() {
+                        blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::Thinking(summary.clone())),
+                        });
+                    }
+                    if !signature.is_empty() {
+                        blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::Reasoning(EncryptedReasoning {
+                                id: String::new(),
+                                summary: if summary.is_empty() {
+                                    Vec::new()
+                                } else {
+                                    vec![summary]
+                                },
+                                encrypted_content: signature,
+                            })),
+                        });
+                    }
+                }
+                GeminiStep::ModelOutput(t) if !t.is_empty() => {
+                    blocks.push(ContentBlock {
+                        kind: Some(content_block::Kind::Text(t)),
+                    });
+                }
+                GeminiStep::FunctionCall {
+                    id,
+                    name,
+                    args_buf,
+                    initial_args,
+                } if !name.is_empty() => {
+                    let call_id = if id.is_empty() {
+                        format!("call_{idx}")
+                    } else {
+                        id
+                    };
+                    let input_json = if !args_buf.is_empty() {
+                        normalize_tool_json(&args_buf)
+                    } else if let Some(val) = initial_args {
+                        serde_json::to_string(&val).unwrap_or_else(|_| "{}".to_string())
+                    } else {
+                        "{}".to_string()
+                    };
+                    blocks.push(ContentBlock {
+                        kind: Some(content_block::Kind::ToolUse(ToolUse {
+                            id: call_id,
+                            name,
+                            input_json,
+                        })),
+                    });
+                    has_tool_use = true;
+                }
+                _ => {}
+            }
+        }
+
+        let stop_reason = if incomplete {
+            "max_tokens".to_string()
+        } else if has_tool_use {
+            "tool_use".to_string()
+        } else {
+            "end_turn".to_string()
+        };
+        let out = LlmResponse {
+            blocks,
+            stop_reason,
+            usage,
+            response_id: interaction_id,
+            cache_diagnostics: None,
+        };
+        if response_is_empty(&out) {
+            let why = if diag.terminal {
+                "provider stream completed without any text or tool call"
+            } else {
+                "provider stream ended before interaction.completed (truncated) with no text or tool call"
             };
             return Err(meta.stream_failure(why.to_string(), true, &diag, ""));
         }
@@ -2391,6 +2788,333 @@ pub fn build_anthropic_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value
         body["tools"] = Value::Array(tools);
     }
     body
+}
+
+/// Builds a Gemini Interactions API (`POST /v1beta/interactions`) stateless request body.
+/// Keeps `system_instruction` and `tools` immutable across turns and places volatile
+/// `runtime_context` in a trailing `user_input` step to maximize implicit prompt cache hits.
+pub fn build_gemini_interactions_body(endpoint: &ModelEndpoint, req: &LlmRequest) -> Value {
+    let mut steps = encode_gemini_steps(&req.messages, model_accepts_images(&endpoint.model));
+    if let Some(ctx) = req
+        .runtime_context
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        steps.push(json!({
+            "type": "user_input",
+            "content": [{ "type": "text", "text": ctx }],
+        }));
+    }
+    let mut body = json!({
+        "model": endpoint.model.trim(),
+        "input": steps,
+        "store": false,
+        "stream": endpoint.stream,
+    });
+    if !req.system.trim().is_empty() {
+        body["system_instruction"] = json!(req.system);
+    }
+    if !req.tools.is_empty() {
+        let tools: Vec<Value> = req
+            .tools
+            .iter()
+            .map(|t| {
+                json!({
+                    "type": "function",
+                    "name": t.name,
+                    "description": t.description,
+                    "parameters": t.input_schema,
+                })
+            })
+            .collect();
+        body["tools"] = Value::Array(tools);
+    }
+    let mut gen_cfg = serde_json::Map::new();
+    if endpoint.max_tokens > 0 {
+        gen_cfg.insert("max_output_tokens".to_string(), json!(endpoint.max_tokens));
+    }
+    if let Some(temp) = endpoint.temperature {
+        gen_cfg.insert("temperature".to_string(), json!(temp));
+    }
+    let effort = ReasoningEffort::try_from(endpoint.reasoning_effort)
+        .unwrap_or(ReasoningEffort::Unspecified);
+    let raw_level = if !endpoint.reasoning_level.trim().is_empty() {
+        Some(endpoint.reasoning_level.trim().to_ascii_lowercase())
+    } else {
+        match effort {
+            ReasoningEffort::Minimal => Some("minimal".to_string()),
+            ReasoningEffort::Low => Some("low".to_string()),
+            ReasoningEffort::Medium => Some("medium".to_string()),
+            ReasoningEffort::High => Some("high".to_string()),
+            ReasoningEffort::Unspecified => None,
+        }
+    };
+    if let Some(level) = raw_level {
+        let mapped = match level.as_str() {
+            "ultra" | "max" => "xhigh",
+            other => other,
+        };
+        gen_cfg.insert("thinking_level".to_string(), json!(mapped));
+        gen_cfg.insert("thinking_summaries".to_string(), json!("auto"));
+    }
+    if !gen_cfg.is_empty() {
+        body["generation_config"] = Value::Object(gen_cfg);
+    }
+    body
+}
+
+fn encode_gemini_steps(messages: &[ChatMessage], accepts_images: bool) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut tool_names_by_id: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    for msg in messages {
+        if msg.role == "assistant" {
+            let mut pending_text: Vec<Value> = Vec::new();
+            let flush_text = |out: &mut Vec<Value>, pending: &mut Vec<Value>| {
+                if !pending.is_empty() {
+                    out.push(json!({
+                        "type": "model_output",
+                        "content": std::mem::take(pending),
+                    }));
+                }
+            };
+            for b in &msg.blocks {
+                match &b.kind {
+                    Some(content_block::Kind::Reasoning(r)) if !r.encrypted_content.is_empty() => {
+                        flush_text(&mut out, &mut pending_text);
+                        let mut step = serde_json::Map::new();
+                        step.insert("type".to_string(), json!("thought"));
+                        step.insert("signature".to_string(), json!(r.encrypted_content));
+                        if !r.summary.is_empty() {
+                            let summaries: Vec<Value> = r
+                                .summary
+                                .iter()
+                                .filter(|s| !s.is_empty())
+                                .map(|s| json!({ "type": "text", "text": s }))
+                                .collect();
+                            if !summaries.is_empty() {
+                                step.insert("summary".to_string(), Value::Array(summaries));
+                            }
+                        }
+                        out.push(Value::Object(step));
+                    }
+                    Some(content_block::Kind::Text(t)) if !t.is_empty() => {
+                        pending_text.push(json!({ "type": "text", "text": t }));
+                    }
+                    Some(content_block::Kind::ToolUse(tu)) => {
+                        flush_text(&mut out, &mut pending_text);
+                        tool_names_by_id.insert(tu.id.clone(), tu.name.clone());
+                        let parsed = serde_json::from_str::<Value>(&tu.input_json)
+                            .ok()
+                            .filter(Value::is_object)
+                            .unwrap_or_else(|| json!({}));
+                        out.push(json!({
+                            "type": "function_call",
+                            "id": tu.id,
+                            "name": tu.name,
+                            "arguments": parsed,
+                        }));
+                    }
+                    _ => {}
+                }
+            }
+            flush_text(&mut out, &mut pending_text);
+        } else {
+            let mut user_parts: Vec<Value> = Vec::new();
+            let flush_user = |out: &mut Vec<Value>, parts: &mut Vec<Value>| {
+                if !parts.is_empty() {
+                    out.push(json!({
+                        "type": "user_input",
+                        "content": std::mem::take(parts),
+                    }));
+                }
+            };
+            for b in &msg.blocks {
+                match &b.kind {
+                    Some(content_block::Kind::ToolResult(tr)) => {
+                        flush_user(&mut out, &mut user_parts);
+                        let name = tool_names_by_id
+                            .get(&tr.tool_use_id)
+                            .cloned()
+                            .unwrap_or_else(|| "tool".to_string());
+                        out.push(json!({
+                            "type": "function_result",
+                            "name": name,
+                            "call_id": tr.tool_use_id,
+                            "result": [{ "type": "text", "text": tr.content }],
+                        }));
+                    }
+                    Some(content_block::Kind::Text(t)) if !t.is_empty() => {
+                        user_parts.push(json!({ "type": "text", "text": t }));
+                    }
+                    Some(content_block::Kind::Image(img)) if !img.inline_bytes.is_empty() => {
+                        if !accepts_images {
+                            user_parts.push(json!({ "type": "text", "text": image_placeholder(img) }));
+                        } else {
+                            let mime = if img.mime_type.is_empty() {
+                                "image/png"
+                            } else {
+                                &img.mime_type
+                            };
+                            let b64 =
+                                base64::engine::general_purpose::STANDARD.encode(&img.inline_bytes);
+                            user_parts.push(json!({
+                                "type": "image",
+                                "mime_type": mime,
+                                "data": b64,
+                            }));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            flush_user(&mut out, &mut user_parts);
+        }
+    }
+    out
+}
+
+fn parse_gemini_usage(u: &Value) -> TokenUsage {
+    let input_tokens = u
+        .get("total_input_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let output_only = u
+        .get("total_output_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let thought_tokens = u
+        .get("total_thought_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let cache_read_tokens = u
+        .get("total_cached_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    TokenUsage {
+        input_tokens,
+        output_tokens: output_only + thought_tokens,
+        cache_read_tokens,
+        cache_write_tokens: 0,
+    }
+}
+
+fn parse_gemini_non_stream<F>(raw: &str, on_delta: &mut F) -> Result<LlmResponse, LlmError>
+where
+    F: FnMut(LlmStreamDelta) + Send,
+{
+    let v: Value = serde_json::from_str(raw)
+        .map_err(|e| LlmError::Parse(format!("gemini json parse: {e}")))?;
+    diagnostics::note_completed(&v);
+    let interaction_id = v
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    let usage = v.get("usage").map(parse_gemini_usage).unwrap_or_default();
+    let status = v.get("status").and_then(Value::as_str).unwrap_or("");
+    let mut blocks = Vec::new();
+    let mut has_tool_use = false;
+    if let Some(steps) = v.get("steps").and_then(Value::as_array) {
+        for (idx, step) in steps.iter().enumerate() {
+            match step.get("type").and_then(Value::as_str).unwrap_or("") {
+                "thought" => {
+                    let mut summaries = Vec::new();
+                    if let Some(arr) = step.get("summary").and_then(Value::as_array) {
+                        for item in arr {
+                            if let Some(t) = item.get("text").and_then(Value::as_str) {
+                                if !t.is_empty() {
+                                    summaries.push(t.to_string());
+                                }
+                            }
+                        }
+                    }
+                    let joined = summaries.join("\n");
+                    if !joined.is_empty() {
+                        on_delta(LlmStreamDelta::Thinking(joined.clone()));
+                        blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::Thinking(joined)),
+                        });
+                    }
+                    if let Some(sig) = step.get("signature").and_then(Value::as_str) {
+                        if !sig.is_empty() {
+                            blocks.push(ContentBlock {
+                                kind: Some(content_block::Kind::Reasoning(EncryptedReasoning {
+                                    id: String::new(),
+                                    summary: summaries,
+                                    encrypted_content: sig.to_string(),
+                                })),
+                            });
+                        }
+                    }
+                }
+                "model_output" => {
+                    if let Some(arr) = step.get("content").and_then(Value::as_array) {
+                        for item in arr {
+                            let ctype = item.get("type").and_then(Value::as_str).unwrap_or("text");
+                            if ctype == "text" {
+                                if let Some(t) = item.get("text").and_then(Value::as_str) {
+                                    if !t.is_empty() {
+                                        on_delta(LlmStreamDelta::Text(t.to_string()));
+                                        blocks.push(ContentBlock {
+                                            kind: Some(content_block::Kind::Text(t.to_string())),
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "function_call" => {
+                    let name = step
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    if !name.is_empty() {
+                        let id = step
+                            .get("id")
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                            .map(ToString::to_string)
+                            .unwrap_or_else(|| format!("call_{idx}"));
+                        let input_json = step
+                            .get("arguments")
+                            .map(|a| serde_json::to_string(a).unwrap_or_else(|_| "{}".to_string()))
+                            .unwrap_or_else(|| "{}".to_string());
+                        on_delta(LlmStreamDelta::ToolStart {
+                            id: id.clone(),
+                            name: name.clone(),
+                        });
+                        blocks.push(ContentBlock {
+                            kind: Some(content_block::Kind::ToolUse(ToolUse {
+                                id,
+                                name,
+                                input_json,
+                            })),
+                        });
+                        has_tool_use = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let stop_reason = if status == "incomplete" {
+        "max_tokens".to_string()
+    } else if has_tool_use {
+        "tool_use".to_string()
+    } else {
+        "end_turn".to_string()
+    };
+    Ok(LlmResponse {
+        blocks,
+        stop_reason,
+        usage,
+        response_id: interaction_id,
+        cache_diagnostics: None,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -4585,5 +5309,230 @@ mod tests {
             "second request missing sticky header: {}",
             reqs[1]
         );
+    }
+
+    #[test]
+    fn gemini_resolves_interactions_url() {
+        let mut ep = ModelEndpoint {
+            kind: ProviderKind::Gemini as i32,
+            base_url: String::new(),
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve_endpoint_url(&ep).unwrap(),
+            "https://generativelanguage.googleapis.com/v1beta/interactions"
+        );
+
+        ep.base_url = "https://generativelanguage.googleapis.com".to_string();
+        assert_eq!(
+            resolve_endpoint_url(&ep).unwrap(),
+            "https://generativelanguage.googleapis.com/v1beta/interactions"
+        );
+
+        ep.base_url = "https://generativelanguage.googleapis.com/v1beta/interactions/".to_string();
+        assert_eq!(
+            resolve_endpoint_url(&ep).unwrap(),
+            "https://generativelanguage.googleapis.com/v1beta/interactions"
+        );
+
+        ep.base_url = "https://generativelanguage.googleapis.com/v1beta/chat/completions".to_string();
+        assert_eq!(
+            resolve_endpoint_url(&ep).unwrap(),
+            "https://generativelanguage.googleapis.com/v1beta/interactions"
+        );
+    }
+
+    #[test]
+    fn gemini_request_body_encodes_steps_thoughts_tools_images_and_cache_prefix() {
+        use harness_proto::harness::v1::{ImageRef, ToolResult};
+        let ep = ModelEndpoint {
+            kind: ProviderKind::Gemini as i32,
+            model: "gemini-2.5-pro".to_string(),
+            max_tokens: 4096,
+            temperature: Some(0.2),
+            reasoning_level: "ultra".to_string(),
+            stream: true,
+            ..Default::default()
+        };
+        let req = LlmRequest {
+            system: "Static system prompt.".to_string(),
+            runtime_context: Some("Current time: 2026-12-24".to_string()),
+            messages: vec![
+                ChatMessage {
+                    role: "user".to_string(),
+                    blocks: vec![
+                        ContentBlock {
+                            kind: Some(content_block::Kind::Text("Check image".to_string())),
+                        },
+                        ContentBlock {
+                            kind: Some(content_block::Kind::Image(ImageRef {
+                                mime_type: "image/png".to_string(),
+                                inline_bytes: vec![1, 2, 3],
+                                ..Default::default()
+                            })),
+                        },
+                    ],
+                    ..Default::default()
+                },
+                ChatMessage {
+                    role: "assistant".to_string(),
+                    blocks: vec![
+                        ContentBlock {
+                            kind: Some(content_block::Kind::Reasoning(EncryptedReasoning {
+                                id: String::new(),
+                                summary: vec!["Checking weather".to_string()],
+                                encrypted_content: "sig_abc123".to_string(),
+                            })),
+                        },
+                        ContentBlock {
+                            kind: Some(content_block::Kind::ToolUse(ToolUse {
+                                id: "call_1".to_string(),
+                                name: "get_weather".to_string(),
+                                input_json: r#"{"city":"SF"}"#.to_string(),
+                            })),
+                        },
+                    ],
+                    ..Default::default()
+                },
+                ChatMessage {
+                    role: "user".to_string(),
+                    blocks: vec![ContentBlock {
+                        kind: Some(content_block::Kind::ToolResult(ToolResult {
+                            tool_use_id: "call_1".to_string(),
+                            content: "Sunny 20C".to_string(),
+                            is_error: false,
+                        })),
+                    }],
+                    ..Default::default()
+                },
+            ],
+            tools: vec![ToolSpec {
+                name: "get_weather".to_string(),
+                description: "Fetch weather".to_string(),
+                input_schema: json!({"type": "object", "properties": {"city": {"type": "string"}}}),
+            }],
+            prompt_cache_key: None,
+            comparison_response_id: None,
+            is_main_turn: true,
+        };
+        let body = build_gemini_interactions_body(&ep, &req);
+        assert_eq!(body["model"], "gemini-2.5-pro");
+        assert_eq!(body["store"], false);
+        assert_eq!(body["stream"], true);
+        assert_eq!(body["system_instruction"], "Static system prompt.");
+        assert_eq!(body["generation_config"]["max_output_tokens"], 4096);
+        assert_eq!(body["generation_config"]["thinking_level"], "xhigh");
+        assert_eq!(body["generation_config"]["thinking_summaries"], "auto");
+        assert_eq!(body["tools"][0]["type"], "function");
+        assert_eq!(body["tools"][0]["name"], "get_weather");
+
+        let steps = body["input"].as_array().unwrap();
+        assert_eq!(steps.len(), 5);
+        assert_eq!(steps[0]["type"], "user_input");
+        assert_eq!(steps[0]["content"][1]["type"], "image");
+        assert_eq!(steps[0]["content"][1]["mime_type"], "image/png");
+        assert_eq!(steps[1]["type"], "thought");
+        assert_eq!(steps[1]["signature"], "sig_abc123");
+        assert_eq!(steps[2]["type"], "function_call");
+        assert_eq!(steps[2]["arguments"]["city"], "SF");
+        assert_eq!(steps[3]["type"], "function_result");
+        assert_eq!(steps[3]["name"], "get_weather");
+        assert_eq!(steps[3]["call_id"], "call_1");
+        assert_eq!(steps[4]["type"], "user_input");
+        assert_eq!(steps[4]["content"][0]["text"], "Current time: 2026-12-24");
+    }
+
+    #[tokio::test]
+    async fn gemini_streaming_and_non_streaming_parse_steps_and_usage() {
+        let sse_body = concat!(
+            "event: interaction.created\n",
+            "data: {\"event_type\":\"interaction.created\",\"interaction\":{\"id\":\"int_stream_1\",\"status\":\"in_progress\"}}\n\n",
+            "event: step.start\n",
+            "data: {\"event_type\":\"step.start\",\"index\":0,\"step\":{\"type\":\"thought\",\"summary\":[{\"type\":\"text\",\"text\":\"Plan \"}]}}\n\n",
+            "event: step.delta\n",
+            "data: {\"event_type\":\"step.delta\",\"index\":0,\"delta\":{\"type\":\"thought_summary\",\"content\":{\"type\":\"text\",\"text\":\"step\"}}}\n\n",
+            "event: step.delta\n",
+            "data: {\"event_type\":\"step.delta\",\"index\":0,\"delta\":{\"type\":\"thought_signature\",\"signature\":\"sig_xyz\"}}\n\n",
+            "event: step.start\n",
+            "data: {\"event_type\":\"step.start\",\"index\":1,\"step\":{\"type\":\"model_output\",\"content\":[{\"type\":\"text\",\"text\":\"Hel\"}]}}\n\n",
+            "event: step.delta\n",
+            "data: {\"event_type\":\"step.delta\",\"index\":1,\"delta\":{\"type\":\"text\",\"text\":\"lo\"}}\n\n",
+            "event: step.start\n",
+            "data: {\"event_type\":\"step.start\",\"index\":2,\"step\":{\"type\":\"function_call\",\"id\":\"fc_1\",\"name\":\"lookup\"}}\n\n",
+            "event: step.delta\n",
+            "data: {\"event_type\":\"step.delta\",\"index\":2,\"delta\":{\"type\":\"arguments_delta\",\"arguments\":\"{\\\"q\\\":\\\"rust\\\"}\"}}\n\n",
+            "event: interaction.completed\n",
+            "data: {\"event_type\":\"interaction.completed\",\"interaction\":{\"id\":\"int_stream_1\",\"status\":\"requires_action\",\"usage\":{\"total_input_tokens\":500,\"total_output_tokens\":40,\"total_thought_tokens\":60,\"total_cached_tokens\":350}}}\n\n",
+        );
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let seen_headers = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let seen_clone = seen_headers.clone();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = vec![0u8; 8192];
+            let n = tokio::io::AsyncReadExt::read(&mut socket, &mut buf)
+                .await
+                .unwrap();
+            *seen_clone.lock().unwrap() = String::from_utf8_lossy(&buf[..n]).to_string();
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                sse_body.len(),
+                sse_body
+            );
+            tokio::io::AsyncWriteExt::write_all(&mut socket, resp.as_bytes())
+                .await
+                .unwrap();
+            let _ = tokio::io::AsyncWriteExt::shutdown(&mut socket).await;
+        });
+
+        let client = LlmClient::new();
+        let mut ep = endpoint(ProviderKind::Gemini, format!("http://{addr}"), true);
+        ep.api_key = "gem-key".to_string();
+        let mut req = request();
+        req.messages = vec![ChatMessage {
+            role: "user".to_string(),
+            blocks: vec![ContentBlock {
+                kind: Some(content_block::Kind::Text("hi".to_string())),
+            }],
+            ..Default::default()
+        }];
+        let mut deltas = Vec::new();
+        let resp = client
+            .complete_streaming(&ep, &req, &CancellationToken::new(), |d| deltas.push(d))
+            .await
+            .unwrap();
+
+        let raw_req = seen_headers.lock().unwrap().to_ascii_lowercase();
+        assert!(raw_req.contains("post /interactions "), "req={raw_req}");
+        assert!(raw_req.contains("x-goog-api-key: gem-key"), "req={raw_req}");
+        assert!(!raw_req.contains("authorization:"), "req={raw_req}");
+        assert_eq!(resp.response_id.as_deref(), Some("int_stream_1"));
+        assert_eq!(resp.stop_reason, "tool_use");
+        assert_eq!(resp.usage.input_tokens, 500);
+        assert_eq!(resp.usage.output_tokens, 100);
+        assert_eq!(resp.usage.cache_read_tokens, 350);
+        assert!(resp.blocks.iter().any(|b| matches!(
+            &b.kind,
+            Some(content_block::Kind::Reasoning(r)) if r.encrypted_content == "sig_xyz"
+        )));
+        assert!(resp.blocks.iter().any(|b| matches!(
+            &b.kind,
+            Some(content_block::Kind::Text(t)) if t == "Hello"
+        )));
+        assert!(resp.blocks.iter().any(|b| matches!(
+            &b.kind,
+            Some(content_block::Kind::ToolUse(tu)) if tu.id == "fc_1" && tu.name == "lookup"
+        )));
+
+        let mut ns_deltas = Vec::new();
+        let json_raw = r#"{"id":"int_json_1","status":"completed","steps":[{"type":"thought","signature":"sig_ns","summary":[{"type":"text","text":"Thinking"}]},{"type":"model_output","content":[{"type":"text","text":"Done"}]}],"usage":{"total_input_tokens":100,"total_output_tokens":10,"total_thought_tokens":20,"total_cached_tokens":75}}"#;
+        let ns_resp = parse_gemini_non_stream(json_raw, &mut |d| ns_deltas.push(d)).unwrap();
+        assert_eq!(ns_resp.response_id.as_deref(), Some("int_json_1"));
+        assert_eq!(ns_resp.stop_reason, "end_turn");
+        assert_eq!(ns_resp.usage.input_tokens, 100);
+        assert_eq!(ns_resp.usage.output_tokens, 30);
+        assert_eq!(ns_resp.usage.cache_read_tokens, 75);
     }
 }
