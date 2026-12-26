@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
@@ -21,40 +19,15 @@ import (
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater"
 )
 
-func resolveDefaultServerURL() (url string, pinned bool) {
-	if env := strings.TrimSpace(os.Getenv("HARNESS_SERVER_URL")); env != "" {
-		return env, true
-	}
-	if cfgDir, err := os.UserConfigDir(); err == nil && cfgDir != "" {
-		if raw, err := os.ReadFile(filepath.Join(cfgDir, "HarnessGroup", "server.json")); err == nil {
-			var cfg struct {
-				Address string `json:"address"`
-			}
-			if json.Unmarshal(raw, &cfg) == nil && strings.TrimSpace(cfg.Address) != "" {
-				return strings.TrimSpace(cfg.Address), false
-			}
-		}
-	}
-	return "http://127.0.0.1:8090", false
-}
-
 func main() {
-	defServerURL, envPinned := resolveDefaultServerURL()
 	var (
 		listenAddr   = flag.String("listen", ":8080", "HTTP/2 (h2c) listen address for ConnectRPC, gRPC, artifacts & Web UI")
 		dataDir      = flag.String("data-dir", "./data", "Data directory for embedded SQLite, master key, and artifacts")
 		publicURL    = flag.String("public-url", "http://127.0.0.1:8080", "Externally reachable base URL advertised to workers")
-		serverURL    = flag.String("server-url", defServerURL, "harness-server base URL for loading model configurations into memory on startup")
 		workerBinDir = flag.String("worker-bin-dir", "./bin", "Directory containing prebuilt harnessd worker binaries for SSH deployment")
 		instanceID   = flag.String("instance-id", "", "Optional stateless control-plane replica identifier")
 	)
 	flag.Parse()
-	flagPinned := envPinned
-	flag.Visit(func(f *flag.Flag) {
-		if f.Name == "server-url" {
-			flagPinned = true
-		}
-	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -71,12 +44,10 @@ func main() {
 	var restartExe string
 
 	srv, err := rpc.BuildControlServer(ctx, rpc.ServerConfig{
-		DataDir:         *dataDir,
-		PublicURL:       *publicURL,
-		ServerURL:       *serverURL,
-		ServerURLPinned: flagPinned,
-		WorkerBinDir:    *workerBinDir,
-		InstanceID:      *instanceID,
+		DataDir:      *dataDir,
+		PublicURL:    *publicURL,
+		WorkerBinDir: *workerBinDir,
+		InstanceID:   *instanceID,
 		RestartFn: func(exePath string) error {
 			restartExe = exePath
 			if httpServer != nil {

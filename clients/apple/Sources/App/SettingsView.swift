@@ -72,8 +72,8 @@ struct SettingsView: View {
             }.padding(.vertical, 8)
             Divider()
             ZStack {
-                // Retain unsaved model edits when visiting another tab; models are unified on harness-server.
-                serverModels { ModelSettingsView(endpointID: effectiveEndpointID) }
+                // Retain unsaved model edits when visiting another tab on the same control plane.
+                catalog { epID in ModelSettingsView(endpointID: epID) }
                     .opacity(tab == .models ? 1 : 0)
                     .disabled(tab != .models)
                     .allowsHitTesting(tab == .models)
@@ -98,32 +98,6 @@ struct SettingsView: View {
             if settingsEndpointID.isEmpty {
                 settingsEndpointID = store.selectedEndpointID
             }
-        }
-    }
-
-    @ViewBuilder private func serverModels<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
-        if !store.usesServerModels {
-            catalog { _ in content() }
-        } else if store.directoryReady {
-            content().id(store.directory.address)
-        } else {
-            VStack(spacing: 12) {
-                if store.directoryBusy {
-                    ProgressView("正在连接 harness-server…")
-                } else {
-                    Label("尚未连接 harness-server", systemImage: "network.slash").font(.headline)
-                    Text(store.directory.address).foregroundStyle(.secondary)
-                    if let err = store.directoryError, !err.isEmpty {
-                        Text(err).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
-                    }
-                    HStack(spacing: 10) {
-                        Button("重试连接") { Task { await store.refreshDirectory() } }
-                        Button("配置目录服务") { tab = .endpoints }
-                    }
-                }
-            }
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -624,43 +598,19 @@ private struct EndpointSettingsView: View {
     @EnvironmentObject private var store: EndpointStore
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
     @State private var adding = false
-    @State private var editing: EndpointConfig?
     @State private var removing: EndpointConfig?
     @State private var cleaningStorage: EndpointConfig?
-    @State private var config = ControlDirectory()
 
     var body: some View {
         Form {
-            Section("harness-server · 本机配置") {
-                TextField("目录地址", text: $config.address, prompt: Text("http://127.0.0.1:8090"))
-                    .onChange(of: config.address) {
-                        if config.address != store.directory.address { config.token = "" }
-                    }
-                SecureField("访问令牌（选填）", text: $config.token)
-                HStack {
-                    if store.directoryBusy {
-                        ProgressView().controlSize(.small)
-                    } else if let error = store.directoryError {
-                        Text(error).foregroundStyle(.red).textSelection(.enabled)
-                    } else if store.directoryReady {
-                        Text("已连接 · \(store.endpoints.count) 个控制层").foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button(config == store.directory ? "刷新目录" : "保存并连接") {
-                        Task {
-                            await store.refreshDirectory(using: config)
-                            config = store.directory
-                        }
-                    }
-                    .disabled(ControlDirectory.normalized(config.address) == nil)
-                }
-            }.disabled(store.directoryBusy)
             Section {
                 HStack {
-                    Text("共享控制层").font(.headline)
                     Spacer()
-                    Button { adding = true } label: { Label("添加控制层…", systemImage: "plus") }
-                        .disabled(!store.directoryReady || store.directoryBusy || config != store.directory)
+                    Button {
+                        adding = true
+                    } label: {
+                        Label("添加控制层…", systemImage: "plus")
+                    }
                 }
                 .listRowBackground(Color.clear)
             }
@@ -673,9 +623,8 @@ private struct EndpointSettingsView: View {
                 let noWorkers = ready && checked && rows.isEmpty
                 Section {
                     ControlEndpointRow(endpoint: endpoint, noWorkers: noWorkers,
-                                       edit: { editing = endpoint }, remove: { removing = endpoint },
+                                       remove: { removing = endpoint },
                                        cleanStorage: { cleaningStorage = endpoint })
-                        .disabled(config != store.directory || store.directoryBusy)
                     if !noWorkers {
                         EndpointWorkersView(endpoint: endpoint, updates: updates, rows: rows)
                             .padding(.leading, 30)
@@ -684,31 +633,26 @@ private struct EndpointSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { config = store.directory }
-        .onChange(of: store.endpoints) { old, updated in
-            for ep in old where !updated.contains(where: { $0.id == ep.id && $0.baseURL == ep.baseURL }) {
-                clusterUpdater.forgetControl(ep.id)
-            }
-        }
         .sheet(isPresented: $adding) { AddRemoteEndpointSheet() }
-        .sheet(item: $editing) { AddRemoteEndpointSheet(editing: $0) }
         .sheet(item: $cleaningStorage) { StorageCleanupSheet(endpoint: $0) }
         .alert(
             "移除控制层？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             presenting: removing
         ) { ep in
             Button("移除", role: .destructive) {
-                Task { try? await store.performDirectoryRequest(.remove(id: ep.id)) }
+                clusterUpdater.forgetControl(ep.id)
+                store.removeRemoteEndpoint(ep.id)
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("从共享目录移除 \($0.baseURL)，其他客户端刷新后也会移除。控制层上的数据会保留。")
+            Text("从本机列表移除 \($0.baseURL)，服务器上的数据会保留。")
         }
     }
 }
 
 private extension EndpointConfig {
     var controlRowName: String? {
+        guard self != .defaultControlPlane else { return nil }
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let slashes = CharacterSet(charactersIn: "/")
         let address = baseURL.trimmingCharacters(in: slashes)
@@ -724,7 +668,6 @@ private struct ControlEndpointRow: View {
     @EnvironmentObject private var clusterUpdater: ClusterUpdater
     let endpoint: EndpointConfig
     let noWorkers: Bool
-    let edit: () -> Void
     let remove: () -> Void
     let cleanStorage: () -> Void
 
@@ -753,8 +696,6 @@ private struct ControlEndpointRow: View {
             if ready {
                 Button("清理存储", systemImage: "internaldrive", action: cleanStorage).labelStyle(.iconOnly).help("清理控制层垃圾数据")
             }
-            Button("编辑", systemImage: "pencil", action: edit).labelStyle(.iconOnly).help("编辑控制层")
-            Button("移除", systemImage: "trash", role: .destructive, action: remove).labelStyle(.iconOnly).help("移除控制层")
             if ready {
                 ClusterVersionAction(version: version, status: status) { target in
                     clusterUpdater.checkControlUpdate(store: store, endpointID: endpoint.id, updateTo: target)
@@ -789,7 +730,7 @@ private struct ControlEndpointRow: View {
             Button("清理垃圾数据…", systemImage: "internaldrive", action: cleanStorage)
                 .disabled(!ready)
             Button("移除控制层…", systemImage: "trash", role: .destructive, action: remove)
-            Button("编辑控制层…", systemImage: "pencil", action: edit)
+                .disabled(store.endpoints == [.defaultControlPlane])
         }
         .task(id: ready) {
             guard ready else { return }

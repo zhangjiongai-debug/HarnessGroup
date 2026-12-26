@@ -29,9 +29,8 @@ var (
 )
 
 type SQLiteStore struct {
-	db        *sql.DB
-	dbPath    string
-	memModels *MemoryModelStore
+	db     *sql.DB
+	dbPath string
 }
 
 func OpenSQLite(dbPath string) (*SQLiteStore, error) {
@@ -46,9 +45,8 @@ func OpenSQLite(dbPath string) (*SQLiteStore, error) {
 	db.SetMaxOpenConns(1) // Serializes writers cleanly under WAL without SQLITE_BUSY
 
 	s := &SQLiteStore{
-		db:        db,
-		dbPath:    dbPath,
-		memModels: newMemoryModelStore(true),
+		db:     db,
+		dbPath: dbPath,
 	}
 	if err := s.migrate(context.Background()); err != nil {
 		_ = db.Close()
@@ -158,9 +156,23 @@ CREATE TABLE IF NOT EXISTS session_git_captures (
 	run_id TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS model_profiles (
+	id TEXT PRIMARY KEY,
+	proto_json TEXT NOT NULL,
+	encrypted_api_key TEXT NOT NULL DEFAULT '',
+	is_default INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS app_meta (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chatgpt_oauth (
+	profile_id TEXT PRIMARY KEY,
+	encrypted_credential TEXT NOT NULL DEFAULT '',
+	encrypted_registration TEXT NOT NULL DEFAULT '',
+	updated_at_ms INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS github_app_config (
@@ -339,6 +351,7 @@ CREATE TABLE IF NOT EXISTS checkpoint_blobs (
 		return err
 	}
 	for _, alter := range []string{
+		`ALTER TABLE model_profiles ADD COLUMN encrypted_billing TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE client_session_preferences ADD COLUMN priority INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE runs ADD COLUMN pause_reason INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE runs ADD COLUMN pause_detail TEXT NOT NULL DEFAULT ''`,
@@ -499,6 +512,45 @@ func (s *SQLiteStore) seedDefaults(ctx context.Context) error {
 		empty := ""
 		if _, err := s.UpsertProject(ctx, defProj, &empty); err != nil {
 			return err
+		}
+	}
+
+	var profCount int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM model_profiles`).Scan(&profCount); err != nil {
+		return err
+	}
+	if profCount == 0 {
+		presets := []*v1.ModelProfile{
+			{
+				Id:        "deepseek-chat",
+				Name:      "DeepSeek Chat",
+				Kind:      v1.ProviderKind_PROVIDER_KIND_OPENAI_COMPATIBLE,
+				BaseUrl:   "https://api.deepseek.com/v1",
+				Model:     "deepseek-chat",
+				Stream:    true,
+				IsDefault: true,
+			},
+			{
+				Id:      "openai-responses",
+				Name:    "OpenAI GPT-4.1 (Responses)",
+				Kind:    v1.ProviderKind_PROVIDER_KIND_OPENAI_RESPONSES,
+				BaseUrl: "https://api.openai.com/v1",
+				Model:   "gpt-4.1",
+				Stream:  true,
+			},
+			{
+				Id:      "claude-sonnet",
+				Name:    "Anthropic Claude Sonnet",
+				Kind:    v1.ProviderKind_PROVIDER_KIND_ANTHROPIC,
+				BaseUrl: "https://api.anthropic.com",
+				Model:   "claude-sonnet-4-5",
+				Stream:  true,
+			},
+		}
+		for _, p := range presets {
+			if _, err := s.UpsertModelProfile(ctx, p, nil); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -854,34 +906,159 @@ func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) error
 	return tx.Commit()
 }
 
-// --- Model Profiles (In-Memory Only; synced from harness-server, never persisted to control.db) ---
+// --- Model Profiles ---
 
-func (s *SQLiteStore) ReplaceAllModelsInMemory(items []MemoryModelReplaceItem, chatGPTHostID string) {
-	s.memModels.ReplaceAll(items, chatGPTHostID)
+func (s *SQLiteStore) UpsertModelProfile(ctx context.Context, p *v1.ModelProfile, encryptedApiKey *string) (*v1.ModelProfile, error) {
+	clone := proto.Clone(p).(*v1.ModelProfile)
+	if clone.Id == "" {
+		clone.Id = uuid.NewString()
+	}
+	encKey := ""
+	if existing, err := s.GetModelProfile(ctx, clone.Id); err == nil {
+		encKey = existing.EncryptedApiKey
+		if encryptedApiKey == nil {
+			clone.MaskedApiKey = existing.Profile.MaskedApiKey
+		}
+		// Preserve server-managed OAuth status metadata across normal profile edits.
+		clone.OauthConnected = existing.Profile.OauthConnected
+		clone.OauthEmail = existing.Profile.OauthEmail
+		clone.OauthPlanUsageEnabled = existing.Profile.OauthPlanUsageEnabled
+		clone.OauthExpiresAtUnixMs = existing.Profile.OauthExpiresAtUnixMs
+		clone.OauthReauthRequired = existing.Profile.OauthReauthRequired
+	}
+	if encryptedApiKey != nil {
+		encKey = *encryptedApiKey
+	}
+	clone.HasApiKey = encKey != ""
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	if clone.IsDefault {
+		rows, err := tx.QueryContext(ctx, `SELECT id, proto_json FROM model_profiles WHERE is_default = 1 AND id != ?`, clone.Id)
+		if err == nil {
+			type upd struct{ id, raw string }
+			var updates []upd
+			for rows.Next() {
+				var oid, oraw string
+				if rows.Scan(&oid, &oraw) == nil {
+					var op v1.ModelProfile
+					if pjsonUnmarshal.Unmarshal([]byte(oraw), &op) == nil {
+						op.IsDefault = false
+						if nraw, e := marshalJSON(&op); e == nil {
+							updates = append(updates, upd{oid, nraw})
+						}
+					}
+				}
+			}
+			rows.Close()
+			for _, u := range updates {
+				_, _ = tx.ExecContext(ctx, `UPDATE model_profiles SET proto_json = ?, is_default = 0 WHERE id = ?`, u.raw, u.id)
+			}
+		}
+	}
+
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	defInt := 0
+	if clone.IsDefault {
+		defInt = 1
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO model_profiles(id, proto_json, encrypted_api_key, is_default)
+		 VALUES(?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET proto_json=excluded.proto_json, encrypted_api_key=excluded.encrypted_api_key, is_default=excluded.is_default,
+           encrypted_billing=CASE WHEN json_extract(model_profiles.proto_json,'$.base_url') = json_extract(excluded.proto_json,'$.base_url')
+           AND json_extract(model_profiles.proto_json,'$.kind') IS json_extract(excluded.proto_json,'$.kind')
+           THEN model_profiles.encrypted_billing ELSE '' END`,
+		clone.Id, raw, encKey, defInt,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return clone, nil
 }
 
-func (s *SQLiteStore) UpsertModelProfile(_ context.Context, p *v1.ModelProfile, encryptedApiKey *string) (*v1.ModelProfile, error) {
-	return s.memModels.UpsertModelProfile(p, encryptedApiKey)
+func (s *SQLiteStore) SetProfileBilling(ctx context.Context, profileID, baseURL, encrypted string) error {
+	result, err := s.db.ExecContext(ctx, `UPDATE model_profiles SET encrypted_billing = ? WHERE id = ? AND json_extract(proto_json,'$.base_url') = ?`, encrypted, profileID, baseURL)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return ErrNotFound
+	}
+	return nil
 }
 
-func (s *SQLiteStore) SetProfileBilling(_ context.Context, profileID, baseURL, encrypted string) error {
-	return s.memModels.SetProfileBilling(profileID, baseURL, encrypted)
+func (s *SQLiteStore) GetModelProfile(ctx context.Context, profileID string) (*StoredModelProfile, error) {
+	var raw, enc, billing string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_api_key, encrypted_billing FROM model_profiles WHERE id = ?`, profileID).Scan(&raw, &enc, &billing)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p v1.ModelProfile
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &p); err != nil {
+		return nil, err
+	}
+	p.HasApiKey = enc != ""
+	return &StoredModelProfile{Profile: &p, EncryptedApiKey: enc, EncryptedBilling: billing}, nil
 }
 
-func (s *SQLiteStore) GetModelProfile(_ context.Context, profileID string) (*StoredModelProfile, error) {
-	return s.memModels.GetModelProfile(profileID)
+func (s *SQLiteStore) GetDefaultModelProfile(ctx context.Context) (*StoredModelProfile, error) {
+	var raw, enc string
+	err := s.db.QueryRowContext(ctx, `SELECT proto_json, encrypted_api_key FROM model_profiles ORDER BY is_default DESC, id ASC LIMIT 1`).Scan(&raw, &enc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p v1.ModelProfile
+	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &p); err != nil {
+		return nil, err
+	}
+	p.HasApiKey = enc != ""
+	return &StoredModelProfile{Profile: &p, EncryptedApiKey: enc}, nil
 }
 
-func (s *SQLiteStore) GetDefaultModelProfile(_ context.Context) (*StoredModelProfile, error) {
-	return s.memModels.GetDefaultModelProfile()
-}
-
-func (s *SQLiteStore) ListModelProfiles(_ context.Context) ([]*v1.ModelProfile, error) {
-	return s.memModels.ListModelProfiles()
+func (s *SQLiteStore) ListModelProfiles(ctx context.Context) ([]*v1.ModelProfile, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json, encrypted_api_key FROM model_profiles ORDER BY is_default DESC, id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*v1.ModelProfile
+	for rows.Next() {
+		var raw, enc string
+		if err := rows.Scan(&raw, &enc); err != nil {
+			return nil, err
+		}
+		var p v1.ModelProfile
+		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &p); err != nil {
+			return nil, err
+		}
+		p.HasApiKey = enc != ""
+		out = append(out, &p)
+	}
+	return out, rows.Err()
 }
 
 func (s *SQLiteStore) UpdateModelProfileOAuthStatus(
-	_ context.Context,
+	ctx context.Context,
 	profileID string,
 	connected bool,
 	email string,
@@ -889,22 +1066,35 @@ func (s *SQLiteStore) UpdateModelProfileOAuthStatus(
 	expiresAtUnixMs int64,
 	reauthRequired bool,
 ) (*v1.ModelProfile, error) {
-	return s.memModels.UpdateModelProfileOAuthStatus(profileID, connected, email, planUsageEnabled, expiresAtUnixMs, reauthRequired)
+	stored, err := s.GetModelProfile(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	clone := proto.Clone(stored.Profile).(*v1.ModelProfile)
+	clone.OauthConnected = connected
+	clone.OauthEmail = email
+	clone.OauthPlanUsageEnabled = planUsageEnabled
+	clone.OauthExpiresAtUnixMs = expiresAtUnixMs
+	clone.OauthReauthRequired = reauthRequired
+	raw, err := marshalJSON(clone)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE model_profiles SET proto_json = ? WHERE id = ?`, raw, profileID); err != nil {
+		return nil, err
+	}
+	return clone, nil
 }
 
-func (s *SQLiteStore) DeleteModelProfile(_ context.Context, profileID string) error {
-	return s.memModels.DeleteModelProfile(profileID)
+func (s *SQLiteStore) DeleteModelProfile(ctx context.Context, profileID string) error {
+	_, _ = s.db.ExecContext(ctx, `DELETE FROM chatgpt_oauth WHERE profile_id = ?`, profileID)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM model_profiles WHERE id = ?`, profileID)
+	return err
 }
 
 // --- App Metadata & ChatGPT OAuth ---
 
 func (s *SQLiteStore) GetMeta(ctx context.Context, key string) (string, error) {
-	if key == "chatgpt.extAgentHostID" {
-		if id, ok := s.memModels.GetChatGPTHostID(); ok {
-			return id, nil
-		}
-		return "", ErrNotFound
-	}
 	var val string
 	err := s.db.QueryRowContext(ctx, `SELECT value FROM app_meta WHERE key = ?`, key).Scan(&val)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -914,32 +1104,43 @@ func (s *SQLiteStore) GetMeta(ctx context.Context, key string) (string, error) {
 }
 
 func (s *SQLiteStore) SetMeta(ctx context.Context, key, value string) error {
-	if key == "chatgpt.extAgentHostID" {
-		s.memModels.SetChatGPTHostID(value)
-		return nil
-	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO app_meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
 	return err
 }
 
-func (s *SQLiteStore) GetChatGPTOAuth(_ context.Context, profileID string) (*StoredChatGPTOAuth, error) {
-	return s.memModels.GetChatGPTOAuth(profileID)
+func (s *SQLiteStore) GetChatGPTOAuth(ctx context.Context, profileID string) (*StoredChatGPTOAuth, error) {
+	var encCred, encReg string
+	err := s.db.QueryRowContext(ctx, `SELECT encrypted_credential, encrypted_registration FROM chatgpt_oauth WHERE profile_id = ?`, profileID).Scan(&encCred, &encReg)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &StoredChatGPTOAuth{ProfileID: profileID, EncryptedCredential: encCred, EncryptedRegistration: encReg}, nil
 }
 
-func (s *SQLiteStore) SaveChatGPTOAuthCredential(_ context.Context, profileID, encryptedCredential string) error {
-	return s.memModels.SaveChatGPTOAuthCredential(profileID, encryptedCredential)
+func (s *SQLiteStore) SaveChatGPTOAuthCredential(ctx context.Context, profileID, encryptedCredential string) error {
+	now := time.Now().UnixMilli()
+	_, err := s.db.ExecContext(ctx, `INSERT INTO chatgpt_oauth(profile_id, encrypted_credential, encrypted_registration, updated_at_ms) VALUES(?, ?, '', ?) ON CONFLICT(profile_id) DO UPDATE SET encrypted_credential=excluded.encrypted_credential, updated_at_ms=excluded.updated_at_ms`, profileID, encryptedCredential, now)
+	return err
 }
 
-func (s *SQLiteStore) DeleteChatGPTOAuthCredential(_ context.Context, profileID string) error {
-	return s.memModels.DeleteChatGPTOAuthCredential(profileID)
+func (s *SQLiteStore) DeleteChatGPTOAuthCredential(ctx context.Context, profileID string) error {
+	now := time.Now().UnixMilli()
+	_, err := s.db.ExecContext(ctx, `UPDATE chatgpt_oauth SET encrypted_credential = '', updated_at_ms = ? WHERE profile_id = ?`, now, profileID)
+	return err
 }
 
-func (s *SQLiteStore) SaveChatGPTOAuthRegistration(_ context.Context, profileID, encryptedRegistration string) error {
-	return s.memModels.SaveChatGPTOAuthRegistration(profileID, encryptedRegistration)
+func (s *SQLiteStore) SaveChatGPTOAuthRegistration(ctx context.Context, profileID, encryptedRegistration string) error {
+	now := time.Now().UnixMilli()
+	_, err := s.db.ExecContext(ctx, `INSERT INTO chatgpt_oauth(profile_id, encrypted_credential, encrypted_registration, updated_at_ms) VALUES(?, '', ?, ?) ON CONFLICT(profile_id) DO UPDATE SET encrypted_registration=excluded.encrypted_registration, updated_at_ms=excluded.updated_at_ms`, profileID, encryptedRegistration, now)
+	return err
 }
 
-func (s *SQLiteStore) DeleteChatGPTOAuthAll(_ context.Context, profileID string) error {
-	return s.memModels.DeleteChatGPTOAuthAll(profileID)
+func (s *SQLiteStore) DeleteChatGPTOAuthAll(ctx context.Context, profileID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM chatgpt_oauth WHERE profile_id = ?`, profileID)
+	return err
 }
 
 // --- GitHub App Config ---

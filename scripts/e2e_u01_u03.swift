@@ -58,41 +58,6 @@ struct DesktopIntegration {
             }
             fatalError("Failed to start: \(store.connectionError ?? store.selectedSessionID)")
         }
-        // The optional directory fixture is isolated by `make test-directory`.
-        if let address = ProcessInfo.processInfo.environment["HARNESS_TEST_DIRECTORY"] {
-            precondition(URL(string: address)?.host == "127.0.0.1")
-            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: tmp) }
-            let file = tmp.appendingPathComponent("server.json")
-            let config = ControlDirectory(address: address, token: "integration-test")
-            let first = EndpointStore(directoryFile: file)
-            await first.refreshDirectory(using: config)
-            precondition(first.directoryReady && first.endpoints.isEmpty)
-            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-            precondition(attributes[.posixPermissions] as? Int == 0o600)
-            try await first.performDirectoryRequest(.save(id: nil, name: "one", url: urls[0]))
-            let discovered = EndpointStore(directoryFile: file)
-            precondition(discovered.directory == config && discovered.endpoints.isEmpty)
-            discovered.discoverOnLaunch()
-            try await launch(discovered, userID: "directory-test")
-            precondition(discovered.activeClient?.baseURL == urls[0])
-            let epID = discovered.selectedEndpointID
-            try await discovered.performDirectoryRequest(.save(id: epID, name: "two", url: urls[1]))
-            try await launch(discovered, userID: "directory-test")
-            precondition(discovered.selectedEndpointID == epID && discovered.activeClient?.baseURL == urls[1])
-            await first.refreshDirectory()
-            precondition(first.endpoints == discovered.endpoints)
-            try await first.performDirectoryRequest(.remove(id: epID))
-            let savedOnServer = try await first.saveModelProfile(
-                ModelProfileDTO(id: "server-unified", name: "Server Unified", kind: .openAICompatible, baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", stream: true, isDefault: true),
-                apiKey: "sk-server-unified-key"
-            )
-            precondition(savedOnServer.hasApiKey && first.modelProfiles.contains(where: { $0.id == "server-unified" }))
-            await discovered.refreshDirectory()
-            precondition(discovered.endpoints.isEmpty && !discovered.isConnected && discovered.activeSessionDetail == nil)
-            precondition(discovered.modelProfiles.contains(where: { $0.id == "server-unified" }))
-            print("harness-server discovery, unified model storage, local settings, edit and delete tests passed")
-        }
         store.start(userID: "  ")
         precondition(!store.hasUserID && !store.isConnecting)
         try await launch(store, userID: "  测试用户  ")

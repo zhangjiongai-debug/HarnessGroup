@@ -60,10 +60,9 @@ struct ConnectEnvelopeParser {
     }
 }
 
-/// ConnectRPC v1 client speaking JSON / Connect+JSON wire protocol to Go `harness-control` and `harness-server` endpoints.
+/// ConnectRPC v1 client speaking JSON / Connect+JSON wire protocol to Go `harness-control` Control Plane endpoints.
 final class HarnessConnectClient: Sendable {
     let baseURL: String
-    let bearerToken: String
     private let session: URLSession
     /// Dedicated session for server-streaming calls (SubscribeRunEvents). timeoutIntervalForRequest
     /// is the idle timeout between received bytes, so it must be long for streams that stay silent
@@ -91,10 +90,9 @@ final class HarnessConnectClient: Sendable {
     var unaryTimeoutIntervalForRequest: TimeInterval { session.configuration.timeoutIntervalForRequest }
     var streamingTimeoutIntervalForRequest: TimeInterval { streamSession.configuration.timeoutIntervalForRequest }
 
-    init(baseURL: String, bearerToken: String = "") {
+    init(baseURL: String) {
         self.baseURL = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
-        self.bearerToken = bearerToken.trimmingCharacters(in: .whitespacesAndNewlines)
         self.session = URLSession(configuration: Self.makeUnaryConfiguration())
         self.streamSession = URLSession(configuration: Self.makeStreamingConfiguration())
     }
@@ -107,9 +105,6 @@ final class HarnessConnectClient: Sendable {
         req.httpMethod = "POST"
         req.setValue(contentType, forHTTPHeaderField: "Content-Type")
         req.setValue("1", forHTTPHeaderField: "Connect-Protocol-Version")
-        if !bearerToken.isEmpty {
-            req.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
-        }
         req.httpBody = body
         return req
     }
@@ -373,73 +368,6 @@ final class HarnessConnectClient: Sendable {
             )
         )
         return res.profile
-    }
-
-    // MARK: - Server Model Sync & Control-to-Server Model Migration
-
-    func reloadControlModels(serverURL: String) async throws {
-        struct Req: Encodable { var serverUrl: String }
-        struct Res: Decodable { var ok: Bool? }
-        let _: Res = try await callUnary(
-            procedure: "/api/v1/models/reload",
-            request: Req(serverUrl: serverURL)
-        )
-    }
-
-    func fetchLegacyControlModelsPreview() async throws -> LegacyControlModelsPreviewDTO {
-        do {
-            return try await callUnary(
-                procedure: "/api/v1/models/legacy-preview",
-                request: EmptyReq()
-            )
-        } catch let ConnectClientError.serverError(_, _, status) where status == 404 || status == 405 || status == 501 {
-            // Fallback for older un-upgraded control planes: inspect via ListModelProfiles (metadata only).
-            let profiles = try await listModelProfiles()
-            let items = profiles.map {
-                LegacyControlModelPreviewItemDTO(
-                    profile: $0,
-                    hasApiKey: $0.hasApiKey,
-                    hasBilling: false,
-                    hasOAuth: $0.oauthConnected
-                )
-            }
-            return LegacyControlModelsPreviewDTO(supported: false, hasLegacyTable: true, profiles: items)
-        }
-    }
-
-    func exportLegacyControlModelsRaw() async throws -> (rawBundle: Data, includesSecrets: Bool) {
-        let req = try makeRequest(procedure: "/api/v1/models/legacy-export", contentType: "application/json", body: Data("{}".utf8))
-        let (data, resp) = try await session.data(for: req)
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? 500
-        if (200..<300).contains(status) {
-            return (data, true)
-        }
-        if status == 404 || status == 405 || status == 501 {
-            struct FallbackItem: Encodable { var profile: ModelProfileDTO }
-            struct FallbackBundle: Encodable { var models: [FallbackItem] }
-            let profiles = try await listModelProfiles()
-            let encoded = try JSONEncoder().encode(FallbackBundle(models: profiles.map { FallbackItem(profile: $0) }))
-            return (encoded, false)
-        }
-        if let errObj = try? JSONDecoder().decode(ConnectErrorPayload.self, from: data), let msg = errObj.message, !msg.isEmpty {
-            throw ConnectClientError.serverError(code: errObj.code ?? "error", message: msg, status: status)
-        }
-        let raw = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "导出控制端模型失败"
-        throw ConnectClientError.serverError(code: "http_\(status)", message: raw, status: status)
-    }
-
-    func importModelsBundleToServer(_ rawBundle: Data) async throws -> ServerImportModelsResultDTO {
-        let req = try makeRequest(procedure: "/api/v1/models/import", contentType: "application/json", body: rawBundle)
-        let (data, resp) = try await session.data(for: req)
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? 500
-        guard (200..<300).contains(status) else {
-            if let errObj = try? JSONDecoder().decode(ConnectErrorPayload.self, from: data), let msg = errObj.message, !msg.isEmpty {
-                throw ConnectClientError.serverError(code: errObj.code ?? "error", message: msg, status: status)
-            }
-            let raw = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "导入模型到 harness-server 失败"
-            throw ConnectClientError.serverError(code: "http_\(status)", message: raw, status: status)
-        }
-        return try JSONDecoder().decode(ServerImportModelsResultDTO.self, from: data)
     }
 
 

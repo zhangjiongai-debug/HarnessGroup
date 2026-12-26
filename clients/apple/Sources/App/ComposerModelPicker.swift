@@ -18,7 +18,7 @@ struct ComposerModelButton: View {
 
     var body: some View {
         let profile = store.modelProfiles.first { $0.id == store.selectedModelProfileID }
-        let title = profile?.pickerTitle(endpointID: store.modelCacheScope()) ?? "选择模型"
+        let title = profile?.pickerTitle(endpointID: store.selectedEndpointID) ?? "选择模型"
         Button {
             withAnimation(.easeOut(duration: 0.12)) { isPresented.toggle() }
         } label: {
@@ -96,7 +96,7 @@ struct ComposerModelPicker: View {
 
     private func refreshBalances() async {
         balances = [:]
-        guard let client = store.modelQueryClient else { return }
+        guard let client = store.activeClient else { return }
         await withTaskGroup(of: (String, String).self) { group in
             for profile in store.modelProfiles where profile.supportsModelBalance && (profile.hasApiKey || profile.billingVendor != nil) {
                 let id = profile.id
@@ -106,7 +106,7 @@ struct ComposerModelPicker: View {
                 }
             }
             for await (id, value) in group {
-                guard !Task.isCancelled, client === store.modelQueryClient else { return }
+                guard !Task.isCancelled, client === store.activeClient else { return }
                 balances[id] = value
             }
         }
@@ -235,7 +235,7 @@ struct ComposerModelPicker: View {
     private var modelRows: some View {
         VStack(spacing: 0) {
             ForEach(store.modelProfiles) { profile in
-                let title = profile.pickerTitle(endpointID: store.modelCacheScope())
+                let title = profile.pickerTitle(endpointID: store.selectedEndpointID)
                 let selected = store.selectedModelProfileID == profile.id
                 let active = activeID == profile.id
                 Button {

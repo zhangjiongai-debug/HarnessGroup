@@ -12,7 +12,7 @@ struct ModelSettingsView: View {
     @State private var error: String?
     @State private var saved = false
     @State private var options: [CatalogModel] = []
-    @State private var showingMigration = false
+    @State private var showingAlignment = false
     @State private var showingModels = false
     @State private var showingCompactionModels = false
     @State private var showingSubagentLightModels = false
@@ -43,21 +43,14 @@ struct ModelSettingsView: View {
                 HStack {
                     Text(profile.id.isEmpty ? "新建模型" : "模型配置").font(.headline)
                     Spacer()
-                    Label(
-                        store.usesServerModels ? store.directory.address : (store.endpoint(for: endpointID)?.baseURL ?? ""),
-                        systemImage: "externaldrive.connected.to.line.below"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help("模型配置统一保存在 harness-server 的 SQLite 数据库中，控制端启动时加载至内存")
-                    if store.usesServerModels {
-                        Button { showingMigration = true } label: {
-                            Label("从控制端迁移…", systemImage: "square.and.arrow.down.on.square")
+                    Label(store.endpoint(for: endpointID)?.baseURL ?? "", systemImage: "server.rack")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    if store.endpoints.count > 1 {
+                        Button { showingAlignment = true } label: {
+                            Label("多端对齐…", systemImage: "arrow.triangle.2.circlepath")
                         }
                         .disabled(changed || testing)
-                        .help(changed ? "请先保存或放弃当前修改" : "将指定控制端 SQLite 中的全部模型配置（含密钥与凭据）迁移到 harness-server")
+                        .help(changed ? "请先保存或放弃当前修改" : "合并并同步多个控制端的模型配置")
                     }
                 }.padding(.horizontal, 20).padding(.vertical, 12)
                 editor
@@ -65,15 +58,11 @@ struct ModelSettingsView: View {
                 controls
             }
         }
-        .disabled(saving || (store.usesServerModels ? store.directoryBusy : store.isConnecting))
-        .sheet(isPresented: $showingMigration, onDismiss: {
-            if let updated = endpointProfiles.first(where: { $0.id == profile.id }) {
-                load(updated)
-            } else {
-                selectActiveProfile()
-            }
+        .disabled(saving || store.isConnecting)
+        .sheet(isPresented: $showingAlignment, onDismiss: {
+            if let current { load(current) } else { selectActiveProfile() }
         }) {
-            ModelMigrationView()
+            ModelAlignmentView(endpoints: store.endpoints.filter { store.isEndpointConnected($0.id) })
         }
         .onChange(of: current?.reasoningLevel) { _, _ in
             guard let current, original?.id == current.id else { return }
@@ -102,14 +91,10 @@ struct ModelSettingsView: View {
             fetchTask?.cancel(); fetchTask = nil
         }
         .onAppear {
-            let busy = store.usesServerModels ? store.directoryBusy : store.isConnecting
-            if !busy && original == nil { selectActiveProfile() }
-        }
-        .onChange(of: store.directoryReady) { _, ready in
-            if store.usesServerModels && ready && original == nil { selectActiveProfile() }
+            if !store.isConnecting && original == nil { selectActiveProfile() }
         }
         .onChange(of: store.isConnecting) { _, connecting in
-            if !store.usesServerModels && !connecting && original == nil { selectActiveProfile() }
+            if !connecting && original == nil { selectActiveProfile() }
         }
         .alert(
             "放弃未保存的修改？", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
@@ -124,7 +109,7 @@ struct ModelSettingsView: View {
             Button("取消", role: .cancel) {}
             Button("删除", role: .destructive) { remove() }
         } message: {
-            Text("将从 harness-server 删除「\(profile.name)」和已保存的密钥。所有控制端与客户端都会同步生效。")
+            Text("将从当前控制层删除「\(profile.name)」和已保存的密钥。使用该配置的其他客户端也会受到影响。")
         }
         .alert("操作失败", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("好", role: .cancel) {}
@@ -296,7 +281,7 @@ struct ModelSettingsView: View {
                     }
                 if parsedHeaders == nil { Text("请输入键和值均为字符串的 JSON 对象。").foregroundStyle(.orange) }
                 Text("请求头随模型配置明文保存，请勿填写密钥。").font(.caption).foregroundStyle(.secondary)
-                Toggle("设为默认模型", isOn: $profile.isDefault)
+                Toggle("设为控制层默认模型", isOn: $profile.isDefault)
                 if profile.kind != .chatGPT {
                     Toggle("流式输出", isOn: $profile.stream)
                     HStack {
@@ -405,8 +390,7 @@ struct ModelSettingsView: View {
         showingCompactionModels = false
         showingSubagentLightModels = false
         fetched = false
-        let scope = store.modelCacheScope(for: endpointID)
-        options = apiKey.trimmed.isEmpty ? ModelCatalog.cached(endpointID: scope, profile: profile) : []
+        options = apiKey.trimmed.isEmpty ? ModelCatalog.cached(endpointID: endpointID, profile: profile) : []
         if profile.kind == .chatGPT && !profile.id.isEmpty && profile.isCredentialReady
             && !ReasoningOptions(profile: profile, catalog: options).hasCatalogLevels
         {
@@ -461,8 +445,7 @@ struct ModelSettingsView: View {
                 }
                 options = result
                 fetched = true
-                let scope = store.modelCacheScope(for: endpointID)
-                if useSaved { ModelCatalog.cache(result, endpointID: scope, profile: profile) }
+                if useSaved { ModelCatalog.cache(result, endpointID: endpointID, profile: profile) }
                 if autoSelectFirst && profile.model.trimmed.isEmpty, let first = result.first {
                     profile.model = first.id
                     if let saved = try? await store.saveModelProfile(profile, apiKey: "", endpointID: endpointID) {
@@ -520,15 +503,14 @@ struct ModelSettingsView: View {
                             }
                         }
                         let result = try await store.saveModelProfile(draft, apiKey: apiKey, endpointID: endpointID)
-                        let scope = store.modelCacheScope(for: endpointID)
                         if let original,
-                            ModelCatalog.cacheKey(endpointID: scope, profile: original)
-                                != ModelCatalog.cacheKey(endpointID: scope, profile: result)
+                            ModelCatalog.cacheKey(endpointID: endpointID, profile: original)
+                                != ModelCatalog.cacheKey(endpointID: endpointID, profile: result)
                         {
-                            ModelCatalog.cache([], endpointID: scope, profile: original)
+                            ModelCatalog.cache([], endpointID: endpointID, profile: original)
                         }
                         if fetched || !apiKey.trimmed.isEmpty {
-                            ModelCatalog.cache(options, endpointID: scope, profile: result)
+                            ModelCatalog.cache(options, endpointID: endpointID, profile: result)
                         }
                         load(result)
                         saved = true
@@ -542,7 +524,7 @@ struct ModelSettingsView: View {
     }
 
     private func selectActiveProfile() {
-        if let item = endpointProfiles.first(where: { $0.id == store.selectedModelProfileID })
+        if let item = (endpointID == store.selectedEndpointID ? endpointProfiles.first(where: { $0.id == store.selectedModelProfileID }) : nil)
             ?? endpointProfiles.first(where: \.isDefault)
             ?? endpointProfiles.first
         {
@@ -666,24 +648,19 @@ private struct BillingSection: View {
         } header: {
             Text(vendor == .qwen ? "阿里云账户余额" : "xAI 预付余额")
         } footer: {
-            Text("独立于模型密钥，单独保存到 harness-server 并加密。请仅授予账单读取权限。更改服务地址或接口类型会清除余额凭据。")
+            Text("独立于模型密钥，单独保存到当前控制端并加密。请仅授予账单读取权限。更改服务地址或接口类型会清除余额凭据。")
         }
         .disabled(busy)
         .task { await update("status") }
     }
 
     private func update(_ action: String) async {
-        guard !busy else { return }
+        guard let client = store.client(for: endpointID), !busy else { return }
         busy = true
         defer { busy = false }
         do {
-            configured = try await store.billingSettings(
-                profile,
-                action: action,
-                account: action == "save" ? account.trimmed : "",
-                secret: action == "save" ? secret.trimmed : "",
-                endpointID: endpointID
-            )
+            configured = try await client.billingSettings(profile, action: action,
+                account: action == "save" ? account.trimmed : "", secret: action == "save" ? secret.trimmed : "")
             failed = false
             if action != "status" { account = ""; secret = "" }
         } catch { failed = true }

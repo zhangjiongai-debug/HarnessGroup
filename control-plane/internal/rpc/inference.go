@@ -24,7 +24,7 @@ func (s *CatalogService) TestModel(ctx context.Context, req *connect.Request[v1.
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	loader := ExecutionService{store: s.store, vault: s.vault, oauth: s.oauth, modelSync: s.modelSync}
+	loader := ExecutionService{store: s.store, vault: s.vault, oauth: s.oauth}
 	ep, err := loader.loadDecryptedModelEndpoint(ctx, id, false)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)

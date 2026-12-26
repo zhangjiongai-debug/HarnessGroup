@@ -49,49 +49,18 @@ func (k billingKeys) valid(dest string) bool {
 // Client may check presence, replace the pair or clear it. Neither component is returned.
 func (s *CatalogService) billingSettings(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if r.Method != http.MethodPost {
-		w.WriteHeader(400)
-		return
-	}
-	rawBody, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8192))
-	if err != nil {
-		w.WriteHeader(400)
-		return
-	}
-	if s.modelSync != nil && s.modelSync.Active() {
-		req, reqErr := http.NewRequestWithContext(r.Context(), http.MethodPost, s.modelSync.ServerURL()+billingPath, strings.NewReader(string(rawBody)))
-		if reqErr != nil {
-			w.WriteHeader(500)
-			return
-		}
-		req.Header.Set("Content-Type", "application/json")
-		resp, doErr := s.modelSync.httpClient.Do(req)
-		if doErr != nil {
-			w.WriteHeader(502)
-			return
-		}
-		defer resp.Body.Close()
-		out, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			_, _ = s.modelSync.SyncFromServer(r.Context())
-			w.Header().Set("Content-Type", "application/json")
-		}
-		w.WriteHeader(resp.StatusCode)
-		_, _ = w.Write(out)
-		return
-	}
 	var in struct {
 		ProfileID string      `json:"profileId"`
 		BaseURL   string      `json:"baseUrl"`
 		Action    string      `json:"action"`
 		Keys      billingKeys `json:"keys"`
 	}
-	if json.Unmarshal(rawBody, &in) != nil || in.ProfileID == "" {
+	if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in) != nil || in.ProfileID == "" {
 		w.WriteHeader(400)
 		return
 	}
 	ctx := r.Context()
-	stored, err := s.getModelProfileWithSync(ctx, in.ProfileID)
+	stored, err := s.store.GetModelProfile(ctx, in.ProfileID)
 	if err != nil || stored.Profile.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT || stored.Profile.BaseUrl != in.BaseURL {
 		w.WriteHeader(409)
 		return

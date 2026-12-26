@@ -27,7 +27,6 @@ type CatalogService struct {
 	vault          *crypto.Vault
 	hub            *scheduler.Hub
 	oauth          *ChatGPTOAuthManager
-	modelSync      *ServerModelSync
 	githubApp      *GitHubAppManager
 	providerClient *http.Client
 }
@@ -224,37 +223,12 @@ func (s *CatalogService) DeleteSession(
 	return connect.NewResponse(&v1.DeleteSessionResponse{Ok: true}), nil
 }
 
-func (s *CatalogService) getModelProfileWithSync(ctx context.Context, profileID string) (*store.StoredModelProfile, error) {
-	stored, err := s.store.GetModelProfile(ctx, profileID)
-	if (stored == nil || errors.Is(err, store.ErrNotFound)) && s.modelSync != nil && s.modelSync.Active() {
-		if _, syncErr := s.modelSync.SyncFromServer(ctx); syncErr == nil {
-			stored, err = s.store.GetModelProfile(ctx, profileID)
-		}
-	}
-	return stored, err
-}
-
 func (s *CatalogService) UpsertModelProfile(
 	ctx context.Context,
 	req *connect.Request[v1.UpsertModelProfileRequest],
 ) (*connect.Response[v1.UpsertModelProfileResponse], error) {
 	if req.Msg.Profile == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("profile is required"))
-	}
-	if s.modelSync != nil && s.modelSync.Active() {
-		body, err := wireJSONMarshal.Marshal(req.Msg)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		rawResp, err := s.modelSync.ForwardServerJSON(ctx, "/harness.v1.CatalogService/UpsertModelProfile", body)
-		if err != nil {
-			return nil, err
-		}
-		var out v1.UpsertModelProfileResponse
-		if err := wireJSONUnmarshal.Unmarshal(rawResp, &out); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		return connect.NewResponse(&out), nil
 	}
 	prof := req.Msg.Profile
 	if prof.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
@@ -300,9 +274,6 @@ func (s *CatalogService) ListModelProfiles(
 	ctx context.Context,
 	_ *connect.Request[v1.ListModelProfilesRequest],
 ) (*connect.Response[v1.ListModelProfilesResponse], error) {
-	if s.modelSync != nil && s.modelSync.Active() && !s.modelSync.HasSynced() {
-		_, _ = s.modelSync.SyncFromServer(ctx)
-	}
 	list, err := s.store.ListModelProfiles(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -314,16 +285,6 @@ func (s *CatalogService) DeleteModelProfile(
 	ctx context.Context,
 	req *connect.Request[v1.DeleteModelProfileRequest],
 ) (*connect.Response[v1.DeleteModelProfileResponse], error) {
-	if s.modelSync != nil && s.modelSync.Active() {
-		body, err := wireJSONMarshal.Marshal(req.Msg)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		if _, err := s.modelSync.ForwardServerJSON(ctx, "/harness.v1.CatalogService/DeleteModelProfile", body); err != nil {
-			return nil, err
-		}
-		return connect.NewResponse(&v1.DeleteModelProfileResponse{Ok: true}), nil
-	}
 	if err := s.store.DeleteModelProfile(ctx, req.Msg.ProfileId); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -334,21 +295,6 @@ func (s *CatalogService) StartChatGptOAuth(
 	ctx context.Context,
 	req *connect.Request[v1.StartChatGptOAuthRequest],
 ) (*connect.Response[v1.StartChatGptOAuthResponse], error) {
-	if s.modelSync != nil && s.modelSync.Active() {
-		body, err := wireJSONMarshal.Marshal(req.Msg)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		rawResp, err := s.modelSync.ForwardServerJSON(ctx, "/harness.v1.CatalogService/StartChatGptOAuth", body)
-		if err != nil {
-			return nil, err
-		}
-		var out v1.StartChatGptOAuthResponse
-		if err := wireJSONUnmarshal.Unmarshal(rawResp, &out); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		return connect.NewResponse(&out), nil
-	}
 	authURL, state, err := s.oauth.StartAuth(ctx, req.Msg.ProfileId, req.Msg.RedirectUri, req.Msg.ForceConsent)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -363,21 +309,6 @@ func (s *CatalogService) CompleteChatGptOAuth(
 	ctx context.Context,
 	req *connect.Request[v1.CompleteChatGptOAuthRequest],
 ) (*connect.Response[v1.CompleteChatGptOAuthResponse], error) {
-	if s.modelSync != nil && s.modelSync.Active() {
-		body, err := wireJSONMarshal.Marshal(req.Msg)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		rawResp, err := s.modelSync.ForwardServerJSON(ctx, "/harness.v1.CatalogService/CompleteChatGptOAuth", body)
-		if err != nil {
-			return nil, err
-		}
-		var out v1.CompleteChatGptOAuthResponse
-		if err := wireJSONUnmarshal.Unmarshal(rawResp, &out); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		return connect.NewResponse(&out), nil
-	}
 	prof, err := s.oauth.CompleteAuth(ctx, req.Msg.ProfileId, req.Msg.State, req.Msg.Code, req.Msg.ClientId, req.Msg.Scope)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
@@ -389,21 +320,6 @@ func (s *CatalogService) SignOutChatGptOAuth(
 	ctx context.Context,
 	req *connect.Request[v1.SignOutChatGptOAuthRequest],
 ) (*connect.Response[v1.SignOutChatGptOAuthResponse], error) {
-	if s.modelSync != nil && s.modelSync.Active() {
-		body, err := wireJSONMarshal.Marshal(req.Msg)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		rawResp, err := s.modelSync.ForwardServerJSON(ctx, "/harness.v1.CatalogService/SignOutChatGptOAuth", body)
-		if err != nil {
-			return nil, err
-		}
-		var out v1.SignOutChatGptOAuthResponse
-		if err := wireJSONUnmarshal.Unmarshal(rawResp, &out); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-		return connect.NewResponse(&out), nil
-	}
 	prof, revoked, err := s.oauth.SignOut(ctx, req.Msg.ProfileId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)

@@ -301,7 +301,7 @@ func (s *CatalogService) transcribe(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
 	defer cancel()
-	stored, err := s.getModelProfileWithSync(ctx, in.ProfileID)
+	stored, err := s.store.GetModelProfile(ctx, in.ProfileID)
 	if err != nil {
 		diag.Log("voice_request_rejected", map[string]any{
 			"voice_req_id":  reqID,

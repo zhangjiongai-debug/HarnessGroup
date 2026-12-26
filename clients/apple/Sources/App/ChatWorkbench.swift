@@ -268,25 +268,18 @@ struct ChatWorkbenchColumn: View {
 }
 
 private struct WelcomeView: View {
-    @Environment(\.openSettings) private var openSettings
-    @AppStorage("settings.selectedTab") private var settingsTab = SettingsTab.models
     @EnvironmentObject private var store: EndpointStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if store.directoryBusy && store.endpoints.isEmpty {
-                ProgressView("正在读取 harness-server 目录…").controlSize(.small)
-            } else if store.isConnecting || store.loadingSession {
+            if store.isConnecting || store.loadingSession {
                 ProgressView(store.isConnecting ? "正在连接控制层…" : "正在载入会话…").controlSize(.small)
             } else if !store.isConnected {
-                Text(!store.directoryReady ? "无法连接到 harness-server" : store.endpoints.isEmpty ? "还没有控制层" : "无法连接到控制层").font(.headline)
-                Text(store.directoryError ?? store.connectionError ?? (store.endpoints.isEmpty ? store.directory.address : store.currentEndpoint.baseURL))
+                Text("无法连接到控制层").font(.headline)
+                Text(store.connectionError ?? store.currentEndpoint.baseURL)
                     .foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
                 HStack {
-                    Button("集群管理…") { settingsTab = .endpoints; openSettings() }
-                    if store.directoryReady {
-                        Button("添加控制层…") { store.showAddEndpointSheet = true }
-                    }
+                    Button("添加控制层…") { store.showAddEndpointSheet = true }
                     Button("重新连接") { Task { await store.connectToSelectedEndpoint() } }
                         .buttonStyle(.borderedProminent)
                 }

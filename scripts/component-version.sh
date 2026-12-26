@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 component=$1
 base=$2
-[[ $component =~ ^(server|control|worker|macos)$ && $base =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 2
+[[ $component =~ ^(control|worker|macos)$ && $base =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 2
 prefix="$component-v$base."
 version=$base
 if [[ $base != *.*.* ]]; then

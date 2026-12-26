@@ -116,9 +116,6 @@ func TestWorkflowParallelResume(t *testing.T) {
 	}
 	db = open()
 	defer db.Close()
-	if _, err := db.UpsertModelProfile(ctx, &v1.ModelProfile{Id: "m", Name: "m", Model: "mock", BaseUrl: server.URL + "/v1", Kind: v1.ProviderKind_PROVIDER_KIND_OPENAI_COMPATIBLE}, &key); err != nil {
-		t.Fatal(err)
-	}
 	svc.store = db
 	old, err := svc.workflowHistory(ctx, "default", id)
 	if err != nil || len(old.Steps) != 6 || old.Status != "failed" || old.Input != 42 || old.Steps[0].Result != "out0" || old.Steps[1].Status != "failed" {
