@@ -697,8 +697,6 @@ impl BrowserLauncher {
             "--window-size=1280,860".to_string(),
             "--lang=zh-CN".to_string(),
             "--restore-last-session".to_string(),
-            "--enable-logging=stderr".to_string(),
-            "--vmodule=*lifetime*=2,*shutdown*=2,*app_controller*=2,keep_alive_registry=1,profile_manager=1".to_string(),
         ];
         if headless {
             args.push("--headless=new".to_string());

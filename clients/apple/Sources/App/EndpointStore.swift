@@ -2360,6 +2360,7 @@ final class EndpointStore: ObservableObject {
             if raised.isBrowserTakeover || raised.isBrowserPayment {
                 browserUsedInActiveRun = true
                 browserHostActive = true
+                browserFloatDismissed = false
                 refreshBrowserHost(animated: true)
             }
         }
@@ -3138,9 +3139,9 @@ extension EndpointStore {
             syncBrowserStreaming()
             return
         }
-        let needsIntervention = browserNeedsIntervention
-        if !needsIntervention { browserFloatDismissed = false }
-        if browserOpenedManually || (needsIntervention && !browserFloatDismissed) {
+        let pageActive = browserState?.active == true
+        let shouldShow = browserOpenedManually || ((pageActive || browserNeedsIntervention) && !browserFloatDismissed)
+        if shouldShow {
             if !browserFloating { browserFloating = true }
             browserWindow.showFloating(store: self, animated: animated)
             browserWindow.syncInput(userControls: browserState?.controller == .user)
