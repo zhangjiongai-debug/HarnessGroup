@@ -539,13 +539,28 @@ final class QuicBrowserSession: @unchecked Sendable {
         }
     }
 
+    private let writeLock = NSLock()
+    private var lastWriteTask: Task<Void, Never>?
+
+    private func enqueueWrite(_ payload: Data) async throws {
+        let prev = writeLock.withLock { lastWriteTask }
+        let task = Task<Void, Error> {
+            _ = await prev?.value
+            try await stream.writeTypedFrame(type: QuicDirectStream.frameJsonOrData, payload: payload)
+        }
+        writeLock.withLock {
+            lastWriteTask = Task { _ = try? await task.value }
+        }
+        try await task.value
+    }
+
     func sendController(_ controller: BrowserControllerDTO) async throws {
         struct Payload: Encodable {
             let action = "set_controller"
             let controller: String
         }
         let body = try JSONEncoder().encode(Payload(controller: controller.rawValue))
-        try await stream.writeTypedFrame(type: QuicDirectStream.frameJsonOrData, payload: body)
+        try await enqueueWrite(body)
     }
 
     func sendInput(_ input: BrowserInputEventDTO) async throws {
@@ -554,7 +569,7 @@ final class QuicBrowserSession: @unchecked Sendable {
             let input: BrowserInputEventDTO
         }
         let body = try JSONEncoder().encode(Payload(input: input))
-        try await stream.writeTypedFrame(type: QuicDirectStream.frameJsonOrData, payload: body)
+        try await enqueueWrite(body)
     }
 
     func close() {

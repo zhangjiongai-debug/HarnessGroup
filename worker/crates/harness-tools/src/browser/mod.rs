@@ -108,6 +108,8 @@ struct BrowserInner {
     stream_sink: Option<BrowserStreamSink>,
     /// Tracks how a session's page was last removed: `true` = explicit user close, `false` = unexpected.
     last_page_close: HashMap<String, bool>,
+    /// Hidden about:blank tab kept open so headless Chromium never hits 0 tabs and auto-exits.
+    keepalive_target_id: Option<String>,
 }
 
 /// Manages a single isolated headless Chromium instance on a Worker node,
@@ -157,6 +159,7 @@ impl BrowserManager {
                 streaming_sessions: HashSet::new(),
                 stream_sink: None,
                 last_page_close: HashMap::new(),
+                keepalive_target_id: None,
             })),
             launch_lock: Mutex::new(()),
             control_notify: Arc::new(Notify::new()),
@@ -288,26 +291,54 @@ impl BrowserManager {
             )
             .await;
 
-        // --restore-last-session preserves session cookies, but also reopens leftover tabs: close them.
+        // --restore-last-session preserves session cookies, but also reopens leftover tabs.
+        // Keep one about:blank tab alive BEFORE closing leftovers so Chrome never drops to 0 tabs
+        // (which triggers Chrome's clean shutdown / 30s KeepAlive exit in --headless=new).
+        let mut keepalive_tid: Option<String> = None;
         if child.is_some() {
             if let Ok(targets_val) = conn
                 .send("Target.getTargets", json!({}), None, Duration::from_secs(10))
                 .await
             {
                 if let Some(infos) = targets_val.get("targetInfos").and_then(Value::as_array) {
-                    for info in infos {
-                        if info.get("type").and_then(Value::as_str) == Some("page") {
-                            if let Some(tid) = info.get("targetId").and_then(Value::as_str) {
-                                let _ = conn
-                                    .send(
-                                        "Target.closeTarget",
-                                        json!({ "targetId": tid }),
-                                        None,
-                                        Duration::from_secs(5),
-                                    )
-                                    .await;
-                            }
+                    let page_targets: Vec<(String, String)> = infos
+                        .iter()
+                        .filter(|i| i.get("type").and_then(Value::as_str) == Some("page"))
+                        .filter_map(|i| {
+                            let tid = i.get("targetId").and_then(Value::as_str)?.to_string();
+                            let url = i.get("url").and_then(Value::as_str).unwrap_or("").to_string();
+                            Some((tid, url))
+                        })
+                        .collect();
+                    keepalive_tid = page_targets
+                        .iter()
+                        .find(|(_, u)| u == "about:blank")
+                        .map(|(tid, _)| tid.clone());
+                    if keepalive_tid.is_none() {
+                        if let Ok(created) = conn
+                            .send("Target.createTarget", json!({ "url": "about:blank" }), None, Duration::from_secs(10))
+                            .await
+                        {
+                            keepalive_tid = created.get("targetId").and_then(Value::as_str).map(String::from);
                         }
+                    }
+                    cdp::append_browser_debug_log(&format!(
+                        "Startup target cleanup: keepalive={keepalive_tid:?} total_pages={}",
+                        page_targets.len()
+                    ));
+                    for (tid, url) in page_targets {
+                        if keepalive_tid.as_deref() == Some(tid.as_str()) {
+                            continue;
+                        }
+                        cdp::append_browser_debug_log(&format!("Closing leftover startup tab tid={tid} url={url}"));
+                        let _ = conn
+                            .send(
+                                "Target.closeTarget",
+                                json!({ "targetId": tid }),
+                                None,
+                                Duration::from_secs(5),
+                            )
+                            .await;
                     }
                 }
             }
@@ -319,6 +350,9 @@ impl BrowserManager {
             if let Some(c) = child {
                 guard.process = Some(c);
             }
+            if keepalive_tid.is_some() {
+                guard.keepalive_target_id = keepalive_tid;
+            }
             guard.user_agent = user_agent;
             guard.ua_metadata = meta;
         }
@@ -326,15 +360,39 @@ impl BrowserManager {
     }
 
     async fn handle_connection_closed(&self) {
-        let closed_sessions: Vec<String> = {
+        let (closed_sessions, mut proc_opt) = {
             let mut guard = self.inner.lock().await;
             guard.connection = None;
+            guard.keepalive_target_id = None;
             let sids: Vec<String> = guard.pages.drain().map(|(sid, _)| sid).collect();
             for sid in &sids {
                 guard.last_page_close.insert(sid.clone(), false);
             }
-            sids
+            (sids, guard.process.take())
         };
+        let child_pid = proc_opt.as_ref().and_then(|p| p.id());
+        let mut exit_status = proc_opt.as_mut().and_then(|p| p.try_wait().ok().flatten());
+        if exit_status.is_none() && proc_opt.is_some() {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            exit_status = proc_opt.as_mut().and_then(|p| p.try_wait().ok().flatten());
+        }
+        tracing::warn!(
+            sessions = ?closed_sessions,
+            pid = ?child_pid,
+            exit_status = ?exit_status,
+            "Browser CDP connection closed"
+        );
+        cdp::append_browser_debug_log(&format!(
+            "Browser CDP connection closed sessions={closed_sessions:?} pid={child_pid:?} exit_status={exit_status:?}"
+        ));
+        if exit_status.is_none() {
+            if let Some(p) = proc_opt {
+                let mut guard = self.inner.lock().await;
+                if guard.process.is_none() {
+                    guard.process = Some(p);
+                }
+            }
+        }
         // Never leave waiters hanging if Chromium crashes, and never auto-approve anything.
         self.control_notify.notify_waiters();
         for sid in closed_sessions {
@@ -520,6 +578,11 @@ impl BrowserManager {
             (guard.pages.remove(session_id), guard.connection.clone())
         };
         if let Some(page) = removed {
+            tracing::info!(
+                session_id = %session_id,
+                target_id = %page.target_id,
+                "Explicitly closing browser page via close_page"
+            );
             self.control_notify.notify_waiters();
             if let Some(conn) = conn {
                 let _ = conn
@@ -552,43 +615,46 @@ impl BrowserManager {
                     else {
                         return;
                     };
+                    let mut dims_changed = false;
                     if let Some(meta) = params.get("metadata").and_then(Value::as_object) {
                         if let Some(w) = meta.get("deviceWidth").and_then(Value::as_f64) {
-                            if w > 0.0 {
+                            if w > 0.0 && (page.frame_width - w).abs() > 0.5 {
                                 page.frame_width = w;
+                                dims_changed = true;
                             }
                         }
                         if let Some(h) = meta.get("deviceHeight").and_then(Value::as_f64) {
-                            if h > 0.0 {
+                            if h > 0.0 && (page.frame_height - h).abs() > 0.5 {
                                 page.frame_height = h;
+                                dims_changed = true;
                             }
                         }
                     }
                     let sid = page.session_id.clone();
-                    let st = page.to_proto(&self.worker_id, true);
+                    let st = if dims_changed {
+                        Some(page.to_proto(&self.worker_id, true))
+                    } else {
+                        None
+                    };
                     let w = page.frame_width;
                     let h = page.frame_height;
                     (conn, sink, sid, st, w, h)
                 };
                 if let (Some(conn), Some(ack_id)) = (conn, params.get("sessionId").and_then(Value::as_i64)) {
-                    let cdp_sid_ack = cdp_sid.clone();
-                    tokio::spawn(async move {
-                        let _ = conn
-                            .send(
-                                "Page.screencastFrameAck",
-                                json!({ "sessionId": ack_id }),
-                                Some(&cdp_sid_ack),
-                                Duration::from_secs(5),
-                            )
-                            .await;
-                    });
+                    let _ = conn
+                        .send_nowait(
+                            "Page.screencastFrameAck",
+                            json!({ "sessionId": ack_id }),
+                            Some(&cdp_sid),
+                        )
+                        .await;
                 }
                 if let (Some(sink), Some(b64)) = (sink, params.get("data").and_then(Value::as_str)) {
                     if let Ok(jpeg) = base64::engine::general_purpose::STANDARD.decode(b64) {
                         let seq = self.frame_seq.fetch_add(1, Ordering::SeqCst) + 1;
                         sink(BrowserStreamEvent {
                             session_id,
-                            state: Some(state_proto),
+                            state: state_proto,
                             jpeg_frame: jpeg,
                             frame_width: frame_w,
                             frame_height: frame_h,
@@ -678,6 +744,16 @@ impl BrowserManager {
                 let Some(target_id) = info.get("targetId").and_then(Value::as_str) else {
                     return;
                 };
+                if method == "Target.targetCreated" && info.get("type").and_then(Value::as_str) == Some("page") {
+                    let opener_id = info.get("openerId").and_then(Value::as_str);
+                    let target_url = info.get("url").and_then(Value::as_str);
+                    tracing::info!(
+                        target_id = %target_id,
+                        opener_id = ?opener_id,
+                        url = ?target_url,
+                        "CDP Target.targetCreated (page)"
+                    );
+                }
                 let mut popup_redirect: Option<(Arc<CdpConnection>, String, String, String)> = None;
                 let mut changed_state: Option<BrowserPageState> = None;
                 {
@@ -722,6 +798,12 @@ impl BrowserManager {
                     self.emit_state(st).await;
                 }
                 if let Some((conn, popup_tid, owner_cdp, url)) = popup_redirect {
+                    tracing::info!(
+                        popup_target_id = %popup_tid,
+                        owner_cdp = %owner_cdp,
+                        url = %url,
+                        "Redirecting popup target into owner tab and closing popup"
+                    );
                     let _ = conn
                         .send(
                             "Target.closeTarget",
@@ -808,12 +890,16 @@ impl BrowserManager {
                     {
                         let owned_tids: HashSet<String> = {
                             let guard = self.inner.lock().await;
-                            guard
+                            let mut set: HashSet<String> = guard
                                 .pages
                                 .iter()
                                 .filter(|(k, _)| k.as_str() != sid.as_str())
                                 .map(|(_, p)| p.target_id.clone())
-                                .collect()
+                                .collect();
+                            if let Some(ref ka) = guard.keepalive_target_id {
+                                set.insert(ka.clone());
+                            }
+                            set
                         };
                         if let Some(infos) = targets_val.get("targetInfos").and_then(Value::as_array) {
                             for info in infos {
@@ -1188,17 +1274,12 @@ impl BrowserManager {
                     }
                 }
                 let _ = conn
-                    .send(
-                        "Input.dispatchMouseEvent",
-                        params,
-                        Some(&cdp_sid),
-                        Duration::from_secs(5),
-                    )
+                    .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
                     .await;
             }
             BrowserInputKind::MouseWheel => {
                 let _ = conn
-                    .send(
+                    .send_nowait(
                         "Input.dispatchMouseEvent",
                         json!({
                             "type": "mouseWheel",
@@ -1208,7 +1289,6 @@ impl BrowserManager {
                             "deltaY": input.delta_y,
                         }),
                         Some(&cdp_sid),
-                        Duration::from_secs(5),
                     )
                     .await;
             }
@@ -1216,12 +1296,7 @@ impl BrowserManager {
                 if let Some(k) = named_key(&input.key) {
                     for ev in key_events(k, input.modifiers) {
                         let _ = conn
-                            .send(
-                                "Input.dispatchKeyEvent",
-                                ev,
-                                Some(&cdp_sid),
-                                Duration::from_secs(5),
-                            )
+                            .send_nowait("Input.dispatchKeyEvent", ev, Some(&cdp_sid))
                             .await;
                     }
                 }
@@ -1229,11 +1304,10 @@ impl BrowserManager {
             BrowserInputKind::InsertText => {
                 if !input.text.is_empty() {
                     let _ = conn
-                        .send(
+                        .send_nowait(
                             "Input.insertText",
                             json!({ "text": input.text }),
                             Some(&cdp_sid),
-                            Duration::from_secs(5),
                         )
                         .await;
                 }
@@ -1241,7 +1315,7 @@ impl BrowserManager {
             BrowserInputKind::EditCommand => {
                 if !input.command.is_empty() {
                     let _ = conn
-                        .send(
+                        .send_nowait(
                             "Input.dispatchKeyEvent",
                             json!({
                                 "type": "rawKeyDown",
@@ -1249,15 +1323,13 @@ impl BrowserManager {
                                 "commands": [input.command],
                             }),
                             Some(&cdp_sid),
-                            Duration::from_secs(5),
                         )
                         .await;
                     let _ = conn
-                        .send(
+                        .send_nowait(
                             "Input.dispatchKeyEvent",
                             json!({ "type": "keyUp", "key": "" }),
                             Some(&cdp_sid),
-                            Duration::from_secs(5),
                         )
                         .await;
                 }

@@ -15,6 +15,22 @@ use uuid::Uuid;
 
 use harness_proto::harness::v1::BrowserCapabilities;
 
+/// Appends a timestamped diagnostic line to `~/.harness/logs/browser-debug.log`.
+pub fn append_browser_debug_log(msg: &str) {
+    use std::io::Write as _;
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
+    let dir = PathBuf::from(home).join(".harness").join("logs");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("browser-debug.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let _ = writeln!(f, "[{ms}] {msg}");
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct CdpError(pub String);
 
@@ -387,7 +403,8 @@ impl CdpConnection {
                         break;
                     }
                 };
-                if res.is_err() {
+                if let Err(e) = res {
+                    tracing::warn!(error = %e, kind = ?e.kind(), "CDP WebSocket writer error");
                     break;
                 }
             }
@@ -425,7 +442,16 @@ impl CdpConnection {
                     Ok(WsMessage::Ping(payload)) => {
                         let _ = out_tx_reader.try_send(OutboundWs::Pong(payload));
                     }
-                    Ok(WsMessage::Close) | Err(_) => break,
+                    Ok(WsMessage::Close) => {
+                        tracing::warn!("CDP WebSocket received Close frame from Chromium");
+                        append_browser_debug_log("CDP WebSocket received Close frame from Chromium");
+                        break;
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, kind = ?e.kind(), "CDP WebSocket reader exited with error");
+                        append_browser_debug_log(&format!("CDP WebSocket reader exited with error: {e} (kind={:?})", e.kind()));
+                        break;
+                    }
                 }
             }
             let was_closed = closed_reader.swap(true, Ordering::SeqCst);
@@ -482,6 +508,34 @@ impl CdpConnection {
                 Err(CdpError(format!("浏览器响应超时：{method}")))
             }
         }
+    }
+
+    /// Enqueues a CDP command onto the WebSocket writer in strict FIFO order without waiting
+    /// for Chrome's response round-trip (used for low-latency interactive mouse/keyboard input).
+    pub async fn send_nowait(
+        &self,
+        method: &str,
+        params: Value,
+        session_id: Option<&str>,
+    ) -> Result<(), CdpError> {
+        if self.is_closed() {
+            return Err(CdpError("浏览器连接已断开".to_string()));
+        }
+        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
+        let mut payload = json!({
+            "id": id,
+            "method": method,
+            "params": params,
+        });
+        if let (Some(sid), Some(obj)) = (session_id, payload.as_object_mut()) {
+            obj.insert("sessionId".to_string(), json!(sid));
+        }
+        let bytes = serde_json::to_vec(&payload)
+            .map_err(|e| CdpError(format!("序列化 CDP 请求失败: {e}")))?;
+        self.out_tx
+            .send(OutboundWs::Text(bytes))
+            .await
+            .map_err(|_| CdpError("浏览器连接已断开".to_string()))
     }
 
     pub async fn close(&self) {
@@ -643,6 +697,8 @@ impl BrowserLauncher {
             "--window-size=1280,860".to_string(),
             "--lang=zh-CN".to_string(),
             "--restore-last-session".to_string(),
+            "--enable-logging=stderr".to_string(),
+            "--vmodule=*lifetime*=2,*shutdown*=2,*app_controller*=2,keep_alive_registry=1,profile_manager=1".to_string(),
         ];
         if headless {
             args.push("--headless=new".to_string());
@@ -701,6 +757,8 @@ impl BrowserLauncher {
 
         if let Some(endpoint) = Self::browser_endpoint(user_data_dir) {
             if Self::is_alive(&endpoint).await {
+                tracing::info!(endpoint = %endpoint, "Reusing live Chromium instance");
+                append_browser_debug_log(&format!("Reusing live Chromium instance endpoint={endpoint}"));
                 return Ok((None, endpoint));
             }
         }
@@ -710,17 +768,37 @@ impl BrowserLauncher {
         cmd.args(Self::launch_arguments(user_data_dir, headless))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         let mut child = cmd
             .spawn()
             .map_err(|e| CdpError(format!("启动浏览器失败（{}）：{e}", executable.display())))?;
+        let child_pid = child.id();
+        if let Some(stderr) = child.stderr.take() {
+            tokio::spawn(async move {
+                let mut lines = BufReader::new(stderr).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() || trimmed.contains("chrome/updater/") {
+                        continue;
+                    }
+                    append_browser_debug_log(&format!("[chrome_stderr pid={child_pid:?}] {trimmed}"));
+                    if !trimmed.contains("cv_display_link_mac.mm") {
+                        tracing::warn!(target: "chrome_stderr", pid = ?child_pid, "{trimmed}");
+                    }
+                }
+            });
+        }
 
         let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
         while tokio::time::Instant::now() < deadline {
             if let Some(endpoint) = Self::browser_endpoint(user_data_dir) {
+                tracing::info!(pid = ?child_pid, executable = %executable.display(), endpoint = %endpoint, "Launched Chromium instance");
+                append_browser_debug_log(&format!("Launched Chromium pid={child_pid:?} exe={} endpoint={endpoint}", executable.display()));
                 return Ok((Some(child), endpoint));
             }
-            if let Ok(Some(_)) = child.try_wait() {
+            if let Ok(Some(status)) = child.try_wait() {
+                tracing::warn!(pid = ?child_pid, status = ?status, "Chromium exited before writing DevToolsActivePort");
+                append_browser_debug_log(&format!("Chromium exited before DevToolsActivePort pid={child_pid:?} status={status:?}"));
                 break;
             }
             tokio::time::sleep(Duration::from_millis(150)).await;

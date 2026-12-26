@@ -594,23 +594,41 @@ async fn handle_browser_stream(
             _ = &mut read_done => break,
             ev = rx.recv() => {
                 match ev {
-                    Ok(ev) => {
-                        if ev.session_id != session_id {
-                            continue;
+                    Ok(first) => {
+                        let mut latest_state: Option<BrowserPageState> = None;
+                        let mut latest_jpeg: Option<(u64, u32, u32, Vec<u8>)> = None;
+                        let mut absorb = |e: BrowserStreamEvent| {
+                            if e.session_id != session_id {
+                                return;
+                            }
+                            if let Some(st) = e.state {
+                                latest_state = Some(st);
+                            }
+                            if !e.jpeg_frame.is_empty() {
+                                latest_jpeg = Some((
+                                    e.frame_seq,
+                                    e.frame_width.max(0.0) as u32,
+                                    e.frame_height.max(0.0) as u32,
+                                    e.jpeg_frame,
+                                ));
+                            }
+                        };
+                        absorb(first);
+                        // Drain any immediately queued frames so superseded JPEGs are never sent stale.
+                        loop {
+                            match rx.try_recv() {
+                                Ok(next) => absorb(next),
+                                Err(broadcast::error::TryRecvError::Lagged(_)) => continue,
+                                Err(_) => break,
+                            }
                         }
-                        if let Some(ref st) = ev.state {
+                        if let Some(ref st) = latest_state {
                             if send_browser_state(&mut send, st).await.is_err() {
                                 break;
                             }
                         }
-                        if !ev.jpeg_frame.is_empty() {
-                            if send_browser_jpeg(
-                                &mut send,
-                                ev.frame_seq,
-                                ev.frame_width.max(0.0) as u32,
-                                ev.frame_height.max(0.0) as u32,
-                                &ev.jpeg_frame,
-                            ).await.is_err() {
+                        if let Some((seq, w, h, jpeg)) = latest_jpeg {
+                            if send_browser_jpeg(&mut send, seq, w, h, &jpeg).await.is_err() {
                                 break;
                             }
                         }

@@ -3078,8 +3078,33 @@ final class EndpointStore: ObservableObject {
 extension EndpointStore {
     // MARK: - Remote Browser Lifecycle, Live Stream & Floating Intervention (X03 / X04)
 
+    private func isBrowserStateMateriallyEqual(_ lhs: BrowserPageStateDTO?, _ rhs: BrowserPageStateDTO) -> Bool {
+        guard let lhs else { return false }
+        return lhs.sessionId == rhs.sessionId
+            && lhs.workerId == rhs.workerId
+            && lhs.active == rhs.active
+            && lhs.url == rhs.url
+            && lhs.title == rhs.title
+            && lhs.controller == rhs.controller
+            && lhs.handoffReason == rhs.handoffReason
+            && lhs.loginPage == rhs.loginPage
+            && lhs.paymentPromptPending == rhs.paymentPromptPending
+            && lhs.canGoBack == rhs.canGoBack
+            && lhs.canGoForward == rhs.canGoForward
+            && lhs.viewportWidth == rhs.viewportWidth
+            && lhs.viewportHeight == rhs.viewportHeight
+            && lhs.errorMessage == rhs.errorMessage
+    }
+
     func applyBrowserState(_ st: BrowserPageStateDTO, activateIfActive: Bool) {
         if !st.sessionId.isEmpty && st.sessionId != selectedSessionID { return }
+        if isBrowserStateMateriallyEqual(browserState, st) {
+            if activateIfActive && st.active && !browserHostActive {
+                browserHostActive = true
+                refreshBrowserHost(animated: true)
+            }
+            return
+        }
         let wasFloatingForUser = browserFloating && (
             browserState?.controller == .user || !(browserState?.handoffReason.isEmpty ?? true)
         )

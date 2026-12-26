@@ -18,7 +18,7 @@ enum BrowserPiP {
         (userControls || handoffPending || loginPage || paymentPrompt) ? .intervention : .compact
     }
 
-    static let defaultFloatSize = CGSize(width: 800, height: 520)
+    static let defaultFloatSize = CGSize(width: 1120, height: 780)
     static let minSize = CGSize(width: 320, height: 220)
     static let maxConfigurable = CGSize(width: 2400, height: 1600)
     static let screenMargin: CGFloat = 24

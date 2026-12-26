@@ -261,18 +261,19 @@ struct BrowserPanelView: View {
     }
 
     private func handoffBanner(_ reason: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 6) {
-                Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
-                Text(reason).font(.caption).lineLimit(3)
-            }
+        HStack(spacing: 8) {
+            Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
+            Text(reason).font(.caption).lineLimit(2)
+            Spacer(minLength: 6)
             Button("完成，交还给 AI") {
                 store.setBrowserController(.ai)
             }
             .controlSize(.small)
             .buttonStyle(.borderedProminent)
+            .fixedSize()
         }
-        .padding(8)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.regularMaterial)
     }
