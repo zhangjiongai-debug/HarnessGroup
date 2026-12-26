@@ -30,6 +30,7 @@ var (
 
 type SQLiteStore struct {
 	db        *sql.DB
+	dbPath    string
 	memModels *MemoryModelStore
 }
 
@@ -46,6 +47,7 @@ func OpenSQLite(dbPath string) (*SQLiteStore, error) {
 
 	s := &SQLiteStore{
 		db:        db,
+		dbPath:    dbPath,
 		memModels: newMemoryModelStore(true),
 	}
 	if err := s.migrate(context.Background()); err != nil {
@@ -346,6 +348,125 @@ CREATE TABLE IF NOT EXISTS checkpoint_blobs (
 		if _, err := s.db.ExecContext(ctx, alter); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
 			return fmt.Errorf("migrate runs: %w", err)
 		}
+	}
+	if err := s.purgePersistedStreamDeltas(ctx); err != nil {
+		return fmt.Errorf("purge stream deltas: %w", err)
+	}
+	return nil
+}
+
+const purgeStreamDeltasMetaKey = "migration.purge_stream_deltas_v1"
+
+// purgePersistedStreamDeltas removes historical ephemeral StreamDelta rows from
+// run_events once per database so existing SQLite files reclaim space without
+// dropping durable run events.
+func (s *SQLiteStore) purgePersistedStreamDeltas(ctx context.Context) error {
+	var done string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM app_meta WHERE key = ?`, purgeStreamDeltasMetaKey).Scan(&done)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	type eventKey struct {
+		runID string
+		seq   uint64
+	}
+	const batchSize = 2000
+	var (
+		lastRunID    string
+		lastSeq      uint64
+		hasCursor    bool
+		totalDeleted int64
+	)
+	for {
+		var (
+			rows *sql.Rows
+			qerr error
+		)
+		if !hasCursor {
+			rows, qerr = s.db.QueryContext(ctx,
+				`SELECT run_id, seq, proto_blob FROM run_events ORDER BY run_id ASC, seq ASC LIMIT ?`,
+				batchSize,
+			)
+		} else {
+			rows, qerr = s.db.QueryContext(ctx,
+				`SELECT run_id, seq, proto_blob FROM run_events WHERE (run_id > ?) OR (run_id = ? AND seq > ?) ORDER BY run_id ASC, seq ASC LIMIT ?`,
+				lastRunID, lastRunID, lastSeq, batchSize,
+			)
+		}
+		if qerr != nil {
+			return qerr
+		}
+		var (
+			scanned  int
+			toDelete []eventKey
+		)
+		for rows.Next() {
+			var (
+				runID string
+				seq   uint64
+				blob  []byte
+			)
+			if err := rows.Scan(&runID, &seq, &blob); err != nil {
+				rows.Close()
+				return err
+			}
+			scanned++
+			lastRunID, lastSeq, hasCursor = runID, seq, true
+			var ev v1.RunEvent
+			if err := proto.Unmarshal(blob, &ev); err == nil {
+				if _, isDelta := ev.Payload.(*v1.RunEvent_StreamDelta); isDelta {
+					toDelete = append(toDelete, eventKey{runID: runID, seq: seq})
+				}
+			}
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+
+		if len(toDelete) > 0 {
+			tx, err := s.db.BeginTx(ctx, nil)
+			if err != nil {
+				return err
+			}
+			stmt, err := tx.PrepareContext(ctx, `DELETE FROM run_events WHERE run_id = ? AND seq = ?`)
+			if err != nil {
+				tx.Rollback()
+				return err
+			}
+			for _, k := range toDelete {
+				if _, err := stmt.ExecContext(ctx, k.runID, k.seq); err != nil {
+					stmt.Close()
+					tx.Rollback()
+					return err
+				}
+			}
+			stmt.Close()
+			if err := tx.Commit(); err != nil {
+				return err
+			}
+			totalDeleted += int64(len(toDelete))
+		}
+		if scanned < batchSize {
+			break
+		}
+	}
+
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO app_meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
+		purgeStreamDeltasMetaKey, fmt.Sprintf("deleted=%d at=%d", totalDeleted, time.Now().UnixMilli()),
+	); err != nil {
+		return err
+	}
+	if totalDeleted > 0 {
+		// Reclaim freed pages on disk; ignore non-fatal errors (e.g. tight disk).
+		_, _ = s.db.ExecContext(ctx, `VACUUM`)
+		_, _ = s.db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
 	}
 	return nil
 }

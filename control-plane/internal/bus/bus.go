@@ -65,17 +65,20 @@ func (b *EventBus) Subscribe(runID string, afterSeq uint64) (<-chan *v1.RunEvent
 	return ch, snapshot, unsub
 }
 
-// Publish records ev in the active run ring and broadcasts to all live subscribers without blocking.
+// Publish records durable events in the active run ring and broadcasts to all live subscribers without blocking.
 func (b *EventBus) Publish(ev *v1.RunEvent) {
 	if ev == nil || ev.RunId == "" {
 		return
 	}
+	_, isDelta := ev.Payload.(*v1.RunEvent_StreamDelta)
 	b.mu.Lock()
-	ring := append(b.recent[ev.RunId], ev)
-	if len(ring) > maxInFlightRingPerRun {
-		ring = ring[len(ring)-maxInFlightRingPerRun:]
+	if !(isDelta && ev.Seq == 0) {
+		ring := append(b.recent[ev.RunId], ev)
+		if len(ring) > maxInFlightRingPerRun {
+			ring = ring[len(ring)-maxInFlightRingPerRun:]
+		}
+		b.recent[ev.RunId] = ring
 	}
-	b.recent[ev.RunId] = ring
 
 	subs := b.runSubs[ev.RunId]
 	targets := make([]chan *v1.RunEvent, 0, len(subs))

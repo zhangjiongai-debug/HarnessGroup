@@ -595,7 +595,16 @@ func (s *ExecutionService) SubscribeRunEvents(
 				return err
 			}
 		case ev := <-liveCh:
-			if ev == nil || ev.Seq <= lastSeq {
+			if ev == nil {
+				continue
+			}
+			if ev.GetStreamDelta() != nil && ev.Seq == 0 {
+				if err := stream.Send(ev); err != nil {
+					return err
+				}
+				continue
+			}
+			if ev.Seq <= lastSeq {
 				continue
 			}
 			// A slow subscriber can fill the live channel. Worker events

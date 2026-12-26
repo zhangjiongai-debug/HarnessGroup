@@ -92,11 +92,11 @@ func TestSubscribeRunEventsKeepaliveDuringIdle(t *testing.T) {
 		}
 	}
 
-	// Real events after the idle period are still delivered in order.
-	delta := &v1.RunEvent{RunId: runID, SessionId: sessID, Seq: 2, Payload: &v1.RunEvent_StreamDelta{
+	// Real events after the idle period are still delivered in order, including ephemeral seq=0 StreamDelta.
+	delta := &v1.RunEvent{RunId: runID, SessionId: sessID, Seq: 0, Payload: &v1.RunEvent_StreamDelta{
 		StreamDelta: &v1.StreamDelta{MessageId: "m1", Delta: &v1.StreamDelta_Text{Text: "hi"}},
 	}}
-	done := &v1.RunEvent{RunId: runID, SessionId: sessID, Seq: 3, Payload: &v1.RunEvent_RunCompleted{
+	done := &v1.RunEvent{RunId: runID, SessionId: sessID, Seq: 2, Payload: &v1.RunEvent_RunCompleted{
 		RunCompleted: &v1.RunCompleted{Summary: "ok"},
 	}}
 	_ = st.AppendRunEvents(ctx, []*v1.RunEvent{delta, done})
@@ -105,6 +105,7 @@ func TestSubscribeRunEventsKeepaliveDuringIdle(t *testing.T) {
 	_, _ = st.UpdateRunStatus(ctx, runID, v1.RunStatus_RUN_STATUS_COMPLETED, "", "", time.Now().UnixMilli())
 
 	var seqs []uint64
+	sawDelta := false
 	for {
 		select {
 		case r := <-ch:
@@ -115,6 +116,9 @@ func TestSubscribeRunEventsKeepaliveDuringIdle(t *testing.T) {
 				goto finished
 			}
 			if !isKeepaliveFrame(r.ev) {
+				if r.ev.GetStreamDelta() != nil {
+					sawDelta = true
+				}
 				seqs = append(seqs, r.ev.Seq)
 			}
 		case <-time.After(3 * time.Second):
@@ -122,25 +126,28 @@ func TestSubscribeRunEventsKeepaliveDuringIdle(t *testing.T) {
 		}
 	}
 finished:
-	if len(seqs) != 2 || seqs[0] != 2 || seqs[1] != 3 {
-		t.Fatalf("expected real events [2 3], got %v", seqs)
+	if !sawDelta || len(seqs) != 2 || seqs[0] != 0 || seqs[1] != 2 {
+		t.Fatalf("expected live events [0(delta) 2(done)], got seqs=%v sawDelta=%v", seqs, sawDelta)
 	}
 
-	// Keepalives must never be persisted.
+	// Keepalives and StreamDelta must never be persisted to SQLite.
 	stored, err := st.ListRunEventsAfter(ctx, runID, 0)
 	if err != nil {
 		t.Fatalf("list events: %v", err)
 	}
-	if len(stored) != 3 {
-		t.Fatalf("expected 3 stored events, got %d", len(stored))
+	if len(stored) != 2 {
+		t.Fatalf("expected 2 stored durable events, got %d", len(stored))
 	}
 	for _, ev := range stored {
 		if isKeepaliveFrame(ev) {
 			t.Fatalf("keepalive persisted: %+v", ev)
 		}
+		if ev.GetStreamDelta() != nil {
+			t.Fatalf("stream delta persisted: %+v", ev)
+		}
 	}
 
-	// Subscribing to an already finished run replays history and closes without keepalives.
+	// Subscribing to an already finished run replays durable history and closes without keepalives or deltas.
 	stream2, err := client.SubscribeRunEvents(ctx, connect.NewRequest(&v1.SubscribeRunEventsRequest{RunId: runID}))
 	if err != nil {
 		t.Fatalf("subscribe finished: %v", err)
@@ -151,9 +158,12 @@ finished:
 		if isKeepaliveFrame(stream2.Msg()) {
 			t.Fatalf("keepalive on finished run")
 		}
+		if stream2.Msg().GetStreamDelta() != nil {
+			t.Fatalf("stream delta replayed on finished run")
+		}
 		n++
 	}
-	if stream2.Err() != nil || n != 3 {
+	if stream2.Err() != nil || n != 2 {
 		t.Fatalf("finished replay: n=%d err=%v", n, stream2.Err())
 	}
 }

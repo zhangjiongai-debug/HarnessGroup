@@ -90,6 +90,8 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.HandleFunc("POST "+modelsReloadPath, catalog.reloadModels)
 	mux.HandleFunc("POST "+modelsLegacyPreviewPath, catalog.legacyModelsPreview)
 	mux.HandleFunc("POST "+modelsLegacyExportPath, catalog.legacyModelsExport)
+	mux.HandleFunc(storageStatsPath, catalog.storageStats)
+	mux.HandleFunc("POST "+storageCleanupPath, catalog.storageCleanup)
 	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog, connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(catPath, catH)
 
@@ -182,7 +184,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		if origin != "" {
-			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath || r.URL.Path == billingPath || r.URL.Path == voicePath || r.URL.Path == modelsReloadPath || r.URL.Path == modelsLegacyPreviewPath || r.URL.Path == modelsLegacyExportPath {
+			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath || r.URL.Path == billingPath || r.URL.Path == voicePath || r.URL.Path == modelsReloadPath || r.URL.Path == modelsLegacyPreviewPath || r.URL.Path == modelsLegacyExportPath || r.URL.Path == storageStatsPath || r.URL.Path == storageCleanupPath {
 				u, err := url.Parse(origin)
 				if err != nil || !strings.EqualFold(u.Host, r.Host) {
 					http.Error(w, "cross-origin provider lookup denied", http.StatusForbidden)

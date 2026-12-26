@@ -140,7 +140,9 @@ func (s *WorkerTunnelService) OpenTunnel(
 				return err
 			}
 			for _, ev := range fresh {
-				s.bus.Publish(ev)
+				if !isStreamDelta(ev) {
+					s.bus.Publish(ev)
+				}
 				if bs := ev.GetBrowserState(); bs != nil {
 					s.hub.PublishBrowserEvent(conn.WorkerID, &v1.BrowserStreamEvent{
 						SessionId:       ev.SessionId,
@@ -252,6 +254,13 @@ func (s *WorkerTunnelService) OpenTunnel(
 				}
 				if ev.TimestampUnixMs == 0 {
 					ev.TimestampUnixMs = time.Now().UnixMilli()
+				}
+				if isStreamDelta(ev) {
+					s.bus.Publish(ev)
+					if ev.Seq == 0 {
+						// Ephemeral streaming deltas bypass SQLite persistence, batching, and RunAck.
+						continue
+					}
 				}
 				if al := ev.GetActivityLogged(); al != nil && strings.HasPrefix(al.Detail, acpAuditActivityPrefix) {
 					var projID string

@@ -626,6 +626,7 @@ private struct EndpointSettingsView: View {
     @State private var adding = false
     @State private var editing: EndpointConfig?
     @State private var removing: EndpointConfig?
+    @State private var cleaningStorage: EndpointConfig?
     @State private var config = ControlDirectory()
 
     var body: some View {
@@ -672,7 +673,8 @@ private struct EndpointSettingsView: View {
                 let noWorkers = ready && checked && rows.isEmpty
                 Section {
                     ControlEndpointRow(endpoint: endpoint, noWorkers: noWorkers,
-                                       edit: { editing = endpoint }, remove: { removing = endpoint })
+                                       edit: { editing = endpoint }, remove: { removing = endpoint },
+                                       cleanStorage: { cleaningStorage = endpoint })
                         .disabled(config != store.directory || store.directoryBusy)
                     if !noWorkers {
                         EndpointWorkersView(endpoint: endpoint, updates: updates, rows: rows)
@@ -690,6 +692,7 @@ private struct EndpointSettingsView: View {
         }
         .sheet(isPresented: $adding) { AddRemoteEndpointSheet() }
         .sheet(item: $editing) { AddRemoteEndpointSheet(editing: $0) }
+        .sheet(item: $cleaningStorage) { StorageCleanupSheet(endpoint: $0) }
         .alert(
             "移除控制层？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             presenting: removing
@@ -723,6 +726,7 @@ private struct ControlEndpointRow: View {
     let noWorkers: Bool
     let edit: () -> Void
     let remove: () -> Void
+    let cleanStorage: () -> Void
 
     var body: some View {
         let connected = store.isEndpointConnected(endpoint.id)
@@ -746,6 +750,9 @@ private struct ControlEndpointRow: View {
                 LatestVersionBadge(version: version, status: status)
             }
         } action: {
+            if ready {
+                Button("清理存储", systemImage: "internaldrive", action: cleanStorage).labelStyle(.iconOnly).help("清理控制层垃圾数据")
+            }
             Button("编辑", systemImage: "pencil", action: edit).labelStyle(.iconOnly).help("编辑控制层")
             Button("移除", systemImage: "trash", role: .destructive, action: remove).labelStyle(.iconOnly).help("移除控制层")
             if ready {
@@ -779,6 +786,8 @@ private struct ControlEndpointRow: View {
                 Task { await store.connectEndpoint(endpoint.id, focus: false) }
             }
             .disabled(connecting || status?.phase.isActive == true)
+            Button("清理垃圾数据…", systemImage: "internaldrive", action: cleanStorage)
+                .disabled(!ready)
             Button("移除控制层…", systemImage: "trash", role: .destructive, action: remove)
             Button("编辑控制层…", systemImage: "pencil", action: edit)
         }

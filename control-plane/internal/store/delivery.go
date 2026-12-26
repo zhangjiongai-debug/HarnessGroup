@@ -43,6 +43,11 @@ func appendEvents(ctx context.Context, tx *sql.Tx, workerID string, events []*v1
 		if ev == nil || ev.RunId == "" {
 			continue
 		}
+		_, isDelta := ev.Payload.(*v1.RunEvent_StreamDelta)
+		if isDelta && ev.Seq == 0 {
+			// Ephemeral streaming deltas are never persisted to SQLite.
+			continue
+		}
 		run := runs[ev.RunId]
 		if run == nil {
 			run = &cursor{}
@@ -72,6 +77,13 @@ func appendEvents(ctx context.Context, tx *sql.Tx, workerID string, events []*v1
 			if ev.Seq != run.seq+1 {
 				return nil, fmt.Errorf("event gap for %s at %d, received %d", ev.RunId, run.seq, ev.Seq)
 			}
+		}
+		if isDelta {
+			// Legacy workers may still assign seq > 0 to StreamDelta. Advance the
+			// sequence cursor and broadcast live, but never persist deltas to SQLite.
+			run.seq = max(run.seq, ev.Seq)
+			fresh = append(fresh, ev)
+			continue
 		}
 		blob, err := proto.Marshal(ev)
 		if err != nil {

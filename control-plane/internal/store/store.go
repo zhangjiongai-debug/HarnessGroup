@@ -198,4 +198,8 @@ type Store interface {
 	GetEnvTemplate(ctx context.Context, id string) (*v1.EnvTemplate, error)
 	ListEnvTemplates(ctx context.Context, clusterID string) ([]*v1.EnvTemplate, error)
 	DeleteEnvTemplate(ctx context.Context, id string) error
+
+	// Storage maintenance
+	StorageStats(ctx context.Context) (*StorageStats, error)
+	CleanupStorage(ctx context.Context, opts StorageCleanupOptions) (*StorageCleanupResult, error)
 }

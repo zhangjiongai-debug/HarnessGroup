@@ -693,6 +693,7 @@ async fn run_worker_tunnel_loop(
                             let browser_cl = Arc::clone(&browser);
                             let out_tx = task_out_tx.clone();
                             let out_tx_events = task_out_tx.clone();
+                            let live_tx_events = Arc::clone(&live_tunnel_tx);
                             tokio::spawn(async move {
                                 let commit = execute_stateless_run_with_browser(
                                     bundle,
@@ -702,9 +703,22 @@ async fn run_worker_tunnel_loop(
                                     Some(browser_cl),
                                     run_cancel,
                                     move |ev| {
+                                        let is_ephemeral_delta = ev.seq == 0
+                                            && matches!(
+                                                ev.payload,
+                                                Some(harness_proto::harness::v1::run_event::Payload::StreamDelta(_))
+                                            );
                                         let frame = WorkerToControlFrame {
                                             frame: Some(worker_to_control_frame::Frame::RunEvent(ev)),
                                         };
+                                        if is_ephemeral_delta {
+                                            if let Ok(guard) = live_tx_events.try_lock() {
+                                                if let Some(ref tx) = *guard {
+                                                    let _ = tx.try_send(frame);
+                                                }
+                                            }
+                                            return;
+                                        }
                                         if let Err(mpsc::error::TrySendError::Full(frame)) = out_tx_events.try_send(frame) {
                                             tokio::task::block_in_place(|| {
                                                 let _ = out_tx_events.blocking_send(frame);

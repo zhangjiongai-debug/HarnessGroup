@@ -198,6 +198,17 @@ where
     }
 
     fn emit(&self, payload: run_event::Payload) {
+        if matches!(payload, run_event::Payload::StreamDelta(_)) {
+            let ev = RunEvent {
+                run_id: self.run_id.clone(),
+                session_id: self.session_id.clone(),
+                seq: 0,
+                timestamp_unix_ms: now_ms(),
+                payload: Some(payload),
+            };
+            (self.sink)(ev);
+            return;
+        }
         // Serialize allocation and insertion into the outbound queue together.
         let mut next = self.seq.lock().unwrap_or_else(|e| e.into_inner());
         *next += 1;
