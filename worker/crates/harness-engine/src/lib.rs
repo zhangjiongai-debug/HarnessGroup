@@ -1,6 +1,6 @@
 pub mod acp;
 mod agents;
-mod artifacts;
+pub mod artifacts;
 mod batch;
 mod context;
 mod hooks;

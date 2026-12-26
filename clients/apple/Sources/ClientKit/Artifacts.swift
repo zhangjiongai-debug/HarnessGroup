@@ -83,10 +83,35 @@ extension HarnessConnectClient {
 
     // Keep complete ranges beside the destination so resuming works after relaunch.
     // Never write into, or trust, a previously saved user file.
+    // Prefers QUIC direct pull from the Worker's local artifact cache, falling back
+    // seamlessly to Control Plane HTTP Range on cache miss or unreachable NAT.
     func downloadArtifact(_ item: ArtifactDTO, to destination: URL,
+                          sessionID: String = "",
+                          preferredWorkerID: String = "",
+                          onTransport: (@Sendable (String) async -> Void)? = nil,
                           progress: @Sendable (Int64) async -> Void) async throws {
         guard let url = URL(string: baseURL + "/api/v1/artifacts/" + item.id) else { throw ArtifactError.invalid }
         guard item.expiry > Date() else { throw ArtifactError.expired }
+
+        if let directResp = try? await fetchDirectInfo(sessionID: sessionID, workerID: preferredWorkerID),
+           directResp.available,
+           let direct = directResp.direct {
+            await onTransport?("quic")
+            do {
+                try await QuicArtifactDownloader.download(
+                    info: direct,
+                    item: item,
+                    to: destination,
+                    progress: progress
+                )
+                return
+            } catch {
+                if Task.isCancelled { throw error }
+                // Cache miss, NAT unreachable, or transient QUIC drop -> fall back to HTTP Range seamlessly.
+            }
+        }
+
+        await onTransport?("relay")
         let part = item.partialURL(for: destination)
         guard part != destination else { throw ArtifactError.invalid }
         let fd = open(part.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0o600)

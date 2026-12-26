@@ -73,6 +73,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.HandleFunc(voicePath, catalog.transcribe)
 	mux.HandleFunc(storageStatsPath, catalog.storageStats)
 	mux.HandleFunc("POST "+storageCleanupPath, catalog.storageCleanup)
+	mux.HandleFunc("POST "+directInfoPath, catalog.directInfo)
 	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog, connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(catPath, catH)
 
@@ -163,7 +164,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		if origin != "" {
-			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath || r.URL.Path == billingPath || r.URL.Path == voicePath || r.URL.Path == storageStatsPath || r.URL.Path == storageCleanupPath {
+			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath || r.URL.Path == billingPath || r.URL.Path == voicePath || r.URL.Path == storageStatsPath || r.URL.Path == storageCleanupPath || r.URL.Path == directInfoPath {
 				u, err := url.Parse(origin)
 				if err != nil || !strings.EqualFold(u.Host, r.Host) {
 					http.Error(w, "cross-origin provider lookup denied", http.StatusForbidden)

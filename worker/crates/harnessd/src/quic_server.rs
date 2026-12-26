@@ -1,0 +1,1342 @@
+use std::net::{IpAddr, SocketAddr, UdpSocket};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use anyhow::{anyhow, Context, Result};
+use harness_engine::BrowserManager;
+use harness_proto::harness::v1::{
+    BrowserCommand, BrowserCommandKind, BrowserController, BrowserInputEvent, BrowserInputKind,
+    BrowserPageState, BrowserStreamEvent,
+};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+use tokio::sync::broadcast;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+pub const QUIC_ALPN: &str = "harness-quic/1";
+const MAX_HEADER_BYTES: usize = 64 * 1024;
+const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
+
+// Browser & PTY stream frame types (after JSON StreamOpenAck)
+const FRAME_JSON_OR_DATA: u8 = 1;
+const FRAME_BROWSER_JPEG_OR_PTY_RESIZE: u8 = 2;
+const FRAME_PTY_EXIT: u8 = 3;
+
+static CRYPTO_PROVIDER_INIT: OnceLock<()> = OnceLock::new();
+
+fn ensure_crypto_provider() {
+    CRYPTO_PROVIDER_INIT.get_or_init(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
+
+#[derive(Debug, Clone)]
+pub struct QuicServerAdvertised {
+    pub local_addr: SocketAddr,
+    pub addrs: Vec<String>,
+    pub cert_sha256: String,
+    pub token: String,
+    pub alpn: String,
+}
+
+pub struct QuicDirectServer {
+    pub advertised: QuicServerAdvertised,
+    endpoint: quinn::Endpoint,
+    browser_tx: broadcast::Sender<BrowserStreamEvent>,
+}
+
+#[derive(Debug, Deserialize)]
+struct StreamOpenHeader {
+    token: String,
+    kind: String,
+    #[serde(default)]
+    session_id: String,
+    #[serde(default)]
+    artifact_id: String,
+    #[serde(default)]
+    offset: u64,
+    #[serde(default)]
+    target_host: String,
+    #[serde(default)]
+    target_port: u16,
+    #[serde(default)]
+    cwd: String,
+    #[serde(default)]
+    cols: u16,
+    #[serde(default)]
+    rows: u16,
+    #[serde(default)]
+    shell: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct StreamOpenAck {
+    ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    total_size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offset: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shell: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cwd: Option<String>,
+}
+
+impl StreamOpenAck {
+    fn ok() -> Self {
+        Self {
+            ok: true,
+            code: None,
+            error: None,
+            total_size: None,
+            offset: None,
+            shell: None,
+            cwd: None,
+        }
+    }
+
+    fn err(code: impl Into<String>, error: impl Into<String>) -> Self {
+        Self {
+            ok: false,
+            code: Some(code.into()),
+            error: Some(error.into()),
+            total_size: None,
+            offset: None,
+            shell: None,
+            cwd: None,
+        }
+    }
+}
+
+/// Wire JSON representation matching macOS `BrowserPageStateDTO` (camelCase).
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BrowserStateWire {
+    session_id: String,
+    worker_id: String,
+    active: bool,
+    url: String,
+    title: String,
+    controller: String,
+    handoff_reason: String,
+    login_page: bool,
+    payment_prompt_pending: bool,
+    can_go_back: bool,
+    can_go_forward: bool,
+    viewport_width: f64,
+    viewport_height: f64,
+    updated_at_unix_ms: String,
+    error_message: String,
+}
+
+impl From<&BrowserPageState> for BrowserStateWire {
+    fn from(s: &BrowserPageState) -> Self {
+        let controller = match BrowserController::try_from(s.controller) {
+            Ok(BrowserController::User) => "BROWSER_CONTROLLER_USER",
+            Ok(BrowserController::Ai) => "BROWSER_CONTROLLER_AI",
+            _ => "BROWSER_CONTROLLER_UNSPECIFIED",
+        };
+        Self {
+            session_id: s.session_id.clone(),
+            worker_id: s.worker_id.clone(),
+            active: s.active,
+            url: s.url.clone(),
+            title: s.title.clone(),
+            controller: controller.to_string(),
+            handoff_reason: s.handoff_reason.clone(),
+            login_page: s.login_page,
+            payment_prompt_pending: s.payment_prompt_pending,
+            can_go_back: s.can_go_back,
+            can_go_forward: s.can_go_forward,
+            viewport_width: s.viewport_width,
+            viewport_height: s.viewport_height,
+            updated_at_unix_ms: s.updated_at_unix_ms.to_string(),
+            error_message: s.error_message.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BrowserClientCommand {
+    action: String,
+    #[serde(default)]
+    controller: String,
+    #[serde(default)]
+    input: Option<BrowserInputWire>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BrowserInputWire {
+    kind: String,
+    #[serde(default)]
+    x: f64,
+    #[serde(default)]
+    y: f64,
+    #[serde(default)]
+    button: String,
+    #[serde(default)]
+    click_count: i32,
+    #[serde(default)]
+    delta_x: f64,
+    #[serde(default)]
+    delta_y: f64,
+    #[serde(default)]
+    key: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    modifiers: i32,
+    #[serde(default)]
+    command: String,
+}
+
+impl BrowserInputWire {
+    fn into_proto(self) -> BrowserInputEvent {
+        let kind = match self.kind.as_str() {
+            "BROWSER_INPUT_KIND_MOUSE_PRESSED" => BrowserInputKind::MousePressed,
+            "BROWSER_INPUT_KIND_MOUSE_RELEASED" => BrowserInputKind::MouseReleased,
+            "BROWSER_INPUT_KIND_MOUSE_MOVED" => BrowserInputKind::MouseMoved,
+            "BROWSER_INPUT_KIND_MOUSE_WHEEL" => BrowserInputKind::MouseWheel,
+            "BROWSER_INPUT_KIND_KEY" => BrowserInputKind::Key,
+            "BROWSER_INPUT_KIND_INSERT_TEXT" => BrowserInputKind::InsertText,
+            "BROWSER_INPUT_KIND_EDIT_COMMAND" => BrowserInputKind::EditCommand,
+            "BROWSER_INPUT_KIND_NAVIGATE" => BrowserInputKind::Navigate,
+            "BROWSER_INPUT_KIND_BACK" => BrowserInputKind::Back,
+            "BROWSER_INPUT_KIND_FORWARD" => BrowserInputKind::Forward,
+            "BROWSER_INPUT_KIND_RELOAD" => BrowserInputKind::Reload,
+            "BROWSER_INPUT_KIND_CLOSE" => BrowserInputKind::Close,
+            _ => BrowserInputKind::Unspecified,
+        };
+        BrowserInputEvent {
+            kind: kind as i32,
+            x: self.x,
+            y: self.y,
+            button: self.button,
+            click_count: self.click_count,
+            delta_x: self.delta_x,
+            delta_y: self.delta_y,
+            key: self.key,
+            text: self.text,
+            modifiers: self.modifiers,
+            command: self.command,
+        }
+    }
+}
+
+struct ServerContext {
+    token: String,
+    browser: Arc<BrowserManager>,
+    browser_tx: broadcast::Sender<BrowserStreamEvent>,
+    artifact_cache_dir: PathBuf,
+}
+
+impl QuicDirectServer {
+    pub fn start(
+        listen_addr: &str,
+        explicit_advertise: &str,
+        browser: Arc<BrowserManager>,
+        artifact_cache_dir: PathBuf,
+        shutdown: CancellationToken,
+    ) -> Result<Self> {
+        ensure_crypto_provider();
+
+        let (cert_der, key_der, cert_sha256) = generate_self_signed_cert()?;
+        let mut tls_config = rustls::ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert_der], key_der)
+            .context("build rustls server config")?;
+        tls_config.alpn_protocols = vec![QUIC_ALPN.as_bytes().to_vec()];
+
+        let quic_crypto = quinn::crypto::rustls::QuicServerConfig::try_from(tls_config)
+            .map_err(|e| anyhow!("build quinn crypto config: {e}"))?;
+        let mut server_config = quinn::ServerConfig::with_crypto(Arc::new(quic_crypto));
+        let mut transport = quinn::TransportConfig::default();
+        transport.keep_alive_interval(Some(Duration::from_secs(10)));
+        transport.max_idle_timeout(Some(
+            Duration::from_secs(60)
+                .try_into()
+                .map_err(|e| anyhow!("idle timeout: {e}"))?,
+        ));
+        transport.max_concurrent_bidi_streams(256u32.into());
+        server_config.transport_config(Arc::new(transport));
+
+        let bind_addr: SocketAddr = listen_addr
+            .parse()
+            .with_context(|| format!("invalid quic listen address: {listen_addr}"))?;
+        let endpoint = quinn::Endpoint::server(server_config, bind_addr)
+            .with_context(|| format!("bind QUIC UDP socket on {bind_addr}"))?;
+        let local_addr = endpoint.local_addr().context("query QUIC local_addr")?;
+
+        let addrs = discover_advertised_addrs(local_addr, explicit_advertise);
+        let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+        let (browser_tx, _) = broadcast::channel::<BrowserStreamEvent>(64);
+
+        let ctx = Arc::new(ServerContext {
+            token: token.clone(),
+            browser,
+            browser_tx: browser_tx.clone(),
+            artifact_cache_dir,
+        });
+
+        let ep_accept = endpoint.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = shutdown.cancelled() => {
+                        ep_accept.close(0u32.into(), b"worker_shutdown");
+                        break;
+                    }
+                    incoming = ep_accept.accept() => {
+                        let Some(incoming) = incoming else {
+                            break;
+                        };
+                        let ctx_conn = Arc::clone(&ctx);
+                        let shut_conn = shutdown.clone();
+                        tokio::spawn(async move {
+                            if let Err(e) = handle_connection(incoming, ctx_conn, shut_conn).await {
+                                tracing::debug!("QUIC direct connection ended: {e}");
+                            }
+                        });
+                    }
+                }
+            }
+        });
+
+        Ok(Self {
+            advertised: QuicServerAdvertised {
+                local_addr,
+                addrs,
+                cert_sha256,
+                token,
+                alpn: QUIC_ALPN.to_string(),
+            },
+            endpoint,
+            browser_tx,
+        })
+    }
+
+    pub fn publish_browser_event(&self, ev: BrowserStreamEvent) {
+        let _ = self.browser_tx.send(ev);
+    }
+
+    pub fn browser_broadcaster(&self) -> broadcast::Sender<BrowserStreamEvent> {
+        self.browser_tx.clone()
+    }
+
+    pub fn close(&self) {
+        self.endpoint.close(0u32.into(), b"worker_shutdown");
+    }
+}
+
+fn generate_self_signed_cert() -> Result<(CertificateDer<'static>, PrivateKeyDer<'static>, String)> {
+    let cert = rcgen::generate_simple_self_signed(vec![
+        "harness-worker.local".to_string(),
+        "localhost".to_string(),
+        "127.0.0.1".to_string(),
+    ])
+    .context("generate ephemeral self-signed QUIC cert")?;
+    let cert_der: CertificateDer<'static> = cert.cert.der().clone().into_owned();
+    let key_der = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
+        cert.key_pair.serialize_der(),
+    ));
+    let mut hasher = Sha256::new();
+    hasher.update(cert_der.as_ref());
+    let fingerprint = hex::encode(hasher.finalize());
+    Ok((cert_der, key_der, fingerprint))
+}
+
+fn discover_advertised_addrs(local_addr: SocketAddr, explicit: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let port = local_addr.port();
+    for raw in explicit.split(',') {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let addr = if trimmed.contains(':') {
+            trimmed.to_string()
+        } else {
+            format!("{trimmed}:{port}")
+        };
+        if !out.contains(&addr) {
+            out.push(addr);
+        }
+    }
+    if local_addr.ip().is_unspecified() {
+        if let Some(lan_ip) = probe_primary_lan_ip() {
+            let lan_addr = format!("{lan_ip}:{port}");
+            if !out.contains(&lan_addr) {
+                out.push(lan_addr);
+            }
+        }
+        let loopback = format!("127.0.0.1:{port}");
+        if !out.contains(&loopback) {
+            out.push(loopback);
+        }
+    } else {
+        let bound = local_addr.to_string();
+        if !out.contains(&bound) {
+            out.push(bound);
+        }
+    }
+    out
+}
+
+fn probe_primary_lan_ip() -> Option<IpAddr> {
+    // UDP connect does not send packets; it asks the OS routing table which local
+    // interface would be used to reach the network.
+    let sock = UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("1.1.1.1:80").ok()?;
+    let ip = sock.local_addr().ok()?.ip();
+    if ip.is_loopback() || ip.is_unspecified() {
+        return None;
+    }
+    Some(ip)
+}
+
+async fn handle_connection(
+    incoming: quinn::Incoming,
+    ctx: Arc<ServerContext>,
+    shutdown: CancellationToken,
+) -> Result<()> {
+    let conn = incoming.await.context("QUIC handshake failed")?;
+    tracing::info!("Accepted QUIC direct connection from {}", conn.remote_address());
+
+    loop {
+        tokio::select! {
+            _ = shutdown.cancelled() => {
+                conn.close(0u32.into(), b"worker_shutdown");
+                break;
+            }
+            bi = conn.accept_bi() => {
+                let (send, recv) = match bi {
+                    Ok(pair) => pair,
+                    Err(_) => break,
+                };
+                let ctx_stream = Arc::clone(&ctx);
+                let shut_stream = shutdown.clone();
+                tokio::spawn(async move {
+                    if let Err(e) = handle_stream(send, recv, ctx_stream, shut_stream).await {
+                        tracing::debug!("QUIC direct stream ended: {e}");
+                    }
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn handle_stream(
+    mut send: quinn::SendStream,
+    mut recv: quinn::RecvStream,
+    ctx: Arc<ServerContext>,
+    shutdown: CancellationToken,
+) -> Result<()> {
+    let header: StreamOpenHeader = read_json_frame(&mut recv, MAX_HEADER_BYTES).await?;
+    if !constant_time_eq(header.token.as_bytes(), ctx.token.as_bytes()) {
+        write_json_frame(&mut send, &StreamOpenAck::err("unauthorized", "invalid direct token"))
+            .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+
+    match header.kind.as_str() {
+        "browser" => handle_browser_stream(send, recv, ctx, header.session_id, shutdown).await,
+        "artifact" => {
+            handle_artifact_stream(send, ctx, header.artifact_id, header.offset).await
+        }
+        "port_forward" => {
+            handle_port_forward_stream(send, recv, header.target_host, header.target_port).await
+        }
+        "pty" => handle_pty_stream(send, recv, header.cwd, header.cols, header.rows, header.shell, shutdown).await,
+        other => {
+            write_json_frame(
+                &mut send,
+                &StreamOpenAck::err("unsupported_kind", format!("unknown stream kind: {other}")),
+            )
+            .await?;
+            let _ = send.finish();
+            Ok(())
+        }
+    }
+}
+
+// MARK: - Scenario 1: Live AI Browser Screencast & Takeover
+
+async fn handle_browser_stream(
+    mut send: quinn::SendStream,
+    mut recv: quinn::RecvStream,
+    ctx: Arc<ServerContext>,
+    session_id: String,
+    shutdown: CancellationToken,
+) -> Result<()> {
+    let session_id = session_id.trim().to_string();
+    if session_id.is_empty() {
+        write_json_frame(&mut send, &StreamOpenAck::err("invalid_request", "session_id required"))
+            .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+
+    write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
+
+    let mut rx = ctx.browser_tx.subscribe();
+    ctx.browser.set_streaming(&session_id, true).await;
+    let initial_state = ctx.browser.page_state(&session_id).await;
+    send_browser_state(&mut send, &initial_state).await?;
+
+    let browser_in = Arc::clone(&ctx.browser);
+    let sid_in = session_id.clone();
+    let read_task = tokio::spawn(async move {
+        loop {
+            let Ok((frame_type, payload)) = read_typed_frame(&mut recv, MAX_FRAME_BYTES).await else {
+                break;
+            };
+            if frame_type != FRAME_JSON_OR_DATA {
+                continue;
+            }
+            let Ok(cmd) = serde_json::from_slice::<BrowserClientCommand>(&payload) else {
+                continue;
+            };
+            match cmd.action.as_str() {
+                "set_controller" => {
+                    let ctrl = match cmd.controller.as_str() {
+                        "user" | "BROWSER_CONTROLLER_USER" => BrowserController::User,
+                        _ => BrowserController::Ai,
+                    };
+                    browser_in
+                        .apply_command(BrowserCommand {
+                            session_id: sid_in.clone(),
+                            kind: BrowserCommandKind::SetController as i32,
+                            controller: ctrl as i32,
+                            streaming: false,
+                            input: None,
+                        })
+                        .await;
+                }
+                "input" => {
+                    if let Some(inp) = cmd.input {
+                        browser_in
+                            .apply_command(BrowserCommand {
+                                session_id: sid_in.clone(),
+                                kind: BrowserCommandKind::Input as i32,
+                                controller: 0,
+                                streaming: false,
+                                input: Some(inp.into_proto()),
+                            })
+                            .await;
+                    }
+                }
+                "close" => {
+                    browser_in
+                        .apply_command(BrowserCommand {
+                            session_id: sid_in.clone(),
+                            kind: BrowserCommandKind::ClosePage as i32,
+                            controller: 0,
+                            streaming: false,
+                            input: None,
+                        })
+                        .await;
+                }
+                _ => {}
+            }
+        }
+    });
+
+    let mut read_done = read_task;
+    loop {
+        tokio::select! {
+            _ = shutdown.cancelled() => break,
+            _ = &mut read_done => break,
+            ev = rx.recv() => {
+                match ev {
+                    Ok(ev) => {
+                        if ev.session_id != session_id {
+                            continue;
+                        }
+                        if let Some(ref st) = ev.state {
+                            if send_browser_state(&mut send, st).await.is_err() {
+                                break;
+                            }
+                        }
+                        if !ev.jpeg_frame.is_empty() {
+                            if send_browser_jpeg(
+                                &mut send,
+                                ev.frame_seq,
+                                ev.frame_width.max(0.0) as u32,
+                                ev.frame_height.max(0.0) as u32,
+                                &ev.jpeg_frame,
+                            ).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        }
+    }
+    let _ = send.finish();
+    Ok(())
+}
+
+async fn send_browser_state(send: &mut quinn::SendStream, st: &BrowserPageState) -> Result<()> {
+    let wire = BrowserStateWire::from(st);
+    let json = serde_json::to_vec(&wire)?;
+    write_typed_frame(send, FRAME_JSON_OR_DATA, &json).await
+}
+
+async fn send_browser_jpeg(
+    send: &mut quinn::SendStream,
+    seq: u64,
+    width: u32,
+    height: u32,
+    jpeg: &[u8],
+) -> Result<()> {
+    let mut payload = Vec::with_capacity(16 + jpeg.len());
+    payload.extend_from_slice(&seq.to_be_bytes());
+    payload.extend_from_slice(&width.to_be_bytes());
+    payload.extend_from_slice(&height.to_be_bytes());
+    payload.extend_from_slice(jpeg);
+    write_typed_frame(send, FRAME_BROWSER_JPEG_OR_PTY_RESIZE, &payload).await
+}
+
+// MARK: - Scenario 2: Direct Artifact Pull (Zero-Hop + Offset Resume)
+
+async fn handle_artifact_stream(
+    mut send: quinn::SendStream,
+    ctx: Arc<ServerContext>,
+    artifact_id: String,
+    offset: u64,
+) -> Result<()> {
+    let artifact_id = artifact_id.trim();
+    if artifact_id.is_empty()
+        || !artifact_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        write_json_frame(&mut send, &StreamOpenAck::err("invalid_id", "invalid artifact_id"))
+            .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+
+    let path = ctx.artifact_cache_dir.join(artifact_id);
+    let mut file = match tokio::fs::File::open(&path).await {
+        Ok(f) => f,
+        Err(_) => {
+            write_json_frame(
+                &mut send,
+                &StreamOpenAck::err("not_found", "artifact not cached on this worker"),
+            )
+            .await?;
+            let _ = send.finish();
+            return Ok(());
+        }
+    };
+
+    let meta = file.metadata().await.context("stat cached artifact")?;
+    let total_size = meta.len();
+    let effective_offset = offset.min(total_size);
+    if effective_offset > 0 {
+        file.seek(std::io::SeekFrom::Start(effective_offset))
+            .await
+            .context("seek cached artifact")?;
+    }
+
+    let mut ack = StreamOpenAck::ok();
+    ack.total_size = Some(total_size);
+    ack.offset = Some(effective_offset);
+    write_json_frame(&mut send, &ack).await?;
+
+    let mut buf = vec![0u8; 256 * 1024];
+    loop {
+        let n = file.read(&mut buf).await.context("read cached artifact")?;
+        if n == 0 {
+            break;
+        }
+        send.write_all(&buf[..n]).await.context("write artifact chunk")?;
+    }
+    let _ = send.finish();
+    Ok(())
+}
+
+// MARK: - Scenario 3A: Remote Dev Server TCP Port Forwarding
+
+async fn handle_port_forward_stream(
+    mut send: quinn::SendStream,
+    mut recv: quinn::RecvStream,
+    target_host: String,
+    target_port: u16,
+) -> Result<()> {
+    if target_port == 0 {
+        write_json_frame(&mut send, &StreamOpenAck::err("invalid_port", "target_port must be > 0"))
+            .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+    let host = if target_host.trim().is_empty() {
+        "127.0.0.1"
+    } else {
+        target_host.trim()
+    };
+    if !matches!(host, "127.0.0.1" | "localhost" | "::1") {
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err("forbidden_host", "only loopback hosts are allowed for port forwarding"),
+        )
+        .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+
+    let tcp = match TcpStream::connect((host, target_port)).await {
+        Ok(s) => s,
+        Err(e) => {
+            write_json_frame(
+                &mut send,
+                &StreamOpenAck::err("connect_failed", format!("cannot connect to {host}:{target_port}: {e}")),
+            )
+            .await?;
+            let _ = send.finish();
+            return Ok(());
+        }
+    };
+    let _ = tcp.set_nodelay(true);
+    write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
+
+    let (mut tcp_read, mut tcp_write) = tcp.into_split();
+    let quic_to_tcp = async {
+        let _ = tokio::io::copy(&mut recv, &mut tcp_write).await;
+        let _ = tcp_write.shutdown().await;
+    };
+    let tcp_to_quic = async {
+        let _ = tokio::io::copy(&mut tcp_read, &mut send).await;
+        let _ = send.finish();
+    };
+    let _ = tokio::join!(quic_to_tcp, tcp_to_quic);
+    Ok(())
+}
+
+// MARK: - Scenario 3B: Interactive PTY Terminal over QUIC Stream
+
+#[cfg(unix)]
+async fn handle_pty_stream(
+    mut send: quinn::SendStream,
+    mut recv: quinn::RecvStream,
+    cwd: String,
+    cols: u16,
+    rows: u16,
+    shell: String,
+    shutdown: CancellationToken,
+) -> Result<()> {
+    use std::os::fd::{FromRawFd, RawFd};
+
+    let cols = if cols == 0 { 100 } else { cols.clamp(20, 400) };
+    let rows = if rows == 0 { 30 } else { rows.clamp(5, 200) };
+    let shell_path = resolve_shell(&shell);
+    let work_dir = resolve_cwd(&cwd);
+
+    let (master_fd, slave_fd) = open_unix_pty(cols, rows)?;
+
+    let mut cmd = tokio::process::Command::new(&shell_path);
+    cmd.arg("-l");
+    cmd.current_dir(&work_dir);
+    cmd.env("TERM", "xterm-256color");
+    cmd.env("COLORTERM", "truecolor");
+
+    // SAFETY: slave_fd is a valid PTY slave descriptor returned by openpty.
+    let (stdin_file, stdout_file, stderr_file) = unsafe {
+        let dup_out = libc::dup(slave_fd);
+        let dup_err = libc::dup(slave_fd);
+        if dup_out < 0 || dup_err < 0 {
+            if dup_out >= 0 {
+                libc::close(dup_out);
+            }
+            if dup_err >= 0 {
+                libc::close(dup_err);
+            }
+            libc::close(master_fd);
+            libc::close(slave_fd);
+            return Err(anyhow!("dup PTY slave fd failed"));
+        }
+        (
+            std::fs::File::from_raw_fd(slave_fd),
+            std::fs::File::from_raw_fd(dup_out),
+            std::fs::File::from_raw_fd(dup_err),
+        )
+    };
+    cmd.stdin(std::process::Stdio::from(stdin_file));
+    cmd.stdout(std::process::Stdio::from(stdout_file));
+    cmd.stderr(std::process::Stdio::from(stderr_file));
+
+    // SAFETY: pre_exec runs in the forked child before exec; setsid + TIOCSCTTY only call async-signal-safe syscalls.
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            let _ = libc::ioctl(0, libc::TIOCSCTTY as _, 0);
+            Ok(())
+        });
+    }
+
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            unsafe {
+                libc::close(master_fd);
+            }
+            write_json_frame(
+                &mut send,
+                &StreamOpenAck::err("pty_spawn_failed", format!("failed to spawn {shell_path}: {e}")),
+            )
+            .await?;
+            let _ = send.finish();
+            return Ok(());
+        }
+    };
+
+    let mut ack = StreamOpenAck::ok();
+    ack.shell = Some(shell_path);
+    ack.cwd = Some(work_dir.display().to_string());
+    write_json_frame(&mut send, &ack).await?;
+
+    // Duplicate master_fd so blocking reader and writer threads own independent descriptors.
+    let write_fd: RawFd = unsafe { libc::dup(master_fd) };
+    if write_fd < 0 {
+        unsafe {
+            libc::close(master_fd);
+        }
+        let _ = child.kill().await;
+        return Err(anyhow!("dup PTY master fd failed"));
+    }
+
+    let (out_tx, mut out_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(64);
+    let reader_handle = tokio::task::spawn_blocking(move || {
+        use std::io::Read;
+        let mut reader = unsafe { std::fs::File::from_raw_fd(master_fd) };
+        let mut buf = [0u8; 8192];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    if out_tx.blocking_send(buf[..n].to_vec()).is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    });
+
+    let (in_tx, mut in_rx) = tokio::sync::mpsc::channel::<PtyControlMsg>(64);
+    let writer_handle = tokio::task::spawn_blocking(move || {
+        use std::io::Write;
+        let mut writer = unsafe { std::fs::File::from_raw_fd(write_fd) };
+        while let Some(msg) = in_rx.blocking_recv() {
+            match msg {
+                PtyControlMsg::Data(bytes) => {
+                    if writer.write_all(&bytes).is_err() {
+                        break;
+                    }
+                    let _ = writer.flush();
+                }
+                PtyControlMsg::Resize { cols, rows } => {
+                    let ws = libc::winsize {
+                        ws_row: rows,
+                        ws_col: cols,
+                        ws_xpixel: 0,
+                        ws_ypixel: 0,
+                    };
+                    unsafe {
+                        let _ = libc::ioctl(write_fd, libc::TIOCSWINSZ as _, &ws);
+                    }
+                }
+            }
+        }
+    });
+
+    let recv_task = tokio::spawn(async move {
+        loop {
+            let Ok((frame_type, payload)) = read_typed_frame(&mut recv, MAX_FRAME_BYTES).await else {
+                break;
+            };
+            match frame_type {
+                FRAME_JSON_OR_DATA => {
+                    if in_tx.send(PtyControlMsg::Data(payload)).await.is_err() {
+                        break;
+                    }
+                }
+                FRAME_BROWSER_JPEG_OR_PTY_RESIZE if payload.len() >= 4 => {
+                    let c = u16::from_be_bytes([payload[0], payload[1]]).clamp(20, 400);
+                    let r = u16::from_be_bytes([payload[2], payload[3]]).clamp(5, 200);
+                    let _ = in_tx.send(PtyControlMsg::Resize { cols: c, rows: r }).await;
+                }
+                _ => {}
+            }
+        }
+    });
+
+    let mut recv_done = recv_task;
+    loop {
+        tokio::select! {
+            _ = shutdown.cancelled() => break,
+            _ = &mut recv_done => break,
+            chunk = out_rx.recv() => {
+                match chunk {
+                    Some(bytes) => {
+                        if write_typed_frame(&mut send, FRAME_JSON_OR_DATA, &bytes).await.is_err() {
+                            break;
+                        }
+                    }
+                    None => break,
+                }
+            }
+        }
+    }
+
+    let exit_code = match child.try_wait() {
+        Ok(Some(status)) => status.code().unwrap_or(0),
+        _ => {
+            let _ = child.kill().await;
+            child
+                .wait()
+                .await
+                .ok()
+                .and_then(|s| s.code())
+                .unwrap_or(-1)
+        }
+    };
+    let exit_json = serde_json::to_vec(&serde_json::json!({ "exit_code": exit_code }))
+        .unwrap_or_default();
+    let _ = write_typed_frame(&mut send, FRAME_PTY_EXIT, &exit_json).await;
+    let _ = send.finish();
+    let _ = reader_handle.await;
+    let _ = writer_handle.await;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+async fn handle_pty_stream(
+    mut send: quinn::SendStream,
+    _recv: quinn::RecvStream,
+    _cwd: String,
+    _cols: u16,
+    _rows: u16,
+    _shell: String,
+    _shutdown: CancellationToken,
+) -> Result<()> {
+    write_json_frame(
+        &mut send,
+        &StreamOpenAck::err("unsupported_os", "PTY over QUIC is currently supported on Unix workers"),
+    )
+    .await?;
+    let _ = send.finish();
+    Ok(())
+}
+
+#[cfg(unix)]
+enum PtyControlMsg {
+    Data(Vec<u8>),
+    Resize { cols: u16, rows: u16 },
+}
+
+#[cfg(unix)]
+fn open_unix_pty(cols: u16, rows: u16) -> Result<(std::os::fd::RawFd, std::os::fd::RawFd)> {
+    let mut master: libc::c_int = -1;
+    let mut slave: libc::c_int = -1;
+    let mut ws = libc::winsize {
+        ws_row: rows,
+        ws_col: cols,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    let rc = unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut ws,
+        )
+    };
+    if rc != 0 || master < 0 || slave < 0 {
+        return Err(anyhow!("openpty failed: {}", std::io::Error::last_os_error()));
+    }
+    Ok((master, slave))
+}
+
+fn resolve_shell(requested: &str) -> String {
+    let req = requested.trim();
+    if !req.is_empty() && Path::new(req).is_file() {
+        return req.to_string();
+    }
+    if let Ok(env_shell) = std::env::var("SHELL") {
+        if !env_shell.trim().is_empty() && Path::new(env_shell.trim()).is_file() {
+            return env_shell;
+        }
+    }
+    for candidate in ["/bin/zsh", "/bin/bash", "/bin/sh"] {
+        if Path::new(candidate).is_file() {
+            return candidate.to_string();
+        }
+    }
+    "/bin/sh".to_string()
+}
+
+fn resolve_cwd(requested: &str) -> PathBuf {
+    let trimmed = requested.trim();
+    if !trimmed.is_empty() {
+        let p = PathBuf::from(trimmed);
+        if p.is_dir() {
+            return p;
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let p = PathBuf::from(home);
+        if p.is_dir() {
+            return p;
+        }
+    }
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/tmp"))
+}
+
+// MARK: - Wire Framing Helpers
+
+async fn read_json_frame<T: for<'de> Deserialize<'de>>(
+    recv: &mut quinn::RecvStream,
+    max_len: usize,
+) -> Result<T> {
+    let mut len_buf = [0u8; 4];
+    recv.read_exact(&mut len_buf).await?;
+    let len = u32::from_be_bytes(len_buf) as usize;
+    if len == 0 || len > max_len {
+        return Err(anyhow!("invalid JSON frame length: {len}"));
+    }
+    let mut buf = vec![0u8; len];
+    recv.read_exact(&mut buf).await?;
+    serde_json::from_slice(&buf).context("decode JSON frame")
+}
+
+async fn write_json_frame<T: Serialize>(send: &mut quinn::SendStream, val: &T) -> Result<()> {
+    let bytes = serde_json::to_vec(val)?;
+    let len = u32::try_from(bytes.len()).map_err(|_| anyhow!("JSON frame too large"))?;
+    send.write_all(&len.to_be_bytes()).await?;
+    send.write_all(&bytes).await?;
+    Ok(())
+}
+
+async fn write_typed_frame(
+    send: &mut quinn::SendStream,
+    frame_type: u8,
+    payload: &[u8],
+) -> Result<()> {
+    let len = u32::try_from(payload.len()).map_err(|_| anyhow!("frame too large"))?;
+    let mut header = [0u8; 5];
+    header[0] = frame_type;
+    header[1..5].copy_from_slice(&len.to_be_bytes());
+    send.write_all(&header).await?;
+    if !payload.is_empty() {
+        send.write_all(payload).await?;
+    }
+    Ok(())
+}
+
+async fn read_typed_frame(
+    recv: &mut quinn::RecvStream,
+    max_len: usize,
+) -> Result<(u8, Vec<u8>)> {
+    let mut header = [0u8; 5];
+    recv.read_exact(&mut header).await?;
+    let frame_type = header[0];
+    let len = u32::from_be_bytes([header[1], header[2], header[3], header[4]]) as usize;
+    if len > max_len {
+        return Err(anyhow!("typed frame too large: {len}"));
+    }
+    let mut payload = vec![0u8; len];
+    if len > 0 {
+        recv.read_exact(&mut payload).await?;
+    }
+    Ok((frame_type, payload))
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+    use rustls::pki_types::{ServerName, UnixTime};
+    use rustls::{DigitallySignedStruct, SignatureScheme};
+    use tokio::net::TcpListener;
+
+    #[derive(Debug)]
+    struct PinnedSha256Verifier {
+        expected_hex: String,
+    }
+
+    impl ServerCertVerifier for PinnedSha256Verifier {
+        fn verify_server_cert(
+            &self,
+            end_entity: &CertificateDer<'_>,
+            _intermediates: &[CertificateDer<'_>],
+            _server_name: &ServerName<'_>,
+            _ocsp_response: &[u8],
+            _now: UnixTime,
+        ) -> std::result::Result<ServerCertVerified, rustls::Error> {
+            let mut hasher = Sha256::new();
+            hasher.update(end_entity.as_ref());
+            let actual = hex::encode(hasher.finalize());
+            if actual == self.expected_hex {
+                Ok(ServerCertVerified::assertion())
+            } else {
+                Err(rustls::Error::General(format!(
+                    "cert pin mismatch: expected {}, got {actual}",
+                    self.expected_hex
+                )))
+            }
+        }
+
+        fn verify_tls12_signature(
+            &self,
+            _message: &[u8],
+            _cert: &CertificateDer<'_>,
+            _dss: &DigitallySignedStruct,
+        ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
+            Ok(HandshakeSignatureValid::assertion())
+        }
+
+        fn verify_tls13_signature(
+            &self,
+            _message: &[u8],
+            _cert: &CertificateDer<'_>,
+            _dss: &DigitallySignedStruct,
+        ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
+            Ok(HandshakeSignatureValid::assertion())
+        }
+
+        fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+            vec![
+                SignatureScheme::ECDSA_NISTP256_SHA256,
+                SignatureScheme::ECDSA_NISTP384_SHA384,
+                SignatureScheme::ED25519,
+                SignatureScheme::RSA_PSS_SHA256,
+            ]
+        }
+    }
+
+    async fn connect_test_client(adv: &QuicServerAdvertised) -> Result<quinn::Connection> {
+        ensure_crypto_provider();
+        let mut tls = rustls::ClientConfig::builder()
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(PinnedSha256Verifier {
+                expected_hex: adv.cert_sha256.clone(),
+            }))
+            .with_no_client_auth();
+        tls.alpn_protocols = vec![adv.alpn.as_bytes().to_vec()];
+        let quic_crypto = quinn::crypto::rustls::QuicClientConfig::try_from(tls)
+            .map_err(|e| anyhow!("client crypto: {e}"))?;
+        let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse()?)?;
+        endpoint.set_default_client_config(quinn::ClientConfig::new(Arc::new(quic_crypto)));
+        let conn = endpoint.connect(adv.local_addr, "localhost")?.await?;
+        Ok(conn)
+    }
+
+    #[tokio::test]
+    async fn quic_direct_all_three_scenarios_loopback() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let cache_dir = tmp.path().join("artifact-cache");
+        std::fs::create_dir_all(&cache_dir)?;
+        std::fs::write(cache_dir.join("art-123"), b"0123456789abcdef_payload")?;
+
+        let browser = BrowserManager::new("worker-test".to_string());
+        let shutdown = CancellationToken::new();
+        let server = QuicDirectServer::start(
+            "127.0.0.1:0",
+            "",
+            Arc::clone(&browser),
+            cache_dir,
+            shutdown.clone(),
+        )?;
+        let conn = connect_test_client(&server.advertised).await?;
+
+        // 0. Reject invalid token.
+        {
+            let (mut s, mut r) = conn.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({"token": "wrong", "kind": "artifact", "artifact_id": "art-123"}),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(!ack.ok);
+            assert_eq!(ack.code.as_deref(), Some("unauthorized"));
+        }
+
+        // 1. Browser stream receives state + binary JPEG frame.
+        {
+            let (mut s, mut r) = conn.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({
+                    "token": server.advertised.token,
+                    "kind": "browser",
+                    "session_id": "sess-quic-1"
+                }),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(ack.ok);
+            // Initial state frame
+            let (ftype, state_bytes) = read_typed_frame(&mut r, MAX_FRAME_BYTES).await?;
+            assert_eq!(ftype, FRAME_JSON_OR_DATA);
+            let st: BrowserStateWire = serde_json::from_slice(&state_bytes)?;
+            assert_eq!(st.session_id, "sess-quic-1");
+
+            // Publish a synthetic JPEG frame and verify binary frame delivery.
+            server.publish_browser_event(BrowserStreamEvent {
+                session_id: "sess-quic-1".to_string(),
+                state: None,
+                jpeg_frame: b"\xFF\xD8\xFFtestjpeg".to_vec(),
+                frame_width: 1280.0,
+                frame_height: 800.0,
+                frame_seq: 42,
+                timestamp_unix_ms: 1000,
+            });
+            let (jtype, jpayload) = read_typed_frame(&mut r, MAX_FRAME_BYTES).await?;
+            assert_eq!(jtype, FRAME_BROWSER_JPEG_OR_PTY_RESIZE);
+            assert!(jpayload.len() > 16);
+            let seq = u64::from_be_bytes([
+                jpayload[0], jpayload[1], jpayload[2], jpayload[3], jpayload[4], jpayload[5],
+                jpayload[6], jpayload[7],
+            ]);
+            assert_eq!(seq, 42);
+            assert_eq!(&jpayload[16..], b"\xFF\xD8\xFFtestjpeg");
+            let _ = s.finish();
+        }
+
+        // 2. Artifact direct pull with offset resume.
+        {
+            let (mut s, mut r) = conn.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({
+                    "token": server.advertised.token,
+                    "kind": "artifact",
+                    "artifact_id": "art-123",
+                    "offset": 10
+                }),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(ack.ok);
+            assert_eq!(ack.total_size, Some(24));
+            assert_eq!(ack.offset, Some(10));
+            let rest = r.read_to_end(1024).await?;
+            assert_eq!(rest, b"abcdef_payload");
+            let _ = s.finish();
+        }
+
+        // 3A. Port forward to local loopback TCP echo server.
+        {
+            let listener = TcpListener::bind("127.0.0.1:0").await?;
+            let echo_port = listener.local_addr()?.port();
+            tokio::spawn(async move {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let mut buf = [0u8; 64];
+                    if let Ok(n) = sock.read(&mut buf).await {
+                        let _ = sock.write_all(&buf[..n]).await;
+                    }
+                }
+            });
+
+            let (mut s, mut r) = conn.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({
+                    "token": server.advertised.token,
+                    "kind": "port_forward",
+                    "target_host": "127.0.0.1",
+                    "target_port": echo_port
+                }),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(ack.ok);
+            s.write_all(b"hello_dev_server").await?;
+            let _ = s.finish();
+            let echoed = r.read_to_end(1024).await?;
+            assert_eq!(echoed, b"hello_dev_server");
+        }
+
+        // 3B. Interactive PTY session executes command and returns output.
+        #[cfg(unix)]
+        {
+            let (mut s, mut r) = conn.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({
+                    "token": server.advertised.token,
+                    "kind": "pty",
+                    "shell": "/bin/sh",
+                    "cols": 80,
+                    "rows": 24
+                }),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(ack.ok);
+            write_typed_frame(&mut s, FRAME_JSON_OR_DATA, b"echo quic_pty_ok\nexit\n").await?;
+            let mut collected = String::new();
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+            while tokio::time::Instant::now() < deadline {
+                let frame = tokio::time::timeout(
+                    Duration::from_secs(2),
+                    read_typed_frame(&mut r, MAX_FRAME_BYTES),
+                )
+                .await;
+                match frame {
+                    Ok(Ok((FRAME_JSON_OR_DATA, bytes))) => {
+                        collected.push_str(&String::from_utf8_lossy(&bytes));
+                        if collected.contains("quic_pty_ok") {
+                            break;
+                        }
+                    }
+                    Ok(Ok((FRAME_PTY_EXIT, _))) => break,
+                    _ => break,
+                }
+            }
+            assert!(
+                collected.contains("quic_pty_ok"),
+                "expected PTY output to contain quic_pty_ok, got: {collected:?}"
+            );
+            let _ = s.finish();
+        }
+
+        shutdown.cancel();
+        server.close();
+        Ok(())
+    }
+}

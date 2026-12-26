@@ -38,7 +38,12 @@ struct ArtifactsView: View {
             if let client = store.activeClient {
                 ForEach(files) { item in
                     Divider()
-                    ArtifactRow(client: client, item: item) { refresh = UUID() }
+                    ArtifactRow(
+                        client: client,
+                        sessionID: store.selectedSessionID,
+                        preferredWorkerID: store.targetWorkerID,
+                        item: item
+                    ) { refresh = UUID() }
                 }
             }
         }
@@ -63,12 +68,15 @@ struct ArtifactsView: View {
 
 private struct ArtifactRow: View {
     let client: HarnessConnectClient
+    let sessionID: String
+    let preferredWorkerID: String
     let item: ArtifactDTO
     let refresh: () -> Void
     @State private var extending = false
     @State private var download: Task<Void, Never>?
     @State private var destination: URL?
     @State private var received: Int64 = 0
+    @State private var transportMode: String = ""
     @State private var status: String?
 
     var body: some View {
@@ -79,7 +87,14 @@ private struct ArtifactRow: View {
             Text("\(item.expiry.formatted(date: .abbreviated, time: .shortened)) 到期")
                 .foregroundStyle(.secondary)
             if download != nil {
-                ProgressView(value: Double(received), total: Double(max(1, item.sizeBytes)))
+                HStack(spacing: 6) {
+                    ProgressView(value: Double(received), total: Double(max(1, item.sizeBytes)))
+                    if !transportMode.isEmpty {
+                        Text(transportMode == "quic" ? "QUIC 直连" : "中转")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(transportMode == "quic" ? Color.green : Color.secondary)
+                    }
+                }
             }
             HStack {
                 Button("复制引用") {
@@ -120,13 +135,26 @@ private struct ArtifactRow: View {
         }
         guard let destination else { return }
         status = nil
+        transportMode = ""
         download = Task { @MainActor in
-            defer { download = nil }
+            defer {
+                download = nil
+                transportMode = ""
+            }
             do {
-                try await client.downloadArtifact(item, to: destination) { bytes in
+                try await client.downloadArtifact(
+                    item,
+                    to: destination,
+                    sessionID: sessionID,
+                    preferredWorkerID: preferredWorkerID,
+                    onTransport: { mode in
+                        await MainActor.run { transportMode = mode }
+                    }
+                ) { bytes in
                     await MainActor.run { received = bytes }
                 }
-                status = "已校验并保存至 \(destination.path)"
+                let via = transportMode == "quic" ? "（QUIC 直连）" : ""
+                status = "已校验并保存至 \(destination.path)\(via)"
                 self.destination = nil
             } catch {
                 status = Task.isCancelled ? "已暂停" : error.localizedDescription

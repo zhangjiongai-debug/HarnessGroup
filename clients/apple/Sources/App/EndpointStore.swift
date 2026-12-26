@@ -413,9 +413,11 @@ final class EndpointStore: ObservableObject {
     @Published var browserFloatDismissed = false
     @Published var browserHostActive = false
     @Published var browserOpenedManually = false
+    @Published var browserTransportMode: String = ""
     let browserFrames = RemoteBrowserFrameModel()
     let browserWindow = BrowserWindowController()
     private var browserStreamTask: Task<Void, Never>?
+    private var activeQuicBrowser: QuicBrowserSession?
     private var browserStreamSessionID: String = ""
     private var browserUsedInActiveRun = false
     private var browserHideWhenReturned = false
@@ -3187,10 +3189,54 @@ extension EndpointStore {
         guard let client = activeClient, !sessionID.isEmpty else { return }
         browserStreamSessionID = sessionID
         let revision = selectionRevision
+        let preferredWorker = targetWorkerID
         browserStreamTask = Task {
             var failures = 0
             while !Task.isCancelled {
                 guard selectionRevision == revision, selectedSessionID == sessionID, client === activeClient else { return }
+
+                // Scenario 1: Prefer low-latency QUIC direct stream to the owning Worker.
+                if let directResp = try? await client.fetchDirectInfo(sessionID: sessionID, workerID: preferredWorker),
+                   directResp.available, let directInfo = directResp.direct {
+                    if let quicSession = try? await QuicBrowserSession.open(info: directInfo, sessionID: sessionID) {
+                        guard !Task.isCancelled, selectionRevision == revision, selectedSessionID == sessionID else {
+                            quicSession.close()
+                            return
+                        }
+                        activeQuicBrowser = quicSession
+                        browserTransportMode = "QUIC 直连"
+                        do {
+                            for try await ev in quicSession.events(sessionID: sessionID) {
+                                if Task.isCancelled {
+                                    quicSession.close()
+                                    return
+                                }
+                                failures = 0
+                                if let st = ev.state {
+                                    applyBrowserState(st, activateIfActive: false)
+                                }
+                                if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
+                                    let w = ev.frameWidth > 0 ? ev.frameWidth : (browserState?.viewportWidth ?? 1280)
+                                    let h = ev.frameHeight > 0 ? ev.frameHeight : (browserState?.viewportHeight ?? 860)
+                                    browserFrames.update(jpegData: jpeg, width: w, height: h, seq: ev.frameSeq)
+                                }
+                            }
+                        } catch {
+                            if Task.isCancelled || RunStreamSupport.isCancellation(error) {
+                                quicSession.close()
+                                return
+                            }
+                        }
+                        quicSession.close()
+                        if activeQuicBrowser === quicSession {
+                            activeQuicBrowser = nil
+                        }
+                        if Task.isCancelled || selectionRevision != revision || selectedSessionID != sessionID { return }
+                    }
+                }
+
+                // Automatic fallback: Control Plane relay SubscribeBrowser.
+                browserTransportMode = "中转"
                 do {
                     for try await ev in client.subscribeBrowser(sessionID: sessionID) {
                         if Task.isCancelled { return }
@@ -3217,7 +3263,10 @@ extension EndpointStore {
     private func stopBrowserStream() {
         browserStreamTask?.cancel()
         browserStreamTask = nil
+        activeQuicBrowser?.close()
+        activeQuicBrowser = nil
         browserStreamSessionID = ""
+        browserTransportMode = ""
     }
 
     func setBrowserController(_ controller: BrowserControllerDTO) {
@@ -3226,7 +3275,19 @@ extension EndpointStore {
         if controller == .user {
             browserFloatDismissed = false
         }
+        let quic = activeQuicBrowser
         Task {
+            if let quic {
+                do {
+                    try await quic.sendController(controller)
+                    if controller == .user {
+                        browserWindow.syncInput(userControls: true)
+                    }
+                    return
+                } catch {
+                    // Fall through to Control Plane RPC if QUIC stream dropped.
+                }
+            }
             do {
                 let updated = try await client.setBrowserController(sessionID: sid, controller: controller)
                 guard client === activeClient, sid == selectedSessionID else { return }
@@ -3245,7 +3306,13 @@ extension EndpointStore {
     func sendBrowserInput(_ input: BrowserInputEventDTO) {
         guard let client = activeClient, !selectedSessionID.isEmpty else { return }
         let sid = selectedSessionID
+        let quic = activeQuicBrowser
         Task {
+            if let quic {
+                if (try? await quic.sendInput(input)) != nil {
+                    return
+                }
+            }
             try? await client.sendBrowserInput(sessionID: sid, input: input)
         }
     }

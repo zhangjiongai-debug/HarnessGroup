@@ -1,3 +1,4 @@
+mod quic_server;
 mod updater;
 
 use std::collections::{HashMap, VecDeque};
@@ -65,6 +66,15 @@ struct WorkerArgs {
 
     #[arg(long, env = "HARNESS_ONESHOT_RUN_ID", default_value = "")]
     oneshot_run_id: String,
+
+    #[arg(long, env = "HARNESS_QUIC_LISTEN", default_value = "0.0.0.0:0")]
+    quic_listen: String,
+
+    #[arg(long, env = "HARNESS_QUIC_ADVERTISE", default_value = "")]
+    quic_advertise: String,
+
+    #[arg(long, env = "HARNESS_QUIC_DISABLE", default_value_t = false)]
+    quic_disable: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -229,11 +239,15 @@ async fn main() {
         args.max_concurrency,
         args.oneshot,
         args.oneshot_run_id,
+        args.quic_listen,
+        args.quic_advertise,
+        args.quic_disable,
         shutdown,
     )
     .await;
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_worker_tunnel_loop(
     control_url: String,
     explicit_worker_id: String,
@@ -241,6 +255,9 @@ async fn run_worker_tunnel_loop(
     max_concurrency: i32,
     oneshot: bool,
     oneshot_run_id: String,
+    quic_listen: String,
+    quic_advertise: String,
+    quic_disable: bool,
     shutdown: CancellationToken,
 ) {
     let hostname = read_hostname();
@@ -264,16 +281,53 @@ async fn run_worker_tunnel_loop(
     >::new());
     let browser = BrowserManager::new(worker_id.clone());
 
+    let quic_server = if !quic_disable && !oneshot && oneshot_run_id.is_empty() {
+        let cache_dir = harness_engine::artifacts::default_artifact_cache_dir();
+        match quic_server::QuicDirectServer::start(
+            &quic_listen,
+            &quic_advertise,
+            Arc::clone(&browser),
+            cache_dir,
+            shutdown.clone(),
+        ) {
+            Ok(srv) => {
+                labels.insert("quic_addrs".into(), srv.advertised.addrs.join(","));
+                labels.insert("quic_cert_sha256".into(), srv.advertised.cert_sha256.clone());
+                labels.insert("quic_token".into(), srv.advertised.token.clone());
+                labels.insert("quic_alpn".into(), srv.advertised.alpn.clone());
+                tracing::info!(
+                    "QUIC direct server listening on {} (advertised: {:?}, alpn={})",
+                    srv.advertised.local_addr,
+                    srv.advertised.addrs,
+                    srv.advertised.alpn
+                );
+                Some(srv)
+            }
+            Err(e) => {
+                tracing::warn!(
+                    "Failed to start QUIC direct server ({e}); continuing with Control Plane relay only"
+                );
+                None
+            }
+        }
+    } else {
+        None
+    };
+
     let (task_out_tx, mut task_out_rx) = mpsc::channel::<WorkerToControlFrame>(64);
     let live_tunnel_tx: Arc<Mutex<Option<mpsc::Sender<WorkerToControlFrame>>>> =
         Arc::new(Mutex::new(None));
 
-    // Forward ephemeral browser screencast frames & state directly on the live tunnel stream
-    // without touching the durable run Outbox (non-blocking drop-if-full backpressure).
+    // Forward ephemeral browser screencast frames & state to both QUIC direct subscribers
+    // and the live Control Plane tunnel stream (non-blocking drop-if-full backpressure).
     {
         let live_tx_browser = Arc::clone(&live_tunnel_tx);
+        let quic_browser_tx = quic_server.as_ref().map(|s| s.browser_broadcaster());
         browser
             .set_stream_sink(Some(Arc::new(move |ev| {
+                if let Some(ref qtx) = quic_browser_tx {
+                    let _ = qtx.send(ev.clone());
+                }
                 let frame = WorkerToControlFrame {
                     frame: Some(worker_to_control_frame::Frame::BrowserStream(ev)),
                 };
@@ -750,6 +804,9 @@ async fn run_worker_tunnel_loop(
                 _ = tokio::time::sleep(wait) => {}
             }
         }
+    }
+    if let Some(srv) = quic_server {
+        srv.close();
     }
     browser.shutdown().await;
 }

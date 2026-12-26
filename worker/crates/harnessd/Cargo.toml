@@ -23,7 +23,11 @@ harness-engine = { path = "../harness-engine" }
 harness-llm = { path = "../harness-llm" }
 harness-proto.workspace = true
 harness-sandbox = { path = "../harness-sandbox" }
+libc.workspace = true
 prost.workspace = true
+quinn.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true
 tokio-util.workspace = true

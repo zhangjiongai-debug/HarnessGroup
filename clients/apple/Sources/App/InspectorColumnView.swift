@@ -10,6 +10,7 @@ enum InspectorTab: String, CaseIterable {
     case team = "团队"
     case changes = "变更"
     case artifacts = "产物"
+    case direct = "直连"
     case memory = "记忆"
     case skills = "技能"
     case mcp = "MCP"
@@ -27,6 +28,7 @@ enum InspectorTab: String, CaseIterable {
         case .team: "person.2"
         case .changes: "arrow.triangle.branch"
         case .artifacts: "arrow.down.doc"
+        case .direct: "bolt.horizontal.circle"
         case .memory: "brain"
         case .skills: "bolt"
         case .mcp: "puzzlepiece.extension"
@@ -128,6 +130,8 @@ struct InspectorColumnView: View {
                         case .changes: changesSection
                         case .artifacts:
                             ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
+                        case .direct:
+                            DirectToolsView().id("\(store.selectedEndpointID)/\(store.selectedProjectID)")
                         case .memory: memoriesSection
                         case .skills: SkillsPanelView()
                         case .mcp: mcpSection

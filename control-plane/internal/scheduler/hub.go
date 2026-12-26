@@ -32,6 +32,7 @@ type WorkerConn struct {
 	InstanceID          string
 	SandboxCapabilities *v1.SandboxCapabilities
 	BrowserCapabilities *v1.BrowserCapabilities
+	Quic                *QuicDirectInfo
 
 	SendCh chan *v1.ControlToWorkerFrame
 
@@ -193,6 +194,12 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 	for k, v := range hello.Labels {
 		labels[k] = v
 	}
+	quicInfo := parseQuicDirectInfo(hello.WorkerId, hello.Hostname, hello.Os, hello.Arch, labels)
+	// Never expose the QUIC direct authentication token in public worker labels.
+	delete(labels, "quic_token")
+	if quicInfo != nil {
+		labels["quic_enabled"] = "true"
+	}
 	if hello.Os != "" {
 		labels["os"] = strings.ToLower(hello.Os)
 	}
@@ -214,6 +221,7 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 		BuildCommit:  hello.BuildCommit,
 		OneshotRunID: hello.OneshotRunId,
 		InstanceID:   h.instanceID,
+		Quic:         quicInfo,
 		SandboxCapabilities: func() *v1.SandboxCapabilities {
 			if hello.SandboxCapabilities == nil {
 				return nil

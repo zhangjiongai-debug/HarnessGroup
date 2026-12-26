@@ -103,6 +103,17 @@ struct BrowserPanelView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize()
             }
+            if !store.browserTransportMode.isEmpty, width >= 260 {
+                let isQuic = store.browserTransportMode.contains("QUIC")
+                Text(store.browserTransportMode)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(isQuic ? Color.green : Color.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background((isQuic ? Color.green : Color.secondary).opacity(0.14))
+                    .clipShape(Capsule())
+                    .fixedSize()
+            }
             Spacer(minLength: 4)
             Button(userControls ? "交还 AI" : "接管") {
                 store.setBrowserController(userControls ? .ai : .user)

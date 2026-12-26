@@ -170,7 +170,46 @@ async fn upload(
         {
             return Err("控制端上传回执校验失败".into());
         }
+        // Best-effort local mirror so native clients can pull artifacts directly via QUIC
+        // without bouncing large payloads through the Control Plane.
+        let root_copy = root.to_path_buf();
+        let path_copy = path.to_path_buf();
+        let id_copy = id.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            mirror_to_local_cache(&id_copy, &root_copy, &path_copy);
+        })
+        .await;
         return Ok(receipt.into());
+    }
+}
+
+pub fn default_artifact_cache_dir() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
+    PathBuf::from(home).join(".harness").join("artifact-cache")
+}
+
+fn mirror_to_local_cache(id: &str, root: &Path, path: &Path) {
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return;
+    }
+    let cache_dir = default_artifact_cache_dir();
+    if std::fs::create_dir_all(&cache_dir).is_err() {
+        return;
+    }
+    let Ok(Some(mut src)) = open_file(root, path) else {
+        return;
+    };
+    let tmp = cache_dir.join(format!(".{id}.tmp"));
+    let dst = cache_dir.join(id);
+    if let Ok(mut out) = File::create(&tmp) {
+        if io::copy(&mut src, &mut out).is_ok() {
+            let _ = std::fs::rename(&tmp, &dst);
+        } else {
+            let _ = std::fs::remove_file(&tmp);
+        }
     }
 }
 
