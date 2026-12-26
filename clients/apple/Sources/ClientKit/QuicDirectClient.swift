@@ -85,7 +85,7 @@ enum QuicDirectError: LocalizedError {
     }
 }
 
-private struct QuicStreamOpenHeader: Encodable {
+fileprivate struct QuicStreamOpenHeader: Encodable {
     let token: String
     let kind: String
     var session_id: String?
@@ -99,7 +99,7 @@ private struct QuicStreamOpenHeader: Encodable {
     var shell: String?
 }
 
-private struct QuicStreamOpenAck: Decodable {
+fileprivate struct QuicStreamOpenAck: Decodable {
     let ok: Bool
     let code: String?
     let error: String?
@@ -129,7 +129,7 @@ final class QuicDirectStream: @unchecked Sendable {
         self.queue = queue
     }
 
-    static func open(
+    fileprivate static func open(
         info: QuicDirectInfoDTO,
         header: QuicStreamOpenHeader,
         connectTimeoutSeconds: Double = 2.5
