@@ -14,6 +14,7 @@ enum InspectorTab: String, CaseIterable {
     case memory = "记忆"
     case skills = "技能"
     case mcp = "MCP"
+    case browser = "浏览器"
 
     static let topTabs = allCases.filter { $0 != .overview && $0 != .tasks }
 
@@ -32,6 +33,7 @@ enum InspectorTab: String, CaseIterable {
         case .memory: "brain"
         case .skills: "bolt"
         case .mcp: "puzzlepiece.extension"
+        case .browser: "globe"
         }
     }
 }
@@ -90,58 +92,65 @@ struct InspectorColumnView: View {
                 }
             }.padding(9)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if !store.isConnected {
-                        Label("等待连接控制层", systemImage: "network.slash").foregroundStyle(.secondary)
-                    } else {
-                        switch tab {
-                        case .overview: overview
-                        case .approvals:
-                            boardPanel
-                            Divider()
-                            approvalsSection
-                        case .team, .schedules, .workflows: boardPanel
-                        case .activity: activitySection
-                        case .tasks:
-                            boardPanel
-                            Divider()
-                            Text("后台任务").font(.headline)
-                            let runningSubagents = store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
-                            let otherTasks = store.backgroundTasks.filter { $0.kind != "subagent" }
-                            if runningSubagents > 0 {
-                                HStack(spacing: 8) {
-                                    ProgressView().controlSize(.small)
-                                    Text("正在运行 \(runningSubagents) 个子任务")
-                                        .font(.callout)
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
+            if store.isConnected && tab == .browser {
+                BrowserPanelView(frames: store.browserFrames, docked: true)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(tab)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !store.isConnected {
+                            Label("等待连接控制层", systemImage: "network.slash").foregroundStyle(.secondary)
+                        } else {
+                            switch tab {
+                            case .overview: overview
+                            case .approvals:
+                                boardPanel
+                                Divider()
+                                approvalsSection
+                            case .team, .schedules, .workflows: boardPanel
+                            case .activity: activitySection
+                            case .tasks:
+                                boardPanel
+                                Divider()
+                                Text("后台任务").font(.headline)
+                                let runningSubagents = store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
+                                let otherTasks = store.backgroundTasks.filter { $0.kind != "subagent" }
+                                if runningSubagents > 0 {
+                                    HStack(spacing: 8) {
+                                        ProgressView().controlSize(.small)
+                                        Text("正在运行 \(runningSubagents) 个子任务")
+                                            .font(.callout)
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                                 }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
-                                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                                if runningSubagents == 0 && otherTasks.isEmpty {
+                                    Text("暂无后台任务").foregroundStyle(.secondary)
+                                }
+                                ForEach(otherTasks) { BackgroundTaskCard(task: $0) }
+                                Divider()
+                                todosSection
+                            case .changes: changesSection
+                            case .artifacts:
+                                ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
+                            case .direct:
+                                DirectToolsView().id("\(store.selectedEndpointID)/\(store.selectedProjectID)")
+                            case .memory: memoriesSection
+                            case .skills: SkillsPanelView()
+                            case .mcp: mcpSection
+                            case .browser: EmptyView()
                             }
-                            if runningSubagents == 0 && otherTasks.isEmpty {
-                                Text("暂无后台任务").foregroundStyle(.secondary)
-                            }
-                            ForEach(otherTasks) { BackgroundTaskCard(task: $0) }
-                            Divider()
-                            todosSection
-                        case .changes: changesSection
-                        case .artifacts:
-                            ArtifactsView().id("\(store.selectedEndpointID)/\(store.selectedSessionID)")
-                        case .direct:
-                            DirectToolsView().id("\(store.selectedEndpointID)/\(store.selectedProjectID)")
-                        case .memory: memoriesSection
-                        case .skills: SkillsPanelView()
-                        case .mcp: mcpSection
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
+                .id(tab)
             }
-            .id(tab)
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .alert("保存失败", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {

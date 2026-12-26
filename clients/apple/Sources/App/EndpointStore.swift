@@ -405,9 +405,15 @@ final class EndpointStore: ObservableObject {
 
     // UI state
     @Published var showInspector = UserDefaults.standard.object(forKey: "showInspector") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(showInspector, forKey: "showInspector") }
+        didSet {
+            UserDefaults.standard.set(showInspector, forKey: "showInspector")
+            syncBrowserStreaming()
+        }
     }
-    @Published var selectedInspectorTab: InspectorTab = .overview
+    @Published var selectedInspectorTab: InspectorTab = .overview {
+        didSet { syncBrowserStreaming() }
+    }
+    private enum BrowserHost { case none, docked, floating }
     @Published var browserState: BrowserPageStateDTO?
     @Published var browserFloating = false
     @Published var browserFloatDismissed = false
@@ -416,6 +422,8 @@ final class EndpointStore: ObservableObject {
     @Published var browserTransportMode: String = ""
     let browserFrames = RemoteBrowserFrameModel()
     let browserWindow = BrowserWindowController()
+    private var browserHost: BrowserHost = .none
+    private var browserPrevInspector: (show: Bool, tab: InspectorTab)?
     private var browserStreamTask: Task<Void, Never>?
     private var activeQuicBrowser: QuicBrowserSession?
     private var browserStreamSessionID: String = ""
@@ -1296,6 +1304,8 @@ final class EndpointStore: ObservableObject {
         goalStatus = .unspecified
         stopBrowserStream()
         browserWindow.hide()
+        browserHost = .none
+        browserPrevInspector = nil
         browserFloating = false
         browserFloatDismissed = false
         browserHostActive = false
@@ -3118,13 +3128,7 @@ extension EndpointStore {
                 syncBrowserStreaming()
                 return
             }
-            browserOpenedManually = false
-            browserFloatDismissed = false
-            if browserFloating {
-                browserFloating = false
-                browserWindow.hide()
-            }
-            syncBrowserStreaming()
+            endBrowserSession()
             return
         }
         if activateIfActive {
@@ -3139,15 +3143,24 @@ extension EndpointStore {
             syncBrowserStreaming()
             return
         }
-        let pageActive = browserState?.active == true
-        let shouldShow = browserOpenedManually || ((pageActive || browserNeedsIntervention) && !browserFloatDismissed)
-        if shouldShow {
+        let needsIntervention = browserNeedsIntervention
+        if !needsIntervention { browserFloatDismissed = false }
+        if needsIntervention && !browserFloatDismissed {
+            browserHost = .floating
             if !browserFloating { browserFloating = true }
             browserWindow.showFloating(store: self, animated: animated)
             browserWindow.syncInput(userControls: browserState?.controller == .user)
         } else {
             if browserFloating { browserFloating = false }
             browserWindow.hide()
+            if browserHost != .docked {
+                browserHost = .docked
+                if browserPrevInspector == nil && !(showInspector && selectedInspectorTab == .browser) {
+                    browserPrevInspector = (showInspector, selectedInspectorTab)
+                }
+                selectedInspectorTab = .browser
+                showInspector = true
+            }
         }
         syncBrowserStreaming()
     }
@@ -3156,23 +3169,29 @@ extension EndpointStore {
         browserHostActive = true
         browserOpenedManually = true
         browserFloatDismissed = false
-        refreshBrowserHost()
+        refreshBrowserHost(animated: false)
     }
 
     func dismissBrowserFloat() {
-        browserOpenedManually = false
         browserFloatDismissed = true
-        browserFloating = false
-        browserWindow.hide()
-        syncBrowserStreaming()
+        refreshBrowserHost(animated: false)
     }
 
     func endBrowserSession() {
+        browserWindow.hide()
         browserHostActive = false
+        browserHost = .none
         browserFloating = false
         browserFloatDismissed = false
-        browserWindow.hide()
+        browserOpenedManually = false
         stopBrowserStream()
+        if let prev = browserPrevInspector {
+            browserPrevInspector = nil
+            if selectedInspectorTab == .browser {
+                selectedInspectorTab = prev.tab
+                showInspector = prev.show
+            }
+        }
     }
 
     func handleBrowserOnRunEnded() {
@@ -3191,7 +3210,6 @@ extension EndpointStore {
         ) {
             endBrowserSession()
             browserHideWhenReturned = false
-            browserOpenedManually = false
         } else if !browserOpenedManually && (userControls || handoff) {
             browserHideWhenReturned = true
         }
@@ -3209,7 +3227,8 @@ extension EndpointStore {
     }
 
     func syncBrowserStreaming() {
-        let shouldStream = isConnected && !selectedSessionID.isEmpty && browserFloating
+        let visibleInInspector = showInspector && selectedInspectorTab == .browser
+        let shouldStream = isConnected && !selectedSessionID.isEmpty && (browserFloating || visibleInInspector)
         if shouldStream {
             if browserStreamSessionID != selectedSessionID || browserStreamTask == nil {
                 startBrowserStream(sessionID: selectedSessionID)

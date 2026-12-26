@@ -100,6 +100,7 @@ final class RemoteBrowserFrameModel: ObservableObject {
 struct BrowserPanelView: View {
     @EnvironmentObject var store: EndpointStore
     @ObservedObject var frames: RemoteBrowserFrameModel
+    var docked = false
     @State private var width: CGFloat = 420
     @State private var urlDraft = ""
 
@@ -115,22 +116,18 @@ struct BrowserPanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             strip
-            if userControls {
+            if userControls && !docked {
                 navigationBar
             }
             ZStack(alignment: .bottom) {
                 content
-                if let reason = page?.handoffReason, !reason.isEmpty {
+                if let reason = page?.handoffReason, !reason.isEmpty, !docked || !store.browserFloating {
                     handoffBanner(reason)
                 }
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-        )
+        .modifier(BrowserPanelChrome(rounded: !docked))
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { width = g.size.width }
@@ -194,13 +191,15 @@ struct BrowserPanelView: View {
             .disabled(page == nil)
             .help(userControls ? "把浏览器交还给 AI 继续操作" : "暂停 AI，由你直接在悬浮窗口里点击和输入")
 
-            Button {
-                store.dismissBrowserFloat()
-            } label: {
-                Image(systemName: "xmark").font(.caption.weight(.semibold))
+            if !docked {
+                Button {
+                    store.dismissBrowserFloat()
+                } label: {
+                    Image(systemName: "xmark").font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderless)
+                .help("收回到右栏（页面继续运行）")
             }
-            .buttonStyle(.borderless)
-            .help("隐藏悬浮窗（按 ⌥⌘B 重新打开）")
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -279,11 +278,25 @@ struct BrowserPanelView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if page != nil {
+        if docked && store.browserFloating {
+            VStack(spacing: 8) {
+                Image(systemName: "hand.raised.fill").font(.system(size: 24)).foregroundStyle(.orange)
+                Text("需要你介入，已在悬浮窗口中打开")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button("收回到这里") {
+                    store.dismissBrowserFloat()
+                }
+                .controlSize(.small)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if page != nil {
             RemoteBrowserCanvas(
                 image: frames.image,
                 pageSize: frames.size,
-                interactive: userControls,
+                interactive: userControls && !docked,
                 onInput: { input in store.sendBrowserInput(input) }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -313,6 +326,23 @@ struct BrowserPanelView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct BrowserPanelChrome: ViewModifier {
+    var rounded: Bool
+
+    func body(content: Content) -> some View {
+        if rounded {
+            content
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                )
+        } else {
+            content
         }
     }
 }
