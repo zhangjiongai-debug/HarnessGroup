@@ -8,10 +8,10 @@
 
 ## 架构概览
 
-**服务发现（`server/` — Go `harness-server`）**：提供共享的控制端地址簿，使用独立的 SQLite 数据库。只负责配置和地址发现，不代理业务流量。
+**配置与服务发现（`server/` — Go `harness-server`）**：提供共享的控制端地址簿与全局统一的模型配置中心（含 AES-256-GCM 加密的 API 密钥、余额凭据与 ChatGPT OAuth 凭证），使用独立的 SQLite 数据库（`server.db`）。只负责配置与目录发现，不代理任务推理流量。
 
 1. **协议契约层（`proto/` -> `gen/`）**：基于 Protobuf v3 与 ConnectRPC 统一定义接口契约，通过 `make proto`（`buf generate`）一键生成 **Go、Rust、TypeScript（Web 与鸿蒙共用）、Swift、Kotlin、C#** 六套强类型客户端/服务端代码。
-2. **控制层（`control-plane/` — Go `harness-control`）**：进程完全无状态，单端口（HTTP/2 `h2c`）同时兼容 gRPC、ConnectRPC（Proto/JSON）、大产物 HTTP 流传输与静态 Web 服务；默认极简部署内嵌纯 Go SQLite（WAL），生产集群可无状态水平扩展；统一管理加密密钥库、Project/Memory/Skill/MCP 装配、Worker 反向隧道调度、SSH 远程部署与 K8s 环境模板。**控制层不做 LLM 代理网关**，仅在任务下发包内存态下发密钥由工作层直连模型厂商。
+2. **控制层（`control-plane/` — Go `harness-control`）**：进程完全无状态，单端口（HTTP/2 `h2c`）同时兼容 gRPC、ConnectRPC（Proto/JSON）、大产物 HTTP 流传输与静态 Web 服务；每次启动时从 `harness-server` 拉取模型配置数据保存在内存中，**不再将模型配置持久化到控制端 SQLite（`control.db`）**；统一管理 Project/Memory/Skill/MCP 装配、Worker 反向隧道调度、SSH 远程部署与 K8s 环境模板。**控制层不做 LLM 代理网关**，仅在任务下发包内存态下发密钥由工作层直连模型厂商。
 3. **工作层（`worker/` — Rust `harnessd`）**：完全无状态智能体执行核心，主动反向连接控制层建立双向 gRPC 流隧道（内置 64MB 未确认事件环形重连缓冲），支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三种流式协议，内置 macOS Seatbelt（`sandbox-exec`）终端沙箱与进程组无残留回收（`ProcessGroupGuard`）。
 4. **操作层（`clients/`）**：
    - `clients/apple/`：macOS 原生 SwiftUI 客户端（`HarnessGroup.app`），统一通过 `harness-control` 控制层管理多集群节点与任务流，并内置菜单 **「检查版本更新…」**（对接 GitHub Actions CI/CD 自动发布的 GitHub Releases 一键下载、SHA-256 校验、原子替换并重启更新）。
@@ -48,14 +48,14 @@ make e2e
 ### 启动方式
 
 ```bash
-# 终端 1：启动无状态控制层（默认监听 :8080，SQLite 自动创建于 ./data/control.db）
-./bin/harness-control --listen :8080 --data-dir ./data
-
-# 终端 2：启动 macOS Rust 工作层反向连入控制层
-./bin/harnessd worker --control-url http://127.0.0.1:8080 --labels os=macos,arch=arm64
-
-# 终端 3：启动目录服务（单独编译：make server）
+# 终端 1：启动目录与模型配置服务（单独编译：make server，SQLite 自动创建于 ./data/server.db）
 ./bin/harness-server --listen 127.0.0.1:8090 --data-dir ./data
+
+# 终端 2：启动无状态控制层（启动时从 harness-server 拉取模型配置至内存）
+./bin/harness-control --listen :8080 --data-dir ./data --server-url http://127.0.0.1:8090
+
+# 终端 3：启动 macOS Rust 工作层反向连入控制层
+./bin/harnessd worker --control-url http://127.0.0.1:8080 --labels os=macos,arch=arm64
 
 # 终端 4：打开 macOS 客户端，输入用户 ID 后在「集群管理」添加控制层
 open ./dist/HarnessGroup.app
@@ -119,8 +119,8 @@ open ./dist/HarnessGroup.app
 
 升级时一起更新控制端、Worker 和 macOS 客户端。新增的协议字段、归档回查和运行中令牌刷新需要双方支持。
 
-- 「设置 → 模型 → 多端对齐」可勾选至少两个已连接的控制端。按配置 ID 和唯一同名配置合并，保留各端已有 ID，不删除其他模型。冲突时逐项选用某个控制端的配置；多个默认模型需另选一个。点击「同步」后按端回读核对，若部分失败，处理提示后重新整合即可补齐差异。
-- 对齐不会复制 API Key、ChatGPT 登录或计费凭据；新配置须在目标端单独设置密钥或登录。额外请求头会随配置复制，只应同步到可信控制端。
+- 「设置 → 模型」统一读写 `harness-server` 的 SQLite 数据库（`server.db`），所有控制端在启动时（通过 `--server-url` 或 `HARNESS_SERVER_URL`）从 `harness-server` 拉取模型配置至内存中，不再持久化到控制端本地 `control.db`；模型在 `harness-server` 更新后也会自动通知在线控制端刷新内存缓存。
+- 「设置 → 模型 → 从控制端迁移…」可将指定控制端历史 SQLite（`control.db`）中的全部模型配置（含 API 密钥、余额凭据与 ChatGPT 登录凭证）一键迁移并加密保存到 `harness-server` 的 SQLite 数据库中。
 - 在「模型配置」编辑温度和额外请求头。请求头按普通配置保存，请将密钥填入专用密钥栏。保存后点「测试推理连接」，控制端会向配置的服务发送一次简短推理请求，可能产生费用。「获取模型列表」只查询元数据。任务推理仍由 Worker 直连模型服务。
 - 在「设置 → 通用」选择通用辅助、专用压缩和评估器模型。配置通用辅助模型后，多条项目记忆会按当前请求筛选，轻量子任务用 `subagent(lightweight=true)`。压缩依次采用专用配置、同供应商压缩配置、通用辅助模型和主模型。未指定评估器时使用主模型，显式指定的评估器出错会报告目标未验证。
 - 模型可调用 `compact`，在下一轮请求前统一压缩。摘要中的 `read_archive` 引用对应会话内从 1 开始的记录位置，`offset` 按字符从 0 开始。控制端在同一事务内保存原文和新历史。归档保留附件和工具结果，随会话占用存储。调用 `GetSession` 时提供 `archivePosition` 可取回一条原始消息。

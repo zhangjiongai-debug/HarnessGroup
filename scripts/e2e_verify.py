@@ -9,6 +9,7 @@ import http.server
 import json
 import shutil
 import socket
+import sqlite3
 import struct
 import subprocess
 import tempfile
@@ -18,6 +19,7 @@ import urllib.request
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+BIN_SERVER = REPO_ROOT / "bin" / "harness-server"
 BIN_CONTROL = REPO_ROOT / "bin" / "harness-control"
 BIN_WORKER = REPO_ROOT / "bin" / "harnessd"
 
@@ -133,6 +135,7 @@ def connect_stream_events(base_url: str, run_id: str) -> list:
 
 
 def main():
+    assert BIN_SERVER.exists(), f"Missing {BIN_SERVER}"
     assert BIN_CONTROL.exists(), f"Missing {BIN_CONTROL}"
     assert BIN_WORKER.exists(), f"Missing {BIN_WORKER}"
 
@@ -144,7 +147,50 @@ def main():
     tmp_root = Path(tempfile.mkdtemp(prefix="harnessgroup-e2e-"))
     procs = []
     try:
-        print("[1/1] Testing Stateless Control Plane + Reverse Tunnel Rust Worker...")
+        print("[1/1] Testing harness-server SQLite Models + In-Memory Control Plane + Reverse Tunnel Rust Worker...")
+        srv_port = pick_free_port()
+        srv_url = f"http://127.0.0.1:{srv_port}"
+        srv_data = tmp_root / "srv-data"
+
+        p_srv = subprocess.Popen(
+            [
+                str(BIN_SERVER),
+                "--listen",
+                f"127.0.0.1:{srv_port}",
+                "--data-dir",
+                str(srv_data),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        procs.append(p_srv)
+
+        for _ in range(50):
+            try:
+                with urllib.request.urlopen(srv_url + "/healthz", timeout=5) as r:
+                    if r.status == 200:
+                        break
+            except Exception:
+                time.sleep(0.1)
+
+        # Configure model uniformly on harness-server SQLite before starting control plane
+        connect_unary(
+            srv_url,
+            "/harness.v1.CatalogService/UpsertModelProfile",
+            {
+                "profile": {
+                    "id": "cluster-mock",
+                    "name": "Cluster Mock",
+                    "kind": "PROVIDER_KIND_OPENAI_COMPATIBLE",
+                    "baseUrl": mock_llm_url,
+                    "model": "mock-gpt",
+                    "stream": True,
+                    "isDefault": True,
+                },
+                "apiKey": "sk-e2e-test-key-123456",
+            },
+        )
+
         cp_port = pick_free_port()
         cp_url = f"http://127.0.0.1:{cp_port}"
         cp_data = tmp_root / "cp-data"
@@ -158,6 +204,8 @@ def main():
                 str(cp_data),
                 "--public-url",
                 cp_url,
+                "--server-url",
+                srv_url,
             ],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -197,22 +245,10 @@ def main():
             time.sleep(0.1)
         assert len(online) == 1 and online[0]["workerId"] == "macos-e2e-worker-1", f"Worker failed to register: {online}"
 
-        connect_unary(
-            cp_url,
-            "/harness.v1.CatalogService/UpsertModelProfile",
-            {
-                "profile": {
-                    "id": "cluster-mock",
-                    "name": "Cluster Mock",
-                    "kind": "PROVIDER_KIND_OPENAI_COMPATIBLE",
-                    "baseUrl": mock_llm_url,
-                    "model": "mock-gpt",
-                    "stream": True,
-                    "isDefault": True,
-                },
-                "apiKey": "sk-e2e-test-key-123456",
-            },
-        )
+        # Verify control.db contains zero model_profiles table/rows while model is loaded in memory from harness-server
+        with sqlite3.connect(str(cp_data / "control.db")) as conn:
+            cur = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='model_profiles'")
+            assert cur.fetchone()[0] == 0, "control.db should not persist model_profiles!"
 
         remote_turn = connect_unary(
             cp_url,

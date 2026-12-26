@@ -129,6 +129,7 @@ type ChatGPTOAuthManager struct {
 	reasoningCatalog sync.Map // profile ID -> reasoningSnapshot
 	store            store.Store
 	vault            *hcrypto.Vault
+	modelSync        *ServerModelSync
 
 	httpClient            *http.Client
 	issuer                string
@@ -558,6 +559,16 @@ func (m *ChatGPTOAuthManager) AccessTokenWithExpiry(ctx context.Context, profile
 	cred, _, err := m.loadOAuthState(ctx, profileID)
 	if err != nil {
 		return "", 0, err
+	}
+	if m.modelSync != nil && m.modelSync.Active() {
+		if !forceRefresh && cred != nil && cred.HasUsableTokens() && cred.PlanUsageEnabled() && cred.AccessToken != "" && !cred.NeedsRefresh(m.now(), chatGPTAccessTokenRefreshMargin) {
+			return cred.AccessToken, cred.ExpiresAt * 1000, nil
+		}
+		if cred != nil && cred.ExpiresAt > 0 {
+			remainingBefore = cred.ExpiresAt*1000 - m.now().UnixMilli()
+		}
+		refreshed = true
+		return m.modelSync.FetchOAuthToken(ctx, profileID, forceRefresh)
 	}
 	if cred == nil {
 		return "", 0, errors.New("还没有登录 ChatGPT。请在 设置 → 模型 中点「使用 ChatGPT 登录」。")

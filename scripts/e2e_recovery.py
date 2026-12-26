@@ -19,7 +19,7 @@ from pathlib import Path
 from e2e_policy import check_policy
 from e2e_delivery import check_delivery
 from e2e_s07_k08 import check_s07_k08
-from e2e_verify import BIN_CONTROL, BIN_WORKER, REPO_ROOT, connect_stream_events, connect_unary, pick_free_port
+from e2e_verify import BIN_CONTROL, BIN_SERVER, BIN_WORKER, REPO_ROOT, connect_stream_events, connect_unary, pick_free_port
 
 
 def tool(name, **kwargs):
@@ -77,18 +77,27 @@ def wait(fn, timeout=12):
 
 
 def check(args, root, server, log):
+    srv_host = f"127.0.0.1:{pick_free_port()}"
+    srv_url = "http://" + srv_host
     host = f"127.0.0.1:{pick_free_port()}"
     url = "http://" + host
     env = dict(PATH=os.environ["PATH"], HOME=str(root), TMPDIR=str(root), NO_PROXY="127.0.0.1")
+    srv_proc = subprocess.Popen([args.server, "--listen", srv_host, "--data-dir", root / "server-data"],
+                                cwd=root, env=env, stdout=log, stderr=log)
+    wait(lambda: urllib_ok(srv_url + "/healthz"))
     procs = []
 
     def rpc(method, **payload):
         service = {"GetSystemInfo": "Catalog", "GetSession": "Catalog", "UpsertModelProfile": "Catalog",
                    "ListWorkers": "ClusterAdmin"}.get(method, "Execution")
-        return connect_unary(url, f"/harness.v1.{service}Service/{method}", payload)
+        target = srv_url if method == "UpsertModelProfile" else url
+        res = connect_unary(target, f"/harness.v1.{service}Service/{method}", payload)
+        if method == "UpsertModelProfile":
+            connect_unary(url, "/api/v1/models/reload", {})
+        return res
 
     def start(node):
-        for cmd in ([args.control, "--listen", host, "--data-dir", root/"data", "--public-url", url],
+        for cmd in ([args.control, "--listen", host, "--data-dir", root/"data", "--public-url", url, "--server-url", srv_url],
                     [args.worker, "worker", "--control-url", url, "--worker-id", node]):
             procs.append(subprocess.Popen(cmd, cwd=root, env=env, stdout=log, stderr=log))
             wait(lambda: rpc("GetSystemInfo"))
@@ -252,16 +261,29 @@ def check(args, root, server, log):
         check_s07_k08(url, root, server, script, rpc, wait, tool)
     finally:
         stop()
+        srv_proc.terminate()
+        try:
+            srv_proc.wait(5)
+        except subprocess.TimeoutExpired:
+            srv_proc.kill()
+            srv_proc.wait()
+
+
+def urllib_ok(target):
+    import urllib.request
+    with urllib.request.urlopen(target, timeout=3) as r:
+        return r.status == 200
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--server", type=Path, default=BIN_SERVER)
     parser.add_argument("--control", type=Path, default=BIN_CONTROL)
     parser.add_argument("--worker", type=Path, default=BIN_WORKER)
     parser.add_argument("--swift", type=Path)
     parser.add_argument("--slow", action="store_true")
     args = parser.parse_args()
-    args.control, args.worker = args.control.resolve(), args.worker.resolve()
+    args.server, args.control, args.worker = args.server.resolve(), args.control.resolve(), args.worker.resolve()
     with tempfile.TemporaryDirectory() as tmp, http.server.ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
         root = Path(tmp)
         if not args.swift and platform.system() == "Darwin":

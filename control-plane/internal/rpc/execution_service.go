@@ -42,6 +42,7 @@ type ExecutionService struct {
 	hub           *scheduler.Hub
 	publicURL     string
 	oauth         *ChatGPTOAuthManager
+	modelSync     *ServerModelSync
 	githubApp     *GitHubAppManager
 	// runEventKeepalive is the idle interval between keepalive frames on SubscribeRunEvents.
 	// Zero means defaultRunEventKeepalive.
@@ -969,6 +970,13 @@ func (s *ExecutionService) loadDecryptedModelProfileAndEndpoint(ctx context.Cont
 	)
 	if profileID != "" {
 		stored, err = s.store.GetModelProfile(ctx, profileID)
+	}
+	if (stored == nil || errors.Is(err, store.ErrNotFound)) && s.modelSync != nil && s.modelSync.Active() {
+		if _, syncErr := s.modelSync.SyncFromServer(ctx); syncErr == nil {
+			if profileID != "" {
+				stored, err = s.store.GetModelProfile(ctx, profileID)
+			}
+		}
 	}
 	if (stored == nil || errors.Is(err, store.ErrNotFound)) && fallbackDefault {
 		stored, err = s.store.GetDefaultModelProfile(ctx)

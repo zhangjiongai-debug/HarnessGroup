@@ -102,7 +102,7 @@ func (s *CatalogService) resolveTitleModelEndpoint(
 	auxiliaryProfileID string,
 	mainProfileID string,
 ) (*v1.ModelEndpoint, error) {
-	loader := ExecutionService{store: s.store, vault: s.vault, oauth: s.oauth}
+	loader := ExecutionService{store: s.store, vault: s.vault, oauth: s.oauth, modelSync: s.modelSync}
 	if id := strings.TrimSpace(auxiliaryProfileID); id != "" {
 		if ep, err := loader.loadDecryptedModelEndpoint(ctx, id, false); err == nil && ep != nil {
 			return ep, nil

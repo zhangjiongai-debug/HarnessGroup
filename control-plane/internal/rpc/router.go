@@ -22,11 +22,13 @@ import (
 )
 
 type ServerConfig struct {
-	DataDir      string
-	PublicURL    string
-	WorkerBinDir string
-	InstanceID   string
-	RestartFn    func(exePath string) error
+	DataDir         string
+	PublicURL       string
+	ServerURL       string
+	ServerURLPinned bool
+	WorkerBinDir    string
+	InstanceID      string
+	RestartFn       func(exePath string) error
 }
 
 type ControlServer struct {
@@ -38,6 +40,7 @@ type ControlServer struct {
 	Artifacts  *artifacts.Handler
 	Updater    *updater.Manager
 	OAuth      *ChatGPTOAuthManager
+	ModelSync  *ServerModelSync
 	GitHubApp  *GitHubAppManager
 	Handler    http.Handler
 }
@@ -62,15 +65,31 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 
 	mux := http.NewServeMux()
 
+	var modelSync *ServerModelSync
+	if strings.TrimSpace(cfg.ServerURL) != "" {
+		modelSync = NewServerModelSync(st, vault, cfg.ServerURL, cfg.ServerURLPinned)
+		modelSync.Bootstrap(ctx)
+	} else if saved, err := st.GetMeta(ctx, serverURLMetaKey); err == nil && strings.TrimSpace(saved) != "" {
+		modelSync = NewServerModelSync(st, vault, saved, false)
+		modelSync.Bootstrap(ctx)
+	} else {
+		modelSync = NewServerModelSync(st, vault, "", false)
+	}
+
 	oauthMgr := NewChatGPTOAuthManager(st, vault)
+	oauthMgr.modelSync = modelSync
 	ghAppMgr := NewGitHubAppManager(st, vault)
 
 	catalog := NewCatalogService(st, vault, hub, oauthMgr, ghAppMgr)
+	catalog.modelSync = modelSync
 	mux.HandleFunc("POST /api/v1/client-position", catalog.clientPosition)
 	mux.HandleFunc("POST /api/v1/client-session-preferences", catalog.clientSessionPreferences)
 	mux.HandleFunc(balancePath, catalog.providerBalance)
 	mux.HandleFunc(billingPath, catalog.billingSettings)
 	mux.HandleFunc(voicePath, catalog.transcribe)
+	mux.HandleFunc("POST "+modelsReloadPath, catalog.reloadModels)
+	mux.HandleFunc("POST "+modelsLegacyPreviewPath, catalog.legacyModelsPreview)
+	mux.HandleFunc("POST "+modelsLegacyExportPath, catalog.legacyModelsExport)
 	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog, connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(catPath, catH)
 
@@ -82,6 +101,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.Handle(clusPath, clusH)
 
 	execSvc := NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr)
+	execSvc.modelSync = modelSync
 	mux.HandleFunc("/api/v1/collaboration", execSvc.collaboration)
 	mux.HandleFunc(acpPath, execSvc.acpHandler)
 	go execSvc.runTeam(ctx)
@@ -152,6 +172,7 @@ code{background:#f5f5f7;padding:2px 6px;border-radius:4px}</style></head>
 		Artifacts:  artHandler,
 		Updater:    updMgr,
 		OAuth:      oauthMgr,
+		ModelSync:  modelSync,
 		GitHubApp:  ghAppMgr,
 		Handler:    h2c.NewHandler(wrapped, h2s),
 	}, nil
@@ -161,7 +182,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		if origin != "" {
-			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath || r.URL.Path == billingPath || r.URL.Path == voicePath {
+			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath || r.URL.Path == billingPath || r.URL.Path == voicePath || r.URL.Path == modelsReloadPath || r.URL.Path == modelsLegacyPreviewPath || r.URL.Path == modelsLegacyExportPath {
 				u, err := url.Parse(origin)
 				if err != nil || !strings.EqualFold(u.Host, r.Host) {
 					http.Error(w, "cross-origin provider lookup denied", http.StatusForbidden)

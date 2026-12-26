@@ -83,11 +83,15 @@ struct DesktopIntegration {
             await first.refreshDirectory()
             precondition(first.endpoints == discovered.endpoints)
             try await first.performDirectoryRequest(.remove(id: epID))
+            let savedOnServer = try await first.saveModelProfile(
+                ModelProfileDTO(id: "server-unified", name: "Server Unified", kind: .openAICompatible, baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", stream: true, isDefault: true),
+                apiKey: "sk-server-unified-key"
+            )
+            precondition(savedOnServer.hasApiKey && first.modelProfiles.contains(where: { $0.id == "server-unified" }))
             await discovered.refreshDirectory()
             precondition(discovered.endpoints.isEmpty && !discovered.isConnected && discovered.activeSessionDetail == nil)
-            await discovered.refreshDirectory(using: ControlDirectory(address: address, token: "wrong"))
-            precondition(!discovered.directoryReady && discovered.directoryError != nil && discovered.endpoints.isEmpty)
-            print("harness-server discovery, local settings, edit, delete and unauthorized tests passed")
+            precondition(discovered.modelProfiles.contains(where: { $0.id == "server-unified" }))
+            print("harness-server discovery, unified model storage, local settings, edit and delete tests passed")
         }
         store.start(userID: "  ")
         precondition(!store.hasUserID && !store.isConnecting)

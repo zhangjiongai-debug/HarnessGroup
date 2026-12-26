@@ -27,7 +27,7 @@ struct ChatGPTAccountSection: View {
                 }
                 Text(
                     profile.oauthPlanUsageEnabled
-                        ? "正在使用 ChatGPT 套餐额度调用模型，不需要 API 密钥。凭证仅保存在控制层，工作节点仅在内存中临时使用。"
+                        ? "正在使用 ChatGPT 套餐额度调用模型，不需要 API 密钥。凭证统一加密保存在 harness-server，控制端与工作节点仅在内存中临时使用。"
                         : "已登录，但没有授权使用 ChatGPT 套餐额度，暂时不能调用模型。请点「重新授权」并在浏览器中允许使用套餐。"
                 )
                 .font(.caption)
@@ -59,7 +59,7 @@ struct ChatGPTAccountSection: View {
                 if profile.oauthReauthRequired {
                     Text("之前的 ChatGPT 登录已失效，请重新登录。").font(.caption).foregroundStyle(.orange)
                 }
-                Text("点击后会在浏览器中打开 ChatGPT 授权页面。登录、选择工作区并允许使用 ChatGPT 套餐后回到这里即可。需要 ChatGPT Plus 或 Pro；令牌仅保存在控制层，客户端和工作节点均不持久化。")
+                Text("点击后会在浏览器中打开 ChatGPT 授权页面。登录、选择工作区并允许使用 ChatGPT 套餐后回到这里即可。需要 ChatGPT Plus 或 Pro；令牌仅保存在 harness-server，控制端、客户端和工作节点均不持久化。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

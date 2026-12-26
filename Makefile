@@ -34,7 +34,7 @@ test:
 test-directory:
 	cd server && go test -count=1 -tags desktopintegration -run '^TestDirectoryDesktop$$' -v
 
-e2e: control worker
+e2e: server control worker
 	python3 scripts/e2e_verify.py
 	python3 -B scripts/e2e_recovery.py
 

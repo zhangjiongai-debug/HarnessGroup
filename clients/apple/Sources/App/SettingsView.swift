@@ -72,8 +72,8 @@ struct SettingsView: View {
             }.padding(.vertical, 8)
             Divider()
             ZStack {
-                // Retain unsaved model edits when visiting another tab on the same control plane.
-                catalog { epID in ModelSettingsView(endpointID: epID) }
+                // Retain unsaved model edits when visiting another tab; models are unified on harness-server.
+                serverModels { ModelSettingsView(endpointID: effectiveEndpointID) }
                     .opacity(tab == .models ? 1 : 0)
                     .disabled(tab != .models)
                     .allowsHitTesting(tab == .models)
@@ -98,6 +98,32 @@ struct SettingsView: View {
             if settingsEndpointID.isEmpty {
                 settingsEndpointID = store.selectedEndpointID
             }
+        }
+    }
+
+    @ViewBuilder private func serverModels<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
+        if !store.usesServerModels {
+            catalog { _ in content() }
+        } else if store.directoryReady {
+            content().id(store.directory.address)
+        } else {
+            VStack(spacing: 12) {
+                if store.directoryBusy {
+                    ProgressView("正在连接 harness-server…")
+                } else {
+                    Label("尚未连接 harness-server", systemImage: "network.slash").font(.headline)
+                    Text(store.directory.address).foregroundStyle(.secondary)
+                    if let err = store.directoryError, !err.isEmpty {
+                        Text(err).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
+                    }
+                    HStack(spacing: 10) {
+                        Button("重试连接") { Task { await store.refreshDirectory() } }
+                        Button("配置目录服务") { tab = .endpoints }
+                    }
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

@@ -34,7 +34,7 @@ func (s *CatalogService) ListProviderModels(ctx context.Context, req *connect.Re
 		if id == "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("请选择模型配置"))
 		}
-		stored, err := s.store.GetModelProfile(ctx, id)
+		stored, err := s.getModelProfileWithSync(ctx, id)
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("模型配置不存在，请刷新控制层"))
 		}

@@ -53,6 +53,9 @@ final class EndpointStore: ObservableObject {
     @Published private(set) var directoryBusy = false
     @Published private(set) var directoryReady = false
     @Published private(set) var directoryError: String?
+    let usesServerModels: Bool
+    private(set) var serverClient: HarnessConnectClient?
+    @Published private(set) var serverModelProfiles: [ModelProfileDTO] = []
     private var directoryRequested = false
     private var pendingNotification: RunNotice?
     @Published var endpointStates: [String: EndpointConnectionState] = [:]
@@ -131,16 +134,24 @@ final class EndpointStore: ObservableObject {
     @Published private var pausedGoals = UserDefaults.standard.dictionary(forKey: "composer.pausedGoals") as? [String: Bool] ?? [:]
     @Published private var compressionIDs = UserDefaults.standard.dictionary(forKey: "settings.compressionIDs") as? [String: String] ?? [:]
     var compressionID: String {
-        get { compressionIDs[selectedEndpointID] ?? "" }
+        get {
+            let scope = modelCacheScope()
+            return compressionIDs[scope] ?? compressionIDs[selectedEndpointID] ?? ""
+        }
         set {
-            compressionIDs[selectedEndpointID] = newValue
+            compressionIDs[modelCacheScope()] = newValue
+            if !selectedEndpointID.isEmpty { compressionIDs[selectedEndpointID] = newValue }
             UserDefaults.standard.set(compressionIDs, forKey: "settings.compressionIDs")
         }
     }
     var auxiliaryID: String {
-        get { auxiliaryIDs[selectedEndpointID] ?? "" }
+        get {
+            let scope = modelCacheScope()
+            return auxiliaryIDs[scope] ?? auxiliaryIDs[selectedEndpointID] ?? ""
+        }
         set {
-            auxiliaryIDs[selectedEndpointID] = newValue
+            auxiliaryIDs[modelCacheScope()] = newValue
+            if !selectedEndpointID.isEmpty { auxiliaryIDs[selectedEndpointID] = newValue }
             UserDefaults.standard.set(auxiliaryIDs, forKey: "settings.auxiliaryIDs")
         }
     }
@@ -185,9 +196,16 @@ final class EndpointStore: ObservableObject {
         UserDefaults.standard.set(goals, forKey: "composer.goals")
     }
 
+    private func resolvedEvaluatorID(for endpointID: String) -> String {
+        evaluatorModels[modelCacheScope(for: endpointID)] ?? evaluatorModels[endpointID] ?? ""
+    }
+
     func setEvaluatorModelProfileID(_ id: String) {
         evaluatorModelProfileID = id
-        evaluatorModels[selectedEndpointID] = id.isEmpty ? nil : id
+        evaluatorModels[modelCacheScope()] = id.isEmpty ? nil : id
+        if !selectedEndpointID.isEmpty {
+            evaluatorModels[selectedEndpointID] = id.isEmpty ? nil : id
+        }
         UserDefaults.standard.set(evaluatorModels, forKey: "settings.evaluatorModelProfileIDs")
     }
     private var projectKey: String { "\(selectedEndpointID)/\(selectedProjectID)" }
@@ -1002,7 +1020,17 @@ final class EndpointStore: ObservableObject {
     }
 
     func modelProfiles(for endpointID: String) -> [ModelProfileDTO] {
-        endpointStates[endpointID]?.modelProfiles ?? (endpointID == selectedEndpointID ? modelProfiles : [])
+        if usesServerModels { return serverModelProfiles }
+        return endpointStates[endpointID]?.modelProfiles ?? (endpointID == selectedEndpointID ? modelProfiles : [])
+    }
+
+    var modelQueryClient: HarnessConnectClient? {
+        usesServerModels ? serverClient : activeClient
+    }
+
+    func modelCacheScope(for endpointID: String? = nil) -> String {
+        if usesServerModels { return directory.address }
+        return endpointID ?? selectedEndpointID
     }
 
     func mcpServers(for endpointID: String) -> [McpServerSpecDTO] {
@@ -1057,6 +1085,17 @@ final class EndpointStore: ObservableObject {
         }
     }
 
+    private func applyServerModelProfiles(_ list: [ModelProfileDTO]) {
+        serverModelProfiles = list
+        for key in Array(endpointStates.keys) {
+            endpointStates[key]?.modelProfiles = list
+        }
+        modelProfiles = list
+        if !modelProfiles.contains(where: { $0.id == selectedModelProfileID }) {
+            selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
+        }
+    }
+
     private func mirrorStateToActive(_ state: EndpointConnectionState) {
         activeClient = state.client
         isConnecting = state.isConnecting
@@ -1065,7 +1104,7 @@ final class EndpointStore: ObservableObject {
         projects = state.projects
         sessions = state.sessions
         workers = state.workers
-        modelProfiles = state.modelProfiles
+        modelProfiles = usesServerModels ? serverModelProfiles : state.modelProfiles
         mcpServers = state.mcpServers
         if !modelProfiles.contains(where: { $0.id == selectedModelProfileID }) {
             selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
@@ -1076,6 +1115,7 @@ final class EndpointStore: ObservableObject {
 
     init(endpoints initial: [EndpointConfig]? = nil, directoryFile: URL? = nil) {
         self.directoryFile = directoryFile ?? Self.defaultDirectoryFile
+        self.usesServerModels = (initial == nil)
         if let initial, let first = initial.first {
             endpoints = initial
             selectedEndpointID = first.id
@@ -1089,7 +1129,7 @@ final class EndpointStore: ObservableObject {
                 directoryError = "读取本机 harness-server 配置失败，请重新设置。"
             }
         }
-        evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
+        evaluatorModelProfileID = resolvedEvaluatorID(for: selectedEndpointID)
     }
 
     @Published private(set) var hasUserID = false
@@ -1170,7 +1210,7 @@ final class EndpointStore: ObservableObject {
                 targetEndpointID = available.first?.id ?? selectedEndpointID
             }
             selectedEndpointID = targetEndpointID
-            evaluatorModelProfileID = evaluatorModels[targetEndpointID] ?? ""
+            evaluatorModelProfileID = resolvedEvaluatorID(for: targetEndpointID)
             if let state = endpointStates[targetEndpointID] {
                 mirrorStateToActive(state)
                 if let pos = latest?.1, available[latest!.0].id == targetEndpointID,
@@ -1243,6 +1283,8 @@ final class EndpointStore: ObservableObject {
                 if rename(tmp.path, file.path) != 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
                 directory = config
                 directoryReady = false
+                serverClient = nil
+                applyServerModelProfiles([])
                 applyDirectory([])
             }
             try await performDirectoryRequest(.list)
@@ -1256,16 +1298,31 @@ final class EndpointStore: ObservableObject {
         directoryBusy = true
         directoryError = nil
         let list: [EndpointConfig]
+        let fetchedProfiles: [ModelProfileDTO]?
+        let nextServerClient: HarnessConnectClient?
         do {
             list = try await directory.request(operation)
+            if let root = ControlDirectory.normalized(directory.address) {
+                let sClient = HarnessConnectClient(baseURL: root, bearerToken: directory.token)
+                nextServerClient = sClient
+                fetchedProfiles = try? await sClient.listModelProfiles()
+            } else {
+                nextServerClient = nil
+                fetchedProfiles = nil
+            }
         } catch {
             directoryBusy = false
             directoryError = error.localizedDescription
             throw error
         }
+        serverClient = nextServerClient
+        if let fetchedProfiles {
+            applyServerModelProfiles(fetchedProfiles)
+        }
         directoryBusy = false
         directoryReady = true
         applyDirectory(list)
+        Task { await self.refreshReasoningCatalogs() }
     }
 
     private func applyDirectory(_ list: [EndpointConfig]) {
@@ -1290,7 +1347,7 @@ final class EndpointStore: ObservableObject {
         endpoints = list
         if reset {
             if new[selectedEndpointID] == nil { selectedEndpointID = list.first?.id ?? "" }
-            evaluatorModelProfileID = evaluatorModels[selectedEndpointID] ?? ""
+            evaluatorModelProfileID = resolvedEvaluatorID(for: selectedEndpointID)
         }
         guard hasUserID, !list.isEmpty else { return }
         if reset || (!isConnected && !isConnecting) {
@@ -1405,7 +1462,7 @@ final class EndpointStore: ObservableObject {
         selectedEndpointID = id
         selectedProjectID = "default"
         selectedModelProfileID = ""
-        evaluatorModelProfileID = evaluatorModels[id] ?? ""
+        evaluatorModelProfileID = resolvedEvaluatorID(for: id)
         memories = []
         skills = []
         let revision = connectionRevision
@@ -1427,7 +1484,7 @@ final class EndpointStore: ObservableObject {
         activeClient = nil
         systemInfo = nil
         projects = []
-        modelProfiles = []
+        if !usesServerModels { modelProfiles = [] }
         mcpServers = []
         sessions = []
         workers = []
@@ -1451,7 +1508,7 @@ final class EndpointStore: ObservableObject {
         selectedEndpointID = endpointID
         selectedProjectID = projectID
         selectedModelProfileID = ""
-        evaluatorModelProfileID = evaluatorModels[endpointID] ?? ""
+        evaluatorModelProfileID = resolvedEvaluatorID(for: endpointID)
         memories = []
         skills = []
         let revision = selectionRevision
@@ -1465,7 +1522,7 @@ final class EndpointStore: ObservableObject {
             activeClient = nil
             systemInfo = nil
             projects = []
-            modelProfiles = []
+            if !usesServerModels { modelProfiles = [] }
             mcpServers = []
             sessions = []
             workers = []
@@ -1522,19 +1579,27 @@ final class EndpointStore: ObservableObject {
         do {
             let client = endpointStates[id]?.client ?? HarnessConnectClient(baseURL: ep.baseURL)
             let info = try await client.getSystemInfo()
+            let sClient = usesServerModels ? serverClient : nil
+            let srvAddr = usesServerModels ? (ControlDirectory.normalized(directory.address) ?? "") : ""
+            if usesServerModels && !srvAddr.isEmpty {
+                Task { try? await client.reloadControlModels(serverURL: srvAddr) }
+            }
             async let projsTask = client.listProjects()
-            async let profsTask = client.listModelProfiles()
+            async let profsTask = (sClient ?? client).listModelProfiles()
             async let mcpsTask = client.listMcpServers()
             async let workersTask = client.listWorkers()
             async let sessTask = client.listSessions()
 
             let (projs, profs, mcps, nodes, sessList) = try await (projsTask, profsTask, mcpsTask, workersTask, sessTask)
             guard endpoint(for: id)?.baseURL == ep.baseURL else { return }
+            if usesServerModels {
+                applyServerModelProfiles(profs)
+            }
             updateEndpointState(id) {
                 $0.client = client
                 $0.systemInfo = info
                 $0.projects = projs
-                $0.modelProfiles = profs
+                $0.modelProfiles = usesServerModels ? self.serverModelProfiles : profs
                 $0.mcpServers = mcps
                 $0.workers = nodes
                 $0.sessions = sessList
@@ -1544,7 +1609,7 @@ final class EndpointStore: ObservableObject {
             Task { await self.refreshReasoningCatalogs(endpointID: id) }
             if focus && revision == connectionRevision {
                 selectedEndpointID = id
-                evaluatorModelProfileID = evaluatorModels[id] ?? ""
+                evaluatorModelProfileID = resolvedEvaluatorID(for: id)
                 if let state = endpointStates[id] {
                     mirrorStateToActive(state)
                 }
@@ -1580,15 +1645,19 @@ final class EndpointStore: ObservableObject {
         guard let client = activeClient else { return }
         let epID = selectedEndpointID
         do {
+            let sClient = usesServerModels ? serverClient : nil
             async let projsTask = client.listProjects()
-            async let profsTask = client.listModelProfiles()
+            async let profsTask = (sClient ?? client).listModelProfiles()
             async let mcpsTask = client.listMcpServers()
 
             let (projs, profs, mcps) = try await (projsTask, profsTask, mcpsTask)
             guard client === activeClient else { return }
+            if usesServerModels {
+                applyServerModelProfiles(profs)
+            }
             updateEndpointState(epID) {
                 $0.projects = projs
-                $0.modelProfiles = profs
+                $0.modelProfiles = usesServerModels ? self.serverModelProfiles : profs
                 $0.mcpServers = mcps
             }
             Task { await self.refreshReasoningCatalogs(endpointID: epID) }
@@ -2571,21 +2640,54 @@ final class EndpointStore: ObservableObject {
         return client
     }
 
+    private func modelConfigClient(for endpointID: String) throws -> HarnessConnectClient {
+        if usesServerModels {
+            if let sClient = serverClient { return sClient }
+            if directoryReady, let root = ControlDirectory.normalized(directory.address) {
+                let sClient = HarnessConnectClient(baseURL: root, bearerToken: directory.token)
+                serverClient = sClient
+                return sClient
+            }
+            throw DirectoryError(message: "尚未连接到 harness-server，请先在「集群管理」检查目录服务地址。")
+        }
+        return try settingsClient(for: endpointID)
+    }
+
+    private func verifySameModelClient(_ expected: HarnessConnectClient, endpointID: String) throws {
+        if usesServerModels {
+            guard serverClient === expected else { throw CancellationError() }
+        } else {
+            guard self.client(for: endpointID) === expected else { throw CancellationError() }
+        }
+    }
+
+    func reloadAllConnectedControlModels() async {
+        guard usesServerModels, let srvAddr = ControlDirectory.normalized(directory.address) else { return }
+        let clients = endpoints.compactMap { client(for: $0.id) }
+        await withTaskGroup(of: Void.self) { group in
+            for c in clients {
+                group.addTask {
+                    try? await c.reloadControlModels(serverURL: srvAddr)
+                }
+            }
+        }
+    }
+
     func testModel(_ id: String, endpointID: String) async throws {
-        let client = try settingsClient(for: endpointID)
+        let client = try modelConfigClient(for: endpointID)
         try await client.testModel(id)
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        try verifySameModelClient(client, endpointID: endpointID)
     }
 
     func listProviderModels(_ source: ModelCatalog.Source, endpointID: String) async throws -> [CatalogModel] {
-        let client = try settingsClient(for: endpointID)
+        let client = try modelConfigClient(for: endpointID)
         let models = try await client.listProviderModels(source)
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        try verifySameModelClient(client, endpointID: endpointID)
         return models
     }
 
     func reasoningOptions(for profile: ModelProfileDTO) -> ReasoningOptions {
-        ReasoningOptions(profile: profile, catalog: ModelCatalog.cached(endpointID: selectedEndpointID, profile: profile))
+        ReasoningOptions(profile: profile, catalog: ModelCatalog.cached(endpointID: modelCacheScope(), profile: profile))
     }
 
     func reasoningLevel(for profile: ModelProfileDTO) -> ReasoningLevel {
@@ -2614,11 +2716,16 @@ final class EndpointStore: ObservableObject {
 
     func refreshReasoningCatalogs(endpointID: String? = nil) async {
         let epID = endpointID ?? selectedEndpointID
+        let scope = modelCacheScope(for: epID)
         for profile in modelProfiles(for: epID) where profile.kind == .chatGPT && profile.isCredentialReady {
-            guard !Task.isCancelled, isEndpointConnected(epID) else { return }
+            if usesServerModels {
+                guard !Task.isCancelled, directoryReady else { return }
+            } else {
+                guard !Task.isCancelled, isEndpointConnected(epID) else { return }
+            }
             if let models = try? await listProviderModels(.saved(id: profile.id), endpointID: epID), !models.isEmpty {
-                ModelCatalog.cache(models, endpointID: epID, profile: profile)
-                if epID == selectedEndpointID { objectWillChange.send() }
+                ModelCatalog.cache(models, endpointID: scope, profile: profile)
+                if usesServerModels || epID == selectedEndpointID { objectWillChange.send() }
             }
         }
     }
@@ -2675,42 +2782,76 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    func refreshModelProfiles(endpointID: String) async throws -> [ModelProfileDTO] {
-        let client = try settingsClient(for: endpointID)
+    func refreshModelProfiles(endpointID: String = "") async throws -> [ModelProfileDTO] {
+        let client = try modelConfigClient(for: endpointID)
         let profiles = try await client.listModelProfiles()
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
-        updateEndpointState(endpointID) { $0.modelProfiles = profiles }
+        try verifySameModelClient(client, endpointID: endpointID)
+        if usesServerModels {
+            applyServerModelProfiles(profiles)
+        } else {
+            updateEndpointState(endpointID) { $0.modelProfiles = profiles }
+        }
         return profiles
     }
 
-    func saveModelProfile(_ profile: ModelProfileDTO, apiKey: String, endpointID: String) async throws -> ModelProfileDTO {
-        let client = try settingsClient(for: endpointID)
+    func saveModelProfile(_ profile: ModelProfileDTO, apiKey: String, endpointID: String = "") async throws -> ModelProfileDTO {
+        let client = try modelConfigClient(for: endpointID)
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = try await client.upsertModelProfile(profile, apiKey: key.isEmpty ? nil : key)
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
-        updateEndpointState(endpointID) { state in
+        try verifySameModelClient(client, endpointID: endpointID)
+        if usesServerModels {
+            var next = serverModelProfiles
             if saved.isDefault {
-                for index in state.modelProfiles.indices { state.modelProfiles[index].isDefault = false }
+                for index in next.indices { next[index].isDefault = false }
             }
-            if let index = state.modelProfiles.firstIndex(where: { $0.id == saved.id }) {
-                state.modelProfiles[index] = saved
+            if let index = next.firstIndex(where: { $0.id == saved.id }) {
+                next[index] = saved
             } else {
-                state.modelProfiles.append(saved)
+                next.append(saved)
             }
+            applyServerModelProfiles(next)
+            Task { await self.reloadAllConnectedControlModels() }
+        } else {
+            updateEndpointState(endpointID) { state in
+                if saved.isDefault {
+                    for index in state.modelProfiles.indices { state.modelProfiles[index].isDefault = false }
+                }
+                if let index = state.modelProfiles.firstIndex(where: { $0.id == saved.id }) {
+                    state.modelProfiles[index] = saved
+                } else {
+                    state.modelProfiles.append(saved)
+                }
+            }
+            if endpointID == selectedEndpointID && selectedModelProfileID.isEmpty { selectedModelProfileID = saved.id }
         }
-        if endpointID == selectedEndpointID && selectedModelProfileID.isEmpty { selectedModelProfileID = saved.id }
         return saved
+    }
+
+    func billingSettings(
+        _ profile: ModelProfileDTO,
+        action: String,
+        account: String = "",
+        secret: String = "",
+        endpointID: String = ""
+    ) async throws -> Bool {
+        let client = try modelConfigClient(for: endpointID)
+        let configured = try await client.billingSettings(profile, action: action, account: account, secret: secret)
+        try verifySameModelClient(client, endpointID: endpointID)
+        if usesServerModels && action != "status" {
+            Task { await self.reloadAllConnectedControlModels() }
+        }
+        return configured
     }
 
     func startChatGptOAuth(
         profileID: String,
         redirectURI: String,
         forceConsent: Bool,
-        endpointID: String
+        endpointID: String = ""
     ) async throws -> (authorizeURL: URL, state: String) {
-        let client = try settingsClient(for: endpointID)
+        let client = try modelConfigClient(for: endpointID)
         let res = try await client.startChatGptOAuth(profileID: profileID, redirectURI: redirectURI, forceConsent: forceConsent)
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        try verifySameModelClient(client, endpointID: endpointID)
         return res
     }
 
@@ -2720,9 +2861,9 @@ final class EndpointStore: ObservableObject {
         code: String,
         clientID: String?,
         scope: String?,
-        endpointID: String
+        endpointID: String = ""
     ) async throws -> ModelProfileDTO {
-        let client = try settingsClient(for: endpointID)
+        let client = try modelConfigClient(for: endpointID)
         let updated = try await client.completeChatGptOAuth(
             profileID: profileID,
             state: state,
@@ -2730,12 +2871,23 @@ final class EndpointStore: ObservableObject {
             clientID: clientID,
             scope: scope
         )
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
-        updateEndpointState(endpointID) { st in
-            if let index = st.modelProfiles.firstIndex(where: { $0.id == updated.id }) {
-                st.modelProfiles[index] = updated
+        try verifySameModelClient(client, endpointID: endpointID)
+        if usesServerModels {
+            var next = serverModelProfiles
+            if let index = next.firstIndex(where: { $0.id == updated.id }) {
+                next[index] = updated
             } else {
-                st.modelProfiles.append(updated)
+                next.append(updated)
+            }
+            applyServerModelProfiles(next)
+            Task { await self.reloadAllConnectedControlModels() }
+        } else {
+            updateEndpointState(endpointID) { st in
+                if let index = st.modelProfiles.firstIndex(where: { $0.id == updated.id }) {
+                    st.modelProfiles[index] = updated
+                } else {
+                    st.modelProfiles.append(updated)
+                }
             }
         }
         return updated
@@ -2743,33 +2895,74 @@ final class EndpointStore: ObservableObject {
 
     func signOutChatGptOAuth(
         profileID: String,
-        endpointID: String
+        endpointID: String = ""
     ) async throws -> (profile: ModelProfileDTO, remoteRevoked: Bool) {
-        let client = try settingsClient(for: endpointID)
+        let client = try modelConfigClient(for: endpointID)
         let res = try await client.signOutChatGptOAuth(profileID: profileID)
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
-        updateEndpointState(endpointID) { st in
-            if let index = st.modelProfiles.firstIndex(where: { $0.id == res.profile.id }) {
-                st.modelProfiles[index] = res.profile
+        try verifySameModelClient(client, endpointID: endpointID)
+        if usesServerModels {
+            var next = serverModelProfiles
+            if let index = next.firstIndex(where: { $0.id == res.profile.id }) {
+                next[index] = res.profile
+            }
+            applyServerModelProfiles(next)
+            Task { await self.reloadAllConnectedControlModels() }
+        } else {
+            updateEndpointState(endpointID) { st in
+                if let index = st.modelProfiles.firstIndex(where: { $0.id == res.profile.id }) {
+                    st.modelProfiles[index] = res.profile
+                }
             }
         }
         return res
     }
 
-    func deleteModelProfile(_ id: String, endpointID: String) async throws {
-        let client = try settingsClient(for: endpointID)
+    func deleteModelProfile(_ id: String, endpointID: String = "") async throws {
+        let client = try modelConfigClient(for: endpointID)
         try await client.deleteModelProfile(id)
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
+        try verifySameModelClient(client, endpointID: endpointID)
+        let scope = modelCacheScope(for: endpointID)
         if let item = modelProfiles(for: endpointID).first(where: { $0.id == id }) {
-            ModelCatalog.cache([], endpointID: endpointID, profile: item)
+            ModelCatalog.cache([], endpointID: scope, profile: item)
         }
-        updateEndpointState(endpointID) { st in
-            st.modelProfiles.removeAll { $0.id == id }
+        if usesServerModels {
+            var next = serverModelProfiles
+            next.removeAll { $0.id == id }
+            if selectedModelProfileID == id { sessionEffort = nil }
+            applyServerModelProfiles(next)
+            Task { await self.reloadAllConnectedControlModels() }
+        } else {
+            updateEndpointState(endpointID) { st in
+                st.modelProfiles.removeAll { $0.id == id }
+            }
+            if endpointID == selectedEndpointID && selectedModelProfileID == id {
+                sessionEffort = nil
+                selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
+            }
         }
-        if endpointID == selectedEndpointID && selectedModelProfileID == id {
-            sessionEffort = nil
-            selectedModelProfileID = modelProfiles.first(where: \.isDefault)?.id ?? modelProfiles.first?.id ?? ""
+    }
+
+    func previewControlLegacyModels(controlURL: String) async throws -> LegacyControlModelsPreviewDTO {
+        guard let normalized = ControlDirectory.normalized(controlURL) else {
+            throw DirectoryError(message: "请输入有效的控制端 HTTP(S) 地址。")
         }
+        let controlClient = HarnessConnectClient(baseURL: normalized)
+        return try await controlClient.fetchLegacyControlModelsPreview()
+    }
+
+    func migrateControlModelsToServer(controlURL: String) async throws -> (result: ServerImportModelsResultDTO, includesSecrets: Bool) {
+        guard let normalized = ControlDirectory.normalized(controlURL) else {
+            throw DirectoryError(message: "请输入有效的控制端 HTTP(S) 地址。")
+        }
+        let sClient = try modelConfigClient(for: "")
+        let controlClient = HarnessConnectClient(baseURL: normalized)
+        let exported = try await controlClient.exportLegacyControlModelsRaw()
+        let imported = try await sClient.importModelsBundleToServer(exported.rawBundle)
+        try verifySameModelClient(sClient, endpointID: "")
+        applyServerModelProfiles(imported.profiles)
+        await reloadAllConnectedControlModels()
+        Task { await self.refreshReasoningCatalogs() }
+        return (imported, exported.includesSecrets)
     }
 
     func saveMcpServer(_ server: McpServerSpecDTO, preserveSecretKeys: [String] = [], endpointID: String) async throws {

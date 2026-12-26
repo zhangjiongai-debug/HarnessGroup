@@ -1911,6 +1911,63 @@ struct ModelProfileDTO: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+struct LegacyControlModelPreviewItemDTO: Decodable, Identifiable, Equatable, Sendable {
+    var profile: ModelProfileDTO
+    var hasApiKey: Bool
+    var hasBilling: Bool
+    var hasOAuth: Bool
+
+    var id: String { profile.id }
+
+    enum CodingKeys: String, CodingKey { case profile, hasApiKey, hasBilling, hasOAuth }
+    init(profile: ModelProfileDTO, hasApiKey: Bool, hasBilling: Bool, hasOAuth: Bool) {
+        self.profile = profile
+        self.hasApiKey = hasApiKey
+        self.hasBilling = hasBilling
+        self.hasOAuth = hasOAuth
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        profile = try c.decode(ModelProfileDTO.self, forKey: .profile)
+        hasApiKey = (try? c.decodeIfPresent(Bool.self, forKey: .hasApiKey)) ?? profile.hasApiKey
+        hasBilling = (try? c.decodeIfPresent(Bool.self, forKey: .hasBilling)) ?? false
+        hasOAuth = (try? c.decodeIfPresent(Bool.self, forKey: .hasOAuth)) ?? profile.oauthConnected
+    }
+}
+
+struct LegacyControlModelsPreviewDTO: Decodable, Equatable, Sendable {
+    var supported: Bool = true
+    var hasLegacyTable: Bool = true
+    var profiles: [LegacyControlModelPreviewItemDTO] = []
+
+    enum CodingKeys: String, CodingKey { case supported, hasLegacyTable, profiles }
+    init(supported: Bool = true, hasLegacyTable: Bool = true, profiles: [LegacyControlModelPreviewItemDTO] = []) {
+        self.supported = supported
+        self.hasLegacyTable = hasLegacyTable
+        self.profiles = profiles
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        supported = (try? c.decodeIfPresent(Bool.self, forKey: .supported)) ?? true
+        hasLegacyTable = (try? c.decodeIfPresent(Bool.self, forKey: .hasLegacyTable)) ?? true
+        profiles = (try? c.decodeIfPresent([LegacyControlModelPreviewItemDTO].self, forKey: .profiles)) ?? []
+    }
+}
+
+struct ServerImportModelsResultDTO: Decodable, Equatable, Sendable {
+    var migratedCount: Int = 0
+    var credentialsCount: Int = 0
+    var profiles: [ModelProfileDTO] = []
+
+    enum CodingKeys: String, CodingKey { case migratedCount, credentialsCount, profiles }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        migratedCount = (try? c.decodeIfPresent(Int.self, forKey: .migratedCount)) ?? 0
+        credentialsCount = (try? c.decodeIfPresent(Int.self, forKey: .credentialsCount)) ?? 0
+        profiles = (try? c.decodeIfPresent([ModelProfileDTO].self, forKey: .profiles)) ?? []
+    }
+}
+
 enum UpdatePhaseDTO: String, Codable, Equatable, Sendable {
     case unspecified = "UPDATE_PHASE_UNSPECIFIED"
     case idle = "UPDATE_PHASE_IDLE"

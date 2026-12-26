@@ -54,7 +54,7 @@ func (s *CatalogService) providerBalance(w http.ResponseWriter, r *http.Request)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	stored, err := s.store.GetModelProfile(ctx, in.ProfileID)
+	stored, err := s.getModelProfileWithSync(ctx, in.ProfileID)
 	if err != nil || stored.Profile.Kind == v1.ProviderKind_PROVIDER_KIND_CHATGPT {
 		w.WriteHeader(404)
 		return

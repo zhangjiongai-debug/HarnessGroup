@@ -272,6 +272,17 @@ struct ClientKitTestRunner {
             let data = try JSONEncoder().encode(invalid)
             assert((try? ControlDirectory.decode(data)) == nil)
         }
+        let previewRaw = Data(#"""
+        {"supported":true,"hasLegacyTable":true,"profiles":[{"profile":{"id":"qwen","name":"千问","kind":"PROVIDER_KIND_OPENAI_COMPATIBLE","baseUrl":"https://dashscope.aliyuncs.com/compatible-mode/v1","model":"qwen-max","hasApiKey":true,"isDefault":true},"hasApiKey":true,"hasBilling":true,"hasOAuth":false}]}
+        """#.utf8)
+        let preview = try JSONDecoder().decode(LegacyControlModelsPreviewDTO.self, from: previewRaw)
+        assert(preview.supported && preview.hasLegacyTable && preview.profiles.count == 1)
+        assert(preview.profiles[0].hasApiKey && preview.profiles[0].hasBilling && !preview.profiles[0].hasOAuth)
+        let importRaw = Data(#"""
+        {"migratedCount":2,"credentialsCount":1,"profiles":[{"id":"qwen","name":"千问","model":"qwen-max","isDefault":true}]}
+        """#.utf8)
+        let imported = try JSONDecoder().decode(ServerImportModelsResultDTO.self, from: importRaw)
+        assert(imported.migratedCount == 2 && imported.credentialsCount == 1 && imported.profiles.count == 1)
     }
 
     static func main() async throws {
