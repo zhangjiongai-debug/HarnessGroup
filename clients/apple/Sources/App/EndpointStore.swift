@@ -3080,11 +3080,20 @@ extension EndpointStore {
 
     func applyBrowserState(_ st: BrowserPageStateDTO, activateIfActive: Bool) {
         if !st.sessionId.isEmpty && st.sessionId != selectedSessionID { return }
+        let wasFloatingForUser = browserFloating && (
+            browserState?.controller == .user || !(browserState?.handoffReason.isEmpty ?? true)
+        )
         browserState = st
         if !st.active {
+            browserFrames.reset()
+            if wasFloatingForUser && !st.errorMessage.isEmpty {
+                // Keep the floating window visible so the user sees the unexpected-close error
+                // instead of the window silently vanishing mid-login.
+                syncBrowserStreaming()
+                return
+            }
             browserOpenedManually = false
             browserFloatDismissed = false
-            browserFrames.reset()
             if browserFloating {
                 browserFloating = false
                 browserWindow.hide()

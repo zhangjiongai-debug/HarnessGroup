@@ -318,15 +318,42 @@ async fn run_worker_tunnel_loop(
     let live_tunnel_tx: Arc<Mutex<Option<mpsc::Sender<WorkerToControlFrame>>>> =
         Arc::new(Mutex::new(None));
 
-    // Forward ephemeral browser screencast frames & state to both QUIC direct subscribers
-    // and the live Control Plane tunnel stream (non-blocking drop-if-full backpressure).
+    // Isolate high-bandwidth browser JPEG frames from control-plane RunEvents:
+    // 1. Always fan out to QUIC direct subscribers.
+    // 2. Pure state updates (no JPEG) go directly to the live Control Plane tunnel.
+    // 3. JPEG frames are skipped on the Control Plane tunnel while a QUIC direct
+    //    subscriber is active for the session, and otherwise stored in a latest-frame
+    //    slot drained at lowest priority so they can never head-of-line block RunEvents.
+    let relay_browser_frame: Arc<std::sync::Mutex<Option<WorkerToControlFrame>>> =
+        Arc::new(std::sync::Mutex::new(None));
+    let relay_browser_notify = Arc::new(tokio::sync::Notify::new());
     {
         let live_tx_browser = Arc::clone(&live_tunnel_tx);
         let quic_browser_tx = quic_server.as_ref().map(|s| s.browser_broadcaster());
+        let quic_active_sessions = quic_server.as_ref().map(|s| s.active_browser_sessions());
+        let relay_slot = Arc::clone(&relay_browser_frame);
+        let relay_notify = Arc::clone(&relay_browser_notify);
         browser
             .set_stream_sink(Some(Arc::new(move |ev| {
                 if let Some(ref qtx) = quic_browser_tx {
                     let _ = qtx.send(ev.clone());
+                }
+                let is_jpeg = !ev.jpeg_frame.is_empty();
+                if is_jpeg {
+                    let has_quic = quic_active_sessions
+                        .as_ref()
+                        .is_some_and(|m| m.get(&ev.session_id).is_some_and(|v| *v > 0));
+                    if has_quic {
+                        return;
+                    }
+                    let frame = WorkerToControlFrame {
+                        frame: Some(worker_to_control_frame::Frame::BrowserStream(ev)),
+                    };
+                    if let Ok(mut slot) = relay_slot.lock() {
+                        *slot = Some(frame);
+                    }
+                    relay_notify.notify_one();
+                    return;
                 }
                 let frame = WorkerToControlFrame {
                     frame: Some(worker_to_control_frame::Frame::BrowserStream(ev)),
@@ -464,6 +491,7 @@ async fn run_worker_tunnel_loop(
         let mut hb_interval = tokio::time::interval(Duration::from_secs(10));
         loop {
             tokio::select! {
+                biased;
                 _ = shutdown.cancelled() => break,
                 Some(frame) = task_out_rx.recv(), if outbox.sent == outbox.frames.len() && outbox.bytes < EVENT_WINDOW_BYTES => {
                     outbox.push(frame);
@@ -787,6 +815,12 @@ async fn run_worker_tunnel_loop(
                             });
                         }
                         None => {}
+                    }
+                }
+                _ = relay_browser_notify.notified(), if ready && stream_tx.capacity() >= 508 => {
+                    let latest = relay_browser_frame.lock().ok().and_then(|mut s| s.take());
+                    if let Some(frame) = latest {
+                        let _ = stream_tx.try_send(frame);
                     }
                 }
             }

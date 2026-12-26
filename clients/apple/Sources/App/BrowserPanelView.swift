@@ -1,6 +1,65 @@
 import AppKit
 import SwiftUI
 
+/// Decodes JPEG payloads off the main thread and coalesces superseded frames.
+private final class BrowserFrameDecoder: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.harnessgroup.browser.jpegdecode", qos: .userInteractive)
+    private let lock = NSLock()
+    private var pending: (data: Data, width: Double, height: Double, seq: UInt64, generation: UInt64)?
+    private var decoding = false
+    private var generation: UInt64 = 0
+
+    func enqueue(
+        jpegData: Data,
+        width: Double,
+        height: Double,
+        seq: UInt64,
+        onDecoded: @escaping @Sendable (NSImage?, Double, Double, UInt64, UInt64) -> Void
+    ) {
+        lock.lock()
+        let gen = generation
+        if let existing = pending, existing.generation == gen, existing.seq > seq {
+            lock.unlock()
+            return
+        }
+        pending = (jpegData, width, height, seq, gen)
+        let shouldStart = !decoding
+        if shouldStart { decoding = true }
+        lock.unlock()
+        if shouldStart {
+            drain(onDecoded: onDecoded)
+        }
+    }
+
+    func reset() -> UInt64 {
+        lock.lock()
+        generation &+= 1
+        let gen = generation
+        pending = nil
+        lock.unlock()
+        return gen
+    }
+
+    private func drain(onDecoded: @escaping @Sendable (NSImage?, Double, Double, UInt64, UInt64) -> Void) {
+        queue.async { [weak self] in
+            while let self {
+                self.lock.lock()
+                guard let next = self.pending else {
+                    self.decoding = false
+                    self.lock.unlock()
+                    return
+                }
+                self.pending = nil
+                let currentGen = self.generation
+                self.lock.unlock()
+                if next.generation != currentGen { continue }
+                let decoded = NSImage(data: next.data)
+                onDecoded(decoded, next.width, next.height, next.seq, next.generation)
+            }
+        }
+    }
+}
+
 /// Publishes live screencast frames received over Control Plane -> Worker without re-rendering the entire app.
 @MainActor
 final class RemoteBrowserFrameModel: ObservableObject {
@@ -8,17 +67,27 @@ final class RemoteBrowserFrameModel: ObservableObject {
     @Published var size = CGSize(width: 1280, height: 860)
     @Published var frames: UInt64 = 0
 
+    private let decoder = BrowserFrameDecoder()
+    private var generation: UInt64 = 0
+
     func update(jpegData: Data, width: Double, height: Double, seq: UInt64) {
-        if let img = NSImage(data: jpegData) {
-            image = img
+        decoder.enqueue(jpegData: jpegData, width: width, height: height, seq: seq) { [weak self] decoded, w, h, frameSeq, gen in
+            Task { @MainActor [weak self] in
+                guard let self, self.generation == gen else { return }
+                if frameSeq < self.frames { return }
+                if let decoded {
+                    self.image = decoded
+                }
+                if w > 0 && h > 0 {
+                    self.size = CGSize(width: w, height: h)
+                }
+                self.frames = frameSeq
+            }
         }
-        if width > 0 && height > 0 {
-            size = CGSize(width: width, height: height)
-        }
-        frames = seq
     }
 
     func reset() {
+        generation = decoder.reset()
         image = nil
         size = CGSize(width: 1280, height: 860)
         frames = 0
@@ -278,6 +347,7 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     var interactive = false
     var onInput: ((BrowserInputEventDTO) -> Void)?
     private var marked = NSMutableAttributedString()
+    private var lastDragSentAt: TimeInterval = 0
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { interactive }
@@ -351,6 +421,9 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastDragSentAt >= 0.025 else { return }
+        lastDragSentAt = now
         sendMouse(.mouseMoved, event)
     }
 

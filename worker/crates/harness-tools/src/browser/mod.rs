@@ -91,6 +91,13 @@ impl BrowserPage {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ControlWaitOutcome {
+    ReturnedToAi,
+    PageClosedByUser,
+    PageClosedUnexpectedly,
+}
+
 struct BrowserInner {
     connection: Option<Arc<CdpConnection>>,
     process: Option<Child>,
@@ -99,6 +106,8 @@ struct BrowserInner {
     pages: HashMap<String, BrowserPage>,
     streaming_sessions: HashSet<String>,
     stream_sink: Option<BrowserStreamSink>,
+    /// Tracks how a session's page was last removed: `true` = explicit user close, `false` = unexpected.
+    last_page_close: HashMap<String, bool>,
 }
 
 /// Manages a single isolated headless Chromium instance on a Worker node,
@@ -147,6 +156,7 @@ impl BrowserManager {
                 pages: HashMap::new(),
                 streaming_sessions: HashSet::new(),
                 stream_sink: None,
+                last_page_close: HashMap::new(),
             })),
             launch_lock: Mutex::new(()),
             control_notify: Arc::new(Notify::new()),
@@ -319,7 +329,11 @@ impl BrowserManager {
         let closed_sessions: Vec<String> = {
             let mut guard = self.inner.lock().await;
             guard.connection = None;
-            guard.pages.drain().map(|(sid, _)| sid).collect()
+            let sids: Vec<String> = guard.pages.drain().map(|(sid, _)| sid).collect();
+            for sid in &sids {
+                guard.last_page_close.insert(sid.clone(), false);
+            }
+            sids
         };
         // Never leave waiters hanging if Chromium crashes, and never auto-approve anything.
         self.control_notify.notify_waiters();
@@ -426,6 +440,7 @@ impl BrowserManager {
                 target_id.clone(),
                 cdp_session_id.clone(),
             );
+            guard.last_page_close.remove(session_id);
             guard.pages.insert(session_id.to_string(), page);
             (
                 guard.user_agent.clone(),
@@ -434,43 +449,7 @@ impl BrowserManager {
             )
         };
 
-        let _ = conn
-            .send("Page.enable", json!({}), Some(&cdp_session_id), Duration::from_secs(10))
-            .await;
-        let _ = conn
-            .send(
-                "Page.addScriptToEvaluateOnNewDocument",
-                json!({ "source": SAME_TAB_SCRIPT }),
-                Some(&cdp_session_id),
-                Duration::from_secs(10),
-            )
-            .await;
-        if let Some(ua) = user_agent {
-            let mut ov = json!({
-                "userAgent": ua,
-                "acceptLanguage": ACCEPT_LANGUAGE,
-                "platform": ua_platform(),
-            });
-            if let (Some(meta), Some(obj)) = (ua_meta, ov.as_object_mut()) {
-                obj.insert("userAgentMetadata".to_string(), meta);
-            }
-            let _ = conn
-                .send(
-                    "Emulation.setUserAgentOverride",
-                    ov,
-                    Some(&cdp_session_id),
-                    Duration::from_secs(10),
-                )
-                .await;
-        }
-        let _ = conn
-            .send(
-                "Page.addScriptToEvaluateOnNewDocument",
-                json!({ "source": STEALTH_SCRIPT }),
-                Some(&cdp_session_id),
-                Duration::from_secs(10),
-            )
-            .await;
+        Self::setup_page_session(&conn, &cdp_session_id, user_agent, ua_meta).await;
 
         if should_stream {
             self.start_screencast_for(&conn, session_id, &cdp_session_id)
@@ -489,9 +468,55 @@ impl BrowserManager {
         Ok(page)
     }
 
+    async fn setup_page_session(
+        conn: &CdpConnection,
+        cdp_session_id: &str,
+        user_agent: Option<String>,
+        ua_meta: Option<Value>,
+    ) {
+        let _ = conn
+            .send("Page.enable", json!({}), Some(cdp_session_id), Duration::from_secs(10))
+            .await;
+        let _ = conn
+            .send(
+                "Page.addScriptToEvaluateOnNewDocument",
+                json!({ "source": SAME_TAB_SCRIPT }),
+                Some(cdp_session_id),
+                Duration::from_secs(10),
+            )
+            .await;
+        if let Some(ua) = user_agent {
+            let mut ov = json!({
+                "userAgent": ua,
+                "acceptLanguage": ACCEPT_LANGUAGE,
+                "platform": ua_platform(),
+            });
+            if let (Some(meta), Some(obj)) = (ua_meta, ov.as_object_mut()) {
+                obj.insert("userAgentMetadata".to_string(), meta);
+            }
+            let _ = conn
+                .send(
+                    "Emulation.setUserAgentOverride",
+                    ov,
+                    Some(cdp_session_id),
+                    Duration::from_secs(10),
+                )
+                .await;
+        }
+        let _ = conn
+            .send(
+                "Page.addScriptToEvaluateOnNewDocument",
+                json!({ "source": STEALTH_SCRIPT }),
+                Some(cdp_session_id),
+                Duration::from_secs(10),
+            )
+            .await;
+    }
+
     pub async fn close_page(&self, session_id: &str) {
         let (removed, conn) = {
             let mut guard = self.inner.lock().await;
+            guard.last_page_close.insert(session_id.to_string(), true);
             (guard.pages.remove(session_id), guard.connection.clone())
         };
         if let Some(page) = removed {
@@ -715,27 +740,202 @@ impl BrowserManager {
                         .await;
                 }
             }
-            "Target.targetDestroyed" | "Target.detachedFromTarget" => {
+            "Target.detachedFromTarget" => {
+                let target_id = params.get("targetId").and_then(Value::as_str).map(String::from);
+                let detached_sid = params.get("sessionId").and_then(Value::as_str).map(String::from);
+                let candidate = {
+                    let guard = self.inner.lock().await;
+                    guard
+                        .pages
+                        .iter()
+                        .find(|(_, p)| {
+                            detached_sid.as_deref().is_some_and(|sid| p.cdp_session_id == sid)
+                                || target_id.as_deref().is_some_and(|tid| p.target_id == tid)
+                        })
+                        .map(|(k, p)| {
+                            (
+                                k.clone(),
+                                p.target_id.clone(),
+                                p.cdp_session_id.clone(),
+                                guard.connection.clone(),
+                                guard.user_agent.clone(),
+                                guard.ua_metadata.clone(),
+                                guard.streaming_sessions.contains(k),
+                            )
+                        })
+                };
+                let Some((sid, old_tid, old_cdp_sid, Some(conn), ua, ua_meta, should_stream)) =
+                    candidate
+                else {
+                    return;
+                };
+                tracing::warn!(
+                    session_id = %sid,
+                    target_id = %old_tid,
+                    cdp_session_id = %old_cdp_sid,
+                    "CDP Target.detachedFromTarget received; attempting re-attach"
+                );
+                // Brief grace period so COOP cross-site swaps or explicit Target.targetDestroyed settle.
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                {
+                    let guard = self.inner.lock().await;
+                    let still_same = guard
+                        .pages
+                        .get(&sid)
+                        .is_some_and(|p| p.cdp_session_id == old_cdp_sid);
+                    if !still_same {
+                        return;
+                    }
+                }
+                let mut reattached: Option<(String, String)> = None;
+                if let Ok(att) = conn
+                    .send(
+                        "Target.attachToTarget",
+                        json!({ "targetId": old_tid, "flatten": true }),
+                        None,
+                        Duration::from_secs(5),
+                    )
+                    .await
+                {
+                    if let Some(new_cdp) = att.get("sessionId").and_then(Value::as_str) {
+                        reattached = Some((old_tid.clone(), new_cdp.to_string()));
+                    }
+                }
+                if reattached.is_none() {
+                    if let Ok(targets_val) = conn
+                        .send("Target.getTargets", json!({}), None, Duration::from_secs(5))
+                        .await
+                    {
+                        let owned_tids: HashSet<String> = {
+                            let guard = self.inner.lock().await;
+                            guard
+                                .pages
+                                .iter()
+                                .filter(|(k, _)| k.as_str() != sid.as_str())
+                                .map(|(_, p)| p.target_id.clone())
+                                .collect()
+                        };
+                        if let Some(infos) = targets_val.get("targetInfos").and_then(Value::as_array) {
+                            for info in infos {
+                                if info.get("type").and_then(Value::as_str) != Some("page") {
+                                    continue;
+                                }
+                                let Some(tid) = info.get("targetId").and_then(Value::as_str) else {
+                                    continue;
+                                };
+                                if owned_tids.contains(tid) {
+                                    continue;
+                                }
+                                if let Ok(att) = conn
+                                    .send(
+                                        "Target.attachToTarget",
+                                        json!({ "targetId": tid, "flatten": true }),
+                                        None,
+                                        Duration::from_secs(5),
+                                    )
+                                    .await
+                                {
+                                    if let Some(new_cdp) = att.get("sessionId").and_then(Value::as_str) {
+                                        reattached = Some((tid.to_string(), new_cdp.to_string()));
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Some((new_tid, new_cdp_sid)) = reattached {
+                    let updated = {
+                        let mut guard = self.inner.lock().await;
+                        if let Some(page) = guard.pages.get_mut(&sid) {
+                            if page.cdp_session_id == old_cdp_sid {
+                                page.target_id = new_tid.clone();
+                                page.cdp_session_id = new_cdp_sid.clone();
+                                page.screencasting = false;
+                                page.last_snapshot = None;
+                                true
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                    };
+                    if updated {
+                        tracing::info!(
+                            session_id = %sid,
+                            target_id = %new_tid,
+                            cdp_session_id = %new_cdp_sid,
+                            "Re-attached browser session after Target.detachedFromTarget"
+                        );
+                        Self::setup_page_session(&conn, &new_cdp_sid, ua, ua_meta).await;
+                        if should_stream {
+                            self.start_screencast_for(&conn, &sid, &new_cdp_sid).await;
+                        }
+                        self.sync_title_and_url(&sid, &new_cdp_sid).await;
+                        self.emit_page_state(&sid).await;
+                    }
+                    return;
+                }
+                // Re-attach failed: target is genuinely gone.
+                let removed = {
+                    let mut guard = self.inner.lock().await;
+                    let still_same = guard
+                        .pages
+                        .get(&sid)
+                        .is_some_and(|p| p.cdp_session_id == old_cdp_sid);
+                    if still_same {
+                        let page = guard.pages.remove(&sid);
+                        guard.last_page_close.entry(sid.clone()).or_insert(false);
+                        page
+                    } else {
+                        None
+                    }
+                };
+                if let Some(page) = removed {
+                    tracing::warn!(
+                        session_id = %sid,
+                        target_id = %page.target_id,
+                        "Browser target could not be re-attached after detach; closing session page"
+                    );
+                    self.control_notify.notify_waiters();
+                    let mut st = self.page_state(&sid).await;
+                    if page.controller == BrowserController::User {
+                        st.error_message = "浏览器标签页在接管期间意外关闭，请重新打开页面后再操作".to_string();
+                    }
+                    self.emit_state(st).await;
+                }
+            }
+            "Target.targetDestroyed" => {
                 let target_id = params.get("targetId").and_then(Value::as_str);
-                let detached_sid = params.get("sessionId").and_then(Value::as_str);
-                let removed_sid = {
+                let removed = {
                     let mut guard = self.inner.lock().await;
                     let key = guard
                         .pages
                         .iter()
-                        .find(|(_, p)| {
-                            target_id.is_some_and(|tid| p.target_id == tid)
-                                || detached_sid.is_some_and(|sid| p.cdp_session_id == sid)
-                        })
+                        .find(|(_, p)| target_id.is_some_and(|tid| p.target_id == tid))
                         .map(|(k, _)| k.clone());
                     if let Some(ref k) = key {
-                        guard.pages.remove(k);
+                        let page = guard.pages.remove(k);
+                        guard.last_page_close.entry(k.clone()).or_insert(false);
+                        page.map(|p| (k.clone(), p))
+                    } else {
+                        None
                     }
-                    key
                 };
-                if let Some(sid) = removed_sid {
+                if let Some((sid, page)) = removed {
+                    tracing::warn!(
+                        session_id = %sid,
+                        target_id = %page.target_id,
+                        controller = ?page.controller,
+                        "CDP Target.targetDestroyed removed browser page"
+                    );
                     self.control_notify.notify_waiters();
-                    self.emit_page_state(&sid).await;
+                    let mut st = self.page_state(&sid).await;
+                    if page.controller == BrowserController::User {
+                        st.error_message = "浏览器标签页在接管期间意外关闭，请重新打开页面后再操作".to_string();
+                    }
+                    self.emit_state(st).await;
                 }
             }
             _ => {}
@@ -1162,18 +1362,34 @@ impl BrowserManager {
         session_id: &str,
         cancel: &CancellationToken,
     ) -> Result<bool, CdpError> {
+        let (waited, _) = self.wait_for_ai_control_outcome(session_id, cancel).await?;
+        Ok(waited)
+    }
+
+    async fn wait_for_ai_control_outcome(
+        &self,
+        session_id: &str,
+        cancel: &CancellationToken,
+    ) -> Result<(bool, ControlWaitOutcome), CdpError> {
         let mut waited = false;
         loop {
             let notified = self.control_notify.notified();
-            let user_holds = {
+            let outcome = {
                 let guard = self.inner.lock().await;
-                guard
-                    .pages
-                    .get(session_id)
-                    .is_some_and(|p| p.controller == BrowserController::User)
+                match guard.pages.get(session_id) {
+                    Some(p) if p.controller == BrowserController::User => None,
+                    Some(_) => Some(ControlWaitOutcome::ReturnedToAi),
+                    None => {
+                        if guard.last_page_close.get(session_id).copied() == Some(true) {
+                            Some(ControlWaitOutcome::PageClosedByUser)
+                        } else {
+                            Some(ControlWaitOutcome::PageClosedUnexpectedly)
+                        }
+                    }
+                }
             };
-            if !user_holds {
-                return Ok(waited);
+            if let Some(done) = outcome {
+                return Ok((waited, done));
             }
             waited = true;
             tokio::select! {
@@ -1902,7 +2118,22 @@ impl BrowserManager {
             self.emit_state(st.clone()).await;
             on_state(st);
         }
-        let _ = self.wait_for_ai_control(session_id, cancel).await?;
+        let (_, outcome) = self.wait_for_ai_control_outcome(session_id, cancel).await?;
+        match outcome {
+            ControlWaitOutcome::PageClosedUnexpectedly => {
+                return Err(CdpError(
+                    "浏览器标签页在用户接管期间意外关闭，用户可能尚未完成操作。请勿假设操作已完成，可重新打开页面后再发起接管。"
+                        .to_string(),
+                ));
+            }
+            ControlWaitOutcome::PageClosedByUser => {
+                return Ok(
+                    "用户主动关闭了浏览器标签页并结束了接管。\n当前页面：（已关闭）\n如需继续浏览请先重新打开页面。"
+                        .to_string(),
+                );
+            }
+            ControlWaitOutcome::ReturnedToAi => {}
+        }
         let after_state = {
             let mut guard = self.inner.lock().await;
             if let Some(p) = guard.pages.get_mut(session_id) {
@@ -2403,6 +2634,146 @@ mod tests {
             .unwrap_or_else(|e| panic!("handoff: {e}"));
         assert!(handoff_res.contains("交还控制"));
         assert!(handoff_res.contains("browser_snapshot"));
+
+        mgr.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn detached_from_target_reattaches_without_ending_handoff() {
+        let (ws_url, _log) = spawn_mock_cdp_server().await;
+        let tmp = tempfile::tempdir().unwrap_or_else(|e| panic!("tmp: {e}"));
+        let mgr = BrowserManager::with_options(
+            "worker-test".to_string(),
+            tmp.path().to_path_buf(),
+            true,
+            Some(ws_url),
+        );
+        let cancel = CancellationToken::new();
+
+        mgr.navigate("sess-reattach", "https://login.taobao.com", &cancel)
+            .await
+            .unwrap_or_else(|e| panic!("navigate: {e}"));
+
+        let (tid, old_cdp) = {
+            let guard = mgr.inner.lock().await;
+            let p = guard.pages.get("sess-reattach").expect("page exists");
+            (p.target_id.clone(), p.cdp_session_id.clone())
+        };
+
+        let mgr_task = Arc::clone(&mgr);
+        let cancel_task = cancel.clone();
+        let handoff_handle = tokio::spawn(async move {
+            mgr_task
+                .handoff("sess-reattach", "请扫码登录", &cancel_task, |_| {})
+                .await
+        });
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        assert!(!handoff_handle.is_finished());
+
+        // Simulate COOP/process-swap detach while user holds control.
+        mgr.handle_cdp_event(
+            "Target.detachedFromTarget".to_string(),
+            json!({ "targetId": tid, "sessionId": old_cdp }),
+            None,
+        )
+        .await;
+
+        assert!(!handoff_handle.is_finished());
+        let st = mgr.page_state("sess-reattach").await;
+        assert!(st.active);
+        assert_eq!(st.controller, BrowserController::User as i32);
+
+        mgr.set_controller("sess-reattach", BrowserController::Ai)
+            .await;
+        let handoff_res = handoff_handle
+            .await
+            .unwrap_or_else(|e| panic!("join: {e}"))
+            .unwrap_or_else(|e| panic!("handoff: {e}"));
+        assert!(handoff_res.contains("交还控制"));
+
+        mgr.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn target_destroyed_and_user_close_during_handoff() {
+        let (ws_url, _log) = spawn_mock_cdp_server().await;
+        let tmp = tempfile::tempdir().unwrap_or_else(|e| panic!("tmp: {e}"));
+        let mgr = BrowserManager::with_options(
+            "worker-test".to_string(),
+            tmp.path().to_path_buf(),
+            true,
+            Some(ws_url),
+        );
+        let emitted: Arc<std::sync::Mutex<Vec<BrowserPageState>>> =
+            Arc::new(std::sync::Mutex::new(Vec::new()));
+        let emitted_sink = Arc::clone(&emitted);
+        mgr.set_stream_sink(Some(Arc::new(move |ev| {
+            if let Some(st) = ev.state {
+                if let Ok(mut guard) = emitted_sink.lock() {
+                    guard.push(st);
+                }
+            }
+        })))
+        .await;
+        let cancel = CancellationToken::new();
+
+        // Case 1: Unexpected Target.targetDestroyed during user handoff -> Err + error_message.
+        mgr.navigate("sess-destroy", "https://login.taobao.com", &cancel)
+            .await
+            .unwrap_or_else(|e| panic!("navigate destroy: {e}"));
+        let destroy_tid = {
+            let guard = mgr.inner.lock().await;
+            guard
+                .pages
+                .get("sess-destroy")
+                .expect("page exists")
+                .target_id
+                .clone()
+        };
+        let mgr_task = Arc::clone(&mgr);
+        let cancel_task = cancel.clone();
+        let destroy_handoff = tokio::spawn(async move {
+            mgr_task
+                .handoff("sess-destroy", "请登录", &cancel_task, |_| {})
+                .await
+        });
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        mgr.handle_cdp_event(
+            "Target.targetDestroyed".to_string(),
+            json!({ "targetId": destroy_tid }),
+            None,
+        )
+        .await;
+        let err = destroy_handoff
+            .await
+            .unwrap_or_else(|e| panic!("join destroy: {e}"))
+            .expect_err("unexpected targetDestroyed during handoff must return Err");
+        assert!(err.0.contains("意外关闭"));
+        let has_error_state = emitted
+            .lock()
+            .expect("lock emitted")
+            .iter()
+            .any(|st| st.session_id == "sess-destroy" && !st.active && st.error_message.contains("意外关闭"));
+        assert!(has_error_state, "inactive state should carry error_message");
+
+        // Case 2: Explicit user close_page during handoff -> Ok with user-closed notice.
+        mgr.navigate("sess-user-close", "https://login.taobao.com", &cancel)
+            .await
+            .unwrap_or_else(|e| panic!("navigate user-close: {e}"));
+        let mgr_task2 = Arc::clone(&mgr);
+        let cancel_task2 = cancel.clone();
+        let user_close_handoff = tokio::spawn(async move {
+            mgr_task2
+                .handoff("sess-user-close", "请登录", &cancel_task2, |_| {})
+                .await
+        });
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        mgr.close_page("sess-user-close").await;
+        let ok_msg = user_close_handoff
+            .await
+            .unwrap_or_else(|e| panic!("join user-close: {e}"))
+            .unwrap_or_else(|e| panic!("user close handoff: {e}"));
+        assert!(ok_msg.contains("用户主动关闭了浏览器标签页"));
 
         mgr.shutdown().await;
     }

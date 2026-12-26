@@ -85,7 +85,7 @@ enum QuicDirectError: LocalizedError {
     }
 }
 
-fileprivate struct QuicStreamOpenHeader: Encodable {
+fileprivate struct QuicStreamOpenHeader: Encodable, Sendable {
     let token: String
     let kind: String
     var session_id: String?
@@ -99,7 +99,7 @@ fileprivate struct QuicStreamOpenHeader: Encodable {
     var shell: String?
 }
 
-fileprivate struct QuicStreamOpenAck: Decodable {
+fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
     let ok: Bool
     let code: String?
     let error: String?
@@ -136,44 +136,71 @@ final class QuicDirectStream: @unchecked Sendable {
     ) async throws -> (QuicDirectStream, QuicStreamOpenAck) {
         let candidates = prioritizedAddresses(info.addrs)
         guard !candidates.isEmpty else { throw QuicDirectError.noReachableAddress }
+        let alpn = info.alpn.isEmpty ? "harness-quic/1" : info.alpn
+        let certPin = info.certSha256
 
-        var lastError: Error = QuicDirectError.noReachableAddress
-        for (host, port) in candidates {
-            try Task.checkCancellation()
-            do {
-                let stream = try await dial(
-                    host: host,
-                    port: port,
-                    alpn: info.alpn.isEmpty ? "harness-quic/1" : info.alpn,
-                    expectedCertSHA256: info.certSha256,
-                    timeoutSeconds: connectTimeoutSeconds
-                )
-                do {
-                    try await stream.writeJSONFrame(header)
-                    let ack: QuicStreamOpenAck = try await stream.readJSONFrame(maxLength: 64 * 1024)
-                    if !ack.ok {
-                        stream.close()
-                        let code = ack.code ?? "rejected"
-                        if code == "not_found" {
-                            throw QuicDirectError.artifactNotCached
-                        }
-                        throw QuicDirectError.rejected(code: code, message: ack.error ?? "stream rejected")
-                    }
-                    return (stream, ack)
-                } catch {
-                    stream.close()
-                    // Do not retry other addresses on an explicit protocol/auth rejection from the worker.
-                    if case QuicDirectError.rejected = error { throw error }
-                    if case QuicDirectError.artifactNotCached = error { throw error }
-                    lastError = error
-                }
-            } catch {
-                if case QuicDirectError.rejected = error { throw error }
-                if case QuicDirectError.artifactNotCached = error { throw error }
-                lastError = error
-            }
+        enum RaceOutcome: Sendable {
+            case connected(QuicDirectStream, QuicStreamOpenAck)
+            case fatal(Error)
+            case failed(Error)
         }
-        throw lastError
+
+        return try await withThrowingTaskGroup(of: RaceOutcome.self) { group in
+            for (host, port) in candidates {
+                group.addTask {
+                    do {
+                        try Task.checkCancellation()
+                        let stream = try await dial(
+                            host: host,
+                            port: port,
+                            alpn: alpn,
+                            expectedCertSHA256: certPin,
+                            timeoutSeconds: connectTimeoutSeconds
+                        )
+                        do {
+                            try Task.checkCancellation()
+                            try await stream.writeJSONFrame(header)
+                            let ack: QuicStreamOpenAck = try await stream.readJSONFrame(maxLength: 64 * 1024)
+                            if !ack.ok {
+                                stream.close()
+                                let code = ack.code ?? "rejected"
+                                if code == "not_found" {
+                                    return .fatal(QuicDirectError.artifactNotCached)
+                                }
+                                return .fatal(QuicDirectError.rejected(code: code, message: ack.error ?? "stream rejected"))
+                            }
+                            return .connected(stream, ack)
+                        } catch {
+                            stream.close()
+                            return .failed(error)
+                        }
+                    } catch {
+                        return .failed(error)
+                    }
+                }
+            }
+
+            var lastError: Error = QuicDirectError.noReachableAddress
+            var winner: (QuicDirectStream, QuicStreamOpenAck)?
+            while let outcome = try await group.next() {
+                switch outcome {
+                case .connected(let stream, let ack):
+                    if winner == nil {
+                        winner = (stream, ack)
+                        group.cancelAll()
+                        return (stream, ack)
+                    } else {
+                        stream.close()
+                    }
+                case .fatal(let err):
+                    group.cancelAll()
+                    throw err
+                case .failed(let err):
+                    lastError = err
+                }
+            }
+            throw lastError
+        }
     }
 
     private static func prioritizedAddresses(_ rawAddrs: [String]) -> [(String, NWEndpoint.Port)] {
@@ -242,63 +269,67 @@ final class QuicDirectStream: @unchecked Sendable {
         let params = NWParameters(quic: quicOptions)
         let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: params)
 
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            let lock = NSLock()
-            var finished = false
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                let lock = NSLock()
+                var finished = false
 
-            let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now() + timeoutSeconds)
-            timer.setEventHandler {
-                lock.lock()
-                let shouldResume = !finished
-                finished = true
-                lock.unlock()
-                if shouldResume {
-                    connection.stateUpdateHandler = nil
-                    connection.cancel()
-                    cont.resume(throwing: QuicDirectError.handshakeTimeout)
-                }
-            }
-            timer.resume()
-
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
+                let timer = DispatchSource.makeTimerSource(queue: queue)
+                timer.schedule(deadline: .now() + timeoutSeconds)
+                timer.setEventHandler {
                     lock.lock()
                     let shouldResume = !finished
                     finished = true
                     lock.unlock()
                     if shouldResume {
-                        timer.cancel()
-                        connection.stateUpdateHandler = nil
-                        cont.resume()
-                    }
-                case .failed(let err):
-                    lock.lock()
-                    let shouldResume = !finished
-                    finished = true
-                    lock.unlock()
-                    if shouldResume {
-                        timer.cancel()
                         connection.stateUpdateHandler = nil
                         connection.cancel()
-                        cont.resume(throwing: err)
+                        cont.resume(throwing: QuicDirectError.handshakeTimeout)
                     }
-                case .cancelled:
-                    lock.lock()
-                    let shouldResume = !finished
-                    finished = true
-                    lock.unlock()
-                    if shouldResume {
-                        timer.cancel()
-                        connection.stateUpdateHandler = nil
-                        cont.resume(throwing: QuicDirectError.closed)
-                    }
-                default:
-                    break
                 }
+                timer.resume()
+
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready:
+                        lock.lock()
+                        let shouldResume = !finished
+                        finished = true
+                        lock.unlock()
+                        if shouldResume {
+                            timer.cancel()
+                            connection.stateUpdateHandler = nil
+                            cont.resume()
+                        }
+                    case .failed(let err):
+                        lock.lock()
+                        let shouldResume = !finished
+                        finished = true
+                        lock.unlock()
+                        if shouldResume {
+                            timer.cancel()
+                            connection.stateUpdateHandler = nil
+                            connection.cancel()
+                            cont.resume(throwing: err)
+                        }
+                    case .cancelled:
+                        lock.lock()
+                        let shouldResume = !finished
+                        finished = true
+                        lock.unlock()
+                        if shouldResume {
+                            timer.cancel()
+                            connection.stateUpdateHandler = nil
+                            cont.resume(throwing: QuicDirectError.closed)
+                        }
+                    default:
+                        break
+                    }
+                }
+                connection.start(queue: queue)
             }
-            connection.start(queue: queue)
+        } onCancel: {
+            connection.cancel()
         }
 
         return QuicDirectStream(connection: connection, queue: queue)

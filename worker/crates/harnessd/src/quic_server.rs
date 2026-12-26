@@ -4,6 +4,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
+use dashmap::DashMap;
 use harness_engine::BrowserManager;
 use harness_proto::harness::v1::{
     BrowserCommand, BrowserCommandKind, BrowserController, BrowserInputEvent, BrowserInputKind,
@@ -48,6 +49,7 @@ pub struct QuicDirectServer {
     pub advertised: QuicServerAdvertised,
     endpoint: quinn::Endpoint,
     browser_tx: broadcast::Sender<BrowserStreamEvent>,
+    active_browser_sessions: Arc<DashMap<String, usize>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -238,6 +240,7 @@ struct ServerContext {
     token: String,
     browser: Arc<BrowserManager>,
     browser_tx: broadcast::Sender<BrowserStreamEvent>,
+    active_browser_sessions: Arc<DashMap<String, usize>>,
     artifact_cache_dir: PathBuf,
 }
 
@@ -281,11 +284,13 @@ impl QuicDirectServer {
         let addrs = discover_advertised_addrs(local_addr, explicit_advertise);
         let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
         let (browser_tx, _) = broadcast::channel::<BrowserStreamEvent>(64);
+        let active_browser_sessions = Arc::new(DashMap::<String, usize>::new());
 
         let ctx = Arc::new(ServerContext {
             token: token.clone(),
             browser,
             browser_tx: browser_tx.clone(),
+            active_browser_sessions: Arc::clone(&active_browser_sessions),
             artifact_cache_dir,
         });
 
@@ -323,6 +328,7 @@ impl QuicDirectServer {
             },
             endpoint,
             browser_tx,
+            active_browser_sessions,
         })
     }
 
@@ -332,6 +338,10 @@ impl QuicDirectServer {
 
     pub fn browser_broadcaster(&self) -> broadcast::Sender<BrowserStreamEvent> {
         self.browser_tx.clone()
+    }
+
+    pub fn active_browser_sessions(&self) -> Arc<DashMap<String, usize>> {
+        Arc::clone(&self.active_browser_sessions)
     }
 
     pub fn close(&self) {
@@ -490,6 +500,29 @@ async fn handle_browser_stream(
     }
 
     write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
+
+    struct ActiveBrowserGuard {
+        map: Arc<DashMap<String, usize>>,
+        session_id: String,
+    }
+    impl Drop for ActiveBrowserGuard {
+        fn drop(&mut self) {
+            let remove = if let Some(mut entry) = self.map.get_mut(&self.session_id) {
+                *entry = entry.saturating_sub(1);
+                *entry == 0
+            } else {
+                false
+            };
+            if remove {
+                self.map.remove_if(&self.session_id, |_, v| *v == 0);
+            }
+        }
+    }
+    *ctx.active_browser_sessions.entry(session_id.clone()).or_insert(0) += 1;
+    let _active_guard = ActiveBrowserGuard {
+        map: Arc::clone(&ctx.active_browser_sessions),
+        session_id: session_id.clone(),
+    };
 
     let mut rx = ctx.browser_tx.subscribe();
     ctx.browser.set_streaming(&session_id, true).await;

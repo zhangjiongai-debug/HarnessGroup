@@ -314,7 +314,22 @@ pub const SAME_TAB_SCRIPT: &str = r#"(() => {
     if (a && a.target && a.target !== '_self') a.target = '_self';
   }, true);
   const nativeOpen = window.open;
-  window.open = function (url) { if (url) { location.href = url; return window; } return nativeOpen.apply(window, arguments); };
+  const makeStub = () => ({
+    closed: false,
+    close() { this.closed = true; },
+    focus() {},
+    blur() {},
+    postMessage() {},
+    location: window.location,
+  });
+  window.open = function (url) {
+    if (url) {
+      location.href = url;
+      return makeStub();
+    }
+    return nativeOpen.apply(window, arguments);
+  };
+  try { window.close = function () {}; } catch (e) {}
 })();"#;
 
 pub const STEALTH_SCRIPT: &str = r#"(() => {
