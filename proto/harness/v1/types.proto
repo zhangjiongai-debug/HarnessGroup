@@ -114,6 +114,14 @@ message UsageRecord {
   int64 recorded_at_unix_ms = 6;
   string run_id = 7;
   string session_id = 8;
+  // Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+  optional bool cache_reported = 9;
+  // 1-based logical conversation round within the run when applicable.
+  uint32 logical_round = 10;
+  // Total physical LLM request attempts for this logical usage record (1 = first try, >1 = retried).
+  uint32 attempt_count = 11;
+  // Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+  string retry_reason = 12;
 }
 
 enum GoalStatus {

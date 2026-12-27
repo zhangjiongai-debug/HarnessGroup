@@ -34,6 +34,7 @@ private static final long serialVersionUID = 0L;
     model_ = "";
     runId_ = "";
     sessionId_ = "";
+    retryReason_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -313,6 +314,110 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int CACHE_REPORTED_FIELD_NUMBER = 9;
+  private boolean cacheReported_ = false;
+  /**
+   * <pre>
+   * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+   * </pre>
+   *
+   * <code>optional bool cache_reported = 9 [json_name = "cacheReported"];</code>
+   * @return Whether the cacheReported field is set.
+   */
+  @java.lang.Override
+  public boolean hasCacheReported() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+   * </pre>
+   *
+   * <code>optional bool cache_reported = 9 [json_name = "cacheReported"];</code>
+   * @return The cacheReported.
+   */
+  @java.lang.Override
+  public boolean getCacheReported() {
+    return cacheReported_;
+  }
+
+  public static final int LOGICAL_ROUND_FIELD_NUMBER = 10;
+  private int logicalRound_ = 0;
+  /**
+   * <pre>
+   * 1-based logical conversation round within the run when applicable.
+   * </pre>
+   *
+   * <code>uint32 logical_round = 10 [json_name = "logicalRound"];</code>
+   * @return The logicalRound.
+   */
+  @java.lang.Override
+  public int getLogicalRound() {
+    return logicalRound_;
+  }
+
+  public static final int ATTEMPT_COUNT_FIELD_NUMBER = 11;
+  private int attemptCount_ = 0;
+  /**
+   * <pre>
+   * Total physical LLM request attempts for this logical usage record (1 = first try, &gt;1 = retried).
+   * </pre>
+   *
+   * <code>uint32 attempt_count = 11 [json_name = "attemptCount"];</code>
+   * @return The attemptCount.
+   */
+  @java.lang.Override
+  public int getAttemptCount() {
+    return attemptCount_;
+  }
+
+  public static final int RETRY_REASON_FIELD_NUMBER = 12;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object retryReason_ = "";
+  /**
+   * <pre>
+   * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+   * </pre>
+   *
+   * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+   * @return The retryReason.
+   */
+  @java.lang.Override
+  public java.lang.String getRetryReason() {
+    java.lang.Object ref = retryReason_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      retryReason_ = s;
+      return s;
+    }
+  }
+  /**
+   * <pre>
+   * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+   * </pre>
+   *
+   * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+   * @return The bytes for retryReason.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRetryReasonBytes() {
+    java.lang.Object ref = retryReason_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      retryReason_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -351,6 +456,18 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(sessionId_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 8, sessionId_);
     }
+    if (((bitField0_ & 0x00000002) != 0)) {
+      output.writeBool(9, cacheReported_);
+    }
+    if (logicalRound_ != 0) {
+      output.writeUInt32(10, logicalRound_);
+    }
+    if (attemptCount_ != 0) {
+      output.writeUInt32(11, attemptCount_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(retryReason_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 12, retryReason_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -381,6 +498,21 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(sessionId_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(8, sessionId_);
+    }
+    if (((bitField0_ & 0x00000002) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(9, cacheReported_);
+    }
+    if (logicalRound_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeUInt32Size(10, logicalRound_);
+    }
+    if (attemptCount_ != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeUInt32Size(11, attemptCount_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(retryReason_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(12, retryReason_);
     }
     return size;
   }
@@ -424,6 +556,17 @@ private static final long serialVersionUID = 0L;
         .equals(other.getRunId())) return false;
     if (!getSessionId()
         .equals(other.getSessionId())) return false;
+    if (hasCacheReported() != other.hasCacheReported()) return false;
+    if (hasCacheReported()) {
+      if (getCacheReported()
+          != other.getCacheReported()) return false;
+    }
+    if (getLogicalRound()
+        != other.getLogicalRound()) return false;
+    if (getAttemptCount()
+        != other.getAttemptCount()) return false;
+    if (!getRetryReason()
+        .equals(other.getRetryReason())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -454,6 +597,17 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getRunId().hashCode();
     hash = (37 * hash) + SESSION_ID_FIELD_NUMBER;
     hash = (53 * hash) + getSessionId().hashCode();
+    if (hasCacheReported()) {
+      hash = (37 * hash) + CACHE_REPORTED_FIELD_NUMBER;
+      hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+          getCacheReported());
+    }
+    hash = (37 * hash) + LOGICAL_ROUND_FIELD_NUMBER;
+    hash = (53 * hash) + getLogicalRound();
+    hash = (37 * hash) + ATTEMPT_COUNT_FIELD_NUMBER;
+    hash = (53 * hash) + getAttemptCount();
+    hash = (37 * hash) + RETRY_REASON_FIELD_NUMBER;
+    hash = (53 * hash) + getRetryReason().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -603,6 +757,10 @@ private static final long serialVersionUID = 0L;
       recordedAtUnixMs_ = 0L;
       runId_ = "";
       sessionId_ = "";
+      cacheReported_ = false;
+      logicalRound_ = 0;
+      attemptCount_ = 0;
+      retryReason_ = "";
       return this;
     }
 
@@ -644,31 +802,47 @@ private static final long serialVersionUID = 0L;
         to_bitField0_ |= 0x00000001;
       }
       if (((from_bitField0_ & 0x00000002) != 0)) {
+        result.cacheReported_ = cacheReported_;
+        to_bitField0_ |= 0x00000002;
+      }
+      if (((from_bitField0_ & 0x00000004) != 0)) {
         result.id_ = id_;
         ;
       }
-      if (((from_bitField0_ & 0x00000004) != 0)) {
+      if (((from_bitField0_ & 0x00000008) != 0)) {
         result.category_ = category_;
         ;
       }
-      if (((from_bitField0_ & 0x00000008) != 0)) {
+      if (((from_bitField0_ & 0x00000010) != 0)) {
         result.providerName_ = providerName_;
         ;
       }
-      if (((from_bitField0_ & 0x00000010) != 0)) {
+      if (((from_bitField0_ & 0x00000020) != 0)) {
         result.model_ = model_;
         ;
       }
-      if (((from_bitField0_ & 0x00000020) != 0)) {
+      if (((from_bitField0_ & 0x00000040) != 0)) {
         result.recordedAtUnixMs_ = recordedAtUnixMs_;
         
       }
-      if (((from_bitField0_ & 0x00000040) != 0)) {
+      if (((from_bitField0_ & 0x00000080) != 0)) {
         result.runId_ = runId_;
         ;
       }
-      if (((from_bitField0_ & 0x00000080) != 0)) {
+      if (((from_bitField0_ & 0x00000100) != 0)) {
         result.sessionId_ = sessionId_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00000200) != 0)) {
+        result.logicalRound_ = logicalRound_;
+        
+      }
+      if (((from_bitField0_ & 0x00000400) != 0)) {
+        result.attemptCount_ = attemptCount_;
+        
+      }
+      if (((from_bitField0_ & 0x00000800) != 0)) {
+        result.retryReason_ = retryReason_;
         ;
       }
       result.bitField0_ |= to_bitField0_;
@@ -688,7 +862,7 @@ private static final long serialVersionUID = 0L;
       if (other == com.harnessgroup.v1.UsageRecord.getDefaultInstance()) return this;
       if (!other.getId().isEmpty()) {
         id_ = other.id_;
-        bitField0_ |= 0x00000002;
+        bitField0_ |= 0x00000004;
         onChanged();
       }
       if (other.category_ != 0) {
@@ -696,12 +870,12 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getProviderName().isEmpty()) {
         providerName_ = other.providerName_;
-        bitField0_ |= 0x00000008;
+        bitField0_ |= 0x00000010;
         onChanged();
       }
       if (!other.getModel().isEmpty()) {
         model_ = other.model_;
-        bitField0_ |= 0x00000010;
+        bitField0_ |= 0x00000020;
         onChanged();
       }
       if (other.hasUsage()) {
@@ -712,12 +886,26 @@ private static final long serialVersionUID = 0L;
       }
       if (!other.getRunId().isEmpty()) {
         runId_ = other.runId_;
-        bitField0_ |= 0x00000040;
+        bitField0_ |= 0x00000080;
         onChanged();
       }
       if (!other.getSessionId().isEmpty()) {
         sessionId_ = other.sessionId_;
-        bitField0_ |= 0x00000080;
+        bitField0_ |= 0x00000100;
+        onChanged();
+      }
+      if (other.hasCacheReported()) {
+        setCacheReported(other.getCacheReported());
+      }
+      if (other.getLogicalRound() != 0) {
+        setLogicalRound(other.getLogicalRound());
+      }
+      if (other.getAttemptCount() != 0) {
+        setAttemptCount(other.getAttemptCount());
+      }
+      if (!other.getRetryReason().isEmpty()) {
+        retryReason_ = other.retryReason_;
+        bitField0_ |= 0x00000800;
         onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
@@ -746,22 +934,22 @@ private static final long serialVersionUID = 0L;
               break;
             case 10: {
               id_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000002;
+              bitField0_ |= 0x00000004;
               break;
             } // case 10
             case 16: {
               category_ = input.readEnum();
-              bitField0_ |= 0x00000004;
+              bitField0_ |= 0x00000008;
               break;
             } // case 16
             case 26: {
               providerName_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000008;
+              bitField0_ |= 0x00000010;
               break;
             } // case 26
             case 34: {
               model_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000010;
+              bitField0_ |= 0x00000020;
               break;
             } // case 34
             case 42: {
@@ -770,19 +958,39 @@ private static final long serialVersionUID = 0L;
             } // case 42
             case 48: {
               recordedAtUnixMs_ = input.readInt64();
-              bitField0_ |= 0x00000020;
+              bitField0_ |= 0x00000040;
               break;
             } // case 48
             case 58: {
               runId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000040;
+              bitField0_ |= 0x00000080;
               break;
             } // case 58
             case 66: {
               sessionId_ = input.readStringRequireUtf8();
-              bitField0_ |= 0x00000080;
+              bitField0_ |= 0x00000100;
               break;
             } // case 66
+            case 72: {
+              cacheReported_ = input.readBool();
+              bitField0_ |= 0x00000002;
+              break;
+            } // case 72
+            case 80: {
+              logicalRound_ = input.readUInt32();
+              bitField0_ |= 0x00000200;
+              break;
+            } // case 80
+            case 88: {
+              attemptCount_ = input.readUInt32();
+              bitField0_ |= 0x00000400;
+              break;
+            } // case 88
+            case 98: {
+              retryReason_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00000800;
+              break;
+            } // case 98
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -843,7 +1051,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       id_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -853,7 +1061,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearId() {
       id_ = getDefaultInstance().getId();
-      bitField0_ = (bitField0_ & ~0x00000002);
+      bitField0_ = (bitField0_ & ~0x00000004);
       onChanged();
       return this;
     }
@@ -867,7 +1075,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       id_ = value;
-      bitField0_ |= 0x00000002;
+      bitField0_ |= 0x00000004;
       onChanged();
       return this;
     }
@@ -887,7 +1095,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder setCategoryValue(int value) {
       category_ = value;
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       onChanged();
       return this;
     }
@@ -908,7 +1116,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder setCategory(com.harnessgroup.v1.UsageCategory value) {
       java.util.Objects.requireNonNull(value);
-      bitField0_ |= 0x00000004;
+      bitField0_ |= 0x00000008;
       category_ = value.getNumber();
       onChanged();
       return this;
@@ -918,7 +1126,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearCategory() {
-      bitField0_ = (bitField0_ & ~0x00000004);
+      bitField0_ = (bitField0_ & ~0x00000008);
       category_ = 0;
       onChanged();
       return this;
@@ -967,7 +1175,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       providerName_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -977,7 +1185,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearProviderName() {
       providerName_ = getDefaultInstance().getProviderName();
-      bitField0_ = (bitField0_ & ~0x00000008);
+      bitField0_ = (bitField0_ & ~0x00000010);
       onChanged();
       return this;
     }
@@ -991,7 +1199,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       providerName_ = value;
-      bitField0_ |= 0x00000008;
+      bitField0_ |= 0x00000010;
       onChanged();
       return this;
     }
@@ -1039,7 +1247,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       model_ = value;
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return this;
     }
@@ -1049,7 +1257,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearModel() {
       model_ = getDefaultInstance().getModel();
-      bitField0_ = (bitField0_ & ~0x00000010);
+      bitField0_ = (bitField0_ & ~0x00000020);
       onChanged();
       return this;
     }
@@ -1063,7 +1271,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       model_ = value;
-      bitField0_ |= 0x00000010;
+      bitField0_ |= 0x00000020;
       onChanged();
       return this;
     }
@@ -1213,7 +1421,7 @@ private static final long serialVersionUID = 0L;
     public Builder setRecordedAtUnixMs(long value) {
 
       recordedAtUnixMs_ = value;
-      bitField0_ |= 0x00000020;
+      bitField0_ |= 0x00000040;
       onChanged();
       return this;
     }
@@ -1222,7 +1430,7 @@ private static final long serialVersionUID = 0L;
      * @return This builder for chaining.
      */
     public Builder clearRecordedAtUnixMs() {
-      bitField0_ = (bitField0_ & ~0x00000020);
+      bitField0_ = (bitField0_ & ~0x00000040);
       recordedAtUnixMs_ = 0L;
       onChanged();
       return this;
@@ -1271,7 +1479,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       runId_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1281,7 +1489,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearRunId() {
       runId_ = getDefaultInstance().getRunId();
-      bitField0_ = (bitField0_ & ~0x00000040);
+      bitField0_ = (bitField0_ & ~0x00000080);
       onChanged();
       return this;
     }
@@ -1295,7 +1503,7 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       runId_ = value;
-      bitField0_ |= 0x00000040;
+      bitField0_ |= 0x00000080;
       onChanged();
       return this;
     }
@@ -1343,7 +1551,7 @@ private static final long serialVersionUID = 0L;
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       sessionId_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
       onChanged();
       return this;
     }
@@ -1353,7 +1561,7 @@ private static final long serialVersionUID = 0L;
      */
     public Builder clearSessionId() {
       sessionId_ = getDefaultInstance().getSessionId();
-      bitField0_ = (bitField0_ & ~0x00000080);
+      bitField0_ = (bitField0_ & ~0x00000100);
       onChanged();
       return this;
     }
@@ -1367,7 +1575,243 @@ private static final long serialVersionUID = 0L;
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);
       sessionId_ = value;
-      bitField0_ |= 0x00000080;
+      bitField0_ |= 0x00000100;
+      onChanged();
+      return this;
+    }
+
+    private boolean cacheReported_ ;
+    /**
+     * <pre>
+     * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+     * </pre>
+     *
+     * <code>optional bool cache_reported = 9 [json_name = "cacheReported"];</code>
+     * @return Whether the cacheReported field is set.
+     */
+    @java.lang.Override
+    public boolean hasCacheReported() {
+      return ((bitField0_ & 0x00000002) != 0);
+    }
+    /**
+     * <pre>
+     * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+     * </pre>
+     *
+     * <code>optional bool cache_reported = 9 [json_name = "cacheReported"];</code>
+     * @return The cacheReported.
+     */
+    @java.lang.Override
+    public boolean getCacheReported() {
+      return cacheReported_;
+    }
+    /**
+     * <pre>
+     * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+     * </pre>
+     *
+     * <code>optional bool cache_reported = 9 [json_name = "cacheReported"];</code>
+     * @param value The cacheReported to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCacheReported(boolean value) {
+
+      cacheReported_ = value;
+      bitField0_ |= 0x00000002;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+     * </pre>
+     *
+     * <code>optional bool cache_reported = 9 [json_name = "cacheReported"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCacheReported() {
+      bitField0_ = (bitField0_ & ~0x00000002);
+      cacheReported_ = false;
+      onChanged();
+      return this;
+    }
+
+    private int logicalRound_ ;
+    /**
+     * <pre>
+     * 1-based logical conversation round within the run when applicable.
+     * </pre>
+     *
+     * <code>uint32 logical_round = 10 [json_name = "logicalRound"];</code>
+     * @return The logicalRound.
+     */
+    @java.lang.Override
+    public int getLogicalRound() {
+      return logicalRound_;
+    }
+    /**
+     * <pre>
+     * 1-based logical conversation round within the run when applicable.
+     * </pre>
+     *
+     * <code>uint32 logical_round = 10 [json_name = "logicalRound"];</code>
+     * @param value The logicalRound to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLogicalRound(int value) {
+
+      logicalRound_ = value;
+      bitField0_ |= 0x00000200;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * 1-based logical conversation round within the run when applicable.
+     * </pre>
+     *
+     * <code>uint32 logical_round = 10 [json_name = "logicalRound"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLogicalRound() {
+      bitField0_ = (bitField0_ & ~0x00000200);
+      logicalRound_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private int attemptCount_ ;
+    /**
+     * <pre>
+     * Total physical LLM request attempts for this logical usage record (1 = first try, &gt;1 = retried).
+     * </pre>
+     *
+     * <code>uint32 attempt_count = 11 [json_name = "attemptCount"];</code>
+     * @return The attemptCount.
+     */
+    @java.lang.Override
+    public int getAttemptCount() {
+      return attemptCount_;
+    }
+    /**
+     * <pre>
+     * Total physical LLM request attempts for this logical usage record (1 = first try, &gt;1 = retried).
+     * </pre>
+     *
+     * <code>uint32 attempt_count = 11 [json_name = "attemptCount"];</code>
+     * @param value The attemptCount to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAttemptCount(int value) {
+
+      attemptCount_ = value;
+      bitField0_ |= 0x00000400;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Total physical LLM request attempts for this logical usage record (1 = first try, &gt;1 = retried).
+     * </pre>
+     *
+     * <code>uint32 attempt_count = 11 [json_name = "attemptCount"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAttemptCount() {
+      bitField0_ = (bitField0_ & ~0x00000400);
+      attemptCount_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object retryReason_ = "";
+    /**
+     * <pre>
+     * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+     * </pre>
+     *
+     * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+     * @return The retryReason.
+     */
+    public java.lang.String getRetryReason() {
+      java.lang.Object ref = retryReason_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        retryReason_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+     * </pre>
+     *
+     * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+     * @return The bytes for retryReason.
+     */
+    public com.google.protobuf.ByteString
+        getRetryReasonBytes() {
+      java.lang.Object ref = retryReason_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        retryReason_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+     * </pre>
+     *
+     * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+     * @param value The retryReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRetryReason(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      retryReason_ = value;
+      bitField0_ |= 0x00000800;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+     * </pre>
+     *
+     * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRetryReason() {
+      retryReason_ = getDefaultInstance().getRetryReason();
+      bitField0_ = (bitField0_ & ~0x00000800);
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+     * </pre>
+     *
+     * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+     * @param value The bytes for retryReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRetryReasonBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      retryReason_ = value;
+      bitField0_ |= 0x00000800;
       onChanged();
       return this;
     }

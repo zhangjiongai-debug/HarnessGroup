@@ -20,11 +20,15 @@ var (
 
 // ReadyTurn is returned only after the transaction which granted ownership commits.
 // History excludes Input, which is sent separately to the worker.
+// When Deduplicated is true, ExistingRun holds the previously admitted run for the same
+// (session_id, client_request_id) and the caller must NOT dispatch a duplicate run.
 type ReadyTurn struct {
 	RunID            string
 	Session          *v1.SessionDetail
 	Input            *v1.ChatMessage
 	EncryptedOptions string
+	Deduplicated     bool
+	ExistingRun      *v1.RunRecord
 }
 
 func readSession(ctx context.Context, tx *sql.Tx, id string) (*v1.SessionDetail, error) {
@@ -140,11 +144,34 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 		return nil, err
 	}
 	rec.ProjectId = detail.Summary.ProjectId
+	clientReqID := strings.TrimSpace(req.GetClientRequestId())
+	if clientReqID != "" {
+		var existing v1.RunRecord
+		var st, pr int32
+		qerr := tx.QueryRowContext(ctx,
+			`SELECT id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, pause_reason, pause_detail, goal_unverified_reason
+			 FROM runs WHERE session_id = ? AND client_request_id = ?`,
+			rec.SessionId, clientReqID,
+		).Scan(&existing.RunId, &existing.SessionId, &existing.ProjectId, &existing.WorkerId, &st, &existing.ErrorMessage,
+			&existing.StartedAtUnixMs, &existing.FinishedAtUnixMs, &existing.LatestSeq, &pr, &existing.PauseDetail, &existing.GoalUnverifiedReason)
+		if qerr == nil {
+			existing.Status = v1.RunStatus(st)
+			existing.PauseReason = v1.PauseReason(pr)
+			return &ReadyTurn{
+				RunID:        existing.RunId,
+				Deduplicated: true,
+				ExistingRun:  &existing,
+			}, nil
+		}
+		if !errors.Is(qerr, sql.ErrNoRows) {
+			return nil, qerr
+		}
+	}
 	var input *v1.ChatMessage
 	if req.InlineDispatch == nil && !req.CompactContext && !req.ContinueRun {
 		input = req.UserInput
 	}
-	if err := insertRun(ctx, tx, rec, req.WebhookUrl); err != nil {
+	if err := insertRun(ctx, tx, rec, req.WebhookUrl, clientReqID); err != nil {
 		return nil, err
 	}
 	if detail.Summary.ActiveRunId != "" {

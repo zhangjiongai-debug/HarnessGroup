@@ -358,6 +358,8 @@ message SubmitTurnRequest {
   string lightweight_reasoning_level = 24;
   // Opt in to priority processing for this turn's ChatGPT main model only.
   bool main_priority = 25;
+  // Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+  string client_request_id = 26;
 }
 
 message SubmitTurnResponse {

@@ -260,6 +260,7 @@ pub struct LlmResponse {
     pub blocks: Vec<ContentBlock>,
     pub stop_reason: String,
     pub usage: TokenUsage,
+    pub cache_reported: bool,
     pub response_id: Option<String>,
     pub cache_diagnostics: Option<String>,
 }
@@ -811,6 +812,7 @@ impl LlmClient {
         let mut thinking_buf = String::new();
         let mut tool_map: Vec<ToolAcc> = Vec::new();
         let mut usage = TokenUsage::default();
+        let mut cache_reported = false;
         let mut stop_reason = "end_turn".to_string();
         let mut diag = StreamDiag::default();
 
@@ -838,7 +840,9 @@ impl LlmClient {
                 return;
             }
             if let Some(u) = v.get("usage").filter(|u| u.is_object()) {
-                usage = parse_openai_usage(u);
+                let (parsed, reported) = parse_openai_usage_with_meta(u);
+                usage = parsed;
+                cache_reported = cache_reported || reported;
             }
             let Some(choice) = v.get("choices").and_then(|c| c.get(0)) else {
                 return;
@@ -1009,6 +1013,7 @@ impl LlmClient {
             blocks,
             stop_reason,
             usage,
+            cache_reported,
             response_id: None,
             cache_diagnostics: None,
         };
@@ -1320,6 +1325,7 @@ impl LlmClient {
         }
         let mut active_blocks: Vec<AnthBlock> = Vec::new();
         let mut usage = TokenUsage::default();
+        let mut cache_reported = false;
         let mut stop_reason = "end_turn".to_string();
         let mut open_tools = HashSet::new();
         let mut diag = StreamDiag::default();
@@ -1356,11 +1362,12 @@ impl LlmClient {
                 }
                 "message_start" => {
                     if let Some(u) = v.get("message").and_then(|m| m.get("usage")) {
-                        let parsed = parse_anthropic_usage(u);
+                        let (parsed, reported) = parse_anthropic_usage_with_meta(u);
                         usage.input_tokens = parsed.input_tokens;
                         usage.cache_read_tokens = parsed.cache_read_tokens;
                         usage.cache_write_tokens = parsed.cache_write_tokens;
                         usage.output_tokens = parsed.output_tokens;
+                        cache_reported = cache_reported || reported;
                     }
                 }
                 "content_block_start" => {
@@ -1567,6 +1574,7 @@ impl LlmClient {
             blocks,
             stop_reason,
             usage,
+            cache_reported,
             response_id: None,
             cache_diagnostics: None,
         };
@@ -1627,6 +1635,7 @@ impl LlmClient {
         }
         let mut steps: Vec<GeminiStep> = Vec::new();
         let mut usage = TokenUsage::default();
+        let mut cache_reported = false;
         let mut interaction_id: Option<String> = None;
         let mut incomplete = false;
         let mut open_tools = HashSet::new();
@@ -1655,7 +1664,9 @@ impl LlmClient {
                 .or_else(|| v.get("usage"))
                 .filter(|v| v.is_object())
             {
-                usage = parse_gemini_usage(u);
+                let (parsed, reported) = parse_gemini_usage_with_meta(u);
+                usage = parsed;
+                cache_reported = cache_reported || reported;
             }
             match ev_type {
                 "step.stop" => {
@@ -1986,6 +1997,7 @@ impl LlmClient {
             blocks,
             stop_reason,
             usage,
+            cache_reported,
             response_id: interaction_id,
             cache_diagnostics: None,
         };
@@ -2152,6 +2164,7 @@ pub(crate) struct ResponsesStreamAccumulator {
     fc_calls: HashMap<String, String>,
     open_tools: HashSet<String>,
     usage: TokenUsage,
+    cache_reported: bool,
     pub(crate) diag: StreamDiag,
     incomplete_reason: Option<String>,
     last_error_code: Option<String>,
@@ -2166,6 +2179,7 @@ impl ResponsesStreamAccumulator {
             fc_calls: HashMap::new(),
             open_tools: HashSet::new(),
             usage: TokenUsage::default(),
+            cache_reported: false,
             diag: StreamDiag::default(),
             incomplete_reason: None,
             last_error_code: None,
@@ -2207,7 +2221,9 @@ impl ResponsesStreamAccumulator {
             .or_else(|| v.get("usage"))
             .filter(|v| v.as_object().is_some_and(|obj| !obj.is_empty()))
         {
-            self.usage = parse_responses_usage(u);
+            let (parsed, reported) = parse_responses_usage_with_meta(u);
+            self.usage = parsed;
+            self.cache_reported = self.cache_reported || reported;
             self.diag.usage = self.usage;
         }
         match ev_type {
@@ -2408,6 +2424,7 @@ impl ResponsesStreamAccumulator {
             blocks,
             stop_reason,
             usage: self.usage,
+            cache_reported: self.cache_reported,
             response_id: None,
             cache_diagnostics: None,
         };
@@ -3271,7 +3288,7 @@ fn encode_gemini_steps(messages: &[ChatMessage], accepts_images: bool) -> Vec<Va
     out
 }
 
-fn parse_gemini_usage(u: &Value) -> TokenUsage {
+fn parse_gemini_usage_with_meta(u: &Value) -> (TokenUsage, bool) {
     let input_tokens = u
         .get("total_input_tokens")
         .and_then(Value::as_i64)
@@ -3284,16 +3301,21 @@ fn parse_gemini_usage(u: &Value) -> TokenUsage {
         .get("total_thought_tokens")
         .and_then(Value::as_i64)
         .unwrap_or(0);
-    let cache_read_tokens = u
-        .get("total_cached_tokens")
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    TokenUsage {
-        input_tokens,
-        output_tokens: output_only + thought_tokens,
-        cache_read_tokens,
-        cache_write_tokens: 0,
-    }
+    let cached_opt = u.get("total_cached_tokens").and_then(Value::as_i64);
+    let cache_read_tokens = cached_opt.unwrap_or(0);
+    (
+        TokenUsage {
+            input_tokens,
+            output_tokens: output_only + thought_tokens,
+            cache_read_tokens,
+            cache_write_tokens: 0,
+        },
+        cached_opt.is_some(),
+    )
+}
+
+fn parse_gemini_usage(u: &Value) -> TokenUsage {
+    parse_gemini_usage_with_meta(u).0
 }
 
 fn parse_gemini_non_stream<F>(raw: &str, on_delta: &mut F) -> Result<LlmResponse, LlmError>
@@ -3307,7 +3329,10 @@ where
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .map(ToString::to_string);
-    let usage = v.get("usage").map(parse_gemini_usage).unwrap_or_default();
+    let (usage, cache_reported) = v
+        .get("usage")
+        .map(parse_gemini_usage_with_meta)
+        .unwrap_or_default();
     let status = v.get("status").and_then(Value::as_str).unwrap_or("");
     let mut blocks = Vec::new();
     let mut has_tool_use = false;
@@ -3408,6 +3433,7 @@ where
         blocks,
         stop_reason,
         usage,
+        cache_reported,
         response_id: interaction_id,
         cache_diagnostics: None,
     })
@@ -3947,61 +3973,76 @@ fn encode_anthropic_messages(messages: &[ChatMessage], accepts_images: bool) -> 
         .collect()
 }
 
-fn parse_openai_usage(u: &Value) -> TokenUsage {
+fn parse_openai_usage_with_meta(u: &Value) -> (TokenUsage, bool) {
     diagnostics::note_usage_value(u);
     let input = u.get("prompt_tokens").and_then(Value::as_i64).unwrap_or(0);
     let output = u
         .get("completion_tokens")
         .and_then(Value::as_i64)
         .unwrap_or(0);
-    let cache_read = u
+    let cache_read_opt = u
         .get("prompt_tokens_details")
         .and_then(|d| d.get("cached_tokens"))
         .or_else(|| u.get("prompt_cache_hit_tokens"))
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    TokenUsage {
-        input_tokens: input,
-        output_tokens: output,
-        cache_read_tokens: cache_read,
-        cache_write_tokens: 0,
-    }
+        .or_else(|| u.get("cached_tokens"))
+        .and_then(Value::as_i64);
+    (
+        TokenUsage {
+            input_tokens: input,
+            output_tokens: output,
+            cache_read_tokens: cache_read_opt.unwrap_or(0),
+            cache_write_tokens: 0,
+        },
+        cache_read_opt.is_some(),
+    )
 }
 
-fn parse_responses_usage(u: &Value) -> TokenUsage {
+fn parse_openai_usage(u: &Value) -> TokenUsage {
+    parse_openai_usage_with_meta(u).0
+}
+
+fn parse_responses_usage_with_meta(u: &Value) -> (TokenUsage, bool) {
     let input = u.get("input_tokens").and_then(Value::as_i64).unwrap_or(0);
     let output = u.get("output_tokens").and_then(Value::as_i64).unwrap_or(0);
     let details = u.get("input_tokens_details");
-    let cache_read = details
+    let cache_read_opt = details
         .and_then(|d| d.get("cached_tokens"))
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    let cache_write = details
+        .and_then(Value::as_i64);
+    let cache_write_opt = details
         .and_then(|d| d.get("cache_write_tokens"))
-        .and_then(Value::as_i64)
-        .unwrap_or(0);
-    TokenUsage {
-        input_tokens: input,
-        output_tokens: output,
-        cache_read_tokens: cache_read,
-        cache_write_tokens: cache_write,
-    }
+        .and_then(Value::as_i64);
+    (
+        TokenUsage {
+            input_tokens: input,
+            output_tokens: output,
+            cache_read_tokens: cache_read_opt.unwrap_or(0),
+            cache_write_tokens: cache_write_opt.unwrap_or(0),
+        },
+        cache_read_opt.is_some() || cache_write_opt.is_some(),
+    )
+}
+
+fn parse_responses_usage(u: &Value) -> TokenUsage {
+    parse_responses_usage_with_meta(u).0
+}
+
+fn parse_anthropic_usage_with_meta(u: &Value) -> (TokenUsage, bool) {
+    diagnostics::note_usage_value(u);
+    let cache_read_opt = u.get("cache_read_input_tokens").and_then(Value::as_i64);
+    let cache_write_opt = u.get("cache_creation_input_tokens").and_then(Value::as_i64);
+    (
+        TokenUsage {
+            input_tokens: u.get("input_tokens").and_then(Value::as_i64).unwrap_or(0),
+            output_tokens: u.get("output_tokens").and_then(Value::as_i64).unwrap_or(0),
+            cache_read_tokens: cache_read_opt.unwrap_or(0),
+            cache_write_tokens: cache_write_opt.unwrap_or(0),
+        },
+        cache_read_opt.is_some() || cache_write_opt.is_some(),
+    )
 }
 
 fn parse_anthropic_usage(u: &Value) -> TokenUsage {
-    diagnostics::note_usage_value(u);
-    TokenUsage {
-        input_tokens: u.get("input_tokens").and_then(Value::as_i64).unwrap_or(0),
-        output_tokens: u.get("output_tokens").and_then(Value::as_i64).unwrap_or(0),
-        cache_read_tokens: u
-            .get("cache_read_input_tokens")
-            .and_then(Value::as_i64)
-            .unwrap_or(0),
-        cache_write_tokens: u
-            .get("cache_creation_input_tokens")
-            .and_then(Value::as_i64)
-            .unwrap_or(0),
-    }
+    parse_anthropic_usage_with_meta(u).0
 }
 
 fn parse_openai_chat_non_stream<F>(raw: &str, on_delta: &mut F) -> Result<LlmResponse, LlmError>
@@ -4009,7 +4050,10 @@ where
     F: FnMut(LlmStreamDelta),
 {
     let v: Value = serde_json::from_str(raw)?;
-    let usage = v.get("usage").map(parse_openai_usage).unwrap_or_default();
+    let (usage, cache_reported) = v
+        .get("usage")
+        .map(parse_openai_usage_with_meta)
+        .unwrap_or_default();
     let mut blocks = Vec::new();
     let mut stop_reason = "end_turn".to_string();
 
@@ -4092,6 +4136,7 @@ where
         blocks,
         stop_reason,
         usage,
+        cache_reported,
         response_id: None,
         cache_diagnostics: None,
     })
@@ -4106,9 +4151,9 @@ where
     F: FnMut(LlmStreamDelta),
 {
     diagnostics::note_completed(v);
-    let usage = v
+    let (usage, cache_reported) = v
         .get("usage")
-        .map(parse_responses_usage)
+        .map(parse_responses_usage_with_meta)
         .unwrap_or_default();
     let mut blocks = Vec::new();
     let mut stop_reason = "end_turn".to_string();
@@ -4254,6 +4299,7 @@ where
         blocks,
         stop_reason,
         usage,
+        cache_reported,
         response_id,
         cache_diagnostics,
     }
@@ -4264,9 +4310,9 @@ where
     F: FnMut(LlmStreamDelta),
 {
     let v: Value = serde_json::from_str(raw)?;
-    let usage = v
+    let (usage, cache_reported) = v
         .get("usage")
-        .map(parse_anthropic_usage)
+        .map(parse_anthropic_usage_with_meta)
         .unwrap_or_default();
     let mut stop_reason = v
         .get("stop_reason")
@@ -4344,6 +4390,7 @@ where
         blocks,
         stop_reason,
         usage,
+        cache_reported,
         response_id: None,
         cache_diagnostics: None,
     })
@@ -5389,6 +5436,7 @@ mod tests {
             }],
             stop_reason: "end_turn".to_string(),
             usage: TokenUsage::default(),
+            cache_reported: false,
             response_id: None,
             cache_diagnostics: None,
         };
@@ -5407,6 +5455,7 @@ mod tests {
             }],
             stop_reason: "end_turn".to_string(),
             usage: TokenUsage::default(),
+            cache_reported: false,
             response_id: None,
             cache_diagnostics: None,
         };

@@ -10228,6 +10228,9 @@ impl serde::Serialize for GenerateSessionTitleRequest {
         if !self.main_model_profile_id.is_empty() {
             len += 1;
         }
+        if self.force {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.GenerateSessionTitleRequest", len)?;
         if !self.session_id.is_empty() {
             struct_ser.serialize_field("sessionId", &self.session_id)?;
@@ -10240,6 +10243,9 @@ impl serde::Serialize for GenerateSessionTitleRequest {
         }
         if !self.main_model_profile_id.is_empty() {
             struct_ser.serialize_field("mainModelProfileId", &self.main_model_profile_id)?;
+        }
+        if self.force {
+            struct_ser.serialize_field("force", &self.force)?;
         }
         struct_ser.end()
     }
@@ -10259,6 +10265,7 @@ impl<'de> serde::Deserialize<'de> for GenerateSessionTitleRequest {
             "auxiliaryModelProfileId",
             "main_model_profile_id",
             "mainModelProfileId",
+            "force",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -10267,6 +10274,7 @@ impl<'de> serde::Deserialize<'de> for GenerateSessionTitleRequest {
             RunId,
             AuxiliaryModelProfileId,
             MainModelProfileId,
+            Force,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -10292,6 +10300,7 @@ impl<'de> serde::Deserialize<'de> for GenerateSessionTitleRequest {
                             "runId" | "run_id" => Ok(GeneratedField::RunId),
                             "auxiliaryModelProfileId" | "auxiliary_model_profile_id" => Ok(GeneratedField::AuxiliaryModelProfileId),
                             "mainModelProfileId" | "main_model_profile_id" => Ok(GeneratedField::MainModelProfileId),
+                            "force" => Ok(GeneratedField::Force),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -10315,6 +10324,7 @@ impl<'de> serde::Deserialize<'de> for GenerateSessionTitleRequest {
                 let mut run_id__ = None;
                 let mut auxiliary_model_profile_id__ = None;
                 let mut main_model_profile_id__ = None;
+                let mut force__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::SessionId => {
@@ -10341,6 +10351,12 @@ impl<'de> serde::Deserialize<'de> for GenerateSessionTitleRequest {
                             }
                             main_model_profile_id__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Force => {
+                            if force__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("force"));
+                            }
+                            force__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(GenerateSessionTitleRequest {
@@ -10348,6 +10364,7 @@ impl<'de> serde::Deserialize<'de> for GenerateSessionTitleRequest {
                     run_id: run_id__.unwrap_or_default(),
                     auxiliary_model_profile_id: auxiliary_model_profile_id__.unwrap_or_default(),
                     main_model_profile_id: main_model_profile_id__.unwrap_or_default(),
+                    force: force__.unwrap_or_default(),
                 })
             }
         }
@@ -26455,6 +26472,9 @@ impl serde::Serialize for SessionSummary {
         if self.manual_title {
             len += 1;
         }
+        if self.auto_titled {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.SessionSummary", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -26526,6 +26546,9 @@ impl serde::Serialize for SessionSummary {
         if self.manual_title {
             struct_ser.serialize_field("manualTitle", &self.manual_title)?;
         }
+        if self.auto_titled {
+            struct_ser.serialize_field("autoTitled", &self.auto_titled)?;
+        }
         struct_ser.end()
     }
 }
@@ -26574,6 +26597,8 @@ impl<'de> serde::Deserialize<'de> for SessionSummary {
             "goalPaused",
             "manual_title",
             "manualTitle",
+            "auto_titled",
+            "autoTitled",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -26598,6 +26623,7 @@ impl<'de> serde::Deserialize<'de> for SessionSummary {
             GoalStatus,
             GoalPaused,
             ManualTitle,
+            AutoTitled,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -26639,6 +26665,7 @@ impl<'de> serde::Deserialize<'de> for SessionSummary {
                             "goalStatus" | "goal_status" => Ok(GeneratedField::GoalStatus),
                             "goalPaused" | "goal_paused" => Ok(GeneratedField::GoalPaused),
                             "manualTitle" | "manual_title" => Ok(GeneratedField::ManualTitle),
+                            "autoTitled" | "auto_titled" => Ok(GeneratedField::AutoTitled),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -26678,6 +26705,7 @@ impl<'de> serde::Deserialize<'de> for SessionSummary {
                 let mut goal_status__ = None;
                 let mut goal_paused__ = None;
                 let mut manual_title__ = None;
+                let mut auto_titled__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -26808,6 +26836,12 @@ impl<'de> serde::Deserialize<'de> for SessionSummary {
                             }
                             manual_title__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::AutoTitled => {
+                            if auto_titled__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("autoTitled"));
+                            }
+                            auto_titled__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(SessionSummary {
@@ -26831,6 +26865,7 @@ impl<'de> serde::Deserialize<'de> for SessionSummary {
                     goal_status: goal_status__.unwrap_or_default(),
                     goal_paused: goal_paused__.unwrap_or_default(),
                     manual_title: manual_title__.unwrap_or_default(),
+                    auto_titled: auto_titled__.unwrap_or_default(),
                 })
             }
         }
@@ -28928,6 +28963,9 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.main_priority {
             len += 1;
         }
+        if !self.client_request_id.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.SubmitTurnRequest", len)?;
         if !self.project_id.is_empty() {
             struct_ser.serialize_field("projectId", &self.project_id)?;
@@ -29011,6 +29049,9 @@ impl serde::Serialize for SubmitTurnRequest {
         if self.main_priority {
             struct_ser.serialize_field("mainPriority", &self.main_priority)?;
         }
+        if !self.client_request_id.is_empty() {
+            struct_ser.serialize_field("clientRequestId", &self.client_request_id)?;
+        }
         struct_ser.end()
     }
 }
@@ -29072,6 +29113,8 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             "lightweightReasoningLevel",
             "main_priority",
             "mainPriority",
+            "client_request_id",
+            "clientRequestId",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -29102,6 +29145,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
             MainReasoningLevel,
             LightweightReasoningLevel,
             MainPriority,
+            ClientRequestId,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -29149,6 +29193,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             "mainReasoningLevel" | "main_reasoning_level" => Ok(GeneratedField::MainReasoningLevel),
                             "lightweightReasoningLevel" | "lightweight_reasoning_level" => Ok(GeneratedField::LightweightReasoningLevel),
                             "mainPriority" | "main_priority" => Ok(GeneratedField::MainPriority),
+                            "clientRequestId" | "client_request_id" => Ok(GeneratedField::ClientRequestId),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -29194,6 +29239,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                 let mut main_reasoning_level__ = None;
                 let mut lightweight_reasoning_level__ = None;
                 let mut main_priority__ = None;
+                let mut client_request_id__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::ProjectId => {
@@ -29352,6 +29398,12 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                             }
                             main_priority__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ClientRequestId => {
+                            if client_request_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("clientRequestId"));
+                            }
+                            client_request_id__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(SubmitTurnRequest {
@@ -29381,6 +29433,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTurnRequest {
                     main_reasoning_level: main_reasoning_level__.unwrap_or_default(),
                     lightweight_reasoning_level: lightweight_reasoning_level__.unwrap_or_default(),
                     main_priority: main_priority__.unwrap_or_default(),
+                    client_request_id: client_request_id__.unwrap_or_default(),
                 })
             }
         }
@@ -35648,6 +35701,18 @@ impl serde::Serialize for UsageRecord {
         if !self.session_id.is_empty() {
             len += 1;
         }
+        if self.cache_reported.is_some() {
+            len += 1;
+        }
+        if self.logical_round != 0 {
+            len += 1;
+        }
+        if self.attempt_count != 0 {
+            len += 1;
+        }
+        if !self.retry_reason.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.UsageRecord", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -35677,6 +35742,18 @@ impl serde::Serialize for UsageRecord {
         if !self.session_id.is_empty() {
             struct_ser.serialize_field("sessionId", &self.session_id)?;
         }
+        if let Some(v) = self.cache_reported.as_ref() {
+            struct_ser.serialize_field("cacheReported", v)?;
+        }
+        if self.logical_round != 0 {
+            struct_ser.serialize_field("logicalRound", &self.logical_round)?;
+        }
+        if self.attempt_count != 0 {
+            struct_ser.serialize_field("attemptCount", &self.attempt_count)?;
+        }
+        if !self.retry_reason.is_empty() {
+            struct_ser.serialize_field("retryReason", &self.retry_reason)?;
+        }
         struct_ser.end()
     }
 }
@@ -35699,6 +35776,14 @@ impl<'de> serde::Deserialize<'de> for UsageRecord {
             "runId",
             "session_id",
             "sessionId",
+            "cache_reported",
+            "cacheReported",
+            "logical_round",
+            "logicalRound",
+            "attempt_count",
+            "attemptCount",
+            "retry_reason",
+            "retryReason",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -35711,6 +35796,10 @@ impl<'de> serde::Deserialize<'de> for UsageRecord {
             RecordedAtUnixMs,
             RunId,
             SessionId,
+            CacheReported,
+            LogicalRound,
+            AttemptCount,
+            RetryReason,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -35740,6 +35829,10 @@ impl<'de> serde::Deserialize<'de> for UsageRecord {
                             "recordedAtUnixMs" | "recorded_at_unix_ms" => Ok(GeneratedField::RecordedAtUnixMs),
                             "runId" | "run_id" => Ok(GeneratedField::RunId),
                             "sessionId" | "session_id" => Ok(GeneratedField::SessionId),
+                            "cacheReported" | "cache_reported" => Ok(GeneratedField::CacheReported),
+                            "logicalRound" | "logical_round" => Ok(GeneratedField::LogicalRound),
+                            "attemptCount" | "attempt_count" => Ok(GeneratedField::AttemptCount),
+                            "retryReason" | "retry_reason" => Ok(GeneratedField::RetryReason),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -35767,6 +35860,10 @@ impl<'de> serde::Deserialize<'de> for UsageRecord {
                 let mut recorded_at_unix_ms__ = None;
                 let mut run_id__ = None;
                 let mut session_id__ = None;
+                let mut cache_reported__ = None;
+                let mut logical_round__ = None;
+                let mut attempt_count__ = None;
+                let mut retry_reason__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -35819,6 +35916,30 @@ impl<'de> serde::Deserialize<'de> for UsageRecord {
                             }
                             session_id__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::CacheReported => {
+                            if cache_reported__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cacheReported"));
+                            }
+                            cache_reported__ = map_.next_value()?;
+                        }
+                        GeneratedField::LogicalRound => {
+                            if logical_round__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("logicalRound"));
+                            }
+                            logical_round__ = Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0);
+                        }
+                        GeneratedField::AttemptCount => {
+                            if attempt_count__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("attemptCount"));
+                            }
+                            attempt_count__ = Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0);
+                        }
+                        GeneratedField::RetryReason => {
+                            if retry_reason__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("retryReason"));
+                            }
+                            retry_reason__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(UsageRecord {
@@ -35830,6 +35951,10 @@ impl<'de> serde::Deserialize<'de> for UsageRecord {
                     recorded_at_unix_ms: recorded_at_unix_ms__.unwrap_or_default(),
                     run_id: run_id__.unwrap_or_default(),
                     session_id: session_id__.unwrap_or_default(),
+                    cache_reported: cache_reported__,
+                    logical_round: logical_round__.unwrap_or_default(),
+                    attempt_count: attempt_count__.unwrap_or_default(),
+                    retry_reason: retry_reason__.unwrap_or_default(),
                 })
             }
         }

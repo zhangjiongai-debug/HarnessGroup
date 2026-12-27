@@ -96,6 +96,23 @@ public object GenerateSessionTitleRequestKt {
     public fun clearMainModelProfileId() {
       _builder.clearMainModelProfileId()
     }
+
+    /**
+     * `bool force = 5 [json_name = "force"];`
+     */
+    public var force: kotlin.Boolean
+      @kotlin.jvm.JvmName("getForce")
+        get() = _builder.force
+      @kotlin.jvm.JvmName("setForce")
+        set(value) {
+        _builder.force = value
+      }
+    /**
+     * `bool force = 5 [json_name = "force"];`
+     */
+    public fun clearForce() {
+      _builder.clearForce()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

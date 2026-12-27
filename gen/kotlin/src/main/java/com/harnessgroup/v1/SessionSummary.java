@@ -525,6 +525,17 @@ private static final long serialVersionUID = 0L;
     return manualTitle_;
   }
 
+  public static final int AUTO_TITLED_FIELD_NUMBER = 21;
+  private boolean autoTitled_ = false;
+  /**
+   * <code>bool auto_titled = 21 [json_name = "autoTitled"];</code>
+   * @return The autoTitled.
+   */
+  @java.lang.Override
+  public boolean getAutoTitled() {
+    return autoTitled_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -598,6 +609,9 @@ private static final long serialVersionUID = 0L;
     }
     if (manualTitle_ != false) {
       output.writeBool(20, manualTitle_);
+    }
+    if (autoTitled_ != false) {
+      output.writeBool(21, autoTitled_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -675,6 +689,10 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(20, manualTitle_);
     }
+    if (autoTitled_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(21, autoTitled_);
+    }
     return size;
   }
   @java.lang.Override
@@ -736,6 +754,8 @@ private static final long serialVersionUID = 0L;
         != other.getGoalPaused()) return false;
     if (getManualTitle()
         != other.getManualTitle()) return false;
+    if (getAutoTitled()
+        != other.getAutoTitled()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -794,6 +814,9 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + MANUAL_TITLE_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getManualTitle());
+    hash = (37 * hash) + AUTO_TITLED_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getAutoTitled());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -945,6 +968,7 @@ private static final long serialVersionUID = 0L;
       goalStatus_ = 0;
       goalPaused_ = false;
       manualTitle_ = false;
+      autoTitled_ = false;
       return this;
     }
 
@@ -1059,6 +1083,10 @@ private static final long serialVersionUID = 0L;
         result.manualTitle_ = manualTitle_;
         
       }
+      if (((from_bitField0_ & 0x00100000) != 0)) {
+        result.autoTitled_ = autoTitled_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1149,6 +1177,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getManualTitle() != false) {
         setManualTitle(other.getManualTitle());
+      }
+      if (other.getAutoTitled() != false) {
+        setAutoTitled(other.getAutoTitled());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1274,6 +1305,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00080000;
               break;
             } // case 160
+            case 168: {
+              autoTitled_ = input.readBool();
+              bitField0_ |= 0x00100000;
+              break;
+            } // case 168
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -2307,6 +2343,38 @@ private static final long serialVersionUID = 0L;
     public Builder clearManualTitle() {
       bitField0_ = (bitField0_ & ~0x00080000);
       manualTitle_ = false;
+      onChanged();
+      return this;
+    }
+
+    private boolean autoTitled_ ;
+    /**
+     * <code>bool auto_titled = 21 [json_name = "autoTitled"];</code>
+     * @return The autoTitled.
+     */
+    @java.lang.Override
+    public boolean getAutoTitled() {
+      return autoTitled_;
+    }
+    /**
+     * <code>bool auto_titled = 21 [json_name = "autoTitled"];</code>
+     * @param value The autoTitled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAutoTitled(boolean value) {
+
+      autoTitled_ = value;
+      bitField0_ |= 0x00100000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool auto_titled = 21 [json_name = "autoTitled"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAutoTitled() {
+      bitField0_ = (bitField0_ & ~0x00100000);
+      autoTitled_ = false;
       onChanged();
       return this;
     }

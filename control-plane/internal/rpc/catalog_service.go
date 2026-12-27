@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -29,6 +30,13 @@ type CatalogService struct {
 	oauth          *ChatGPTOAuthManager
 	githubApp      *GitHubAppManager
 	providerClient *http.Client
+
+	titleMu          sync.Mutex
+	titleInFlight    map[string]*titleFlightCall
+	titleDone        map[string]*v1.GenerateSessionTitleResponse
+	titleDoneOrder   []string
+	consolidateMu    sync.Mutex
+	consolidateLocks map[string]*sync.Mutex
 }
 
 func NewCatalogService(st store.Store, vault *crypto.Vault, hub *scheduler.Hub, oauth *ChatGPTOAuthManager, ghApp ...*GitHubAppManager) *CatalogService {

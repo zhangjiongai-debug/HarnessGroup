@@ -329,376 +329,381 @@ public final class Types extends com.google.protobuf.GeneratedFile {
         "put_tokens\030\002 \001(\003R\014outputTokens\022*\n\021cache_" +
         "read_tokens\030\003 \001(\003R\017cacheReadTokens\022,\n\022ca" +
         "che_write_tokens\030\004 \001(\003R\020cacheWriteTokens" +
-        "\"\242\002\n\013UsageRecord\022\016\n\002id\030\001 \001(\tR\002id\0225\n\010cate" +
+        "\"\316\003\n\013UsageRecord\022\016\n\002id\030\001 \001(\tR\002id\0225\n\010cate" +
         "gory\030\002 \001(\0162\031.harness.v1.UsageCategoryR\010c" +
         "ategory\022#\n\rprovider_name\030\003 \001(\tR\014provider" +
         "Name\022\024\n\005model\030\004 \001(\tR\005model\022,\n\005usage\030\005 \001(" +
         "\0132\026.harness.v1.TokenUsageR\005usage\022-\n\023reco" +
         "rded_at_unix_ms\030\006 \001(\003R\020recordedAtUnixMs\022" +
         "\025\n\006run_id\030\007 \001(\tR\005runId\022\035\n\nsession_id\030\010 \001" +
-        "(\tR\tsessionId\"\300\001\n\017GoalReviewEntry\022\025\n\006run" +
-        "_id\030\001 \001(\tR\005runId\0220\n\007outcome\030\002 \001(\0162\026.harn" +
-        "ess.v1.GoalStatusR\007outcome\022\026\n\006reason\030\003 \001" +
-        "(\tR\006reason\022\037\n\013block_count\030\004 \001(\005R\nblockCo" +
-        "unt\022+\n\022created_at_unix_ms\030\005 \001(\003R\017created" +
-        "AtUnixMs\"\206\002\n\rActivityEntry\022\016\n\002id\030\001 \001(\tR\002" +
-        "id\022\035\n\nsession_id\030\002 \001(\tR\tsessionId\022\025\n\006run" +
-        "_id\030\003 \001(\tR\005runId\0228\n\010category\030\004 \001(\0162\034.har" +
-        "ness.v1.ActivityCategoryR\010category\022\026\n\006so" +
-        "urce\030\005 \001(\tR\006source\022\030\n\007summary\030\006 \001(\tR\007sum" +
-        "mary\022\026\n\006detail\030\007 \001(\tR\006detail\022+\n\022created_" +
-        "at_unix_ms\030\010 \001(\003R\017createdAtUnixMs\"\322\001\n\nMe" +
-        "moryItem\022\022\n\004slug\030\001 \001(\tR\004slug\022\022\n\004name\030\002 \001" +
-        "(\tR\004name\022\037\n\013memory_type\030\003 \001(\tR\nmemoryTyp" +
-        "e\022 \n\013description\030\004 \001(\tR\013description\022\022\n\004b" +
-        "ody\030\005 \001(\tR\004body\022\030\n\007version\030\006 \001(\004R\007versio" +
-        "n\022+\n\022updated_at_unix_ms\030\007 \001(\003R\017updatedAt" +
-        "UnixMs\"\225\001\n\016MemoryMutation\022,\n\002op\030\001 \001(\0162\034." +
-        "harness.v1.MemoryMutationOpR\002op\022*\n\004item\030" +
-        "\002 \001(\0132\026.harness.v1.MemoryItemR\004item\022)\n\020e" +
-        "xpected_version\030\003 \001(\004R\017expectedVersion\"\364" +
-        "\001\n\030MemoryConsolidationState\022>\n\034last_cons" +
-        "olidated_at_unix_ms\030\001 \001(\003R\030lastConsolida" +
-        "tedAtUnixMs\022E\n\037writes_since_last_consoli" +
-        "dation\030\002 \001(\rR\034writesSinceLastConsolidati" +
-        "on\022\035\n\nhas_backup\030\003 \001(\010R\thasBackup\0222\n\026las" +
-        "t_backup_at_unix_ms\030\004 \001(\003R\022lastBackupAtU" +
-        "nixMs\"\306\002\n\014MemoryPolicy\022\032\n\010disabled\030\001 \001(\010" +
-        "R\010disabled\0222\n\025auto_extract_disabled\030\002 \001(" +
-        "\010R\023autoExtractDisabled\022:\n\031auto_consolida" +
-        "te_disabled\030\003 \001(\010R\027autoConsolidateDisabl" +
-        "ed\0223\n\025consolidate_threshold\030\004 \001(\005R\024conso" +
-        "lidateThreshold\022;\n\032consolidate_min_new_w" +
-        "rites\030\005 \001(\005R\027consolidateMinNewWrites\0228\n\030" +
-        "consolidate_cooldown_sec\030\006 \001(\005R\026consolid" +
-        "ateCooldownSec\"`\n\tSkillFile\022\031\n\010rel_path\030" +
-        "\001 \001(\tR\007relPath\022\030\n\007content\030\002 \001(\014R\007content" +
-        "\022\036\n\nexecutable\030\003 \001(\010R\nexecutable\"\300\001\n\013Ski" +
-        "llBundle\022\016\n\002id\030\001 \001(\tR\002id\022\024\n\005scope\030\002 \001(\tR" +
-        "\005scope\022\022\n\004name\030\003 \001(\tR\004name\022 \n\013descriptio" +
-        "n\030\004 \001(\tR\013description\022\031\n\010skill_md\030\005 \001(\tR\007" +
-        "skillMd\022:\n\rbundled_files\030\006 \003(\0132\025.harness" +
-        ".v1.SkillFileR\014bundledFiles\"\311\001\n\010StdioMcp" +
-        "\022\030\n\007command\030\001 \001(\tR\007command\022\022\n\004args\030\002 \003(\t" +
-        "R\004args\022/\n\003env\030\003 \003(\0132\035.harness.v1.StdioMc" +
-        "p.EnvEntryR\003env\022&\n\017secret_env_keys\030\004 \003(\t" +
-        "R\rsecretEnvKeys\0326\n\010EnvEntry\022\020\n\003key\030\001 \001(\t" +
-        "R\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\301\001\n\007Http" +
-        "Mcp\022\020\n\003url\030\001 \001(\tR\003url\022:\n\007headers\030\002 \003(\0132 " +
-        ".harness.v1.HttpMcp.HeadersEntryR\007header" +
-        "s\022,\n\022secret_header_keys\030\003 \003(\tR\020secretHea" +
-        "derKeys\032:\n\014HeadersEntry\022\020\n\003key\030\001 \001(\tR\003ke" +
-        "y\022\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\307\001\n\rMcpServe" +
-        "rSpec\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004nam" +
-        "e\022,\n\005stdio\030\003 \001(\0132\024.harness.v1.StdioMcpH\000" +
-        "R\005stdio\022)\n\004http\030\004 \001(\0132\023.harness.v1.HttpM" +
-        "cpH\000R\004http\022,\n\022enabled_by_default\030\005 \001(\010R\020" +
-        "enabledByDefaultB\013\n\ttransport\"\315\001\n\014AcpAge" +
-        "ntSpec\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004name\030\002 \001(\tR\004na" +
-        "me\022\030\n\007command\030\003 \001(\tR\007command\022\022\n\004args\030\004 \003" +
-        "(\tR\004args\0223\n\003env\030\005 \003(\0132!.harness.v1.AcpAg" +
-        "entSpec.EnvEntryR\003env\0326\n\010EnvEntry\022\020\n\003key" +
-        "\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001\"\203\005" +
-        "\n\rModelEndpoint\022\035\n\nprofile_id\030\001 \001(\tR\tpro" +
-        "fileId\022\022\n\004name\030\002 \001(\tR\004name\022,\n\004kind\030\003 \001(\016" +
-        "2\030.harness.v1.ProviderKindR\004kind\022\031\n\010base" +
-        "_url\030\004 \001(\tR\007baseUrl\022\027\n\007api_key\030\005 \001(\tR\006ap" +
-        "iKey\022\024\n\005model\030\006 \001(\tR\005model\022\035\n\nmax_tokens" +
-        "\030\007 \001(\005R\tmaxTokens\022%\n\013temperature\030\010 \001(\001H\000" +
-        "R\013temperature\210\001\001\022\026\n\006stream\030\t \001(\010R\006stream" +
-        "\0229\n\031use_max_completion_tokens\030\n \001(\010R\026use" +
-        "MaxCompletionTokens\022P\n\rextra_headers\030\013 \003" +
-        "(\0132+.harness.v1.ModelEndpoint.ExtraHeade" +
-        "rsEntryR\014extraHeaders\022F\n\020reasoning_effor" +
-        "t\030\014 \001(\0162\033.harness.v1.ReasoningEffortR\017re" +
-        "asoningEffort\022\'\n\017reasoning_level\030\r \001(\tR\016" +
-        "reasoningLevel\022\032\n\010priority\030\016 \001(\010R\010priori" +
-        "ty\032?\n\021ExtraHeadersEntry\022\020\n\003key\030\001 \001(\tR\003ke" +
-        "y\022\024\n\005value\030\002 \001(\tR\005value:\0028\001B\016\n\014_temperat" +
-        "ure\"\256\002\n\014ModelRouting\022-\n\004main\030\001 \001(\0132\031.har" +
-        "ness.v1.ModelEndpointR\004main\0227\n\tevaluator" +
-        "\030\002 \001(\0132\031.harness.v1.ModelEndpointR\tevalu" +
-        "ator\022;\n\013lightweight\030\003 \001(\0132\031.harness.v1.M" +
-        "odelEndpointR\013lightweight\0227\n\tauxiliary\030\004" +
-        " \001(\0132\031.harness.v1.ModelEndpointR\tauxilia" +
-        "ry\022@\n\016subagent_light\030\005 \001(\0132\031.harness.v1." +
-        "ModelEndpointR\rsubagentLight\"\264\001\n\rSandbox" +
-        "Policy\022\030\n\007enabled\030\001 \001(\010R\007enabled\022#\n\rallo" +
-        "w_network\030\002 \001(\010R\014allowNetwork\0220\n\024extra_w" +
-        "ritable_paths\030\003 \003(\tR\022extraWritablePaths\022" +
-        "2\n\025protected_write_paths\030\004 \003(\tR\023protecte" +
-        "dWritePaths\"t\n\023BrowserCapabilities\022\034\n\tav" +
-        "ailable\030\001 \001(\010R\tavailable\022\'\n\017executable_n" +
-        "ame\030\002 \001(\tR\016executableName\022\026\n\006detail\030\003 \001(" +
-        "\tR\006detail\"\212\003\n\021ToolFeaturePolicy\022\'\n\017brows" +
-        "er_enabled\030\001 \001(\010R\016browserEnabled\022,\n\022team" +
-        "_tools_enabled\030\002 \001(\010R\020teamToolsEnabled\0227" +
-        "\n\030task_graph_tools_enabled\030\003 \001(\010R\025taskGr" +
-        "aphToolsEnabled\0224\n\026schedule_tools_enable" +
-        "d\030\004 \001(\010R\024scheduleToolsEnabled\0224\n\026workflo" +
-        "w_tools_enabled\030\005 \001(\010R\024workflowToolsEnab" +
-        "led\022$\n\013mcp_enabled\030\006 \001(\010H\000R\nmcpEnabled\210\001" +
-        "\001\022.\n\020subagent_enabled\030\007 \001(\010H\001R\017subagentE" +
-        "nabled\210\001\001B\016\n\014_mcp_enabledB\023\n\021_subagent_e" +
-        "nabled\"\261\004\n\020BrowserPageState\022\035\n\nsession_i" +
-        "d\030\001 \001(\tR\tsessionId\022\033\n\tworker_id\030\002 \001(\tR\010w" +
-        "orkerId\022\026\n\006active\030\003 \001(\010R\006active\022\020\n\003url\030\004" +
-        " \001(\tR\003url\022\024\n\005title\030\005 \001(\tR\005title\022=\n\ncontr" +
-        "oller\030\006 \001(\0162\035.harness.v1.BrowserControll" +
-        "erR\ncontroller\022%\n\016handoff_reason\030\007 \001(\tR\r" +
-        "handoffReason\022\035\n\nlogin_page\030\010 \001(\010R\tlogin" +
-        "Page\0224\n\026payment_prompt_pending\030\t \001(\010R\024pa" +
-        "ymentPromptPending\022\036\n\013can_go_back\030\n \001(\010R" +
-        "\tcanGoBack\022$\n\016can_go_forward\030\013 \001(\010R\014canG" +
-        "oForward\022%\n\016viewport_width\030\014 \001(\001R\rviewpo" +
-        "rtWidth\022\'\n\017viewport_height\030\r \001(\001R\016viewpo" +
-        "rtHeight\022+\n\022updated_at_unix_ms\030\016 \001(\003R\017up" +
-        "datedAtUnixMs\022#\n\rerror_message\030\017 \001(\tR\014er" +
-        "rorMessage\"\226\002\n\023SandboxCapabilities\022\030\n\007ba" +
-        "ckend\030\001 \001(\tR\007backend\0221\n\024filesystem_isola" +
-        "tion\030\002 \001(\010R\023filesystemIsolation\022+\n\021netwo" +
-        "rk_isolation\030\003 \001(\010R\020networkIsolation\022!\n\014" +
-        "in_container\030\004 \001(\010R\013inContainer\022\026\n\006detai" +
-        "l\030\005 \001(\tR\006detail\022!\n\014landlock_abi\030\006 \001(\005R\013l" +
-        "andlockAbi\022\'\n\017bwrap_available\030\007 \001(\010R\016bwr" +
-        "apAvailable\"\342\001\n\rSandboxStatus\022\030\n\007backend" +
-        "\030\001 \001(\tR\007backend\022\030\n\007enabled\030\002 \001(\010R\007enable" +
-        "d\0223\n\025filesystem_restricted\030\003 \001(\010R\024filesy" +
-        "stemRestricted\022-\n\022network_restricted\030\004 \001" +
-        "(\010R\021networkRestricted\022!\n\014in_container\030\005 " +
-        "\001(\010R\013inContainer\022\026\n\006detail\030\006 \001(\tR\006detail" +
-        "\"\314\001\n\014SessionGrant\022\016\n\002id\030\001 \001(\tR\002id\022\035\n\nses" +
-        "sion_id\030\002 \001(\tR\tsessionId\022)\n\004kind\030\003 \001(\0162\025" +
-        ".harness.v1.GrantKindR\004kind\022\024\n\005value\030\004 \001" +
-        "(\tR\005value\022\037\n\013agent_scope\030\005 \001(\tR\nagentSco" +
-        "pe\022+\n\022created_at_unix_ms\030\006 \001(\003R\017createdA" +
-        "tUnixMs\"\301\001\n\rShellHookSpec\022+\n\005stage\030\001 \001(\016" +
-        "2\025.harness.v1.HookStageR\005stage\022\030\n\007matche" +
-        "r\030\002 \001(\tR\007matcher\022\030\n\007command\030\003 \001(\tR\007comma" +
-        "nd\022\037\n\013timeout_sec\030\004 \001(\005R\ntimeoutSec\022\032\n\010d" +
-        "isabled\030\005 \001(\010R\010disabled\022\022\n\004name\030\006 \001(\tR\004n" +
-        "ame\"\367\n\n\017ExecutionPolicy\022C\n\017permission_mo" +
-        "de\030\001 \001(\0162\032.harness.v1.PermissionModeR\016pe" +
-        "rmissionMode\0223\n\007sandbox\030\002 \001(\0132\031.harness." +
-        "v1.SandboxPolicyR\007sandbox\0228\n\030allowed_com" +
-        "mand_prefixes\030\003 \003(\tR\026allowedCommandPrefi" +
-        "xes\0226\n\027denied_command_prefixes\030\004 \003(\tR\025de" +
-        "niedCommandPrefixes\022\035\n\nmax_rounds\030\005 \001(\005R" +
-        "\tmaxRounds\0222\n\025interrupt_timeout_sec\030\006 \001(" +
-        "\005R\023interruptTimeoutSec\022,\n\022max_artifact_b" +
-        "ytes\030\007 \001(\003R\020maxArtifactBytes\022%\n\016goal_con" +
-        "dition\030\010 \001(\tR\rgoalCondition\022/\n\023checkpoin" +
-        "ts_enabled\030\t \001(\010R\022checkpointsEnabled\022/\n\005" +
-        "hooks\030\n \003(\0132\031.harness.v1.ShellHookSpecR\005" +
-        "hooks\0220\n\024custom_system_prompt\030\013 \001(\tR\022cus" +
-        "tomSystemPrompt\022\033\n\tplan_mode\030\014 \001(\010R\010plan" +
-        "Mode\022$\n\013limit_turns\030\r \001(\010H\000R\nlimitTurns\210" +
-        "\001\001\0225\n\024doom_loop_protection\030\016 \001(\010H\001R\022doom" +
-        "LoopProtection\210\001\001\0220\n\024background_max_turn" +
-        "s\030\017 \001(\005R\022backgroundMaxTurns\022,\n\022subagent_" +
-        "max_turns\030\020 \001(\005R\020subagentMaxTurns\0228\n\030sub" +
-        "agent_timeout_seconds\030\021 \001(\005R\026subagentTim" +
-        "eoutSeconds\0220\n\024custom_context_limit\030\022 \001(" +
-        "\010R\022customContextLimit\022,\n\022context_char_li" +
-        "mit\030\023 \001(\005R\020contextCharLimit\022:\n\027context_s" +
-        "oft_cap_tokens\030\024 \001(\005H\002R\024contextSoftCapTo" +
-        "kens\210\001\001\022 \n\tauto_wake\030\025 \001(\010H\003R\010autoWake\210\001" +
-        "\001\022/\n\023headless_background\030\026 \001(\010R\022headless" +
-        "Background\022B\n\rtool_features\030\027 \001(\0132\035.harn" +
-        "ess.v1.ToolFeaturePolicyR\014toolFeatures\022(" +
-        "\n\020goal_block_limit\030\030 \001(\005R\016goalBlockLimit" +
-        "\022\037\n\013goal_paused\030\031 \001(\010R\ngoalPaused\0220\n\006mem" +
-        "ory\030\032 \001(\0132\030.harness.v1.MemoryPolicyR\006mem" +
-        "ory\022%\n\016hooks_disabled\030\033 \001(\010R\rhooksDisabl" +
-        "edB\016\n\014_limit_turnsB\027\n\025_doom_loop_protect" +
-        "ionB\032\n\030_context_soft_cap_tokensB\014\n\n_auto" +
-        "_wake\"\365\001\n\014ArtifactMeta\022\016\n\002id\030\001 \001(\tR\002id\022\025" +
-        "\n\006run_id\030\002 \001(\tR\005runId\022\032\n\010filename\030\003 \001(\tR" +
-        "\010filename\022\033\n\tmime_type\030\004 \001(\tR\010mimeType\022\035" +
-        "\n\nsize_bytes\030\005 \001(\003R\tsizeBytes\022\026\n\006sha256\030" +
-        "\006 \001(\tR\006sha256\022!\n\014download_url\030\007 \001(\tR\013dow" +
-        "nloadUrl\022+\n\022expires_at_unix_ms\030\010 \001(\003R\017ex" +
-        "piresAtUnixMs\"\307\003\n\016FileChangeDiff\022\022\n\004path" +
-        "\030\001 \001(\tR\004path\022!\n\014unified_diff\030\002 \001(\tR\013unif" +
-        "iedDiff\022\037\n\013change_kind\030\003 \001(\tR\nchangeKind" +
-        "\022\033\n\ttool_name\030\004 \001(\tR\010toolName\022*\n\021timesta" +
-        "mp_unix_ms\030\005 \001(\003R\017timestampUnixMs\022\035\n\nses" +
-        "sion_id\030\006 \001(\tR\tsessionId\022\035\n\nagent_name\030\007" +
-        " \001(\tR\tagentName\0225\n\024anchor_message_count\030" +
-        "\010 \001(\005H\000R\022anchorMessageCount\210\001\001\022\037\n\013added_" +
-        "lines\030\t \001(\005R\naddedLines\022#\n\rremoved_lines" +
-        "\030\n \001(\005R\014removedLines\022\033\n\tis_binary\030\013 \001(\010R" +
-        "\010isBinary\022#\n\rcheckpoint_id\030\014 \001(\tR\014checkp" +
-        "ointIdB\027\n\025_anchor_message_count\"\252\002\n\nGitO" +
-        "utcome\022\031\n\010head_sha\030\001 \001(\tR\007headSha\022\026\n\006bra" +
-        "nch\030\002 \001(\tR\006branch\022\026\n\006pushed\030\003 \001(\010R\006pushe" +
-        "d\0224\n\026uncommitted_diff_patch\030\004 \001(\tR\024uncom" +
-        "mittedDiffPatch\022#\n\rchanged_files\030\005 \003(\tR\014" +
-        "changedFiles\022\035\n\npush_error\030\006 \001(\tR\tpushEr" +
-        "ror\022\037\n\013ahead_count\030\007 \001(\005R\naheadCount\0226\n\027" +
-        "has_uncommitted_changes\030\010 \001(\010R\025hasUncomm" +
-        "ittedChanges\"\233\001\n\014FileSnapshot\022\026\n\006sha256\030" +
-        "\001 \001(\tR\006sha256\022\035\n\nsize_bytes\030\002 \001(\003R\tsizeB" +
-        "ytes\022#\n\ris_executable\030\003 \001(\010R\014isExecutabl" +
-        "e\022/\n\005state\030\004 \001(\0162\031.harness.v1.SnapshotSt" +
-        "ateR\005state\"\200\002\n\024CheckpointFileChange\022#\n\rr" +
-        "elative_path\030\001 \001(\tR\014relativePath\0220\n\006befo" +
-        "re\030\002 \001(\0132\030.harness.v1.FileSnapshotR\006befo" +
-        "re\022.\n\005after\030\003 \001(\0132\030.harness.v1.FileSnaps" +
-        "hotR\005after\022\037\n\013added_lines\030\004 \001(\005R\naddedLi" +
-        "nes\022#\n\rremoved_lines\030\005 \001(\005R\014removedLines" +
-        "\022\033\n\tis_binary\030\006 \001(\010R\010isBinary\"\360\006\n\020Checkp" +
-        "ointRecord\022\016\n\002id\030\001 \001(\tR\002id\022\035\n\nsession_id" +
-        "\030\002 \001(\tR\tsessionId\022\025\n\006run_id\030\003 \001(\tR\005runId" +
-        "\022+\n\022created_at_unix_ms\030\004 \001(\003R\017createdAtU" +
-        "nixMs\0225\n\024anchor_message_count\030\005 \001(\005H\000R\022a" +
-        "nchorMessageCount\210\001\001\022\035\n\nagent_name\030\006 \001(\t" +
-        "R\tagentName\022\033\n\ttool_name\030\007 \001(\tR\010toolName" +
-        "\022\024\n\005title\030\010 \001(\tR\005title\022.\n\004kind\030\t \001(\0162\032.h" +
-        "arness.v1.CheckpointKindR\004kind\022:\n\007change" +
-        "s\030\n \003(\0132 .harness.v1.CheckpointFileChang" +
-        "eR\007changes\022b\n\022workspace_snapshot\030\013 \003(\01323" +
-        ".harness.v1.CheckpointRecord.WorkspaceSn" +
-        "apshotEntryR\021workspaceSnapshot\022.\n\023skippe" +
-        "d_files_count\030\014 \001(\005R\021skippedFilesCount\0220" +
-        "\n\024workspace_project_id\030\r \001(\tR\022workspaceP" +
-        "rojectId\022#\n\rrepository_id\030\016 \001(\tR\014reposit" +
-        "oryId\0221\n\024workspace_generation\030\017 \001(\003R\023wor" +
-        "kspaceGeneration\022@\n\016unlisted_state\030\020 \001(\016" +
-        "2\031.harness.v1.SnapshotStateR\runlistedSta" +
-        "te\022\033\n\tread_only\030\021 \001(\010R\010readOnly\032^\n\026Works" +
-        "paceSnapshotEntry\022\020\n\003key\030\001 \001(\tR\003key\022.\n\005v" +
-        "alue\030\002 \001(\0132\030.harness.v1.FileSnapshotR\005va" +
-        "lue:\0028\001B\027\n\025_anchor_message_count\"B\n\016Chec" +
-        "kpointBlob\022\026\n\006sha256\030\001 \001(\tR\006sha256\022\030\n\007co" +
-        "ntent\030\002 \001(\014R\007content\"\204\003\n\030SessionFileChan" +
-        "geSummary\022#\n\rrelative_path\030\001 \001(\tR\014relati" +
-        "vePath\022\037\n\013change_kind\030\002 \001(\tR\nchangeKind\022" +
-        "4\n\010baseline\030\003 \001(\0132\030.harness.v1.FileSnaps" +
-        "hotR\010baseline\0222\n\007current\030\004 \001(\0132\030.harness" +
-        ".v1.FileSnapshotR\007current\022\037\n\013added_lines" +
-        "\030\005 \001(\005R\naddedLines\022#\n\rremoved_lines\030\006 \001(" +
-        "\005R\014removedLines\022\037\n\013touch_count\030\007 \001(\005R\nto" +
-        "uchCount\0224\n\027last_updated_at_unix_ms\030\010 \001(" +
-        "\003R\023lastUpdatedAtUnixMs\022\033\n\tis_binary\030\t \001(" +
-        "\010R\010isBinary\"\205\002\n\017FileUnifiedDiff\022\022\n\004path\030" +
-        "\001 \001(\tR\004path\022\031\n\010old_path\030\002 \001(\tR\007oldPath\022\037" +
-        "\n\013change_kind\030\003 \001(\tR\nchangeKind\022\033\n\tis_bi" +
-        "nary\030\004 \001(\010R\010isBinary\022\037\n\013added_lines\030\005 \001(" +
-        "\005R\naddedLines\022#\n\rremoved_lines\030\006 \001(\005R\014re" +
-        "movedLines\022!\n\014unified_diff\030\007 \001(\tR\013unifie" +
-        "dDiff\022\034\n\ttruncated\030\010 \001(\010R\ttruncated\"\275\001\n\013" +
-        "GitFileItem\022\022\n\004path\030\001 \001(\tR\004path\022\033\n\torig_" +
-        "path\030\002 \001(\tR\010origPath\022\037\n\013status_code\030\003 \001(" +
-        "\tR\nstatusCode\022\026\n\006staged\030\004 \001(\010R\006staged\022\037\n" +
+        "(\tR\tsessionId\022*\n\016cache_reported\030\t \001(\010H\000R" +
+        "\rcacheReported\210\001\001\022#\n\rlogical_round\030\n \001(\r" +
+        "R\014logicalRound\022#\n\rattempt_count\030\013 \001(\rR\014a" +
+        "ttemptCount\022!\n\014retry_reason\030\014 \001(\tR\013retry" +
+        "ReasonB\021\n\017_cache_reported\"\300\001\n\017GoalReview" +
+        "Entry\022\025\n\006run_id\030\001 \001(\tR\005runId\0220\n\007outcome\030" +
+        "\002 \001(\0162\026.harness.v1.GoalStatusR\007outcome\022\026" +
+        "\n\006reason\030\003 \001(\tR\006reason\022\037\n\013block_count\030\004 " +
+        "\001(\005R\nblockCount\022+\n\022created_at_unix_ms\030\005 " +
+        "\001(\003R\017createdAtUnixMs\"\206\002\n\rActivityEntry\022\016" +
+        "\n\002id\030\001 \001(\tR\002id\022\035\n\nsession_id\030\002 \001(\tR\tsess" +
+        "ionId\022\025\n\006run_id\030\003 \001(\tR\005runId\0228\n\010category" +
+        "\030\004 \001(\0162\034.harness.v1.ActivityCategoryR\010ca" +
+        "tegory\022\026\n\006source\030\005 \001(\tR\006source\022\030\n\007summar" +
+        "y\030\006 \001(\tR\007summary\022\026\n\006detail\030\007 \001(\tR\006detail" +
+        "\022+\n\022created_at_unix_ms\030\010 \001(\003R\017createdAtU" +
+        "nixMs\"\322\001\n\nMemoryItem\022\022\n\004slug\030\001 \001(\tR\004slug" +
+        "\022\022\n\004name\030\002 \001(\tR\004name\022\037\n\013memory_type\030\003 \001(" +
+        "\tR\nmemoryType\022 \n\013description\030\004 \001(\tR\013desc" +
+        "ription\022\022\n\004body\030\005 \001(\tR\004body\022\030\n\007version\030\006" +
+        " \001(\004R\007version\022+\n\022updated_at_unix_ms\030\007 \001(" +
+        "\003R\017updatedAtUnixMs\"\225\001\n\016MemoryMutation\022,\n" +
+        "\002op\030\001 \001(\0162\034.harness.v1.MemoryMutationOpR" +
+        "\002op\022*\n\004item\030\002 \001(\0132\026.harness.v1.MemoryIte" +
+        "mR\004item\022)\n\020expected_version\030\003 \001(\004R\017expec" +
+        "tedVersion\"\364\001\n\030MemoryConsolidationState\022" +
+        ">\n\034last_consolidated_at_unix_ms\030\001 \001(\003R\030l" +
+        "astConsolidatedAtUnixMs\022E\n\037writes_since_" +
+        "last_consolidation\030\002 \001(\rR\034writesSinceLas" +
+        "tConsolidation\022\035\n\nhas_backup\030\003 \001(\010R\thasB" +
+        "ackup\0222\n\026last_backup_at_unix_ms\030\004 \001(\003R\022l" +
+        "astBackupAtUnixMs\"\306\002\n\014MemoryPolicy\022\032\n\010di" +
+        "sabled\030\001 \001(\010R\010disabled\0222\n\025auto_extract_d" +
+        "isabled\030\002 \001(\010R\023autoExtractDisabled\022:\n\031au" +
+        "to_consolidate_disabled\030\003 \001(\010R\027autoConso" +
+        "lidateDisabled\0223\n\025consolidate_threshold\030" +
+        "\004 \001(\005R\024consolidateThreshold\022;\n\032consolida" +
+        "te_min_new_writes\030\005 \001(\005R\027consolidateMinN" +
+        "ewWrites\0228\n\030consolidate_cooldown_sec\030\006 \001" +
+        "(\005R\026consolidateCooldownSec\"`\n\tSkillFile\022" +
+        "\031\n\010rel_path\030\001 \001(\tR\007relPath\022\030\n\007content\030\002 " +
+        "\001(\014R\007content\022\036\n\nexecutable\030\003 \001(\010R\nexecut" +
+        "able\"\300\001\n\013SkillBundle\022\016\n\002id\030\001 \001(\tR\002id\022\024\n\005" +
+        "scope\030\002 \001(\tR\005scope\022\022\n\004name\030\003 \001(\tR\004name\022 " +
+        "\n\013description\030\004 \001(\tR\013description\022\031\n\010skil" +
+        "l_md\030\005 \001(\tR\007skillMd\022:\n\rbundled_files\030\006 \003" +
+        "(\0132\025.harness.v1.SkillFileR\014bundledFiles\"" +
+        "\311\001\n\010StdioMcp\022\030\n\007command\030\001 \001(\tR\007command\022\022" +
+        "\n\004args\030\002 \003(\tR\004args\022/\n\003env\030\003 \003(\0132\035.harnes" +
+        "s.v1.StdioMcp.EnvEntryR\003env\022&\n\017secret_en" +
+        "v_keys\030\004 \003(\tR\rsecretEnvKeys\0326\n\010EnvEntry\022" +
+        "\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:" +
+        "\0028\001\"\301\001\n\007HttpMcp\022\020\n\003url\030\001 \001(\tR\003url\022:\n\007hea" +
+        "ders\030\002 \003(\0132 .harness.v1.HttpMcp.HeadersE" +
+        "ntryR\007headers\022,\n\022secret_header_keys\030\003 \003(" +
+        "\tR\020secretHeaderKeys\032:\n\014HeadersEntry\022\020\n\003k" +
+        "ey\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001\"" +
+        "\307\001\n\rMcpServerSpec\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004nam" +
+        "e\030\002 \001(\tR\004name\022,\n\005stdio\030\003 \001(\0132\024.harness.v" +
+        "1.StdioMcpH\000R\005stdio\022)\n\004http\030\004 \001(\0132\023.harn" +
+        "ess.v1.HttpMcpH\000R\004http\022,\n\022enabled_by_def" +
+        "ault\030\005 \001(\010R\020enabledByDefaultB\013\n\ttranspor" +
+        "t\"\315\001\n\014AcpAgentSpec\022\016\n\002id\030\001 \001(\tR\002id\022\022\n\004na" +
+        "me\030\002 \001(\tR\004name\022\030\n\007command\030\003 \001(\tR\007command" +
+        "\022\022\n\004args\030\004 \003(\tR\004args\0223\n\003env\030\005 \003(\0132!.harn" +
+        "ess.v1.AcpAgentSpec.EnvEntryR\003env\0326\n\010Env" +
+        "Entry\022\020\n\003key\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005" +
+        "value:\0028\001\"\203\005\n\rModelEndpoint\022\035\n\nprofile_i" +
+        "d\030\001 \001(\tR\tprofileId\022\022\n\004name\030\002 \001(\tR\004name\022," +
+        "\n\004kind\030\003 \001(\0162\030.harness.v1.ProviderKindR\004" +
+        "kind\022\031\n\010base_url\030\004 \001(\tR\007baseUrl\022\027\n\007api_k" +
+        "ey\030\005 \001(\tR\006apiKey\022\024\n\005model\030\006 \001(\tR\005model\022\035" +
+        "\n\nmax_tokens\030\007 \001(\005R\tmaxTokens\022%\n\013tempera" +
+        "ture\030\010 \001(\001H\000R\013temperature\210\001\001\022\026\n\006stream\030\t" +
+        " \001(\010R\006stream\0229\n\031use_max_completion_token" +
+        "s\030\n \001(\010R\026useMaxCompletionTokens\022P\n\rextra" +
+        "_headers\030\013 \003(\0132+.harness.v1.ModelEndpoin" +
+        "t.ExtraHeadersEntryR\014extraHeaders\022F\n\020rea" +
+        "soning_effort\030\014 \001(\0162\033.harness.v1.Reasoni" +
+        "ngEffortR\017reasoningEffort\022\'\n\017reasoning_l" +
+        "evel\030\r \001(\tR\016reasoningLevel\022\032\n\010priority\030\016" +
+        " \001(\010R\010priority\032?\n\021ExtraHeadersEntry\022\020\n\003k" +
+        "ey\030\001 \001(\tR\003key\022\024\n\005value\030\002 \001(\tR\005value:\0028\001B" +
+        "\016\n\014_temperature\"\256\002\n\014ModelRouting\022-\n\004main" +
+        "\030\001 \001(\0132\031.harness.v1.ModelEndpointR\004main\022" +
+        "7\n\tevaluator\030\002 \001(\0132\031.harness.v1.ModelEnd" +
+        "pointR\tevaluator\022;\n\013lightweight\030\003 \001(\0132\031." +
+        "harness.v1.ModelEndpointR\013lightweight\0227\n" +
+        "\tauxiliary\030\004 \001(\0132\031.harness.v1.ModelEndpo" +
+        "intR\tauxiliary\022@\n\016subagent_light\030\005 \001(\0132\031" +
+        ".harness.v1.ModelEndpointR\rsubagentLight" +
+        "\"\264\001\n\rSandboxPolicy\022\030\n\007enabled\030\001 \001(\010R\007ena" +
+        "bled\022#\n\rallow_network\030\002 \001(\010R\014allowNetwor" +
+        "k\0220\n\024extra_writable_paths\030\003 \003(\tR\022extraWr" +
+        "itablePaths\0222\n\025protected_write_paths\030\004 \003" +
+        "(\tR\023protectedWritePaths\"t\n\023BrowserCapabi" +
+        "lities\022\034\n\tavailable\030\001 \001(\010R\tavailable\022\'\n\017" +
+        "executable_name\030\002 \001(\tR\016executableName\022\026\n" +
+        "\006detail\030\003 \001(\tR\006detail\"\212\003\n\021ToolFeaturePol" +
+        "icy\022\'\n\017browser_enabled\030\001 \001(\010R\016browserEna" +
+        "bled\022,\n\022team_tools_enabled\030\002 \001(\010R\020teamTo" +
+        "olsEnabled\0227\n\030task_graph_tools_enabled\030\003" +
+        " \001(\010R\025taskGraphToolsEnabled\0224\n\026schedule_" +
+        "tools_enabled\030\004 \001(\010R\024scheduleToolsEnable" +
+        "d\0224\n\026workflow_tools_enabled\030\005 \001(\010R\024workf" +
+        "lowToolsEnabled\022$\n\013mcp_enabled\030\006 \001(\010H\000R\n" +
+        "mcpEnabled\210\001\001\022.\n\020subagent_enabled\030\007 \001(\010H" +
+        "\001R\017subagentEnabled\210\001\001B\016\n\014_mcp_enabledB\023\n" +
+        "\021_subagent_enabled\"\261\004\n\020BrowserPageState\022" +
+        "\035\n\nsession_id\030\001 \001(\tR\tsessionId\022\033\n\tworker" +
+        "_id\030\002 \001(\tR\010workerId\022\026\n\006active\030\003 \001(\010R\006act" +
+        "ive\022\020\n\003url\030\004 \001(\tR\003url\022\024\n\005title\030\005 \001(\tR\005ti" +
+        "tle\022=\n\ncontroller\030\006 \001(\0162\035.harness.v1.Bro" +
+        "wserControllerR\ncontroller\022%\n\016handoff_re" +
+        "ason\030\007 \001(\tR\rhandoffReason\022\035\n\nlogin_page\030" +
+        "\010 \001(\010R\tloginPage\0224\n\026payment_prompt_pendi" +
+        "ng\030\t \001(\010R\024paymentPromptPending\022\036\n\013can_go" +
+        "_back\030\n \001(\010R\tcanGoBack\022$\n\016can_go_forward" +
+        "\030\013 \001(\010R\014canGoForward\022%\n\016viewport_width\030\014" +
+        " \001(\001R\rviewportWidth\022\'\n\017viewport_height\030\r" +
+        " \001(\001R\016viewportHeight\022+\n\022updated_at_unix_" +
+        "ms\030\016 \001(\003R\017updatedAtUnixMs\022#\n\rerror_messa" +
+        "ge\030\017 \001(\tR\014errorMessage\"\226\002\n\023SandboxCapabi" +
+        "lities\022\030\n\007backend\030\001 \001(\tR\007backend\0221\n\024file" +
+        "system_isolation\030\002 \001(\010R\023filesystemIsolat" +
+        "ion\022+\n\021network_isolation\030\003 \001(\010R\020networkI" +
+        "solation\022!\n\014in_container\030\004 \001(\010R\013inContai" +
+        "ner\022\026\n\006detail\030\005 \001(\tR\006detail\022!\n\014landlock_" +
+        "abi\030\006 \001(\005R\013landlockAbi\022\'\n\017bwrap_availabl" +
+        "e\030\007 \001(\010R\016bwrapAvailable\"\342\001\n\rSandboxStatu" +
+        "s\022\030\n\007backend\030\001 \001(\tR\007backend\022\030\n\007enabled\030\002" +
+        " \001(\010R\007enabled\0223\n\025filesystem_restricted\030\003" +
+        " \001(\010R\024filesystemRestricted\022-\n\022network_re" +
+        "stricted\030\004 \001(\010R\021networkRestricted\022!\n\014in_" +
+        "container\030\005 \001(\010R\013inContainer\022\026\n\006detail\030\006" +
+        " \001(\tR\006detail\"\314\001\n\014SessionGrant\022\016\n\002id\030\001 \001(" +
+        "\tR\002id\022\035\n\nsession_id\030\002 \001(\tR\tsessionId\022)\n\004" +
+        "kind\030\003 \001(\0162\025.harness.v1.GrantKindR\004kind\022" +
+        "\024\n\005value\030\004 \001(\tR\005value\022\037\n\013agent_scope\030\005 \001" +
+        "(\tR\nagentScope\022+\n\022created_at_unix_ms\030\006 \001" +
+        "(\003R\017createdAtUnixMs\"\301\001\n\rShellHookSpec\022+\n" +
+        "\005stage\030\001 \001(\0162\025.harness.v1.HookStageR\005sta" +
+        "ge\022\030\n\007matcher\030\002 \001(\tR\007matcher\022\030\n\007command\030" +
+        "\003 \001(\tR\007command\022\037\n\013timeout_sec\030\004 \001(\005R\ntim" +
+        "eoutSec\022\032\n\010disabled\030\005 \001(\010R\010disabled\022\022\n\004n" +
+        "ame\030\006 \001(\tR\004name\"\367\n\n\017ExecutionPolicy\022C\n\017p" +
+        "ermission_mode\030\001 \001(\0162\032.harness.v1.Permis" +
+        "sionModeR\016permissionMode\0223\n\007sandbox\030\002 \001(" +
+        "\0132\031.harness.v1.SandboxPolicyR\007sandbox\0228\n" +
+        "\030allowed_command_prefixes\030\003 \003(\tR\026allowed" +
+        "CommandPrefixes\0226\n\027denied_command_prefix" +
+        "es\030\004 \003(\tR\025deniedCommandPrefixes\022\035\n\nmax_r" +
+        "ounds\030\005 \001(\005R\tmaxRounds\0222\n\025interrupt_time" +
+        "out_sec\030\006 \001(\005R\023interruptTimeoutSec\022,\n\022ma" +
+        "x_artifact_bytes\030\007 \001(\003R\020maxArtifactBytes" +
+        "\022%\n\016goal_condition\030\010 \001(\tR\rgoalCondition\022" +
+        "/\n\023checkpoints_enabled\030\t \001(\010R\022checkpoint" +
+        "sEnabled\022/\n\005hooks\030\n \003(\0132\031.harness.v1.She" +
+        "llHookSpecR\005hooks\0220\n\024custom_system_promp" +
+        "t\030\013 \001(\tR\022customSystemPrompt\022\033\n\tplan_mode" +
+        "\030\014 \001(\010R\010planMode\022$\n\013limit_turns\030\r \001(\010H\000R" +
+        "\nlimitTurns\210\001\001\0225\n\024doom_loop_protection\030\016" +
+        " \001(\010H\001R\022doomLoopProtection\210\001\001\0220\n\024backgro" +
+        "und_max_turns\030\017 \001(\005R\022backgroundMaxTurns\022" +
+        ",\n\022subagent_max_turns\030\020 \001(\005R\020subagentMax" +
+        "Turns\0228\n\030subagent_timeout_seconds\030\021 \001(\005R" +
+        "\026subagentTimeoutSeconds\0220\n\024custom_contex" +
+        "t_limit\030\022 \001(\010R\022customContextLimit\022,\n\022con" +
+        "text_char_limit\030\023 \001(\005R\020contextCharLimit\022" +
+        ":\n\027context_soft_cap_tokens\030\024 \001(\005H\002R\024cont" +
+        "extSoftCapTokens\210\001\001\022 \n\tauto_wake\030\025 \001(\010H\003" +
+        "R\010autoWake\210\001\001\022/\n\023headless_background\030\026 \001" +
+        "(\010R\022headlessBackground\022B\n\rtool_features\030" +
+        "\027 \001(\0132\035.harness.v1.ToolFeaturePolicyR\014to" +
+        "olFeatures\022(\n\020goal_block_limit\030\030 \001(\005R\016go" +
+        "alBlockLimit\022\037\n\013goal_paused\030\031 \001(\010R\ngoalP" +
+        "aused\0220\n\006memory\030\032 \001(\0132\030.harness.v1.Memor" +
+        "yPolicyR\006memory\022%\n\016hooks_disabled\030\033 \001(\010R" +
+        "\rhooksDisabledB\016\n\014_limit_turnsB\027\n\025_doom_" +
+        "loop_protectionB\032\n\030_context_soft_cap_tok" +
+        "ensB\014\n\n_auto_wake\"\365\001\n\014ArtifactMeta\022\016\n\002id" +
+        "\030\001 \001(\tR\002id\022\025\n\006run_id\030\002 \001(\tR\005runId\022\032\n\010fil" +
+        "ename\030\003 \001(\tR\010filename\022\033\n\tmime_type\030\004 \001(\t" +
+        "R\010mimeType\022\035\n\nsize_bytes\030\005 \001(\003R\tsizeByte" +
+        "s\022\026\n\006sha256\030\006 \001(\tR\006sha256\022!\n\014download_ur" +
+        "l\030\007 \001(\tR\013downloadUrl\022+\n\022expires_at_unix_" +
+        "ms\030\010 \001(\003R\017expiresAtUnixMs\"\307\003\n\016FileChange" +
+        "Diff\022\022\n\004path\030\001 \001(\tR\004path\022!\n\014unified_diff" +
+        "\030\002 \001(\tR\013unifiedDiff\022\037\n\013change_kind\030\003 \001(\t" +
+        "R\nchangeKind\022\033\n\ttool_name\030\004 \001(\tR\010toolNam" +
+        "e\022*\n\021timestamp_unix_ms\030\005 \001(\003R\017timestampU" +
+        "nixMs\022\035\n\nsession_id\030\006 \001(\tR\tsessionId\022\035\n\n" +
+        "agent_name\030\007 \001(\tR\tagentName\0225\n\024anchor_me" +
+        "ssage_count\030\010 \001(\005H\000R\022anchorMessageCount\210" +
+        "\001\001\022\037\n\013added_lines\030\t \001(\005R\naddedLines\022#\n\rr" +
+        "emoved_lines\030\n \001(\005R\014removedLines\022\033\n\tis_b" +
+        "inary\030\013 \001(\010R\010isBinary\022#\n\rcheckpoint_id\030\014" +
+        " \001(\tR\014checkpointIdB\027\n\025_anchor_message_co" +
+        "unt\"\252\002\n\nGitOutcome\022\031\n\010head_sha\030\001 \001(\tR\007he" +
+        "adSha\022\026\n\006branch\030\002 \001(\tR\006branch\022\026\n\006pushed\030" +
+        "\003 \001(\010R\006pushed\0224\n\026uncommitted_diff_patch\030" +
+        "\004 \001(\tR\024uncommittedDiffPatch\022#\n\rchanged_f" +
+        "iles\030\005 \003(\tR\014changedFiles\022\035\n\npush_error\030\006" +
+        " \001(\tR\tpushError\022\037\n\013ahead_count\030\007 \001(\005R\nah" +
+        "eadCount\0226\n\027has_uncommitted_changes\030\010 \001(" +
+        "\010R\025hasUncommittedChanges\"\233\001\n\014FileSnapsho" +
+        "t\022\026\n\006sha256\030\001 \001(\tR\006sha256\022\035\n\nsize_bytes\030" +
+        "\002 \001(\003R\tsizeBytes\022#\n\ris_executable\030\003 \001(\010R" +
+        "\014isExecutable\022/\n\005state\030\004 \001(\0162\031.harness.v" +
+        "1.SnapshotStateR\005state\"\200\002\n\024CheckpointFil" +
+        "eChange\022#\n\rrelative_path\030\001 \001(\tR\014relative" +
+        "Path\0220\n\006before\030\002 \001(\0132\030.harness.v1.FileSn" +
+        "apshotR\006before\022.\n\005after\030\003 \001(\0132\030.harness." +
+        "v1.FileSnapshotR\005after\022\037\n\013added_lines\030\004 " +
+        "\001(\005R\naddedLines\022#\n\rremoved_lines\030\005 \001(\005R\014" +
+        "removedLines\022\033\n\tis_binary\030\006 \001(\010R\010isBinar" +
+        "y\"\360\006\n\020CheckpointRecord\022\016\n\002id\030\001 \001(\tR\002id\022\035" +
+        "\n\nsession_id\030\002 \001(\tR\tsessionId\022\025\n\006run_id\030" +
+        "\003 \001(\tR\005runId\022+\n\022created_at_unix_ms\030\004 \001(\003" +
+        "R\017createdAtUnixMs\0225\n\024anchor_message_coun" +
+        "t\030\005 \001(\005H\000R\022anchorMessageCount\210\001\001\022\035\n\nagen" +
+        "t_name\030\006 \001(\tR\tagentName\022\033\n\ttool_name\030\007 \001" +
+        "(\tR\010toolName\022\024\n\005title\030\010 \001(\tR\005title\022.\n\004ki" +
+        "nd\030\t \001(\0162\032.harness.v1.CheckpointKindR\004ki" +
+        "nd\022:\n\007changes\030\n \003(\0132 .harness.v1.Checkpo" +
+        "intFileChangeR\007changes\022b\n\022workspace_snap" +
+        "shot\030\013 \003(\01323.harness.v1.CheckpointRecord" +
+        ".WorkspaceSnapshotEntryR\021workspaceSnapsh" +
+        "ot\022.\n\023skipped_files_count\030\014 \001(\005R\021skipped" +
+        "FilesCount\0220\n\024workspace_project_id\030\r \001(\t" +
+        "R\022workspaceProjectId\022#\n\rrepository_id\030\016 " +
+        "\001(\tR\014repositoryId\0221\n\024workspace_generatio" +
+        "n\030\017 \001(\003R\023workspaceGeneration\022@\n\016unlisted" +
+        "_state\030\020 \001(\0162\031.harness.v1.SnapshotStateR" +
+        "\runlistedState\022\033\n\tread_only\030\021 \001(\010R\010readO" +
+        "nly\032^\n\026WorkspaceSnapshotEntry\022\020\n\003key\030\001 \001" +
+        "(\tR\003key\022.\n\005value\030\002 \001(\0132\030.harness.v1.File" +
+        "SnapshotR\005value:\0028\001B\027\n\025_anchor_message_c" +
+        "ount\"B\n\016CheckpointBlob\022\026\n\006sha256\030\001 \001(\tR\006" +
+        "sha256\022\030\n\007content\030\002 \001(\014R\007content\"\204\003\n\030Ses" +
+        "sionFileChangeSummary\022#\n\rrelative_path\030\001" +
+        " \001(\tR\014relativePath\022\037\n\013change_kind\030\002 \001(\tR" +
+        "\nchangeKind\0224\n\010baseline\030\003 \001(\0132\030.harness." +
+        "v1.FileSnapshotR\010baseline\0222\n\007current\030\004 \001" +
+        "(\0132\030.harness.v1.FileSnapshotR\007current\022\037\n" +
         "\013added_lines\030\005 \001(\005R\naddedLines\022#\n\rremove" +
-        "d_lines\030\006 \001(\005R\014removedLines\"\265\001\n\rGitCommi" +
-        "tItem\022\022\n\004hash\030\001 \001(\tR\004hash\022\035\n\nshort_hash\030" +
-        "\002 \001(\tR\tshortHash\022\026\n\006author\030\003 \001(\tR\006author" +
-        "\022#\n\rrelative_date\030\004 \001(\tR\014relativeDate\022\030\n" +
-        "\007subject\030\005 \001(\tR\007subject\022\032\n\010unpushed\030\006 \001(" +
-        "\010R\010unpushed\"\222\004\n\022GitWorkspaceStatus\022\027\n\007is" +
-        "_repo\030\001 \001(\010R\006isRepo\022\026\n\006branch\030\002 \001(\tR\006bra" +
-        "nch\022\032\n\010upstream\030\003 \001(\tR\010upstream\022\031\n\010head_" +
-        "sha\030\004 \001(\tR\007headSha\022\031\n\010base_sha\030\005 \001(\tR\007ba" +
-        "seSha\022\024\n\005ahead\030\006 \001(\005R\005ahead\022\026\n\006behind\030\007 " +
-        "\001(\005R\006behind\022C\n\016delivery_state\030\010 \001(\0162\034.ha" +
-        "rness.v1.GitDeliveryStateR\rdeliveryState" +
-        "\0226\n\027has_uncommitted_changes\030\t \001(\010R\025hasUn" +
-        "committedChanges\022&\n\017last_push_error\030\n \001(" +
-        "\tR\rlastPushError\022/\n\006staged\030\013 \003(\0132\027.harne" +
-        "ss.v1.GitFileItemR\006staged\0223\n\010unstaged\030\014 " +
-        "\003(\0132\027.harness.v1.GitFileItemR\010unstaged\022@" +
-        "\n\016recent_commits\030\r \003(\0132\031.harness.v1.GitC" +
-        "ommitItemR\rrecentCommits\"\274\003\n\014UpdateStatu" +
-        "s\022-\n\005phase\030\001 \001(\0162\027.harness.v1.UpdatePhas" +
-        "eR\005phase\022\'\n\017current_version\030\002 \001(\tR\016curre" +
-        "ntVersion\022%\n\016target_version\030\003 \001(\tR\rtarge" +
-        "tVersion\022%\n\016latest_version\030\004 \001(\tR\rlatest" +
-        "Version\022\032\n\010platform\030\005 \001(\tR\010platform\022)\n\020d" +
-        "ownloaded_bytes\030\006 \001(\003R\017downloadedBytes\022\037" +
-        "\n\013total_bytes\030\007 \001(\003R\ntotalBytes\022)\n\020progr" +
-        "ess_percent\030\010 \001(\001R\017progressPercent\022\030\n\007me" +
-        "ssage\030\t \001(\tR\007message\022\024\n\005error\030\n \001(\tR\005err" +
-        "or\022+\n\022updated_at_unix_ms\030\013 \001(\003R\017updatedA" +
-        "tUnixMs\022\026\n\006commit\030\014 \001(\tR\006commit*z\n\nTodoS" +
-        "tatus\022\033\n\027TODO_STATUS_UNSPECIFIED\020\000\022\027\n\023TO" +
-        "DO_STATUS_PENDING\020\001\022\033\n\027TODO_STATUS_IN_PR" +
-        "OGRESS\020\002\022\031\n\025TODO_STATUS_COMPLETED\020\003*\221\002\n\r" +
-        "UsageCategory\022\036\n\032USAGE_CATEGORY_UNSPECIF" +
-        "IED\020\000\022\027\n\023USAGE_CATEGORY_MAIN\020\001\022\031\n\025USAGE_" +
-        "CATEGORY_MEMORY\020\002\022\035\n\031USAGE_CATEGORY_COMP" +
-        "ACTION\020\003\022\030\n\024USAGE_CATEGORY_TITLE\020\004\022\033\n\027US" +
-        "AGE_CATEGORY_WORKFLOW\020\005\022\033\n\027USAGE_CATEGOR" +
-        "Y_SUBAGENT\020\006\022\033\n\027USAGE_CATEGORY_TEAMMATE\020" +
-        "\007\022\034\n\030USAGE_CATEGORY_EVALUATOR\020\010*\246\001\n\nGoal" +
-        "Status\022\033\n\027GOAL_STATUS_UNSPECIFIED\020\000\022\026\n\022G" +
-        "OAL_STATUS_ACTIVE\020\001\022\026\n\022GOAL_STATUS_PAUSE" +
-        "D\020\002\022\023\n\017GOAL_STATUS_MET\020\003\022\032\n\026GOAL_STATUS_" +
-        "IMPOSSIBLE\020\004\022\032\n\026GOAL_STATUS_UNVERIFIED\020\005" +
-        "*\202\003\n\020ActivityCategory\022!\n\035ACTIVITY_CATEGO" +
-        "RY_UNSPECIFIED\020\000\022\032\n\026ACTIVITY_CATEGORY_HO" +
-        "OK\020\001\022 \n\034ACTIVITY_CATEGORY_COMPACTION\020\002\022 " +
-        "\n\034ACTIVITY_CATEGORY_BACKGROUND\020\003\022\034\n\030ACTI" +
-        "VITY_CATEGORY_MEMORY\020\004\022\036\n\032ACTIVITY_CATEG" +
-        "ORY_SUBAGENT\020\005\022\032\n\026ACTIVITY_CATEGORY_GOAL" +
-        "\020\006\022\033\n\027ACTIVITY_CATEGORY_TITLE\020\007\022\031\n\025ACTIV" +
-        "ITY_CATEGORY_MCP\020\010\022\035\n\031ACTIVITY_CATEGORY_" +
-        "SESSION\020\t\022\036\n\032ACTIVITY_CATEGORY_WORKFLOW\020" +
-        "\n\022\032\n\026ACTIVITY_CATEGORY_TEAM\020\013*t\n\020MemoryM" +
-        "utationOp\022\"\n\036MEMORY_MUTATION_OP_UNSPECIF" +
-        "IED\020\000\022\035\n\031MEMORY_MUTATION_OP_UPSERT\020\001\022\035\n\031" +
-        "MEMORY_MUTATION_OP_DELETE\020\002*\310\001\n\014Provider" +
-        "Kind\022\035\n\031PROVIDER_KIND_UNSPECIFIED\020\000\022#\n\037P" +
-        "ROVIDER_KIND_OPENAI_COMPATIBLE\020\001\022\"\n\036PROV" +
-        "IDER_KIND_OPENAI_RESPONSES\020\002\022\033\n\027PROVIDER" +
-        "_KIND_ANTHROPIC\020\003\022\031\n\025PROVIDER_KIND_CHATG" +
-        "PT\020\004\022\030\n\024PROVIDER_KIND_GEMINI\020\005*\243\001\n\017Reaso" +
-        "ningEffort\022 \n\034REASONING_EFFORT_UNSPECIFI" +
-        "ED\020\000\022\034\n\030REASONING_EFFORT_MINIMAL\020\001\022\030\n\024RE" +
-        "ASONING_EFFORT_LOW\020\002\022\033\n\027REASONING_EFFORT" +
-        "_MEDIUM\020\003\022\031\n\025REASONING_EFFORT_HIGH\020\004*\213\001\n" +
-        "\016PermissionMode\022\037\n\033PERMISSION_MODE_UNSPE" +
-        "CIFIED\020\000\022\027\n\023PERMISSION_MODE_ASK\020\001\022 \n\034PER" +
-        "MISSION_MODE_AUTO_APPROVE\020\002\022\035\n\031PERMISSIO" +
-        "N_MODE_READ_ONLY\020\003*o\n\021BrowserController\022" +
-        "\"\n\036BROWSER_CONTROLLER_UNSPECIFIED\020\000\022\031\n\025B" +
-        "ROWSER_CONTROLLER_AI\020\001\022\033\n\027BROWSER_CONTRO" +
-        "LLER_USER\020\002*[\n\tGrantKind\022\032\n\026GRANT_KIND_U" +
-        "NSPECIFIED\020\000\022\023\n\017GRANT_KIND_TOOL\020\001\022\035\n\031GRA" +
-        "NT_KIND_COMMAND_PREFIX\020\002*\232\001\n\tHookStage\022\032" +
-        "\n\026HOOK_STAGE_UNSPECIFIED\020\000\022!\n\035HOOK_STAGE" +
-        "_USER_PROMPT_SUBMIT\020\001\022\033\n\027HOOK_STAGE_PRE_" +
-        "TOOL_USE\020\002\022\034\n\030HOOK_STAGE_POST_TOOL_USE\020\003" +
-        "\022\023\n\017HOOK_STAGE_STOP\020\004*\307\001\n\013PauseReason\022\034\n" +
-        "\030PAUSE_REASON_UNSPECIFIED\020\000\022\033\n\027PAUSE_REA" +
-        "SON_TURN_LIMIT\020\001\022\033\n\027PAUSE_REASON_LOOP_GU" +
-        "ARD\020\002\022\033\n\027PAUSE_REASON_MAX_TOKENS\020\003\022$\n PA" +
-        "USE_REASON_MALFORMED_TOOL_CALL\020\004\022\035\n\031PAUS" +
-        "E_REASON_USER_STOPPED\020\005*\210\001\n\016CheckpointKi" +
-        "nd\022\037\n\033CHECKPOINT_KIND_UNSPECIFIED\020\000\022\030\n\024C" +
-        "HECKPOINT_KIND_TOOL\020\001\022\032\n\026CHECKPOINT_KIND" +
-        "_MANUAL\020\002\022\037\n\033CHECKPOINT_KIND_AUTO_BACKUP" +
-        "\020\003*\345\001\n\020GitDeliveryState\022\"\n\036GIT_DELIVERY_" +
-        "STATE_UNSPECIFIED\020\000\022!\n\035GIT_DELIVERY_STAT" +
-        "E_NOT_A_REPO\020\001\022\034\n\030GIT_DELIVERY_STATE_CLE" +
-        "AN\020\002\022\"\n\036GIT_DELIVERY_STATE_UNCOMMITTED\020\003" +
-        "\022)\n%GIT_DELIVERY_STATE_COMMITTED_UNPUSHE" +
-        "D\020\004\022\035\n\031GIT_DELIVERY_STATE_PUSHED\020\005*\347\001\n\013U" +
-        "pdatePhase\022\034\n\030UPDATE_PHASE_UNSPECIFIED\020\000" +
-        "\022\025\n\021UPDATE_PHASE_IDLE\020\001\022\031\n\025UPDATE_PHASE_" +
-        "CHECKING\020\002\022\032\n\026UPDATE_PHASE_AVAILABLE\020\003\022\034",
-        "\n\030UPDATE_PHASE_DOWNLOADING\020\004\022\031\n\025UPDATE_P" +
-        "HASE_UPDATING\020\005\022\032\n\026UPDATE_PHASE_COMPLETE" +
-        "D\020\006\022\027\n\023UPDATE_PHASE_FAILED\020\007*\304\001\n\rSnapsho" +
-        "tState\022\036\n\032SNAPSHOT_STATE_UNSPECIFIED\020\000\022\031" +
-        "\n\025SNAPSHOT_STATE_ABSENT\020\001\022\033\n\027SNAPSHOT_ST" +
-        "ATE_CAPTURED\020\002\022\034\n\030SNAPSHOT_STATE_TOO_LAR" +
-        "GE\020\003\022\036\n\032SNAPSHOT_STATE_READ_FAILED\020\004\022\035\n\031" +
-        "SNAPSHOT_STATE_SCAN_LIMIT\020\005Br\n\023com.harne" +
-        "ssgroup.v1P\001ZFgithub.com/zhangjiongai-de" +
-        "bug/HarnessGroup/gen/go/harness/v1;harne" +
-        "ssv1\252\002\nHarness.V1\272\002\003HV1b\006proto3"
+        "d_lines\030\006 \001(\005R\014removedLines\022\037\n\013touch_cou" +
+        "nt\030\007 \001(\005R\ntouchCount\0224\n\027last_updated_at_" +
+        "unix_ms\030\010 \001(\003R\023lastUpdatedAtUnixMs\022\033\n\tis" +
+        "_binary\030\t \001(\010R\010isBinary\"\205\002\n\017FileUnifiedD" +
+        "iff\022\022\n\004path\030\001 \001(\tR\004path\022\031\n\010old_path\030\002 \001(" +
+        "\tR\007oldPath\022\037\n\013change_kind\030\003 \001(\tR\nchangeK" +
+        "ind\022\033\n\tis_binary\030\004 \001(\010R\010isBinary\022\037\n\013adde" +
+        "d_lines\030\005 \001(\005R\naddedLines\022#\n\rremoved_lin" +
+        "es\030\006 \001(\005R\014removedLines\022!\n\014unified_diff\030\007" +
+        " \001(\tR\013unifiedDiff\022\034\n\ttruncated\030\010 \001(\010R\ttr" +
+        "uncated\"\275\001\n\013GitFileItem\022\022\n\004path\030\001 \001(\tR\004p" +
+        "ath\022\033\n\torig_path\030\002 \001(\tR\010origPath\022\037\n\013stat" +
+        "us_code\030\003 \001(\tR\nstatusCode\022\026\n\006staged\030\004 \001(" +
+        "\010R\006staged\022\037\n\013added_lines\030\005 \001(\005R\naddedLin" +
+        "es\022#\n\rremoved_lines\030\006 \001(\005R\014removedLines\"" +
+        "\265\001\n\rGitCommitItem\022\022\n\004hash\030\001 \001(\tR\004hash\022\035\n" +
+        "\nshort_hash\030\002 \001(\tR\tshortHash\022\026\n\006author\030\003" +
+        " \001(\tR\006author\022#\n\rrelative_date\030\004 \001(\tR\014rel" +
+        "ativeDate\022\030\n\007subject\030\005 \001(\tR\007subject\022\032\n\010u" +
+        "npushed\030\006 \001(\010R\010unpushed\"\222\004\n\022GitWorkspace" +
+        "Status\022\027\n\007is_repo\030\001 \001(\010R\006isRepo\022\026\n\006branc" +
+        "h\030\002 \001(\tR\006branch\022\032\n\010upstream\030\003 \001(\tR\010upstr" +
+        "eam\022\031\n\010head_sha\030\004 \001(\tR\007headSha\022\031\n\010base_s" +
+        "ha\030\005 \001(\tR\007baseSha\022\024\n\005ahead\030\006 \001(\005R\005ahead\022" +
+        "\026\n\006behind\030\007 \001(\005R\006behind\022C\n\016delivery_stat" +
+        "e\030\010 \001(\0162\034.harness.v1.GitDeliveryStateR\rd" +
+        "eliveryState\0226\n\027has_uncommitted_changes\030" +
+        "\t \001(\010R\025hasUncommittedChanges\022&\n\017last_pus" +
+        "h_error\030\n \001(\tR\rlastPushError\022/\n\006staged\030\013" +
+        " \003(\0132\027.harness.v1.GitFileItemR\006staged\0223\n" +
+        "\010unstaged\030\014 \003(\0132\027.harness.v1.GitFileItem" +
+        "R\010unstaged\022@\n\016recent_commits\030\r \003(\0132\031.har" +
+        "ness.v1.GitCommitItemR\rrecentCommits\"\274\003\n" +
+        "\014UpdateStatus\022-\n\005phase\030\001 \001(\0162\027.harness.v" +
+        "1.UpdatePhaseR\005phase\022\'\n\017current_version\030" +
+        "\002 \001(\tR\016currentVersion\022%\n\016target_version\030" +
+        "\003 \001(\tR\rtargetVersion\022%\n\016latest_version\030\004" +
+        " \001(\tR\rlatestVersion\022\032\n\010platform\030\005 \001(\tR\010p" +
+        "latform\022)\n\020downloaded_bytes\030\006 \001(\003R\017downl" +
+        "oadedBytes\022\037\n\013total_bytes\030\007 \001(\003R\ntotalBy" +
+        "tes\022)\n\020progress_percent\030\010 \001(\001R\017progressP" +
+        "ercent\022\030\n\007message\030\t \001(\tR\007message\022\024\n\005erro" +
+        "r\030\n \001(\tR\005error\022+\n\022updated_at_unix_ms\030\013 \001" +
+        "(\003R\017updatedAtUnixMs\022\026\n\006commit\030\014 \001(\tR\006com" +
+        "mit*z\n\nTodoStatus\022\033\n\027TODO_STATUS_UNSPECI" +
+        "FIED\020\000\022\027\n\023TODO_STATUS_PENDING\020\001\022\033\n\027TODO_" +
+        "STATUS_IN_PROGRESS\020\002\022\031\n\025TODO_STATUS_COMP" +
+        "LETED\020\003*\221\002\n\rUsageCategory\022\036\n\032USAGE_CATEG" +
+        "ORY_UNSPECIFIED\020\000\022\027\n\023USAGE_CATEGORY_MAIN" +
+        "\020\001\022\031\n\025USAGE_CATEGORY_MEMORY\020\002\022\035\n\031USAGE_C" +
+        "ATEGORY_COMPACTION\020\003\022\030\n\024USAGE_CATEGORY_T" +
+        "ITLE\020\004\022\033\n\027USAGE_CATEGORY_WORKFLOW\020\005\022\033\n\027U" +
+        "SAGE_CATEGORY_SUBAGENT\020\006\022\033\n\027USAGE_CATEGO" +
+        "RY_TEAMMATE\020\007\022\034\n\030USAGE_CATEGORY_EVALUATO" +
+        "R\020\010*\246\001\n\nGoalStatus\022\033\n\027GOAL_STATUS_UNSPEC" +
+        "IFIED\020\000\022\026\n\022GOAL_STATUS_ACTIVE\020\001\022\026\n\022GOAL_" +
+        "STATUS_PAUSED\020\002\022\023\n\017GOAL_STATUS_MET\020\003\022\032\n\026" +
+        "GOAL_STATUS_IMPOSSIBLE\020\004\022\032\n\026GOAL_STATUS_" +
+        "UNVERIFIED\020\005*\202\003\n\020ActivityCategory\022!\n\035ACT" +
+        "IVITY_CATEGORY_UNSPECIFIED\020\000\022\032\n\026ACTIVITY" +
+        "_CATEGORY_HOOK\020\001\022 \n\034ACTIVITY_CATEGORY_CO" +
+        "MPACTION\020\002\022 \n\034ACTIVITY_CATEGORY_BACKGROU" +
+        "ND\020\003\022\034\n\030ACTIVITY_CATEGORY_MEMORY\020\004\022\036\n\032AC" +
+        "TIVITY_CATEGORY_SUBAGENT\020\005\022\032\n\026ACTIVITY_C" +
+        "ATEGORY_GOAL\020\006\022\033\n\027ACTIVITY_CATEGORY_TITL" +
+        "E\020\007\022\031\n\025ACTIVITY_CATEGORY_MCP\020\010\022\035\n\031ACTIVI" +
+        "TY_CATEGORY_SESSION\020\t\022\036\n\032ACTIVITY_CATEGO" +
+        "RY_WORKFLOW\020\n\022\032\n\026ACTIVITY_CATEGORY_TEAM\020" +
+        "\013*t\n\020MemoryMutationOp\022\"\n\036MEMORY_MUTATION" +
+        "_OP_UNSPECIFIED\020\000\022\035\n\031MEMORY_MUTATION_OP_" +
+        "UPSERT\020\001\022\035\n\031MEMORY_MUTATION_OP_DELETE\020\002*" +
+        "\310\001\n\014ProviderKind\022\035\n\031PROVIDER_KIND_UNSPEC" +
+        "IFIED\020\000\022#\n\037PROVIDER_KIND_OPENAI_COMPATIB" +
+        "LE\020\001\022\"\n\036PROVIDER_KIND_OPENAI_RESPONSES\020\002" +
+        "\022\033\n\027PROVIDER_KIND_ANTHROPIC\020\003\022\031\n\025PROVIDE" +
+        "R_KIND_CHATGPT\020\004\022\030\n\024PROVIDER_KIND_GEMINI" +
+        "\020\005*\243\001\n\017ReasoningEffort\022 \n\034REASONING_EFFO" +
+        "RT_UNSPECIFIED\020\000\022\034\n\030REASONING_EFFORT_MIN" +
+        "IMAL\020\001\022\030\n\024REASONING_EFFORT_LOW\020\002\022\033\n\027REAS" +
+        "ONING_EFFORT_MEDIUM\020\003\022\031\n\025REASONING_EFFOR" +
+        "T_HIGH\020\004*\213\001\n\016PermissionMode\022\037\n\033PERMISSIO" +
+        "N_MODE_UNSPECIFIED\020\000\022\027\n\023PERMISSION_MODE_" +
+        "ASK\020\001\022 \n\034PERMISSION_MODE_AUTO_APPROVE\020\002\022" +
+        "\035\n\031PERMISSION_MODE_READ_ONLY\020\003*o\n\021Browse" +
+        "rController\022\"\n\036BROWSER_CONTROLLER_UNSPEC" +
+        "IFIED\020\000\022\031\n\025BROWSER_CONTROLLER_AI\020\001\022\033\n\027BR" +
+        "OWSER_CONTROLLER_USER\020\002*[\n\tGrantKind\022\032\n\026" +
+        "GRANT_KIND_UNSPECIFIED\020\000\022\023\n\017GRANT_KIND_T" +
+        "OOL\020\001\022\035\n\031GRANT_KIND_COMMAND_PREFIX\020\002*\232\001\n" +
+        "\tHookStage\022\032\n\026HOOK_STAGE_UNSPECIFIED\020\000\022!" +
+        "\n\035HOOK_STAGE_USER_PROMPT_SUBMIT\020\001\022\033\n\027HOO" +
+        "K_STAGE_PRE_TOOL_USE\020\002\022\034\n\030HOOK_STAGE_POS" +
+        "T_TOOL_USE\020\003\022\023\n\017HOOK_STAGE_STOP\020\004*\307\001\n\013Pa" +
+        "useReason\022\034\n\030PAUSE_REASON_UNSPECIFIED\020\000\022" +
+        "\033\n\027PAUSE_REASON_TURN_LIMIT\020\001\022\033\n\027PAUSE_RE" +
+        "ASON_LOOP_GUARD\020\002\022\033\n\027PAUSE_REASON_MAX_TO" +
+        "KENS\020\003\022$\n PAUSE_REASON_MALFORMED_TOOL_CA" +
+        "LL\020\004\022\035\n\031PAUSE_REASON_USER_STOPPED\020\005*\210\001\n\016" +
+        "CheckpointKind\022\037\n\033CHECKPOINT_KIND_UNSPEC" +
+        "IFIED\020\000\022\030\n\024CHECKPOINT_KIND_TOOL\020\001\022\032\n\026CHE" +
+        "CKPOINT_KIND_MANUAL\020\002\022\037\n\033CHECKPOINT_KIND" +
+        "_AUTO_BACKUP\020\003*\345\001\n\020GitDeliveryState\022\"\n\036G" +
+        "IT_DELIVERY_STATE_UNSPECIFIED\020\000\022!\n\035GIT_D" +
+        "ELIVERY_STATE_NOT_A_REPO\020\001\022\034\n\030GIT_DELIVE" +
+        "RY_STATE_CLEAN\020\002\022\"\n\036GIT_DELIVERY_STATE_U" +
+        "NCOMMITTED\020\003\022)\n%GIT_DELIVERY_STATE_COMMI",
+        "TTED_UNPUSHED\020\004\022\035\n\031GIT_DELIVERY_STATE_PU" +
+        "SHED\020\005*\347\001\n\013UpdatePhase\022\034\n\030UPDATE_PHASE_U" +
+        "NSPECIFIED\020\000\022\025\n\021UPDATE_PHASE_IDLE\020\001\022\031\n\025U" +
+        "PDATE_PHASE_CHECKING\020\002\022\032\n\026UPDATE_PHASE_A" +
+        "VAILABLE\020\003\022\034\n\030UPDATE_PHASE_DOWNLOADING\020\004" +
+        "\022\031\n\025UPDATE_PHASE_UPDATING\020\005\022\032\n\026UPDATE_PH" +
+        "ASE_COMPLETED\020\006\022\027\n\023UPDATE_PHASE_FAILED\020\007" +
+        "*\304\001\n\rSnapshotState\022\036\n\032SNAPSHOT_STATE_UNS" +
+        "PECIFIED\020\000\022\031\n\025SNAPSHOT_STATE_ABSENT\020\001\022\033\n" +
+        "\027SNAPSHOT_STATE_CAPTURED\020\002\022\034\n\030SNAPSHOT_S" +
+        "TATE_TOO_LARGE\020\003\022\036\n\032SNAPSHOT_STATE_READ_" +
+        "FAILED\020\004\022\035\n\031SNAPSHOT_STATE_SCAN_LIMIT\020\005B" +
+        "r\n\023com.harnessgroup.v1P\001ZFgithub.com/zha" +
+        "ngjiongai-debug/HarnessGroup/gen/go/harn" +
+        "ess/v1;harnessv1\252\002\nHarness.V1\272\002\003HV1b\006pro" +
+        "to3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,
@@ -762,7 +767,7 @@ public final class Types extends com.google.protobuf.GeneratedFile {
     internal_static_harness_v1_UsageRecord_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessage.FieldAccessorTable(
         internal_static_harness_v1_UsageRecord_descriptor,
-        new java.lang.String[] { "Id", "Category", "ProviderName", "Model", "Usage", "RecordedAtUnixMs", "RunId", "SessionId", });
+        new java.lang.String[] { "Id", "Category", "ProviderName", "Model", "Usage", "RecordedAtUnixMs", "RunId", "SessionId", "CacheReported", "LogicalRound", "AttemptCount", "RetryReason", });
     internal_static_harness_v1_GoalReviewEntry_descriptor =
       getDescriptor().getMessageType(9);
     internal_static_harness_v1_GoalReviewEntry_fieldAccessorTable = new

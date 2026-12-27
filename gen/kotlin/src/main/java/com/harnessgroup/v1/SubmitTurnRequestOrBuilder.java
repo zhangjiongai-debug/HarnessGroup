@@ -436,4 +436,24 @@ public interface SubmitTurnRequestOrBuilder extends
    * @return The mainPriority.
    */
   boolean getMainPriority();
+
+  /**
+   * <pre>
+   * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+   * </pre>
+   *
+   * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+   * @return The clientRequestId.
+   */
+  java.lang.String getClientRequestId();
+  /**
+   * <pre>
+   * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+   * </pre>
+   *
+   * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+   * @return The bytes for clientRequestId.
+   */
+  com.google.protobuf.ByteString
+      getClientRequestIdBytes();
 }

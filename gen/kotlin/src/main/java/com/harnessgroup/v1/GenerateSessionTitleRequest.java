@@ -209,6 +209,17 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int FORCE_FIELD_NUMBER = 5;
+  private boolean force_ = false;
+  /**
+   * <code>bool force = 5 [json_name = "force"];</code>
+   * @return The force.
+   */
+  @java.lang.Override
+  public boolean getForce() {
+    return force_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -235,6 +246,9 @@ private static final long serialVersionUID = 0L;
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(mainModelProfileId_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 4, mainModelProfileId_);
     }
+    if (force_ != false) {
+      output.writeBool(5, force_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -250,6 +264,10 @@ private static final long serialVersionUID = 0L;
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(mainModelProfileId_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(4, mainModelProfileId_);
+    }
+    if (force_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(5, force_);
     }
     return size;
   }
@@ -283,6 +301,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getAuxiliaryModelProfileId())) return false;
     if (!getMainModelProfileId()
         .equals(other.getMainModelProfileId())) return false;
+    if (getForce()
+        != other.getForce()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -302,6 +322,9 @@ private static final long serialVersionUID = 0L;
     hash = (53 * hash) + getAuxiliaryModelProfileId().hashCode();
     hash = (37 * hash) + MAIN_MODEL_PROFILE_ID_FIELD_NUMBER;
     hash = (53 * hash) + getMainModelProfileId().hashCode();
+    hash = (37 * hash) + FORCE_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getForce());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -437,6 +460,7 @@ private static final long serialVersionUID = 0L;
       runId_ = "";
       auxiliaryModelProfileId_ = "";
       mainModelProfileId_ = "";
+      force_ = false;
       return this;
     }
 
@@ -487,6 +511,10 @@ private static final long serialVersionUID = 0L;
         result.mainModelProfileId_ = mainModelProfileId_;
         ;
       }
+      if (((from_bitField0_ & 0x00000010) != 0)) {
+        result.force_ = force_;
+        
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -521,6 +549,9 @@ private static final long serialVersionUID = 0L;
         mainModelProfileId_ = other.mainModelProfileId_;
         bitField0_ |= 0x00000008;
         onChanged();
+      }
+      if (other.getForce() != false) {
+        setForce(other.getForce());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -566,6 +597,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000008;
               break;
             } // case 34
+            case 40: {
+              force_ = input.readBool();
+              bitField0_ |= 0x00000010;
+              break;
+            } // case 40
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -867,6 +903,38 @@ private static final long serialVersionUID = 0L;
       checkByteStringIsUtf8(value);
       mainModelProfileId_ = value;
       bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+
+    private boolean force_ ;
+    /**
+     * <code>bool force = 5 [json_name = "force"];</code>
+     * @return The force.
+     */
+    @java.lang.Override
+    public boolean getForce() {
+      return force_;
+    }
+    /**
+     * <code>bool force = 5 [json_name = "force"];</code>
+     * @param value The force to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForce(boolean value) {
+
+      force_ = value;
+      bitField0_ |= 0x00000010;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>bool force = 5 [json_name = "force"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearForce() {
+      bitField0_ = (bitField0_ & ~0x00000010);
+      force_ = false;
       onChanged();
       return this;
     }

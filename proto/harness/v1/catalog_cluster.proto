@@ -98,6 +98,7 @@ message SessionSummary {
   GoalStatus goal_status = 18;
   bool goal_paused = 19;
   bool manual_title = 20;
+  bool auto_titled = 21;
 }
 
 message SessionDetail {
@@ -177,6 +178,7 @@ message GenerateSessionTitleRequest {
   string run_id = 2;
   string auxiliary_model_profile_id = 3;
   string main_model_profile_id = 4;
+  bool force = 5;
 }
 
 message GenerateSessionTitleResponse {

@@ -846,6 +846,7 @@ final class EndpointStore: ObservableObject {
         req.auxiliaryModelProfileId = auxiliaryID.isEmpty ? nil : auxiliaryID
         req.lightweightModelProfileId = compressionID.isEmpty ? nil : compressionID
         req.compactContext = true
+        req.clientRequestId = UUID().uuidString
         let key = draftKey
         Task {
             do {
@@ -1877,6 +1878,7 @@ final class EndpointStore: ObservableObject {
         )
         req.continueRun = true
         req.mainPriority = priorityOverride
+        req.clientRequestId = UUID().uuidString
         applyTurnSkillSelection(to: &req)
         let key = draftKey
 
@@ -1971,6 +1973,7 @@ final class EndpointStore: ObservableObject {
             policyOverrideFields: currentPolicyFields
         )
         req.mainPriority = priorityOverride
+        req.clientRequestId = UUID().uuidString
         applyTurnSkillSelection(to: &req)
 
         Task {
@@ -2201,9 +2204,10 @@ final class EndpointStore: ObservableObject {
         }
         self.activeRunID = ""
         handleBrowserOnRunEnded()
-        // S12: Asynchronous model-summarized auto-title after clean turn completion.
+        // S12 / 39: Asynchronous model-summarized auto-title only once per session (never re-trigger on turns 2..N or stale runs).
         if runStatus == .completed && !wasCompactRun && supportsSessionState,
-           let summary = refreshed?.summary, !summary.manualTitle,
+           let summary = refreshed?.summary, !summary.manualTitle, !summary.autoTitled,
+           (summary.activeRunId.isEmpty || summary.activeRunId == runID),
            !(refreshed?.messages.isEmpty ?? true) {
             let auxID = auxiliaryID
             let mainID = selectedModelProfileID
@@ -2212,7 +2216,8 @@ final class EndpointStore: ObservableObject {
                     sessionID: sessionID,
                     runID: runID,
                     auxiliaryModelProfileID: auxID,
-                    mainModelProfileID: mainID
+                    mainModelProfileID: mainID,
+                    force: false
                 ), client === activeClient else { return }
                 if let updatedSummary = resp.summary {
                     applyUpdatedSessionSummary(updatedSummary)

@@ -1636,6 +1636,12 @@ public nonisolated struct HV1SubmitTurnRequest: @unchecked Sendable {
     set {_uniqueStorage()._mainPriority = newValue}
   }
 
+  /// Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+  public var clientRequestID: String {
+    get {_storage._clientRequestID}
+    set {_uniqueStorage()._clientRequestID = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -4422,7 +4428,7 @@ nonisolated extension HV1RunRecord: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitTurnRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0\u{3}continue_run\0\u{3}policy_override_fields\0\u{3}chat_only\0\u{3}auto_title\0\u{3}main_reasoning_effort\0\u{3}main_reasoning_level\0\u{3}lightweight_reasoning_level\0\u{3}main_priority\0\u{4}\u{f}auxiliary_model_profile_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}session_id\0\u{3}user_input\0\u{1}target\0\u{3}workspace_override\0\u{3}main_model_profile_id\0\u{3}evaluator_model_profile_id\0\u{3}lightweight_model_profile_id\0\u{3}skill_ids_override\0\u{3}use_skill_ids_override\0\u{3}mcp_ids_override\0\u{3}use_mcp_ids_override\0\u{3}policy_override\0\u{3}webhook_url\0\u{3}inline_dispatch\0\u{3}compact_context\0\u{3}lightweight_reasoning_effort\0\u{3}continue_run\0\u{3}policy_override_fields\0\u{3}chat_only\0\u{3}auto_title\0\u{3}main_reasoning_effort\0\u{3}main_reasoning_level\0\u{3}lightweight_reasoning_level\0\u{3}main_priority\0\u{3}client_request_id\0\u{4}\u{e}auxiliary_model_profile_id\0")
 
   fileprivate class _StorageClass {
     var _projectID: String = String()
@@ -4451,6 +4457,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
     var _mainReasoningLevel: String = String()
     var _lightweightReasoningLevel: String = String()
     var _mainPriority: Bool = false
+    var _clientRequestID: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -4487,6 +4494,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       _mainReasoningLevel = source._mainReasoningLevel
       _lightweightReasoningLevel = source._lightweightReasoningLevel
       _mainPriority = source._mainPriority
+      _clientRequestID = source._clientRequestID
     }
   }
 
@@ -4530,6 +4538,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         case 23: try { try decoder.decodeSingularStringField(value: &_storage._mainReasoningLevel) }()
         case 24: try { try decoder.decodeSingularStringField(value: &_storage._lightweightReasoningLevel) }()
         case 25: try { try decoder.decodeSingularBoolField(value: &_storage._mainPriority) }()
+        case 26: try { try decoder.decodeSingularStringField(value: &_storage._clientRequestID) }()
         case 40: try { try decoder.decodeSingularStringField(value: &_storage._auxiliaryModelProfileID) }()
         default: break
         }
@@ -4618,6 +4627,9 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
       if _storage._mainPriority != false {
         try visitor.visitSingularBoolField(value: _storage._mainPriority, fieldNumber: 25)
       }
+      if !_storage._clientRequestID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._clientRequestID, fieldNumber: 26)
+      }
       if !_storage._auxiliaryModelProfileID.isEmpty {
         try visitor.visitSingularStringField(value: _storage._auxiliaryModelProfileID, fieldNumber: 40)
       }
@@ -4656,6 +4668,7 @@ nonisolated extension HV1SubmitTurnRequest: SwiftProtobuf.Message, SwiftProtobuf
         if _storage._mainReasoningLevel != rhs_storage._mainReasoningLevel {return false}
         if _storage._lightweightReasoningLevel != rhs_storage._lightweightReasoningLevel {return false}
         if _storage._mainPriority != rhs_storage._mainPriority {return false}
+        if _storage._clientRequestID != rhs_storage._clientRequestID {return false}
         return true
       }
       if !storagesAreEqual {return false}

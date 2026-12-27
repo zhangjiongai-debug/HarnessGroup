@@ -511,11 +511,17 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
     var recordedAtUnixMs: Int64 = 0
     var runId: String = ""
     var sessionId: String = ""
+    var cacheReported: Bool? = nil
+    var logicalRound: UInt32 = 0
+    var attemptCount: UInt32 = 0
+    var retryReason: String = ""
 
     var category: String
     static let categories = ["UNSPECIFIED", "MAIN", "MEMORY", "COMPACTION", "TITLE", "WORKFLOW", "SUBAGENT", "TEAMMATE", "EVALUATOR"].map { "USAGE_CATEGORY_" + $0 }
     var isMain: Bool { category == Self.categories[0] || category == Self.categories[1] }
     var isCompaction: Bool { category == "USAGE_CATEGORY_COMPACTION" }
+    var effectiveAttemptCount: Int { max(1, Int(attemptCount)) }
+    var isCacheReported: Bool { cacheReported ?? (usage.cacheReadTokens > 0 || usage.cacheWriteTokens > 0) }
 
     var categoryDisplayName: String {
         Self.displayName(for: category)
@@ -535,7 +541,10 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
-    enum CodingKeys: String, CodingKey { case id, providerName, model, usage, category, recordedAtUnixMs, runId, sessionId }
+    enum CodingKeys: String, CodingKey {
+        case id, providerName, model, usage, category, recordedAtUnixMs, runId, sessionId
+        case cacheReported, logicalRound, attemptCount, retryReason
+    }
     init(
         id: String = UUID().uuidString,
         category: String = "USAGE_CATEGORY_MAIN",
@@ -544,7 +553,11 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
         usage: TokenUsageDTO = TokenUsageDTO(),
         recordedAtUnixMs: Int64 = 0,
         runId: String = "",
-        sessionId: String = ""
+        sessionId: String = "",
+        cacheReported: Bool? = nil,
+        logicalRound: UInt32 = 0,
+        attemptCount: UInt32 = 0,
+        retryReason: String = ""
     ) {
         self.id = id
         self.category = category
@@ -554,6 +567,10 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
         self.recordedAtUnixMs = recordedAtUnixMs
         self.runId = runId
         self.sessionId = sessionId
+        self.cacheReported = cacheReported
+        self.logicalRound = logicalRound
+        self.attemptCount = attemptCount
+        self.retryReason = retryReason
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -569,6 +586,10 @@ struct UsageRecordDTO: Codable, Equatable, Identifiable, Sendable {
         recordedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .recordedAtUnixMs)
         runId = (try? c.decodeIfPresent(String.self, forKey: .runId)) ?? ""
         sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? ""
+        cacheReported = try? c.decodeIfPresent(Bool.self, forKey: .cacheReported)
+        logicalRound = (try? c.decodeIfPresent(UInt32.self, forKey: .logicalRound)) ?? 0
+        attemptCount = (try? c.decodeIfPresent(UInt32.self, forKey: .attemptCount)) ?? 0
+        retryReason = (try? c.decodeIfPresent(String.self, forKey: .retryReason)) ?? ""
     }
 }
 
@@ -1716,11 +1737,12 @@ struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
     var goalStatus: GoalStatusDTO = .unspecified
     var goalPaused: Bool = false
     var manualTitle: Bool = false
+    var autoTitled: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, projectId, title, activeRunId, lastRunStatus, messageCount, warmWorkerId, updatedAtUnixMs
         case lastPauseReason, lastPauseDetail, lastGoalUnverifiedReason, pendingInterruptCount
-        case chatOnly, planMode, planPendingApproval, goalCondition, goalStatus, goalPaused, manualTitle
+        case chatOnly, planMode, planPendingApproval, goalCondition, goalStatus, goalPaused, manualTitle, autoTitled
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1743,6 +1765,7 @@ struct SessionSummaryDTO: Codable, Equatable, Identifiable, Sendable {
         goalStatus = (try? c.decodeIfPresent(GoalStatusDTO.self, forKey: .goalStatus)) ?? .unspecified
         goalPaused = (try? c.decodeIfPresent(Bool.self, forKey: .goalPaused)) ?? false
         manualTitle = (try? c.decodeIfPresent(Bool.self, forKey: .manualTitle)) ?? false
+        autoTitled = (try? c.decodeIfPresent(Bool.self, forKey: .autoTitled)) ?? false
     }
 }
 
@@ -2151,6 +2174,7 @@ struct SubmitTurnRequestDTO: Codable, Sendable {
     var continueRun: Bool?
     var chatOnly: Bool?
     var autoTitle: Bool?
+    var clientRequestId: String? = nil
 }
 
 struct SubmitTurnResponseDTO: Codable, Sendable {

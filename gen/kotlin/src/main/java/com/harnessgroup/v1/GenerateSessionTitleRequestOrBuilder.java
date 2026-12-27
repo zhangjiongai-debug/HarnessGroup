@@ -57,4 +57,10 @@ public interface GenerateSessionTitleRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getMainModelProfileIdBytes();
+
+  /**
+   * <code>bool force = 5 [json_name = "force"];</code>
+   * @return The force.
+   */
+  boolean getForce();
 }

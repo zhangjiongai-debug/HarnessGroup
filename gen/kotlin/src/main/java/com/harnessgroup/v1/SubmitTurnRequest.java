@@ -45,6 +45,7 @@ private static final long serialVersionUID = 0L;
     mainReasoningEffort_ = 0;
     mainReasoningLevel_ = "";
     lightweightReasoningLevel_ = "";
+    clientRequestId_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -923,6 +924,53 @@ private static final long serialVersionUID = 0L;
     return mainPriority_;
   }
 
+  public static final int CLIENT_REQUEST_ID_FIELD_NUMBER = 26;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object clientRequestId_ = "";
+  /**
+   * <pre>
+   * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+   * </pre>
+   *
+   * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+   * @return The clientRequestId.
+   */
+  @java.lang.Override
+  public java.lang.String getClientRequestId() {
+    java.lang.Object ref = clientRequestId_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      clientRequestId_ = s;
+      return s;
+    }
+  }
+  /**
+   * <pre>
+   * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+   * </pre>
+   *
+   * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+   * @return The bytes for clientRequestId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getClientRequestIdBytes() {
+    java.lang.Object ref = clientRequestId_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      clientRequestId_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -1011,6 +1059,9 @@ private static final long serialVersionUID = 0L;
     }
     if (mainPriority_ != false) {
       output.writeBool(25, mainPriority_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(clientRequestId_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 26, clientRequestId_);
     }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
       com.google.protobuf.GeneratedMessage.writeString(output, 40, auxiliaryModelProfileId_);
@@ -1123,6 +1174,9 @@ private static final long serialVersionUID = 0L;
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(25, mainPriority_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(clientRequestId_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(26, clientRequestId_);
+    }
     if (!com.google.protobuf.GeneratedMessage.isStringEmpty(auxiliaryModelProfileId_)) {
       size += com.google.protobuf.GeneratedMessage.computeStringSize(40, auxiliaryModelProfileId_);
     }
@@ -1224,6 +1278,8 @@ private static final long serialVersionUID = 0L;
         .equals(other.getLightweightReasoningLevel())) return false;
     if (getMainPriority()
         != other.getMainPriority()) return false;
+    if (!getClientRequestId()
+        .equals(other.getClientRequestId())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1316,6 +1372,8 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + MAIN_PRIORITY_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getMainPriority());
+    hash = (37 * hash) + CLIENT_REQUEST_ID_FIELD_NUMBER;
+    hash = (53 * hash) + getClientRequestId().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1506,6 +1564,7 @@ private static final long serialVersionUID = 0L;
       mainReasoningLevel_ = "";
       lightweightReasoningLevel_ = "";
       mainPriority_ = false;
+      clientRequestId_ = "";
       return this;
     }
 
@@ -1652,7 +1711,11 @@ private static final long serialVersionUID = 0L;
       }
       if (((from_bitField0_ & 0x02000000) != 0)) {
         result.mainPriority_ = mainPriority_;
-
+        
+      }
+      if (((from_bitField0_ & 0x04000000) != 0)) {
+        result.clientRequestId_ = clientRequestId_;
+        ;
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1785,6 +1848,11 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getMainPriority() != false) {
         setMainPriority(other.getMainPriority());
+      }
+      if (!other.getClientRequestId().isEmpty()) {
+        clientRequestId_ = other.clientRequestId_;
+        bitField0_ |= 0x04000000;
+        onChanged();
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1930,6 +1998,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x02000000;
               break;
             } // case 200
+            case 210: {
+              clientRequestId_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x04000000;
+              break;
+            } // case 210
             case 322: {
               auxiliaryModelProfileId_ = input.readStringRequireUtf8();
               bitField0_ |= 0x00080000;
@@ -4133,6 +4206,98 @@ private static final long serialVersionUID = 0L;
     public Builder clearMainPriority() {
       bitField0_ = (bitField0_ & ~0x02000000);
       mainPriority_ = false;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object clientRequestId_ = "";
+    /**
+     * <pre>
+     * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+     * </pre>
+     *
+     * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+     * @return The clientRequestId.
+     */
+    public java.lang.String getClientRequestId() {
+      java.lang.Object ref = clientRequestId_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        clientRequestId_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+     * </pre>
+     *
+     * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+     * @return The bytes for clientRequestId.
+     */
+    public com.google.protobuf.ByteString
+        getClientRequestIdBytes() {
+      java.lang.Object ref = clientRequestId_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        clientRequestId_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+     * </pre>
+     *
+     * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+     * @param value The clientRequestId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setClientRequestId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      clientRequestId_ = value;
+      bitField0_ |= 0x04000000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+     * </pre>
+     *
+     * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearClientRequestId() {
+      clientRequestId_ = getDefaultInstance().getClientRequestId();
+      bitField0_ = (bitField0_ & ~0x04000000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+     * </pre>
+     *
+     * <code>string client_request_id = 26 [json_name = "clientRequestId"];</code>
+     * @param value The bytes for clientRequestId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setClientRequestIdBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      clientRequestId_ = value;
+      bitField0_ |= 0x04000000;
       onChanged();
       return this;
     }

@@ -292,6 +292,7 @@ struct ClientKitTestRunner {
         try testF01ToF05ModelsAndVision()
         try testX03X04BrowserAndToolFeatures()
         try testX01X02AcpModelsRoundtrip()
+        try testBatch2UsageReconciliationAndDTOs()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
         {"runId":"run-42","sessionId":"sess-7","seq":"12","timestampUnixMs":"1734500000000","streamDelta":{"messageId":"msg-1","text":"Hello HarnessGroup"}}
@@ -1727,5 +1728,58 @@ extension ClientKitTestRunner {
         precondition(audit.agent == "gemini" && audit.acpSessionID == "ext_1" && audit.filesChanged == ["a.swift"] && audit.worktree == "wt_1")
 
         print("X01–X02 ClientKit ACP models tests passed!")
+    }
+
+    static func testBatch2UsageReconciliationAndDTOs() throws {
+        // G1: SubmitTurnRequestDTO clientRequestId roundtrip.
+        var req = SubmitTurnRequestDTO(projectId: "p1", sessionId: "s1")
+        req.clientRequestId = "req-uuid-123"
+        let reqData = try JSONEncoder().encode(req)
+        let reqDecoded = try JSONDecoder().decode(SubmitTurnRequestDTO.self, from: reqData)
+        precondition(reqDecoded.clientRequestId == "req-uuid-123")
+
+        // 39: SessionSummaryDTO autoTitled decoding.
+        let summaryJSON = #"{"id":"s1","projectId":"p1","title":"已生成标题","manualTitle":false,"autoTitled":true}"#
+        let summary = try JSONDecoder().decode(SessionSummaryDTO.self, from: Data(summaryJSON.utf8))
+        precondition(summary.autoTitled && !summary.manualTitle)
+
+        // G3: UsageRecordDTO new fields & ConversationUsage per-run reconciliation.
+        let detailJSON = """
+        {
+          "summary": {"id":"s1","projectId":"p1","title":"T","autoTitled":true},
+          "usageRecords": [
+            {
+              "id":"u1","category":"USAGE_CATEGORY_MAIN","providerName":"openai","model":"gpt-5",
+              "usage":{"inputTokens":"1000","outputTokens":"200","cacheReadTokens":"800","cacheWriteTokens":"0"},
+              "recordedAtUnixMs":"1000","runId":"run-1","sessionId":"s1",
+              "cacheReported":true,"logicalRound":1,"attemptCount":2,"retryReason":"429 rate limit"
+            },
+            {
+              "id":"u2","category":"USAGE_CATEGORY_TITLE","providerName":"openai","model":"gpt-5-mini",
+              "usage":{"inputTokens":"300","outputTokens":"20","cacheReadTokens":"0","cacheWriteTokens":"0"},
+              "recordedAtUnixMs":"2000","runId":"run-1","sessionId":"s1",
+              "cacheReported":false,"logicalRound":0,"attemptCount":1,"retryReason":""
+            }
+          ]
+        }
+        """
+        let detail = try JSONDecoder().decode(SessionDetailDTO.self, from: Data(detailJSON.utf8))
+        let usage = ConversationUsage(detail)
+        precondition(usage.totalPhysicalAttempts == 3)
+        precondition(usage.totalCacheReadTokens == 800)
+        precondition(usage.totalUncachedInputTokens == 200)
+        precondition(usage.totalCacheUnreportedInputTokens == 300)
+        precondition(usage.runReconciliations.count == 1)
+        let runRec = usage.runReconciliations[0]
+        precondition(runRec.runId == "run-1")
+        precondition(runRec.logicalRounds == 1)
+        precondition(runRec.physicalAttempts == 3)
+        precondition(runRec.cacheReadTokens == 800)
+        precondition(runRec.uncachedInputTokens == 200)
+        precondition(runRec.cacheUnreportedInputTokens == 300)
+        precondition(runRec.retryReasons == ["429 rate limit"])
+        precondition(runRec.categories == ["主对话", "自动标题"])
+
+        print("Batch 2 G1/G3/39 ClientKit tests passed!")
     }
 }

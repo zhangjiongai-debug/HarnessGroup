@@ -181,6 +181,117 @@ public object UsageRecordKt {
     public fun clearSessionId() {
       _builder.clearSessionId()
     }
+
+    /**
+     * ```
+     * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+     * ```
+     *
+     * `optional bool cache_reported = 9 [json_name = "cacheReported"];`
+     */
+    public var cacheReported: kotlin.Boolean
+      @kotlin.jvm.JvmName("getCacheReported")
+        get() = _builder.cacheReported
+      @kotlin.jvm.JvmName("setCacheReported")
+        set(value) {
+        _builder.cacheReported = value
+      }
+    /**
+     * ```
+     * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+     * ```
+     *
+     * `optional bool cache_reported = 9 [json_name = "cacheReported"];`
+     */
+    public fun clearCacheReported() {
+      _builder.clearCacheReported()
+    }
+    /**
+     * ```
+     * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+     * ```
+     *
+     * `optional bool cache_reported = 9 [json_name = "cacheReported"];`
+     * @return Whether the cacheReported field is set.
+     */
+    public fun hasCacheReported(): kotlin.Boolean {
+      return _builder.hasCacheReported()
+    }
+
+    /**
+     * ```
+     * 1-based logical conversation round within the run when applicable.
+     * ```
+     *
+     * `uint32 logical_round = 10 [json_name = "logicalRound"];`
+     */
+    public var logicalRound: kotlin.Int
+      @kotlin.jvm.JvmName("getLogicalRound")
+        get() = _builder.logicalRound
+      @kotlin.jvm.JvmName("setLogicalRound")
+        set(value) {
+        _builder.logicalRound = value
+      }
+    /**
+     * ```
+     * 1-based logical conversation round within the run when applicable.
+     * ```
+     *
+     * `uint32 logical_round = 10 [json_name = "logicalRound"];`
+     */
+    public fun clearLogicalRound() {
+      _builder.clearLogicalRound()
+    }
+
+    /**
+     * ```
+     * Total physical LLM request attempts for this logical usage record (1 = first try, >1 = retried).
+     * ```
+     *
+     * `uint32 attempt_count = 11 [json_name = "attemptCount"];`
+     */
+    public var attemptCount: kotlin.Int
+      @kotlin.jvm.JvmName("getAttemptCount")
+        get() = _builder.attemptCount
+      @kotlin.jvm.JvmName("setAttemptCount")
+        set(value) {
+        _builder.attemptCount = value
+      }
+    /**
+     * ```
+     * Total physical LLM request attempts for this logical usage record (1 = first try, >1 = retried).
+     * ```
+     *
+     * `uint32 attempt_count = 11 [json_name = "attemptCount"];`
+     */
+    public fun clearAttemptCount() {
+      _builder.clearAttemptCount()
+    }
+
+    /**
+     * ```
+     * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+     * ```
+     *
+     * `string retry_reason = 12 [json_name = "retryReason"];`
+     */
+    public var retryReason: kotlin.String
+      @kotlin.jvm.JvmName("getRetryReason")
+        get() = _builder.retryReason
+      @kotlin.jvm.JvmName("setRetryReason")
+        set(value) {
+        _builder.retryReason = value
+      }
+    /**
+     * ```
+     * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+     * ```
+     *
+     * `string retry_reason = 12 [json_name = "retryReason"];`
+     */
+    public fun clearRetryReason() {
+      _builder.clearRetryReason()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

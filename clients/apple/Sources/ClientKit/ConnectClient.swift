@@ -256,13 +256,15 @@ final class HarnessConnectClient: Sendable {
         sessionID: String,
         runID: String = "",
         auxiliaryModelProfileID: String = "",
-        mainModelProfileID: String = ""
+        mainModelProfileID: String = "",
+        force: Bool = false
     ) async throws -> GenerateSessionTitleResponseDTO {
         struct Req: Encodable {
             var sessionId: String
             var runId: String
             var auxiliaryModelProfileId: String
             var mainModelProfileId: String
+            var force: Bool
         }
         return try await callUnary(
             procedure: "/harness.v1.CatalogService/GenerateSessionTitle",
@@ -270,7 +272,8 @@ final class HarnessConnectClient: Sendable {
                 sessionId: sessionID,
                 runId: runID,
                 auxiliaryModelProfileId: auxiliaryModelProfileID,
-                mainModelProfileId: mainModelProfileID
+                mainModelProfileId: mainModelProfileID,
+                force: force
             )
         )
     }

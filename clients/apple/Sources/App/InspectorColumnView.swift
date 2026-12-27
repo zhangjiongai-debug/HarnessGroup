@@ -449,7 +449,7 @@ struct InspectorColumnView: View {
                 await loadAcpAudits()
             }
 
-            // Cumulative Usage Breakdown (S13: never loses history across compactions)
+            // Cumulative Usage Breakdown & G3 Physical Request / Cache Reconciliation (S13 / G3)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("会话用量明细（含压缩前历史）").font(.subheadline.weight(.semibold))
@@ -461,19 +461,55 @@ struct InspectorColumnView: View {
                 if usage.categoryBreakdown.isEmpty {
                     Text("尚无模型调用记录").font(.caption).foregroundStyle(.secondary)
                 } else {
+                    Text("物理请求 \(usage.totalPhysicalAttempts) 次 · 缓存命中 \(SidebarCatalog.tokenText(usage.totalCacheReadTokens)) · 未缓存输入 \(SidebarCatalog.tokenText(usage.totalUncachedInputTokens)) · 未报告 \(SidebarCatalog.tokenText(usage.totalCacheUnreportedInputTokens))")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
                     ForEach(usage.categoryBreakdown) { item in
                         HStack(spacing: 6) {
                             Text(item.label)
                                 .font(.caption.weight(.medium))
                                 .frame(width: 68, alignment: .leading)
-                            Text("\(item.callCount) 次")
+                            Text(item.physicalAttempts > item.callCount
+                                ? "\(item.callCount) 次/\(item.physicalAttempts) 物理"
+                                : "\(item.callCount) 次")
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(.secondary)
-                                .frame(width: 34, alignment: .trailing)
                             Spacer()
                             Text("入 \(SidebarCatalog.tokenText(item.inputTokens)) / 出 \(SidebarCatalog.tokenText(item.outputTokens))")
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(.secondary)
+                        }
+                    }
+                    if !usage.runReconciliations.isEmpty {
+                        Divider().padding(.vertical, 2)
+                        Text("按 Run 物理请求与缓存对账").font(.caption.weight(.semibold))
+                        ForEach(usage.runReconciliations.prefix(8)) { run in
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(run.runId.count > 12 ? String(run.runId.prefix(12)) : run.runId)
+                                        .font(.caption2.monospaced().weight(.medium))
+                                    Text("逻辑 \(run.logicalRounds) 轮 · 物理 \(run.physicalAttempts) 次")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text(run.categories.joined(separator: "/"))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Text("缓存命中 \(SidebarCatalog.tokenText(run.cacheReadTokens)) · 未缓存输入 \(SidebarCatalog.tokenText(run.uncachedInputTokens)) · 未报告 \(SidebarCatalog.tokenText(run.cacheUnreportedInputTokens))")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                if !run.retryReasons.isEmpty {
+                                    Text("重试原因：\(run.retryReasons.joined(separator: "；"))")
+                                        .font(.caption2)
+                                        .foregroundStyle(.orange)
+                                        .lineLimit(2)
+                                }
+                            }
+                            .padding(6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
                         }
                     }
                 }

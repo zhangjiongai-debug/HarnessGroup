@@ -101,4 +101,63 @@ public interface UsageRecordOrBuilder extends
    */
   com.google.protobuf.ByteString
       getSessionIdBytes();
+
+  /**
+   * <pre>
+   * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+   * </pre>
+   *
+   * <code>optional bool cache_reported = 9 [json_name = "cacheReported"];</code>
+   * @return Whether the cacheReported field is set.
+   */
+  boolean hasCacheReported();
+  /**
+   * <pre>
+   * Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+   * </pre>
+   *
+   * <code>optional bool cache_reported = 9 [json_name = "cacheReported"];</code>
+   * @return The cacheReported.
+   */
+  boolean getCacheReported();
+
+  /**
+   * <pre>
+   * 1-based logical conversation round within the run when applicable.
+   * </pre>
+   *
+   * <code>uint32 logical_round = 10 [json_name = "logicalRound"];</code>
+   * @return The logicalRound.
+   */
+  int getLogicalRound();
+
+  /**
+   * <pre>
+   * Total physical LLM request attempts for this logical usage record (1 = first try, &gt;1 = retried).
+   * </pre>
+   *
+   * <code>uint32 attempt_count = 11 [json_name = "attemptCount"];</code>
+   * @return The attemptCount.
+   */
+  int getAttemptCount();
+
+  /**
+   * <pre>
+   * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+   * </pre>
+   *
+   * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+   * @return The retryReason.
+   */
+  java.lang.String getRetryReason();
+  /**
+   * <pre>
+   * Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+   * </pre>
+   *
+   * <code>string retry_reason = 12 [json_name = "retryReason"];</code>
+   * @return The bytes for retryReason.
+   */
+  com.google.protobuf.ByteString
+      getRetryReasonBytes();
 }

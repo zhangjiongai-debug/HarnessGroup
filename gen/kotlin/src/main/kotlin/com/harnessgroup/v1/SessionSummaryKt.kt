@@ -389,6 +389,23 @@ public object SessionSummaryKt {
     public fun clearManualTitle() {
       _builder.clearManualTitle()
     }
+
+    /**
+     * `bool auto_titled = 21 [json_name = "autoTitled"];`
+     */
+    public var autoTitled: kotlin.Boolean
+      @kotlin.jvm.JvmName("getAutoTitled")
+        get() = _builder.autoTitled
+      @kotlin.jvm.JvmName("setAutoTitled")
+        set(value) {
+        _builder.autoTitled = value
+      }
+    /**
+     * `bool auto_titled = 21 [json_name = "autoTitled"];`
+     */
+    public fun clearAutoTitled() {
+      _builder.clearAutoTitled()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

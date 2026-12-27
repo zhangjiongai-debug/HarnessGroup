@@ -102,11 +102,20 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 			return
 		}
 		go func() {
-			if plan.autoTitle {
-				_, _ = catalog.generateSessionTitleInternal(context.Background(), sessionID, runID, plan.auxiliaryID, plan.mainID, plan.peerAddr)
+			bgCtx := context.Background()
+			resolvedProjectID := plan.projectID
+			resolvedChatOnly := plan.chatOnly
+			if sess, err := st.GetSession(bgCtx, sessionID); err == nil && sess != nil && sess.Summary != nil {
+				resolvedProjectID = sess.Summary.ProjectId
+				if sess.Summary.GetChatOnly() {
+					resolvedChatOnly = true
+				}
 			}
-			if !plan.chatOnly && plan.auxiliaryID != "" && plan.projectID != "" {
-				_, _ = catalog.consolidateMemoriesInternal(context.Background(), plan.projectID, plan.auxiliaryID, false, time.Now())
+			if plan.autoTitle {
+				_, _ = catalog.generateSessionTitleInternal(bgCtx, sessionID, runID, plan.auxiliaryID, plan.mainID, plan.peerAddr, false)
+			}
+			if !resolvedChatOnly && plan.auxiliaryID != "" && resolvedProjectID != "" {
+				_, _ = catalog.consolidateMemoriesInternal(bgCtx, resolvedProjectID, plan.auxiliaryID, sessionID, runID, false, time.Now())
 			}
 		}()
 	}

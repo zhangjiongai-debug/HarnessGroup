@@ -148,6 +148,18 @@ pub struct UsageRecord {
     pub run_id: ::prost::alloc::string::String,
     #[prost(string, tag="8")]
     pub session_id: ::prost::alloc::string::String,
+    /// Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+    #[prost(bool, optional, tag="9")]
+    pub cache_reported: ::core::option::Option<bool>,
+    /// 1-based logical conversation round within the run when applicable.
+    #[prost(uint32, tag="10")]
+    pub logical_round: u32,
+    /// Total physical LLM request attempts for this logical usage record (1 = first try, >1 = retried).
+    #[prost(uint32, tag="11")]
+    pub attempt_count: u32,
+    /// Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+    #[prost(string, tag="12")]
+    pub retry_reason: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GoalReviewEntry {
@@ -1953,6 +1965,9 @@ pub struct SubmitTurnRequest {
     /// Opt in to priority processing for this turn's ChatGPT main model only.
     #[prost(bool, tag="25")]
     pub main_priority: bool,
+    /// Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+    #[prost(string, tag="26")]
+    pub client_request_id: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SubmitTurnResponse {
@@ -2680,6 +2695,8 @@ pub struct SessionSummary {
     pub goal_paused: bool,
     #[prost(bool, tag="20")]
     pub manual_title: bool,
+    #[prost(bool, tag="21")]
+    pub auto_titled: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SessionDetail {
@@ -2801,6 +2818,8 @@ pub struct GenerateSessionTitleRequest {
     pub auxiliary_model_profile_id: ::prost::alloc::string::String,
     #[prost(string, tag="4")]
     pub main_model_profile_id: ::prost::alloc::string::String,
+    #[prost(bool, tag="5")]
+    pub force: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GenerateSessionTitleResponse {

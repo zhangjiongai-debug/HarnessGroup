@@ -230,6 +230,21 @@ where
         model: &str,
         usage: TokenUsage,
     ) -> UsageRecord {
+        self.emit_usage_detailed(category, provider_name, model, usage, None, 0, 1, String::new())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_usage_detailed(
+        &self,
+        category: UsageCategory,
+        provider_name: &str,
+        model: &str,
+        usage: TokenUsage,
+        cache_reported: Option<bool>,
+        logical_round: u32,
+        attempt_count: u32,
+        retry_reason: String,
+    ) -> UsageRecord {
         let rec = UsageRecord {
             id: Uuid::new_v4().to_string(),
             category: category as i32,
@@ -239,6 +254,10 @@ where
             recorded_at_unix_ms: now_ms(),
             run_id: self.run_id.clone(),
             session_id: self.session_id.clone(),
+            cache_reported,
+            logical_round,
+            attempt_count: attempt_count.max(1),
+            retry_reason,
         };
         self.emit(run_event::Payload::UsageRecorded(rec.clone()));
         rec
@@ -1933,9 +1952,9 @@ where
             &cancel,
             &seq,
             &assistant_msg_id,
-            |usage| {
+            |usage, attempt_num, reason| {
                 accumulate_usage(&mut total_usage, &usage);
-                usage_records.push(seq.emit_usage(
+                usage_records.push(seq.emit_usage_detailed(
                     if teammate {
                         UsageCategory::Teammate
                     } else {
@@ -1944,12 +1963,16 @@ where
                     &main_model.name,
                     &main_model.model,
                     usage,
+                    None,
+                    round,
+                    attempt_num,
+                    reason.to_string(),
                 ));
             },
         )
         .await;
 
-        let resp = match llm_res {
+        let (resp, attempt_count, retry_reason) = match llm_res {
             Ok(r) => r,
             Err(LlmError::Cancelled) => break,
             Err(e) if e.is_context_exceeded() && reactive_retries < 1 => {
@@ -2044,7 +2067,7 @@ where
                 message_chars: outgoing_chars,
             });
         }
-        let u_rec = seq.emit_usage(
+        let u_rec = seq.emit_usage_detailed(
             if teammate {
                 UsageCategory::Teammate
             } else {
@@ -2053,6 +2076,10 @@ where
             &main_model.name,
             &main_model.model,
             resp.usage,
+            Some(resp.cache_reported),
+            round,
+            attempt_count,
+            retry_reason,
         );
         usage_records.push(u_rec);
 
@@ -3474,12 +3501,13 @@ async fn complete_model_with_retry<S>(
     cancel: &CancellationToken,
     seq: &Arc<EventSequencer<S>>,
     assistant_msg_id: &str,
-    mut on_failed_usage: impl FnMut(TokenUsage),
-) -> Result<LlmResponse, LlmError>
+    mut on_failed_usage: impl FnMut(TokenUsage, u32, &str),
+) -> Result<(LlmResponse, u32, String), LlmError>
 where
     S: Fn(RunEvent) + Send + Sync + 'static,
 {
     let mut attempt = 0u32;
+    let mut last_retry_reason = String::new();
     loop {
         let seq_for_delta = Arc::clone(seq);
         let msg_id_for_delta = assistant_msg_id.to_string();
@@ -3512,25 +3540,33 @@ where
                 seq_for_delta.emit(run_event::Payload::StreamDelta(proto_delta));
             })
             .await;
-        if let Err(LlmError::StreamFailure { usage, .. }) = &res {
+        let physical_attempt = attempt.saturating_add(1);
+        if let Err(LlmError::StreamFailure { usage, message, .. }) = &res {
             if **usage != TokenUsage::default() {
-                on_failed_usage(**usage);
+                let short_reason: String = message.chars().take(240).collect();
+                on_failed_usage(**usage, physical_attempt, &short_reason);
             }
         }
         let retry_reason = match &res {
             Ok(r) if response_is_empty(r) => Some("模型返回空回复".to_string()),
             Ok(_) => None,
-            Err(LlmError::Cancelled) => return res,
+            Err(LlmError::Cancelled) => return Err(LlmError::Cancelled),
             Err(e) if e.is_retryable() => Some(e.to_string()),
             Err(_) => None,
         };
         let Some(reason) = retry_reason else {
-            return res;
+            return res.map(|r| (r, physical_attempt, last_retry_reason));
         };
         if attempt >= LLM_MAX_RETRIES || cancel.is_cancelled() {
-            return res;
+            let final_reason = if last_retry_reason.is_empty() {
+                reason.chars().take(240).collect()
+            } else {
+                last_retry_reason
+            };
+            return res.map(|r| (r, physical_attempt, final_reason));
         }
         attempt += 1;
+        last_retry_reason = reason.chars().take(240).collect();
         let delay = match &res {
             Err(LlmError::ApiStatus {
                 retry_after: Some(wait),
@@ -6364,20 +6400,25 @@ where
             comparison_response_id: last_response_id.clone(),
         };
 
-        let resp = match complete_model_with_retry(
+        let chat_round = (max_tokens_continuations + thinking_only_retries + 1) as u32;
+        let (resp, attempt_count, retry_reason) = match complete_model_with_retry(
             &llm,
             &main_model,
             &req,
             &cancel,
             &seq,
             &assistant_msg_id,
-            |usage| {
+            |usage, attempt_num, reason| {
                 accumulate_usage(&mut total_usage, &usage);
-                usage_records.push(seq.emit_usage(
+                usage_records.push(seq.emit_usage_detailed(
                     UsageCategory::Main,
                     &main_model.name,
                     &main_model.model,
                     usage,
+                    None,
+                    chat_round,
+                    attempt_num,
+                    reason.to_string(),
                 ));
             },
         )
@@ -6443,11 +6484,15 @@ where
                 message_chars: outgoing_chars,
             });
         }
-        let u_rec = seq.emit_usage(
+        let u_rec = seq.emit_usage_detailed(
             UsageCategory::Main,
             &main_model.name,
             &main_model.model,
             resp.usage,
+            Some(resp.cache_reported),
+            chat_round,
+            attempt_count,
+            retry_reason,
         );
         usage_records.push(u_rec);
 

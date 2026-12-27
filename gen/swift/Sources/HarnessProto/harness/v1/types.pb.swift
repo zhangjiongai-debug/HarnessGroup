@@ -1055,11 +1055,31 @@ public nonisolated struct HV1UsageRecord: Sendable {
 
   public var sessionID: String = String()
 
+  /// Whether the provider explicitly reported cache token fields (distinguishes 0 hit vs unreported).
+  public var cacheReported: Bool {
+    get {_cacheReported ?? false}
+    set {_cacheReported = newValue}
+  }
+  /// Returns true if `cacheReported` has been explicitly set.
+  public var hasCacheReported: Bool {self._cacheReported != nil}
+  /// Clears the value of `cacheReported`. Subsequent reads from it will return its default value.
+  public mutating func clearCacheReported() {self._cacheReported = nil}
+
+  /// 1-based logical conversation round within the run when applicable.
+  public var logicalRound: UInt32 = 0
+
+  /// Total physical LLM request attempts for this logical usage record (1 = first try, >1 = retried).
+  public var attemptCount: UInt32 = 0
+
+  /// Short machine/human-readable reason when retries occurred (e.g. "http_429", "transport_error").
+  public var retryReason: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _usage: HV1TokenUsage? = nil
+  fileprivate var _cacheReported: Bool? = nil
 }
 
 public nonisolated struct HV1GoalReviewEntry: Sendable {
@@ -2865,7 +2885,7 @@ nonisolated extension HV1TokenUsage: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 nonisolated extension HV1UsageRecord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UsageRecord"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}category\0\u{3}provider_name\0\u{1}model\0\u{1}usage\0\u{3}recorded_at_unix_ms\0\u{3}run_id\0\u{3}session_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}category\0\u{3}provider_name\0\u{1}model\0\u{1}usage\0\u{3}recorded_at_unix_ms\0\u{3}run_id\0\u{3}session_id\0\u{3}cache_reported\0\u{3}logical_round\0\u{3}attempt_count\0\u{3}retry_reason\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2881,6 +2901,10 @@ nonisolated extension HV1UsageRecord: SwiftProtobuf.Message, SwiftProtobuf._Mess
       case 6: try { try decoder.decodeSingularInt64Field(value: &self.recordedAtUnixMs) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.runID) }()
       case 8: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self._cacheReported) }()
+      case 10: try { try decoder.decodeSingularUInt32Field(value: &self.logicalRound) }()
+      case 11: try { try decoder.decodeSingularUInt32Field(value: &self.attemptCount) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self.retryReason) }()
       default: break
       }
     }
@@ -2915,6 +2939,18 @@ nonisolated extension HV1UsageRecord: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if !self.sessionID.isEmpty {
       try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 8)
     }
+    try { if let v = self._cacheReported {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 9)
+    } }()
+    if self.logicalRound != 0 {
+      try visitor.visitSingularUInt32Field(value: self.logicalRound, fieldNumber: 10)
+    }
+    if self.attemptCount != 0 {
+      try visitor.visitSingularUInt32Field(value: self.attemptCount, fieldNumber: 11)
+    }
+    if !self.retryReason.isEmpty {
+      try visitor.visitSingularStringField(value: self.retryReason, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2927,6 +2963,10 @@ nonisolated extension HV1UsageRecord: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if lhs.recordedAtUnixMs != rhs.recordedAtUnixMs {return false}
     if lhs.runID != rhs.runID {return false}
     if lhs.sessionID != rhs.sessionID {return false}
+    if lhs._cacheReported != rhs._cacheReported {return false}
+    if lhs.logicalRound != rhs.logicalRound {return false}
+    if lhs.attemptCount != rhs.attemptCount {return false}
+    if lhs.retryReason != rhs.retryReason {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

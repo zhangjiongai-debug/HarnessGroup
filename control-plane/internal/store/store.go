@@ -85,7 +85,7 @@ type Store interface {
 	UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error)
 	UpdateSession(ctx context.Context, req *v1.UpdateSessionRequest) (*v1.SessionSummary, error)
 	DuplicateSession(ctx context.Context, sessionID, title string) (*v1.SessionDetail, error)
-	ApplyGeneratedTitle(ctx context.Context, sessionID, expectedLastMsgID, title string, usage *v1.UsageRecord, activity *v1.ActivityEntry) (*v1.SessionSummary, bool, error)
+	ApplyGeneratedTitle(ctx context.Context, sessionID, expectedLastMsgID, title string, force bool, usage *v1.UsageRecord, activity *v1.ActivityEntry) (*v1.SessionSummary, bool, error)
 	RecordSessionActivityAndUsage(ctx context.Context, sessionID string, usage []*v1.UsageRecord, activities []*v1.ActivityEntry) error
 	// EnqueueTurn reserves the session or queues the input. Only the owner gets a snapshot.
 	EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v1.SubmitTurnRequest, encryptedOptions string) (*ReadyTurn, error)
@@ -119,6 +119,7 @@ type Store interface {
 	// Memories
 	ListMemories(ctx context.Context, projectID string) ([]*v1.MemoryItem, error)
 	UpsertMemory(ctx context.Context, projectID string, item *v1.MemoryItem) (*v1.MemoryItem, error)
+	InsertMemoryIfAbsent(ctx context.Context, projectID string, item *v1.MemoryItem) (*v1.MemoryItem, bool, error)
 	DeleteMemory(ctx context.Context, projectID, slug string) error
 	GetMemoryConsolidationState(ctx context.Context, projectID string) (*v1.MemoryConsolidationState, error)
 	ConsolidateReplaceMemories(ctx context.Context, projectID string, expectedVersions map[string]uint64, newItems []*v1.MemoryItem, nowMs int64) ([]*v1.MemoryItem, *v1.MemoryConsolidationState, error)

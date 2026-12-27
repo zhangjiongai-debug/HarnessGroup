@@ -842,6 +842,31 @@ public object SubmitTurnRequestKt {
     public fun clearMainPriority() {
       _builder.clearMainPriority()
     }
+
+    /**
+     * ```
+     * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+     * ```
+     *
+     * `string client_request_id = 26 [json_name = "clientRequestId"];`
+     */
+    public var clientRequestId: kotlin.String
+      @kotlin.jvm.JvmName("getClientRequestId")
+        get() = _builder.clientRequestId
+      @kotlin.jvm.JvmName("setClientRequestId")
+        set(value) {
+        _builder.clientRequestId = value
+      }
+    /**
+     * ```
+     * Client-generated idempotency key for submit deduplication and lost-response recovery (G1).
+     * ```
+     *
+     * `string client_request_id = 26 [json_name = "clientRequestId"];`
+     */
+    public fun clearClientRequestId() {
+      _builder.clearClientRequestId()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -529,6 +529,7 @@ func (s *SQLiteStore) DuplicateSession(ctx context.Context, sessionID, customTit
 func (s *SQLiteStore) ApplyGeneratedTitle(
 	ctx context.Context,
 	sessionID, expectedLastMsgID, title string,
+	force bool,
 	usage *v1.UsageRecord,
 	activity *v1.ActivityEntry,
 ) (*v1.SessionSummary, bool, error) {
@@ -555,8 +556,12 @@ func (s *SQLiteStore) ApplyGeneratedTitle(
 		lastID = detail.Messages[len(detail.Messages)-1].GetId()
 	}
 	trimmed := strings.TrimSpace(title)
-	if trimmed != "" && !detail.Summary.ManualTitle && (expectedLastMsgID == "" || expectedLastMsgID == lastID) {
+	// Manual title always wins. Non-forced auto-titling must also skip if the session
+	// was already auto-titled or if a newer message arrived since the request started.
+	canApply := trimmed != "" && !detail.Summary.ManualTitle && (force || !detail.Summary.AutoTitled)
+	if canApply && (expectedLastMsgID == "" || expectedLastMsgID == lastID) {
 		detail.Summary.Title = trimmed
+		detail.Summary.AutoTitled = true
 		detail.Summary.UpdatedAtUnixMs = time.Now().UnixMilli()
 		updated = true
 	}

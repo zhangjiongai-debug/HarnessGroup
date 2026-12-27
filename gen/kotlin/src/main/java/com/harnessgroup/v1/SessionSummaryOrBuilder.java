@@ -192,4 +192,10 @@ public interface SessionSummaryOrBuilder extends
    * @return The manualTitle.
    */
   boolean getManualTitle();
+
+  /**
+   * <code>bool auto_titled = 21 [json_name = "autoTitled"];</code>
+   * @return The autoTitled.
+   */
+  boolean getAutoTitled();
 }

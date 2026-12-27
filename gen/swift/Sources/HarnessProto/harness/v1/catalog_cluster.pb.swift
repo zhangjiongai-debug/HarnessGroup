@@ -348,6 +348,11 @@ public nonisolated struct HV1SessionSummary: @unchecked Sendable {
     set {_uniqueStorage()._manualTitle = newValue}
   }
 
+  public var autoTitled: Bool {
+    get {_storage._autoTitled}
+    set {_uniqueStorage()._autoTitled = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -719,44 +724,51 @@ public nonisolated struct HV1GenerateSessionTitleRequest: Sendable {
 
   public var mainModelProfileID: String = String()
 
+  public var force: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 }
 
-public nonisolated struct HV1GenerateSessionTitleResponse: Sendable {
+public nonisolated struct HV1GenerateSessionTitleResponse: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
   public var summary: HV1SessionSummary {
-    get {_summary ?? HV1SessionSummary()}
-    set {_summary = newValue}
+    get {_storage._summary ?? HV1SessionSummary()}
+    set {_uniqueStorage()._summary = newValue}
   }
   /// Returns true if `summary` has been explicitly set.
-  public var hasSummary: Bool {self._summary != nil}
+  public var hasSummary: Bool {_storage._summary != nil}
   /// Clears the value of `summary`. Subsequent reads from it will return its default value.
-  public mutating func clearSummary() {self._summary = nil}
+  public mutating func clearSummary() {_uniqueStorage()._summary = nil}
 
-  public var generatedTitle: String = String()
+  public var generatedTitle: String {
+    get {_storage._generatedTitle}
+    set {_uniqueStorage()._generatedTitle = newValue}
+  }
 
-  public var updated: Bool = false
+  public var updated: Bool {
+    get {_storage._updated}
+    set {_uniqueStorage()._updated = newValue}
+  }
 
   public var usageRecord: HV1UsageRecord {
-    get {_usageRecord ?? HV1UsageRecord()}
-    set {_usageRecord = newValue}
+    get {_storage._usageRecord ?? HV1UsageRecord()}
+    set {_uniqueStorage()._usageRecord = newValue}
   }
   /// Returns true if `usageRecord` has been explicitly set.
-  public var hasUsageRecord: Bool {self._usageRecord != nil}
+  public var hasUsageRecord: Bool {_storage._usageRecord != nil}
   /// Clears the value of `usageRecord`. Subsequent reads from it will return its default value.
-  public mutating func clearUsageRecord() {self._usageRecord = nil}
+  public mutating func clearUsageRecord() {_uniqueStorage()._usageRecord = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _summary: HV1SessionSummary? = nil
-  fileprivate var _usageRecord: HV1UsageRecord? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct HV1DeleteSessionRequest: Sendable {
@@ -3029,7 +3041,7 @@ nonisolated extension HV1DeleteProjectResponse: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionSummary"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}project_id\0\u{1}title\0\u{3}active_run_id\0\u{3}last_run_status\0\u{3}message_count\0\u{3}warm_worker_id\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{3}last_pause_reason\0\u{3}last_pause_detail\0\u{3}last_goal_unverified_reason\0\u{3}pending_interrupt_count\0\u{3}chat_only\0\u{3}plan_mode\0\u{3}plan_pending_approval\0\u{3}goal_condition\0\u{3}goal_status\0\u{3}goal_paused\0\u{3}manual_title\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}project_id\0\u{1}title\0\u{3}active_run_id\0\u{3}last_run_status\0\u{3}message_count\0\u{3}warm_worker_id\0\u{3}created_at_unix_ms\0\u{3}updated_at_unix_ms\0\u{3}last_pause_reason\0\u{3}last_pause_detail\0\u{3}last_goal_unverified_reason\0\u{3}pending_interrupt_count\0\u{3}chat_only\0\u{3}plan_mode\0\u{3}plan_pending_approval\0\u{3}goal_condition\0\u{3}goal_status\0\u{3}goal_paused\0\u{3}manual_title\0\u{3}auto_titled\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -3052,6 +3064,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
     var _goalStatus: HV1GoalStatus = .unspecified
     var _goalPaused: Bool = false
     var _manualTitle: Bool = false
+    var _autoTitled: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3082,6 +3095,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
       _goalStatus = source._goalStatus
       _goalPaused = source._goalPaused
       _manualTitle = source._manualTitle
+      _autoTitled = source._autoTitled
     }
   }
 
@@ -3120,6 +3134,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
         case 18: try { try decoder.decodeSingularEnumField(value: &_storage._goalStatus) }()
         case 19: try { try decoder.decodeSingularBoolField(value: &_storage._goalPaused) }()
         case 20: try { try decoder.decodeSingularBoolField(value: &_storage._manualTitle) }()
+        case 21: try { try decoder.decodeSingularBoolField(value: &_storage._autoTitled) }()
         default: break
         }
       }
@@ -3188,6 +3203,9 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
       if _storage._manualTitle != false {
         try visitor.visitSingularBoolField(value: _storage._manualTitle, fieldNumber: 20)
       }
+      if _storage._autoTitled != false {
+        try visitor.visitSingularBoolField(value: _storage._autoTitled, fieldNumber: 21)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3217,6 +3235,7 @@ nonisolated extension HV1SessionSummary: SwiftProtobuf.Message, SwiftProtobuf._M
         if _storage._goalStatus != rhs_storage._goalStatus {return false}
         if _storage._goalPaused != rhs_storage._goalPaused {return false}
         if _storage._manualTitle != rhs_storage._manualTitle {return false}
+        if _storage._autoTitled != rhs_storage._autoTitled {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -3787,7 +3806,7 @@ nonisolated extension HV1DuplicateSessionResponse: SwiftProtobuf.Message, SwiftP
 
 nonisolated extension HV1GenerateSessionTitleRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GenerateSessionTitleRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}run_id\0\u{3}auxiliary_model_profile_id\0\u{3}main_model_profile_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}run_id\0\u{3}auxiliary_model_profile_id\0\u{3}main_model_profile_id\0\u{1}force\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3799,6 +3818,7 @@ nonisolated extension HV1GenerateSessionTitleRequest: SwiftProtobuf.Message, Swi
       case 2: try { try decoder.decodeSingularStringField(value: &self.runID) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.auxiliaryModelProfileID) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.mainModelProfileID) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.force) }()
       default: break
       }
     }
@@ -3817,6 +3837,9 @@ nonisolated extension HV1GenerateSessionTitleRequest: SwiftProtobuf.Message, Swi
     if !self.mainModelProfileID.isEmpty {
       try visitor.visitSingularStringField(value: self.mainModelProfileID, fieldNumber: 4)
     }
+    if self.force != false {
+      try visitor.visitSingularBoolField(value: self.force, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3825,6 +3848,7 @@ nonisolated extension HV1GenerateSessionTitleRequest: SwiftProtobuf.Message, Swi
     if lhs.runID != rhs.runID {return false}
     if lhs.auxiliaryModelProfileID != rhs.auxiliaryModelProfileID {return false}
     if lhs.mainModelProfileID != rhs.mainModelProfileID {return false}
+    if lhs.force != rhs.force {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3834,46 +3858,88 @@ nonisolated extension HV1GenerateSessionTitleResponse: SwiftProtobuf.Message, Sw
   public static let protoMessageName: String = _protobuf_package + ".GenerateSessionTitleResponse"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summary\0\u{3}generated_title\0\u{1}updated\0\u{3}usage_record\0")
 
+  fileprivate class _StorageClass {
+    var _summary: HV1SessionSummary? = nil
+    var _generatedTitle: String = String()
+    var _updated: Bool = false
+    var _usageRecord: HV1UsageRecord? = nil
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _summary = source._summary
+      _generatedTitle = source._generatedTitle
+      _updated = source._updated
+      _usageRecord = source._usageRecord
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularMessageField(value: &self._summary) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.generatedTitle) }()
-      case 3: try { try decoder.decodeSingularBoolField(value: &self.updated) }()
-      case 4: try { try decoder.decodeSingularMessageField(value: &self._usageRecord) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularMessageField(value: &_storage._summary) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._generatedTitle) }()
+        case 3: try { try decoder.decodeSingularBoolField(value: &_storage._updated) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._usageRecord) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    try { if let v = self._summary {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
-    } }()
-    if !self.generatedTitle.isEmpty {
-      try visitor.visitSingularStringField(value: self.generatedTitle, fieldNumber: 2)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      try { if let v = _storage._summary {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+      } }()
+      if !_storage._generatedTitle.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._generatedTitle, fieldNumber: 2)
+      }
+      if _storage._updated != false {
+        try visitor.visitSingularBoolField(value: _storage._updated, fieldNumber: 3)
+      }
+      try { if let v = _storage._usageRecord {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
     }
-    if self.updated != false {
-      try visitor.visitSingularBoolField(value: self.updated, fieldNumber: 3)
-    }
-    try { if let v = self._usageRecord {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
-    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1GenerateSessionTitleResponse, rhs: HV1GenerateSessionTitleResponse) -> Bool {
-    if lhs._summary != rhs._summary {return false}
-    if lhs.generatedTitle != rhs.generatedTitle {return false}
-    if lhs.updated != rhs.updated {return false}
-    if lhs._usageRecord != rhs._usageRecord {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._summary != rhs_storage._summary {return false}
+        if _storage._generatedTitle != rhs_storage._generatedTitle {return false}
+        if _storage._updated != rhs_storage._updated {return false}
+        if _storage._usageRecord != rhs_storage._usageRecord {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

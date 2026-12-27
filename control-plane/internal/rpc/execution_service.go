@@ -179,20 +179,13 @@ func (s *ExecutionService) SubmitTurn(
 		sessionID = sess.Summary.Id
 	}
 	rec := &v1.RunRecord{RunId: uuid.NewString(), SessionId: sessionID, Status: v1.RunStatus_RUN_STATUS_QUEUED, StartedAtUnixMs: now}
+	isSpecialRun := false
 	if a, ok := ctx.Value(teamKey{}).(*assignment); ok {
 		rec.RunId = a.run
+		isSpecialRun = true
 	} else if id, ok := ctx.Value(cronRunKey{}).(string); ok {
 		rec.RunId = id
-	} else if !msg.CompactContext {
-		s.registerAutoTitle(rec.RunId, autoTitlePlan{
-			sessionID:   sessionID,
-			projectID:   projectID,
-			auxiliaryID: msg.AuxiliaryModelProfileId,
-			mainID:      msg.MainModelProfileId,
-			peerAddr:    req.Peer().Addr,
-			autoTitle:   msg.AutoTitle,
-			chatOnly:    msg.GetChatOnly(),
-		})
+		isSpecialRun = true
 	}
 	turn, err := s.store.EnqueueTurn(ctx, rec, msg, options)
 	switch {
@@ -204,6 +197,40 @@ func (s *ExecutionService) SubmitTurn(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	case err != nil:
 		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if turn != nil && turn.Deduplicated && turn.ExistingRun != nil {
+		return connect.NewResponse(&v1.SubmitTurnResponse{
+			RunId:      turn.ExistingRun.RunId,
+			SessionId:  turn.ExistingRun.SessionId,
+			Status:     turn.ExistingRun.Status,
+			ApiVersion: APIVersion,
+		}), nil
+	}
+	if !isSpecialRun && !msg.CompactContext {
+		resolvedProjectID := rec.ProjectId
+		resolvedChatOnly := msg.GetChatOnly()
+		if turn != nil && turn.Session != nil && turn.Session.Summary != nil {
+			resolvedProjectID = turn.Session.Summary.ProjectId
+			resolvedChatOnly = turn.Session.Summary.GetChatOnly()
+		} else if sess, serr := s.store.GetSession(ctx, sessionID); serr == nil && sess != nil && sess.Summary != nil {
+			resolvedProjectID = sess.Summary.ProjectId
+			resolvedChatOnly = sess.Summary.GetChatOnly()
+		}
+		if msg.ChatOnly != nil {
+			resolvedChatOnly = *msg.ChatOnly
+		}
+		if msg.InlineDispatch != nil && msg.InlineDispatch.ChatOnly {
+			resolvedChatOnly = true
+		}
+		s.registerAutoTitle(rec.RunId, autoTitlePlan{
+			sessionID:   sessionID,
+			projectID:   resolvedProjectID,
+			auxiliaryID: msg.AuxiliaryModelProfileId,
+			mainID:      msg.MainModelProfileId,
+			peerAddr:    req.Peer().Addr,
+			autoTitle:   msg.AutoTitle,
+			chatOnly:    resolvedChatOnly,
+		})
 	}
 	status := v1.RunStatus_RUN_STATUS_QUEUED
 	if turn != nil {

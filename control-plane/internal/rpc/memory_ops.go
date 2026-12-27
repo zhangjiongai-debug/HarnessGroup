@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -186,6 +187,20 @@ type extractedMemoryCandidate struct {
 	Body        string `json:"body"`
 }
 
+func (s *CatalogService) projectConsolidateLock(projectID string) *sync.Mutex {
+	s.consolidateMu.Lock()
+	defer s.consolidateMu.Unlock()
+	if s.consolidateLocks == nil {
+		s.consolidateLocks = make(map[string]*sync.Mutex)
+	}
+	mu, ok := s.consolidateLocks[projectID]
+	if !ok {
+		mu = &sync.Mutex{}
+		s.consolidateLocks[projectID] = mu
+	}
+	return mu
+}
+
 func (s *CatalogService) ExtractMemoriesFromSession(
 	ctx context.Context,
 	req *connect.Request[v1.ExtractMemoriesFromSessionRequest],
@@ -260,10 +275,11 @@ Dialogue:
 	}
 	defer client.CloseIdleConnections()
 
-	rawText, usage, callErr := completeShortText(callCtx, client, ep, "", prompt, 1000)
+	rawText, usage, cacheReported, callErr := completeShortTextWithMeta(callCtx, client, ep, "", prompt, 1000)
 	now := time.Now().UnixMilli()
 	var usages []*v1.UsageRecord
-	if usage != nil && (usage.InputTokens > 0 || usage.OutputTokens > 0) {
+	if usage != nil && (usage.InputTokens > 0 || usage.OutputTokens > 0 || usage.CacheReadTokens > 0 || usage.CacheWriteTokens > 0) {
+		cr := cacheReported
 		usages = append(usages, &v1.UsageRecord{
 			Id:               uuid.NewString(),
 			Category:         v1.UsageCategory_USAGE_CATEGORY_MEMORY,
@@ -272,6 +288,8 @@ Dialogue:
 			Usage:            usage,
 			RecordedAtUnixMs: now,
 			SessionId:        sessionID,
+			CacheReported:    &cr,
+			AttemptCount:     1,
 		})
 	}
 	if callErr != nil {
@@ -305,6 +323,16 @@ Dialogue:
 
 	var candidates []extractedMemoryCandidate
 	if err := json.Unmarshal(arrBytes, &candidates); err != nil {
+		act := &v1.ActivityEntry{
+			Id:              uuid.NewString(),
+			SessionId:       sessionID,
+			Category:        v1.ActivityCategory_ACTIVITY_CATEGORY_MEMORY,
+			Source:          "记忆提取",
+			Summary:         "记忆提取 JSON 结构无效",
+			Detail:          err.Error(),
+			CreatedAtUnixMs: now,
+		}
+		_ = s.store.RecordSessionActivityAndUsage(ctx, sessionID, usages, []*v1.ActivityEntry{act})
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("记忆提取 JSON 结构无效: %v", err))
 	}
 
@@ -322,6 +350,7 @@ Dialogue:
 
 	var added []*v1.MemoryItem
 	var skipped int32
+	var conflictSkipped int32
 	for _, c := range candidates {
 		name := strings.TrimSpace(c.Name)
 		mtype := strings.ToLower(strings.TrimSpace(c.Type))
@@ -343,7 +372,8 @@ Dialogue:
 			skipped++
 			continue
 		}
-		saved, err := s.store.UpsertMemory(ctx, projectID, &v1.MemoryItem{
+		// Transactional insert-if-absent: never overwrite user-created memories saved during model latency.
+		saved, inserted, err := s.store.InsertMemoryIfAbsent(ctx, projectID, &v1.MemoryItem{
 			Slug:        slug,
 			Name:        name,
 			MemoryType:  mtype,
@@ -353,6 +383,12 @@ Dialogue:
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
+		if !inserted {
+			skipped++
+			conflictSkipped++
+			seenSlugs[slug] = true
+			continue
+		}
 		seenSlugs[slug] = true
 		seenDescs[normDesc] = true
 		seenBodies[normBody] = true
@@ -360,6 +396,9 @@ Dialogue:
 	}
 
 	note := fmt.Sprintf("已从当前会话提取 %d 条新记忆（跳过 %d 条）", len(added), skipped)
+	if conflictSkipped > 0 {
+		note = fmt.Sprintf("已从当前会话提取 %d 条新记忆（跳过 %d 条，其中 %d 条因并发同名冲突保留已有记忆）", len(added), skipped, conflictSkipped)
+	}
 	act := &v1.ActivityEntry{
 		Id:              uuid.NewString(),
 		SessionId:       sessionID,
@@ -387,7 +426,7 @@ func (s *CatalogService) ConsolidateMemories(
 	if pid == "" {
 		pid = "default"
 	}
-	resp, err := s.consolidateMemoriesInternal(ctx, pid, req.Msg.ModelProfileId, req.Msg.Force, time.Now())
+	resp, err := s.consolidateMemoriesInternal(ctx, pid, req.Msg.ModelProfileId, "", "", req.Msg.Force, time.Now())
 	if err != nil {
 		if errors.Is(err, store.ErrMemoryConflict) {
 			return nil, connect.NewError(connect.CodeAborted, errors.New("记忆整合期间检测到并发写入，已中止整合以保留最新修改"))
@@ -399,13 +438,18 @@ func (s *CatalogService) ConsolidateMemories(
 
 func (s *CatalogService) consolidateMemoriesInternal(
 	ctx context.Context,
-	projectID, modelProfileID string,
+	projectID, modelProfileID, sessionID, runID string,
 	force bool,
 	now time.Time,
 ) (*v1.ConsolidateMemoriesResponse, error) {
 	if projectID == "" {
 		projectID = "default"
 	}
+	// Serialize consolidation per project_id so concurrent runs never issue duplicate inference calls.
+	lock := s.projectConsolidateLock(projectID)
+	lock.Lock()
+	defer lock.Unlock()
+
 	records, err := s.store.ListMemories(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -519,22 +563,64 @@ func (s *CatalogService) consolidateMemoriesInternal(
 	}
 	defer client.CloseIdleConnections()
 
-	rawText, _, callErr := completeShortText(callCtx, client, ep, "", prompt, 3000)
+	rawText, usage, cacheReported, callErr := completeShortTextWithMeta(callCtx, client, ep, "", prompt, 3000)
+	recordedAt := time.Now().UnixMilli()
+	var usages []*v1.UsageRecord
+	if usage != nil && (usage.InputTokens > 0 || usage.OutputTokens > 0 || usage.CacheReadTokens > 0 || usage.CacheWriteTokens > 0) {
+		cr := cacheReported
+		usages = append(usages, &v1.UsageRecord{
+			Id:               uuid.NewString(),
+			Category:         v1.UsageCategory_USAGE_CATEGORY_MEMORY,
+			ProviderName:     ep.Name,
+			Model:            ep.Model,
+			Usage:            usage,
+			RecordedAtUnixMs: recordedAt,
+			RunId:            runID,
+			SessionId:        sessionID,
+			CacheReported:    &cr,
+			AttemptCount:     1,
+		})
+	}
+	recordUsageAndActivity := func(summary, detail string) {
+		if sessionID == "" {
+			return
+		}
+		var acts []*v1.ActivityEntry
+		if summary != "" {
+			acts = []*v1.ActivityEntry{{
+				Id:              uuid.NewString(),
+				SessionId:       sessionID,
+				RunId:           runID,
+				Category:        v1.ActivityCategory_ACTIVITY_CATEGORY_MEMORY,
+				Source:          "记忆整合",
+				Summary:         summary,
+				Detail:          detail,
+				CreatedAtUnixMs: recordedAt,
+			}}
+		}
+		_ = s.store.RecordSessionActivityAndUsage(ctx, sessionID, usages, acts)
+	}
+
 	if callErr != nil {
+		recordUsageAndActivity("记忆整合模型调用失败，已保留原记忆", callErr.Error())
 		return nil, fmt.Errorf("记忆整合模型调用失败: %v", callErr)
 	}
 
 	arrBytes, parseErr := extractJSONArray(rawText)
 	if parseErr != nil {
+		recordUsageAndActivity("记忆整合结果解析失败，已保留原记忆", parseErr.Error())
 		return nil, fmt.Errorf("记忆整合结果解析失败: %v", parseErr)
 	}
 
 	var rawItems []extractedMemoryCandidate
 	if err := json.Unmarshal(arrBytes, &rawItems); err != nil {
+		recordUsageAndActivity("记忆整合 JSON 无效，已保留原记忆", err.Error())
 		return nil, fmt.Errorf("记忆整合 JSON 无效: %v", err)
 	}
 	if len(rawItems) == 0 || len(rawItems) > maxConsolidatedRecords {
-		return nil, fmt.Errorf("记忆整合返回记录数无效（%d），已拒绝写入", len(rawItems))
+		msg := fmt.Sprintf("记忆整合返回记录数无效（%d），已拒绝写入", len(rawItems))
+		recordUsageAndActivity(msg, "")
+		return nil, errors.New(msg)
 	}
 
 	consolidated := make([]*v1.MemoryItem, 0, len(rawItems))
@@ -545,11 +631,14 @@ func (s *CatalogService) consolidateMemoriesInternal(
 		desc := strings.TrimSpace(r.Description)
 		body := stripLeadingFrontmatter(r.Body)
 		if name == "" || desc == "" || body == "" || !validMemoryTypes[mtype] {
+			recordUsageAndActivity("记忆整合包含字段缺失或非法类型的记录，已保留原记忆", "")
 			return nil, errors.New("记忆整合包含字段缺失或非法类型的记录，已回退")
 		}
 		slug := slugifyMemoryName(name)
 		if seenSlugs[slug] {
-			return nil, fmt.Errorf("记忆整合包含重复 slug %q，已回退", slug)
+			msg := fmt.Sprintf("记忆整合包含重复 slug %q，已回退", slug)
+			recordUsageAndActivity(msg, "")
+			return nil, errors.New(msg)
 		}
 		seenSlugs[slug] = true
 		consolidated = append(consolidated, &v1.MemoryItem{
@@ -561,16 +650,24 @@ func (s *CatalogService) consolidateMemoriesInternal(
 		})
 	}
 
+	// Never blindly retry on ErrMemoryConflict; record real inference usage and abort cleanly.
 	saved, newState, err := s.store.ConsolidateReplaceMemories(ctx, projectID, expectedVersions, consolidated, now.UnixMilli())
 	if err != nil {
+		if errors.Is(err, store.ErrMemoryConflict) {
+			recordUsageAndActivity("记忆整合期间检测到并发写入，已中止以保留最新修改", err.Error())
+		} else {
+			recordUsageAndActivity("记忆整合落盘失败，已保留原记忆", err.Error())
+		}
 		return nil, err
 	}
+	note := fmt.Sprintf("记忆整合完成：%d 条 → %d 条", len(records), len(saved))
+	recordUsageAndActivity(note, "")
 	return &v1.ConsolidateMemoriesResponse{
 		BeforeCount:        int32(len(records)),
 		AfterCount:         int32(len(saved)),
 		Memories:           saved,
 		ConsolidationState: newState,
-		Note:               fmt.Sprintf("记忆整合完成：%d 条 → %d 条", len(records), len(saved)),
+		Note:               note,
 	}, nil
 }
 
@@ -586,6 +683,9 @@ func (s *CatalogService) RollbackMemoryConsolidation(
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("没有可回退的记忆整合备份"))
+		}
+		if errors.Is(err, store.ErrMemoryConflict) {
+			return nil, connect.NewError(connect.CodeAborted, errors.New("记忆整合后存在冲突修改，已中止回退以保护最新记忆"))
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
