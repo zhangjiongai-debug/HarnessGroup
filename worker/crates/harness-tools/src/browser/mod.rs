@@ -21,8 +21,8 @@ use tokio_util::sync::CancellationToken;
 
 use self::cdp::{BrowserLauncher, CdpConnection, CdpError};
 use self::snapshot::{
-    focus_script, is_allowed_runtime_navigation_url, key_events, locate_script, named_key,
-    ua_metadata, ua_platform, validate_browser_url, BrowserSafety, BrowserSnapshot,
+    focus_script, is_allowed_runtime_navigation_url, key_events, locate_point_script, locate_script,
+    named_key, ua_metadata, ua_platform, validate_browser_url, BrowserSafety, BrowserSnapshot,
     ACCEPT_LANGUAGE, SAME_TAB_SCRIPT, SNAPSHOT_SCRIPT, STEALTH_SCRIPT,
 };
 
@@ -2042,6 +2042,113 @@ impl BrowserManager {
         Ok(format!("{notes}已点击 [{ref_id}]「{label}」。\n{status}"))
     }
 
+    pub async fn click_point<F, Fut>(
+        self: &Arc<Self>,
+        session_id: &str,
+        x: f64,
+        y: f64,
+        cancel: &CancellationToken,
+        confirm_payment: F,
+    ) -> Result<String, CdpError>
+    where
+        F: FnOnce(String) -> Fut,
+        Fut: Future<Output = bool>,
+    {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.click_point(session_id, x, y, cancel, confirm_payment)).await;
+        }
+        if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 {
+            return Err(CdpError(format!(
+                "无效的点击坐标 ({x}, {y})：请提供非负的视口像素坐标。"
+            )));
+        }
+        let (page, waited) = self.begin(session_id, cancel).await?;
+        let val = self
+            .evaluate(
+                &page.cdp_session_id,
+                &locate_point_script(x, y),
+                Duration::from_secs(10),
+            )
+            .await?;
+        let located = val
+            .as_str()
+            .filter(|raw| *raw != "null")
+            .and_then(|raw| serde_json::from_str::<LocatedElement>(raw).ok());
+        let label = located
+            .as_ref()
+            .map(|t| t.text.clone())
+            .unwrap_or_default();
+
+        if !label.is_empty() && BrowserSafety::is_payment_action(&label) {
+            {
+                let mut guard = self.inner.lock().await;
+                if let Some(p) = guard.pages.get_mut(session_id) {
+                    p.payment_prompt_pending = true;
+                }
+            }
+            self.emit_page_state(session_id).await;
+            let approved = confirm_payment(label.clone()).await;
+            {
+                let mut guard = self.inner.lock().await;
+                if let Some(p) = guard.pages.get_mut(session_id) {
+                    p.payment_prompt_pending = false;
+                }
+            }
+            self.emit_page_state(session_id).await;
+            if !approved {
+                return Err(CdpError(format!(
+                    "已拦截：坐标 ({:.0}, {:.0}) 处的「{label}」看起来是支付/下单操作。请调用 browser_handoff 请用户接管后自行完成。",
+                    x, y
+                )));
+            }
+        }
+
+        let before_url = page.url.clone();
+        self.mouse_click(&page.cdp_session_id, x, y).await?;
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        let cur_url = {
+            let guard = self.inner.lock().await;
+            guard
+                .pages
+                .get(session_id)
+                .map(|p| p.url.clone())
+                .unwrap_or_default()
+        };
+        let ready_state = self
+            .evaluate(
+                &page.cdp_session_id,
+                "document.readyState",
+                Duration::from_secs(3),
+            )
+            .await
+            .ok()
+            .and_then(|v| v.as_str().map(String::from));
+        if ready_state.as_deref() != Some("complete") || cur_url != before_url {
+            self.wait_for_load(&page.cdp_session_id, Duration::from_secs(15))
+                .await;
+        }
+        self.sync_title_and_url(session_id, &page.cdp_session_id)
+            .await;
+        {
+            let mut guard = self.inner.lock().await;
+            if let Some(p) = guard.pages.get_mut(session_id) {
+                p.last_snapshot = None;
+            }
+        }
+        self.emit_page_state(session_id).await;
+        let notes = self.take_notes(session_id, waited).await;
+        let status = self.status_text(session_id).await;
+        let label_suffix = if label.is_empty() {
+            String::new()
+        } else {
+            format!("「{label}」")
+        };
+        Ok(format!(
+            "{notes}已点击坐标 ({:.0}, {:.0}){label_suffix}。\n{status}",
+            x, y
+        ))
+    }
+
     pub async fn type_text(
         self: &Arc<Self>,
         session_id: &str,
@@ -2562,6 +2669,24 @@ mod tests {
         assert!(formatted.contains("[1] button \"提交订单\""));
         assert!(formatted.contains("[2] password \"密码\""));
         assert!(formatted.contains("Welcome"));
+    }
+
+    #[test]
+    fn snapshot_formats_unlabelled_icon_button_with_coordinates_and_point_script() {
+        let raw = r#"{"url":"https://detail.tmall.com/item.htm?id=1","title":"Tmall","scrollY":200,"scrollHeight":2000,"viewportHeight":900,"elements":[{"ref":1,"tag":"div","role":"button","text":"","inView":true,"x":980.4,"y":640.6},{"ref":2,"tag":"button","text":"立即购买","inView":true,"x":1100,"y":640}],"text":"SKU"}"#;
+        let snap = BrowserSnapshot::parse(raw).unwrap_or_else(|| unreachable!());
+        let formatted = snap.format(12_000);
+        assert!(
+            formatted.contains("[1] button @(980,641)"),
+            "expected coordinates for icon-only button, got:\n{formatted}"
+        );
+        assert!(
+            formatted.contains("[2] button \"立即购买\"") && !formatted.contains("@(1100,640)"),
+            "expected labelled button to stay compact without redundant coordinates, got:\n{formatted}"
+        );
+        assert!(SNAPSHOT_SCRIPT.contains("s.cursor !== 'pointer'"));
+        let js = locate_point_script(980.0, 641.0);
+        assert!(js.contains("document.elementFromPoint(980, 641)"));
     }
 
     async fn spawn_mock_cdp_server() -> (String, Arc<Mutex<Vec<(String, Option<String>, Value)>>>) {

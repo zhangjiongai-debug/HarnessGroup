@@ -37,6 +37,10 @@ pub struct BrowserElement {
     pub in_view: Option<bool>,
     pub name: Option<String>,
     pub autocomplete: Option<String>,
+    #[serde(default)]
+    pub x: Option<f64>,
+    #[serde(default)]
+    pub y: Option<f64>,
 }
 
 // Custom alias for JSON field `"ref"` -> `ref_id` via an intermediate wire struct so `BrowserElement`
@@ -74,6 +78,10 @@ struct RawElement {
     in_view: Option<bool>,
     name: Option<String>,
     autocomplete: Option<String>,
+    #[serde(default)]
+    x: Option<f64>,
+    #[serde(default)]
+    y: Option<f64>,
 }
 
 impl BrowserSnapshot {
@@ -102,6 +110,8 @@ impl BrowserSnapshot {
                     in_view: e.in_view,
                     name: e.name,
                     autocomplete: e.autocomplete,
+                    x: e.x,
+                    y: e.y,
                 })
                 .collect(),
             text: raw.text,
@@ -166,7 +176,7 @@ impl BrowserSnapshot {
         lines.push(if self.elements.is_empty() {
             "未找到可交互元素。".to_string()
         } else {
-            "可交互元素（ref 用于 browser_click / browser_type；↓ 表示在视口外）：".to_string()
+            "可交互元素（ref 用于 browser_click / browser_type；@(x,y) 为视口中心坐标；↓ 表示在视口外）：".to_string()
         });
         let mut body = lines.join("\n");
         let mut body_chars = body.chars().count();
@@ -199,6 +209,15 @@ impl BrowserSnapshot {
             }
             if e.disabled == Some(true) {
                 line.push_str(" (禁用)");
+            }
+            let has_label = !e.text.is_empty()
+                || e.placeholder.as_deref().is_some_and(|p| !p.is_empty())
+                || e.value.as_deref().is_some_and(|v| !v.is_empty())
+                || e.href.as_deref().is_some_and(|h| !h.is_empty());
+            if !has_label {
+                if let (Some(x), Some(y)) = (e.x, e.y) {
+                    line.push_str(&format!(" @({},{})", x.round() as i64, y.round() as i64));
+                }
             }
             if e.in_view == Some(false) {
                 line.push_str(" ↓");
@@ -239,30 +258,102 @@ pub const SNAPSHOT_SCRIPT: &str = r#"(() => {
     if (!t && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT') t = el.innerText || '';
     if (!t && el.tagName === 'INPUT' && /^(submit|button|reset)$/i.test(el.type)) t = el.value || '';
     if (!t) t = el.getAttribute('title') || el.getAttribute('alt') || '';
-    if (!t) { const img = el.querySelector && el.querySelector('img[alt]'); if (img) t = img.alt; }
+    if (!t && el.querySelector) {
+      const img = el.querySelector('img[alt]');
+      if (img && img.alt) t = img.alt;
+      if (!t) {
+        const labelled = el.querySelector('[aria-label],[title]');
+        if (labelled) t = labelled.getAttribute('aria-label') || labelled.getAttribute('title') || '';
+      }
+      if (!t) {
+        const svgTitle = el.querySelector('svg title');
+        if (svgTitle) t = svgTitle.textContent || '';
+      }
+    }
     if (!t && el.labels && el.labels.length) t = el.labels[0].innerText;
     return clean(t).slice(0, 80);
   };
+  const visible = (el, s) => s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0 && s.pointerEvents !== 'none';
   const inViewList = [], outList = [];
+  const seen = new Set();
   for (const el of document.querySelectorAll(sel)) {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
     const s = getComputedStyle(el);
-    if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) continue;
+    if (!visible(el, s)) continue;
     const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
-    (inView ? inViewList : outList).push([el, inView]);
+    seen.add(el);
+    (inView ? inViewList : outList).push([el, inView, r, false]);
+  }
+  const hasSeenAncestor = el => {
+    let p = el.parentElement;
+    while (p) { if (seen.has(p)) return true; p = p.parentElement; }
+    return false;
+  };
+  const containsSeen = el => {
+    for (const sEl of seen) { if (sEl !== el && el.contains(sEl)) return true; }
+    return false;
+  };
+  const pointerCandidates = [];
+  for (const el of document.querySelectorAll('div,span,li,p,label,i,img,svg,a:not([href])')) {
+    if (seen.has(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 12 || r.height < 12 || r.width > vw * 0.7 || r.height > vh * 0.4 || r.width * r.height > vw * vh * 0.25) continue;
+    if (!(r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw)) continue;
+    const s = getComputedStyle(el);
+    if (!visible(el, s) || s.cursor !== 'pointer') continue;
+    if (hasSeenAncestor(el) || containsSeen(el)) continue;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const hit = document.elementFromPoint(cx, cy);
+    if (!hit || !(hit === el || el.contains(hit) || hit.contains(el))) continue;
+    pointerCandidates.push([el, r, label(el)]);
+  }
+  const pointerSet = new Set(pointerCandidates.map(c => c[0]));
+  for (const [el, r, txt] of pointerCandidates) {
+    let skip = false;
+    let p = el.parentElement;
+    while (p) {
+      if (pointerSet.has(p)) {
+        const pr = p.getBoundingClientRect();
+        const pTxt = label(p);
+        if ((txt && pTxt === txt) || (pr.width <= r.width * 2.2 && pr.height <= r.height * 2.2)) {
+          skip = true;
+          break;
+        }
+      }
+      p = p.parentElement;
+    }
+    if (skip) continue;
+    let hasTighterChild = false;
+    for (const [child, cr, cTxt] of pointerCandidates) {
+      if (child !== el && el.contains(child)) {
+        if (!txt && !cTxt && cr.width >= r.width * 0.5 && cr.height >= r.height * 0.5) {
+          hasTighterChild = false;
+        } else if (cTxt && cTxt !== txt && cr.width * cr.height < r.width * r.height * 0.6) {
+          hasTighterChild = true;
+          break;
+        }
+      }
+    }
+    if (hasTighterChild) continue;
+    inViewList.push([el, true, r, true]);
   }
   const picked = inViewList.concat(outList).slice(0, MAX);
   const elements = [];
   let n = 0;
-  for (const [el, inView] of picked) {
+  for (const [el, inView, r, isCustomClickable] of picked) {
     n += 1;
     el.setAttribute('data-hs-ref', String(n));
     const tag = el.tagName.toLowerCase();
     const type = (el.getAttribute('type') || '').toLowerCase() || null;
     const item = { ref: n, tag, text: label(el), inView };
-    const role = el.getAttribute('role'); if (role) item.role = role;
+    const role = el.getAttribute('role') || (isCustomClickable ? 'button' : null);
+    if (role) item.role = role;
     if (type) item.type = type;
+    if (inView) {
+      item.x = Math.round(r.left + r.width / 2);
+      item.y = Math.round(r.top + r.height / 2);
+    }
     if (tag === 'a') { const h = el.getAttribute('href') || ''; item.href = h.length > 90 ? h.slice(0, 90) + '…' : h; }
     if ((tag === 'input' || tag === 'textarea' || tag === 'select') && type !== 'password') { const v = clean(el.value); if (v) item.value = v.slice(0, 80); }
     const ph = el.getAttribute('placeholder'); if (ph) item.placeholder = clean(ph).slice(0, 60);
@@ -276,6 +367,54 @@ pub const SNAPSHOT_SCRIPT: &str = r#"(() => {
   return JSON.stringify({ url: location.href, title: document.title, scrollY: scrollY,
     scrollHeight: document.documentElement.scrollHeight, viewportHeight: vh, elements, text });
 })()"#;
+
+pub fn locate_point_script(x: f64, y: f64) -> String {
+    format!(
+        r#"(() => {{
+  const hit = document.elementFromPoint({x}, {y});
+  if (!hit) return 'null';
+  const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+  const extract = el => {{
+    if (!el || el.nodeType !== 1) return '';
+    let t = el.getAttribute('aria-label') || '';
+    if (!t && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT') t = el.innerText || '';
+    if (!t && el.tagName === 'INPUT') t = el.value || '';
+    if (!t) t = el.getAttribute('title') || el.getAttribute('alt') || '';
+    if (!t && el.querySelector) {{
+      const img = el.querySelector('img[alt]');
+      if (img && img.alt) t = img.alt;
+    }}
+    return clean(t).slice(0, 80);
+  }};
+  let text = extract(hit);
+  let cur = hit.parentElement;
+  for (let depth = 0; depth < 4 && cur && cur !== document.body && cur !== document.documentElement; depth++) {{
+    const t = extract(cur);
+    if (!text && t) {{
+      text = t;
+    }}
+    const tag = cur.tagName.toLowerCase();
+    const role = cur.getAttribute('role') || '';
+    if (tag === 'button' || tag === 'a' || role === 'button' || role === 'link') {{
+      if (t) text = t;
+      break;
+    }}
+    cur = cur.parentElement;
+  }}
+  return JSON.stringify({{
+    x: {x},
+    y: {y},
+    text,
+    tag: hit.tagName.toLowerCase(),
+    type: (hit.getAttribute('type') || '').toLowerCase(),
+    name: hit.getAttribute('name') || '',
+    autocomplete: hit.getAttribute('autocomplete') || '',
+    placeholder: hit.getAttribute('placeholder') || '',
+    reachable: true
+  }});
+}})()"#
+    )
+}
 
 pub fn locate_script(ref_id: i64) -> String {
     format!(

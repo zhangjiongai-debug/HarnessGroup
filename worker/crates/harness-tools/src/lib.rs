@@ -832,12 +832,20 @@ impl ToolSuite {
         let Some(ref browser) = self.browser else {
             return ToolExecutionOutput::err("浏览器未初始化");
         };
-        let Some(ref_id) = input.get("ref").and_then(Value::as_i64) else {
-            return ToolExecutionOutput::err("ref is required");
+        let res = if let Some(ref_id) = input.get("ref").and_then(Value::as_i64) {
+            browser
+                .click(&self.session_id, ref_id, cancel, confirm_payment)
+                .await
+        } else if let (Some(x), Some(y)) = (
+            input.get("x").and_then(Value::as_f64),
+            input.get("y").and_then(Value::as_f64),
+        ) {
+            browser
+                .click_point(&self.session_id, x, y, cancel, confirm_payment)
+                .await
+        } else {
+            return ToolExecutionOutput::err("请提供 ref，或同时提供 x 和 y 视口坐标");
         };
-        let res = browser
-            .click(&self.session_id, ref_id, cancel, confirm_payment)
-            .await;
         self.emit_browser_state(browser).await;
         match res {
             Ok(text) => ToolExecutionOutput::ok(text),
@@ -2258,13 +2266,14 @@ pub fn browser_tool_definitions() -> Vec<ToolDefinition> {
         },
         ToolDefinition {
             name: "browser_click".to_string(),
-            description: "点击 snapshot 编号为 ref 的元素（支付/下单按钮会被拦截；需接管时用 browser_handoff）。".to_string(),
+            description: "点击页面元素：优先传 snapshot 的 ref 编号；若目标图标或自定义控件无 ref，可结合 browser_screenshot 传视口像素坐标 x 和 y（支付/下单按钮会被拦截；仅登录/验证码/支付时用 browser_handoff）。".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "ref": { "type": "integer" }
-                },
-                "required": ["ref"]
+                    "ref": { "type": "integer", "description": "browser_snapshot 返回的元素编号（优先使用）" },
+                    "x": { "type": "number", "description": "无 ref 时的兜底视口横坐标（像素，结合 browser_screenshot 使用）" },
+                    "y": { "type": "number", "description": "无 ref 时的兜底视口纵坐标（像素，结合 browser_screenshot 使用）" }
+                }
             }),
         },
         ToolDefinition {
