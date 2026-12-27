@@ -303,6 +303,7 @@ const KNOWN_ACP_AGENTS: &[(&str, &str, &[&str])] = &[
     ("codex", "codex-acp", &[]),
     ("qwen", "qwen", &["--experimental-acp"]),
     ("goose", "goose", &["acp"]),
+    ("antigravity", "agy", &["acp"]),
 ];
 
 fn login_shell() -> &'static str {
@@ -351,7 +352,7 @@ pub async fn detect_agents() -> AcpDetectResponse {
         }
     }
     let detail = if found.is_empty() {
-        "工作节点未检测到已安装的已知 ACP 智能体（gemini / claude-code-acp / codex-acp / qwen / goose）".to_string()
+        "工作节点未检测到已安装的已知 ACP 智能体（gemini / claude-code-acp / codex-acp / qwen / goose / agy）".to_string()
     } else {
         let names: Vec<_> = found.iter().map(|a| a.name.as_str()).collect();
         format!("检测到 {} 个适配器：{}", found.len(), names.join("、"))
