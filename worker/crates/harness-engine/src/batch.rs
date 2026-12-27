@@ -16,9 +16,15 @@ pub(super) fn safe_group(
             if hooks.has_tool_hooks(&c.name) {
                 return false;
             }
-            let Ok(input) = serde_json::from_str::<Value>(&c.input_json) else {
+            let Ok(mut input) = serde_json::from_str::<Value>(&c.input_json) else {
                 return false;
             };
+            if c.name == "subagent"
+                && experiment("09")
+                && agents::normalize_role(&mut input).is_err()
+            {
+                return false;
+            }
             let read = READS.contains(&c.name.as_str());
             let child = c.name == "subagent"
                 && acp::AcpDelegateRequest::from_subagent_input(&input).is_none()

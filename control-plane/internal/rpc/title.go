@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -365,10 +366,11 @@ func completeText(ctx context.Context, client *http.Client, ep *v1.ModelEndpoint
 	return text, usage, err
 }
 
-func completeTextWithMeta(ctx context.Context, client *http.Client, ep *v1.ModelEndpoint, systemPrompt, userPrompt string, maxTokens int, strict bool) (string, *v1.TokenUsage, bool, error) {
+// The step cache and the sender must use the same normalized route and sampling options.
+func textRequest(ep *v1.ModelEndpoint, systemPrompt, userPrompt string, maxTokens int, strict bool) (string, map[string]any, error) {
 	u, err := providerModelsURL(&v1.ModelProfile{BaseUrl: ep.BaseUrl, Kind: ep.Kind})
 	if err != nil {
-		return "", nil, false, err
+		return "", nil, err
 	}
 	basePath := strings.TrimSuffix(u.Path, "/models")
 	stream := ep.Stream
@@ -423,11 +425,30 @@ func completeTextWithMeta(ctx context.Context, client *http.Client, ep *v1.Model
 			}
 		}
 	}
+	if os.Getenv("HG_CACHE_22") == "1" && ep.Temperature != nil && ep.Kind != v1.ProviderKind_PROVIDER_KIND_CHATGPT {
+		config := body
+		if ep.Kind == v1.ProviderKind_PROVIDER_KIND_GEMINI {
+			if body["generation_config"] == nil {
+				body["generation_config"] = map[string]any{}
+			}
+			config = body["generation_config"].(map[string]any)
+		}
+		config["temperature"] = *ep.Temperature
+	}
+	return u.String(), body, nil
+}
+
+func completeTextWithMeta(ctx context.Context, client *http.Client, ep *v1.ModelEndpoint, systemPrompt, userPrompt string, maxTokens int, strict bool) (string, *v1.TokenUsage, bool, error) {
+	url, body, err := textRequest(ep, systemPrompt, userPrompt, maxTokens, strict)
+	if err != nil {
+		return "", nil, false, err
+	}
+	stream, _ := body["stream"].(bool)
 	data, err := json.Marshal(body)
 	if err != nil {
 		return "", nil, false, errors.New("无效的模型请求参数")
 	}
-	r, err := http.NewRequestWithContext(ctx, "POST", u.String(), bytes.NewReader(data))
+	r, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(data))
 	if err != nil {
 		return "", nil, false, errors.New("无效的模型服务地址")
 	}

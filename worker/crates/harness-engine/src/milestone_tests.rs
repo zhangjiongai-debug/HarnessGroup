@@ -426,11 +426,15 @@ async fn m07_hidden_tool_not_executed_and_catalog_stable() {
         .map(|s| serde_json::from_str(s.split_once("\r\n\r\n").unwrap().1).unwrap())
         .collect();
     assert_eq!(bodies[0]["tools"], bodies[1]["tools"]);
-    for t in bodies[0]["tools"].as_array().unwrap() {
-        assert!(!matches!(
-            t["function"]["name"].as_str(),
-            Some("write_file" | "edit_file" | "subagent")
-        ))
+    let names: Vec<_> = bodies[0]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["function"]["name"].as_str())
+        .collect();
+    assert!(!names.contains(&"subagent"));
+    for write in ["write_file", "edit_file"] {
+        assert_eq!(names.contains(&write), experiment("66_PLAN"));
     }
     assert!(raw[1].contains("Permission denied"));
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -583,13 +584,7 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 			bundle.Archive[i] = &v1.ChatMessage{Id: m.GetId()}
 		}
 	}
-	// Do not send credentials or executable specs to a worker that cannot
-	// use MCP in this run. This also protects older workers during upgrades.
-	features := bundle.Policy.GetToolFeatures()
-	if chatOnly || (features != nil && features.McpEnabled != nil && !features.GetMcpEnabled()) || bundle.CompactContext || bundle.Policy.GetPlanMode() ||
-		bundle.Policy.GetPermissionMode() == v1.PermissionMode_PERMISSION_MODE_READ_ONLY {
-		bundle.McpServers = nil
-	}
+	filterDispatchTools(bundle, chatOnly)
 	// Never let an inline request redirect a worker's files or credentials.
 	bundle.ArtifactUploadBaseUrl = strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts"
 	if s.artifacts != nil {
@@ -1508,4 +1503,25 @@ func (s *ExecutionService) CancelBackgroundTask(ctx context.Context, req *connec
 		}
 	}
 	return nil, connect.NewError(connect.CodeNotFound, errors.New("未找到该会话中的运行任务"))
+}
+
+func filterDispatchTools(bundle *v1.TaskDispatchBundle, chatOnly bool) {
+	// Do not send credentials or executable specs to a worker that cannot
+	// use MCP in this run. This also protects older workers during upgrades.
+	features := bundle.Policy.GetToolFeatures()
+	if chatOnly || bundle.CompactContext || (features != nil && features.SubagentEnabled != nil && !features.GetSubagentEnabled()) {
+		bundle.AcpAgents = nil
+	}
+	if chatOnly || (features != nil && features.McpEnabled != nil && !features.GetMcpEnabled()) || bundle.CompactContext ||
+		bundle.Policy.GetPermissionMode() == v1.PermissionMode_PERMISSION_MODE_READ_ONLY {
+		bundle.McpServers = nil
+	} else if bundle.Policy.GetPlanMode() {
+		if os.Getenv("HG_CACHE_66_PLAN") == "1" {
+			for i, spec := range bundle.McpServers {
+				bundle.McpServers[i] = &v1.McpServerSpec{Id: spec.GetId(), Name: spec.GetName()}
+			}
+		} else {
+			bundle.McpServers = nil
+		}
+	}
 }

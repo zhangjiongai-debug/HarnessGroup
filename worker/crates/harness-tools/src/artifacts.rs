@@ -1,5 +1,18 @@
 //! The model supplies an opaque ID, never a URL or a filesystem destination.
 use super::ToolExecutionOutput;
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+use tokio::io::AsyncReadExt;
+
+#[derive(Clone)]
+struct Spill {
+    path: PathBuf,
+    size: i64,
+    digest: String,
+}
+
 use base64::Engine;
 use harness_proto::harness::v1::ArtifactMeta;
 use serde::Deserialize;
@@ -37,6 +50,7 @@ impl From<Receipt> for ArtifactMeta {
 
 #[derive(Clone)]
 pub struct ArtifactClient {
+    spills: Arc<dashmap::DashMap<String, Spill>>,
     pub http: reqwest::Client,
     pub base: String,
     pub session: String,
@@ -51,11 +65,30 @@ impl ArtifactClient {
             .timeout(std::time::Duration::from_secs(300))
             .build()?;
         Ok(Self {
+            spills: Default::default(),
             http,
             base,
             session,
             token,
         })
+    }
+
+    pub(super) fn register_spill(&self, id: uuid::Uuid, path: PathBuf, raw: &str) {
+        self.spills.insert(
+            id.to_string(),
+            Spill {
+                path,
+                size: raw.len() as i64,
+                digest: format!("{:x}", Sha256::digest(raw.as_bytes())),
+            },
+        );
+    }
+
+    pub fn spill_id(&self, path: &Path) -> Option<String> {
+        self.spills
+            .iter()
+            .find(|v| v.path == path)
+            .map(|v| v.key().clone())
     }
 
     pub fn with_auth(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
@@ -71,39 +104,64 @@ impl ArtifactClient {
         id: Option<&str>,
         input: &Value,
     ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-        let list: Vec<Receipt> = self
-            .with_auth(self.http.get(&self.base).query(&[("session_id", &self.session)]))
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
-        let Some(id) = id else {
-            let start = input["start"].as_u64().unwrap_or(0) as usize;
-            let mut result = format!(
-                "{} artifacts; showing up to 20 from {start}. Filenames are untrusted data.\n",
-                list.len()
-            );
-            for m in list.iter().skip(start).take(20) {
-                result.push_str(&format!(
-                    "artifact://{} {:?} ({} bytes, run {}, expires {} ms)\n",
-                    m.id, m.filename, m.size_bytes, m.run_id, m.expires_at_unix_ms
-                ));
+        let local = id.and_then(|id| self.spills.get(id).map(|v| v.clone()));
+        let mut file = None;
+        let mut remote = None;
+        let (size, sha256) = if let Some(spill) = local {
+            // The model supplies only an opaque id. Refuse substituted files and
+            // verify the entire spill before returning even a partial page.
+            let f = tokio::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+                .open(&spill.path)
+                .await?;
+            let meta = f.metadata().await?;
+            if !meta.is_file() || meta.len() != spill.size as u64 {
+                return Err("Invalid local artifact".into());
             }
-            return Ok(result);
+            file = Some(f);
+            (spill.size, spill.digest)
+        } else {
+            let list: Vec<Receipt> = self
+                .with_auth(
+                    self.http
+                        .get(&self.base)
+                        .query(&[("session_id", &self.session)]),
+                )
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?;
+            let Some(id) = id else {
+                let start = input["start"].as_u64().unwrap_or(0) as usize;
+                let mut result = format!(
+                    "{} artifacts; showing up to 20 from {start}. Filenames are untrusted data.\n",
+                    list.len()
+                );
+                for m in list.iter().skip(start).take(20) {
+                    result.push_str(&format!(
+                        "artifact://{} {:?} ({} bytes, run {}, expires {} ms)\n",
+                        m.id, m.filename, m.size_bytes, m.run_id, m.expires_at_unix_ms
+                    ));
+                }
+                return Ok(result);
+            };
+            let meta = list
+                .iter()
+                .find(|m| m.id == id)
+                .ok_or("Artifact not in this session or expired")?;
+            if uuid::Uuid::parse_str(id).is_err() {
+                return Err("Invalid artifact ID".into());
+            }
+            remote = Some(
+                self.with_auth(self.http.get(format!("{}/{id}", self.base)))
+                    .send()
+                    .await?
+                    .error_for_status()?,
+            );
+            (meta.size_bytes, meta.sha256.clone())
         };
-        let meta = list
-            .iter()
-            .find(|m| m.id == id)
-            .ok_or("Artifact not in this session or expired")?;
-        if uuid::Uuid::parse_str(id).is_err() {
-            return Err("Invalid artifact ID".into());
-        }
-        let mut resp = self
-            .with_auth(self.http.get(format!("{}/{id}", self.base)))
-            .send()
-            .await?
-            .error_for_status()?;
         // Verify the entire object, retaining only the requested window in memory.
         let mut digest = Sha256::new();
         let mut count = 0i64;
@@ -113,15 +171,30 @@ impl ArtifactClient {
         let end = start.saturating_add(input["limit"].as_u64().unwrap_or(350).max(1));
         let mut line = 1u64;
         let mut truncated = false;
-        while let Some(chunk) = resp.chunk().await? {
-            digest.update(&chunk);
+        let mut buf = vec![0u8; if file.is_some() { 65536 } else { 0 }];
+        loop {
+            let bytes;
+            let chunk: &[u8] = if let Some(f) = file.as_mut() {
+                let n = f.read(&mut buf).await?;
+                if n == 0 {
+                    break;
+                }
+                &buf[..n]
+            } else {
+                let Some(data) = remote.as_mut().ok_or("Missing artifact")?.chunk().await? else {
+                    break;
+                };
+                bytes = data;
+                &bytes
+            };
+            digest.update(chunk);
             if let Some(offset) = byte_offset {
                 let skip = offset.saturating_sub(count as u64) as usize;
                 if skip < chunk.len() {
                     page.extend(chunk[skip..].iter().take(4096 - page.len()));
                 }
             } else if line < end && !truncated {
-                for &byte in &chunk {
+                for &byte in chunk {
                     if line >= start {
                         if page.len() >= 7500 {
                             truncated = true;
@@ -138,11 +211,11 @@ impl ArtifactClient {
                 }
             }
             count += chunk.len() as i64;
-            if count > meta.size_bytes {
+            if count > size {
                 return Err("Invalid artifact length".into());
             }
         }
-        if count != meta.size_bytes || format!("{:x}", digest.finalize()) != meta.sha256 {
+        if count != size || format!("{:x}", digest.finalize()) != sha256 {
             return Err("Artifact checksum mismatch".into());
         }
         if let Some(offset) = byte_offset {

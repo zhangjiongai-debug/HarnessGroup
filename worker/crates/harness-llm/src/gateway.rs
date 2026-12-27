@@ -653,6 +653,8 @@ impl LlmClient {
             }
             if chatgpt
                 && status == 400
+                && !(crate::experiments::enabled("37")
+                    && text.contains("invalid_encrypted_content"))
                 && !comparison_stripped
                 && strip_comparison_response_id(&mut body)
             {

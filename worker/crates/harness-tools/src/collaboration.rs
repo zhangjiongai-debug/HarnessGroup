@@ -127,6 +127,14 @@ impl ProjectClient {
             run,
         }
     }
+    async fn ack_mail(&self, receipt: &str) -> bool {
+        tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            self.invoke("lead_inbox_ack", &json!({"request_id":receipt})),
+        )
+        .await
+        .is_ok_and(|out| !out.is_error)
+    }
     pub async fn invoke(&self, op: &str, input: &Value) -> ToolExecutionOutput {
         let result = async {
             let client = reqwest::Client::builder()
@@ -152,5 +160,53 @@ impl ProjectClient {
         }
         .await;
         result.unwrap_or_else(|e| ToolExecutionOutput::err(e.to_string()))
+    }
+}
+
+// A lost fetch is retried with the same receipt. A lost ACK is retried
+// without ever appending the page a second time to this run's messages.
+#[derive(Default)]
+pub enum LeadInbox {
+    #[default]
+    Idle,
+    Fetching(String),
+    Appended(String),
+    AwaitingAck(String),
+}
+impl LeadInbox {
+    pub async fn poll(&mut self, client: &ProjectClient) -> Option<String> {
+        if matches!(self, Self::AwaitingAck(_)) {
+            self.confirm(client).await;
+        }
+        let id = match self {
+            Self::Idle => uuid::Uuid::new_v4().to_string(),
+            Self::Fetching(id) => id.clone(),
+            Self::Appended(_) | Self::AwaitingAck(_) => return None,
+        };
+        *self = Self::Fetching(id.clone());
+        let mail = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            client.invoke("lead_inbox", &json!({"request_id":id})),
+        )
+        .await
+        .ok()?;
+        if mail.is_error {
+            return None;
+        }
+        if mail.content == "[]" {
+            *self = Self::Idle;
+            return None;
+        }
+        *self = Self::Appended(id);
+        Some(mail.content)
+    }
+    pub async fn confirm(&mut self, client: &ProjectClient) {
+        if let Self::Appended(id) | Self::AwaitingAck(id) = self {
+            *self = if client.ack_mail(id).await {
+                Self::Idle
+            } else {
+                Self::AwaitingAck(id.clone())
+            };
+        }
     }
 }

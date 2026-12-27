@@ -108,7 +108,9 @@ async fn upload(
 ) -> Result<ArtifactMeta, Box<dyn std::error::Error + Send + Sync>> {
     // The same immutable ID is reused when a response is lost. Reopen
     // through the confined path on retry, never reuse a partially read body.
-    let id = Uuid::new_v4().to_string();
+    let id = client
+        .spill_id(&root.join(path))
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
     let mut retry = true;
     loop {
         let file = open_file(root, path)?.ok_or("文件已移除或不再符合交付条件")?;

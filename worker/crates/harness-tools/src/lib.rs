@@ -167,6 +167,15 @@ const LARGE_RESULT_PREVIEW_CHARS: usize = 2_000;
 /// Persists oversized tool output to runtime_dir/tool-results and returns a compact
 /// head+tail preview matching HarnessStudio's <persisted-output> format.
 pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> String {
+    persist_output(runtime_dir, label, raw, None)
+}
+
+fn persist_output(
+    runtime_dir: &Path,
+    label: &str,
+    raw: &str,
+    client: Option<&artifacts::ArtifactClient>,
+) -> String {
     if raw.chars().count() <= LARGE_RESULT_CHAR_LIMIT {
         return raw.to_string();
     }
@@ -183,6 +192,9 @@ pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> Strin
         })
         .take(32)
         .collect();
+    let client = client.filter(|_| harness_llm::experiments::enabled("63"));
+    let id = Uuid::new_v4();
+    let filename_id = id.simple().to_string();
     let file_name = format!(
         "{}_{}.txt",
         if safe_label.is_empty() {
@@ -190,7 +202,11 @@ pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> Strin
         } else {
             &safe_label
         },
-        &Uuid::new_v4().simple().to_string()[..8]
+        if client.is_some() {
+            &filename_id
+        } else {
+            &filename_id[..8]
+        }
     );
     let spill_path = out_dir.join(&file_name);
     let partial = out_dir.join(format!(".{file_name}.partial"));
@@ -214,7 +230,12 @@ pub fn persist_large_output(runtime_dir: &Path, label: &str, raw: &str) -> Strin
     }
     format!(
         "<persisted-output>\nFull output: {}\nPreview:\n{}\n</persisted-output>",
-        spill_path.display(),
+        if let Some(client) = client {
+            client.register_spill(id, spill_path, raw);
+            format!("artifact://{id}")
+        } else {
+            spill_path.display().to_string()
+        },
         preview
     )
 }
@@ -1050,7 +1071,12 @@ impl ToolSuite {
             out.content = gh.redact(&out.content);
         }
         out.content = self.mcp_hub.redact(&out.content);
-        out.content = persist_large_output(&self.runtime_dir, tool_name, &out.content);
+        out.content = persist_output(
+            &self.runtime_dir,
+            tool_name,
+            &out.content,
+            self.artifacts.as_ref(),
+        );
         out
     }
 
@@ -1183,6 +1209,7 @@ impl ToolSuite {
             let notify = Arc::clone(&self.bg_notify);
             let gh_bg = self.github_auth.clone();
             let runtime = self.runtime_dir.clone();
+            let artifacts = self.artifacts.clone();
             let cancel_clone = cancel.child_token();
 
             let jid = job_id.clone();
@@ -1229,7 +1256,7 @@ impl ToolSuite {
                     .as_ref()
                     .map(|g| g.redact(&summary))
                     .unwrap_or(summary);
-                let result = persist_large_output(&runtime, "background", &safe);
+                let result = persist_output(&runtime, "background", &safe, artifacts.as_ref());
                 task.finished_at_ms = tasks::timestamp();
                 task.output = result.clone();
                 tasks.publish(&task);
@@ -2816,4 +2843,44 @@ mod isolation_tests {
         assert!(single.content.contains("[line truncated]"));
         Ok(())
     }
+}
+
+#[tokio::test]
+async fn batch5_spill_resolves_without_network() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    let client =
+        artifacts::ArtifactClient::new("http://127.0.0.1:0".into(), "s".into(), String::new())?;
+    let raw = "abcdef\n".repeat(1600);
+    let preview = persist_output(tmp.path(), "bash", &raw, Some(&client));
+    let path = std::fs::read_dir(tmp.path().join("tool-results"))?
+        .next()
+        .ok_or("no spill")??
+        .path();
+    if !harness_llm::experiments::enabled("63") {
+        assert!(preview.contains(&path.to_string_lossy().to_string()));
+        return Ok(());
+    }
+    let id = client.spill_id(&path).ok_or("missing id")?;
+    assert!(preview.contains(&format!("Full output: artifact://{id}\n")));
+    assert!(!preview.contains(&tmp.path().to_string_lossy().to_string()));
+    let read = artifacts::lookup(
+        Some(&client),
+        Some(&id),
+        &json!({"offset":2,"limit":1}),
+        &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(read.content, "abcdef\n");
+    std::fs::write(path, raw.replace('a', "z"))?;
+    assert!(
+        artifacts::lookup(
+            Some(&client),
+            Some(&id),
+            &json!({}),
+            &CancellationToken::new()
+        )
+        .await
+        .is_error
+    );
+    Ok(())
 }

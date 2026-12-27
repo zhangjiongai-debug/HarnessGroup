@@ -149,7 +149,7 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 			c.Input.Worker = g.target.GetWorkerId()
 			c.Input.Selector = g.target.GetLabelSelector()
 			c.Input.Template = g.target.GetK8SEnvTemplateId()
-		case "lead_inbox":
+		case "lead_inbox", "lead_inbox_ack":
 			if !g.team || !strings.HasPrefix(actor, "lead:") {
 				return nil, errors.New("仅 lead 可读取")
 			}
@@ -196,18 +196,18 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 	if m := b.member(actor); c.Run != "" && !strings.HasPrefix(actor, "lead:") && (m == nil || m.Run != c.Run) {
 		return nil, errors.New("队友运行已过期")
 	}
-	if op == "lead_inbox" && c.Run != "" {
-		recent := []teamMessage{}
-		for i := len(b.Messages) - 1; i >= 0 && len(recent) < 8; i-- {
-			mail := b.Messages[i]
-			if mail.To == "lead" {
-				if r := []rune(mail.Content); len(r) > 400 {
-					mail.Content = string(r[:400]) + "…"
-				}
-				recent = append(recent, mail)
+	if (op == "lead_inbox" || op == "lead_inbox_ack") && c.Run != "" {
+		receipt := c.Input.RequestID
+		if receipt != "" {
+			receipt = c.Run + ":" + receipt
+		}
+		page, changed := b.leadPage(strings.TrimPrefix(actor, "lead:"), receipt, op == "lead_inbox_ack")
+		if changed {
+			if err = s.saveBoard(ctx, c.Project, b); err != nil {
+				return nil, err
 			}
 		}
-		return recent, nil
+		return page, nil
 	}
 	if op == "list_teammates" && c.Run != "" {
 		// A teammate may see the roster and its own correspondence only.
@@ -240,6 +240,7 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 	case "list_tasks":
 		return b.Tasks, nil
 	case "list_teammates", "snapshot":
+		b.LeadCursors = nil
 		return b, nil
 	}
 	if err = s.saveBoard(ctx, c.Project, b); err != nil {
@@ -266,6 +267,7 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 		}
 		return map[string]bool{"ok": true}, nil
 	}
+	b.LeadCursors = nil
 	return b, nil
 }
 

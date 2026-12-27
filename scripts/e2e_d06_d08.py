@@ -7,6 +7,11 @@ from e2e_d01_d03 import run
 
 
 def check(model, submit, board, sid):
+    def last_tool_result():
+        # A transient runtime reminder can follow the tool result.
+        return next(m["content"] for m in reversed(model.requests[-1]["messages"])
+                    if m["role"] == "tool")
+
     definition = {"name": "review", "description": "Review input",
                   "phases": [{"name": "first", "steps": [{"label": "draft", "prompt": "{{args.input}}"}]},
                              {"name": "second", "steps": [{"label": "final", "prompt": "check {{steps.draft}}"}]}],
@@ -18,13 +23,13 @@ def check(model, submit, board, sid):
     submit("run review")
     failed = board("list_workflows")["history"][0]
     assert failed["status"] == "failed" and failed["calls"] == 2, failed
-    assert failed["id"] in str(model.requests[-1]["messages"][-1])
+    assert failed["id"] in last_tool_result()
     assert not any(req.get("tools") for req in model.requests[1:3])
     assert model.requests[2]["messages"][-1]["content"] == "check DRAFT"
     model.enqueue({"tool_calls": [("Workflow", {"name": "review", "resume_from_run_id": failed["id"]})]},
                   {"text": "OK"}, {"text": "finished"})
     submit("resume review")
-    assert "result=OK" in str(model.requests[-1]["messages"][-1])
+    assert "result=OK" in last_tool_result()
     job = board("list_workflows")["history"][0]
     assert job["cached"] == 1 and job["calls"] == 1 and job["input"] == 120 and job["output"] == 30, job
     model.enqueue({"text": "NEW"}, {"text": "NEW OK"})

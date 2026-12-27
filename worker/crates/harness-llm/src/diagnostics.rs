@@ -649,7 +649,11 @@ where
             f.insert("stop_reason".into(), json!(r.stop_reason));
             f.insert("input_tokens".into(), json!(r.usage.input_tokens));
             f.insert("cached_tokens".into(), json!(r.usage.cache_read_tokens));
-            f.insert("cache_write_tokens".into(), json!(r.usage.cache_write_tokens));
+            f.insert("cache_reported".into(), json!(r.cache_reported));
+            f.insert(
+                "cache_write_tokens".into(),
+                json!(r.usage.cache_write_tokens),
+            );
             f.insert("output_tokens".into(), json!(r.usage.output_tokens));
             f.insert("empty_response".into(), json!(crate::response_is_empty(r)));
             if let Some(c) = &st.completed {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -332,6 +333,47 @@ func (s *ExecutionService) startWorkflow(ctx context.Context, c boardCommand) (a
 	return map[string]string{"runId": id}, nil
 }
 
+const workflowSystemPrompt = "Complete this workflow step using only the supplied input. No tools are available."
+
+func workflowRouteHeader(name string) bool {
+	if IsInternalEndpointHeader(name) || name == "key" || name == "x-key" {
+		return false
+	}
+	for _, sensitive := range []string{"auth", "cookie", "token", "api-key", "api_key", "apikey", "secret", "password", "credential", "signature"} {
+		if strings.Contains(name, sensitive) {
+			return false
+		}
+	}
+	return true
+}
+
+func workflowStepKey(ep *v1.ModelEndpoint, label, prompt string, tokens int) (string, error) {
+	if os.Getenv("HG_CACHE_22") != "1" {
+		return fmt.Sprintf("%x", sha256.Sum256([]byte(workflowString([]any{ep.ProfileId, ep.Kind, ep.BaseUrl, ep.Model, label, prompt, tokens})))), nil
+	}
+	url, body, err := textRequest(ep, workflowSystemPrompt, prompt, tokens, true)
+	if err != nil {
+		return "", err
+	}
+	headers := map[string]string{}
+	for k, v := range ep.ExtraHeaders {
+		name := strings.ToLower(strings.TrimSpace(k))
+		if !workflowRouteHeader(name) {
+			continue
+		}
+		if old, ok := headers[name]; ok && old != strings.TrimSpace(v) {
+			return "", errors.New("重复的路由请求头")
+		}
+		headers[name] = strings.TrimSpace(v)
+	}
+	// Persist only a digest. Neither the URL nor any header is part of a workflow log.
+	data, err := json.Marshal([]any{"step-v2", ep.ProfileId, ep.Kind, url, headers, label, body})
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(data)), nil
+}
+
 func (s *ExecutionService) workflowCall(ctx context.Context, r *workflowRun, ep *v1.ModelEndpoint, l *workflowLog) error {
 	select {
 	case s.workflowSlots <- struct{}{}:
@@ -341,7 +383,7 @@ func (s *ExecutionService) workflowCall(ctx context.Context, r *workflowRun, ep 
 	}
 	client := catalogHTTPClientWithTimeout(r.peerAddr, 5*time.Minute, 5*time.Minute)
 	defer client.CloseIdleConnections()
-	text, usage, err := completeText(ctx, client, ep, "Complete this workflow step using only the supplied input. No tools are available.", l.Prompt, l.Tokens, true)
+	text, usage, err := completeText(ctx, client, ep, workflowSystemPrompt, l.Prompt, l.Tokens, true)
 	if r.session != "" && usage != nil {
 		record := &v1.UsageRecord{Id: r.ID + "-" + l.Key, SessionId: r.session, RunId: r.parentRun, ProviderName: ep.Name, Model: ep.Model, RecordedAtUnixMs: time.Now().UnixMilli(), Usage: usage, Category: v1.UsageCategory_USAGE_CATEGORY_WORKFLOW}
 		if e := s.store.RecordSessionActivityAndUsage(context.Background(), r.session, []*v1.UsageRecord{record}, nil); e != nil {
@@ -414,7 +456,10 @@ func (s *ExecutionService) executeWorkflow(ctx context.Context, project string, 
 				if step.MaxTokens != nil {
 					tokens = *step.MaxTokens
 				}
-				key := fmt.Sprintf("%x", sha256.Sum256([]byte(workflowString([]any{ep.ProfileId, ep.Kind, ep.BaseUrl, ep.Model, label, prompt, tokens}))))
+				key, err := workflowStepKey(ep, label, prompt, tokens)
+				if err != nil {
+					return "", err
+				}
 				jobs = append(jobs, workflowLog{Phase: p.Name, Label: label, Prompt: prompt, Tokens: tokens, Key: key})
 			}
 		}

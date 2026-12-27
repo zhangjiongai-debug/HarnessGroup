@@ -1302,7 +1302,7 @@ func (s *SQLiteStore) DeleteGitHubAppConfig(ctx context.Context) error {
 // --- Memories ---
 
 func (s *SQLiteStore) ListMemories(ctx context.Context, projectID string) ([]*v1.MemoryItem, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT proto_json FROM memories WHERE project_id = ? ORDER BY updated_at_ms DESC`, projectID)
+	rows, err := s.db.QueryContext(ctx, `SELECT proto_json FROM memories WHERE project_id = ? ORDER BY updated_at_ms DESC, slug ASC`, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -1780,7 +1780,7 @@ func (s *SQLiteStore) RollbackMemoryConsolidation(ctx context.Context, projectID
 	_ = tx.QueryRowContext(ctx, `SELECT writes_since_last_consolidation FROM memory_consolidation_state WHERE project_id = ?`, projectID).Scan(&writes)
 
 	// Read back all resulting memories (restored backup + preserved post-consolidation additions).
-	outRows, err := tx.QueryContext(ctx, `SELECT proto_json FROM memories WHERE project_id = ? ORDER BY updated_at_ms DESC`, projectID)
+	outRows, err := tx.QueryContext(ctx, `SELECT proto_json FROM memories WHERE project_id = ? ORDER BY updated_at_ms DESC, slug ASC`, projectID)
 	if err != nil {
 		return nil, nil, err
 	}

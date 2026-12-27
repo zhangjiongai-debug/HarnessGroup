@@ -52,11 +52,20 @@ type teamPlan struct {
 	Body     string `json:"body"`
 	Feedback string `json:"feedback"`
 }
+
+// Messages is append-only. Its 1-based index is a durable sequence, also for legacy boards.
+// Only the board store sees the cursor and the in-flight delivery receipt.
+type leadCursor struct {
+	Delivered int
+	Pending   int
+	Receipt   string
+}
 type board struct {
-	Tasks    []*projectTask `json:"tasks"`
-	Team     []*teammate    `json:"team"`
-	Messages []teamMessage  `json:"messages"`
-	Plans    []*teamPlan    `json:"plans"`
+	LeadCursors map[string]leadCursor `json:"leadCursors,omitempty"`
+	Tasks       []*projectTask        `json:"tasks"`
+	Team        []*teammate           `json:"team"`
+	Messages    []teamMessage         `json:"messages"`
+	Plans       []*teamPlan           `json:"plans"`
 }
 type commandInput struct {
 	Definition                                                    string
@@ -363,4 +372,50 @@ func (b *board) apply(actor, op string, q commandInput) error {
 		}
 	}
 	return b.layout()
+}
+
+// Read the oldest outstanding page to avoid skipping bursts. Preserve newest-first
+// presentation inside each page. A lost response can be fetched again before ACK.
+func (b *board) leadPage(session, receipt string, ack bool) ([]teamMessage, bool) {
+	cur := b.LeadCursors[session]
+	before := cur
+	page := []teamMessage{}
+	if ack {
+		if receipt != "" && cur.Receipt == receipt {
+			cur = leadCursor{Delivered: cur.Pending}
+		}
+	} else {
+		end := len(b.Messages)
+		if cur.Pending > cur.Delivered {
+			end = min(end, cur.Pending)
+		}
+		pos := cur.Delivered
+		for pos < end && len(page) < 8 {
+			mail := b.Messages[pos]
+			pos++
+			if mail.To != "lead" {
+				continue
+			}
+			if r := []rune(mail.Content); len(r) > 400 {
+				mail.Content = string(r[:400]) + "…"
+			}
+			page = append(page, mail)
+		}
+		for i, j := 0, len(page)-1; i < j; i, j = i+1, j-1 {
+			page[i], page[j] = page[j], page[i]
+		}
+		if len(page) > 0 && receipt != "" {
+			cur.Pending, cur.Receipt = pos, receipt
+		} else {
+			cur = leadCursor{Delivered: pos}
+		}
+	}
+	if cur == before {
+		return page, false
+	}
+	if b.LeadCursors == nil {
+		b.LeadCursors = make(map[string]leadCursor)
+	}
+	b.LeadCursors[session] = cur
+	return page, true
 }

@@ -41,6 +41,7 @@ struct WsSession {
     last_full_input: Vec<Value>,
     last_tools_hash: String,
     last_model: String,
+    expected_output: Vec<Value>,
 }
 
 impl WsSession {
@@ -294,6 +295,7 @@ impl LlmClient {
                         last_full_input: Vec::new(),
                         last_tools_hash: String::new(),
                         last_model: String::new(),
+                        expected_output: Vec::new(),
                     }));
                 }
                 Err(e) => {
@@ -366,22 +368,18 @@ impl LlmClient {
         let mut emitted_any_delta = false;
 
         for attempt in 0..2 {
-            let mut reused_connection = false;
-            if let Some(existing) = guard.as_ref() {
-                if existing.is_expired() {
-                    *guard = None;
-                } else {
-                    reused_connection = true;
-                }
-            }
-            if guard.is_none() {
+            // The pool remains empty across every await. Dropping this future (including
+            // an outer timeout) must also drop any socket with an outstanding request.
+            let existing = guard.take().filter(|s| !s.is_expired());
+            let reused_connection = existing.is_some();
+            let mut session = if let Some(existing) = existing {
+                existing
+            } else {
                 match self
                     .connect_responses_ws(&ws_url, endpoint, secret, cache_key, cancel)
                     .await
                 {
-                    Ok(Ok(session)) => {
-                        *guard = Some(session);
-                    }
+                    Ok(Ok(session)) => session,
                     Ok(Err(reason)) => {
                         if attempt == 0 && !emitted_any_delta {
                             diagnostics::note_decision(
@@ -404,10 +402,6 @@ impl LlmClient {
                     }
                     Err(e) => return WsCallOutcome::Done(Err(e)),
                 }
-            }
-
-            let Some(session) = guard.as_mut() else {
-                return WsCallOutcome::FallbackHttp("missing WebSocket session".to_string());
             };
 
             let can_continue = !force_full_input
@@ -419,7 +413,15 @@ impl LlmClient {
                     session.last_response_id.as_deref(),
                     compute_incremental_input(&session.last_full_input, &full_input),
                 ) {
-                    (Some(pid), Some(delta)) => (Some(pid.to_string()), Some(delta)),
+                    (Some(pid), Some(delta))
+                        if !experiments::enabled("32")
+                            || (!session.expected_output.is_empty()
+                                && full_input[session.last_full_input.len()
+                                    ..full_input.len() - delta.len()]
+                                    == session.expected_output) =>
+                    {
+                        (Some(pid.to_string()), Some(delta))
+                    }
                     _ => (None, None),
                 }
             } else {
@@ -446,13 +448,11 @@ impl LlmClient {
 
             let send_res = tokio::select! {
                 _ = cancel.cancelled() => {
-                    *guard = None;
                     return WsCallOutcome::Done(Err(LlmError::Cancelled));
                 }
                 r = session.stream.send(Message::Text(payload_text.into())) => r,
             };
             if let Err(e) = send_res {
-                *guard = None;
                 if attempt == 0 && !emitted_any_delta {
                     force_full_input = true;
                     tracing::info!("stale ChatGPT WebSocket connection ({e}); reconnecting");
@@ -472,14 +472,13 @@ impl LlmClient {
             loop {
                 let next_msg = tokio::select! {
                     _ = cancel.cancelled() => {
-                        *guard = None;
                         return WsCallOutcome::Done(Err(LlmError::Cancelled));
                     }
                     m = session.stream.next() => m,
                 };
                 match next_msg {
                     Some(Ok(Message::Text(text))) => {
-                        acc.feed_raw("", &text, &self.responses_meta, &mut |d| {
+                        acc.feed_raw("", &text, self, &mut |d| {
                             emitted_any_delta = true;
                             on_delta(d);
                         });
@@ -512,8 +511,6 @@ impl LlmClient {
             if attempt == 0 && !emitted_any_delta {
                 let err_code = acc.error_code().unwrap_or("");
                 if err_code == "previous_response_not_found" && prev_id.is_some() {
-                    session.last_response_id = None;
-                    session.last_full_input.clear();
                     force_full_input = true;
                     diagnostics::note_decision(
                         "ws_previous_response_not_found_retry",
@@ -524,7 +521,6 @@ impl LlmClient {
                 if err_code == "websocket_connection_limit_reached"
                     || (socket_closed_or_errored.is_some() && !acc.is_terminal())
                 {
-                    *guard = None;
                     force_full_input = true;
                     diagnostics::note_decision(
                         "ws_reconnect_retry",
@@ -536,26 +532,33 @@ impl LlmClient {
                 }
             }
 
-            if socket_closed_or_errored.is_some() {
-                *guard = None;
-            }
-
             match acc.finish(&meta, &endpoint.model, fp) {
                 Ok(resp) => {
-                    if let Some(session) = guard.as_mut() {
-                        session.last_response_id = resp.response_id.clone();
-                        session.last_full_input = full_input;
-                        session.last_tools_hash = fp.tools_hash.clone();
-                        session.last_model = endpoint.model.trim().to_string();
+                    if experiments::enabled("32") {
+                        // Use the same serializer as the next full request, including
+                        // normalized tool JSON, reasoning and message metadata.
+                        let replay = self.responses_meta.lock().ok();
+                        session.expected_output = encode_responses_input_with_meta(
+                            &[ChatMessage {
+                                id: self.message_id.clone(),
+                                role: "assistant".into(),
+                                blocks: resp.blocks.clone(),
+                                ..Default::default()
+                            }],
+                            Some(CHATGPT_TOOL_NAMESPACE),
+                            true,
+                            is_gpt6_2_or_later(&endpoint.model),
+                            replay.as_deref(),
+                        );
                     }
+                    session.last_response_id = resp.response_id.clone();
+                    session.last_full_input = full_input;
+                    session.last_tools_hash = fp.tools_hash.clone();
+                    session.last_model = endpoint.model.trim().to_string();
+                    *guard = Some(session);
                     return WsCallOutcome::Done(Ok(resp));
                 }
-                Err(e) => {
-                    if socket_closed_or_errored.is_some() {
-                        *guard = None;
-                    }
-                    return WsCallOutcome::Done(Err(e));
-                }
+                Err(e) => return WsCallOutcome::Done(Err(e)),
             }
         }
 
@@ -571,6 +574,7 @@ impl LlmClient {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
+    include!("ws_batch5_tests.rs");
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio_tungstenite::accept_hdr_async;

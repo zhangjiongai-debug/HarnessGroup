@@ -135,12 +135,19 @@ def run(schedule_test=None, *, workflow=False):
         print("D03 planning gate, review versions and approval passed")
         light.enqueue({"tool_calls": [("read_file", {"path": "x"}), ("send_message", {"to": "lead", "content": "pong"})]}, {"text": "idle"})
         main.enqueue({"tool_calls": [("send_message", {"to": "dev", "content": "ping"})]}, {"text": "ok"})
+        inbox_start = len(main.requests)
         wait_run_terminal(url, submit("ping"))
         wait(lambda b: b["messages"][-1]["content"] == "pong" and not b["team"][0]["run"])
         results = [m for m in light.requests[-1]["messages"] if m["role"] == "tool"]
         assert "FILE_FROM_APPROVED_RUN" in str(results[-2:]), results[-2:]
         wait_run_terminal(url, submit("check mailbox"))
-        assert "pong" in str(main.requests[-1]["messages"][-1])
+        wait_run_terminal(url, submit("check mailbox again"))
+        # Chat Completions uses transient reminders. The teammate can finish
+        # before the second ping round or between runs, but is delivered once.
+        notes = [m["content"] for r in main.requests[inbox_start:] for m in r["messages"]
+                 if m["role"] == "user" and "Recent team messages" in str(m.get("content"))]
+        assert sum("pong" in str(n) for n in notes) == 1, notes
+        assert not any("leadCursors" in str(n) or "Receipt" in str(n) for n in notes)
         assert connect_unary_expect_error(url, EXEC + "SubmitTurn", {
             "inlineDispatch": {"sessionId": b["team"][0]["session"], "projectId": "test",
                                "userInput": {"role": "user", "blocks": [{"text": "blocked"}]}}})[0] == 403

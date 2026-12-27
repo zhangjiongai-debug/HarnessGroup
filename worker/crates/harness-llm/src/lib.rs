@@ -1,5 +1,7 @@
 pub mod diagnostics;
+pub mod experiments;
 mod gateway;
+mod replay;
 mod ws;
 pub use gateway::{parse_refresh_expiry, RefreshedToken, CHATGPT_TOKEN_EXPIRES_AT_HEADER};
 use std::collections::{HashMap, HashSet};
@@ -541,6 +543,8 @@ struct ResponsesCallMeta {
 /// match the exact rendered prefix for prompt caching.
 #[derive(Default)]
 struct ResponsesReplayMeta {
+    scoped: bool,
+    rejected: HashSet<String>,
     messages: HashMap<String, ResponsesMessageMeta>,
     calls: HashMap<String, ResponsesCallMeta>,
     turn_states: HashMap<String, String>,
@@ -553,7 +557,7 @@ impl ResponsesReplayMeta {
         if key.is_empty() || val.is_empty() {
             return;
         }
-        if self.turn_states.len() > 2048 {
+        if !self.scoped && self.turn_states.len() > 2048 {
             self.turn_states.clear();
         }
         self.turn_states.insert(key.to_string(), val.to_string());
@@ -563,11 +567,15 @@ impl ResponsesReplayMeta {
         self.turn_states.get(cache_key.trim()).cloned()
     }
 
-    fn record_from_completed(&mut self, v: &Value) {
-        if self.messages.len() > 2048 {
+    fn record_from_completed(&mut self, v: &Value, local_id: &str) {
+        if self.scoped && local_id.is_empty() {
+            return;
+        }
+        let mut block = 0usize;
+        if !self.scoped && self.messages.len() > 2048 {
             self.messages.clear();
         }
-        if self.calls.len() > 2048 {
+        if !self.scoped && self.calls.len() > 2048 {
             self.calls.clear();
         }
         let Some(items) = v.get("output").and_then(Value::as_array) else {
@@ -575,7 +583,25 @@ impl ResponsesReplayMeta {
         };
         for item in items {
             match item.get("type").and_then(Value::as_str).unwrap_or("") {
+                "reasoning" => {
+                    block += usize::from(
+                        item["summary"]
+                            .as_array()
+                            .is_some_and(|a| a.iter().any(|x| x["text"].is_string())),
+                    );
+                    block += usize::from(
+                        item["encrypted_content"]
+                            .as_str()
+                            .is_some_and(|s| !s.is_empty()),
+                    );
+                }
                 "message" => {
+                    let start = block;
+                    block += item["content"].as_array().map_or(0, |a| {
+                        a.iter()
+                            .filter(|x| x["text"].as_str().is_some_and(|s| !s.is_empty()))
+                            .count()
+                    });
                     let id = item
                         .get("id")
                         .and_then(Value::as_str)
@@ -605,13 +631,19 @@ impl ResponsesReplayMeta {
                         }
                         if !joined.is_empty() {
                             self.messages.insert(
-                                short_sha256(joined.as_bytes()),
+                                if self.scoped {
+                                    format!("{local_id}:{start}")
+                                } else {
+                                    short_sha256(joined.as_bytes())
+                                },
                                 ResponsesMessageMeta { id, phase, status },
                             );
                         }
                     }
                 }
                 "function_call" => {
+                    let start = block;
+                    block += usize::from(item["name"].as_str().is_some_and(|s| !s.is_empty()));
                     let call_id = item
                         .get("call_id")
                         .and_then(Value::as_str)
@@ -628,8 +660,14 @@ impl ResponsesReplayMeta {
                         .map(ToOwned::to_owned);
                     if let Some(cid) = call_id {
                         if id.is_some() || status.is_some() {
-                            self.calls
-                                .insert(cid.to_string(), ResponsesCallMeta { id, status });
+                            self.calls.insert(
+                                if self.scoped {
+                                    format!("{local_id}:{start}")
+                                } else {
+                                    cid.to_string()
+                                },
+                                ResponsesCallMeta { id, status },
+                            );
                         }
                     }
                 }
@@ -647,6 +685,8 @@ impl LlmRequest {
 
 #[derive(Clone)]
 pub struct LlmClient {
+    message_id: String,
+    sessions: std::sync::Arc<std::sync::Mutex<replay::Sessions>>,
     credentials: std::sync::Arc<gateway::Credentials>,
     http: reqwest::Client,
     responses_meta: std::sync::Arc<std::sync::Mutex<ResponsesReplayMeta>>,
@@ -668,6 +708,8 @@ impl LlmClient {
         Self {
             http,
             credentials: Default::default(),
+            message_id: String::new(),
+            sessions: Default::default(),
             responses_meta: std::sync::Arc::new(std::sync::Mutex::new(
                 ResponsesReplayMeta::default(),
             )),
@@ -710,7 +752,20 @@ impl LlmClient {
                     .await
             }
             ProviderKind::OpenaiResponses | ProviderKind::Chatgpt => {
-                let result = self
+                let bucket = self.replay_bucket(
+                    endpoint,
+                    req.prompt_cache_key.as_deref().unwrap_or_default(),
+                );
+                let mut scoped = self.clone();
+                if experiments::enabled("33") {
+                    scoped.responses_meta = bucket.clone().unwrap_or_else(|| {
+                        std::sync::Arc::new(std::sync::Mutex::new(ResponsesReplayMeta {
+                            scoped: true,
+                            ..Default::default()
+                        }))
+                    });
+                }
+                let result = scoped
                     .call_openai_responses(endpoint, &secret, req, cancel, &mut on_delta)
                     .await;
                 if req.requests_priority(endpoint) {
@@ -1040,10 +1095,28 @@ impl LlmClient {
         F: FnMut(LlmStreamDelta) + Send,
     {
         let url = resolve_endpoint_url(endpoint)?;
-        let body = {
+        let mut body = {
             let guard = self.responses_meta.lock().ok();
             build_openai_responses_body_with_meta(endpoint, req, guard.as_deref())
         };
+        let rejection_cache = if experiments::enabled("37") {
+            self.replay_bucket(
+                endpoint,
+                req.prompt_cache_key.as_deref().unwrap_or_default(),
+            )
+        } else {
+            None
+        };
+        if let Some(cache) = &rejection_cache {
+            let meta = cache.lock().unwrap_or_else(|p| p.into_inner());
+            if !meta.rejected.is_empty() {
+                if let Some(items) = body["input"].as_array_mut() {
+                    items.retain(|item| {
+                        !replay::reasoning_key(item).is_some_and(|k| meta.rejected.contains(&k))
+                    });
+                }
+            }
+        }
         let fp = responses_prefix_fingerprint(&body);
 
         let mut emitted_any = false;
@@ -1067,7 +1140,19 @@ impl LlmClient {
 
         if let Err(ref err) = res {
             if !emitted_any && is_invalid_encrypted_content_error(err) {
-                if let Some(stripped_body) = strip_reasoning_items_from_responses_body(&body) {
+                let rejected = rejection_cache
+                    .as_ref()
+                    .and_then(|_| replay::rejected_item(err, &body));
+                let stripped = if let Some(key) = &rejected {
+                    let mut filtered = body.clone();
+                    if let Some(input) = filtered["input"].as_array_mut() {
+                        input.retain(|item| replay::reasoning_key(item).as_ref() != Some(key));
+                    }
+                    Some(filtered)
+                } else {
+                    strip_reasoning_items_from_responses_body(&body)
+                };
+                if let Some(stripped_body) = stripped {
                     diagnostics::note_decision(
                         "responses_strip_invalid_encrypted_content_retry",
                         json!({
@@ -1080,7 +1165,7 @@ impl LlmClient {
                         "Responses API rejected encrypted_content; retrying without prior reasoning items"
                     );
                     let stripped_fp = responses_prefix_fingerprint(&stripped_body);
-                    return self
+                    let retry = self
                         .call_openai_responses_once(
                             &url,
                             endpoint,
@@ -1092,6 +1177,14 @@ impl LlmClient {
                             on_delta,
                         )
                         .await;
+                    if let (Ok(_), Some(cache), Some(key)) = (&retry, rejection_cache, rejected) {
+                        cache
+                            .lock()
+                            .unwrap_or_else(|p| p.into_inner())
+                            .rejected
+                            .insert(key);
+                    }
+                    return retry;
                 }
             }
         }
@@ -1242,7 +1335,7 @@ impl LlmClient {
         let mut acc = ResponsesStreamAccumulator::new();
 
         let body_kind = read_provider_body(resp, cancel, stream_enabled, |event_name, data| {
-            acc.feed_raw(event_name, data, &self.responses_meta, on_delta);
+            acc.feed_raw(event_name, data, self, on_delta);
         })
         .await
         .map_err(|err| match err {
@@ -1257,7 +1350,7 @@ impl LlmClient {
                 return Err(meta.stream_failure(msg, retryable, &acc.diag, &raw));
             }
             if let Ok(mut rm) = self.responses_meta.lock() {
-                rm.record_from_completed(&v);
+                rm.record_from_completed(&v, &self.message_id);
             }
             let parsed = parse_responses_completed_object(&v, true, on_delta);
             if response_is_empty(&parsed) {
@@ -2198,7 +2291,7 @@ impl ResponsesStreamAccumulator {
         &mut self,
         event_name: &str,
         data: &str,
-        responses_meta: &std::sync::Mutex<ResponsesReplayMeta>,
+        client: &LlmClient,
         on_delta: &mut F,
     ) where
         F: FnMut(LlmStreamDelta),
@@ -2326,12 +2419,13 @@ impl ResponsesStreamAccumulator {
                         );
                         return;
                     }
-                    if let Ok(mut meta) = responses_meta.lock() {
-                        meta.record_from_completed(r_obj);
+                    if let Ok(mut meta) = client.responses_meta.lock() {
+                        meta.record_from_completed(r_obj, &client.message_id);
                     }
                     let mut parsed = parse_responses_completed_object(r_obj, false, on_delta);
                     if parsed.usage == TokenUsage::default() {
                         parsed.usage = self.usage;
+                        parsed.cache_reported = self.cache_reported;
                     }
                     if ev_type == "response.incomplete" {
                         let reason = r_obj
@@ -3716,6 +3810,8 @@ fn build_replayed_assistant_message(
     has_tool_use: bool,
     gpt6_2_plus: bool,
     replay_meta: Option<&ResponsesReplayMeta>,
+    local_id: &str,
+    start: usize,
 ) -> Value {
     let mut joined = String::new();
     for part in &content {
@@ -3724,7 +3820,13 @@ fn build_replayed_assistant_message(
         }
     }
     let meta = if !joined.is_empty() {
-        replay_meta.and_then(|m| m.messages.get(&short_sha256(joined.as_bytes())))
+        replay_meta.and_then(|m| {
+            if m.scoped {
+                m.messages.get(&format!("{local_id}:{start}"))
+            } else {
+                m.messages.get(&short_sha256(joined.as_bytes()))
+            }
+        })
     } else {
         None
     };
@@ -3787,7 +3889,8 @@ fn encode_responses_input_with_meta(
                 .iter()
                 .any(|b| matches!(b.kind, Some(content_block::Kind::ToolUse(_))));
             let mut content = Vec::new();
-            for b in &msg.blocks {
+            let mut start = 0;
+            for (index, b) in msg.blocks.iter().enumerate() {
                 match &b.kind {
                     Some(content_block::Kind::Reasoning(enc)) if !enc.encrypted_content.is_empty() => {
                         if !content.is_empty() {
@@ -3796,6 +3899,8 @@ fn encode_responses_input_with_meta(
                                 has_tool_use,
                                 gpt6_2_plus,
                                 replay_meta,
+                                &msg.id,
+                                start,
                             ));
                         }
                         let summaries: Vec<Value> = enc
@@ -3814,6 +3919,23 @@ fn encode_responses_input_with_meta(
                         items.push(item);
                     }
                     Some(content_block::Kind::Text(t)) if !t.is_empty() => {
+                        if !content.is_empty()
+                            && replay_meta.is_some_and(|m| {
+                                m.scoped && m.messages.contains_key(&format!("{}:{index}", msg.id))
+                            })
+                        {
+                            items.push(build_replayed_assistant_message(
+                                std::mem::take(&mut content),
+                                has_tool_use,
+                                gpt6_2_plus,
+                                replay_meta,
+                                &msg.id,
+                                start,
+                            ));
+                        }
+                        if content.is_empty() {
+                            start = index;
+                        }
                         content.push(json!({ "type": "output_text", "text": t }));
                     }
                     Some(content_block::Kind::ToolUse(tu)) => {
@@ -3823,6 +3945,8 @@ fn encode_responses_input_with_meta(
                                 has_tool_use,
                                 gpt6_2_plus,
                                 replay_meta,
+                                &msg.id,
+                                start,
                             ));
                         }
                         let mut call = json!({
@@ -3831,7 +3955,13 @@ fn encode_responses_input_with_meta(
                             "name": tu.name,
                             "arguments": normalize_tool_json(&tu.input_json),
                         });
-                        if let Some(m) = replay_meta.and_then(|rm| rm.calls.get(&tu.id)) {
+                        if let Some(m) = replay_meta.and_then(|rm| {
+                            if rm.scoped {
+                                rm.calls.get(&format!("{}:{index}", msg.id))
+                            } else {
+                                rm.calls.get(&tu.id)
+                            }
+                        }) {
                             if let Some(ref id) = m.id {
                                 call["id"] = json!(id);
                             }
@@ -3853,6 +3983,8 @@ fn encode_responses_input_with_meta(
                     has_tool_use,
                     gpt6_2_plus,
                     replay_meta,
+                    &msg.id,
+                    start,
                 ));
             }
         } else {
@@ -4018,7 +4150,7 @@ fn parse_responses_usage_with_meta(u: &Value) -> (TokenUsage, bool) {
             cache_read_tokens: cache_read_opt.unwrap_or(0),
             cache_write_tokens: cache_write_opt.unwrap_or(0),
         },
-        cache_read_opt.is_some() || cache_write_opt.is_some(),
+        cache_read_opt.is_some_and(|n| n >= 0),
     )
 }
 
@@ -5618,25 +5750,28 @@ mod tests {
     #[test]
     fn encode_responses_input_replays_phase_id_and_status() {
         let mut meta = ResponsesReplayMeta::default();
-        meta.record_from_completed(&json!({
-            "output": [
-                {
-                    "type": "message",
-                    "id": "msg_abc",
-                    "phase": "commentary",
-                    "status": "completed",
-                    "content": [{ "type": "output_text", "text": "Checking files..." }]
-                },
-                {
-                    "type": "function_call",
-                    "id": "fc_123",
-                    "call_id": "call_1",
-                    "name": "grep",
-                    "arguments": "{\"pattern\":\"foo\"}",
-                    "status": "completed"
-                }
-            ]
-        }));
+        meta.record_from_completed(
+            &json!({
+                "output": [
+                    {
+                        "type": "message",
+                        "id": "msg_abc",
+                        "phase": "commentary",
+                        "status": "completed",
+                        "content": [{ "type": "output_text", "text": "Checking files..." }]
+                    },
+                    {
+                        "type": "function_call",
+                        "id": "fc_123",
+                        "call_id": "call_1",
+                        "name": "grep",
+                        "arguments": "{\"pattern\":\"foo\"}",
+                        "status": "completed"
+                    }
+                ]
+            }),
+            "",
+        );
         let msgs = vec![
             ChatMessage {
                 role: "assistant".to_string(),

@@ -246,6 +246,37 @@ pub(super) async fn release_clean<S>(seq: &EventSequencer<S>) {
     }
 }
 
+pub(super) fn normalize_role(input: &mut Value) -> Result<(), String> {
+    if !input.is_object() {
+        return Err("Invalid subagent input".into());
+    }
+    let mut role = None;
+    for key in ["role", "agent"] {
+        if input[key].is_null() {
+            continue;
+        }
+        let name = input[key]
+            .as_str()
+            .ok_or("Invalid subagent role or agent")?
+            .trim();
+        if name.is_empty() {
+            continue;
+        }
+        if role.is_some_and(|r| r != name) {
+            return Err("Conflicting subagent role and agent".into());
+        }
+        role = Some(name);
+    }
+    let role = role.map(str::to_owned);
+    if let Some(obj) = input.as_object_mut() {
+        obj.remove("agent");
+        if let Some(name) = role {
+            obj.insert("role".into(), Value::String(name));
+        }
+    }
+    Ok(())
+}
+
 pub(super) struct Child {
     pub task: BackgroundTask,
     pub input: Value,
@@ -259,6 +290,14 @@ impl Child {
         tools: &ToolSuite,
         cancel: &CancellationToken,
     ) -> Result<Self, String> {
+        let mut canonical;
+        let input = if experiment("09") {
+            canonical = input.clone();
+            normalize_role(&mut canonical)?;
+            &canonical
+        } else {
+            input
+        };
         let mut task = if let Some(id) = optional_arg(&input["agent_id"], &[]) {
             tools
                 .tasks
