@@ -2582,6 +2582,7 @@ pub struct GetSystemInfoResponse {
     pub os: ::prost::alloc::string::String,
     #[prost(string, tag="6")]
     pub arch: ::prost::alloc::string::String,
+    #[deprecated]
     #[prost(string, tag="7")]
     pub default_workspace_path: ::prost::alloc::string::String,
     #[prost(int32, tag="8")]

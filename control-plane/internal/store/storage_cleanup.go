@@ -2,13 +2,10 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-
-	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 )
 
 type StorageStats struct {
@@ -73,50 +70,17 @@ func (s *SQLiteStore) dbFileSizes(ctx context.Context) (dbBytes, walBytes int64)
 	return dbBytes, walBytes
 }
 
-func referencedCheckpointBlobHashes(ctx context.Context, q interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}) (map[string]struct{}, int64, error) {
-	rows, err := q.QueryContext(ctx, `SELECT proto_json FROM session_checkpoints`)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-	referenced := make(map[string]struct{})
-	var cpCount int64
-	for rows.Next() {
-		var raw string
-		if err := rows.Scan(&raw); err != nil {
-			return nil, 0, err
-		}
-		cpCount++
-		var cp v1.CheckpointRecord
-		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &cp); err != nil {
-			continue
-		}
-		for _, ch := range cp.Changes {
-			if ch.Before != nil && ch.Before.Sha256 != "" {
-				referenced[ch.Before.Sha256] = struct{}{}
-			}
-			if ch.After != nil && ch.After.Sha256 != "" {
-				referenced[ch.After.Sha256] = struct{}{}
-			}
-		}
-		for _, snap := range cp.WorkspaceSnapshot {
-			if snap != nil && snap.Sha256 != "" {
-				referenced[snap.Sha256] = struct{}{}
-			}
-		}
-	}
-	return referenced, cpCount, rows.Err()
-}
-
 func (s *SQLiteStore) StorageStats(ctx context.Context) (*StorageStats, error) {
+	rdb := s.readDB
+	if rdb == nil {
+		rdb = s.db
+	}
 	nowMs := time.Now().UnixMilli()
 	st := &StorageStats{}
 	st.DBBytes, st.WALBytes = s.dbFileSizes(ctx)
 	st.TotalDBBytes = st.DBBytes + st.WALBytes
 
-	if err := s.db.QueryRowContext(ctx, `
+	if err := rdb.QueryRowContext(ctx, `
 		SELECT COUNT(*), COALESCE(SUM(LENGTH(re.proto_blob)), 0)
 		FROM run_events re
 		LEFT JOIN runs r ON r.id = re.run_id
@@ -125,7 +89,7 @@ func (s *SQLiteStore) StorageStats(ctx context.Context) (*StorageStats, error) {
 		return nil, err
 	}
 
-	if err := s.db.QueryRowContext(ctx, `
+	if err := rdb.QueryRowContext(ctx, `
 		SELECT COUNT(*)
 		FROM run_events re
 		JOIN runs r ON r.id = re.run_id
@@ -134,37 +98,26 @@ func (s *SQLiteStore) StorageStats(ctx context.Context) (*StorageStats, error) {
 		return nil, err
 	}
 
-	referenced, cpCount, err := referencedCheckpointBlobHashes(ctx, s.db)
-	if err != nil {
+	if err := rdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM session_checkpoints`).Scan(&st.CheckpointsCount); err != nil {
 		return nil, err
 	}
-	st.CheckpointsCount = cpCount
 
-	blobRows, err := s.db.QueryContext(ctx, `SELECT sha256, size_bytes FROM checkpoint_blobs`)
-	if err != nil {
+	if err := rdb.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(size_bytes), 0)
+		FROM checkpoint_blobs
+	`).Scan(&st.CheckpointBlobsCount, &st.CheckpointBlobsBytes); err != nil {
 		return nil, err
 	}
-	for blobRows.Next() {
-		var h string
-		var sz int64
-		if err := blobRows.Scan(&h, &sz); err != nil {
-			blobRows.Close()
-			return nil, err
-		}
-		st.CheckpointBlobsCount++
-		st.CheckpointBlobsBytes += sz
-		if _, ok := referenced[h]; !ok {
-			st.OrphanCheckpointBlobsCount++
-			st.OrphanCheckpointBlobsBytes += sz
-		}
-	}
-	if err := blobRows.Err(); err != nil {
-		blobRows.Close()
-		return nil, err
-	}
-	blobRows.Close()
 
-	if err := s.db.QueryRowContext(ctx, `
+	if err := rdb.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(size_bytes), 0)
+		FROM checkpoint_blobs
+		WHERE sha256 NOT IN (SELECT sha256 FROM checkpoint_blob_refs)
+	`).Scan(&st.OrphanCheckpointBlobsCount, &st.OrphanCheckpointBlobsBytes); err != nil {
+		return nil, err
+	}
+
+	if err := rdb.QueryRowContext(ctx, `
 		SELECT COUNT(*), COALESCE(SUM(CAST(COALESCE(json_extract(proto_json, '$.size_bytes'), 0) AS INTEGER)), 0)
 		FROM artifacts
 		WHERE expires_at_ms > 0 AND expires_at_ms <= ?
@@ -172,7 +125,7 @@ func (s *SQLiteStore) StorageStats(ctx context.Context) (*StorageStats, error) {
 		return nil, err
 	}
 
-	if err := s.db.QueryRowContext(ctx, `
+	if err := rdb.QueryRowContext(ctx, `
 		SELECT COUNT(*), COALESCE(SUM(LENGTH(detail_json)), 0)
 		FROM sessions
 	`).Scan(&st.SessionsCount, &st.SessionsBytes); err != nil {
@@ -233,36 +186,10 @@ func (s *SQLiteStore) CleanupStorage(ctx context.Context, opts StorageCleanupOpt
 		} else if n, err := r.RowsAffected(); err == nil {
 			res.DeletedCheckpoints = n
 		}
-		referenced, _, err := referencedCheckpointBlobHashes(ctx, tx)
-		if err != nil {
+		if r, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blobs WHERE sha256 NOT IN (SELECT sha256 FROM checkpoint_blob_refs)`); err != nil {
 			return nil, err
-		}
-		blobRows, err := tx.QueryContext(ctx, `SELECT sha256 FROM checkpoint_blobs`)
-		if err != nil {
-			return nil, err
-		}
-		var stale []string
-		for blobRows.Next() {
-			var h string
-			if err := blobRows.Scan(&h); err != nil {
-				blobRows.Close()
-				return nil, err
-			}
-			if _, ok := referenced[h]; !ok {
-				stale = append(stale, h)
-			}
-		}
-		if err := blobRows.Err(); err != nil {
-			blobRows.Close()
-			return nil, err
-		}
-		blobRows.Close()
-		for _, h := range stale {
-			if r, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blobs WHERE sha256 = ?`, h); err != nil {
-				return nil, err
-			} else if n, err := r.RowsAffected(); err == nil {
-				res.DeletedCheckpointBlobs += n
-			}
+		} else if n, err := r.RowsAffected(); err == nil {
+			res.DeletedCheckpointBlobs = n
 		}
 		if err := tx.Commit(); err != nil {
 			return nil, err
@@ -273,36 +200,10 @@ func (s *SQLiteStore) CleanupStorage(ctx context.Context, opts StorageCleanupOpt
 			return nil, err
 		}
 		defer tx.Rollback()
-		referenced, _, err := referencedCheckpointBlobHashes(ctx, tx)
-		if err != nil {
+		if r, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blobs WHERE sha256 NOT IN (SELECT sha256 FROM checkpoint_blob_refs)`); err != nil {
 			return nil, err
-		}
-		blobRows, err := tx.QueryContext(ctx, `SELECT sha256 FROM checkpoint_blobs`)
-		if err != nil {
-			return nil, err
-		}
-		var stale []string
-		for blobRows.Next() {
-			var h string
-			if err := blobRows.Scan(&h); err != nil {
-				blobRows.Close()
-				return nil, err
-			}
-			if _, ok := referenced[h]; !ok {
-				stale = append(stale, h)
-			}
-		}
-		if err := blobRows.Err(); err != nil {
-			blobRows.Close()
-			return nil, err
-		}
-		blobRows.Close()
-		for _, h := range stale {
-			if r, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blobs WHERE sha256 = ?`, h); err != nil {
-				return nil, err
-			} else if n, err := r.RowsAffected(); err == nil {
-				res.DeletedCheckpointBlobs += n
-			}
+		} else if n, err := r.RowsAffected(); err == nil {
+			res.DeletedCheckpointBlobs = n
 		}
 		if err := tx.Commit(); err != nil {
 			return nil, err

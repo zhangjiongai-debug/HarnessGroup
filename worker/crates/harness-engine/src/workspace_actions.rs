@@ -690,8 +690,6 @@ async fn collect_git_status(prepared: &PreparedWorkspace) -> Result<GitWorkspace
         GitDeliveryState::Uncommitted as i32
     } else if st.ahead > 0 {
         GitDeliveryState::CommittedUnpushed as i32
-    } else if !base_sha.is_empty() && !head_sha.is_empty() && head_sha == base_sha {
-        GitDeliveryState::Clean as i32
     } else {
         GitDeliveryState::Clean as i32
     };

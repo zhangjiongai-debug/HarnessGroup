@@ -81,6 +81,7 @@ public nonisolated struct HV1GetSystemInfoResponse: Sendable {
 
   public var arch: String = String()
 
+  /// NOTE: This field was marked as deprecated in the .proto file.
   public var defaultWorkspacePath: String = String()
 
   public var onlineWorkers: Int32 = 0

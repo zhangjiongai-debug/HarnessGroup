@@ -31,6 +31,7 @@ var (
 
 type SQLiteStore struct {
 	db     *sql.DB
+	readDB *sql.DB
 	dbPath string
 }
 
@@ -45,23 +46,42 @@ func OpenSQLite(dbPath string) (*SQLiteStore, error) {
 	}
 	db.SetMaxOpenConns(1) // Serializes writers cleanly under WAL without SQLITE_BUSY
 
+	readDB := db
+	if dbPath != "" && !strings.HasPrefix(dbPath, ":memory:") {
+		readDSN := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=query_only(ON)&_pragma=foreign_keys(ON)", dbPath)
+		rdb, err := sql.Open("sqlite", readDSN)
+		if err == nil {
+			rdb.SetMaxOpenConns(4)
+			readDB = rdb
+		}
+	}
+
 	s := &SQLiteStore{
 		db:     db,
+		readDB: readDB,
 		dbPath: dbPath,
 	}
 	if err := s.migrate(context.Background()); err != nil {
-		_ = db.Close()
+		_ = s.Close()
 		return nil, err
 	}
 	if err := s.seedDefaults(context.Background()); err != nil {
-		_ = db.Close()
+		_ = s.Close()
 		return nil, err
 	}
 	return s, nil
 }
 
 func (s *SQLiteStore) Close() error {
-	return s.db.Close()
+	var rerr error
+	if s.readDB != nil && s.readDB != s.db {
+		rerr = s.readDB.Close()
+	}
+	werr := s.db.Close()
+	if werr != nil {
+		return werr
+	}
+	return rerr
 }
 
 func (s *SQLiteStore) migrate(ctx context.Context) error {
@@ -362,6 +382,13 @@ CREATE TABLE IF NOT EXISTS checkpoint_blobs (
 	size_bytes INTEGER NOT NULL,
 	created_at_ms INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS checkpoint_blob_refs (
+	checkpoint_id TEXT NOT NULL REFERENCES session_checkpoints(id) ON DELETE CASCADE,
+	sha256 TEXT NOT NULL,
+	PRIMARY KEY (checkpoint_id, sha256)
+);
+CREATE INDEX IF NOT EXISTS idx_checkpoint_blob_refs_sha256 ON checkpoint_blob_refs(sha256);
 `
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return err
@@ -381,6 +408,7 @@ CREATE TABLE IF NOT EXISTS checkpoint_blobs (
 		`ALTER TABLE runs ADD COLUMN encrypted_options TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE runs ADD COLUMN dispatched INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE waiting_turns ADD COLUMN policy_sync_json TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE sessions ADD COLUMN summary_json TEXT NOT NULL DEFAULT ''`,
 	} {
 		if _, err := s.db.ExecContext(ctx, alter); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
 			return fmt.Errorf("migrate runs: %w", err)
@@ -392,7 +420,136 @@ CREATE TABLE IF NOT EXISTS checkpoint_blobs (
 	if err := s.purgePersistedStreamDeltas(ctx); err != nil {
 		return fmt.Errorf("purge stream deltas: %w", err)
 	}
+	if err := s.backfillCheckpointBlobRefs(ctx); err != nil {
+		return fmt.Errorf("backfill checkpoint blob refs: %w", err)
+	}
+	if err := s.backfillSessionSummaryJSON(ctx); err != nil {
+		return fmt.Errorf("backfill session summary json: %w", err)
+	}
 	return nil
+}
+
+const (
+	checkpointBlobRefsMetaKey = "migration.checkpoint_blob_refs_v1"
+	sessionSummaryJSONMetaKey = "migration.session_summary_json_v1"
+)
+
+func (s *SQLiteStore) backfillCheckpointBlobRefs(ctx context.Context) error {
+	var done string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM app_meta WHERE key = ?`, checkpointBlobRefsMetaKey).Scan(&done)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT id, proto_json FROM session_checkpoints`)
+	if err != nil {
+		return err
+	}
+	type cpRow struct {
+		id  string
+		raw string
+	}
+	var all []cpRow
+	for rows.Next() {
+		var r cpRow
+		if err := rows.Scan(&r.id, &r.raw); err != nil {
+			rows.Close()
+			return err
+		}
+		all = append(all, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for _, r := range all {
+		var cp v1.CheckpointRecord
+		if err := pjsonUnmarshal.Unmarshal([]byte(r.raw), &cp); err != nil {
+			continue
+		}
+		if cp.Id == "" {
+			cp.Id = r.id
+		}
+		if err := syncCheckpointBlobRefsTx(ctx, tx, &cp); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO app_meta(key, value) VALUES(?, '1')`, checkpointBlobRefsMetaKey); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *SQLiteStore) backfillSessionSummaryJSON(ctx context.Context) error {
+	var done string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM app_meta WHERE key = ?`, sessionSummaryJSONMetaKey).Scan(&done)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT id, detail_json FROM sessions WHERE summary_json = ''`)
+	if err != nil {
+		return err
+	}
+	type sessRow struct {
+		id  string
+		raw string
+	}
+	var all []sessRow
+	for rows.Next() {
+		var r sessRow
+		if err := rows.Scan(&r.id, &r.raw); err != nil {
+			rows.Close()
+			return err
+		}
+		all = append(all, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for _, r := range all {
+		var d v1.SessionDetail
+		if err := pjsonUnmarshal.Unmarshal([]byte(r.raw), &d); err != nil {
+			continue
+		}
+		sumRaw, err := marshalSessionSummaryJSON(&d)
+		if err != nil || sumRaw == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET summary_json = ? WHERE id = ?`, sumRaw, r.id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO app_meta(key, value) VALUES(?, '1')`, sessionSummaryJSONMetaKey); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func marshalSessionSummaryJSON(detail *v1.SessionDetail) (string, error) {
+	if detail == nil || detail.Summary == nil {
+		return "", nil
+	}
+	sum := proto.Clone(detail.Summary).(*v1.SessionSummary)
+	sum.MessageCount = int32(len(detail.Messages))
+	return marshalJSON(sum)
 }
 
 const purgeStreamDeltasMetaKey = "migration.purge_stream_deltas_v1"
@@ -808,9 +965,13 @@ func (s *SQLiteStore) CreateSession(ctx context.Context, projectID, title string
 	if err != nil {
 		return nil, err
 	}
+	sumRaw, err := marshalSessionSummaryJSON(detail)
+	if err != nil {
+		return nil, err
+	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO sessions(id, project_id, detail_json, updated_at_ms) VALUES(?, ?, ?, ?)`,
-		detail.Summary.Id, projectID, raw, now,
+		`INSERT INTO sessions(id, project_id, detail_json, summary_json, updated_at_ms) VALUES(?, ?, ?, ?, ?)`,
+		detail.Summary.Id, projectID, raw, sumRaw, now,
 	)
 	if err != nil {
 		return nil, err
@@ -879,8 +1040,12 @@ func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (*v1.Ses
 }
 
 func (s *SQLiteStore) ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error) {
+	rdb := s.readDB
+	if rdb == nil {
+		rdb = s.db
+	}
 	pendingCounts := make(map[string]int32)
-	if cRows, err := s.db.QueryContext(ctx, `SELECT session_id, COUNT(*) FROM pending_interrupts GROUP BY session_id`); err == nil {
+	if cRows, err := rdb.QueryContext(ctx, `SELECT session_id, COUNT(*) FROM pending_interrupts GROUP BY session_id`); err == nil {
 		defer cRows.Close()
 		for cRows.Next() {
 			var sid string
@@ -895,9 +1060,9 @@ func (s *SQLiteStore) ListSessions(ctx context.Context, projectID string) ([]*v1
 		err  error
 	)
 	if projectID == "" {
-		rows, err = s.db.QueryContext(ctx, `SELECT detail_json, warm_worker_id, warm_expires_at_ms FROM sessions ORDER BY updated_at_ms DESC`)
+		rows, err = rdb.QueryContext(ctx, `SELECT summary_json, CASE WHEN summary_json = '' THEN detail_json ELSE '' END, warm_worker_id, warm_expires_at_ms FROM sessions ORDER BY updated_at_ms DESC`)
 	} else {
-		rows, err = s.db.QueryContext(ctx, `SELECT detail_json, warm_worker_id, warm_expires_at_ms FROM sessions WHERE project_id = ? ORDER BY updated_at_ms DESC`, projectID)
+		rows, err = rdb.QueryContext(ctx, `SELECT summary_json, CASE WHEN summary_json = '' THEN detail_json ELSE '' END, warm_worker_id, warm_expires_at_ms FROM sessions WHERE project_id = ? ORDER BY updated_at_ms DESC`, projectID)
 	}
 	if err != nil {
 		return nil, err
@@ -906,34 +1071,60 @@ func (s *SQLiteStore) ListSessions(ctx context.Context, projectID string) ([]*v1
 	now := time.Now().UnixMilli()
 	var out []*v1.SessionSummary
 	for rows.Next() {
-		var raw, warm string
+		var sumRaw, raw, warm string
 		var exp int64
-		if err := rows.Scan(&raw, &warm, &exp); err != nil {
+		if err := rows.Scan(&sumRaw, &raw, &warm, &exp); err != nil {
 			return nil, err
 		}
-		var d v1.SessionDetail
-		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &d); err != nil {
-			return nil, err
-		}
-		if d.Summary != nil {
-			d.Summary.MessageCount = int32(len(d.Messages))
-			d.Summary.PendingInterruptCount = pendingCounts[d.Summary.Id]
-			if exp > now {
-				d.Summary.WarmWorkerId = warm
-			} else {
-				d.Summary.WarmWorkerId = ""
+		var sum *v1.SessionSummary
+		if sumRaw != "" {
+			var sObj v1.SessionSummary
+			if err := pjsonUnmarshal.Unmarshal([]byte(sumRaw), &sObj); err != nil {
+				return nil, err
 			}
-			out = append(out, d.Summary)
+			sum = &sObj
+		} else {
+			var d v1.SessionDetail
+			if err := pjsonUnmarshal.Unmarshal([]byte(raw), &d); err != nil {
+				return nil, err
+			}
+			if d.Summary != nil {
+				d.Summary.MessageCount = int32(len(d.Messages))
+				sum = d.Summary
+			}
+		}
+		if sum != nil {
+			sum.PendingInterruptCount = pendingCounts[sum.Id]
+			if exp > now {
+				sum.WarmWorkerId = warm
+			} else {
+				sum.WarmWorkerId = ""
+			}
+			out = append(out, sum)
 		}
 	}
 	return out, rows.Err()
 }
 
-func (s *SQLiteStore) UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error) {
-	return s.UpdateSession(ctx, &v1.UpdateSessionRequest{
-		SessionId: sessionID,
-		Title:     title,
-	})
+func (s *SQLiteStore) ListSessionRunIDs(ctx context.Context, sessionID string) ([]string, error) {
+	rdb := s.readDB
+	if rdb == nil {
+		rdb = s.db
+	}
+	rows, err := rdb.QueryContext(ctx, `SELECT id FROM runs WHERE session_id = ?`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 func (s *SQLiteStore) GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error) {
@@ -974,11 +1165,20 @@ func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) error
 	if detail.Summary.ActiveRunId != "" {
 		return ErrSessionBusy
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM background_tasks WHERE session_id=?`, sessionID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionID); err != nil {
-		return err
+	// Item 19: cascade-delete session-owned run/event/interrupt/audit records
+	// while preserving shared artifacts still referenced by other sessions.
+	for _, stmt := range []string{
+		`DELETE FROM run_events WHERE run_id IN (SELECT id FROM runs WHERE session_id = ?)`,
+		`DELETE FROM pending_interrupts WHERE session_id = ?`,
+		`DELETE FROM wake_options WHERE run_id IN (SELECT id FROM runs WHERE session_id = ?)`,
+		`DELETE FROM acp_audit WHERE session_id = ?`,
+		`DELETE FROM runs WHERE session_id = ?`,
+		`DELETE FROM background_tasks WHERE session_id = ?`,
+		`DELETE FROM sessions WHERE id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt, sessionID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -1908,18 +2108,6 @@ func (s *SQLiteStore) DeleteSkill(ctx context.Context, skillID string) error {
 
 // --- MCP Servers ---
 
-func (s *SQLiteStore) ListMcpServers(ctx context.Context) ([]*v1.McpServerSpec, error) {
-	stored, err := s.ListStoredMcpServers(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]*v1.McpServerSpec, 0, len(stored))
-	for _, item := range stored {
-		out = append(out, item.Spec)
-	}
-	return out, nil
-}
-
 func (s *SQLiteStore) ListStoredMcpServers(ctx context.Context) ([]*StoredMcpServer, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT proto_json, encrypted_secrets FROM mcp_servers ORDER BY id ASC`)
 	if err != nil {
@@ -1955,10 +2143,6 @@ func (s *SQLiteStore) GetStoredMcpServer(ctx context.Context, mcpID string) (*St
 		return nil, err
 	}
 	return &StoredMcpServer{Spec: &m, EncryptedSecrets: enc}, nil
-}
-
-func (s *SQLiteStore) UpsertMcpServer(ctx context.Context, spec *v1.McpServerSpec) (*v1.McpServerSpec, error) {
-	return s.UpsertStoredMcpServer(ctx, spec, "")
 }
 
 func (s *SQLiteStore) UpsertStoredMcpServer(ctx context.Context, spec *v1.McpServerSpec, encryptedSecrets string) (*v1.McpServerSpec, error) {
@@ -2205,6 +2389,19 @@ func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status 
 		return nil, err
 	}
 	return next, nil
+}
+
+func (s *SQLiteStore) GetRunWebhookURL(ctx context.Context, runID string) (string, error) {
+	rdb := s.readDB
+	if rdb == nil {
+		rdb = s.db
+	}
+	var urlStr string
+	err := rdb.QueryRowContext(ctx, `SELECT webhook_url FROM runs WHERE id = ?`, runID).Scan(&urlStr)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return urlStr, err
 }
 
 func (s *SQLiteStore) GetRun(ctx context.Context, runID string) (*v1.RunRecord, error) {
@@ -2505,13 +2702,17 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	if err != nil {
 		return nil, err
 	}
+	sumRaw, err := marshalSessionSummaryJSON(detail)
+	if err != nil {
+		return nil, err
+	}
 	warmExp := int64(0)
 	if workerID != "" && warmTTLms > 0 {
 		warmExp = now + warmTTLms
 	}
 	if _, err = tx.ExecContext(ctx,
-		`UPDATE sessions SET detail_json = ?, warm_worker_id = ?, warm_expires_at_ms = ?, updated_at_ms = ? WHERE id = ?`,
-		newRaw, workerID, warmExp, now, sessionID); err != nil {
+		`UPDATE sessions SET detail_json = ?, summary_json = ?, warm_worker_id = ?, warm_expires_at_ms = ?, updated_at_ms = ? WHERE id = ?`,
+		newRaw, sumRaw, workerID, warmExp, now, sessionID); err != nil {
 		return nil, err
 	}
 
@@ -2844,22 +3045,6 @@ func (s *SQLiteStore) UpsertEnvTemplate(ctx context.Context, t *v1.EnvTemplate) 
 		clone.Id, clone.ClusterId, raw,
 	)
 	return clone, err
-}
-
-func (s *SQLiteStore) GetEnvTemplate(ctx context.Context, id string) (*v1.EnvTemplate, error) {
-	var raw string
-	err := s.db.QueryRowContext(ctx, `SELECT proto_json FROM env_templates WHERE id = ?`, id).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	var t v1.EnvTemplate
-	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &t); err != nil {
-		return nil, err
-	}
-	return &t, nil
 }
 
 func (s *SQLiteStore) ListEnvTemplates(ctx context.Context, clusterID string) ([]*v1.EnvTemplate, error) {

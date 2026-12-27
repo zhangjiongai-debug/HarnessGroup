@@ -113,7 +113,11 @@ func resetProjectWorkspaces(ctx context.Context, tx *sql.Tx, pid string) error {
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET detail_json=?,warm_worker_id='',warm_expires_at_ms=0 WHERE id=?`, raw, sid); err != nil {
+		sumRaw, err := marshalSessionSummaryJSON(detail)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET detail_json=?,summary_json=?,warm_worker_id='',warm_expires_at_ms=0 WHERE id=?`, raw, sumRaw, sid); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM session_git_captures WHERE session_id=?`, sid); err != nil {

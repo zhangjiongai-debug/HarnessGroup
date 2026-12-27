@@ -59,7 +59,7 @@ private static final long serialVersionUID = 0L;
     HEARTBEAT(2),
     RUN_EVENT(3),
     RUN_COMMIT(4),
-    ACK_CONTROL_SEQ(5),
+    @java.lang.Deprecated ACK_CONTROL_SEQ(5),
     UPDATE_REPORT(6),
     WORKSPACE_ACTION_RESULT(7),
     BROWSER_STREAM(8),
@@ -263,19 +263,23 @@ private static final long serialVersionUID = 0L;
 
   public static final int ACK_CONTROL_SEQ_FIELD_NUMBER = 5;
   /**
-   * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];</code>
+   * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];</code>
+   * @deprecated harness.v1.WorkerToControlFrame.ack_control_seq is deprecated.
+   *     See harness/v1/tunnel.proto;l=139
    * @return Whether the ackControlSeq field is set.
    */
   @java.lang.Override
-  public boolean hasAckControlSeq() {
+  @java.lang.Deprecated public boolean hasAckControlSeq() {
     return frameCase_ == 5;
   }
   /**
-   * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];</code>
+   * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];</code>
+   * @deprecated harness.v1.WorkerToControlFrame.ack_control_seq is deprecated.
+   *     See harness/v1/tunnel.proto;l=139
    * @return The ackControlSeq.
    */
   @java.lang.Override
-  public long getAckControlSeq() {
+  @java.lang.Deprecated public long getAckControlSeq() {
     if (frameCase_ == 5) {
       return (java.lang.Long) frame_;
     }
@@ -1754,28 +1758,34 @@ private static final long serialVersionUID = 0L;
     }
 
     /**
-     * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];</code>
+     * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];</code>
+     * @deprecated harness.v1.WorkerToControlFrame.ack_control_seq is deprecated.
+     *     See harness/v1/tunnel.proto;l=139
      * @return Whether the ackControlSeq field is set.
      */
-    public boolean hasAckControlSeq() {
+    @java.lang.Deprecated public boolean hasAckControlSeq() {
       return frameCase_ == 5;
     }
     /**
-     * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];</code>
+     * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];</code>
+     * @deprecated harness.v1.WorkerToControlFrame.ack_control_seq is deprecated.
+     *     See harness/v1/tunnel.proto;l=139
      * @return The ackControlSeq.
      */
-    public long getAckControlSeq() {
+    @java.lang.Deprecated public long getAckControlSeq() {
       if (frameCase_ == 5) {
         return (java.lang.Long) frame_;
       }
       return 0L;
     }
     /**
-     * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];</code>
+     * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];</code>
+     * @deprecated harness.v1.WorkerToControlFrame.ack_control_seq is deprecated.
+     *     See harness/v1/tunnel.proto;l=139
      * @param value The ackControlSeq to set.
      * @return This builder for chaining.
      */
-    public Builder setAckControlSeq(long value) {
+    @java.lang.Deprecated public Builder setAckControlSeq(long value) {
 
       switch (frameCase_) {
       default:
@@ -1791,10 +1801,12 @@ private static final long serialVersionUID = 0L;
       return this;
     }
     /**
-     * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];</code>
+     * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];</code>
+     * @deprecated harness.v1.WorkerToControlFrame.ack_control_seq is deprecated.
+     *     See harness/v1/tunnel.proto;l=139
      * @return This builder for chaining.
      */
-    public Builder clearAckControlSeq() {
+    @java.lang.Deprecated public Builder clearAckControlSeq() {
       if (frameCase_ == 5) {
         frameCase_ = 0;
         bitField0_ = (bitField0_ & ~0x00000010);

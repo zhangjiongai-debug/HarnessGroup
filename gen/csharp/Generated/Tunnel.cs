@@ -94,59 +94,59 @@ namespace Harness.V1 {
             "ZxgDIAEoCFIJc3RyZWFtaW5nEj0KCmNvbnRyb2xsZXIYBCABKA4yHS5oYXJu",
             "ZXNzLnYxLkJyb3dzZXJDb250cm9sbGVyUgpjb250cm9sbGVyEjMKBWlucHV0",
             "GAUgASgLMh0uaGFybmVzcy52MS5Ccm93c2VySW5wdXRFdmVudFIFaW5wdXQi",
-            "1wQKFFdvcmtlclRvQ29udHJvbEZyYW1lEi8KBWhlbGxvGAEgASgLMhcuaGFy",
+            "2wQKFFdvcmtlclRvQ29udHJvbEZyYW1lEi8KBWhlbGxvGAEgASgLMhcuaGFy",
             "bmVzcy52MS5Xb3JrZXJIZWxsb0gAUgVoZWxsbxI7CgloZWFydGJlYXQYAiAB",
             "KAsyGy5oYXJuZXNzLnYxLldvcmtlckhlYXJ0YmVhdEgAUgloZWFydGJlYXQS",
             "MwoJcnVuX2V2ZW50GAMgASgLMhQuaGFybmVzcy52MS5SdW5FdmVudEgAUghy",
             "dW5FdmVudBI9CgpydW5fY29tbWl0GAQgASgLMhwuaGFybmVzcy52MS5UYXNr",
-            "Q29tbWl0QnVuZGxlSABSCXJ1bkNvbW1pdBIoCg9hY2tfY29udHJvbF9zZXEY",
-            "BSABKARIAFINYWNrQ29udHJvbFNlcRJFCg11cGRhdGVfcmVwb3J0GAYgASgL",
-            "Mh4uaGFybmVzcy52MS5Xb3JrZXJVcGRhdGVSZXBvcnRIAFIMdXBkYXRlUmVw",
-            "b3J0El0KF3dvcmtzcGFjZV9hY3Rpb25fcmVzdWx0GAcgASgLMiMuaGFybmVz",
-            "cy52MS5Xb3Jrc3BhY2VBY3Rpb25SZXNwb25zZUgAUhV3b3Jrc3BhY2VBY3Rp",
-            "b25SZXN1bHQSRwoOYnJvd3Nlcl9zdHJlYW0YCCABKAsyHi5oYXJuZXNzLnYx",
-            "LkJyb3dzZXJTdHJlYW1FdmVudEgAUg1icm93c2VyU3RyZWFtEjsKB3JlZnJl",
-            "c2gYCSABKAsyHy5oYXJuZXNzLnYxLlRva2VuUmVmcmVzaFJlcXVlc3RIAFIH",
-            "cmVmcmVzaEIHCgVmcmFtZSKABwoUQ29udHJvbFRvV29ya2VyRnJhbWUSHwoL",
-            "Y29udHJvbF9zZXEYASABKARSCmNvbnRyb2xTZXESMgoHd2VsY29tZRgCIAEo",
-            "CzIWLmhhcm5lc3MudjEuV2VsY29tZUFja0gAUgd3ZWxjb21lEkMKDGRpc3Bh",
-            "dGNoX3J1bhgDIAEoCzIeLmhhcm5lc3MudjEuVGFza0Rpc3BhdGNoQnVuZGxl",
-            "SABSC2Rpc3BhdGNoUnVuEk4KEXJlc29sdmVfaW50ZXJydXB0GAQgASgLMh8u",
-            "aGFybmVzcy52MS5JbnRlcnJ1cHRSZXNvbHV0aW9uSABSEHJlc29sdmVJbnRl",
-            "cnJ1cHQSJAoNY2FuY2VsX3J1bl9pZBgFIAEoCUgAUgtjYW5jZWxSdW5JZBIk",
-            "Cg1hY2tfZXZlbnRfc2VxGAYgASgESABSC2Fja0V2ZW50U2VxEkYKDXVwZGF0",
-            "ZV93b3JrZXIYByABKAsyHy5oYXJuZXNzLnYxLldvcmtlclVwZGF0ZUNvbW1h",
-            "bmRIAFIMdXBkYXRlV29ya2VyEi0KB3J1bl9hY2sYCCABKAsyEi5oYXJuZXNz",
-            "LnYxLlJ1bkFja0gAUgZydW5BY2sSSgoMcmV2b2tlX2dyYW50GAkgASgLMiUu",
-            "aGFybmVzcy52MS5SZXZva2VTZXNzaW9uR3JhbnRDb21tYW5kSABSC3Jldm9r",
-            "ZUdyYW50EkAKCXJldHJ5X21jcBgKIAEoCzIhLmhhcm5lc3MudjEuUmV0cnlN",
-            "Y3BTZXJ2ZXJDb21tYW5kSABSCHJldHJ5TWNwEk8KEHdvcmtzcGFjZV9hY3Rp",
-            "b24YCyABKAsyIi5oYXJuZXNzLnYxLldvcmtzcGFjZUFjdGlvblJlcXVlc3RI",
-            "AFIPd29ya3NwYWNlQWN0aW9uEkUKD2Jyb3dzZXJfY29tbWFuZBgMIAEoCzIa",
-            "Lmhhcm5lc3MudjEuQnJvd3NlckNvbW1hbmRIAFIOYnJvd3NlckNvbW1hbmQS",
-            "QAoJcmVmcmVzaGVkGA0gASgLMiAuaGFybmVzcy52MS5Ub2tlblJlZnJlc2hS",
-            "ZXNwb25zZUgAUglyZWZyZXNoZWQSSgoLY2FuY2VsX3Rhc2sYDiABKAsyJy5o",
-            "YXJuZXNzLnYxLkNhbmNlbEJhY2tncm91bmRUYXNrUmVxdWVzdEgAUgpjYW5j",
-            "ZWxUYXNrQgcKBWZyYW1lImoKE1Rva2VuUmVmcmVzaFJlcXVlc3QSFQoGcnVu",
-            "X2lkGAEgASgJUgVydW5JZBIdCgpwcm9maWxlX2lkGAIgASgJUglwcm9maWxl",
-            "SWQSHQoKcmVxdWVzdF9pZBgDIAEoCVIJcmVxdWVzdElkIm4KFFRva2VuUmVm",
-            "cmVzaFJlc3BvbnNlEh0KCnJlcXVlc3RfaWQYASABKAlSCXJlcXVlc3RJZBIh",
-            "CgxhY2Nlc3NfdG9rZW4YAiABKAlSC2FjY2Vzc1Rva2VuEhQKBWVycm9yGAMg",
-            "ASgJUgVlcnJvciqyAQoTV29ya3NwYWNlQWN0aW9uS2luZBIlCiFXT1JLU1BB",
-            "Q0VfQUNUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIsCihXT1JLU1BBQ0VfQUNU",
-            "SU9OX0tJTkRfQ0FQVFVSRV9DSEVDS1BPSU5UEAESJwojV09SS1NQQUNFX0FD",
-            "VElPTl9LSU5EX1JFU1RPUkVfRklMRVMQAhIdChlXT1JLU1BBQ0VfQUNUSU9O",
-            "X0tJTkRfR0lUEAMq0AEKEkJyb3dzZXJDb21tYW5kS2luZBIkCiBCUk9XU0VS",
-            "X0NPTU1BTkRfS0lORF9VTlNQRUNJRklFRBAAEiYKIkJST1dTRVJfQ09NTUFO",
-            "RF9LSU5EX1NFVF9TVFJFQU1JTkcQARInCiNCUk9XU0VSX0NPTU1BTkRfS0lO",
-            "RF9TRVRfQ09OVFJPTExFUhACEh4KGkJST1dTRVJfQ09NTUFORF9LSU5EX0lO",
-            "UFVUEAMSIwofQlJPV1NFUl9DT01NQU5EX0tJTkRfQ0xPU0VfUEFHRRAEMmsK",
-            "E1dvcmtlclR1bm5lbFNlcnZpY2USVAoKT3BlblR1bm5lbBIgLmhhcm5lc3Mu",
-            "djEuV29ya2VyVG9Db250cm9sRnJhbWUaIC5oYXJuZXNzLnYxLkNvbnRyb2xU",
-            "b1dvcmtlckZyYW1lKAEwAUJyChNjb20uaGFybmVzc2dyb3VwLnYxUAFaRmdp",
-            "dGh1Yi5jb20vemhhbmdqaW9uZ2FpLWRlYnVnL0hhcm5lc3NHcm91cC9nZW4v",
-            "Z28vaGFybmVzcy92MTtoYXJuZXNzdjGqAgpIYXJuZXNzLlYxugIDSFYxYgZw",
-            "cm90bzM="));
+            "Q29tbWl0QnVuZGxlSABSCXJ1bkNvbW1pdBIsCg9hY2tfY29udHJvbF9zZXEY",
+            "BSABKARCAhgBSABSDWFja0NvbnRyb2xTZXESRQoNdXBkYXRlX3JlcG9ydBgG",
+            "IAEoCzIeLmhhcm5lc3MudjEuV29ya2VyVXBkYXRlUmVwb3J0SABSDHVwZGF0",
+            "ZVJlcG9ydBJdChd3b3Jrc3BhY2VfYWN0aW9uX3Jlc3VsdBgHIAEoCzIjLmhh",
+            "cm5lc3MudjEuV29ya3NwYWNlQWN0aW9uUmVzcG9uc2VIAFIVd29ya3NwYWNl",
+            "QWN0aW9uUmVzdWx0EkcKDmJyb3dzZXJfc3RyZWFtGAggASgLMh4uaGFybmVz",
+            "cy52MS5Ccm93c2VyU3RyZWFtRXZlbnRIAFINYnJvd3NlclN0cmVhbRI7Cgdy",
+            "ZWZyZXNoGAkgASgLMh8uaGFybmVzcy52MS5Ub2tlblJlZnJlc2hSZXF1ZXN0",
+            "SABSB3JlZnJlc2hCBwoFZnJhbWUigAcKFENvbnRyb2xUb1dvcmtlckZyYW1l",
+            "Eh8KC2NvbnRyb2xfc2VxGAEgASgEUgpjb250cm9sU2VxEjIKB3dlbGNvbWUY",
+            "AiABKAsyFi5oYXJuZXNzLnYxLldlbGNvbWVBY2tIAFIHd2VsY29tZRJDCgxk",
+            "aXNwYXRjaF9ydW4YAyABKAsyHi5oYXJuZXNzLnYxLlRhc2tEaXNwYXRjaEJ1",
+            "bmRsZUgAUgtkaXNwYXRjaFJ1bhJOChFyZXNvbHZlX2ludGVycnVwdBgEIAEo",
+            "CzIfLmhhcm5lc3MudjEuSW50ZXJydXB0UmVzb2x1dGlvbkgAUhByZXNvbHZl",
+            "SW50ZXJydXB0EiQKDWNhbmNlbF9ydW5faWQYBSABKAlIAFILY2FuY2VsUnVu",
+            "SWQSJAoNYWNrX2V2ZW50X3NlcRgGIAEoBEgAUgthY2tFdmVudFNlcRJGCg11",
+            "cGRhdGVfd29ya2VyGAcgASgLMh8uaGFybmVzcy52MS5Xb3JrZXJVcGRhdGVD",
+            "b21tYW5kSABSDHVwZGF0ZVdvcmtlchItCgdydW5fYWNrGAggASgLMhIuaGFy",
+            "bmVzcy52MS5SdW5BY2tIAFIGcnVuQWNrEkoKDHJldm9rZV9ncmFudBgJIAEo",
+            "CzIlLmhhcm5lc3MudjEuUmV2b2tlU2Vzc2lvbkdyYW50Q29tbWFuZEgAUgty",
+            "ZXZva2VHcmFudBJACglyZXRyeV9tY3AYCiABKAsyIS5oYXJuZXNzLnYxLlJl",
+            "dHJ5TWNwU2VydmVyQ29tbWFuZEgAUghyZXRyeU1jcBJPChB3b3Jrc3BhY2Vf",
+            "YWN0aW9uGAsgASgLMiIuaGFybmVzcy52MS5Xb3Jrc3BhY2VBY3Rpb25SZXF1",
+            "ZXN0SABSD3dvcmtzcGFjZUFjdGlvbhJFCg9icm93c2VyX2NvbW1hbmQYDCAB",
+            "KAsyGi5oYXJuZXNzLnYxLkJyb3dzZXJDb21tYW5kSABSDmJyb3dzZXJDb21t",
+            "YW5kEkAKCXJlZnJlc2hlZBgNIAEoCzIgLmhhcm5lc3MudjEuVG9rZW5SZWZy",
+            "ZXNoUmVzcG9uc2VIAFIJcmVmcmVzaGVkEkoKC2NhbmNlbF90YXNrGA4gASgL",
+            "MicuaGFybmVzcy52MS5DYW5jZWxCYWNrZ3JvdW5kVGFza1JlcXVlc3RIAFIK",
+            "Y2FuY2VsVGFza0IHCgVmcmFtZSJqChNUb2tlblJlZnJlc2hSZXF1ZXN0EhUK",
+            "BnJ1bl9pZBgBIAEoCVIFcnVuSWQSHQoKcHJvZmlsZV9pZBgCIAEoCVIJcHJv",
+            "ZmlsZUlkEh0KCnJlcXVlc3RfaWQYAyABKAlSCXJlcXVlc3RJZCJuChRUb2tl",
+            "blJlZnJlc2hSZXNwb25zZRIdCgpyZXF1ZXN0X2lkGAEgASgJUglyZXF1ZXN0",
+            "SWQSIQoMYWNjZXNzX3Rva2VuGAIgASgJUgthY2Nlc3NUb2tlbhIUCgVlcnJv",
+            "chgDIAEoCVIFZXJyb3IqsgEKE1dvcmtzcGFjZUFjdGlvbktpbmQSJQohV09S",
+            "S1NQQUNFX0FDVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASLAooV09SS1NQQUNF",
+            "X0FDVElPTl9LSU5EX0NBUFRVUkVfQ0hFQ0tQT0lOVBABEicKI1dPUktTUEFD",
+            "RV9BQ1RJT05fS0lORF9SRVNUT1JFX0ZJTEVTEAISHQoZV09SS1NQQUNFX0FD",
+            "VElPTl9LSU5EX0dJVBADKtABChJCcm93c2VyQ29tbWFuZEtpbmQSJAogQlJP",
+            "V1NFUl9DT01NQU5EX0tJTkRfVU5TUEVDSUZJRUQQABImCiJCUk9XU0VSX0NP",
+            "TU1BTkRfS0lORF9TRVRfU1RSRUFNSU5HEAESJwojQlJPV1NFUl9DT01NQU5E",
+            "X0tJTkRfU0VUX0NPTlRST0xMRVIQAhIeChpCUk9XU0VSX0NPTU1BTkRfS0lO",
+            "RF9JTlBVVBADEiMKH0JST1dTRVJfQ09NTUFORF9LSU5EX0NMT1NFX1BBR0UQ",
+            "BDJrChNXb3JrZXJUdW5uZWxTZXJ2aWNlElQKCk9wZW5UdW5uZWwSIC5oYXJu",
+            "ZXNzLnYxLldvcmtlclRvQ29udHJvbEZyYW1lGiAuaGFybmVzcy52MS5Db250",
+            "cm9sVG9Xb3JrZXJGcmFtZSgBMAFCcgoTY29tLmhhcm5lc3Nncm91cC52MVAB",
+            "WkZnaXRodWIuY29tL3poYW5namlvbmdhaS1kZWJ1Zy9IYXJuZXNzR3JvdXAv",
+            "Z2VuL2dvL2hhcm5lc3MvdjE7aGFybmVzc3YxqgIKSGFybmVzcy5WMboCA0hW",
+            "MWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Harness.V1.TypesReflection.Descriptor, global::Harness.V1.ExecutionReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Harness.V1.WorkspaceActionKind), typeof(global::Harness.V1.BrowserCommandKind), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -4808,6 +4808,7 @@ namespace Harness.V1 {
 
     /// <summary>Field number for the "ack_control_seq" field.</summary>
     public const int AckControlSeqFieldNumber = 5;
+    [global::System.ObsoleteAttribute]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public ulong AckControlSeq {
@@ -4818,12 +4819,14 @@ namespace Harness.V1 {
       }
     }
     /// <summary>Gets whether the "ack_control_seq" field is set</summary>
+    [global::System.ObsoleteAttribute]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public bool HasAckControlSeq {
       get { return frameCase_ == FrameOneofCase.AckControlSeq; }
     }
     /// <summary> Clears the value of the oneof if it's currently set to "ack_control_seq" </summary>
+    [global::System.ObsoleteAttribute]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public void ClearAckControlSeq() {

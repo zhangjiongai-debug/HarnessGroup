@@ -110,6 +110,11 @@ struct SkillsPanelView: View {
                                 .font(.caption)
                         }
                     }
+                    if store.hasCustomTurnSkillSelection && !(store.activeSessionDetail?.messages.isEmpty ?? true) {
+                        Text("提示：会话中途更改单轮技能会在下一轮重建模型前缀缓存。")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .padding(8)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.06)))

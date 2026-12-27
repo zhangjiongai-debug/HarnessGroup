@@ -126,9 +126,9 @@ public object WorkerToControlFrameKt {
     }
 
     /**
-     * `uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];`
+     * `uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];`
      */
-    public var ackControlSeq: kotlin.Long
+    @kotlin.Deprecated(message = "Field ackControlSeq is deprecated") public var ackControlSeq: kotlin.Long
       @kotlin.jvm.JvmName("getAckControlSeq")
         get() = _builder.ackControlSeq
       @kotlin.jvm.JvmName("setAckControlSeq")
@@ -136,13 +136,13 @@ public object WorkerToControlFrameKt {
         _builder.ackControlSeq = value
       }
     /**
-     * `uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];`
+     * `uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];`
      */
     public fun clearAckControlSeq() {
       _builder.clearAckControlSeq()
     }
     /**
-     * `uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];`
+     * `uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];`
      * @return Whether the ackControlSeq field is set.
      */
     public fun hasAckControlSeq(): kotlin.Boolean {

@@ -1313,9 +1313,8 @@ where
         );
     }
 
-    let memory_disabled = bundle.chat_only || policy.memory.as_ref().is_some_and(|m| m.disabled);
-    let auto_extract_disabled = bundle.chat_only
-        || memory_disabled
+    let memory_disabled = policy.memory.as_ref().is_some_and(|m| m.disabled);
+    let auto_extract_disabled = memory_disabled
         || policy
             .memory
             .as_ref()
@@ -1429,11 +1428,10 @@ where
     }
     let mut usage_records: Vec<UsageRecord> = Vec::new();
     let mut total_usage = TokenUsage::default();
-    let hook_runner =
-        hooks::ShellHookRunner::new(&policy, &prepared.workspace_dir, bundle.chat_only);
+    let hook_runner = hooks::ShellHookRunner::new(&policy, &prepared.workspace_dir, false);
     let mut prompt_blocked_err: Option<String> = None;
 
-    if !is_continue && !is_wake && !bundle.compact_context {
+    if !is_continue && !is_wake {
         if let Some(last_user) = messages
             .iter_mut()
             .rev()
@@ -1469,9 +1467,7 @@ where
 
     // K01: Per-turn relevant memory body recall (aux model with keyword fallback, session dedup).
     if prompt_blocked_err.is_none()
-        && !bundle.chat_only
         && !memory_disabled
-        && !bundle.compact_context
         && !is_continue
         && !is_wake
         && !active_memories.is_empty()
@@ -3350,10 +3346,8 @@ where
         error_message.push_str(reason);
     }
     let mut memory_mutations = tools.drain_memory_mutations();
-    if !bundle.chat_only
-        && !memory_disabled
+    if !memory_disabled
         && !auto_extract_disabled
-        && !bundle.compact_context
         && !cancel.is_cancelled()
         && error_message.is_empty()
         && pause_state.is_none()
@@ -4441,11 +4435,12 @@ fn micro_compact_messages_with(messages: &mut [ChatMessage], keep_recent: usize)
 
 /// Caps the aggregate character volume of a single turn's tool_result batch (mirrors
 /// HarnessStudio's 200k per-batch budget) so parallel large reads cannot blow up context.
+/// Uses Unicode character counts consistently with `head_tail_preview` (item P4).
 fn cap_tool_result_batch(blocks: &mut [ContentBlock], limit: usize) {
     let total: usize = blocks
         .iter()
         .filter_map(|b| match &b.kind {
-            Some(content_block::Kind::ToolResult(tr)) => Some(tr.content.len()),
+            Some(content_block::Kind::ToolResult(tr)) => Some(tr.content.chars().count()),
             _ => None,
         })
         .sum();
@@ -4456,7 +4451,7 @@ fn cap_tool_result_batch(blocks: &mut [ContentBlock], limit: usize) {
         .iter()
         .enumerate()
         .filter_map(|(i, b)| match &b.kind {
-            Some(content_block::Kind::ToolResult(tr)) => Some((i, tr.content.len())),
+            Some(content_block::Kind::ToolResult(tr)) => Some((i, tr.content.chars().count())),
             _ => None,
         })
         .collect();
@@ -4466,17 +4461,18 @@ fn cap_tool_result_batch(blocks: &mut [ContentBlock], limit: usize) {
     indices.sort_by(|a, b| b.1.cmp(&a.1));
     let per_block_floor = (limit / indices.len().max(1)).saturating_sub(256).max(500);
     let mut current_total = total;
-    for (idx, len) in indices {
+    for (idx, char_len) in indices {
         if current_total <= limit {
             break;
         }
         let excess = current_total - limit;
-        let desired = len.saturating_sub(excess + 128).max(per_block_floor);
-        if desired < len {
+        let desired = char_len.saturating_sub(excess + 128).max(per_block_floor);
+        if desired < char_len {
             if let Some(content_block::Kind::ToolResult(tr)) = &mut blocks[idx].kind {
                 let preview = harness_tools::head_tail_preview(&tr.content, desired);
-                if preview.len() < tr.content.len() {
-                    current_total = current_total - tr.content.len() + preview.len();
+                let preview_chars = preview.chars().count();
+                if preview_chars < char_len {
+                    current_total = current_total - char_len + preview_chars;
                     tr.content = preview;
                 }
             }
@@ -4528,20 +4524,21 @@ fn fit_tool_results(messages: &mut [ChatMessage], target_chars: usize, include_t
         }
         for (bi, b) in m.blocks.iter().enumerate() {
             if let Some(content_block::Kind::ToolResult(tr)) = &b.kind {
-                if tr.content.len() > 1_200 {
-                    positions.push((mi, bi, tr.content.len()));
+                let char_len = tr.content.chars().count();
+                if char_len > 1_200 {
+                    positions.push((mi, bi, char_len));
                 }
             }
         }
     }
     positions.sort_by(|a, b| b.2.cmp(&a.2));
-    for (mi, bi, _) in positions {
+    for (mi, bi, orig_chars) in positions {
         if estimate_message_chars(messages, include_thinking) <= target_chars {
             break;
         }
         if let Some(content_block::Kind::ToolResult(tr)) = &mut messages[mi].blocks[bi].kind {
             let preview = harness_tools::head_tail_preview(&tr.content, 1_000);
-            if preview.len() < tr.content.len() {
+            if preview.chars().count() < orig_chars {
                 tr.content = preview;
             }
         }

@@ -88,7 +88,6 @@ type Store interface {
 	GetSession(ctx context.Context, sessionID string) (*v1.SessionDetail, error)
 	HasGitCapture(ctx context.Context, sessionID string) (bool, error)
 	ListSessions(ctx context.Context, projectID string) ([]*v1.SessionSummary, error)
-	UpdateSessionTitle(ctx context.Context, sessionID, title string) (*v1.SessionSummary, error)
 	UpdateSession(ctx context.Context, req *v1.UpdateSessionRequest) (*v1.SessionSummary, error)
 	DuplicateSession(ctx context.Context, sessionID, title string) (*v1.SessionDetail, error)
 	ApplyGeneratedTitle(ctx context.Context, sessionID, expectedLastMsgID, title string, force bool, usage *v1.UsageRecord, activity *v1.ActivityEntry) (*v1.SessionSummary, bool, error)
@@ -97,6 +96,7 @@ type Store interface {
 	EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v1.SubmitTurnRequest, encryptedOptions string) (*ReadyTurn, error)
 	CancelWaitingTurn(ctx context.Context, runID string) (bool, error)
 	GetSessionWarmWorker(ctx context.Context, sessionID string, nowMs int64) (string, error)
+	ListSessionRunIDs(ctx context.Context, sessionID string) ([]string, error)
 	DeleteSession(ctx context.Context, sessionID string) error
 
 	// Model Profiles
@@ -137,8 +137,6 @@ type Store interface {
 	DeleteSkill(ctx context.Context, skillID string) error
 
 	// MCP Servers
-	ListMcpServers(ctx context.Context) ([]*v1.McpServerSpec, error)
-	UpsertMcpServer(ctx context.Context, spec *v1.McpServerSpec) (*v1.McpServerSpec, error)
 	ListStoredMcpServers(ctx context.Context) ([]*StoredMcpServer, error)
 	GetStoredMcpServer(ctx context.Context, mcpID string) (*StoredMcpServer, error)
 	UpsertStoredMcpServer(ctx context.Context, spec *v1.McpServerSpec, encryptedSecrets string) (*v1.McpServerSpec, error)
@@ -174,6 +172,7 @@ type Store interface {
 	MarkRunDispatched(ctx context.Context, runID string) error
 	ListRecoverableRuns(ctx context.Context) ([]*RecoverableRun, error)
 	GetRun(ctx context.Context, runID string) (*v1.RunRecord, error)
+	GetRunWebhookURL(ctx context.Context, runID string) (string, error)
 	ListRuns(ctx context.Context, sessionID string, limit int32) ([]*v1.RunRecord, error)
 	ListBackgroundTasks(context.Context, string) ([]*v1.BackgroundTask, error)
 	SaveWakeOptions(context.Context, string, string) error
@@ -206,7 +205,6 @@ type Store interface {
 	DeleteK8SCluster(ctx context.Context, id string) error
 
 	UpsertEnvTemplate(ctx context.Context, t *v1.EnvTemplate) (*v1.EnvTemplate, error)
-	GetEnvTemplate(ctx context.Context, id string) (*v1.EnvTemplate, error)
 	ListEnvTemplates(ctx context.Context, clusterID string) ([]*v1.EnvTemplate, error)
 	DeleteEnvTemplate(ctx context.Context, id string) error
 

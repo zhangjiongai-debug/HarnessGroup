@@ -379,39 +379,74 @@ final class QuicDirectStream: @unchecked Sendable {
         }
     }
 
+    /// Compacts `readBuffer` under `stateLock` so repeated `removeFirst` calls
+    /// do not retain arbitrarily large underlying Data slices (item 68).
+    private func compactReadBufferLocked() {
+        if readBuffer.isEmpty {
+            readBuffer = Data()
+        } else if readBuffer.startIndex > 64 * 1024 {
+            readBuffer = Data(readBuffer)
+        }
+    }
+
     /// Reads the next raw chunk from the QUIC stream, or returns `nil` on clean EOF.
     func readChunk(maxLength: Int = 256 * 1024) async throws -> Data? {
-        if !readBuffer.isEmpty {
+        let buffered: Data? = stateLock.withLock {
+            guard !readBuffer.isEmpty else { return nil }
             let take = min(readBuffer.count, maxLength)
             let chunk = Data(readBuffer.prefix(take))
             readBuffer.removeFirst(take)
+            compactReadBufferLocked()
             return chunk
         }
-        if reachedEOF { return nil }
+        if let buffered {
+            return buffered
+        }
+        let isEOF = stateLock.withLock { reachedEOF }
+        if isEOF { return nil }
         let (chunk, isComplete) = try await receiveRaw(maxLength: maxLength)
-        if isComplete { reachedEOF = true }
+        if isComplete {
+            stateLock.withLock { reachedEOF = true }
+        }
         if chunk.isEmpty && isComplete { return nil }
         return chunk
     }
 
     func readExact(_ count: Int) async throws -> Data {
         guard count > 0 else { return Data() }
-        while readBuffer.count < count {
-            if reachedEOF { throw QuicDirectError.closed }
-            let (chunk, isComplete) = try await receiveRaw(maxLength: max(count - readBuffer.count, 64 * 1024))
-            if !chunk.isEmpty {
-                readBuffer.append(chunk)
+        while true {
+            let (ready, isEOF, needed) = stateLock.withLock { () -> (Data?, Bool, Int) in
+                if readBuffer.count >= count {
+                    let out = Data(readBuffer.prefix(count))
+                    readBuffer.removeFirst(count)
+                    compactReadBufferLocked()
+                    return (out, false, 0)
+                }
+                return (nil, reachedEOF, count - readBuffer.count)
             }
-            if isComplete {
-                reachedEOF = true
+            if let ready { return ready }
+            if isEOF { throw QuicDirectError.closed }
+            let (chunk, isComplete) = try await receiveRaw(maxLength: max(needed, 64 * 1024))
+            stateLock.withLock {
+                if !chunk.isEmpty {
+                    readBuffer.append(chunk)
+                }
+                if isComplete {
+                    reachedEOF = true
+                }
             }
             if chunk.isEmpty && isComplete {
                 break
             }
         }
-        guard readBuffer.count >= count else { throw QuicDirectError.closed }
-        let out = Data(readBuffer.prefix(count))
-        readBuffer.removeFirst(count)
+        let out: Data? = stateLock.withLock {
+            guard readBuffer.count >= count else { return nil }
+            let res = Data(readBuffer.prefix(count))
+            readBuffer.removeFirst(count)
+            compactReadBufferLocked()
+            return res
+        }
+        guard let out else { throw QuicDirectError.closed }
         return out
     }
 
@@ -487,7 +522,6 @@ private func readUInt64BE(_ data: Data, offset: Int) -> UInt64 {
 final class QuicBrowserSession: @unchecked Sendable {
     let workerId: String
     private let stream: QuicDirectStream
-    private let sendQueue = DispatchQueue(label: "com.harnessgroup.quic.browser.send")
 
     private init(workerId: String, stream: QuicDirectStream) {
         self.workerId = workerId

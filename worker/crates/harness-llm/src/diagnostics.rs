@@ -426,6 +426,13 @@ fn describe_instructions(body: &Value, ctx: &DiagCtx, out: &mut Map<String, Valu
     }
     match cur {
         Some(c) => {
+            if !guard.contains_key(&key) && guard.len() >= 256 {
+                // Item P3: bound process-global diagnostics cache across runs.
+                let drop_keys: Vec<String> = guard.keys().take(64).cloned().collect();
+                for k in drop_keys {
+                    guard.remove(&k);
+                }
+            }
             guard.insert(key, c);
         }
         None => {
@@ -568,9 +575,7 @@ fn describe_request(bytes: &[u8]) -> Value {
         );
         out.insert(
             "first_diff_item_index".into(),
-            if common < n.min(item_hashes.len()) {
-                json!(common)
-            } else if n > item_hashes.len() {
+            if common < n.min(item_hashes.len()) || n > item_hashes.len() {
                 json!(common)
             } else {
                 Value::Null
@@ -582,6 +587,13 @@ fn describe_request(bytes: &[u8]) -> Value {
             "prefix_sha256_at_prev_item_count".into(),
             cumulative.get(n).map(|s| json!(s)).unwrap_or(Value::Null),
         );
+    }
+    if !guard.contains_key(&key) && guard.len() >= 256 {
+        // Item P3: bound process-global diagnostics cache across runs.
+        let drop_keys: Vec<String> = guard.keys().take(64).cloned().collect();
+        for k in drop_keys {
+            guard.remove(&k);
+        }
     }
     guard.insert(key, item_hashes);
     Value::Object(out)

@@ -137,7 +137,7 @@ message WorkerToControlFrame {
     WorkerHeartbeat heartbeat = 2;
     RunEvent run_event = 3;
     TaskCommitBundle run_commit = 4;
-    uint64 ack_control_seq = 5;
+    uint64 ack_control_seq = 5 [deprecated = true];
     WorkerUpdateReport update_report = 6;
     WorkspaceActionResponse workspace_action_result = 7;
     BrowserStreamEvent browser_stream = 8;

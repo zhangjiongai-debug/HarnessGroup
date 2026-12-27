@@ -3,6 +3,7 @@ package rpc
 import (
 	"connectrpc.com/connect"
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -28,6 +29,8 @@ type ServerConfig struct {
 	CORSAllowedOrigins string
 	WorkerBinDir       string
 	InstanceID         string
+	AuthToken          string
+	WorkerAuthToken    string
 	RestartFn          func(exePath string) error
 }
 
@@ -56,7 +59,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	hub := scheduler.NewHub(cfg.InstanceID, st, eb)
 	hub.StartReaper(ctx, 0)
 
-	artHandler, err := artifacts.NewHandler(cfg.DataDir, st, eb)
+	artHandler, err := artifacts.NewHandler(cfg.DataDir, st)
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +79,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.HandleFunc(storageStatsPath, catalog.storageStats)
 	mux.HandleFunc("POST "+storageCleanupPath, catalog.storageCleanup)
 	mux.HandleFunc("POST "+directInfoPath, catalog.directInfo)
+	mux.HandleFunc(projectGitHubAppPolicyPath, catalog.projectGitHubAppPolicy)
 	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog, connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(catPath, catH)
 
@@ -100,6 +104,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 
 	tunnel := NewWorkerTunnelService(st, eb, hub)
 	tunnel.oauth = oauthMgr
+	tunnel.workerAuthToken = strings.TrimSpace(cfg.WorkerAuthToken)
 	tunnel.onRunTerminal = execSvc.CleanupTerminalRun
 	tunnel.onRunComplete = func(runID, sessionID string) {
 		plan, ok := execSvc.takeAutoTitle(runID)
@@ -150,18 +155,40 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(`<!doctype html><html><head><meta charset="utf-8"><title>HarnessGroup Control Plane</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 24px;color:#1d1d1f;line-height:1.6}
-code{background:#f5f5f7;padding:2px 6px;border-radius:4px}</style></head>
+		_, _ = w.Write([]byte(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HarnessGroup Control Plane</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:780px;margin:40px auto;padding:0 24px;color:#1d1d1f;line-height:1.6}
+.card{border:1px solid #e5e5ea;border-radius:12px;padding:16px 20px;margin:16px 0;background:#fafafa}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.metric{background:#fff;border:1px solid #ececef;border-radius:8px;padding:12px}
+.label{font-size:12px;color:#6e6e73}.value{font-size:18px;font-weight:600;margin-top:4px}
+code{background:#f0f0f3;padding:2px 6px;border-radius:4px;font-size:13px}</style></head>
 <body><h1>HarnessGroup Control Plane</h1>
-<p>无状态控制层运行中（支持 ConnectRPC / gRPC / HTTP JSON 单端口多协议）。</p>
-<ul><li>健康检查：<a href="/healthz"><code>/healthz</code></a></li>
+<p>单实例控制层运行中（支持 ConnectRPC / gRPC / HTTP JSON 单端口多协议）。</p>
+<div class="card"><div class="grid">
+<div class="metric"><div class="label">状态</div><div class="value" id="st">加载中…</div></div>
+<div class="metric"><div class="label">实例 ID</div><div class="value" id="inst">-</div></div>
+<div class="metric"><div class="label">API 版本</div><div class="value" id="ver">-</div></div>
+<div class="metric"><div class="label">在线 Worker</div><div class="value" id="wk">-</div></div>
+</div></div>
+<div class="card"><strong>核心端点</strong><ul>
+<li>健康检查：<a href="/healthz"><code>GET /healthz</code></a></li>
 <li>系统信息：<code>POST /harness.v1.CatalogService/GetSystemInfo</code></li>
-<li>Worker 隧道：<code>/harness.v1.WorkerTunnelService/OpenTunnel</code></li></ul></body></html>`))
+<li>Worker 隧道：<code>/harness.v1.WorkerTunnelService/OpenTunnel</code></li>
+<li>存储统计：<code>GET /api/v1/storage/stats</code></li>
+<li>项目 GitHub App 隔离策略：<code>GET/POST /api/v1/projects/github-app-policy</code></li>
+</ul></div>
+<script>
+fetch('/healthz').then(r=>r.json()).then(d=>{
+  document.getElementById('st').textContent=d.status||'ok';
+  document.getElementById('inst').textContent=d.instance_id||'-';
+  document.getElementById('ver').textContent=d.api_version||'-';
+  document.getElementById('wk').textContent=String(d.online_workers??0);
+}).catch(()=>{document.getElementById('st').textContent='offline';});
+</script></body></html>`))
 	})
 
 	h2s := &http2.Server{}
-	wrapped := withCORS(diagHTTPMiddleware(mux), cfg)
+	wrapped := withCORS(withAuth(diagHTTPMiddleware(mux), cfg, artHandler), cfg)
 	return &ControlServer{
 		InstanceID: cfg.InstanceID,
 		Store:      st,
@@ -217,5 +244,46 @@ func withCORS(next http.Handler, cfg ServerConfig) http.Handler {
 			return
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+// withAuth enforces optional bearer authentication on client/admin endpoints (G4).
+// When cfg.AuthToken is empty (default local loopback mode), requests pass through.
+func withAuth(next http.Handler, cfg ServerConfig, art *artifacts.Handler) http.Handler {
+	token := strings.TrimSpace(cfg.AuthToken)
+	if token == "" {
+		return next
+	}
+	want := []byte(token)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if r.Method == http.MethodOptions || p == "/" || p == "/healthz" ||
+			p == "/harness.v1.WorkerTunnelService/OpenTunnel" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		auth := strings.TrimSpace(r.Header.Get("Authorization"))
+		const prefix = "Bearer "
+		if len(auth) > len(prefix) && strings.EqualFold(auth[:len(prefix)], prefix) {
+			got := strings.TrimSpace(auth[len(prefix):])
+			if subtle.ConstantTimeCompare([]byte(got), want) == 1 {
+				next.ServeHTTP(w, r)
+				return
+			}
+			// Allow scoped per-run artifact tokens on /api/v1/artifacts.
+			if (p == "/api/v1/artifacts" || strings.HasPrefix(p, "/api/v1/artifacts/")) && art != nil {
+				if _, _, ok := art.VerifyToken(got); ok {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
+			// Allow scoped per-run collaboration tickets on /api/v1/collaboration (verified by handler).
+			if p == "/api/v1/collaboration" && strings.HasPrefix(got, "team-v1:") {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+		w.Header().Set("WWW-Authenticate", `Bearer realm="HarnessGroup"`)
+		writeJSONError(w, http.StatusUnauthorized, "unauthenticated", "missing or invalid bearer token")
 	})
 }

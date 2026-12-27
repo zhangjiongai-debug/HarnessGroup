@@ -95,23 +95,49 @@ pub(super) async fn execute<S: Fn(RunEvent) + Send + Sync>(
                 }
             }
         } else {
-            let tools = tools.clone();
-            let cancel = gate.cancel.clone();
-            let runtime = tokio::runtime::Handle::current();
-            // Diagnostics only: task locals are not inherited by spawn_blocking, so carry the
-            // run/session correlation into the blocking task for tool_output_spill logging.
-            let diag_ctx = harness_llm::diagnostics::current();
-            tokio::task::spawn_blocking(move || {
-                if cancel.is_cancelled() {
-                    return ToolExecutionOutput::err("Cancelled");
-                }
-                runtime.block_on(harness_llm::diagnostics::scope(
-                    diag_ctx,
-                    tools.execute(&tu.name, &input, &cancel),
-                ))
-            })
-            .await
-            .unwrap_or_else(|_| ToolExecutionOutput::err("Read task failed"))
+            // Item C16: run async read tools directly without spawn_blocking+block_on
+            // and emit the same tool_call diagnostic record as sequential calls.
+            let diag_started = std::time::Instant::now();
+            let out = if gate.cancel.is_cancelled() {
+                ToolExecutionOutput::err("Cancelled")
+            } else {
+                tools.execute(&tu.name, &input, gate.cancel).await
+            };
+            let input_text = tu.input_json.as_str();
+            let spilled = out.content.starts_with("<persisted-output>");
+            let spill_path = if spilled {
+                out.content
+                    .lines()
+                    .find_map(|l| l.strip_prefix("Full output: "))
+                    .map(|p| p.trim().to_string())
+            } else {
+                None
+            };
+            harness_llm::diagnostics::log_run(
+                "tool_call",
+                &seq.session_id,
+                &seq.run_id,
+                serde_json::json!({
+                    "agent": "lead",
+                    "gate_round": gate.round,
+                    "batch_parallel": true,
+                    "tool_use_id": tu.id,
+                    "tool_name": tu.name,
+                    "duration_ms": diag_started.elapsed().as_millis() as u64,
+                    "input_chars": input_text.chars().count(),
+                    "input_sha256": harness_llm::diagnostics::sha256_hex(input_text.as_bytes()),
+                    "reads_spill_file": input_text.contains("tool-results") || input_text.contains("artifact://"),
+                    "output_chars": out.content.chars().count(),
+                    "output_bytes": out.content.len(),
+                    "output_sha256": harness_llm::diagnostics::sha256_hex(out.content.as_bytes()),
+                    "is_error": out.is_error,
+                    "error": if out.is_error { Some(out.content.chars().take(500).collect::<String>()) } else { None },
+                    "spilled": spilled,
+                    "spill_path": spill_path,
+                    "images": out.images.len(),
+                }),
+            );
+            out
         };
         ResultRow {
             output,

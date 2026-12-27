@@ -574,6 +574,7 @@ public nonisolated struct HV1WorkerToControlFrame: Sendable {
     set {frame = .runCommit(newValue)}
   }
 
+  /// NOTE: This field was marked as deprecated in the .proto file.
   public var ackControlSeq: UInt64 {
     get {
       if case .ackControlSeq(let v)? = frame {return v}
@@ -621,6 +622,7 @@ public nonisolated struct HV1WorkerToControlFrame: Sendable {
     case heartbeat(HV1WorkerHeartbeat)
     case runEvent(HV1RunEvent)
     case runCommit(HV1TaskCommitBundle)
+    /// NOTE: This field was marked as deprecated in the .proto file.
     case ackControlSeq(UInt64)
     case updateReport(HV1WorkerUpdateReport)
     case workspaceActionResult(HV1WorkspaceActionResponse)

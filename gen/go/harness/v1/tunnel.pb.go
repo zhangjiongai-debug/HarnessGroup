@@ -1204,6 +1204,7 @@ func (x *WorkerToControlFrame) GetRunCommit() *TaskCommitBundle {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in harness/v1/tunnel.proto.
 func (x *WorkerToControlFrame) GetAckControlSeq() uint64 {
 	if x != nil {
 		if x, ok := x.Frame.(*WorkerToControlFrame_AckControlSeq); ok {
@@ -1270,6 +1271,7 @@ type WorkerToControlFrame_RunCommit struct {
 }
 
 type WorkerToControlFrame_AckControlSeq struct {
+	// Deprecated: Marked as deprecated in harness/v1/tunnel.proto.
 	AckControlSeq uint64 `protobuf:"varint,5,opt,name=ack_control_seq,json=ackControlSeq,proto3,oneof"`
 }
 
@@ -1805,14 +1807,14 @@ const file_harness_v1_tunnel_proto_rawDesc = "" +
 	"\n" +
 	"controller\x18\x04 \x01(\x0e2\x1d.harness.v1.BrowserControllerR\n" +
 	"controller\x123\n" +
-	"\x05input\x18\x05 \x01(\v2\x1d.harness.v1.BrowserInputEventR\x05input\"\xd7\x04\n" +
+	"\x05input\x18\x05 \x01(\v2\x1d.harness.v1.BrowserInputEventR\x05input\"\xdb\x04\n" +
 	"\x14WorkerToControlFrame\x12/\n" +
 	"\x05hello\x18\x01 \x01(\v2\x17.harness.v1.WorkerHelloH\x00R\x05hello\x12;\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x1b.harness.v1.WorkerHeartbeatH\x00R\theartbeat\x123\n" +
 	"\trun_event\x18\x03 \x01(\v2\x14.harness.v1.RunEventH\x00R\brunEvent\x12=\n" +
 	"\n" +
-	"run_commit\x18\x04 \x01(\v2\x1c.harness.v1.TaskCommitBundleH\x00R\trunCommit\x12(\n" +
-	"\x0fack_control_seq\x18\x05 \x01(\x04H\x00R\rackControlSeq\x12E\n" +
+	"run_commit\x18\x04 \x01(\v2\x1c.harness.v1.TaskCommitBundleH\x00R\trunCommit\x12,\n" +
+	"\x0fack_control_seq\x18\x05 \x01(\x04B\x02\x18\x01H\x00R\rackControlSeq\x12E\n" +
 	"\rupdate_report\x18\x06 \x01(\v2\x1e.harness.v1.WorkerUpdateReportH\x00R\fupdateReport\x12]\n" +
 	"\x17workspace_action_result\x18\a \x01(\v2#.harness.v1.WorkspaceActionResponseH\x00R\x15workspaceActionResult\x12G\n" +
 	"\x0ebrowser_stream\x18\b \x01(\v2\x1e.harness.v1.BrowserStreamEventH\x00R\rbrowserStream\x12;\n" +

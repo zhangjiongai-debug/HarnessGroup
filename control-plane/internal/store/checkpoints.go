@@ -249,8 +249,52 @@ func saveCheckpointsTx(ctx context.Context, tx *sql.Tx, sessionID, runID string,
 		); err != nil {
 			return err
 		}
+		if err := syncCheckpointBlobRefsTx(ctx, tx, cp); err != nil {
+			return err
+		}
 	}
 	return pruneAndGCCheckpointsTx(ctx, tx, sessionID)
+}
+
+func syncCheckpointBlobRefsTx(ctx context.Context, tx *sql.Tx, cp *v1.CheckpointRecord) error {
+	if cp == nil || cp.Id == "" {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blob_refs WHERE checkpoint_id = ?`, cp.Id); err != nil {
+		return err
+	}
+	seen := make(map[string]struct{})
+	add := func(h string) error {
+		if h == "" {
+			return nil
+		}
+		if _, dup := seen[h]; dup {
+			return nil
+		}
+		seen[h] = struct{}{}
+		_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO checkpoint_blob_refs(checkpoint_id, sha256) VALUES(?, ?)`, cp.Id, h)
+		return err
+	}
+	for _, ch := range cp.Changes {
+		if ch.Before != nil {
+			if err := add(ch.Before.Sha256); err != nil {
+				return err
+			}
+		}
+		if ch.After != nil {
+			if err := add(ch.After.Sha256); err != nil {
+				return err
+			}
+		}
+	}
+	for _, snap := range cp.WorkspaceSnapshot {
+		if snap != nil {
+			if err := add(snap.Sha256); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func pruneAndGCCheckpointsTx(ctx context.Context, tx *sql.Tx, sessionID string) error {
@@ -273,62 +317,8 @@ func pruneAndGCCheckpointsTx(ctx context.Context, tx *sql.Tx, sessionID string) 
 }
 
 func gcUnreferencedBlobsTx(ctx context.Context, tx *sql.Tx) error {
-	rows, err := tx.QueryContext(ctx, `SELECT proto_json FROM session_checkpoints`)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	referenced := make(map[string]struct{})
-	for rows.Next() {
-		var raw string
-		if err := rows.Scan(&raw); err != nil {
-			return err
-		}
-		var cp v1.CheckpointRecord
-		if err := pjsonUnmarshal.Unmarshal([]byte(raw), &cp); err != nil {
-			continue
-		}
-		for _, ch := range cp.Changes {
-			if ch.Before != nil && ch.Before.Sha256 != "" {
-				referenced[ch.Before.Sha256] = struct{}{}
-			}
-			if ch.After != nil && ch.After.Sha256 != "" {
-				referenced[ch.After.Sha256] = struct{}{}
-			}
-		}
-		for _, snap := range cp.WorkspaceSnapshot {
-			if snap != nil && snap.Sha256 != "" {
-				referenced[snap.Sha256] = struct{}{}
-			}
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	blobRows, err := tx.QueryContext(ctx, `SELECT sha256 FROM checkpoint_blobs`)
-	if err != nil {
-		return err
-	}
-	defer blobRows.Close()
-	var stale []string
-	for blobRows.Next() {
-		var h string
-		if err := blobRows.Scan(&h); err != nil {
-			return err
-		}
-		if _, ok := referenced[h]; !ok {
-			stale = append(stale, h)
-		}
-	}
-	if err := blobRows.Err(); err != nil {
-		return err
-	}
-	for _, h := range stale {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blobs WHERE sha256 = ?`, h); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blobs WHERE sha256 NOT IN (SELECT sha256 FROM checkpoint_blob_refs)`)
+	return err
 }
 
 func (s *SQLiteStore) ListCheckpoints(ctx context.Context, sessionID string) ([]*v1.CheckpointRecord, error) {
@@ -595,6 +585,9 @@ func (s *SQLiteStore) ApplyCheckpointRestore(ctx context.Context, m CheckpointRe
 				if _, err := tx.ExecContext(ctx, `UPDATE session_checkpoints SET proto_json = ? WHERE id = ?`, raw, it.id); err != nil {
 					return nil, err
 				}
+				if err := syncCheckpointBlobRefsTx(ctx, tx, it.cp); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
@@ -680,9 +673,13 @@ func (s *SQLiteStore) ApplyCheckpointRestore(ctx context.Context, m CheckpointRe
 	if err != nil {
 		return nil, err
 	}
+	sumRaw, err := marshalSessionSummaryJSON(detail)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`,
-		newRaw, now, m.SessionID,
+		`UPDATE sessions SET detail_json = ?, summary_json = ?, updated_at_ms = ? WHERE id = ?`,
+		newRaw, sumRaw, now, m.SessionID,
 	); err != nil {
 		return nil, err
 	}
@@ -741,9 +738,13 @@ func (s *SQLiteStore) ApplyGitMutation(
 	if err != nil {
 		return err
 	}
+	sumRaw, err := marshalSessionSummaryJSON(detail)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`,
-		newRaw, now, sessionID,
+		`UPDATE sessions SET detail_json = ?, summary_json = ?, updated_at_ms = ? WHERE id = ?`,
+		newRaw, sumRaw, now, sessionID,
 	); err != nil {
 		return err
 	}

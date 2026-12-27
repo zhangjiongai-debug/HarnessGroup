@@ -38,7 +38,6 @@ final class AppUpdater: ObservableObject {
     @Published var installWhenStaged = false
     // Scheduler + conditional-request state for AppBackgroundUpdate.swift.
     var backgroundLastCheckAt: Date?
-    var backgroundReleasesETag: String?
     var backgroundReleasesPageETags: [String: String] = [:]
     var backgroundReleasesPageCache: [String: Data] = [:]
     var backgroundReleasesCache: Data?

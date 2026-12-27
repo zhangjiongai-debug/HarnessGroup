@@ -9,7 +9,7 @@
 ## 三层架构概览
 
 1. **协议契约层（`proto/` -> `gen/`）**：基于 Protobuf v3 与 ConnectRPC 统一定义接口契约，通过 `make proto`（`buf generate`）一键生成 **Go、Rust、TypeScript（Web 与鸿蒙共用）、Swift、Kotlin、C#** 六套强类型客户端/服务端代码。
-2. **控制层（`control-plane/` — Go `harness-control`）**：进程完全无状态，单端口（HTTP/2 `h2c`）同时兼容 gRPC、ConnectRPC（Proto/JSON）、大产物 HTTP 流传输与静态 Web 服务；默认极简部署内嵌纯 Go SQLite（WAL），生产集群可无状态水平扩展；统一管理加密密钥库、Project/Memory/Skill/MCP 装配、Worker 反向隧道调度、SSH 远程部署与 K8s 环境模板。**控制层不做 LLM 代理网关**，仅在任务下发包内存态下发密钥由工作层直连模型厂商。
+2. **控制层（`control-plane/` — Go `harness-control`）**：单实例控制层，单端口（HTTP/2 `h2c`）同时兼容 gRPC、ConnectRPC（Proto/JSON）、大产物 HTTP 流传输与轻量 Web 状态页；内嵌纯 Go SQLite（WAL 读写分离），统一管理加密密钥库、Project/Memory/Skill/MCP 装配、Worker 反向隧道调度、SSH 远程部署与 K8s 环境模板。**控制层不做 LLM 代理网关**，仅在任务下发包内存态下发密钥由工作层直连模型厂商。
 3. **工作层（`worker/` — Rust `harnessd`）**：完全无状态智能体执行核心，主动反向连接控制层建立双向 gRPC 流隧道（内置 64MB 未确认事件环形重连缓冲），支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三种流式协议，内置 macOS Seatbelt（`sandbox-exec`）终端沙箱与进程组无残留回收（`ProcessGroupGuard`）。
 4. **操作层（`clients/`）**：
    - `clients/apple/`：macOS 原生 SwiftUI 客户端（`HarnessGroup.app`），统一通过 `harness-control` 控制层管理多集群节点与任务流，并内置菜单 **「检查版本更新…」**（对接 GitHub Actions CI/CD 自动发布的 GitHub Releases 一键下载、SHA-256 校验、原子替换并重启更新）。
@@ -55,9 +55,11 @@ make e2e
 open ./dist/HarnessGroup.app
 ```
 
-### 控制端访问与版本升级
+### 控制端访问、鉴权与单实例故障恢复边界
 
 - 控制端默认接受回环地址、`localhost` 和 `--public-url` 中的主机名。远程部署时设置实际访问地址，例如 `--public-url https://control.example.com`，并让反向代理转发该 Host。
+- **全链路鉴权（非回环部署必选）**：通过 `--auth-token`（或 `HARNESS_AUTH_TOKEN`）启用客户端/管理接口 Bearer Token 鉴权，通过 `--worker-auth-token`（或 `HARNESS_WORKER_AUTH_TOKEN`）校验 Worker 隧道握手 `WorkerHello.auth_token`。
+- **单实例运行与恢复边界**：当前控制层的 Worker 反向隧道连接表、内存等待队列与 `EventBus` 均为单进程内存态，配合本地 SQLite WAL 实现单实例部署；控制层重启后会自动从 SQLite 恢复未完成任务状态并与重连的 Worker 对账，但**暂不支持多副本并发主动接管**（高可用多副本租约路由属于后续规划）。
 - 默认拒绝带非空 `Origin` 的请求。浏览器接入时用 `--cors-allowed-origins https://app.example.com,https://admin.example.com` 逐个列出允许的来源，包含协议和非默认端口。原生客户端无需此参数。控制端尚未提供完整的用户鉴权，请限制网络访问并保护 Worker 隧道。
 - 控制端、Worker 与 macOS 客户端需配套升级。QUIC 按会话、节点和用途签发 60 秒的连接票据，已有连接不受票据过期影响。端口映射为每条新连接重新取票。
 - 升级前缺少工作区归属的检查点及换绑前的检查点保留为只读历史。切换项目或更换默认仓库会重置会话的 Git 工作区状态，请先保存未交付的改动。恢复时如缺少所需旧内容，整批写入会在派发前停止。

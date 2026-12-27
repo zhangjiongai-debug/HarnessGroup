@@ -1565,9 +1565,11 @@ final class EndpointStore: ObservableObject {
             sessions = []
             workers = []
             isConnecting = true
+            let connRev = connectionRevision
             Task {
+                guard connRev == connectionRevision else { return }
                 await connectEndpoint(endpointID, focus: true)
-                if isConnected && selectedEndpointID == endpointID {
+                if connRev == connectionRevision && isConnected && selectedEndpointID == endpointID {
                     selectedProjectID = projectID
                     await reloadProjectScopedData(preferredSession: session, create: create)
                 }
@@ -1619,6 +1621,7 @@ final class EndpointStore: ObservableObject {
         recordSelection: Bool = true
     ) async {
         guard let ep = endpoint(for: id) else { return }
+        let startConnRev = connectionRevision
         updateEndpointState(id) {
             $0.isConnecting = true
             $0.connectionError = nil
@@ -1646,7 +1649,9 @@ final class EndpointStore: ObservableObject {
                 $0.isConnecting = false
             }
             Task { await self.refreshReasoningCatalogs(endpointID: id) }
-            if focus {
+            // Item 23: never let a slow endpoint connect returning late steal focus
+            // after the user switched to another endpoint.
+            if focus && startConnRev == connectionRevision && (selectedEndpointID == id || selectedEndpointID.isEmpty) {
                 selectedEndpointID = id
                 evaluatorModelProfileID = evaluatorModels[id] ?? ""
                 if let state = endpointStates[id] {
@@ -1791,6 +1796,7 @@ final class EndpointStore: ObservableObject {
 
     func createChatOnlySession() {
         guard let client = activeClient, isConnected else { return }
+        let epID = selectedEndpointID
         let revision = selectionRevision
         Task {
             do {
@@ -1799,10 +1805,14 @@ final class EndpointStore: ObservableObject {
                     title: "新会话",
                     chatOnly: true
                 )
-                guard client === activeClient, revision == selectionRevision, let summary = created.summary else { return }
+                guard client === activeClient, selectedEndpointID == epID, revision == selectionRevision, let summary = created.summary else { return }
+                // Item 24: update endpointStates[epID].sessions as the single source of truth.
+                updateEndpointState(epID) { state in
+                    state.sessions.removeAll { $0.id == summary.id }
+                    state.sessions.insert(summary, at: 0)
+                }
                 selectedProjectID = summary.projectId
-                sessions.removeAll { $0.id == summary.id }
-                sessions.insert(summary, at: 0)
+                sessions = endpointStates[epID]?.sessions ?? [summary]
                 await selectSession(summary.id)
             } catch {
                 if client === activeClient { connectionError = error.localizedDescription }
@@ -1843,7 +1853,10 @@ final class EndpointStore: ObservableObject {
                 guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return }
                 activeSessionDetail = refreshed
                 applyServerSessionState(refreshed.summary)
-                if let list { sessions = list }
+                if let list {
+                    updateEndpointState(epID) { $0.sessions = list }
+                    sessions = list
+                }
                 memories = mems
                 skills = sks
                 if chatOnly {

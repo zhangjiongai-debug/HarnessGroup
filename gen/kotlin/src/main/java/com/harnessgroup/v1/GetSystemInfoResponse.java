@@ -275,11 +275,13 @@ private static final long serialVersionUID = 0L;
   @SuppressWarnings("serial")
   private volatile java.lang.Object defaultWorkspacePath_ = "";
   /**
-   * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+   * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+   * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+   *     See harness/v1/catalog_cluster.proto;l=28
    * @return The defaultWorkspacePath.
    */
   @java.lang.Override
-  public java.lang.String getDefaultWorkspacePath() {
+  @java.lang.Deprecated public java.lang.String getDefaultWorkspacePath() {
     java.lang.Object ref = defaultWorkspacePath_;
     if (ref instanceof java.lang.String) {
       return (java.lang.String) ref;
@@ -292,11 +294,13 @@ private static final long serialVersionUID = 0L;
     }
   }
   /**
-   * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+   * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+   * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+   *     See harness/v1/catalog_cluster.proto;l=28
    * @return The bytes for defaultWorkspacePath.
    */
   @java.lang.Override
-  public com.google.protobuf.ByteString
+  @java.lang.Deprecated public com.google.protobuf.ByteString
       getDefaultWorkspacePathBytes() {
     java.lang.Object ref = defaultWorkspacePath_;
     if (ref instanceof java.lang.String) {
@@ -1334,10 +1338,12 @@ private static final long serialVersionUID = 0L;
 
     private java.lang.Object defaultWorkspacePath_ = "";
     /**
-     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+     * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+     *     See harness/v1/catalog_cluster.proto;l=28
      * @return The defaultWorkspacePath.
      */
-    public java.lang.String getDefaultWorkspacePath() {
+    @java.lang.Deprecated public java.lang.String getDefaultWorkspacePath() {
       java.lang.Object ref = defaultWorkspacePath_;
       if (!(ref instanceof java.lang.String)) {
         com.google.protobuf.ByteString bs =
@@ -1350,10 +1356,12 @@ private static final long serialVersionUID = 0L;
       }
     }
     /**
-     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+     * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+     *     See harness/v1/catalog_cluster.proto;l=28
      * @return The bytes for defaultWorkspacePath.
      */
-    public com.google.protobuf.ByteString
+    @java.lang.Deprecated public com.google.protobuf.ByteString
         getDefaultWorkspacePathBytes() {
       java.lang.Object ref = defaultWorkspacePath_;
       if (ref instanceof String) {
@@ -1367,11 +1375,13 @@ private static final long serialVersionUID = 0L;
       }
     }
     /**
-     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+     * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+     *     See harness/v1/catalog_cluster.proto;l=28
      * @param value The defaultWorkspacePath to set.
      * @return This builder for chaining.
      */
-    public Builder setDefaultWorkspacePath(
+    @java.lang.Deprecated public Builder setDefaultWorkspacePath(
         java.lang.String value) {
       java.util.Objects.requireNonNull(value);
       defaultWorkspacePath_ = value;
@@ -1380,21 +1390,25 @@ private static final long serialVersionUID = 0L;
       return this;
     }
     /**
-     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+     * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+     *     See harness/v1/catalog_cluster.proto;l=28
      * @return This builder for chaining.
      */
-    public Builder clearDefaultWorkspacePath() {
+    @java.lang.Deprecated public Builder clearDefaultWorkspacePath() {
       defaultWorkspacePath_ = getDefaultInstance().getDefaultWorkspacePath();
       bitField0_ = (bitField0_ & ~0x00000040);
       onChanged();
       return this;
     }
     /**
-     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+     * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+     * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+     *     See harness/v1/catalog_cluster.proto;l=28
      * @param value The bytes for defaultWorkspacePath to set.
      * @return This builder for chaining.
      */
-    public Builder setDefaultWorkspacePathBytes(
+    @java.lang.Deprecated public Builder setDefaultWorkspacePathBytes(
         com.google.protobuf.ByteString value) {
       java.util.Objects.requireNonNull(value);
       checkByteStringIsUtf8(value);

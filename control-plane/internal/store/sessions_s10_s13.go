@@ -442,9 +442,13 @@ func (s *SQLiteStore) DuplicateSession(ctx context.Context, sessionID, customTit
 	if err != nil {
 		return nil, err
 	}
+	sumRaw, err := marshalSessionSummaryJSON(dup)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO sessions(id, project_id, detail_json, warm_worker_id, warm_expires_at_ms, updated_at_ms) VALUES(?, ?, ?, '', 0, ?)`,
-		newID, dup.Summary.ProjectId, raw, now,
+		`INSERT INTO sessions(id, project_id, detail_json, summary_json, warm_worker_id, warm_expires_at_ms, updated_at_ms) VALUES(?, ?, ?, ?, '', 0, ?)`,
+		newID, dup.Summary.ProjectId, raw, sumRaw, now,
 	); err != nil {
 		return nil, err
 	}
@@ -525,6 +529,9 @@ func (s *SQLiteStore) DuplicateSession(ctx context.Context, sessionID, customTit
 			`INSERT INTO session_checkpoints(id, session_id, run_id, seq, kind, created_at_ms, proto_json) VALUES(?, ?, '', ?, ?, ?, ?)`,
 			cp.Id, newID, item.seq, item.kind, item.createdAt, cpJSON,
 		); err != nil {
+			return nil, err
+		}
+		if err := syncCheckpointBlobRefsTx(ctx, tx, &cp); err != nil {
 			return nil, err
 		}
 	}

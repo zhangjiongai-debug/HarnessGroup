@@ -21,12 +21,14 @@ import (
 
 func main() {
 	var (
-		listenAddr     = flag.String("listen", ":8080", "HTTP/2 (h2c) listen address for ConnectRPC, gRPC, artifacts & Web UI")
-		dataDir        = flag.String("data-dir", "./data", "Data directory for embedded SQLite, master key, and artifacts")
-		allowedOrigins = flag.String("cors-allowed-origins", "", "Comma-separated list of trusted HTTP(S) browser origins")
-		publicURL      = flag.String("public-url", "http://127.0.0.1:8080", "Externally reachable base URL advertised to workers")
-		workerBinDir   = flag.String("worker-bin-dir", "./bin", "Directory containing prebuilt harnessd worker binaries for SSH deployment")
-		instanceID     = flag.String("instance-id", "", "Optional stateless control-plane replica identifier")
+		listenAddr      = flag.String("listen", ":8080", "HTTP/2 (h2c) listen address for ConnectRPC, gRPC, artifacts & Web UI")
+		dataDir         = flag.String("data-dir", "./data", "Data directory for embedded SQLite, master key, and artifacts")
+		allowedOrigins  = flag.String("cors-allowed-origins", "", "Comma-separated list of trusted HTTP(S) browser origins")
+		publicURL       = flag.String("public-url", "http://127.0.0.1:8080", "Externally reachable base URL advertised to workers")
+		workerBinDir    = flag.String("worker-bin-dir", "./bin", "Directory containing prebuilt harnessd worker binaries for SSH deployment")
+		instanceID      = flag.String("instance-id", "", "Optional stateless control-plane replica identifier")
+		authToken       = flag.String("auth-token", os.Getenv("HARNESS_AUTH_TOKEN"), "Optional bearer token required on client/admin RPC & HTTP endpoints")
+		workerAuthToken = flag.String("worker-auth-token", os.Getenv("HARNESS_WORKER_AUTH_TOKEN"), "Optional shared secret required in WorkerHello.auth_token on OpenTunnel")
 	)
 	flag.Parse()
 
@@ -50,6 +52,8 @@ func main() {
 		CORSAllowedOrigins: *allowedOrigins,
 		WorkerBinDir:       *workerBinDir,
 		InstanceID:         *instanceID,
+		AuthToken:          *authToken,
+		WorkerAuthToken:    *workerAuthToken,
 		RestartFn: func(exePath string) error {
 			restartExe = exePath
 			if httpServer != nil {

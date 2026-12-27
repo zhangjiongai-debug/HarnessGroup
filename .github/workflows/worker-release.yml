@@ -19,8 +19,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: Compute Worker Version
+    runs-on: ubuntu-latest
+    outputs:
+      app_version: ${{ steps.ver.outputs.app_version }}
+      build_num: ${{ steps.ver.outputs.build_num }}
+      short_sha: ${{ steps.ver.outputs.short_sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute version metadata
+        id: ver
+        run: |
+          set -euo pipefail
+          BASE_VER="$(tr -d '[:space:]' < worker/VERSION)"
+          BUILD_NUM="$(git rev-list --count HEAD)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          APP_VERSION="$(bash scripts/component-version.sh worker "$BASE_VER")"
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build_num=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build Worker (${{ matrix.platform }})
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -70,12 +96,11 @@ jobs:
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
           CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
+          BUILD_NUM: ${{ needs.version.outputs.build_num }}
+          SHORT_SHA: ${{ needs.version.outputs.short_sha }}
         run: |
           set -euo pipefail
-          BASE_VER="$(tr -d '[:space:]' < worker/VERSION)"
-          BUILD_NUM="$(git rev-list --count HEAD)"
-          SHORT_SHA="$(git rev-parse --short HEAD)"
-          APP_VERSION="$(bash scripts/component-version.sh worker "$BASE_VER")"
 
           HARNESS_VERSION="$APP_VERSION" \
           HARNESS_BUILD="$BUILD_NUM" \
@@ -108,7 +133,7 @@ jobs:
 
   release:
     name: Publish Worker Release
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -126,12 +151,11 @@ jobs:
       - name: Generate manifest and publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
+          BUILD_NUM: ${{ needs.version.outputs.build_num }}
+          SHORT_SHA: ${{ needs.version.outputs.short_sha }}
         run: |
           set -euo pipefail
-          BASE_VER="$(tr -d '[:space:]' < worker/VERSION)"
-          BUILD_NUM="$(git rev-list --count HEAD)"
-          SHORT_SHA="$(git rev-parse --short HEAD)"
-          APP_VERSION="$(bash scripts/component-version.sh worker "$BASE_VER")"
           TAG_NAME="worker-v${APP_VERSION}"
           PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 

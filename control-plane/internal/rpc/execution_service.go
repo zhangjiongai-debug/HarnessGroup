@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/http"
 	"os"
 	"sort"
 	"strconv"
@@ -23,7 +24,6 @@ import (
 )
 
 type autoTitlePlan struct {
-	sessionID   string
 	projectID   string
 	auxiliaryID string
 	mainID      string
@@ -55,9 +55,12 @@ type ExecutionService struct {
 	runEventKeepalive time.Duration
 	autoTitleMu       sync.Mutex
 	autoTitles        map[string]autoTitlePlan
+	webhookDispatched sync.Map
+	webhookClient     *http.Client
 }
 
-// CleanupTerminalRun releases in-memory run state on any terminal transition (item 21).
+// CleanupTerminalRun releases in-memory run state on any terminal transition (item 21)
+// and dispatches optional terminal webhooks (G7).
 func (s *ExecutionService) CleanupTerminalRun(runID, _ string) {
 	if runID == "" {
 		return
@@ -66,6 +69,7 @@ func (s *ExecutionService) CleanupTerminalRun(runID, _ string) {
 	delete(s.autoTitles, runID)
 	s.autoTitleMu.Unlock()
 	s.tickets.Delete(runID)
+	s.deliverTerminalWebhook(runID)
 	if s.bus != nil {
 		time.AfterFunc(30*time.Second, func() {
 			s.bus.EvictRun(runID)
@@ -263,7 +267,6 @@ func (s *ExecutionService) SubmitTurn(
 			resolvedChatOnly = true
 		}
 		s.registerAutoTitle(rec.RunId, autoTitlePlan{
-			sessionID:   sessionID,
 			projectID:   resolvedProjectID,
 			auxiliaryID: msg.AuxiliaryModelProfileId,
 			mainID:      msg.MainModelProfileId,

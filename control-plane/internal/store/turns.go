@@ -75,7 +75,11 @@ func saveSession(ctx context.Context, tx *sql.Tx, detail *v1.SessionDetail) erro
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, updated_at_ms = ? WHERE id = ?`, raw, detail.Summary.UpdatedAtUnixMs, detail.Summary.Id)
+	sumRaw, err := marshalSessionSummaryJSON(detail)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE sessions SET detail_json = ?, summary_json = ?, updated_at_ms = ? WHERE id = ?`, raw, sumRaw, detail.Summary.UpdatedAtUnixMs, detail.Summary.Id)
 	return err
 }
 

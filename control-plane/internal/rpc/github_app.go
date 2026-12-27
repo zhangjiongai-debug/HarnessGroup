@@ -371,12 +371,123 @@ func (m *GitHubAppManager) setLastError(msg string) {
 	m.mu.Unlock()
 }
 
+const (
+	projectGitHubAppPolicyPath   = "/api/v1/projects/github-app-policy"
+	projectGitHubAppPolicyPrefix = "project.github_app_policy."
+)
+
+// ProjectGitHubAppPolicy controls per-project isolation for GitHub App token injection (G5).
+type ProjectGitHubAppPolicy struct {
+	ProjectID    string   `json:"project_id"`
+	Enabled      *bool    `json:"enabled,omitempty"`
+	AllowedRepos []string `json:"allowed_repos,omitempty"`
+}
+
+func (m *GitHubAppManager) GetProjectPolicy(ctx context.Context, projectID string) (*ProjectGitHubAppPolicy, error) {
+	if projectID == "" || m.store == nil {
+		return &ProjectGitHubAppPolicy{ProjectID: projectID}, nil
+	}
+	raw, err := m.store.GetMeta(ctx, projectGitHubAppPolicyPrefix+projectID)
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return &ProjectGitHubAppPolicy{ProjectID: projectID}, nil
+	}
+	var pol ProjectGitHubAppPolicy
+	if err := json.Unmarshal([]byte(raw), &pol); err != nil {
+		return &ProjectGitHubAppPolicy{ProjectID: projectID}, nil
+	}
+	pol.ProjectID = projectID
+	return &pol, nil
+}
+
+func (m *GitHubAppManager) SetProjectPolicy(ctx context.Context, pol *ProjectGitHubAppPolicy) error {
+	if pol == nil || strings.TrimSpace(pol.ProjectID) == "" {
+		return errors.New("project_id is required")
+	}
+	var cleaned []string
+	for _, r := range pol.AllowedRepos {
+		if norm := normalizeGitHubRepoSlug(r); norm != "" {
+			cleaned = append(cleaned, norm)
+		}
+	}
+	pol.AllowedRepos = cleaned
+	raw, err := json.Marshal(pol)
+	if err != nil {
+		return err
+	}
+	return m.store.SetMeta(ctx, projectGitHubAppPolicyPrefix+strings.TrimSpace(pol.ProjectID), string(raw))
+}
+
+func (s *CatalogService) projectGitHubAppPolicy(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		pid := strings.TrimSpace(r.URL.Query().Get("project_id"))
+		if pid == "" {
+			writeJSONError(w, http.StatusBadRequest, "invalid_argument", "project_id is required")
+			return
+		}
+		pol, err := s.githubApp.GetProjectPolicy(r.Context(), pid)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "internal", err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(pol)
+	case http.MethodPost:
+		defer r.Body.Close()
+		var pol ProjectGitHubAppPolicy
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&pol); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_argument", "invalid json: "+err.Error())
+			return
+		}
+		if err := s.githubApp.SetProjectPolicy(r.Context(), &pol); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid_argument", err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(pol)
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
 // InjectIntoBundle populates ephemeral GitHub App token fields on TaskDispatchBundle
 // right before dispatch to a worker. Never logs or persists the token.
+// Enforces project-level credential isolation (G5).
 func (m *GitHubAppManager) InjectIntoBundle(ctx context.Context, bundle *v1.TaskDispatchBundle) {
 	if bundle == nil || bundle.CompactContext {
 		return
 	}
+	gitWs := bundle.GetWorkspace().GetGit()
+	if bundle.ProjectId != "" {
+		if pol, err := m.GetProjectPolicy(ctx, bundle.ProjectId); err == nil && pol != nil {
+			if pol.Enabled != nil && !*pol.Enabled {
+				return
+			}
+			if len(pol.AllowedRepos) > 0 {
+				slug := extractGitHubRepoSlug(gitWs.GetRepoUrl())
+				matched := false
+				for _, allowed := range pol.AllowedRepos {
+					if strings.EqualFold(allowed, slug) {
+						matched = true
+						break
+					}
+				}
+				if !matched {
+					return
+				}
+			}
+		}
+		// Do not leak the global GitHub App token to projects using a non-GitHub
+		// repository or their own explicit git credential.
+		if gitWs != nil && strings.TrimSpace(gitWs.RepoUrl) != "" {
+			if !isGitHubHTTPSRepo(gitWs.RepoUrl) || strings.TrimSpace(gitWs.GitSecret) != "" {
+				return
+			}
+		}
+	}
+
 	tok, exp, botName, botEmail, err := m.GetInstallationToken(ctx, false)
 	if err != nil || tok == "" {
 		return
@@ -387,7 +498,7 @@ func (m *GitHubAppManager) InjectIntoBundle(ctx context.Context, bundle *v1.Task
 	bundle.GithubBotEmail = botEmail
 
 	// If workspace is a GitHub HTTPS repo without explicit project git secret, inject token for clone/push.
-	if gitWs := bundle.GetWorkspace().GetGit(); gitWs != nil && gitWs.GitSecret == "" {
+	if gitWs != nil && gitWs.GitSecret == "" {
 		if isGitHubHTTPSRepo(gitWs.RepoUrl) {
 			gitWs.GitUsername = "x-access-token"
 			gitWs.GitSecret = tok
@@ -401,7 +512,30 @@ func isGitHubHTTPSRepo(rawURL string) bool {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
-	return (u.Scheme == "https" || u.Scheme == "http") && (host == "github.com" || strings.HasSuffix(host, ".github.com"))
+	return u.Scheme == "https" && (host == "github.com" || strings.HasSuffix(host, ".github.com"))
+}
+
+func extractGitHubRepoSlug(rawURL string) string {
+	if !isGitHubHTTPSRepo(rawURL) {
+		return ""
+	}
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return ""
+	}
+	return normalizeGitHubRepoSlug(u.Path)
+}
+
+func normalizeGitHubRepoSlug(raw string) string {
+	s := strings.TrimSpace(raw)
+	s = strings.TrimPrefix(s, "/")
+	s = strings.TrimSuffix(s, "/")
+	s = strings.TrimSuffix(s, ".git")
+	parts := strings.Split(s, "/")
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		return ""
+	}
+	return strings.ToLower(parts[0] + "/" + parts[1])
 }
 
 // --- CatalogService RPC handlers ---

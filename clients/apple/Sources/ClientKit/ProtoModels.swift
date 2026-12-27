@@ -392,10 +392,6 @@ struct ChatMessageDTO: Codable, Equatable, Identifiable, Sendable {
         blocks.compactMap(\.text).joined(separator: "\n")
     }
 
-    var thinkingText: String {
-        blocks.compactMap(\.thinking).joined(separator: "\n")
-    }
-
     var hasToolUse: Bool {
         blocks.contains { $0.toolUse != nil }
     }

@@ -228,15 +228,15 @@ fn persist_output(
     {
         return format!("[full tool output could not be saved: {e}]\n{preview}");
     }
+    let total_lines = raw.lines().count();
+    let target = if let Some(client) = client {
+        client.register_spill(id, spill_path, raw);
+        format!("artifact://{id}")
+    } else {
+        spill_path.display().to_string()
+    };
     format!(
-        "<persisted-output>\nFull output: {}\nPreview:\n{}\n</persisted-output>",
-        if let Some(client) = client {
-            client.register_spill(id, spill_path, raw);
-            format!("artifact://{id}")
-        } else {
-            spill_path.display().to_string()
-        },
-        preview
+        "<persisted-output>\nFull output: {target} ({total_lines} lines; use read_file with offset/limit to inspect specific line ranges)\nPreview:\n{preview}\n</persisted-output>",
     )
 }
 

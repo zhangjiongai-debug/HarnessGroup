@@ -847,8 +847,9 @@ func (m *ChatGPTOAuthManager) revocationEndpoint(ctx context.Context) string {
 func (m *ChatGPTOAuthManager) verifyIDTokenSignature(ctx context.Context, jwt string) error {
 	m.mu.Lock()
 	cached := m.jwksCache
+	cachedAt := m.jwksCachedAt
 	m.mu.Unlock()
-	if len(cached) > 0 && verifyRS256JWT(jwt, cached) == nil {
+	if len(cached) > 0 && !cachedAt.IsZero() && m.now().Sub(cachedAt) < 24*time.Hour && verifyRS256JWT(jwt, cached) == nil {
 		return nil
 	}
 

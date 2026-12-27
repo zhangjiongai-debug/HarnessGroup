@@ -76,6 +76,9 @@ struct WorkerArgs {
 
     #[arg(long, env = "HARNESS_QUIC_DISABLE", default_value_t = false)]
     quic_disable: bool,
+
+    #[arg(long, env = "HARNESS_WORKER_AUTH_TOKEN", default_value = "")]
+    auth_token: String,
 }
 
 #[derive(Subcommand, Debug)]
@@ -268,6 +271,7 @@ async fn main() {
         args.quic_listen,
         args.quic_advertise,
         args.quic_disable,
+        args.auth_token,
         shutdown,
     )
     .await;
@@ -284,6 +288,7 @@ async fn run_worker_tunnel_loop(
     quic_listen: String,
     quic_advertise: String,
     quic_disable: bool,
+    auth_token: String,
     shutdown: CancellationToken,
 ) {
     let hostname = read_hostname();
@@ -467,7 +472,7 @@ async fn run_worker_tunnel_loop(
                 api_version: API_VERSION.to_string(),
                 build_version: updater::BUILD_VERSION.to_string(),
                 oneshot_run_id: oneshot_run_id.clone(),
-                auth_token: String::new(),
+                auth_token: auth_token.clone(),
                 build_commit: updater::BUILD_COMMIT.to_string(),
                 sandbox_capabilities: Some(SandboxCapabilities {
                     backend: probed_sandbox.backend.as_str().to_string(),
@@ -579,11 +584,7 @@ async fn run_worker_tunnel_loop(
                         }
                     };
 
-                    if frame.control_seq > 0 {
-                        let _ = stream_tx.try_send(WorkerToControlFrame {
-                            frame: Some(worker_to_control_frame::Frame::AckControlSeq(frame.control_seq)),
-                        });
-                    }
+                    // Item C15: do not emit unused AckControlSeq frames (control plane ignores them).
 
                     match frame.frame {
                         Some(control_to_worker_frame::Frame::Welcome(w)) => {

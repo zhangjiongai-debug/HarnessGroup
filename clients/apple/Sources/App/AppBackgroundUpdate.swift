@@ -13,13 +13,6 @@ extension AppUpdater {
     /// Delay before the first background check after launch.
     static let backgroundInitialDelay: Duration = .seconds(5)
 
-    var backgroundUpdateVersion: String? {
-        switch backgroundUpdate {
-        case .none: return nil
-        case .downloading(let v, _), .ready(let v), .installing(let v): return v
-        }
-    }
-
     var backgroundUpdateReady: Bool {
         if case .ready = backgroundUpdate { return true }
         return false

@@ -708,7 +708,7 @@ fn is_blocked_metadata_host(host: &str) -> bool {
                 }
                 let segs = v6.segments();
                 // AWS IPv6 IMDS fd00:ec2::254 or link-local fe80::/10
-                v6 == "fd00:ec2::254".parse::<std::net::Ipv6Addr>().unwrap()
+                v6 == std::net::Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254)
                     || (segs[0] & 0xffc0) == 0xfe80
             }
         };

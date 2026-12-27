@@ -10,7 +10,13 @@ proto:
 control:
 	mkdir -p bin
 	rm -f bin/harness-control
-	cd control-plane && go build -o ../bin/harness-control ./cmd/harness-control
+	@BASE_VER="$$(tr -d '[:space:]' < control-plane/VERSION)"; \
+	BUILD_NUM="$$(git rev-list --count HEAD 2>/dev/null || echo 0)"; \
+	SHORT_SHA="$$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"; \
+	APP_VERSION="$$(bash scripts/component-version.sh control "$$BASE_VER" 2>/dev/null || echo "$$BASE_VER")"; \
+	cd control-plane && go build \
+		-ldflags="-X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Version=$${APP_VERSION} -X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Build=$${BUILD_NUM} -X github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/updater.Commit=$${SHORT_SHA}" \
+		-o ../bin/harness-control ./cmd/harness-control
 
 worker:
 	cd worker && cargo build --release -p harnessd

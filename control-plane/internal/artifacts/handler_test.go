@@ -25,7 +25,7 @@ func TestArtifactDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	h, err := NewHandler(dir, st, nil)
+	h, err := NewHandler(dir, st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestRunQuotaInterruptionAndRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	h, err := NewHandler(dir, st, nil)
+	h, err := NewHandler(dir, st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestArtifactAuthEnforcement(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	h, err := NewHandler(dir, st, nil)
+	h, err := NewHandler(dir, st)
 	if err != nil {
 		t.Fatal(err)
 	}

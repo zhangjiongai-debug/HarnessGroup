@@ -82,15 +82,19 @@ public interface GetSystemInfoResponseOrBuilder extends
       getArchBytes();
 
   /**
-   * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+   * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+   * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+   *     See harness/v1/catalog_cluster.proto;l=28
    * @return The defaultWorkspacePath.
    */
-  java.lang.String getDefaultWorkspacePath();
+  @java.lang.Deprecated java.lang.String getDefaultWorkspacePath();
   /**
-   * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];</code>
+   * <code>string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];</code>
+   * @deprecated harness.v1.GetSystemInfoResponse.default_workspace_path is deprecated.
+   *     See harness/v1/catalog_cluster.proto;l=28
    * @return The bytes for defaultWorkspacePath.
    */
-  com.google.protobuf.ByteString
+  @java.lang.Deprecated com.google.protobuf.ByteString
       getDefaultWorkspacePathBytes();
 
   /**

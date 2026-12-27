@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/bus"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 )
@@ -34,7 +33,6 @@ type Handler struct {
 	maxSizeBytes int64
 	ttl          time.Duration
 	store        store.Store
-	bus          *bus.EventBus
 	tokenKey     []byte
 }
 
@@ -51,7 +49,7 @@ func loadOrCreateTokenKey(dataDir string) ([]byte, error) {
 	return key, nil
 }
 
-func NewHandler(dataDir string, st store.Store, eb *bus.EventBus) (*Handler, error) {
+func NewHandler(dataDir string, st store.Store) (*Handler, error) {
 	dir := filepath.Join(dataDir, "artifacts")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create artifacts dir: %w", err)
@@ -65,7 +63,6 @@ func NewHandler(dataDir string, st store.Store, eb *bus.EventBus) (*Handler, err
 		maxSizeBytes: store.HardArtifactLimit,
 		ttl:          store.ArtifactTTL,
 		store:        st,
-		bus:          eb,
 		tokenKey:     key,
 	}, nil
 }

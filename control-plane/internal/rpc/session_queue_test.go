@@ -97,7 +97,7 @@ func TestSessionQueue(t *testing.T) {
 	if _, err := svc.store.UpdateRunStatus(t.Context(), a.RunId, v1.RunStatus_RUN_STATUS_RUNNING, worker.WorkerID, "", 0); !errors.Is(err, store.ErrStaleRun) {
 		t.Fatal("reopened finished run")
 	}
-	if _, err := svc.store.UpdateSessionTitle(t.Context(), a.SessionId, "renamed"); err != nil {
+	if _, err := svc.store.UpdateSession(t.Context(), &v1.UpdateSessionRequest{SessionId: a.SessionId, Title: "renamed"}); err != nil {
 		t.Fatal(err)
 	}
 	completeTurn(t, svc, worker, next)

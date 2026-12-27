@@ -30,11 +30,6 @@ struct ProjectSettingsView: View {
         store.allVisibleProjects
     }
 
-    private var selectedScopedProject: ScopedProject? {
-        guard let id = selectedScopedID else { return nil }
-        return allProjects.first(where: { $0.id == id })
-    }
-
     private var currentWorkers: [WorkerNodeInfoDTO] {
         store.workers(for: targetEndpointID)
     }
@@ -287,6 +282,9 @@ struct ProjectSettingsView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        Text("提示：在已有长会话中途调整 MCP 启用范围会在下一轮重建模型前缀缓存。")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     } else {
                         Text("目标控制层未连接或不支持项目级 MCP 策略（需要 API v1.3+）。")
                             .font(.caption)

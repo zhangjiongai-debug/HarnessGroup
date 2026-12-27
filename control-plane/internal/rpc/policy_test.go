@@ -94,7 +94,7 @@ func TestMcpProjectSelectionAndDiscovery(t *testing.T) {
 	svc, w := newQueueService(t)
 	ctx := t.Context()
 	for _, id := range []string{"a", "b"} {
-		if _, err := svc.store.UpsertMcpServer(ctx, &v1.McpServerSpec{Id: id, Name: id, EnabledByDefault: id == "a"}); err != nil {
+		if _, err := svc.store.UpsertStoredMcpServer(ctx, &v1.McpServerSpec{Id: id, Name: id, EnabledByDefault: id == "a"}, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

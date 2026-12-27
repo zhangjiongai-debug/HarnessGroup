@@ -29,27 +29,59 @@ func (s *CatalogService) storageStats(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(stats)
 }
 
+type storageCleanupRequest struct {
+	CleanFinishedRunEvents *bool `json:"clean_finished_run_events"`
+	CleanOrphanBlobs       *bool `json:"clean_orphan_blobs"`
+	CleanExpiredArtifacts  *bool `json:"clean_expired_artifacts"`
+	CleanAllCheckpoints    *bool `json:"clean_all_checkpoints"`
+	Vacuum                 *bool `json:"vacuum"`
+	GraceSeconds           int64 `json:"grace_seconds,omitempty"`
+}
+
 func (s *CatalogService) storageCleanup(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var opts store.StorageCleanupOptions
+	var req storageCleanupRequest
 	if r.Body != nil {
 		defer r.Body.Close()
 		dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
-		if err := dec.Decode(&opts); err != nil && !errors.Is(err, io.EOF) {
+		if err := dec.Decode(&req); err != nil && !errors.Is(err, io.EOF) {
 			writeJSONError(w, http.StatusBadRequest, "invalid_argument", "无效的清理参数: "+err.Error())
 			return
 		}
 	}
-	// If caller sent an empty JSON object {}, apply safe defaults.
-	if !opts.CleanFinishedRunEvents && !opts.CleanOrphanBlobs && !opts.CleanExpiredArtifacts && !opts.CleanAllCheckpoints && !opts.Vacuum {
+	var opts store.StorageCleanupOptions
+	opts.GraceSeconds = req.GraceSeconds
+	// Item 20: distinguish omitted fields / {} (apply safe defaults) from explicit all-false (no-op).
+	if req.CleanFinishedRunEvents == nil &&
+		req.CleanOrphanBlobs == nil &&
+		req.CleanExpiredArtifacts == nil &&
+		req.CleanAllCheckpoints == nil &&
+		req.Vacuum == nil {
 		opts = store.StorageCleanupOptions{
 			CleanFinishedRunEvents: true,
 			CleanOrphanBlobs:       true,
 			CleanExpiredArtifacts:  true,
 			Vacuum:                 true,
+			GraceSeconds:           req.GraceSeconds,
+		}
+	} else {
+		if req.CleanFinishedRunEvents != nil {
+			opts.CleanFinishedRunEvents = *req.CleanFinishedRunEvents
+		}
+		if req.CleanOrphanBlobs != nil {
+			opts.CleanOrphanBlobs = *req.CleanOrphanBlobs
+		}
+		if req.CleanExpiredArtifacts != nil {
+			opts.CleanExpiredArtifacts = *req.CleanExpiredArtifacts
+		}
+		if req.CleanAllCheckpoints != nil {
+			opts.CleanAllCheckpoints = *req.CleanAllCheckpoints
+		}
+		if req.Vacuum != nil {
+			opts.Vacuum = *req.Vacuum
 		}
 	}
 

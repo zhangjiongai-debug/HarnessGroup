@@ -7,16 +7,6 @@ enum SidebarRowText {
     }
 }
 
-/// 左栏行：无底色按钮，鼠标划过时显示浅灰底。
-private struct SidebarRowButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .contentShape(Rectangle())
-            .hoverFill(RoundedRectangle(cornerRadius: 7), opacity: 0.06)
-            .opacity(configuration.isPressed ? 0.65 : 1)
-    }
-}
-
 /// 分组标题（「项目」/「最近会话」）：点击折叠/展开；右侧操作图标只在鼠标放在这一行上时显示。
 private struct SidebarSectionHeader: View {
     let title: String

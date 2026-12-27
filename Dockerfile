@@ -49,4 +49,4 @@ COPY --from=builder /out/harness-control /usr/local/bin/harness-control
 ENV HARNESS_MANAGED_RESTART=1
 EXPOSE 8080
 
-ENTRYPOINT ["/bin/sh", "-c", "exec /usr/local/bin/harness-control --listen :8080 --data-dir /data --public-url \"https://${FLY_APP_NAME}.fly.dev\""]
+ENTRYPOINT ["/bin/sh", "-c", "if [ -n \"${FLY_APP_NAME:-}\" ]; then exec /usr/local/bin/harness-control --listen :8080 --data-dir /data --public-url \"https://${FLY_APP_NAME}.fly.dev\"; else exec /usr/local/bin/harness-control --listen :8080 --data-dir /data; fi"]

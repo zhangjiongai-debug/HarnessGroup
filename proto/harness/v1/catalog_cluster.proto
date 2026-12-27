@@ -26,7 +26,7 @@ message GetSystemInfoResponse {
   string instance_id = 4;
   string os = 5;
   string arch = 6;
-  string default_workspace_path = 7;
+  string default_workspace_path = 7 [deprecated = true];
   int32 online_workers = 8;
   string build_version = 9;
   string build_commit = 10;

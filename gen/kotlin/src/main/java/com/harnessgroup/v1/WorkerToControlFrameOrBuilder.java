@@ -71,15 +71,19 @@ public interface WorkerToControlFrameOrBuilder extends
   com.harnessgroup.v1.TaskCommitBundleOrBuilder getRunCommitOrBuilder();
 
   /**
-   * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];</code>
+   * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];</code>
+   * @deprecated harness.v1.WorkerToControlFrame.ack_control_seq is deprecated.
+   *     See harness/v1/tunnel.proto;l=139
    * @return Whether the ackControlSeq field is set.
    */
-  boolean hasAckControlSeq();
+  @java.lang.Deprecated boolean hasAckControlSeq();
   /**
-   * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq"];</code>
+   * <code>uint64 ack_control_seq = 5 [json_name = "ackControlSeq", deprecated = true];</code>
+   * @deprecated harness.v1.WorkerToControlFrame.ack_control_seq is deprecated.
+   *     See harness/v1/tunnel.proto;l=139
    * @return The ackControlSeq.
    */
-  long getAckControlSeq();
+  @java.lang.Deprecated long getAckControlSeq();
 
   /**
    * <code>.harness.v1.WorkerUpdateReport update_report = 6 [json_name = "updateReport"];</code>

@@ -415,10 +415,6 @@ func (s *CatalogService) transcribe(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func recognize(ctx context.Context, client *http.Client, endpoint, key string, in voiceInput) string {
-	return recognizeWithDiag(ctx, client, endpoint, key, in, "", voiceProfileMeta{ProfileID: in.ProfileID}).Text
-}
-
 func recognizeWithDiag(ctx context.Context, client *http.Client, endpoint, key string, in voiceInput, reqID string, meta voiceProfileMeta) voiceRecognizeResult {
 	type content struct {
 		Type  string            `json:"type"`

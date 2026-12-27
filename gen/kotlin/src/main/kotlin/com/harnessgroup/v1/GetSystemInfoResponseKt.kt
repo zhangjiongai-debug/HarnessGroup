@@ -139,9 +139,9 @@ public object GetSystemInfoResponseKt {
     }
 
     /**
-     * `string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];`
+     * `string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];`
      */
-    public var defaultWorkspacePath: kotlin.String
+    @kotlin.Deprecated(message = "Field defaultWorkspacePath is deprecated") public var defaultWorkspacePath: kotlin.String
       @kotlin.jvm.JvmName("getDefaultWorkspacePath")
         get() = _builder.defaultWorkspacePath
       @kotlin.jvm.JvmName("setDefaultWorkspacePath")
@@ -149,7 +149,7 @@ public object GetSystemInfoResponseKt {
         _builder.defaultWorkspacePath = value
       }
     /**
-     * `string default_workspace_path = 7 [json_name = "defaultWorkspacePath"];`
+     * `string default_workspace_path = 7 [json_name = "defaultWorkspacePath", deprecated = true];`
      */
     public fun clearDefaultWorkspacePath() {
       _builder.clearDefaultWorkspacePath()

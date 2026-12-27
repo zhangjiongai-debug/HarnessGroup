@@ -42,11 +42,6 @@ struct InspectorColumnView: View {
     @EnvironmentObject private var store: EndpointStore
     @Binding var tab: InspectorTab
     @State private var activityFilter: ActivityCategoryDTO? = nil
-    @State private var newMemSlug = ""
-    @State private var newMemName = ""
-    @State private var newMemBody = ""
-    @State private var saving = false
-    @State private var saveError: String?
     @State private var acpAudits: [AcpAuditRecordDTO] = []
     @State private var loadingAcpAudits = false
 
@@ -165,11 +160,6 @@ struct InspectorColumnView: View {
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .alert("保存失败", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text(saveError ?? "")
-        }
     }
 
     @ViewBuilder private var overview: some View {

@@ -429,15 +429,16 @@ impl BrowserManager {
                             keepalive_tid = created.get("targetId").and_then(Value::as_str).map(String::from);
                         }
                     }
-                    cdp::append_browser_debug_log(&format!(
-                        "Startup target cleanup: keepalive={keepalive_tid:?} total_pages={}",
-                        page_targets.len()
-                    ));
-                    for (tid, url) in page_targets {
+                    tracing::debug!(
+                        keepalive = ?keepalive_tid,
+                        total_pages = page_targets.len(),
+                        "Startup target cleanup"
+                    );
+                    for (tid, _url) in page_targets {
                         if keepalive_tid.as_deref() == Some(tid.as_str()) {
                             continue;
                         }
-                        cdp::append_browser_debug_log(&format!("Closing leftover startup tab tid={tid} url={url}"));
+                        tracing::debug!(tid = %tid, "Closing leftover startup tab");
                         let _ = conn
                             .send(
                                 "Target.closeTarget",
@@ -489,9 +490,6 @@ impl BrowserManager {
             exit_status = ?exit_status,
             "Browser CDP connection closed"
         );
-        cdp::append_browser_debug_log(&format!(
-            "Browser CDP connection closed sessions={closed_sessions:?} pid={child_pid:?} exit_status={exit_status:?}"
-        ));
         if exit_status.is_none() {
             if let Some(p) = proc_opt {
                 let mut guard = self.inner.lock().await;
@@ -2447,9 +2445,6 @@ struct LocatedElement {
     y: f64,
     #[serde(default)]
     text: String,
-    #[serde(default)]
-    #[allow(dead_code)]
-    tag: String,
     #[serde(rename = "type", default)]
     input_type: String,
     #[serde(default)]

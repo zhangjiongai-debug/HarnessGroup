@@ -195,13 +195,7 @@ func (s *ClusterAdminService) UpsertEnvTemplate(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("template is required"))
 	}
 	tmpl := req.Msg.Template
-	if tmpl.DockerfileContent != "" {
-		_, hash, tag := deploy.SynthesizeWorkerDockerfile(tmpl.DockerfileContent, "")
-		tmpl.LastBuiltHash = hash
-		if tmpl.LastImageRef == "" {
-			tmpl.LastImageRef = tag
-		}
-	}
+	// Item C14: do not fabricate LastBuiltHash / LastImageRef without a real image build.
 	saved, err := s.store.UpsertEnvTemplate(ctx, tmpl)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)

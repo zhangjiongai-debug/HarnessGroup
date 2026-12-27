@@ -246,11 +246,17 @@ func (s *CatalogService) DeleteSession(
 	} else if reserved {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("请先停止对应队友"))
 	}
+	runIDs, _ := s.store.ListSessionRunIDs(ctx, req.Msg.SessionId)
 	if err := s.store.DeleteSession(ctx, req.Msg.SessionId); err != nil {
 		if errors.Is(err, store.ErrSessionBusy) {
 			return nil, connect.NewError(connect.CodeAborted, err)
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if s.exec != nil && s.exec.bus != nil {
+		for _, rid := range runIDs {
+			s.exec.bus.EvictRun(rid)
+		}
 	}
 	return connect.NewResponse(&v1.DeleteSessionResponse{Ok: true}), nil
 }

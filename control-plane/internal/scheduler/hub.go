@@ -750,6 +750,11 @@ func (h *Hub) drainPendingLocked() {
 	remaining := h.pending[:0]
 	for _, qt := range h.pending {
 		if w := h.pickWorkerLocked(qt.bundle, qt.warmWorkerID); w != nil && h.assignToWorkerLocked(w, qt.bundle) {
+			diag.Log("run_dequeued", map[string]any{
+				"run_id":    qt.bundle.RunId,
+				"worker_id": w.WorkerID,
+				"wait_ms":   time.Since(qt.enqueuedAt).Milliseconds(),
+			})
 			go func(runID, workerID string) {
 				_, _ = h.store.UpdateRunStatus(context.Background(), runID, v1.RunStatus_RUN_STATUS_MATERIALIZING, workerID, "", 0)
 			}(qt.bundle.RunId, w.WorkerID)

@@ -201,66 +201,66 @@ public final class Tunnel extends com.google.protobuf.GeneratedFile {
         "ind\022\034\n\tstreaming\030\003 \001(\010R\tstreaming\022=\n\ncon" +
         "troller\030\004 \001(\0162\035.harness.v1.BrowserContro" +
         "llerR\ncontroller\0223\n\005input\030\005 \001(\0132\035.harnes" +
-        "s.v1.BrowserInputEventR\005input\"\327\004\n\024Worker" +
+        "s.v1.BrowserInputEventR\005input\"\333\004\n\024Worker" +
         "ToControlFrame\022/\n\005hello\030\001 \001(\0132\027.harness." +
         "v1.WorkerHelloH\000R\005hello\022;\n\theartbeat\030\002 \001" +
         "(\0132\033.harness.v1.WorkerHeartbeatH\000R\theart" +
         "beat\0223\n\trun_event\030\003 \001(\0132\024.harness.v1.Run" +
         "EventH\000R\010runEvent\022=\n\nrun_commit\030\004 \001(\0132\034." +
         "harness.v1.TaskCommitBundleH\000R\trunCommit" +
-        "\022(\n\017ack_control_seq\030\005 \001(\004H\000R\rackControlS" +
-        "eq\022E\n\rupdate_report\030\006 \001(\0132\036.harness.v1.W" +
-        "orkerUpdateReportH\000R\014updateReport\022]\n\027wor" +
-        "kspace_action_result\030\007 \001(\0132#.harness.v1." +
-        "WorkspaceActionResponseH\000R\025workspaceActi" +
-        "onResult\022G\n\016browser_stream\030\010 \001(\0132\036.harne" +
-        "ss.v1.BrowserStreamEventH\000R\rbrowserStrea" +
-        "m\022;\n\007refresh\030\t \001(\0132\037.harness.v1.TokenRef" +
-        "reshRequestH\000R\007refreshB\007\n\005frame\"\200\007\n\024Cont" +
-        "rolToWorkerFrame\022\037\n\013control_seq\030\001 \001(\004R\nc" +
-        "ontrolSeq\0222\n\007welcome\030\002 \001(\0132\026.harness.v1." +
-        "WelcomeAckH\000R\007welcome\022C\n\014dispatch_run\030\003 " +
-        "\001(\0132\036.harness.v1.TaskDispatchBundleH\000R\013d" +
-        "ispatchRun\022N\n\021resolve_interrupt\030\004 \001(\0132\037." +
-        "harness.v1.InterruptResolutionH\000R\020resolv" +
-        "eInterrupt\022$\n\rcancel_run_id\030\005 \001(\tH\000R\013can" +
-        "celRunId\022$\n\rack_event_seq\030\006 \001(\004H\000R\013ackEv" +
-        "entSeq\022F\n\rupdate_worker\030\007 \001(\0132\037.harness." +
-        "v1.WorkerUpdateCommandH\000R\014updateWorker\022-" +
-        "\n\007run_ack\030\010 \001(\0132\022.harness.v1.RunAckH\000R\006r" +
-        "unAck\022J\n\014revoke_grant\030\t \001(\0132%.harness.v1" +
-        ".RevokeSessionGrantCommandH\000R\013revokeGran" +
-        "t\022@\n\tretry_mcp\030\n \001(\0132!.harness.v1.RetryM" +
-        "cpServerCommandH\000R\010retryMcp\022O\n\020workspace" +
-        "_action\030\013 \001(\0132\".harness.v1.WorkspaceActi" +
-        "onRequestH\000R\017workspaceAction\022E\n\017browser_" +
-        "command\030\014 \001(\0132\032.harness.v1.BrowserComman" +
-        "dH\000R\016browserCommand\022@\n\trefreshed\030\r \001(\0132 " +
-        ".harness.v1.TokenRefreshResponseH\000R\trefr" +
-        "eshed\022J\n\013cancel_task\030\016 \001(\0132\'.harness.v1." +
-        "CancelBackgroundTaskRequestH\000R\ncancelTas" +
-        "kB\007\n\005frame\"j\n\023TokenRefreshRequest\022\025\n\006run" +
-        "_id\030\001 \001(\tR\005runId\022\035\n\nprofile_id\030\002 \001(\tR\tpr" +
-        "ofileId\022\035\n\nrequest_id\030\003 \001(\tR\trequestId\"n" +
-        "\n\024TokenRefreshResponse\022\035\n\nrequest_id\030\001 \001" +
-        "(\tR\trequestId\022!\n\014access_token\030\002 \001(\tR\013acc" +
-        "essToken\022\024\n\005error\030\003 \001(\tR\005error*\262\001\n\023Works" +
-        "paceActionKind\022%\n!WORKSPACE_ACTION_KIND_" +
-        "UNSPECIFIED\020\000\022,\n(WORKSPACE_ACTION_KIND_C" +
-        "APTURE_CHECKPOINT\020\001\022\'\n#WORKSPACE_ACTION_" +
-        "KIND_RESTORE_FILES\020\002\022\035\n\031WORKSPACE_ACTION" +
-        "_KIND_GIT\020\003*\320\001\n\022BrowserCommandKind\022$\n BR" +
-        "OWSER_COMMAND_KIND_UNSPECIFIED\020\000\022&\n\"BROW" +
-        "SER_COMMAND_KIND_SET_STREAMING\020\001\022\'\n#BROW" +
-        "SER_COMMAND_KIND_SET_CONTROLLER\020\002\022\036\n\032BRO" +
-        "WSER_COMMAND_KIND_INPUT\020\003\022#\n\037BROWSER_COM" +
-        "MAND_KIND_CLOSE_PAGE\020\0042k\n\023WorkerTunnelSe" +
-        "rvice\022T\n\nOpenTunnel\022 .harness.v1.WorkerT" +
-        "oControlFrame\032 .harness.v1.ControlToWork" +
-        "erFrame(\0010\001Br\n\023com.harnessgroup.v1P\001ZFgi" +
-        "thub.com/zhangjiongai-debug/HarnessGroup" +
-        "/gen/go/harness/v1;harnessv1\252\002\nHarness.V" +
-        "1\272\002\003HV1b\006proto3"
+        "\022,\n\017ack_control_seq\030\005 \001(\004B\002\030\001H\000R\rackCont" +
+        "rolSeq\022E\n\rupdate_report\030\006 \001(\0132\036.harness." +
+        "v1.WorkerUpdateReportH\000R\014updateReport\022]\n" +
+        "\027workspace_action_result\030\007 \001(\0132#.harness" +
+        ".v1.WorkspaceActionResponseH\000R\025workspace" +
+        "ActionResult\022G\n\016browser_stream\030\010 \001(\0132\036.h" +
+        "arness.v1.BrowserStreamEventH\000R\rbrowserS" +
+        "tream\022;\n\007refresh\030\t \001(\0132\037.harness.v1.Toke" +
+        "nRefreshRequestH\000R\007refreshB\007\n\005frame\"\200\007\n\024" +
+        "ControlToWorkerFrame\022\037\n\013control_seq\030\001 \001(" +
+        "\004R\ncontrolSeq\0222\n\007welcome\030\002 \001(\0132\026.harness" +
+        ".v1.WelcomeAckH\000R\007welcome\022C\n\014dispatch_ru" +
+        "n\030\003 \001(\0132\036.harness.v1.TaskDispatchBundleH" +
+        "\000R\013dispatchRun\022N\n\021resolve_interrupt\030\004 \001(" +
+        "\0132\037.harness.v1.InterruptResolutionH\000R\020re" +
+        "solveInterrupt\022$\n\rcancel_run_id\030\005 \001(\tH\000R" +
+        "\013cancelRunId\022$\n\rack_event_seq\030\006 \001(\004H\000R\013a" +
+        "ckEventSeq\022F\n\rupdate_worker\030\007 \001(\0132\037.harn" +
+        "ess.v1.WorkerUpdateCommandH\000R\014updateWork" +
+        "er\022-\n\007run_ack\030\010 \001(\0132\022.harness.v1.RunAckH" +
+        "\000R\006runAck\022J\n\014revoke_grant\030\t \001(\0132%.harnes" +
+        "s.v1.RevokeSessionGrantCommandH\000R\013revoke" +
+        "Grant\022@\n\tretry_mcp\030\n \001(\0132!.harness.v1.Re" +
+        "tryMcpServerCommandH\000R\010retryMcp\022O\n\020works" +
+        "pace_action\030\013 \001(\0132\".harness.v1.Workspace" +
+        "ActionRequestH\000R\017workspaceAction\022E\n\017brow" +
+        "ser_command\030\014 \001(\0132\032.harness.v1.BrowserCo" +
+        "mmandH\000R\016browserCommand\022@\n\trefreshed\030\r \001" +
+        "(\0132 .harness.v1.TokenRefreshResponseH\000R\t" +
+        "refreshed\022J\n\013cancel_task\030\016 \001(\0132\'.harness" +
+        ".v1.CancelBackgroundTaskRequestH\000R\ncance" +
+        "lTaskB\007\n\005frame\"j\n\023TokenRefreshRequest\022\025\n" +
+        "\006run_id\030\001 \001(\tR\005runId\022\035\n\nprofile_id\030\002 \001(\t" +
+        "R\tprofileId\022\035\n\nrequest_id\030\003 \001(\tR\trequest" +
+        "Id\"n\n\024TokenRefreshResponse\022\035\n\nrequest_id" +
+        "\030\001 \001(\tR\trequestId\022!\n\014access_token\030\002 \001(\tR" +
+        "\013accessToken\022\024\n\005error\030\003 \001(\tR\005error*\262\001\n\023W" +
+        "orkspaceActionKind\022%\n!WORKSPACE_ACTION_K" +
+        "IND_UNSPECIFIED\020\000\022,\n(WORKSPACE_ACTION_KI" +
+        "ND_CAPTURE_CHECKPOINT\020\001\022\'\n#WORKSPACE_ACT" +
+        "ION_KIND_RESTORE_FILES\020\002\022\035\n\031WORKSPACE_AC" +
+        "TION_KIND_GIT\020\003*\320\001\n\022BrowserCommandKind\022$" +
+        "\n BROWSER_COMMAND_KIND_UNSPECIFIED\020\000\022&\n\"" +
+        "BROWSER_COMMAND_KIND_SET_STREAMING\020\001\022\'\n#" +
+        "BROWSER_COMMAND_KIND_SET_CONTROLLER\020\002\022\036\n" +
+        "\032BROWSER_COMMAND_KIND_INPUT\020\003\022#\n\037BROWSER" +
+        "_COMMAND_KIND_CLOSE_PAGE\020\0042k\n\023WorkerTunn" +
+        "elService\022T\n\nOpenTunnel\022 .harness.v1.Wor" +
+        "kerToControlFrame\032 .harness.v1.ControlTo" +
+        "WorkerFrame(\0010\001Br\n\023com.harnessgroup.v1P\001" +
+        "ZFgithub.com/zhangjiongai-debug/HarnessG" +
+        "roup/gen/go/harness/v1;harnessv1\252\002\nHarne" +
+        "ss.V1\272\002\003HV1b\006proto3"
       };
       descriptor = com.google.protobuf.Descriptors.FileDescriptor
         .internalBuildGeneratedFileFrom(descriptorData,

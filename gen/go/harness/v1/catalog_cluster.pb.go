@@ -111,10 +111,11 @@ type GetSystemInfoResponse struct {
 	InstanceId           string                 `protobuf:"bytes,4,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
 	Os                   string                 `protobuf:"bytes,5,opt,name=os,proto3" json:"os,omitempty"`
 	Arch                 string                 `protobuf:"bytes,6,opt,name=arch,proto3" json:"arch,omitempty"`
-	DefaultWorkspacePath string                 `protobuf:"bytes,7,opt,name=default_workspace_path,json=defaultWorkspacePath,proto3" json:"default_workspace_path,omitempty"`
-	OnlineWorkers        int32                  `protobuf:"varint,8,opt,name=online_workers,json=onlineWorkers,proto3" json:"online_workers,omitempty"`
-	BuildVersion         string                 `protobuf:"bytes,9,opt,name=build_version,json=buildVersion,proto3" json:"build_version,omitempty"`
-	BuildCommit          string                 `protobuf:"bytes,10,opt,name=build_commit,json=buildCommit,proto3" json:"build_commit,omitempty"`
+	// Deprecated: Marked as deprecated in harness/v1/catalog_cluster.proto.
+	DefaultWorkspacePath string `protobuf:"bytes,7,opt,name=default_workspace_path,json=defaultWorkspacePath,proto3" json:"default_workspace_path,omitempty"`
+	OnlineWorkers        int32  `protobuf:"varint,8,opt,name=online_workers,json=onlineWorkers,proto3" json:"online_workers,omitempty"`
+	BuildVersion         string `protobuf:"bytes,9,opt,name=build_version,json=buildVersion,proto3" json:"build_version,omitempty"`
+	BuildCommit          string `protobuf:"bytes,10,opt,name=build_commit,json=buildCommit,proto3" json:"build_commit,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -191,6 +192,7 @@ func (x *GetSystemInfoResponse) GetArch() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in harness/v1/catalog_cluster.proto.
 func (x *GetSystemInfoResponse) GetDefaultWorkspacePath() string {
 	if x != nil {
 		return x.DefaultWorkspacePath
@@ -6855,7 +6857,7 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\n" +
 	" harness/v1/catalog_cluster.proto\x12\n" +
 	"harness.v1\x1a\x16harness/v1/types.proto\x1a\x1aharness/v1/execution.proto\"\x16\n" +
-	"\x14GetSystemInfoRequest\"\x86\x03\n" +
+	"\x14GetSystemInfoRequest\"\x8a\x03\n" +
 	"\x15GetSystemInfoResponse\x12\x1f\n" +
 	"\vapi_version\x18\x01 \x01(\tR\n" +
 	"apiVersion\x124\n" +
@@ -6864,8 +6866,8 @@ const file_harness_v1_catalog_cluster_proto_rawDesc = "" +
 	"\vinstance_id\x18\x04 \x01(\tR\n" +
 	"instanceId\x12\x0e\n" +
 	"\x02os\x18\x05 \x01(\tR\x02os\x12\x12\n" +
-	"\x04arch\x18\x06 \x01(\tR\x04arch\x124\n" +
-	"\x16default_workspace_path\x18\a \x01(\tR\x14defaultWorkspacePath\x12%\n" +
+	"\x04arch\x18\x06 \x01(\tR\x04arch\x128\n" +
+	"\x16default_workspace_path\x18\a \x01(\tB\x02\x18\x01R\x14defaultWorkspacePath\x12%\n" +
 	"\x0eonline_workers\x18\b \x01(\x05R\ronlineWorkers\x12#\n" +
 	"\rbuild_version\x18\t \x01(\tR\fbuildVersion\x12!\n" +
 	"\fbuild_commit\x18\n" +

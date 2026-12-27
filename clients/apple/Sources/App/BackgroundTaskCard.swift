@@ -5,7 +5,6 @@ struct BackgroundTaskCard: View {
     let task: BackgroundTaskDTO
     @State private var prompt = ""
     private var running: Bool { task.status == "running" }
-    private var child: Bool { task.kind == "subagent" }
     private var isAcp: Bool { task.kind == "acp" }
     private var canResumeAcp: Bool {
         guard isAcp,
@@ -25,8 +24,8 @@ struct BackgroundTaskCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label(
-                    isAcp ? "外部智能体" : (child ? "子任务" : "后台命令"),
-                    systemImage: isAcp ? "person.badge.shield.checkmark" : (child ? "person.2" : "terminal")
+                    isAcp ? "外部智能体" : "后台命令",
+                    systemImage: isAcp ? "person.badge.shield.checkmark" : "terminal"
                 )
                 Text(status).foregroundStyle(task.status == "failed" ? Color.red : Color.secondary)
                 Spacer()
@@ -36,7 +35,7 @@ struct BackgroundTaskCard: View {
                 }
                 if running {
                     Button("取消") { Task { await store.cancelTask(task) } }
-                } else if !child && !isAcp { Text("退出码 \(task.exitCode ?? 0)") }
+                } else if !isAcp { Text("退出码 \(task.exitCode ?? 0)") }
             }
             Text(task.id).font(.caption.monospaced()).foregroundStyle(.secondary)
             if let step = task.steps?.last { Text(step) }
@@ -62,9 +61,9 @@ struct BackgroundTaskCard: View {
                             NSPasteboard.general.setString(patch, forType: .string)
                         }
                     }
-                    if (child || canResumeAcp) && !running {
+                    if canResumeAcp && !running {
                         TextField("追加要求", text: $prompt, axis: .vertical)
-                        Button(isAcp ? "请主模型继续外部智能体会话" : "请主模型继续子任务") {
+                        Button("请主模型继续外部智能体会话") {
                             store.resumeTask(task, prompt: prompt)
                             prompt = ""
                         }.disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.submitting)

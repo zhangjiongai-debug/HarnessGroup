@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"io"
 	"strconv"
@@ -22,10 +23,11 @@ type WorkerTunnelService struct {
 	oauth         *ChatGPTOAuthManager
 	store         store.Store
 	bus           *bus.EventBus
-	hub           *scheduler.Hub
-	reconGrace    time.Duration
-	onRunComplete func(runID, sessionID string)
-	onRunTerminal func(runID, sessionID string)
+	hub             *scheduler.Hub
+	reconGrace      time.Duration
+	workerAuthToken string
+	onRunComplete   func(runID, sessionID string)
+	onRunTerminal   func(runID, sessionID string)
 }
 
 func NewWorkerTunnelService(st store.Store, eb *bus.EventBus, hub *scheduler.Hub) *WorkerTunnelService {
@@ -49,6 +51,11 @@ func (s *WorkerTunnelService) OpenTunnel(
 	helloFrame, ok := first.Frame.(*v1.WorkerToControlFrame_Hello)
 	if !ok || helloFrame.Hello == nil || helloFrame.Hello.WorkerId == "" {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("first tunnel frame must be WorkerHello with worker_id"))
+	}
+	if s.workerAuthToken != "" {
+		if subtle.ConstantTimeCompare([]byte(helloFrame.Hello.AuthToken), []byte(s.workerAuthToken)) != 1 {
+			return connect.NewError(connect.CodeUnauthenticated, errors.New("invalid worker auth_token"))
+		}
 	}
 
 	conn := s.hub.Register(helloFrame.Hello)

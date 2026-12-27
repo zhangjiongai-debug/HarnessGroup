@@ -75,7 +75,7 @@ func TestBatch3SkillScopeOwnershipEnforcement(t *testing.T) {
 func TestBatch3InlineDispatchSanitizesMcpAcpHooksAndMintsSeparateTokens(t *testing.T) {
 	ctx := t.Context()
 	st, _, hub, _, svc := newTestServices(t)
-	artH, err := artifacts.NewHandler(t.TempDir(), st, nil)
+	artH, err := artifacts.NewHandler(t.TempDir(), st)
 	if err != nil {
 		t.Fatal(err)
 	}

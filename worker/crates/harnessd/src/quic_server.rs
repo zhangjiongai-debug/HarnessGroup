@@ -438,6 +438,7 @@ impl QuicDirectServer {
         })
     }
 
+    #[cfg(test)]
     pub fn publish_browser_event(&self, ev: BrowserStreamEvent) {
         let _ = self.browser_tx.send(ev);
     }

@@ -156,7 +156,7 @@ func TestVoiceRecognition(t *testing.T) {
 			}
 			return 200, `{"output":{"choices":[{"message":{"content":[{"text":"在 HarnessGroup 里"},{"text":"运行 Go tests。"}]}}]}}`
 		})}
-		text := recognize(context.Background(), client, "https://dashscope.aliyuncs.com/test", "model-key", voiceInput{Audio: []byte("wav"), Context: []string{strings.Repeat("词", 450), "a", "b", "c", "d", "e"}})
+		text := recognizeWithDiag(context.Background(), client, "https://dashscope.aliyuncs.com/test", "model-key", voiceInput{Audio: []byte("wav"), Context: []string{strings.Repeat("词", 450), "a", "b", "c", "d", "e"}}, "", voiceProfileMeta{}).Text
 		if status == 401 {
 			if text != "" || calls != 1 {
 				t.Fatal("retried auth error")
