@@ -830,7 +830,7 @@ mod tests {
                     }
                 }
             }
-            let sse = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"fallback-ok\"}\n\ndata: [DONE]\n\n";
+            let sse = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"fallback-ok\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[]}}\n\ndata: [DONE]\n\n";
             let resp = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{sse}",
                 sse.len()
@@ -877,5 +877,49 @@ mod tests {
             })
             .collect();
         assert_eq!(text, "fallback-ok");
+    }
+    #[tokio::test]
+    async fn disconnect_after_valid_tool_json_is_not_success() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (tcp, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+            ws.next().await.unwrap().unwrap();
+            for event in [
+                json!({"type":"response.output_item.added","item":{"id":"i","call_id":"c","type":"function_call","name":"write_file"}}),
+                json!({"type":"response.function_call_arguments.delta","item_id":"i","delta":"{}","usage":{"input_tokens":8}}),
+            ] {
+                ws.send(Message::Text(event.to_string().into()))
+                    .await
+                    .unwrap();
+            }
+            ws.close(None).await.unwrap();
+        });
+        let ep = ModelEndpoint {
+            kind: ProviderKind::Chatgpt as i32,
+            base_url: format!("ws://{addr}/v1"),
+            api_key: "test".into(),
+            model: "gpt-6.3-astra".into(),
+            stream: true,
+            ..Default::default()
+        };
+        let req = LlmRequest {
+            system: "static".into(),
+            messages: vec![],
+            tools: vec![],
+            prompt_cache_key: Some("test-ws".into()),
+            runtime_context: None,
+            is_main_turn: true,
+            comparison_response_id: None,
+        };
+        let err = LlmClient::new()
+            .complete_streaming(&ep, &req, &CancellationToken::new(), |_| {})
+            .await
+            .unwrap_err();
+        assert!(err.is_retryable());
+        assert!(
+            matches!(err, crate::LlmError::StreamFailure { usage, .. } if usage.input_tokens == 8)
+        );
     }
 }

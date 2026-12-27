@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -94,6 +96,13 @@ func (s *ExecutionService) ListCheckpoints(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	identity, err := s.store.WorkspaceIdentity(ctx, sessionID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	for _, cp := range cps {
+		cp.ReadOnly = !identity.Matches(cp)
+	}
 	// Return newest first (matching HarnessStudio CheckpointStore.list).
 	reversed := make([]*v1.CheckpointRecord, len(cps))
 	for i := range cps {
@@ -131,6 +140,10 @@ func (s *ExecutionService) CreateManualCheckpoint(
 	if !idle {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, store.ErrSessionBusy)
 	}
+	identity, err := s.store.WorkspaceIdentity(ctx, sessionID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
 	sess, err := s.store.GetSession(ctx, sessionID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -149,6 +162,9 @@ func (s *ExecutionService) CreateManualCheckpoint(
 		warmWorker, _ := s.store.GetSessionWarmWorker(ctx, sessionID, time.Now().UnixMilli())
 		actionCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
+		if err := s.checkDispatchWorkspace(ctx, sessionID, identity, sess, ws); err != nil {
+			return nil, err
+		}
 		resp, err := s.hub.ExecuteWorkspaceAction(actionCtx, &v1.WorkspaceActionRequest{
 			ActionId:          uuid.NewString(),
 			SessionId:         sessionID,
@@ -183,6 +199,9 @@ func (s *ExecutionService) CreateManualCheckpoint(
 		}
 		tree := make(map[string]*v1.FileSnapshot)
 		for _, rec := range existing {
+			if !identity.Matches(rec) {
+				continue
+			}
 			if rec.Kind == v1.CheckpointKind_CHECKPOINT_KIND_MANUAL && len(rec.WorkspaceSnapshot) > 0 {
 				tree = make(map[string]*v1.FileSnapshot, len(rec.WorkspaceSnapshot))
 				for k, v := range rec.WorkspaceSnapshot {
@@ -190,7 +209,7 @@ func (s *ExecutionService) CreateManualCheckpoint(
 				}
 			} else if rec.Kind == v1.CheckpointKind_CHECKPOINT_KIND_TOOL {
 				for _, ch := range rec.Changes {
-					if ch.After != nil {
+					if store.SnapshotExists(ch.After) {
 						tree[ch.RelativePath] = ch.After
 					} else {
 						delete(tree, ch.RelativePath)
@@ -214,8 +233,9 @@ func (s *ExecutionService) CreateManualCheckpoint(
 		}
 	}
 
+	identity.Bind(cp)
 	if err := s.store.SaveCheckpoint(ctx, sessionID, cp, blobs); err != nil {
-		if errors.Is(err, store.ErrSessionBusy) {
+		if errors.Is(err, store.ErrSessionBusy) || errors.Is(err, store.ErrWorkspaceChanged) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -237,7 +257,7 @@ func (s *ExecutionService) GetCheckpointDiff(
 	}
 	cpID := strings.TrimSpace(req.Msg.CheckpointId)
 	compareID := strings.TrimSpace(req.Msg.CompareToCheckpointId)
-	relPath := strings.TrimSpace(req.Msg.RelativePath)
+	relPath := req.Msg.RelativePath
 
 	if cpID == "" {
 		// Net session diff (for one path or all paths).
@@ -273,7 +293,7 @@ func (s *ExecutionService) GetCheckpointDiff(
 			if c.Current != nil {
 				newBytes = blobs[c.Current.Sha256]
 			}
-			diffs = append(diffs, store.ComputeUnifiedDiff(c.RelativePath, "", oldBytes, newBytes, c.Baseline != nil, c.Current != nil))
+			diffs = append(diffs, store.ComputeUnifiedDiff(c.RelativePath, "", oldBytes, newBytes, store.SnapshotExists(c.Baseline), store.SnapshotExists(c.Current)))
 		}
 		return connect.NewResponse(&v1.GetCheckpointDiffResponse{Diffs: diffs}), nil
 	}
@@ -336,7 +356,7 @@ func (s *ExecutionService) GetCheckpointDiff(
 			if rok && r != nil {
 				newBytes = blobs[r.Sha256]
 			}
-			diffs = append(diffs, store.ComputeUnifiedDiff(p, "", oldBytes, newBytes, lok && l != nil, rok && r != nil))
+			diffs = append(diffs, store.ComputeUnifiedDiff(p, "", oldBytes, newBytes, store.SnapshotExists(l), store.SnapshotExists(r)))
 		}
 		return connect.NewResponse(&v1.GetCheckpointDiffResponse{Diffs: diffs}), nil
 	}
@@ -367,7 +387,7 @@ func (s *ExecutionService) GetCheckpointDiff(
 		if ch.After != nil {
 			newBytes = blobs[ch.After.Sha256]
 		}
-		diffs = append(diffs, store.ComputeUnifiedDiff(ch.RelativePath, "", oldBytes, newBytes, ch.Before != nil, ch.After != nil))
+		diffs = append(diffs, store.ComputeUnifiedDiff(ch.RelativePath, "", oldBytes, newBytes, store.SnapshotExists(ch.Before), store.SnapshotExists(ch.After)))
 	}
 	return connect.NewResponse(&v1.GetCheckpointDiffResponse{Diffs: diffs}), nil
 }
@@ -415,6 +435,10 @@ func (s *ExecutionService) RestoreCheckpoint(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, store.ErrSessionBusy)
 	}
 
+	identity, err := s.store.WorkspaceIdentity(ctx, sessionID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
 	cps, err := s.store.ListCheckpoints(ctx, sessionID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -430,8 +454,11 @@ func (s *ExecutionService) RestoreCheckpoint(
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("找不到检查点 %s", cpID))
 	}
 	target := cps[idx]
+	if !identity.Matches(target) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, store.ErrWorkspaceChanged)
+	}
 
-	// Build target path states: relative_path -> *FileSnapshot (nil means delete file).
+	// Build target path states: only an explicit ABSENT snapshot permits deletion.
 	targetStates := make(map[string]*v1.FileSnapshot)
 	createBackup := target.Kind != v1.CheckpointKind_CHECKPOINT_KIND_AUTO_BACKUP
 	backupNote := ""
@@ -440,16 +467,30 @@ func (s *ExecutionService) RestoreCheckpoint(
 	case v1.CheckpointKind_CHECKPOINT_KIND_MANUAL:
 		backupNote = fmt.Sprintf("回滚到「%s」前自动备份", target.Title)
 		for p, snap := range target.WorkspaceSnapshot {
-			targetStates[p] = snap
+			if snap.GetSha256() != "" {
+				targetStates[p] = snap
+			}
 		}
 		// Any files created by tool checkpoints after this manual snapshot should be deleted.
 		for _, later := range cps[idx+1:] {
+			if !identity.Matches(later) {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, store.ErrWorkspaceChanged)
+			}
 			if later.Kind != v1.CheckpointKind_CHECKPOINT_KIND_TOOL {
 				continue
 			}
 			for _, ch := range later.Changes {
-				if _, inSnap := target.WorkspaceSnapshot[ch.RelativePath]; !inSnap {
-					targetStates[ch.RelativePath] = nil
+				if _, seen := targetStates[ch.RelativePath]; seen {
+					continue
+				}
+				if snap, ok := target.WorkspaceSnapshot[ch.RelativePath]; ok {
+					targetStates[ch.RelativePath] = snap
+				} else if target.UnlistedState == v1.SnapshotState_SNAPSHOT_STATE_SCAN_LIMIT || target.UnlistedState == v1.SnapshotState_SNAPSHOT_STATE_READ_FAILED {
+					targetStates[ch.RelativePath] = &v1.FileSnapshot{State: target.UnlistedState}
+				} else {
+					// Only the first later mutation can prove absence. A manual
+					// snapshot may omit files for reasons other than deletion.
+					targetStates[ch.RelativePath] = ch.Before
 				}
 			}
 		}
@@ -460,6 +501,9 @@ func (s *ExecutionService) RestoreCheckpoint(
 	case v1.CheckpointKind_CHECKPOINT_KIND_TOOL:
 		backupNote = fmt.Sprintf("回滚「%s」前自动备份", target.Title)
 		for _, rec := range cps[idx:] {
+			if !identity.Matches(rec) {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, store.ErrWorkspaceChanged)
+			}
 			if rec.Kind != v1.CheckpointKind_CHECKPOINT_KIND_TOOL {
 				continue
 			}
@@ -497,6 +541,9 @@ func (s *ExecutionService) RestoreCheckpoint(
 		warmWorker, _ := s.store.GetSessionWarmWorker(ctx, sessionID, time.Now().UnixMilli())
 		actionCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
+		if err := s.checkDispatchWorkspace(ctx, sessionID, identity, sess, ws); err != nil {
+			return nil, err
+		}
 		resp, err := s.hub.ExecuteWorkspaceAction(actionCtx, &v1.WorkspaceActionRequest{
 			ActionId:          uuid.NewString(),
 			SessionId:         sessionID,
@@ -542,6 +589,7 @@ func (s *ExecutionService) RestoreCheckpoint(
 
 	rewindMsgs := req.Msg.RewindMessages && target.Kind != v1.CheckpointKind_CHECKPOINT_KIND_AUTO_BACKUP
 	mutRes, err := s.store.ApplyCheckpointRestore(ctx, store.CheckpointRestoreMutation{
+		Expected:           identity,
 		SessionID:          sessionID,
 		Mode:               store.RestoreModeCheckpoint,
 		TargetCheckpointID: cpID,
@@ -555,7 +603,7 @@ func (s *ExecutionService) RestoreCheckpoint(
 		DeletedFiles:       deletedFiles,
 	})
 	if err != nil {
-		if errors.Is(err, store.ErrSessionBusy) {
+		if errors.Is(err, store.ErrSessionBusy) || errors.Is(err, store.ErrWorkspaceChanged) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -598,15 +646,20 @@ func (s *ExecutionService) RevertSessionFiles(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, store.ErrSessionBusy)
 	}
 
+	identity, err := s.store.WorkspaceIdentity(ctx, sessionID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
 	changes, err := s.store.ComputeSessionChanges(ctx, sessionID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	wanted := make(map[string]bool, len(req.Msg.RelativePaths))
 	for _, p := range req.Msg.RelativePaths {
-		if p = strings.TrimSpace(p); p != "" {
-			wanted[p] = true
+		if err := validateFilePath(p); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
+		wanted[p] = true
 	}
 	targetStates := make(map[string]*v1.FileSnapshot)
 	var targetPaths []string
@@ -614,6 +667,25 @@ func (s *ExecutionService) RevertSessionFiles(
 		if req.Msg.RevertAll || wanted[ch.RelativePath] {
 			targetStates[ch.RelativePath] = ch.Baseline
 			targetPaths = append(targetPaths, ch.RelativePath)
+		}
+	}
+	if len(targetPaths) == 0 || (!req.Msg.RevertAll && len(targetPaths) != len(wanted)) {
+		cps, err := s.store.ListCheckpoints(ctx, sessionID)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		for _, cp := range cps {
+			if identity.Matches(cp) {
+				continue
+			}
+			if req.Msg.RevertAll {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, store.ErrWorkspaceChanged)
+			}
+			for _, ch := range cp.Changes {
+				if wanted[ch.RelativePath] {
+					return nil, connect.NewError(connect.CodeFailedPrecondition, store.ErrWorkspaceChanged)
+				}
+			}
 		}
 	}
 	if len(targetPaths) == 0 {
@@ -649,6 +721,9 @@ func (s *ExecutionService) RevertSessionFiles(
 		warmWorker, _ := s.store.GetSessionWarmWorker(ctx, sessionID, time.Now().UnixMilli())
 		actionCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
+		if err := s.checkDispatchWorkspace(ctx, sessionID, identity, sess, ws); err != nil {
+			return nil, err
+		}
 		resp, err := s.hub.ExecuteWorkspaceAction(actionCtx, &v1.WorkspaceActionRequest{
 			ActionId:          uuid.NewString(),
 			SessionId:         sessionID,
@@ -694,6 +769,7 @@ func (s *ExecutionService) RevertSessionFiles(
 		mode = store.RestoreModeAllSessionFiles
 	}
 	if _, err := s.store.ApplyCheckpointRestore(ctx, store.CheckpointRestoreMutation{
+		Expected:         identity,
 		SessionID:        sessionID,
 		Mode:             mode,
 		TargetPaths:      targetPaths,
@@ -704,7 +780,7 @@ func (s *ExecutionService) RevertSessionFiles(
 		RestoredFiles:    restoredFiles,
 		DeletedFiles:     deletedFiles,
 	}); err != nil {
-		if errors.Is(err, store.ErrSessionBusy) {
+		if errors.Is(err, store.ErrSessionBusy) || errors.Is(err, store.ErrWorkspaceChanged) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -731,6 +807,11 @@ func (s *ExecutionService) RunGitAction(
 	if sessionID == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id is required"))
 	}
+	for _, p := range req.Msg.Paths {
+		if err := validateFilePath(p); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
 	action := req.Msg.Action
 	if action == v1.GitActionKind_GIT_ACTION_KIND_UNSPECIFIED {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("git action is required"))
@@ -751,6 +832,10 @@ func (s *ExecutionService) RunGitAction(
 		}
 	}
 
+	identity, err := s.store.WorkspaceIdentity(ctx, sessionID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
 	sess, err := s.store.GetSession(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -771,6 +856,9 @@ func (s *ExecutionService) RunGitAction(
 	actionCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	if err := s.checkDispatchWorkspace(ctx, sessionID, identity, sess, ws); err != nil {
+		return nil, err
+	}
 	resp, err := s.hub.ExecuteWorkspaceAction(actionCtx, &v1.WorkspaceActionRequest{
 		ActionId:          uuid.NewString(),
 		SessionId:         sessionID,
@@ -793,7 +881,7 @@ func (s *ExecutionService) RunGitAction(
 	if !resp.Ok {
 		if action == v1.GitActionKind_GIT_ACTION_KIND_PUSH {
 			pushErr := nonEmpty(resp.ErrorMessage, "推送失败")
-			_ = s.store.ApplyGitMutation(ctx, sessionID, false, "", &pushErr, nil, nil)
+			_ = s.store.ApplyGitMutation(ctx, sessionID, identity, false, "", &pushErr, nil, nil)
 		}
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(nonEmpty(resp.ErrorMessage, "Git 操作失败")))
 	}
@@ -808,8 +896,8 @@ func (s *ExecutionService) RunGitAction(
 			empty := ""
 			pushErrPtr = &empty
 		}
-		if err := s.store.ApplyGitMutation(ctx, sessionID, resp.HasGitUpdate, newPatch, pushErrPtr, resp.Checkpoint, resp.Blobs); err != nil {
-			if errors.Is(err, store.ErrSessionBusy) {
+		if err := s.store.ApplyGitMutation(ctx, sessionID, identity, resp.HasGitUpdate, newPatch, pushErrPtr, resp.Checkpoint, resp.Blobs); err != nil {
+			if errors.Is(err, store.ErrSessionBusy) || errors.Is(err, store.ErrWorkspaceChanged) {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 			}
 			return nil, connect.NewError(connect.CodeInternal, err)
@@ -836,6 +924,9 @@ func (s *ExecutionService) buildRestoreTargets(ctx context.Context, targetStates
 	paths := make([]string, 0, len(targetStates))
 	var hashes []string
 	for p, snap := range targetStates {
+		if err := validateFilePath(p); err != nil {
+			return nil, err
+		}
 		paths = append(paths, p)
 		if snap != nil && snap.Sha256 != "" {
 			hashes = append(hashes, snap.Sha256)
@@ -849,12 +940,28 @@ func (s *ExecutionService) buildRestoreTargets(ctx context.Context, targetStates
 	targets := make([]*v1.RestoreFileTarget, 0, len(paths))
 	for _, p := range paths {
 		snap := targetStates[p]
-		if snap == nil {
+		switch snap.GetState() {
+		case v1.SnapshotState_SNAPSHOT_STATE_TOO_LARGE:
+			return nil, fmt.Errorf("%q 超过 2 MiB，未保存旧内容，无法还原", p)
+		case v1.SnapshotState_SNAPSHOT_STATE_READ_FAILED:
+			return nil, fmt.Errorf("%q 旧内容读取失败，无法还原", p)
+		case v1.SnapshotState_SNAPSHOT_STATE_SCAN_LIMIT:
+			return nil, fmt.Errorf("%q 超出扫描文件数上限，无法还原", p)
+		case v1.SnapshotState_SNAPSHOT_STATE_CAPTURED, v1.SnapshotState_SNAPSHOT_STATE_UNSPECIFIED:
+			if snap.GetSha256() == "" {
+				return nil, fmt.Errorf("%q 缺少旧内容，无法确认文件原先不存在", p)
+			}
+		case v1.SnapshotState_SNAPSHOT_STATE_ABSENT:
+			if snap.Sha256 != "" {
+				return nil, fmt.Errorf("%q 快照状态冲突", p)
+			}
 			targets = append(targets, &v1.RestoreFileTarget{
 				RelativePath: p,
 				DeleteFile:   true,
 			})
 			continue
+		default:
+			return nil, fmt.Errorf("%q 快照状态未知", p)
 		}
 		content, ok := blobs[snap.Sha256]
 		if !ok {
@@ -891,6 +998,9 @@ func (s *ExecutionService) synthesizeBackupFromStore(
 	}
 	sort.Strings(paths)
 	for _, p := range paths {
+		if byPath[p] == nil {
+			byPath[p] = &v1.FileSnapshot{State: v1.SnapshotState_SNAPSHOT_STATE_READ_FAILED}
+		}
 		backupChanges = append(backupChanges, &v1.CheckpointFileChange{
 			RelativePath: p,
 			Before:       byPath[p],
@@ -916,4 +1026,28 @@ func nonEmpty(v, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func validateFilePath(p string) error {
+	invalid := func() error { return fmt.Errorf("无效工作区路径 %q", p) }
+	if !utf8.ValidString(p) || strings.Contains(p, "\\") || strings.IndexFunc(p, unicode.IsControl) >= 0 || len(p) > 1 && p[1] == ':' {
+		return invalid()
+	}
+	for _, part := range strings.Split(p, "/") {
+		if part == "" || part == "." || part == ".." || strings.EqualFold(part, ".git") {
+			return invalid()
+		}
+	}
+	return nil
+}
+
+func (s *ExecutionService) checkDispatchWorkspace(ctx context.Context, sid string, expected store.WorkspaceIdentity, sess *v1.SessionDetail, ws *v1.WorkspaceSource) error {
+	current, err := s.store.WorkspaceIdentity(ctx, sid)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+	if current != expected || sess.GetSummary().GetChatOnly() || sess.GetSummary().GetProjectId() != expected.ProjectID || store.RepositoryID(ws.GetGit().GetRepoUrl()) != expected.RepositoryID {
+		return connect.NewError(connect.CodeFailedPrecondition, store.ErrWorkspaceChanged)
+	}
+	return nil
 }

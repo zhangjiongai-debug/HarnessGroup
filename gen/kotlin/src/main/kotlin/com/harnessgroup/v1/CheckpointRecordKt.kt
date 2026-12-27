@@ -344,6 +344,114 @@ public object CheckpointRecordKt {
     public fun clearSkippedFilesCount() {
       _builder.clearSkippedFilesCount()
     }
+
+    /**
+     * `string workspace_project_id = 13 [json_name = "workspaceProjectId"];`
+     */
+    public var workspaceProjectId: kotlin.String
+      @kotlin.jvm.JvmName("getWorkspaceProjectId")
+        get() = _builder.workspaceProjectId
+      @kotlin.jvm.JvmName("setWorkspaceProjectId")
+        set(value) {
+        _builder.workspaceProjectId = value
+      }
+    /**
+     * `string workspace_project_id = 13 [json_name = "workspaceProjectId"];`
+     */
+    public fun clearWorkspaceProjectId() {
+      _builder.clearWorkspaceProjectId()
+    }
+
+    /**
+     * `string repository_id = 14 [json_name = "repositoryId"];`
+     */
+    public var repositoryId: kotlin.String
+      @kotlin.jvm.JvmName("getRepositoryId")
+        get() = _builder.repositoryId
+      @kotlin.jvm.JvmName("setRepositoryId")
+        set(value) {
+        _builder.repositoryId = value
+      }
+    /**
+     * `string repository_id = 14 [json_name = "repositoryId"];`
+     */
+    public fun clearRepositoryId() {
+      _builder.clearRepositoryId()
+    }
+
+    /**
+     * `int64 workspace_generation = 15 [json_name = "workspaceGeneration"];`
+     */
+    public var workspaceGeneration: kotlin.Long
+      @kotlin.jvm.JvmName("getWorkspaceGeneration")
+        get() = _builder.workspaceGeneration
+      @kotlin.jvm.JvmName("setWorkspaceGeneration")
+        set(value) {
+        _builder.workspaceGeneration = value
+      }
+    /**
+     * `int64 workspace_generation = 15 [json_name = "workspaceGeneration"];`
+     */
+    public fun clearWorkspaceGeneration() {
+      _builder.clearWorkspaceGeneration()
+    }
+
+    /**
+     * ```
+     * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+     * ```
+     *
+     * `.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];`
+     */
+    public var unlistedState: com.harnessgroup.v1.SnapshotState
+      @kotlin.jvm.JvmName("getUnlistedState")
+        get() = _builder.unlistedState
+      @kotlin.jvm.JvmName("setUnlistedState")
+        set(value) {
+        _builder.unlistedState = value
+      }
+    public var unlistedStateValue: kotlin.Int
+      @kotlin.jvm.JvmName("getUnlistedStateValue")
+        get() = _builder.unlistedStateValue
+      @kotlin.jvm.JvmName("setUnlistedStateValue")
+        set(value) {
+        _builder.unlistedStateValue = value
+      }
+    /**
+     * ```
+     * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+     * ```
+     *
+     * `.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];`
+     */
+    public fun clearUnlistedState() {
+      _builder.clearUnlistedState()
+    }
+
+    /**
+     * ```
+     * Computed by ListCheckpoints for historical workspaces.
+     * ```
+     *
+     * `bool read_only = 17 [json_name = "readOnly"];`
+     */
+    public var readOnly: kotlin.Boolean
+      @kotlin.jvm.JvmName("getReadOnly")
+        get() = _builder.readOnly
+      @kotlin.jvm.JvmName("setReadOnly")
+        set(value) {
+        _builder.readOnly = value
+      }
+    /**
+     * ```
+     * Computed by ListCheckpoints for historical workspaces.
+     * ```
+     *
+     * `bool read_only = 17 [json_name = "readOnly"];`
+     */
+    public fun clearReadOnly() {
+      _builder.clearReadOnly()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

@@ -210,6 +210,10 @@ func (s *SQLiteStore) UpdateSession(ctx context.Context, req *v1.UpdateSessionRe
 		projectChanged := targetProjectID != sum.ProjectId
 		chatOnlyChanged := targetChatOnly != sum.ChatOnly
 		if projectChanged || chatOnlyChanged {
+			if err := bumpWorkspace(ctx, tx, sum.Id); err != nil {
+				return nil, err
+			}
+			detail.FileChanges = nil
 			wasChatOnly := sum.ChatOnly
 			sum.ProjectId = targetProjectID
 			sum.ChatOnly = targetChatOnly
@@ -436,6 +440,9 @@ func (s *SQLiteStore) DuplicateSession(ctx context.Context, sessionID, customTit
 		return nil, err
 	}
 
+	if _, err := tx.ExecContext(ctx, "INSERT INTO workspace_generations(session_id,generation) SELECT ?,generation FROM workspace_generations WHERE session_id=?", newID, sessionID); err != nil {
+		return nil, err
+	}
 	// Preserve git capture marker so clean-state restoration works identically.
 	var hasGit bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session_git_captures WHERE session_id = ?)`, sessionID).Scan(&hasGit); err != nil {

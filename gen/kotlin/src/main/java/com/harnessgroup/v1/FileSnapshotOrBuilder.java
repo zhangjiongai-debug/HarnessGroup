@@ -33,4 +33,15 @@ public interface FileSnapshotOrBuilder extends
    * @return The isExecutable.
    */
   boolean getIsExecutable();
+
+  /**
+   * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+   * @return The enum numeric value on the wire for state.
+   */
+  int getStateValue();
+  /**
+   * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+   * @return The state.
+   */
+  com.harnessgroup.v1.SnapshotState getState();
 }

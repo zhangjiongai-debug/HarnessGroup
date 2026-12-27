@@ -1,11 +1,11 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, bail, Context, Result};
-use flate2::read::GzDecoder;
+use flate2::read::MultiGzDecoder;
 use futures_util::StreamExt;
 use harness_proto::harness::v1::{UpdatePhase, UpdateStatus};
 use serde::Deserialize;
@@ -173,7 +173,54 @@ fn parse_version_parts(raw: &str) -> Option<(Vec<u64>, Option<String>)> {
 }
 
 pub fn is_valid_version(raw: &str) -> bool {
-    parse_version_parts(raw).is_some()
+    let clean = normalize_version(raw);
+    let valid_parts = |value: &str, numeric: bool| {
+        value.split('.').all(|s| {
+            !s.is_empty()
+                && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                && !(numeric
+                    && s.len() > 1
+                    && s.starts_with('0')
+                    && s.bytes().all(|b| b.is_ascii_digit()))
+        })
+    };
+    let (version, build) = clean.split_once('+').unwrap_or((&clean, "0"));
+    let (core, pre) = version.split_once('-').unwrap_or((version, "0"));
+    raw == raw.trim()
+        && core.split('.').count() == 3
+        && valid_parts(core, true)
+        && valid_parts(pre, true)
+        && valid_parts(build, false)
+        && parse_version_parts(raw).is_some()
+}
+
+const MAX_UPDATE_BYTES: u64 = 256 << 20;
+
+async fn metadata_bytes(mut response: reqwest::Response) -> Result<Vec<u8>> {
+    let mut data = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if data.len() + chunk.len() > 16 << 20 {
+            bail!("release metadata exceeds 16 MiB");
+        }
+        data.extend_from_slice(&chunk);
+    }
+    Ok(data)
+}
+
+fn validate_assets(manifest: &ReleaseManifest) -> Result<()> {
+    for asset in manifest.assets.values() {
+        let name = &asset.asset_name;
+        if Path::new(name).file_name().and_then(|s| s.to_str()) != Some(name.as_str())
+            || name.starts_with(['.', '+'])
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.+".contains(&b))
+            || asset.size > MAX_UPDATE_BYTES as i64
+        {
+            bail!("invalid update asset name or size");
+        }
+    }
+    Ok(())
 }
 
 fn compare_pre(a: &str, b: &str) -> Ordering {
@@ -283,6 +330,9 @@ pub async fn perform_worker_update<F>(
 where
     F: FnMut(UpdateStatus),
 {
+    if !target_version.is_empty() && !is_valid_version(target_version) {
+        bail!("invalid target_version: expected semantic version");
+    }
     let want_ver = normalize_version(target_version);
     on_status(make_status(
         cfg,
@@ -325,7 +375,10 @@ where
 
         if let Ok(resp) = client.get(&manifest_url).send().await {
             if resp.status().is_success() {
-                if let Ok(manifest) = resp.json::<ReleaseManifest>().await {
+                if let Ok(manifest) =
+                    serde_json::from_slice::<ReleaseManifest>(&metadata_bytes(resp).await?)
+                {
+                    validate_assets(&manifest)?;
                     let resolved_tag_and_ver = if let Some(tag) = explicit_tag {
                         let mv = normalize_version(&manifest.version);
                         let ver = if is_valid_version(&mv)
@@ -340,6 +393,7 @@ where
                         let mv = normalize_version(&manifest.version);
                         if is_valid_version(&mv) {
                             let tag = if manifest.tag_name.starts_with("worker-v")
+                                && is_valid_version(&manifest.tag_name)
                                 && compare_versions(&manifest.tag_name, &mv) == Ordering::Equal
                             {
                                 manifest.tag_name.clone()
@@ -402,7 +456,8 @@ where
             let rel_resp = req.send().await.context("fetch github releases")?;
             if !rel_resp.status().is_success() {
                 let status = rel_resp.status();
-                let body = rel_resp.text().await.unwrap_or_default();
+                let bytes = metadata_bytes(rel_resp).await?;
+                let body = String::from_utf8_lossy(&bytes);
                 let snippet: String = body.trim().chars().take(240).collect();
                 if snippet.is_empty() {
                     bail!("查询 GitHub Releases 失败 (HTTP {status})");
@@ -415,7 +470,7 @@ where
                 .get("link")
                 .and_then(|v| v.to_str().ok())
                 .and_then(next_page_url);
-            let rel_bytes = rel_resp.bytes().await.context("read releases response")?;
+            let rel_bytes = metadata_bytes(rel_resp).await.context("read releases response")?;
             let page: Vec<GhRelease> = serde_json::from_slice(&rel_bytes)
                 .or_else(|_| serde_json::from_slice::<GhRelease>(&rel_bytes).map(|r| vec![r]))
                 .context("parse releases json")?;
@@ -463,10 +518,9 @@ where
         if !manifest_resp.status().is_success() {
             bail!("下载工作端清单失败 (HTTP {})", manifest_resp.status());
         }
-        let manifest: ReleaseManifest = manifest_resp
-            .json()
-            .await
+        let manifest: ReleaseManifest = serde_json::from_slice(&metadata_bytes(manifest_resp).await?)
             .context("parse worker manifest json")?;
+        validate_assets(&manifest)?;
 
         let tag_ver = normalize_version(&release.tag_name);
         let manifest_ver = normalize_version(&manifest.version);
@@ -542,9 +596,15 @@ where
     let mut downloaded: i64 = 0;
     let mut last_report = Instant::now();
 
+    if dl_resp.content_length().unwrap_or(0) > MAX_UPDATE_BYTES {
+        bail!("update exceeds 256 MiB");
+    }
     let mut stream = dl_resp.bytes_stream();
     while let Some(chunk_res) = stream.next().await {
         let chunk = chunk_res.context("read download chunk")?;
+        if downloaded as u64 + chunk.len() as u64 > MAX_UPDATE_BYTES {
+            bail!("update exceeds 256 MiB");
+        }
         out_file.write_all(&chunk).context("write archive chunk")?;
         hasher.update(&chunk);
         downloaded += chunk.len() as i64;
@@ -601,15 +661,18 @@ fn extract_and_replace_binary(
         .ok_or_else(|| anyhow!("无法定位可执行文件所在目录"))?;
 
     let file = std::fs::File::open(archive_path).context("open downloaded archive")?;
-    let gz = GzDecoder::new(file);
+    let gz = MultiGzDecoder::new(file).take(MAX_UPDATE_BYTES + 1);
     let mut archive = tar::Archive::new(gz);
 
-    let mut replaced = false;
+    let mut replacement = None;
     for entry_res in archive.entries().context("read tar entries")? {
         let mut entry = entry_res.context("read tar entry")?;
         let entry_path = entry.path().context("read tar entry path")?;
         let fname = entry_path.file_name().and_then(|s| s.to_str());
-        if fname != Some(binary_name) {
+        if entry.size() > MAX_UPDATE_BYTES {
+            bail!("tar entry exceeds 256 MiB");
+        }
+        if !entry.header().entry_type().is_file() || fname != Some(binary_name) {
             continue;
         }
 
@@ -617,7 +680,10 @@ fn extract_and_replace_binary(
             .prefix("harnessd.update-")
             .tempfile_in(target_dir)
             .context("create same-dir temp binary")?;
-        std::io::copy(&mut entry, &mut tmp).context("extract binary")?;
+        let size = entry.size();
+        if std::io::copy(&mut entry, &mut tmp).context("extract binary")? != size {
+            bail!("truncated update entry");
+        }
         tmp.as_file().sync_all().context("sync extracted binary")?;
 
         #[cfg(unix)]
@@ -627,15 +693,19 @@ fn extract_and_replace_binary(
             std::fs::set_permissions(tmp.path(), perms).context("chmod 0755")?;
         }
 
-        tmp.persist(target_exe)
-            .map_err(|e| anyhow!("原子替换二进制失败: {}", e.error))?;
-        replaced = true;
+        replacement = Some(tmp);
         break;
     }
 
-    if !replaced {
-        bail!("更新包中未找到二进制文件 {binary_name}");
+    let mut limited = archive.into_inner();
+    std::io::copy(&mut limited, &mut std::io::sink())?;
+    if limited.limit() == 0 {
+        bail!("decompressed update exceeds 256 MiB");
     }
+    replacement
+        .ok_or_else(|| anyhow!("更新包中未找到二进制文件 {binary_name}"))?
+        .persist(target_exe)
+        .map_err(|e| anyhow!("原子替换二进制失败: {}", e.error))?;
     Ok(())
 }
 
@@ -1000,5 +1070,72 @@ mod tests {
             .expect("direct tag update should succeed");
         assert_eq!(ver2, "0.1.44");
         assert_eq!(std::fs::read(&exe_path).expect("read"), new_bin);
+    }
+    #[test]
+    fn invalid_manifest_and_large_tar_are_rejected() -> Result<()> {
+        for name in ["..", "a/b", "a\\b", "a#b", "a?b", "%2f"] {
+            let manifest: ReleaseManifest = serde_json::from_value(serde_json::json!({
+                "version":"1.2.3", "assets":{"test":{"asset_name":name,"sha256":"x"}}
+            }))?;
+            assert!(validate_assets(&manifest).is_err());
+        }
+        let tmp = tempfile::tempdir()?;
+        let target = tmp.path().join("harnessd");
+        let archive = tmp.path().join("test.tar.gz");
+        std::fs::write(&target, "old")?;
+        let mut hdr = tar::Header::new_gnu();
+        hdr.set_path("harnessd")?;
+        hdr.set_size(MAX_UPDATE_BYTES + 1);
+        hdr.set_cksum();
+        let mut gz = GzEncoder::new(Vec::new(), Compression::default());
+        gz.write_all(hdr.as_bytes())?;
+        std::fs::write(&archive, gz.finish()?)?;
+        let err = extract_and_replace_binary(&archive, "harnessd", &target).unwrap_err();
+        assert!(err.to_string().contains("256 MiB"));
+        assert_eq!(std::fs::read(target)?, b"old");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn invalid_update_never_connects() -> Result<()> {
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let base = format!("http://{}", listener.local_addr()?);
+        let tmp = tempfile::tempdir()?;
+        let cfg = UpdateConfig {
+            repo: "test/repo".into(),
+            api_base: base.clone(),
+            download_base: base,
+            github_token: None,
+            current_version: "1.0.0".into(),
+            commit: "test".into(),
+            platform: "darwin-arm64".into(),
+            exe_path: tmp.path().join("harnessd"),
+        };
+        for bad in [
+            " ",
+            "worker-v",
+            "1.0",
+            "1.0.0/abc",
+            "1.0.0+../x",
+            "1.0.0-x\\a",
+            "1.0.0+a..b",
+            "1.0.0-x?y",
+            "1.0.0#abc",
+            "01.0.0",
+            "1.0.0-01",
+        ] {
+            let res = tokio::time::timeout(
+                Duration::from_secs(1),
+                perform_worker_update(&cfg, bad, |_| {}),
+            )
+            .await?;
+            assert!(res.unwrap_err().to_string().contains("target_version"));
+        }
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), listener.accept())
+                .await
+                .is_err()
+        );
+        Ok(())
     }
 }

@@ -704,6 +704,12 @@ where
                     .take(4000)
                     .collect::<String>()),
             );
+            if let crate::LlmError::StreamFailure { usage, .. } = e {
+                f.insert("input_tokens".into(), json!(usage.input_tokens));
+                f.insert("cached_tokens".into(), json!(usage.cache_read_tokens));
+                f.insert("cache_write_tokens".into(), json!(usage.cache_write_tokens));
+                f.insert("output_tokens".into(), json!(usage.output_tokens));
+            }
             f.insert("retryable".into(), json!(e.is_retryable()));
             f.insert("context_exceeded".into(), json!(e.is_context_exceeded()));
             log("model_error", &ctx, Value::Object(f));

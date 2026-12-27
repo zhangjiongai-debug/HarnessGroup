@@ -108,6 +108,9 @@ func (h *Hub) UpdateWorkerUpdateStatus(workerID string, status *v1.UpdateStatus)
 }
 
 func (h *Hub) SendWorkerUpdate(workerID, targetVersion string) (*v1.WorkerUpdateEntry, error) {
+	if err := updater.ValidateTargetVersion(targetVersion); err != nil {
+		return nil, err
+	}
 	h.mu.Lock()
 	w, ok := h.workers[workerID]
 	if !ok {

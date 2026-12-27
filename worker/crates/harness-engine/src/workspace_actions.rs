@@ -4,7 +4,7 @@
 //! - User-facing Git operations (init, status, stage, unstage, discard with backup, commit, diff, commit_diff, pull, push)
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use harness_proto::harness::v1::{
     FileUnifiedDiff, GitActionKind, GitCommitItem, GitDeliveryState, GitFileItem, GitWorkspace,
@@ -12,7 +12,8 @@ use harness_proto::harness::v1::{
     WorkspaceActionRequest, WorkspaceActionResponse,
 };
 use harness_tools::checkpoints::{
-    compute_unified_diff, is_binary_bytes, CheckpointTracker, EXCLUDED_DIRECTORIES,
+    checked_workspace_path, compute_unified_diff, is_binary_bytes, CheckpointTracker,
+    EXCLUDED_DIRECTORIES,
 };
 use harness_tools::EphemeralGitHubAuth;
 use uuid::Uuid;
@@ -90,28 +91,6 @@ async fn execute_inner(req: WorkspaceActionRequest) -> Result<WorkspaceActionRes
     }
 }
 
-fn safe_relative_path(raw: &str) -> Result<PathBuf, String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err("relative path cannot be empty".to_string());
-    }
-    let p = Path::new(trimmed);
-    let mut clean = PathBuf::new();
-    for comp in p.components() {
-        match comp {
-            Component::Normal(s) => clean.push(s),
-            Component::CurDir => {}
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(format!("invalid workspace relative path '{raw}'"));
-            }
-        }
-    }
-    if clean.as_os_str().is_empty() {
-        return Err(format!("invalid workspace relative path '{raw}'"));
-    }
-    Ok(clean)
-}
-
 async fn handle_restore_files(
     prepared: &PreparedWorkspace,
     req: &WorkspaceActionRequest,
@@ -129,8 +108,8 @@ async fn handle_restore_files(
     let mut validated: Vec<(PathBuf, &RestoreFileTarget)> = Vec::with_capacity(req.restore_targets.len());
     let mut rel_paths: Vec<String> = Vec::with_capacity(req.restore_targets.len());
     for target in &req.restore_targets {
-        let rel = safe_relative_path(&target.relative_path)?;
-        rel_paths.push(rel.to_string_lossy().replace('\\', "/"));
+        let rel = checked_workspace_path(&prepared.workspace_dir, &target.relative_path)?;
+        rel_paths.push(target.relative_path.clone());
         validated.push((rel, target));
     }
 
@@ -140,7 +119,7 @@ async fn handle_restore_files(
         } else {
             req.checkpoint_title.clone()
         };
-        tracker.capture_backup_checkpoint(&rel_paths, &note)
+        tracker.capture_backup_checkpoint(&rel_paths, &note)?
     } else {
         (None, Vec::new())
     };
@@ -149,7 +128,7 @@ async fn handle_restore_files(
     let mut deleted = Vec::new();
     for (rel, target) in validated {
         let dest = prepared.workspace_dir.join(&rel);
-        let rel_str = rel.to_string_lossy().replace('\\', "/");
+        let rel_str = target.relative_path.clone();
         if target.delete_file {
             if dest.exists() {
                 std::fs::remove_file(&dest)
@@ -197,9 +176,12 @@ async fn handle_git_action(
     let dir = prepared.workspace_dir.clone();
     let action = GitActionKind::try_from(git_req.action).unwrap_or(GitActionKind::Unspecified);
 
+    for path in &git_req.paths {
+        checked_workspace_path(&dir, path)?;
+    }
     match action {
         GitActionKind::Status => {
-            let st = collect_git_status(prepared).await;
+            let st = collect_git_status(prepared).await?;
             Ok(WorkspaceActionResponse {
                 git_status: Some(st),
                 ..Default::default()
@@ -214,7 +196,7 @@ async fn handle_git_action(
                 .capture_git_outcome()
                 .await
                 .map_err(|e| e.to_string())?;
-            let st = collect_git_status(prepared).await;
+            let st = collect_git_status(prepared).await?;
             Ok(WorkspaceActionResponse {
                 has_git_update: true,
                 git_outcome: outcome,
@@ -230,12 +212,8 @@ async fn handle_git_action(
                     .await
                     .map_err(|e| e.to_string())?;
             } else {
-                let mut args: Vec<&str> = vec!["add", "--"];
-                let safe_paths: Vec<String> = git_req
-                    .paths
-                    .iter()
-                    .map(|p| safe_relative_path(p).map(|pb| pb.to_string_lossy().into_owned()))
-                    .collect::<Result<_, _>>()?;
+                let mut args: Vec<&str> = vec!["--literal-pathspecs", "add", "--"];
+                let safe_paths = git_req.paths.clone();
                 for p in &safe_paths {
                     args.push(p.as_str());
                 }
@@ -247,7 +225,7 @@ async fn handle_git_action(
                 .capture_git_outcome()
                 .await
                 .map_err(|e| e.to_string())?;
-            let st = collect_git_status(prepared).await;
+            let st = collect_git_status(prepared).await?;
             Ok(WorkspaceActionResponse {
                 has_git_update: true,
                 git_outcome: outcome,
@@ -269,15 +247,11 @@ async fn handle_git_action(
                     .await
                     .map_err(|e| e.to_string())?;
             } else {
-                let safe_paths: Vec<String> = git_req
-                    .paths
-                    .iter()
-                    .map(|p| safe_relative_path(p).map(|pb| pb.to_string_lossy().into_owned()))
-                    .collect::<Result<_, _>>()?;
+                let safe_paths = git_req.paths.clone();
                 let mut args: Vec<&str> = if has_head {
-                    vec!["reset", "HEAD", "--"]
+                    vec!["--literal-pathspecs", "reset", "HEAD", "--"]
                 } else {
-                    vec!["rm", "--cached", "-r", "--"]
+                    vec!["--literal-pathspecs", "rm", "--cached", "-r", "--"]
                 };
                 for p in &safe_paths {
                     args.push(p.as_str());
@@ -290,7 +264,7 @@ async fn handle_git_action(
                 .capture_git_outcome()
                 .await
                 .map_err(|e| e.to_string())?;
-            let st = collect_git_status(prepared).await;
+            let st = collect_git_status(prepared).await?;
             Ok(WorkspaceActionResponse {
                 has_git_update: true,
                 git_outcome: outcome,
@@ -304,11 +278,7 @@ async fn handle_git_action(
             if git_req.paths.is_empty() {
                 return Err("请指定要放弃改动的文件路径".to_string());
             }
-            let safe_paths: Vec<String> = git_req
-                .paths
-                .iter()
-                .map(|p| safe_relative_path(p).map(|pb| pb.to_string_lossy().replace('\\', "/")))
-                .collect::<Result<_, _>>()?;
+            let safe_paths = git_req.paths.clone();
             let tracker = CheckpointTracker::new(
                 dir.clone(),
                 &prepared.runtime_dir,
@@ -322,18 +292,28 @@ async fn handle_git_action(
             } else {
                 format!("Git 放弃 {} 个文件改动前自动备份", safe_paths.len())
             };
-            let (backup_cp, backup_blobs) = tracker.capture_backup_checkpoint(&safe_paths, &note);
+            let (backup_cp, backup_blobs) =
+                tracker.capture_backup_checkpoint(&safe_paths, &note)?;
 
             // Identify untracked paths via porcelain status so untracked files are deleted and tracked files checked out.
-            let porcelain = git_text(
+            let porcelain = run_git_with_envs(
                 &dir,
-                &["-c", "core.quotePath=false", "status", "--porcelain=v1", "-uall"],
+                &[
+                    "-c",
+                    "core.quotePath=false",
+                    "status",
+                    "--porcelain=v1",
+                    "-z",
+                    "--no-renames",
+                    "-uall",
+                ],
                 &[],
             )
             .await
-            .unwrap_or_default();
+            .map_err(|e| e.to_string())?;
+            let porcelain = String::from_utf8(porcelain).map_err(|e| e.to_string())?;
             let mut untracked = HashSet::new();
-            for line in porcelain.lines() {
+            for line in porcelain.split('\0') {
                 if let Some(rest) = line.strip_prefix("?? ") {
                     untracked.insert(rest.to_string());
                 }
@@ -346,7 +326,7 @@ async fn handle_git_action(
                             .map_err(|e| format!("删除未跟踪文件 '{rel}' 失败: {e}"))?;
                     }
                 } else {
-                    run_git_with_envs(&dir, &["checkout", "--", rel], &[])
+                    run_git_with_envs(&dir, &["--literal-pathspecs", "checkout", "--", rel], &[])
                         .await
                         .map_err(|e| e.to_string())?;
                 }
@@ -356,7 +336,7 @@ async fn handle_git_action(
                 .capture_git_outcome()
                 .await
                 .map_err(|e| e.to_string())?;
-            let st = collect_git_status(prepared).await;
+            let st = collect_git_status(prepared).await?;
             Ok(WorkspaceActionResponse {
                 has_git_update: true,
                 git_outcome: outcome,
@@ -412,7 +392,7 @@ async fn handle_git_action(
                 .capture_git_outcome()
                 .await
                 .map_err(|e| e.to_string())?;
-            let st = collect_git_status(prepared).await;
+            let st = collect_git_status(prepared).await?;
             Ok(WorkspaceActionResponse {
                 has_git_update: true,
                 git_outcome: outcome,
@@ -428,8 +408,15 @@ async fn handle_git_action(
                 .paths
                 .first()
                 .ok_or_else(|| "path is required for diff".to_string())?;
-            let rel = safe_relative_path(raw_path)?.to_string_lossy().replace('\\', "/");
-            let mut args = vec!["-c", "core.quotePath=false", "diff", "--no-color", "-U3"];
+            let rel = raw_path.clone();
+            let mut args = vec![
+                "--literal-pathspecs",
+                "-c",
+                "core.quotePath=false",
+                "diff",
+                "--no-color",
+                "-U3",
+            ];
             if git_req.staged {
                 args.push("--cached");
             }
@@ -502,7 +489,7 @@ async fn handle_git_action(
                 .capture_git_outcome()
                 .await
                 .map_err(|e| e.to_string())?;
-            let st = collect_git_status(prepared).await;
+            let st = collect_git_status(prepared).await?;
             let text = String::from_utf8_lossy(&out_bytes).trim().to_string();
             Ok(WorkspaceActionResponse {
                 has_git_update: true,
@@ -547,7 +534,7 @@ async fn handle_git_action(
                 .capture_git_outcome()
                 .await
                 .map_err(|e| e.to_string())?;
-            let mut st = collect_git_status(prepared).await;
+            let mut st = collect_git_status(prepared).await?;
             if st.ahead == 0 && !st.has_uncommitted_changes {
                 st.delivery_state = GitDeliveryState::Pushed as i32;
             }
@@ -597,14 +584,14 @@ fn redact_err(msg: String, gh_auth: Option<&EphemeralGitHubAuth>) -> String {
     gh_auth.map_or(msg.clone(), |g| g.redact(&msg))
 }
 
-async fn collect_git_status(prepared: &PreparedWorkspace) -> GitWorkspaceStatus {
+async fn collect_git_status(prepared: &PreparedWorkspace) -> Result<GitWorkspaceStatus, String> {
     let dir = &prepared.workspace_dir;
     if !dir.join(".git").is_dir() {
-        return GitWorkspaceStatus {
+        return Ok(GitWorkspaceStatus {
             is_repo: false,
             delivery_state: GitDeliveryState::NotARepo as i32,
             ..Default::default()
-        };
+        });
     }
 
     let base_sha = prepared
@@ -613,23 +600,24 @@ async fn collect_git_status(prepared: &PreparedWorkspace) -> GitWorkspaceStatus 
         .unwrap_or_default();
     let head_sha = snapshot::rev_parse(dir, "HEAD").await.unwrap_or_default();
 
-    let porcelain = git_text(
+    let porcelain = run_git_with_envs(
         dir,
-        &["-c", "core.quotePath=false", "status", "--porcelain=v1", "-b", "-uall"],
+        &[
+            "-c",
+            "core.quotePath=false",
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "-b",
+            "-uall",
+        ],
         &[],
     )
     .await
-    .unwrap_or_default();
-    let staged_num = parse_numstat(
-        &git_text(dir, &["-c", "core.quotePath=false", "diff", "--cached", "--numstat"], &[])
-            .await
-            .unwrap_or_default(),
-    );
-    let unstaged_num = parse_numstat(
-        &git_text(dir, &["-c", "core.quotePath=false", "diff", "--numstat"], &[])
-            .await
-            .unwrap_or_default(),
-    );
+    .map_err(|e| e.to_string())?;
+    let porcelain = String::from_utf8(porcelain).map_err(|e| e.to_string())?;
+    let staged_num = git_numstat(dir, true).await?;
+    let unstaged_num = git_numstat(dir, false).await?;
     let log_raw = git_text(
         dir,
         &["log", "-n", "15", "--pretty=format:%H%x1f%h%x1f%an%x1f%ar%x1f%s"],
@@ -673,26 +661,37 @@ async fn collect_git_status(prepared: &PreparedWorkspace) -> GitWorkspaceStatus 
     } else {
         GitDeliveryState::Clean as i32
     };
-    st
+    Ok(st)
 }
 
-fn parse_numstat(text: &str) -> HashMap<String, (i32, i32)> {
+async fn git_numstat(dir: &Path, staged: bool) -> Result<HashMap<String, (i32, i32)>, String> {
+    let mut args = vec!["diff", "--numstat", "-z"];
+    if staged {
+        args.push("--cached");
+    }
+    let bytes = run_git_with_envs(dir, &args, &[])
+        .await
+        .map_err(|e| e.to_string())?;
+    let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+    let mut records = text.split('\0');
     let mut map = HashMap::new();
-    for line in text.lines() {
+    while let Some(line) = records.next() {
         let mut cols = line.splitn(3, '\t');
         let (Some(a), Some(r), Some(path)) = (cols.next(), cols.next(), cols.next()) else {
             continue;
         };
-        let added = a.parse::<i32>().unwrap_or(0);
-        let removed = r.parse::<i32>().unwrap_or(0);
-        let clean_path = if let Some((_, rhs)) = path.split_once(" => ") {
-            rhs.replace('}', "")
+        // With -z a rename is encoded as an empty path, old path, new path.
+        let path = if path.is_empty() {
+            records.nth(1).unwrap_or_default()
         } else {
-            path.to_string()
+            path
         };
-        map.insert(clean_path, (added, removed));
+        map.insert(
+            path.to_owned(),
+            (a.parse().unwrap_or(0), r.parse().unwrap_or(0)),
+        );
     }
-    map
+    Ok(map)
 }
 
 fn parse_porcelain(
@@ -702,7 +701,8 @@ fn parse_porcelain(
     repo_root: &Path,
 ) -> GitWorkspaceStatus {
     let mut st = GitWorkspaceStatus::default();
-    for line in text.lines() {
+    let mut records = text.split('\0');
+    while let Some(line) = records.next() {
         if line.is_empty() {
             continue;
         }
@@ -736,11 +736,12 @@ fn parse_porcelain(
         let x = bytes[0] as char;
         let y = bytes[1] as char;
         let raw_path = &line[3..];
-        let (orig_path, path) = if let Some((o, n)) = raw_path.split_once(" -> ") {
-            (o.to_string(), n.to_string())
+        let orig_path = if matches!(x, 'R' | 'C') || matches!(y, 'R' | 'C') {
+            records.next().unwrap_or_default().to_owned()
         } else {
-            (String::new(), raw_path.to_string())
+            String::new()
         };
+        let path = raw_path.to_owned();
 
         if x == '?' && y == '?' {
             let first_comp = path.split('/').next().unwrap_or(&path);
@@ -834,8 +835,9 @@ fn parse_git_patch_to_diffs(patch: &str, fallback_path: Option<&str>) -> Vec<Fil
             flush(&mut current, &mut buf, &mut files);
             in_hunk = false;
             let (old_p, new_p) = parse_diff_git_header(rest);
-            let path = new_p
-                .or_else(|| fallback_path.map(str::to_string))
+            let path = fallback_path
+                .map(str::to_string)
+                .or(new_p)
                 .unwrap_or_else(|| "unknown".to_string());
             let old_path = old_p.filter(|o| o != &path).unwrap_or_default();
             current = Some(FileUnifiedDiff {
@@ -903,4 +905,98 @@ fn parse_diff_git_header(body: &str) -> (Option<String>, Option<String>) {
         return (Some(l.to_string()), Some(r.to_string()));
     }
     (None, None)
+}
+
+#[cfg(all(test, unix))]
+mod path_tests {
+    use super::*;
+    use std::os::unix::fs::{symlink, PermissionsExt};
+
+    #[tokio::test]
+    async fn spaces_survive_backup_restore_and_literal_git_actions() -> Result<(), String> {
+        let mut prepared = PreparedWorkspace::materialize("paths", None, &[])
+            .await
+            .map_err(|e| e.to_string())?;
+        let dir = prepared.workspace_dir.clone();
+        let neighbor = dir.join("notes.txt");
+        std::fs::write(&neighbor, "untouched").map_err(|e| e.to_string())?;
+        std::fs::set_permissions(&neighbor, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| e.to_string())?;
+        run_git_with_envs(&dir, &["init"], &[])
+            .await
+            .map_err(|e| e.to_string())?;
+        prepared.mark_scratch_git_initialized();
+        for name in [" notes.txt", "notes.txt ", " * "] {
+            let file = dir.join(name);
+            std::fs::write(&file, "old").map_err(|e| e.to_string())?;
+            let req = WorkspaceActionRequest {
+                capture_backup: true,
+                restore_targets: vec![RestoreFileTarget {
+                    relative_path: name.into(),
+                    content: b"new".to_vec(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
+            let result = handle_restore_files(&prepared, &req).await?;
+            assert_eq!(
+                result.checkpoint.ok_or("backup")?.changes[0].relative_path,
+                name
+            );
+            assert_eq!(result.blobs[0].content, b"old");
+            assert_eq!(std::fs::read(&file).map_err(|e| e.to_string())?, b"new");
+            for action in [
+                GitActionKind::Stage,
+                GitActionKind::Unstage,
+                GitActionKind::Discard,
+            ] {
+                let result = handle_git_action(
+                    &mut prepared,
+                    &req,
+                    &RunGitActionRequest {
+                        action: action as i32,
+                        paths: vec![name.into()],
+                        ..Default::default()
+                    },
+                    None,
+                )
+                .await?;
+                if action == GitActionKind::Stage {
+                    let staged = result.git_status.ok_or("status")?.staged;
+                    assert_eq!(staged.len(), 1);
+                    assert_eq!(staged[0].path, name);
+                }
+            }
+            assert!(!file.exists());
+        }
+        let outside = tempfile::tempdir().map_err(|e| e.to_string())?;
+        symlink(outside.path(), dir.join("link")).map_err(|e| e.to_string())?;
+        let bad = WorkspaceActionRequest {
+            restore_targets: ["notes.txt", "link/escape"]
+                .iter()
+                .map(|p| RestoreFileTarget {
+                    relative_path: p.to_string(),
+                    content: vec![0],
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        assert!(handle_restore_files(&prepared, &bad).await.is_err());
+        assert!(!outside.path().join("escape").exists());
+        assert_eq!(
+            std::fs::read(&neighbor).map_err(|e| e.to_string())?,
+            b"untouched"
+        );
+        assert_eq!(
+            neighbor
+                .metadata()
+                .map_err(|e| e.to_string())?
+                .permissions()
+                .mode()
+                & 0o777,
+            0o755
+        );
+        Ok(())
+    }
 }

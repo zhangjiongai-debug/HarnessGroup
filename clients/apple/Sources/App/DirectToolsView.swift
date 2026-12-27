@@ -335,8 +335,15 @@ struct DirectToolsView: View {
         }
         do {
             let itemID = UUID()
+            guard let client = store.activeClient else { throw QuicDirectError.signalingUnavailable }
+            let sessionID = store.selectedSessionID
             let fwd = try QuicPortForwarder(
-                info: worker,
+                fetchTicket: {
+                    guard let direct = try await client.fetchDirectInfo(
+                        sessionID: sessionID, workerID: worker.workerId, capability: "port_forward"
+                    ).direct else { throw QuicDirectError.signalingUnavailable }
+                    return direct
+                },
                 localPort: lPort,
                 remoteHost: "127.0.0.1",
                 remotePort: rPort,
@@ -384,8 +391,12 @@ struct DirectToolsView: View {
         guard let worker = selectedWorker else { return }
         ptyStatus = "正在连接…"
         do {
+            guard let client = store.activeClient,
+                  let direct = try await client.fetchDirectInfo(
+                    sessionID: store.selectedSessionID, workerID: worker.workerId, capability: "pty"
+                  ).direct else { throw QuicDirectError.signalingUnavailable }
             let session = try await QuicPtySession.open(
-                info: worker,
+                info: direct,
                 cwd: ptyCwd.trimmingCharacters(in: .whitespacesAndNewlines),
                 cols: 100,
                 rows: 28

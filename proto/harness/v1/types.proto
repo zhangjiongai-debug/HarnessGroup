@@ -508,6 +508,7 @@ message FileSnapshot {
   string sha256 = 1;
   int64 size_bytes = 2;
   bool is_executable = 3;
+  SnapshotState state = 4;
 }
 
 message CheckpointFileChange {
@@ -532,6 +533,12 @@ message CheckpointRecord {
   repeated CheckpointFileChange changes = 10;
   map<string, FileSnapshot> workspace_snapshot = 11;
   int32 skipped_files_count = 12;
+  string workspace_project_id = 13;
+  string repository_id = 14;
+  int64 workspace_generation = 15;
+  // State of unlisted paths in a manual scan. Unknown must never imply deletion.
+  SnapshotState unlisted_state = 16;
+  bool read_only = 17; // Computed by ListCheckpoints for historical workspaces.
 }
 
 message CheckpointBlob {
@@ -629,4 +636,13 @@ message UpdateStatus {
   string error = 10;
   int64 updated_at_unix_ms = 11;
   string commit = 12;
+}
+
+enum SnapshotState {
+  SNAPSHOT_STATE_UNSPECIFIED = 0;
+  SNAPSHOT_STATE_ABSENT = 1;
+  SNAPSHOT_STATE_CAPTURED = 2;
+  SNAPSHOT_STATE_TOO_LARGE = 3;
+  SNAPSHOT_STATE_READ_FAILED = 4;
+  SNAPSHOT_STATE_SCAN_LIMIT = 5;
 }

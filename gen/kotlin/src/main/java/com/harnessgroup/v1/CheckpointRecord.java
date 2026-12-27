@@ -36,6 +36,9 @@ private static final long serialVersionUID = 0L;
     title_ = "";
     kind_ = 0;
     changes_ = emptyList(com.harnessgroup.v1.CheckpointFileChange.class);
+    workspaceProjectId_ = "";
+    repositoryId_ = "";
+    unlistedState_ = 0;
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -493,6 +496,136 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
     return skippedFilesCount_;
   }
 
+  public static final int WORKSPACE_PROJECT_ID_FIELD_NUMBER = 13;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object workspaceProjectId_ = "";
+  /**
+   * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+   * @return The workspaceProjectId.
+   */
+  @java.lang.Override
+  public java.lang.String getWorkspaceProjectId() {
+    java.lang.Object ref = workspaceProjectId_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs =
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      workspaceProjectId_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+   * @return The bytes for workspaceProjectId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWorkspaceProjectIdBytes() {
+    java.lang.Object ref = workspaceProjectId_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b =
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      workspaceProjectId_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int REPOSITORY_ID_FIELD_NUMBER = 14;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object repositoryId_ = "";
+  /**
+   * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+   * @return The repositoryId.
+   */
+  @java.lang.Override
+  public java.lang.String getRepositoryId() {
+    java.lang.Object ref = repositoryId_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs =
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      repositoryId_ = s;
+      return s;
+    }
+  }
+  /**
+   * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+   * @return The bytes for repositoryId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRepositoryIdBytes() {
+    java.lang.Object ref = repositoryId_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b =
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      repositoryId_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
+  public static final int WORKSPACE_GENERATION_FIELD_NUMBER = 15;
+  private long workspaceGeneration_ = 0L;
+  /**
+   * <code>int64 workspace_generation = 15 [json_name = "workspaceGeneration"];</code>
+   * @return The workspaceGeneration.
+   */
+  @java.lang.Override
+  public long getWorkspaceGeneration() {
+    return workspaceGeneration_;
+  }
+
+  public static final int UNLISTED_STATE_FIELD_NUMBER = 16;
+  private int unlistedState_ = 0;
+  /**
+   * <pre>
+   * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+   * </pre>
+   *
+   * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+   * @return The enum numeric value on the wire for unlistedState.
+   */
+  @java.lang.Override public int getUnlistedStateValue() {
+    return unlistedState_;
+  }
+  /**
+   * <pre>
+   * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+   * </pre>
+   *
+   * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+   * @return The unlistedState.
+   */
+  @java.lang.Override public com.harnessgroup.v1.SnapshotState getUnlistedState() {
+    com.harnessgroup.v1.SnapshotState result = com.harnessgroup.v1.SnapshotState.forNumber(unlistedState_);
+    return result == null ? com.harnessgroup.v1.SnapshotState.UNRECOGNIZED : result;
+  }
+
+  public static final int READ_ONLY_FIELD_NUMBER = 17;
+  private boolean readOnly_ = false;
+  /**
+   * <pre>
+   * Computed by ListCheckpoints for historical workspaces.
+   * </pre>
+   *
+   * <code>bool read_only = 17 [json_name = "readOnly"];</code>
+   * @return The readOnly.
+   */
+  @java.lang.Override
+  public boolean getReadOnly() {
+    return readOnly_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -545,6 +678,21 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
     }
     if (skippedFilesCount_ != 0) {
       output.writeInt32(12, skippedFilesCount_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(workspaceProjectId_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 13, workspaceProjectId_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(repositoryId_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 14, repositoryId_);
+    }
+    if (workspaceGeneration_ != 0L) {
+      output.writeInt64(15, workspaceGeneration_);
+    }
+    if (unlistedState_ != com.harnessgroup.v1.SnapshotState.SNAPSHOT_STATE_UNSPECIFIED.getNumber()) {
+      output.writeEnum(16, unlistedState_);
+    }
+    if (readOnly_ != false) {
+      output.writeBool(17, readOnly_);
     }
     getUnknownFields().writeTo(output);
   }
@@ -605,6 +753,24 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
       size += com.google.protobuf.CodedOutputStream
         .computeInt32Size(12, skippedFilesCount_);
     }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(workspaceProjectId_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(13, workspaceProjectId_);
+    }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(repositoryId_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(14, repositoryId_);
+    }
+    if (workspaceGeneration_ != 0L) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeInt64Size(15, workspaceGeneration_);
+    }
+    if (unlistedState_ != com.harnessgroup.v1.SnapshotState.SNAPSHOT_STATE_UNSPECIFIED.getNumber()) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeEnumSize(16, unlistedState_);
+    }
+    if (readOnly_ != false) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeBoolSize(17, readOnly_);
+    }
     return size;
   }
   @java.lang.Override
@@ -655,6 +821,15 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
         other.internalGetWorkspaceSnapshot())) return false;
     if (getSkippedFilesCount()
         != other.getSkippedFilesCount()) return false;
+    if (!getWorkspaceProjectId()
+        .equals(other.getWorkspaceProjectId())) return false;
+    if (!getRepositoryId()
+        .equals(other.getRepositoryId())) return false;
+    if (getWorkspaceGeneration()
+        != other.getWorkspaceGeneration()) return false;
+    if (unlistedState_ != other.unlistedState_) return false;
+    if (getReadOnly()
+        != other.getReadOnly()) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -697,6 +872,18 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
     }
     hash = (37 * hash) + SKIPPED_FILES_COUNT_FIELD_NUMBER;
     hash = (53 * hash) + getSkippedFilesCount();
+    hash = (37 * hash) + WORKSPACE_PROJECT_ID_FIELD_NUMBER;
+    hash = (53 * hash) + getWorkspaceProjectId().hashCode();
+    hash = (37 * hash) + REPOSITORY_ID_FIELD_NUMBER;
+    hash = (53 * hash) + getRepositoryId().hashCode();
+    hash = (37 * hash) + WORKSPACE_GENERATION_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
+        getWorkspaceGeneration());
+    hash = (37 * hash) + UNLISTED_STATE_FIELD_NUMBER;
+    hash = (53 * hash) + unlistedState_;
+    hash = (37 * hash) + READ_ONLY_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
+        getReadOnly());
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -868,6 +1055,11 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
       bitField0_ = (bitField0_ & ~0x00000200);;
       internalGetMutableWorkspaceSnapshot().clear();
       skippedFilesCount_ = 0;
+      workspaceProjectId_ = "";
+      repositoryId_ = "";
+      workspaceGeneration_ = 0L;
+      unlistedState_ = 0;
+      readOnly_ = false;
       return this;
     }
 
@@ -952,6 +1144,26 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
       if (((from_bitField0_ & 0x00000800) != 0)) {
         result.skippedFilesCount_ = skippedFilesCount_;
         
+      }
+      if (((from_bitField0_ & 0x00001000) != 0)) {
+        result.workspaceProjectId_ = workspaceProjectId_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00002000) != 0)) {
+        result.repositoryId_ = repositoryId_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00004000) != 0)) {
+        result.workspaceGeneration_ = workspaceGeneration_;
+
+      }
+      if (((from_bitField0_ & 0x00008000) != 0)) {
+        result.unlistedState_ = unlistedState_;
+        ;
+      }
+      if (((from_bitField0_ & 0x00010000) != 0)) {
+        result.readOnly_ = readOnly_;
+
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -1042,6 +1254,25 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
       }
       if (other.getSkippedFilesCount() != 0) {
         setSkippedFilesCount(other.getSkippedFilesCount());
+      }
+      if (!other.getWorkspaceProjectId().isEmpty()) {
+        workspaceProjectId_ = other.workspaceProjectId_;
+        bitField0_ |= 0x00001000;
+        onChanged();
+      }
+      if (!other.getRepositoryId().isEmpty()) {
+        repositoryId_ = other.repositoryId_;
+        bitField0_ |= 0x00002000;
+        onChanged();
+      }
+      if (other.getWorkspaceGeneration() != 0L) {
+        setWorkspaceGeneration(other.getWorkspaceGeneration());
+      }
+      if (other.unlistedState_ != 0) {
+        setUnlistedStateValue(other.getUnlistedStateValue());
+      }
+      if (other.getReadOnly() != false) {
+        setReadOnly(other.getReadOnly());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1140,6 +1371,31 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
               bitField0_ |= 0x00000800;
               break;
             } // case 96
+            case 106: {
+              workspaceProjectId_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00001000;
+              break;
+            } // case 106
+            case 114: {
+              repositoryId_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x00002000;
+              break;
+            } // case 114
+            case 120: {
+              workspaceGeneration_ = input.readInt64();
+              bitField0_ |= 0x00004000;
+              break;
+            } // case 120
+            case 128: {
+              unlistedState_ = input.readEnum();
+              bitField0_ |= 0x00008000;
+              break;
+            } // case 128
+            case 136: {
+              readOnly_ = input.readBool();
+              bitField0_ |= 0x00010000;
+              break;
+            } // case 136
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -2130,6 +2386,298 @@ com.harnessgroup.v1.FileSnapshot defaultValue) {
     public Builder clearSkippedFilesCount() {
       bitField0_ = (bitField0_ & ~0x00000800);
       skippedFilesCount_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object workspaceProjectId_ = "";
+    /**
+     * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+     * @return The workspaceProjectId.
+     */
+    public java.lang.String getWorkspaceProjectId() {
+      java.lang.Object ref = workspaceProjectId_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        workspaceProjectId_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+     * @return The bytes for workspaceProjectId.
+     */
+    public com.google.protobuf.ByteString
+        getWorkspaceProjectIdBytes() {
+      java.lang.Object ref = workspaceProjectId_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b =
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        workspaceProjectId_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+     * @param value The workspaceProjectId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWorkspaceProjectId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      workspaceProjectId_ = value;
+      bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWorkspaceProjectId() {
+      workspaceProjectId_ = getDefaultInstance().getWorkspaceProjectId();
+      bitField0_ = (bitField0_ & ~0x00001000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+     * @param value The bytes for workspaceProjectId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWorkspaceProjectIdBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      workspaceProjectId_ = value;
+      bitField0_ |= 0x00001000;
+      onChanged();
+      return this;
+    }
+
+    private java.lang.Object repositoryId_ = "";
+    /**
+     * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+     * @return The repositoryId.
+     */
+    public java.lang.String getRepositoryId() {
+      java.lang.Object ref = repositoryId_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        repositoryId_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+     * @return The bytes for repositoryId.
+     */
+    public com.google.protobuf.ByteString
+        getRepositoryIdBytes() {
+      java.lang.Object ref = repositoryId_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b =
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        repositoryId_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+     * @param value The repositoryId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepositoryId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      repositoryId_ = value;
+      bitField0_ |= 0x00002000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRepositoryId() {
+      repositoryId_ = getDefaultInstance().getRepositoryId();
+      bitField0_ = (bitField0_ & ~0x00002000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+     * @param value The bytes for repositoryId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRepositoryIdBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      repositoryId_ = value;
+      bitField0_ |= 0x00002000;
+      onChanged();
+      return this;
+    }
+
+    private long workspaceGeneration_ ;
+    /**
+     * <code>int64 workspace_generation = 15 [json_name = "workspaceGeneration"];</code>
+     * @return The workspaceGeneration.
+     */
+    @java.lang.Override
+    public long getWorkspaceGeneration() {
+      return workspaceGeneration_;
+    }
+    /**
+     * <code>int64 workspace_generation = 15 [json_name = "workspaceGeneration"];</code>
+     * @param value The workspaceGeneration to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWorkspaceGeneration(long value) {
+
+      workspaceGeneration_ = value;
+      bitField0_ |= 0x00004000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>int64 workspace_generation = 15 [json_name = "workspaceGeneration"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWorkspaceGeneration() {
+      bitField0_ = (bitField0_ & ~0x00004000);
+      workspaceGeneration_ = 0L;
+      onChanged();
+      return this;
+    }
+
+    private int unlistedState_ = 0;
+    /**
+     * <pre>
+     * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+     * </pre>
+     *
+     * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+     * @return The enum numeric value on the wire for unlistedState.
+     */
+    @java.lang.Override public int getUnlistedStateValue() {
+      return unlistedState_;
+    }
+    /**
+     * <pre>
+     * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+     * </pre>
+     *
+     * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+     * @param value The enum numeric value on the wire for unlistedState to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUnlistedStateValue(int value) {
+      unlistedState_ = value;
+      bitField0_ |= 0x00008000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+     * </pre>
+     *
+     * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+     * @return The unlistedState.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.SnapshotState getUnlistedState() {
+      com.harnessgroup.v1.SnapshotState result = com.harnessgroup.v1.SnapshotState.forNumber(unlistedState_);
+      return result == null ? com.harnessgroup.v1.SnapshotState.UNRECOGNIZED : result;
+    }
+    /**
+     * <pre>
+     * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+     * </pre>
+     *
+     * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+     * @param value The unlistedState to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setUnlistedState(com.harnessgroup.v1.SnapshotState value) {
+      java.util.Objects.requireNonNull(value);
+      bitField0_ |= 0x00008000;
+      unlistedState_ = value.getNumber();
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+     * </pre>
+     *
+     * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUnlistedState() {
+      bitField0_ = (bitField0_ & ~0x00008000);
+      unlistedState_ = 0;
+      onChanged();
+      return this;
+    }
+
+    private boolean readOnly_ ;
+    /**
+     * <pre>
+     * Computed by ListCheckpoints for historical workspaces.
+     * </pre>
+     *
+     * <code>bool read_only = 17 [json_name = "readOnly"];</code>
+     * @return The readOnly.
+     */
+    @java.lang.Override
+    public boolean getReadOnly() {
+      return readOnly_;
+    }
+    /**
+     * <pre>
+     * Computed by ListCheckpoints for historical workspaces.
+     * </pre>
+     *
+     * <code>bool read_only = 17 [json_name = "readOnly"];</code>
+     * @param value The readOnly to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReadOnly(boolean value) {
+
+      readOnly_ = value;
+      bitField0_ |= 0x00010000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Computed by ListCheckpoints for historical workspaces.
+     * </pre>
+     *
+     * <code>bool read_only = 17 [json_name = "readOnly"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReadOnly() {
+      bitField0_ = (bitField0_ & ~0x00010000);
+      readOnly_ = false;
       onChanged();
       return this;
     }

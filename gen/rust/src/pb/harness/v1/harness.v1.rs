@@ -652,6 +652,8 @@ pub struct FileSnapshot {
     pub size_bytes: i64,
     #[prost(bool, tag="3")]
     pub is_executable: bool,
+    #[prost(enumeration="SnapshotState", tag="4")]
+    pub state: i32,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CheckpointFileChange {
@@ -694,6 +696,18 @@ pub struct CheckpointRecord {
     pub workspace_snapshot: ::std::collections::HashMap<::prost::alloc::string::String, FileSnapshot>,
     #[prost(int32, tag="12")]
     pub skipped_files_count: i32,
+    #[prost(string, tag="13")]
+    pub workspace_project_id: ::prost::alloc::string::String,
+    #[prost(string, tag="14")]
+    pub repository_id: ::prost::alloc::string::String,
+    #[prost(int64, tag="15")]
+    pub workspace_generation: i64,
+    /// State of unlisted paths in a manual scan. Unknown must never imply deletion.
+    #[prost(enumeration="SnapshotState", tag="16")]
+    pub unlisted_state: i32,
+    /// Computed by ListCheckpoints for historical workspaces.
+    #[prost(bool, tag="17")]
+    pub read_only: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CheckpointBlob {
@@ -1379,6 +1393,44 @@ impl UpdatePhase {
             "UPDATE_PHASE_UPDATING" => Some(Self::Updating),
             "UPDATE_PHASE_COMPLETED" => Some(Self::Completed),
             "UPDATE_PHASE_FAILED" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SnapshotState {
+    Unspecified = 0,
+    Absent = 1,
+    Captured = 2,
+    TooLarge = 3,
+    ReadFailed = 4,
+    ScanLimit = 5,
+}
+impl SnapshotState {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SNAPSHOT_STATE_UNSPECIFIED",
+            Self::Absent => "SNAPSHOT_STATE_ABSENT",
+            Self::Captured => "SNAPSHOT_STATE_CAPTURED",
+            Self::TooLarge => "SNAPSHOT_STATE_TOO_LARGE",
+            Self::ReadFailed => "SNAPSHOT_STATE_READ_FAILED",
+            Self::ScanLimit => "SNAPSHOT_STATE_SCAN_LIMIT",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SNAPSHOT_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+            "SNAPSHOT_STATE_ABSENT" => Some(Self::Absent),
+            "SNAPSHOT_STATE_CAPTURED" => Some(Self::Captured),
+            "SNAPSHOT_STATE_TOO_LARGE" => Some(Self::TooLarge),
+            "SNAPSHOT_STATE_READ_FAILED" => Some(Self::ReadFailed),
+            "SNAPSHOT_STATE_SCAN_LIMIT" => Some(Self::ScanLimit),
             _ => None,
         }
     }

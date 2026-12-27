@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use harness_proto::harness::v1::{
     CheckpointBlob, CheckpointFileChange, CheckpointKind, CheckpointRecord, FileChangeDiff,
-    FileSnapshot,
+    FileSnapshot, SnapshotState,
 };
 use sha2::{Digest, Sha256};
 use similar::{ChangeTag, TextDiff};
@@ -36,6 +36,70 @@ pub const EXCLUDED_DIRECTORIES: &[&str] = &[
     ".release",
     ".check",
 ];
+
+fn marker(state: SnapshotState) -> FileSnapshot {
+    FileSnapshot {
+        state: state as i32,
+        ..Default::default()
+    }
+}
+
+fn change_kind(before: &Option<FileSnapshot>, after: &Option<FileSnapshot>) -> &'static str {
+    if before
+        .as_ref()
+        .is_some_and(|s| s.state() == SnapshotState::Absent)
+    {
+        "created"
+    } else if after
+        .as_ref()
+        .is_some_and(|s| s.state() == SnapshotState::Absent)
+    {
+        "deleted"
+    } else {
+        "modified"
+    }
+}
+
+#[derive(Default)]
+pub struct WorkspaceTree {
+    files: BTreeMap<String, FileSnapshot>,
+    unlisted: SnapshotState,
+    skipped: i32,
+}
+
+impl WorkspaceTree {
+    fn snapshot(&self, rel: &str) -> FileSnapshot {
+        self.files
+            .get(rel)
+            .cloned()
+            .unwrap_or_else(|| marker(self.unlisted))
+    }
+}
+
+// No lexical rewriting: the exact path is also the key of the backup.
+pub fn checked_workspace_path(root: &Path, raw: &str) -> Result<PathBuf, String> {
+    let invalid = || format!("invalid workspace relative path {raw:?}");
+    if raw.contains('\\')
+        || raw.chars().any(char::is_control)
+        || raw
+            .split('/')
+            .any(|c| matches!(c, "" | "." | "..") || c.eq_ignore_ascii_case(".git"))
+        || raw.as_bytes().get(1) == Some(&b':')
+        || Path::new(raw).is_absolute()
+    {
+        return Err(invalid());
+    }
+    let mut full = root.to_path_buf();
+    for part in raw.split('/') {
+        full.push(part);
+        match std::fs::symlink_metadata(&full) {
+            Ok(m) if m.file_type().is_symlink() => return Err(invalid()),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(invalid()),
+            _ => {}
+        }
+    }
+    Ok(PathBuf::from(raw))
+}
 
 #[derive(Debug, Clone)]
 struct CachedHash {
@@ -137,8 +201,9 @@ impl CheckpointTracker {
         canonical
             .strip_prefix(&self.workspace)
             .unwrap_or(&canonical)
-            .to_string_lossy()
-            .replace('\\', "/")
+            .to_str()
+            .unwrap_or("")
+            .to_owned()
     }
 
     fn blob_path(&self, sha256: &str) -> PathBuf {
@@ -152,7 +217,23 @@ impl CheckpointTracker {
 
     /// Captures a single regular file (<= MAX_TRACKED_FILE_BYTES, not a symlink) into the local content-addressed blob store.
     pub fn capture_file(&self, path: &Path) -> Option<FileSnapshot> {
-        let meta = std::fs::symlink_metadata(path).ok()?;
+        let state = match std::fs::symlink_metadata(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => SnapshotState::Absent,
+            Ok(meta) if meta.is_file() && meta.len() > MAX_TRACKED_FILE_BYTES => {
+                SnapshotState::TooLarge
+            }
+            Ok(meta) if meta.is_file() => {
+                return Some(
+                    self.capture_content(path, meta)
+                        .unwrap_or_else(|| marker(SnapshotState::ReadFailed)),
+                )
+            }
+            _ => SnapshotState::ReadFailed,
+        };
+        Some(marker(state))
+    }
+
+    fn capture_content(&self, path: &Path, meta: std::fs::Metadata) -> Option<FileSnapshot> {
         if meta.file_type().is_symlink() || !meta.is_file() {
             return None;
         }
@@ -182,6 +263,9 @@ impl CheckpointTracker {
             }
         }
         let bytes = std::fs::read(&canonical).ok()?;
+        if bytes.len() as u64 > MAX_TRACKED_FILE_BYTES {
+            return Some(marker(SnapshotState::TooLarge));
+        }
         let hash = format!("{:x}", Sha256::digest(&bytes));
         let dest = self.blob_path(&hash);
         if !dest.exists() {
@@ -193,7 +277,11 @@ impl CheckpointTracker {
                 let _ = std::fs::rename(&tmp, &dest);
             }
         }
+        if !dest.is_file() {
+            return None;
+        }
         let snap = FileSnapshot {
+            state: SnapshotState::Captured as i32,
             sha256: hash,
             size_bytes: bytes.len() as i64,
             is_executable,
@@ -210,74 +298,61 @@ impl CheckpointTracker {
         Some(snap)
     }
 
-    /// Scans trackable regular files inside the workspace, skipping excluded dirs, symlinks, and files > 2 MiB.
-    /// Returns `(BTreeMap<relative_path, FileSnapshot>, skipped_count)`.
-    pub fn capture_workspace_tree(&self) -> (BTreeMap<String, FileSnapshot>, i32) {
-        let mut tree = BTreeMap::new();
-        let mut skipped = 0i32;
-        let mut scanned = 0usize;
-        self.walk_dir(&self.workspace, Path::new(""), &mut tree, &mut scanned, &mut skipped);
+    pub fn capture_workspace_tree(&self) -> (WorkspaceTree, i32) {
+        let mut tree = WorkspaceTree {
+            unlisted: SnapshotState::Absent,
+            ..Default::default()
+        };
+        self.walk_dir(Path::new(""), &mut tree);
+        let skipped = tree.skipped;
         (tree, skipped)
     }
 
-    fn walk_dir(
-        &self,
-        root: &Path,
-        rel_dir: &Path,
-        tree: &mut BTreeMap<String, FileSnapshot>,
-        scanned: &mut usize,
-        skipped: &mut i32,
-    ) {
-        if *scanned >= MAX_WORKSPACE_SCAN_FILES {
-            return;
-        }
-        let full = if rel_dir.as_os_str().is_empty() {
-            root.to_path_buf()
-        } else {
-            root.join(rel_dir)
-        };
-        let Ok(entries) = std::fs::read_dir(&full) else {
+    fn walk_dir(&self, rel: &Path, tree: &mut WorkspaceTree) {
+        let Ok(entries) = std::fs::read_dir(self.workspace.join(rel)) else {
+            tree.unlisted = SnapshotState::ReadFailed;
+            tree.skipped += 1;
             return;
         };
-        let mut items: Vec<_> = entries.filter_map(Result::ok).collect();
+        let mut items: Vec<_> = entries
+            .filter_map(|e| match e {
+                Ok(entry) => Some(entry),
+                Err(_) => {
+                    tree.unlisted = SnapshotState::ReadFailed;
+                    tree.skipped += 1;
+                    None
+                }
+            })
+            .collect();
         items.sort_by_key(|e| e.file_name());
         for entry in items {
-            if *scanned >= MAX_WORKSPACE_SCAN_FILES {
-                *skipped += 1;
+            if tree.files.len() >= MAX_WORKSPACE_SCAN_FILES {
+                tree.unlisted = SnapshotState::ScanLimit;
+                tree.skipped += 1;
                 break;
             }
             let name = entry.file_name();
-            let name_str = name.to_string_lossy();
-            if EXCLUDED_DIRECTORIES.contains(&name_str.as_ref())
-                || name_str == ".scheduled_tasks.json"
-            {
-                continue;
-            }
-            let path = entry.path();
-            let Ok(meta) = std::fs::symlink_metadata(&path) else {
+            let Some(name) = name.to_str() else {
+                tree.unlisted = SnapshotState::ReadFailed;
+                tree.skipped += 1;
                 continue;
             };
-            if meta.file_type().is_symlink() {
-                *skipped += 1;
+            if EXCLUDED_DIRECTORIES.contains(&name) || name == ".scheduled_tasks.json" {
                 continue;
             }
-            let child_rel = if rel_dir.as_os_str().is_empty() {
-                PathBuf::from(&name)
-            } else {
-                rel_dir.join(&name)
-            };
-            if meta.is_dir() {
-                self.walk_dir(root, &child_rel, tree, scanned, skipped);
-            } else if meta.is_file() {
-                if meta.len() > MAX_TRACKED_FILE_BYTES {
-                    *skipped += 1;
-                    continue;
-                }
-                *scanned += 1;
-                if let Some(snap) = self.capture_file(&path) {
-                    tree.insert(child_rel.to_string_lossy().replace('\\', "/"), snap);
-                }
+            let child = rel.join(name);
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                self.walk_dir(&child, tree);
+                continue;
             }
+            let snap = self
+                .capture_file(&entry.path())
+                .unwrap_or_else(|| marker(SnapshotState::ReadFailed));
+            if snap.state() != SnapshotState::Captured {
+                tree.skipped += 1;
+            }
+            tree.files
+                .insert(child.to_string_lossy().into_owned(), snap);
         }
     }
 
@@ -289,7 +364,7 @@ impl CheckpointTracker {
         tool_name: &str,
     ) -> (Option<FileChangeDiff>, Option<CheckpointRecord>) {
         let after = self.capture_file(path);
-        if before.as_ref().map(|s| s.sha256.as_str()) == after.as_ref().map(|s| s.sha256.as_str()) {
+        if before == after {
             return (None, None);
         }
         let rel = self.relative_path(path);
@@ -297,11 +372,7 @@ impl CheckpointTracker {
         let new_bytes = self.read_blob(after.as_ref());
         let (unified_diff, added, removed, is_binary) =
             compute_unified_diff(&rel, old_bytes.as_deref(), new_bytes.as_deref());
-        let change_kind = match (&before, &after) {
-            (None, Some(_)) => "created",
-            (Some(_), None) => "deleted",
-            _ => "modified",
-        };
+        let change_kind = change_kind(&before, &after);
         let now = now_ms();
         let anchor = self.anchor_message_count();
         let cp_id = if self.enabled {
@@ -346,6 +417,7 @@ impl CheckpointTracker {
                 }],
                 workspace_snapshot: HashMap::new(),
                 skipped_files_count: 0,
+                ..Default::default()
             };
             self.push_checkpoint(rec.clone());
             Some(rec)
@@ -359,15 +431,15 @@ impl CheckpointTracker {
     /// Records workspace file mutations caused by a foreground shell command (`bash`, F01/F02).
     pub fn record_workspace_mutation(
         &self,
-        before_tree: &BTreeMap<String, FileSnapshot>,
+        before_tree: &WorkspaceTree,
         command_preview: &str,
     ) -> (Vec<FileChangeDiff>, Option<CheckpointRecord>) {
         let (after_tree, skipped) = self.capture_workspace_tree();
         let mut all_paths = BTreeSet::new();
-        for k in before_tree.keys() {
+        for k in before_tree.files.keys() {
             all_paths.insert(k.clone());
         }
-        for k in after_tree.keys() {
+        for k in after_tree.files.keys() {
             all_paths.insert(k.clone());
         }
 
@@ -383,22 +455,16 @@ impl CheckpointTracker {
         let mut cp_changes = Vec::new();
 
         for rel in all_paths {
-            let before = before_tree.get(&rel).cloned();
-            let after = after_tree.get(&rel).cloned();
-            if before.as_ref().map(|s| s.sha256.as_str())
-                == after.as_ref().map(|s| s.sha256.as_str())
-            {
+            let before = Some(before_tree.snapshot(&rel));
+            let after = Some(after_tree.snapshot(&rel));
+            if before == after {
                 continue;
             }
             let old_bytes = self.read_blob(before.as_ref());
             let new_bytes = self.read_blob(after.as_ref());
             let (unified_diff, added, removed, is_binary) =
                 compute_unified_diff(&rel, old_bytes.as_deref(), new_bytes.as_deref());
-            let change_kind = match (&before, &after) {
-                (None, Some(_)) => "created",
-                (Some(_), None) => "deleted",
-                _ => "modified",
-            };
+            let change_kind = change_kind(&before, &after);
             diffs.push(FileChangeDiff {
                 path: rel.clone(),
                 unified_diff,
@@ -450,6 +516,7 @@ impl CheckpointTracker {
                 changes: cp_changes,
                 workspace_snapshot: HashMap::new(),
                 skipped_files_count: skipped,
+                ..Default::default()
             };
             self.push_checkpoint(rec.clone());
             Some(rec)
@@ -468,13 +535,13 @@ impl CheckpointTracker {
         let (tree, skipped) = self.capture_workspace_tree();
         let clean = raw_title.trim();
         let title = if clean.is_empty() {
-            format!("手动检查点（{} 个文件）", tree.len())
+            format!("手动检查点（{} 个文件）", tree.files.len())
         } else {
             clean.to_string()
         };
         let mut hashes = BTreeSet::new();
-        let mut map = HashMap::with_capacity(tree.len());
-        for (k, v) in tree {
+        let mut map = HashMap::with_capacity(tree.files.len());
+        for (k, v) in tree.files {
             hashes.insert(v.sha256.clone());
             map.insert(k, v);
         }
@@ -490,7 +557,9 @@ impl CheckpointTracker {
             kind: CheckpointKind::Manual as i32,
             changes: Vec::new(),
             workspace_snapshot: map,
+            unlisted_state: tree.unlisted as i32,
             skipped_files_count: skipped,
+            ..Default::default()
         };
         let blobs = self.load_blobs(&hashes);
         (rec, blobs)
@@ -501,12 +570,11 @@ impl CheckpointTracker {
         &self,
         rel_paths: &[String],
         note: &str,
-    ) -> (Option<CheckpointRecord>, Vec<CheckpointBlob>) {
-        let mut sorted: Vec<String> = rel_paths
-            .iter()
-            .map(|p| p.trim().trim_start_matches('/').to_string())
-            .filter(|p| !p.is_empty())
-            .collect();
+    ) -> Result<(Option<CheckpointRecord>, Vec<CheckpointBlob>), String> {
+        let mut sorted = rel_paths.to_vec();
+        for path in &sorted {
+            checked_workspace_path(&self.workspace, path)?;
+        }
         sorted.sort();
         sorted.dedup();
         let mut changes = Vec::new();
@@ -527,7 +595,7 @@ impl CheckpointTracker {
             });
         }
         if changes.is_empty() {
-            return (None, Vec::new());
+            return Ok((None, Vec::new()));
         }
         let rec = CheckpointRecord {
             id: make_id("bak"),
@@ -542,9 +610,10 @@ impl CheckpointTracker {
             changes,
             workspace_snapshot: HashMap::new(),
             skipped_files_count: 0,
+            ..Default::default()
         };
         let blobs = self.load_blobs(&hashes);
-        (Some(rec), blobs)
+        Ok((Some(rec), blobs))
     }
 
     fn push_checkpoint(&self, rec: CheckpointRecord) {
@@ -579,6 +648,9 @@ impl CheckpointTracker {
         let mut total = 0usize;
         let mut out = Vec::new();
         for h in hashes {
+            if h.is_empty() {
+                continue;
+            }
             let Ok(bytes) = std::fs::read(self.blob_path(h)) else {
                 continue;
             };
@@ -701,10 +773,106 @@ mod tests {
             true,
         );
         let (tree, _skipped) = tracker.capture_workspace_tree();
-        assert!(tree.contains_key("src/main.rs"));
-        assert!(!tree.keys().any(|k| k.starts_with(".release/")));
-        assert!(!tree.keys().any(|k| k.starts_with(".check/")));
+        assert!(tree.files.contains_key("src/main.rs"));
+        assert!(!tree.files.keys().any(|k| k.starts_with(".release/")));
+        assert!(!tree.files.keys().any(|k| k.starts_with(".check/")));
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+    #[test]
+    fn boundaries_and_uncaptured_files_never_become_creations() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = dir.path().join("ws");
+        std::fs::create_dir(&ws).unwrap();
+        let tracker = CheckpointTracker::new(
+            ws.clone(),
+            dir.path(),
+            "s".into(),
+            "r".into(),
+            "m".into(),
+            true,
+        );
+        let path = ws.join("data");
+        assert_eq!(
+            tracker.capture_file(&path).unwrap().state(),
+            SnapshotState::Absent
+        );
+        for size in [
+            MAX_TRACKED_FILE_BYTES - 1,
+            MAX_TRACKED_FILE_BYTES,
+            MAX_TRACKED_FILE_BYTES + 1,
+        ] {
+            std::fs::File::create(&path).unwrap().set_len(size).unwrap();
+            let expected = if size > MAX_TRACKED_FILE_BYTES {
+                SnapshotState::TooLarge
+            } else {
+                SnapshotState::Captured
+            };
+            assert_eq!(tracker.capture_file(&path).unwrap().state(), expected);
+        }
+        let (backup, _) = tracker
+            .capture_backup_checkpoint(&["data".into()], "backup")
+            .unwrap();
+        assert_eq!(
+            backup.unwrap().changes[0].before.as_ref().unwrap().state(),
+            SnapshotState::TooLarge
+        );
+        let (before, _) = tracker.capture_workspace_tree();
+        std::fs::write(&path, "smaller").unwrap();
+        let (diff, cp) = tracker.record_workspace_mutation(&before, "shrink");
+        assert_eq!(diff[0].change_kind, "modified");
+        assert_eq!(
+            cp.unwrap().changes[0].before.as_ref().unwrap().state(),
+            SnapshotState::TooLarge
+        );
+        let (before, _) = tracker.capture_workspace_tree();
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(MAX_TRACKED_FILE_BYTES + 1)
+            .unwrap();
+        std::fs::write(ws.join("new"), "new").unwrap();
+        let (diff, cp) = tracker.record_workspace_mutation(&before, "grow");
+        assert_eq!(diff[0].change_kind, "modified");
+        assert_eq!(diff[1].change_kind, "created");
+        let cp = cp.unwrap();
+        assert_eq!(
+            cp.changes[0].after.as_ref().unwrap().state(),
+            SnapshotState::TooLarge
+        );
+        assert_eq!(
+            cp.changes[1].before.as_ref().unwrap().state(),
+            SnapshotState::Absent
+        );
+        assert_eq!(
+            tracker.capture_file(&ws).unwrap().state(),
+            SnapshotState::ReadFailed
+        );
+    }
+
+    #[test]
+    fn scan_limit_is_not_absence() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = dir.path().join("ws");
+        std::fs::create_dir(&ws).unwrap();
+        let tracker = CheckpointTracker::new(
+            ws.clone(),
+            dir.path(),
+            "s".into(),
+            "r".into(),
+            "m".into(),
+            true,
+        );
+        for i in 0..=MAX_WORKSPACE_SCAN_FILES {
+            std::fs::write(ws.join(format!("{i:05}")), b"a").unwrap();
+        }
+        let (before, skipped) = tracker.capture_workspace_tree();
+        assert!(skipped > 0);
+        std::fs::remove_file(ws.join("00000")).unwrap();
+        let (_, cp) = tracker.record_workspace_mutation(&before, "remove first");
+        let cp = cp.unwrap();
+        assert_eq!(
+            cp.changes.last().unwrap().before.as_ref().unwrap().state(),
+            SnapshotState::ScanLimit
+        );
     }
 }

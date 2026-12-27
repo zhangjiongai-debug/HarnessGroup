@@ -3673,6 +3673,21 @@ impl serde::Serialize for CheckpointRecord {
         if self.skipped_files_count != 0 {
             len += 1;
         }
+        if !self.workspace_project_id.is_empty() {
+            len += 1;
+        }
+        if !self.repository_id.is_empty() {
+            len += 1;
+        }
+        if self.workspace_generation != 0 {
+            len += 1;
+        }
+        if self.unlisted_state != 0 {
+            len += 1;
+        }
+        if self.read_only {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.CheckpointRecord", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -3714,6 +3729,25 @@ impl serde::Serialize for CheckpointRecord {
         if self.skipped_files_count != 0 {
             struct_ser.serialize_field("skippedFilesCount", &self.skipped_files_count)?;
         }
+        if !self.workspace_project_id.is_empty() {
+            struct_ser.serialize_field("workspaceProjectId", &self.workspace_project_id)?;
+        }
+        if !self.repository_id.is_empty() {
+            struct_ser.serialize_field("repositoryId", &self.repository_id)?;
+        }
+        if self.workspace_generation != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("workspaceGeneration", ToString::to_string(&self.workspace_generation).as_str())?;
+        }
+        if self.unlisted_state != 0 {
+            let v = SnapshotState::try_from(self.unlisted_state)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.unlisted_state)))?;
+            struct_ser.serialize_field("unlistedState", &v)?;
+        }
+        if self.read_only {
+            struct_ser.serialize_field("readOnly", &self.read_only)?;
+        }
         struct_ser.end()
     }
 }
@@ -3744,6 +3778,16 @@ impl<'de> serde::Deserialize<'de> for CheckpointRecord {
             "workspaceSnapshot",
             "skipped_files_count",
             "skippedFilesCount",
+            "workspace_project_id",
+            "workspaceProjectId",
+            "repository_id",
+            "repositoryId",
+            "workspace_generation",
+            "workspaceGeneration",
+            "unlisted_state",
+            "unlistedState",
+            "read_only",
+            "readOnly",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -3760,6 +3804,11 @@ impl<'de> serde::Deserialize<'de> for CheckpointRecord {
             Changes,
             WorkspaceSnapshot,
             SkippedFilesCount,
+            WorkspaceProjectId,
+            RepositoryId,
+            WorkspaceGeneration,
+            UnlistedState,
+            ReadOnly,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -3793,6 +3842,11 @@ impl<'de> serde::Deserialize<'de> for CheckpointRecord {
                             "changes" => Ok(GeneratedField::Changes),
                             "workspaceSnapshot" | "workspace_snapshot" => Ok(GeneratedField::WorkspaceSnapshot),
                             "skippedFilesCount" | "skipped_files_count" => Ok(GeneratedField::SkippedFilesCount),
+                            "workspaceProjectId" | "workspace_project_id" => Ok(GeneratedField::WorkspaceProjectId),
+                            "repositoryId" | "repository_id" => Ok(GeneratedField::RepositoryId),
+                            "workspaceGeneration" | "workspace_generation" => Ok(GeneratedField::WorkspaceGeneration),
+                            "unlistedState" | "unlisted_state" => Ok(GeneratedField::UnlistedState),
+                            "readOnly" | "read_only" => Ok(GeneratedField::ReadOnly),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -3824,6 +3878,11 @@ impl<'de> serde::Deserialize<'de> for CheckpointRecord {
                 let mut changes__ = None;
                 let mut workspace_snapshot__ = None;
                 let mut skipped_files_count__ = None;
+                let mut workspace_project_id__ = None;
+                let mut repository_id__ = None;
+                let mut workspace_generation__ = None;
+                let mut unlisted_state__ = None;
+                let mut read_only__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -3906,6 +3965,38 @@ impl<'de> serde::Deserialize<'de> for CheckpointRecord {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::WorkspaceProjectId => {
+                            if workspace_project_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workspaceProjectId"));
+                            }
+                            workspace_project_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::RepositoryId => {
+                            if repository_id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("repositoryId"));
+                            }
+                            repository_id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::WorkspaceGeneration => {
+                            if workspace_generation__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("workspaceGeneration"));
+                            }
+                            workspace_generation__ =
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::UnlistedState => {
+                            if unlisted_state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("unlistedState"));
+                            }
+                            unlisted_state__ = Some(map_.next_value::<SnapshotState>()? as i32);
+                        }
+                        GeneratedField::ReadOnly => {
+                            if read_only__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("readOnly"));
+                            }
+                            read_only__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(CheckpointRecord {
@@ -3921,6 +4012,11 @@ impl<'de> serde::Deserialize<'de> for CheckpointRecord {
                     changes: changes__.unwrap_or_default(),
                     workspace_snapshot: workspace_snapshot__.unwrap_or_default(),
                     skipped_files_count: skipped_files_count__.unwrap_or_default(),
+                    workspace_project_id: workspace_project_id__.unwrap_or_default(),
+                    repository_id: repository_id__.unwrap_or_default(),
+                    workspace_generation: workspace_generation__.unwrap_or_default(),
+                    unlisted_state: unlisted_state__.unwrap_or_default(),
+                    read_only: read_only__.unwrap_or_default(),
                 })
             }
         }
@@ -9759,6 +9855,9 @@ impl serde::Serialize for FileSnapshot {
         if self.is_executable {
             len += 1;
         }
+        if self.state != 0 {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.FileSnapshot", len)?;
         if !self.sha256.is_empty() {
             struct_ser.serialize_field("sha256", &self.sha256)?;
@@ -9770,6 +9869,11 @@ impl serde::Serialize for FileSnapshot {
         }
         if self.is_executable {
             struct_ser.serialize_field("isExecutable", &self.is_executable)?;
+        }
+        if self.state != 0 {
+            let v = SnapshotState::try_from(self.state)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.state)))?;
+            struct_ser.serialize_field("state", &v)?;
         }
         struct_ser.end()
     }
@@ -9786,6 +9890,7 @@ impl<'de> serde::Deserialize<'de> for FileSnapshot {
             "sizeBytes",
             "is_executable",
             "isExecutable",
+            "state",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -9793,6 +9898,7 @@ impl<'de> serde::Deserialize<'de> for FileSnapshot {
             Sha256,
             SizeBytes,
             IsExecutable,
+            State,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -9817,6 +9923,7 @@ impl<'de> serde::Deserialize<'de> for FileSnapshot {
                             "sha256" => Ok(GeneratedField::Sha256),
                             "sizeBytes" | "size_bytes" => Ok(GeneratedField::SizeBytes),
                             "isExecutable" | "is_executable" => Ok(GeneratedField::IsExecutable),
+                            "state" => Ok(GeneratedField::State),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -9839,6 +9946,7 @@ impl<'de> serde::Deserialize<'de> for FileSnapshot {
                 let mut sha256__ = None;
                 let mut size_bytes__ = None;
                 let mut is_executable__ = None;
+                let mut state__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Sha256 => {
@@ -9861,12 +9969,19 @@ impl<'de> serde::Deserialize<'de> for FileSnapshot {
                             }
                             is_executable__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::State => {
+                            if state__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("state"));
+                            }
+                            state__ = Some(map_.next_value::<SnapshotState>()? as i32);
+                        }
                     }
                 }
                 Ok(FileSnapshot {
                     sha256: sha256__.unwrap_or_default(),
                     size_bytes: size_bytes__.unwrap_or_default(),
                     is_executable: is_executable__.unwrap_or_default(),
+                    state: state__.unwrap_or_default(),
                 })
             }
         }
@@ -27612,6 +27727,89 @@ impl<'de> serde::Deserialize<'de> for SkillFile {
             }
         }
         deserializer.deserialize_struct("harness.v1.SkillFile", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SnapshotState {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "SNAPSHOT_STATE_UNSPECIFIED",
+            Self::Absent => "SNAPSHOT_STATE_ABSENT",
+            Self::Captured => "SNAPSHOT_STATE_CAPTURED",
+            Self::TooLarge => "SNAPSHOT_STATE_TOO_LARGE",
+            Self::ReadFailed => "SNAPSHOT_STATE_READ_FAILED",
+            Self::ScanLimit => "SNAPSHOT_STATE_SCAN_LIMIT",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for SnapshotState {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "SNAPSHOT_STATE_UNSPECIFIED",
+            "SNAPSHOT_STATE_ABSENT",
+            "SNAPSHOT_STATE_CAPTURED",
+            "SNAPSHOT_STATE_TOO_LARGE",
+            "SNAPSHOT_STATE_READ_FAILED",
+            "SNAPSHOT_STATE_SCAN_LIMIT",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SnapshotState;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "SNAPSHOT_STATE_UNSPECIFIED" => Ok(SnapshotState::Unspecified),
+                    "SNAPSHOT_STATE_ABSENT" => Ok(SnapshotState::Absent),
+                    "SNAPSHOT_STATE_CAPTURED" => Ok(SnapshotState::Captured),
+                    "SNAPSHOT_STATE_TOO_LARGE" => Ok(SnapshotState::TooLarge),
+                    "SNAPSHOT_STATE_READ_FAILED" => Ok(SnapshotState::ReadFailed),
+                    "SNAPSHOT_STATE_SCAN_LIMIT" => Ok(SnapshotState::ScanLimit),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
     }
 }
 impl serde::Serialize for SshHostConfig {

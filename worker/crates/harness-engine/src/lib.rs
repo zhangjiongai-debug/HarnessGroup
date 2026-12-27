@@ -1926,9 +1926,28 @@ where
             }),
         );
 
-        let llm_res =
-            complete_model_with_retry(&llm, &main_model, &req, &cancel, &seq, &assistant_msg_id)
-                .await;
+        let llm_res = complete_model_with_retry(
+            &llm,
+            &main_model,
+            &req,
+            &cancel,
+            &seq,
+            &assistant_msg_id,
+            |usage| {
+                accumulate_usage(&mut total_usage, &usage);
+                usage_records.push(seq.emit_usage(
+                    if teammate {
+                        UsageCategory::Teammate
+                    } else {
+                        UsageCategory::Main
+                    },
+                    &main_model.name,
+                    &main_model.model,
+                    usage,
+                ));
+            },
+        )
+        .await;
 
         let resp = match llm_res {
             Ok(r) => r,
@@ -2051,10 +2070,11 @@ where
 
         // R06: Output truncated by max_tokens / finish_reason=length / response.incomplete.
         if hit_max_tokens {
+            let blocks = resp.into_output_limit_history(&mut tool_uses);
             let assistant_msg = ChatMessage {
                 id: assistant_msg_id,
                 role: "assistant".to_string(),
-                blocks: resp.blocks,
+                blocks,
                 created_at_unix_ms: now_ms(),
                 ..Default::default()
             };
@@ -3454,6 +3474,7 @@ async fn complete_model_with_retry<S>(
     cancel: &CancellationToken,
     seq: &Arc<EventSequencer<S>>,
     assistant_msg_id: &str,
+    mut on_failed_usage: impl FnMut(TokenUsage),
 ) -> Result<LlmResponse, LlmError>
 where
     S: Fn(RunEvent) + Send + Sync + 'static,
@@ -3491,6 +3512,11 @@ where
                 seq_for_delta.emit(run_event::Payload::StreamDelta(proto_delta));
             })
             .await;
+        if let Err(LlmError::StreamFailure { usage, .. }) = &res {
+            if **usage != TokenUsage::default() {
+                on_failed_usage(**usage);
+            }
+        }
         let retry_reason = match &res {
             Ok(r) if response_is_empty(r) => Some("模型返回空回复".to_string()),
             Ok(_) => None,
@@ -4926,6 +4952,12 @@ where
                 return harness_tools::ToolExecutionOutput::err(format!("subagent LLM error: {e}"));
             }
             Ok(Err(e)) => {
+                if let LlmError::StreamFailure { usage, .. } = &e {
+                    if **usage != TokenUsage::default() {
+                        accumulate_usage(total_usage, usage);
+                        usage_records.push(seq.emit_usage(UsageCategory::Subagent, &model.name, &model.model, **usage));
+                    }
+                }
                 return harness_tools::ToolExecutionOutput::err(format!("subagent LLM error: {e}"));
             }
             Err(_) => {
@@ -5082,10 +5114,11 @@ where
         }
         // R06 in subagent: handle max_tokens truncation identically (never execute truncated tools, bounded continuations).
         if resp.is_max_tokens_stop() {
+            let blocks = resp.into_output_limit_history(&mut tool_uses);
             sub_messages.push(ChatMessage {
                 id: Uuid::new_v4().to_string(),
                 role: "assistant".to_string(),
-                blocks: resp.blocks,
+                blocks,
                 created_at_unix_ms: now_ms(),
                 ..Default::default()
             });
@@ -6338,6 +6371,15 @@ where
             &cancel,
             &seq,
             &assistant_msg_id,
+            |usage| {
+                accumulate_usage(&mut total_usage, &usage);
+                usage_records.push(seq.emit_usage(
+                    UsageCategory::Main,
+                    &main_model.name,
+                    &main_model.model,
+                    usage,
+                ));
+            },
         )
         .await
         {
@@ -7226,6 +7268,44 @@ mod stream_failure_tests {
 
     const BLANK: &str = "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"usage\":{}}}\n\n";
     const OK_TEXT: &str = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"done\"}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"done\"}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":1}}}\n\n";
+
+    #[tokio::test]
+    async fn only_closed_responses_tools_can_mutate_workspace() {
+        use serde_json::json;
+        let item = json!({"id":"f","type":"function_call","call_id":"w","name":"write_file",
+            "arguments":json!({"path":".gate.txt","content":"written"}).to_string(),"status":"completed"});
+        let added = json!({"type":"response.output_item.added","item":{"id":"f","type":"function_call","call_id":"w","name":"write_file"}});
+        let delta = json!({"type":"response.function_call_arguments.delta","item_id":"f","delta":item["arguments"],"usage":{"input_tokens":17}});
+        let done = json!({"type":"response.output_item.done","item":item});
+        let completed =
+            json!({"type":"response.completed","response":{"status":"completed","output":[item]}});
+        let partial = format!("data: {added}\n\ndata: {delta}\n\n");
+        for (tail, writes) in [
+            (String::new(), 0),
+            (format!("data: {completed}\n\n"), 0),
+            (format!("data: {done}\n\ndata: {completed}\n\n"), 1),
+        ] {
+            let (url, count) =
+                serve_sequence(vec![format!("{partial}{tail}"), OK_TEXT.into()]).await;
+            let mut b = bundle(url);
+            let mut policy = default_policy();
+            policy.permission_mode = PermissionMode::AutoApprove as i32;
+            b.policy = Some(policy);
+            let (commit, events) = run_bundle(b).await;
+            assert!(has_completed(&events), "{}", commit.error_message);
+            assert_eq!(count.load(Ordering::SeqCst), 2);
+            assert_eq!(commit.file_changes.len(), writes);
+            assert_eq!(commit.checkpoints.len(), writes);
+            if writes == 0 {
+                assert!(commit
+                    .usage_records
+                    .iter()
+                    .any(|u| u.usage.is_some_and(|v| v.input_tokens == 17)));
+            } else {
+                assert_eq!(commit.file_changes[0].path, ".gate.txt");
+            }
+        }
+    }
 
     #[tokio::test]
     async fn blank_stream_is_retried_then_fails_instead_of_completing() {

@@ -412,7 +412,9 @@ private struct CheckpointsSubtab: View {
 
                         Spacer(minLength: 4)
 
-                        if cp.kind == .autoBackup {
+                        if cp.readOnly {
+                            Text("历史工作区 · 只读").font(.caption).foregroundStyle(.secondary)
+                        } else if cp.kind == .autoBackup {
                             Button("恢复备份") {
                                 performRestore(cp)
                             }

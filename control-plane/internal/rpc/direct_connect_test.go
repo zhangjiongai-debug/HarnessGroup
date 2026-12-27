@@ -33,6 +33,7 @@ func TestDirectInfoSignalingAndTokenRedaction(t *testing.T) {
 
 	// 1. No workers online -> available=false.
 	req := httptest.NewRequest(http.MethodPost, directInfoPath, bytes.NewBufferString(`{}`))
+	req.Host = "localhost"
 	rec := httptest.NewRecorder()
 	srv.Handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -73,7 +74,13 @@ func TestDirectInfoSignalingAndTokenRedaction(t *testing.T) {
 	}
 
 	// 3. POST /api/v1/direct/info returns direct info and workers list.
-	req2 := httptest.NewRequest(http.MethodPost, directInfoPath, bytes.NewBufferString(`{"worker_id":"mac-worker-1"}`))
+	sess, err := st.CreateSession(ctx, "default", "quic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(directInfoRequest{SessionID: sess.Summary.Id, WorkerID: "mac-worker-1", Capability: "browser"})
+	req2 := httptest.NewRequest(http.MethodPost, directInfoPath, bytes.NewReader(raw))
+	req2.Host = "localhost"
 	rec2 := httptest.NewRecorder()
 	srv.Handler.ServeHTTP(rec2, req2)
 	if rec2.Code != http.StatusOK {
@@ -86,7 +93,7 @@ func TestDirectInfoSignalingAndTokenRedaction(t *testing.T) {
 	if !okResp.Available || okResp.Direct == nil {
 		t.Fatalf("expected available=true with direct info, got %+v", okResp)
 	}
-	if okResp.Direct.Token != "super-secret-token" {
+	if okResp.Direct.Token == "" || bytes.Contains(rec2.Body.Bytes(), []byte("super-secret-token")) || len(okResp.Workers) != 1 || okResp.Workers[0].Token != "" || bytes.Count(rec2.Body.Bytes(), []byte("\"token\"")) != 1 {
 		t.Fatalf("unexpected token: %q", okResp.Direct.Token)
 	}
 	if okResp.Direct.CertSHA256 != "abcdef0123456789" {

@@ -173,4 +173,63 @@ com.harnessgroup.v1.FileSnapshot defaultValue);
    * @return The skippedFilesCount.
    */
   int getSkippedFilesCount();
+
+  /**
+   * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+   * @return The workspaceProjectId.
+   */
+  java.lang.String getWorkspaceProjectId();
+  /**
+   * <code>string workspace_project_id = 13 [json_name = "workspaceProjectId"];</code>
+   * @return The bytes for workspaceProjectId.
+   */
+  com.google.protobuf.ByteString
+      getWorkspaceProjectIdBytes();
+
+  /**
+   * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+   * @return The repositoryId.
+   */
+  java.lang.String getRepositoryId();
+  /**
+   * <code>string repository_id = 14 [json_name = "repositoryId"];</code>
+   * @return The bytes for repositoryId.
+   */
+  com.google.protobuf.ByteString
+      getRepositoryIdBytes();
+
+  /**
+   * <code>int64 workspace_generation = 15 [json_name = "workspaceGeneration"];</code>
+   * @return The workspaceGeneration.
+   */
+  long getWorkspaceGeneration();
+
+  /**
+   * <pre>
+   * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+   * </pre>
+   *
+   * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+   * @return The enum numeric value on the wire for unlistedState.
+   */
+  int getUnlistedStateValue();
+  /**
+   * <pre>
+   * State of unlisted paths in a manual scan. Unknown must never imply deletion.
+   * </pre>
+   *
+   * <code>.harness.v1.SnapshotState unlisted_state = 16 [json_name = "unlistedState"];</code>
+   * @return The unlistedState.
+   */
+  com.harnessgroup.v1.SnapshotState getUnlistedState();
+
+  /**
+   * <pre>
+   * Computed by ListCheckpoints for historical workspaces.
+   * </pre>
+   *
+   * <code>bool read_only = 17 [json_name = "readOnly"];</code>
+   * @return The readOnly.
+   */
+  boolean getReadOnly();
 }

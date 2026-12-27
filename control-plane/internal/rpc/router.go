@@ -4,6 +4,7 @@ import (
 	"connectrpc.com/connect"
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -22,11 +23,12 @@ import (
 )
 
 type ServerConfig struct {
-	DataDir      string
-	PublicURL    string
-	WorkerBinDir string
-	InstanceID   string
-	RestartFn    func(exePath string) error
+	DataDir            string
+	PublicURL          string
+	CORSAllowedOrigins string
+	WorkerBinDir       string
+	InstanceID         string
+	RestartFn          func(exePath string) error
 }
 
 type ControlServer struct {
@@ -145,7 +147,7 @@ code{background:#f5f5f7;padding:2px 6px;border-radius:4px}</style></head>
 	})
 
 	h2s := &http2.Server{}
-	wrapped := withCORS(diagHTTPMiddleware(mux))
+	wrapped := withCORS(diagHTTPMiddleware(mux), cfg)
 	return &ControlServer{
 		InstanceID: cfg.InstanceID,
 		Store:      st,
@@ -160,17 +162,37 @@ code{background:#f5f5f7;padding:2px 6px;border-radius:4px}</style></head>
 	}, nil
 }
 
-func withCORS(next http.Handler) http.Handler {
+func withCORS(next http.Handler, cfg ServerConfig) http.Handler {
+	publicHost := ""
+	if u, err := url.Parse(cfg.PublicURL); err == nil {
+		publicHost = u.Hostname()
+	}
+	allowed := map[string]bool{}
+	for _, raw := range strings.Split(cfg.CORSAllowedOrigins, ",") {
+		origin := strings.TrimSpace(raw)
+		u, err := url.Parse(origin)
+		if err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && origin == u.Scheme+"://"+u.Host {
+			allowed[origin] = true
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		} else if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+			host = host[1 : len(host)-1]
+		}
+		if host == "" || !(strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback() || strings.EqualFold(host, publicHost)) {
+			http.Error(w, "untrusted host", http.StatusForbidden)
+			return
+		}
+		w.Header().Add("Vary", "Origin")
 		origin := r.Header.Get("Origin")
+		if len(r.Header.Values("Origin")) > 1 || (origin != "" && !allowed[origin]) {
+			http.Error(w, "untrusted origin", http.StatusForbidden)
+			return
+		}
 		if origin != "" {
-			if r.URL.Path == harnessv1connect.CatalogServiceListProviderModelsProcedure || r.URL.Path == balancePath || r.URL.Path == billingPath || r.URL.Path == voicePath || r.URL.Path == storageStatsPath || r.URL.Path == storageCleanupPath || r.URL.Path == directInfoPath {
-				u, err := url.Parse(origin)
-				if err != nil || !strings.EqualFold(u.Host, r.Host) {
-					http.Error(w, "cross-origin provider lookup denied", http.StatusForbidden)
-					return
-				}
-			}
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Connect-Protocol-Version, Connect-Timeout-Ms, Grpc-Timeout, X-Grpc-Web, X-User-Agent, Authorization")

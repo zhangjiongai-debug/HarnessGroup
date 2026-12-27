@@ -55,6 +55,13 @@ make e2e
 open ./dist/HarnessGroup.app
 ```
 
+### 控制端访问与版本升级
+
+- 控制端默认接受回环地址、`localhost` 和 `--public-url` 中的主机名。远程部署时设置实际访问地址，例如 `--public-url https://control.example.com`，并让反向代理转发该 Host。
+- 默认拒绝带非空 `Origin` 的请求。浏览器接入时用 `--cors-allowed-origins https://app.example.com,https://admin.example.com` 逐个列出允许的来源，包含协议和非默认端口。原生客户端无需此参数。控制端尚未提供完整的用户鉴权，请限制网络访问并保护 Worker 隧道。
+- 控制端、Worker 与 macOS 客户端需配套升级。QUIC 按会话、节点和用途签发 60 秒的连接票据，已有连接不受票据过期影响。端口映射为每条新连接重新取票。
+- 升级前缺少工作区归属的检查点及换绑前的检查点保留为只读历史。切换项目或更换默认仓库会重置会话的 Git 工作区状态，请先保存未交付的改动。恢复时如缺少所需旧内容，整批写入会在派发前停止。
+
 ### 按用户 ID 恢复会话（macOS）
 
 每次启动输入用户 ID。下次打开或升级客户端后，输入相同的 ID 即可恢复上次使用的控制端、项目和会话。ID 区分大小写，忽略首尾空白；它仅用于区分使用位置，不提供登录或访问隔离。请勿输入密码。
@@ -138,5 +145,5 @@ open ./dist/HarnessGroup.app
 
 ### macOS 客户端自动发布与在线更新
 
-- 当 `clients/apple/**` 或 `proto/**` 更新并推送到 `main` 分支时，GitHub Actions（`.github/workflows/macos-ui-release.yml`）自动构建 Universal（`arm64` + `x86_64`）版本的 `HarnessGroup.app`，生成 `HarnessGroup-macos.zip` 及 SHA-256 清单发布至 GitHub Releases。
+- 当 `clients/apple/**` 或 `proto/**` 更新并推送到 `main` 分支时，GitHub Actions（`.github/workflows/macos-ui-release.yml`）自动构建 Apple Silicon（`arm64`）版本的 `HarnessGroup.app`，生成 `HarnessGroup-macos.zip` 及 SHA-256 清单发布至 GitHub Releases。
 - 在 macOS 客户端顶部菜单栏点击 **`HarnessGroup` -> `检查版本更新…`**（或快捷键 `⇧⌘U` / 侧边栏底部版本号按钮），即可检测最新 Release 并一键下载更新重启。

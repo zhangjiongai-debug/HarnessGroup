@@ -267,6 +267,7 @@ async fn run_worker_tunnel_loop(
         load_or_create_worker_id(&hostname)
     };
     let mut labels = parse_labels(&raw_labels);
+    labels.insert("exact_workspace_paths".into(), "v1".into());
     labels.insert("collaboration".into(), "v1".into());
 
     let mut outbox = Outbox::default();
@@ -284,6 +285,7 @@ async fn run_worker_tunnel_loop(
     let quic_server = if !quic_disable && !oneshot && oneshot_run_id.is_empty() {
         let cache_dir = harness_engine::artifacts::default_artifact_cache_dir();
         match quic_server::QuicDirectServer::start(
+            &worker_id,
             &quic_listen,
             &quic_advertise,
             Arc::clone(&browser),
@@ -588,6 +590,10 @@ async fn run_worker_tunnel_loop(
                             }
                         }
                         Some(control_to_worker_frame::Frame::UpdateWorker(cmd)) => {
+                            if !cmd.target_version.is_empty() && !updater::is_valid_version(&cmd.target_version) {
+                                tracing::warn!("rejected invalid worker update version");
+                                continue;
+                            }
                             if update_in_progress
                                 .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
                                 .is_ok()

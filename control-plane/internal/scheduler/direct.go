@@ -2,8 +2,13 @@ package scheduler
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"sort"
 	"strings"
+	"time"
 )
 
 const DefaultQuicALPN = "harness-quic/1"
@@ -11,14 +16,17 @@ const DefaultQuicALPN = "harness-quic/1"
 // QuicDirectInfo holds the direct-connect metadata advertised by an online Worker
 // so native clients (macOS, etc.) can establish a certificate-pinned QUIC connection.
 type QuicDirectInfo struct {
-	WorkerID   string   `json:"worker_id"`
-	Hostname   string   `json:"hostname"`
-	OS         string   `json:"os"`
-	Arch       string   `json:"arch"`
-	Addrs      []string `json:"addrs"`
-	CertSHA256 string   `json:"cert_sha256"`
-	Token      string   `json:"token"`
-	ALPN       string   `json:"alpn"`
+	WorkerID        string   `json:"worker_id"`
+	Hostname        string   `json:"hostname"`
+	OS              string   `json:"os"`
+	Arch            string   `json:"arch"`
+	Addrs           []string `json:"addrs"`
+	CertSHA256      string   `json:"cert_sha256"`
+	registrationKey string
+	Token           string `json:"token,omitempty"`
+	SessionID       string `json:"session_id,omitempty"`
+	ExpiresAt       int64  `json:"expires_at,omitempty"`
+	ALPN            string `json:"alpn"`
 }
 
 func (q *QuicDirectInfo) clone() *QuicDirectInfo {
@@ -28,14 +36,14 @@ func (q *QuicDirectInfo) clone() *QuicDirectInfo {
 	addrs := make([]string, len(q.Addrs))
 	copy(addrs, q.Addrs)
 	return &QuicDirectInfo{
-		WorkerID:   q.WorkerID,
-		Hostname:   q.Hostname,
-		OS:         q.OS,
-		Arch:       q.Arch,
-		Addrs:      addrs,
-		CertSHA256: q.CertSHA256,
-		Token:      q.Token,
-		ALPN:       q.ALPN,
+		WorkerID:        q.WorkerID,
+		Hostname:        q.Hostname,
+		OS:              q.OS,
+		Arch:            q.Arch,
+		Addrs:           addrs,
+		CertSHA256:      q.CertSHA256,
+		registrationKey: q.registrationKey,
+		ALPN:            q.ALPN,
 	}
 }
 
@@ -67,14 +75,14 @@ func parseQuicDirectInfo(workerID, hostname, osName, arch string, labels map[str
 		alpn = DefaultQuicALPN
 	}
 	return &QuicDirectInfo{
-		WorkerID:   workerID,
-		Hostname:   hostname,
-		OS:         osName,
-		Arch:       arch,
-		Addrs:      addrs,
-		CertSHA256: strings.ToLower(certSHA),
-		Token:      token,
-		ALPN:       alpn,
+		WorkerID:        workerID,
+		Hostname:        hostname,
+		OS:              osName,
+		Arch:            arch,
+		Addrs:           addrs,
+		CertSHA256:      strings.ToLower(certSHA),
+		registrationKey: token,
+		ALPN:            alpn,
 	}
 }
 
@@ -111,7 +119,7 @@ func (h *Hub) ResolveQuicDirect(ctx context.Context, sessionID, workerID string)
 		w.mu.Lock()
 		ratio := float64(len(w.activeRuns)) / float64(max(w.MaxConc, 1))
 		w.mu.Unlock()
-		if best == nil || ratio < bestRatio {
+		if best == nil || ratio < bestRatio || (ratio == bestRatio && w.WorkerID < best.WorkerID) {
 			best = w
 			bestRatio = ratio
 		}
@@ -131,7 +139,9 @@ func (h *Hub) ListQuicWorkers() []*QuicDirectInfo {
 		if w.Quic == nil || !h.workerOnline(w) {
 			continue
 		}
-		out = append(out, w.Quic.clone())
+		info := w.Quic.clone()
+		info.registrationKey = ""
+		out = append(out, info)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].WorkerID < out[j].WorkerID
@@ -147,4 +157,29 @@ func (h *Hub) quicInfoForWorker(workerID string) *QuicDirectInfo {
 		return nil
 	}
 	return w.Quic.clone()
+}
+
+// Sign the exact serialized bytes. The registration secret never crosses the client boundary.
+func (q *QuicDirectInfo) IssueTicket(sessionID, capability string, now time.Time) bool {
+	switch capability {
+	case "browser", "artifact", "pty", "port_forward":
+	default:
+		return false
+	}
+	if sessionID == "" || q.registrationKey == "" {
+		return false
+	}
+	q.SessionID = sessionID
+	q.ExpiresAt = now.Unix() + 60
+	claims, _ := json.Marshal(struct {
+		WorkerID   string `json:"worker_id"`
+		SessionID  string `json:"session_id"`
+		Capability string `json:"capability"`
+		ExpiresAt  int64  `json:"expires_at"`
+	}{q.WorkerID, sessionID, capability, q.ExpiresAt})
+	mac := hmac.New(sha256.New, []byte(q.registrationKey))
+	mac.Write(claims)
+	q.Token = hex.EncodeToString(claims) + "." + hex.EncodeToString(mac.Sum(nil))
+	q.registrationKey = ""
+	return true
 }

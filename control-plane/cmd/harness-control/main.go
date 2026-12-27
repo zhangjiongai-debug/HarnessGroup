@@ -21,11 +21,12 @@ import (
 
 func main() {
 	var (
-		listenAddr   = flag.String("listen", ":8080", "HTTP/2 (h2c) listen address for ConnectRPC, gRPC, artifacts & Web UI")
-		dataDir      = flag.String("data-dir", "./data", "Data directory for embedded SQLite, master key, and artifacts")
-		publicURL    = flag.String("public-url", "http://127.0.0.1:8080", "Externally reachable base URL advertised to workers")
-		workerBinDir = flag.String("worker-bin-dir", "./bin", "Directory containing prebuilt harnessd worker binaries for SSH deployment")
-		instanceID   = flag.String("instance-id", "", "Optional stateless control-plane replica identifier")
+		listenAddr     = flag.String("listen", ":8080", "HTTP/2 (h2c) listen address for ConnectRPC, gRPC, artifacts & Web UI")
+		dataDir        = flag.String("data-dir", "./data", "Data directory for embedded SQLite, master key, and artifacts")
+		allowedOrigins = flag.String("cors-allowed-origins", "", "Comma-separated list of trusted HTTP(S) browser origins")
+		publicURL      = flag.String("public-url", "http://127.0.0.1:8080", "Externally reachable base URL advertised to workers")
+		workerBinDir   = flag.String("worker-bin-dir", "./bin", "Directory containing prebuilt harnessd worker binaries for SSH deployment")
+		instanceID     = flag.String("instance-id", "", "Optional stateless control-plane replica identifier")
 	)
 	flag.Parse()
 
@@ -44,10 +45,11 @@ func main() {
 	var restartExe string
 
 	srv, err := rpc.BuildControlServer(ctx, rpc.ServerConfig{
-		DataDir:      *dataDir,
-		PublicURL:    *publicURL,
-		WorkerBinDir: *workerBinDir,
-		InstanceID:   *instanceID,
+		DataDir:            *dataDir,
+		PublicURL:          *publicURL,
+		CORSAllowedOrigins: *allowedOrigins,
+		WorkerBinDir:       *workerBinDir,
+		InstanceID:         *instanceID,
 		RestartFn: func(exePath string) error {
 			restartExe = exePath
 			if httpServer != nil {

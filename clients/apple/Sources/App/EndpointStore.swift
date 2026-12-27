@@ -3250,7 +3250,7 @@ extension EndpointStore {
                 guard selectionRevision == revision, selectedSessionID == sessionID, client === activeClient else { return }
 
                 // Scenario 1: Prefer low-latency QUIC direct stream to the owning Worker.
-                if let directResp = try? await client.fetchDirectInfo(sessionID: sessionID, workerID: preferredWorker),
+                if let directResp = try? await client.fetchDirectInfo(sessionID: sessionID, workerID: preferredWorker, capability: "browser"),
                    directResp.available, let directInfo = directResp.direct {
                     if let quicSession = try? await QuicBrowserSession.open(info: directInfo, sessionID: sessionID) {
                         guard !Task.isCancelled, selectionRevision == revision, selectedSessionID == sessionID else {

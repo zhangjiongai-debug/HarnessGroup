@@ -777,7 +777,7 @@ mod chatgpt_token_tests {
 
     const GENERIC_400: &str =
         r#"{"error":{"message":"Bad Request","type":null,"code":null,"param":null},"status":400}"#;
-    const OK_SSE: &str = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\ndata: [DONE]\n\n";
+    const OK_SSE: &str = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[]}}\n\ndata: [DONE]\n\n";
 
     fn ok() -> Reply {
         Reply {

@@ -794,7 +794,8 @@ struct FileSnapshotDTO: Codable, Equatable, Sendable {
     var sizeBytes: Int64 = 0
     var isExecutable: Bool = false
 
-    enum CodingKeys: String, CodingKey { case sha256, sizeBytes, isExecutable }
+    enum CodingKeys: String, CodingKey { case sha256, sizeBytes, isExecutable, state }
+    var state: String = ""
     init(sha256: String = "", sizeBytes: Int64 = 0, isExecutable: Bool = false) {
         self.sha256 = sha256
         self.sizeBytes = sizeBytes
@@ -803,6 +804,7 @@ struct FileSnapshotDTO: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         sha256 = (try? c.decodeIfPresent(String.self, forKey: .sha256)) ?? ""
+        state = (try? c.decodeIfPresent(String.self, forKey: .state)) ?? ""
         sizeBytes = ProtoNum.decodeInt64(c, forKey: .sizeBytes)
         isExecutable = (try? c.decodeIfPresent(Bool.self, forKey: .isExecutable)) ?? false
     }
@@ -818,8 +820,8 @@ struct CheckpointFileChangeDTO: Codable, Equatable, Identifiable, Sendable {
     var isBinary: Bool = false
 
     var changeKind: String {
-        if before == nil && after != nil { return "created" }
-        if before != nil && after == nil { return "deleted" }
+        if before?.state == "SNAPSHOT_STATE_ABSENT" || (before == nil && after != nil) { return "created" }
+        if after?.state == "SNAPSHOT_STATE_ABSENT" || (before != nil && after == nil) { return "deleted" }
         return "modified"
     }
 
@@ -848,6 +850,7 @@ struct CheckpointRecordDTO: Codable, Equatable, Identifiable, Sendable {
     var changes: [CheckpointFileChangeDTO] = []
     var workspaceSnapshot: [String: FileSnapshotDTO] = [:]
     var skippedFilesCount: Int32 = 0
+    var readOnly = false
 
     var totalAddedLines: Int32 { changes.reduce(0) { $0 + $1.addedLines } }
     var totalRemovedLines: Int32 { changes.reduce(0) { $0 + $1.removedLines } }
@@ -855,7 +858,7 @@ struct CheckpointRecordDTO: Codable, Equatable, Identifiable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, sessionId, runId, createdAtUnixMs, anchorMessageCount
-        case agentName, toolName, title, kind, changes, workspaceSnapshot, skippedFilesCount
+        case agentName, toolName, title, kind, changes, workspaceSnapshot, skippedFilesCount, readOnly
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -870,6 +873,7 @@ struct CheckpointRecordDTO: Codable, Equatable, Identifiable, Sendable {
         kind = (try? c.decodeIfPresent(CheckpointKindDTO.self, forKey: .kind)) ?? .tool
         changes = (try? c.decodeIfPresent([CheckpointFileChangeDTO].self, forKey: .changes)) ?? []
         workspaceSnapshot = (try? c.decodeIfPresent([String: FileSnapshotDTO].self, forKey: .workspaceSnapshot)) ?? [:]
+        readOnly = (try? c.decodeIfPresent(Bool.self, forKey: .readOnly)) ?? false
         skippedFilesCount = (try? c.decodeIfPresent(Int32.self, forKey: .skippedFilesCount)) ?? 0
     }
 }

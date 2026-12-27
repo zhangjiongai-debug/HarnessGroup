@@ -79,6 +79,30 @@ public object FileSnapshotKt {
     public fun clearIsExecutable() {
       _builder.clearIsExecutable()
     }
+
+    /**
+     * `.harness.v1.SnapshotState state = 4 [json_name = "state"];`
+     */
+    public var state: com.harnessgroup.v1.SnapshotState
+      @kotlin.jvm.JvmName("getState")
+        get() = _builder.state
+      @kotlin.jvm.JvmName("setState")
+        set(value) {
+        _builder.state = value
+      }
+    public var stateValue: kotlin.Int
+      @kotlin.jvm.JvmName("getStateValue")
+        get() = _builder.stateValue
+      @kotlin.jvm.JvmName("setStateValue")
+        set(value) {
+        _builder.stateValue = value
+      }
+    /**
+     * `.harness.v1.SnapshotState state = 4 [json_name = "state"];`
+     */
+    public fun clearState() {
+      _builder.clearState()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

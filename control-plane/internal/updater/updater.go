@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -198,9 +199,37 @@ func parseVersion(raw string) (parsedVersion, bool) {
 	return pv, true
 }
 
-// IsValidVersion reports whether raw is a parseable dotted numeric version.
+const maxUpdateBytes = 256 << 20
+
+var semver = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?(\+[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$`)
+var assetBase = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.+-]*$`)
+
+func validateAssets(manifest ReleaseManifest) error {
+	for _, a := range manifest.Assets {
+		if filepath.Base(a.AssetName) != a.AssetName || !assetBase.MatchString(a.AssetName) || a.Size > maxUpdateBytes {
+			return errors.New("invalid update asset name or size")
+		}
+	}
+	return nil
+}
+
+func ValidateTargetVersion(raw string) error {
+	if raw != "" && !IsValidVersion(raw) {
+		return errors.New("invalid target_version: expected semantic version")
+	}
+	return nil
+}
+
 func IsValidVersion(raw string) bool {
-	_, ok := parseVersion(raw)
+	if raw != strings.TrimSpace(raw) || !semver.MatchString(NormalizeVersion(raw)) {
+		return false
+	}
+	v, ok := parseVersion(raw)
+	for _, part := range strings.Split(v.pre, ".") {
+		if len(part) > 1 && part[0] == '0' && strings.Trim(part, "0123456789") == "" {
+			return false
+		}
+	}
 	return ok
 }
 
@@ -530,6 +559,9 @@ func (m *Manager) CheckWorkerLatest(ctx context.Context, checkRemote bool) (stri
 }
 
 func (m *Manager) TriggerControlUpdate(ctx context.Context, targetVersion string) (*v1.UpdateStatus, error) {
+	if err := ValidateTargetVersion(targetVersion); err != nil {
+		return nil, err
+	}
 	m.mu.Lock()
 	if m.status.Phase == v1.UpdatePhase_UPDATE_PHASE_DOWNLOADING || m.status.Phase == v1.UpdatePhase_UPDATE_PHASE_UPDATING {
 		snap := proto.Clone(m.status).(*v1.UpdateStatus)
@@ -708,6 +740,9 @@ func (m *Manager) downloadWithProgress(ctx context.Context, url, dstPath string,
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
+	if expectedSize > maxUpdateBytes || resp.ContentLength > maxUpdateBytes {
+		return errors.New("update exceeds 256 MiB")
+	}
 	total := expectedSize
 	if total <= 0 && resp.ContentLength > 0 {
 		total = resp.ContentLength
@@ -726,6 +761,9 @@ func (m *Manager) downloadWithProgress(ctx context.Context, url, dstPath string,
 	for {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
+			if downloaded+int64(n) > maxUpdateBytes {
+				return errors.New("update exceeds 256 MiB")
+			}
 			if _, werr := out.Write(buf[:n]); werr != nil {
 				return werr
 			}
@@ -906,6 +944,9 @@ func (m *Manager) fetchReleaseFromChannel(ctx context.Context, component, wantVe
 		}
 	}
 
+	if err := validateAssets(manifest); err != nil {
+		return nil, err
+	}
 	assetURLs := make(map[string]string, len(manifest.Assets))
 	assetSizes := make(map[string]int64, len(manifest.Assets))
 	for _, a := range manifest.Assets {
@@ -930,6 +971,9 @@ func (m *Manager) fetchReleaseFromChannel(ctx context.Context, component, wantVe
 func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion string) (*ResolvedRelease, error) {
 	tagPrefix := component + "-v"
 	manifestName := fmt.Sprintf("HarnessGroup-%s-manifest.json", component)
+	if err := ValidateTargetVersion(targetVersion); err != nil {
+		return nil, err
+	}
 	wantVer := NormalizeVersion(targetVersion)
 
 	// Prefer static web/CDN download endpoints to avoid api.github.com anonymous rate limits.
@@ -1009,6 +1053,9 @@ func (m *Manager) FetchRelease(ctx context.Context, component, targetVersion str
 		ver = tagVer
 	}
 
+	if err := validateAssets(manifest); err != nil {
+		return nil, err
+	}
 	assetURLs := make(map[string]string, len(chosen.Assets))
 	assetSizes := make(map[string]int64, len(chosen.Assets))
 	for _, a := range chosen.Assets {
@@ -1058,7 +1105,10 @@ func (m *Manager) fetchBytesWithLink(ctx context.Context, url string, acceptAPI 
 			Body:       strings.TrimSpace(string(body)),
 		}
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, (16<<20)+1))
+	if len(data) > 16<<20 {
+		return nil, "", errors.New("release metadata exceeds 16 MiB")
+	}
 	return data, resp.Header.Get("Link"), err
 }
 
@@ -1091,7 +1141,8 @@ func extractAndReplaceBinary(archivePath, binaryName, targetExePath string) erro
 	}
 	defer gz.Close()
 
-	tr := tar.NewReader(gz)
+	limited := &io.LimitedReader{R: gz, N: maxUpdateBytes + 1}
+	tr := tar.NewReader(limited)
 	targetDir := filepath.Dir(targetExePath)
 	var found bool
 	var tmpPath string
@@ -1103,6 +1154,9 @@ func extractAndReplaceBinary(archivePath, binaryName, targetExePath string) erro
 		}
 		if err != nil {
 			return fmt.Errorf("读取 tar 失败: %w", err)
+		}
+		if hdr.Size > maxUpdateBytes {
+			return errors.New("tar entry exceeds 256 MiB")
 		}
 		if hdr.Typeflag != tar.TypeReg {
 			continue
@@ -1138,6 +1192,10 @@ func extractAndReplaceBinary(archivePath, binaryName, targetExePath string) erro
 	}
 	if !found {
 		return fmt.Errorf("更新包中未找到二进制文件 %s", binaryName)
+	}
+	if _, err := io.Copy(io.Discard, limited); err != nil || limited.N == 0 {
+		_ = os.Remove(tmpPath)
+		return errors.New("invalid or oversized decompressed update")
 	}
 	if err := os.Rename(tmpPath, targetExePath); err != nil {
 		_ = os.Remove(tmpPath)

@@ -248,6 +248,9 @@ func (s *ClusterAdminService) TriggerControlUpdate(
 	ctx context.Context,
 	req *connect.Request[v1.TriggerControlUpdateRequest],
 ) (*connect.Response[v1.TriggerControlUpdateResponse], error) {
+	if err := updater.ValidateTargetVersion(req.Msg.TargetVersion); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	if s.updater == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("updater not initialized"))
 	}
@@ -282,6 +285,9 @@ func (s *ClusterAdminService) TriggerWorkerUpdate(
 	ctx context.Context,
 	req *connect.Request[v1.TriggerWorkerUpdateRequest],
 ) (*connect.Response[v1.TriggerWorkerUpdateResponse], error) {
+	if err := updater.ValidateTargetVersion(req.Msg.TargetVersion); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	targetVer := strings.TrimSpace(req.Msg.TargetVersion)
 	if targetVer == "" && s.updater != nil {
 		if v, _, err := s.updater.CheckWorkerLatest(ctx, true); err == nil && v != "" {

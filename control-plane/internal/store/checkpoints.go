@@ -39,18 +39,19 @@ const (
 )
 
 type CheckpointRestoreMutation struct {
-	SessionID            string
-	Mode                 CheckpointRestoreMode
-	TargetCheckpointID   string
-	TargetPaths          []string
-	RewindMessages       bool
-	AnchorMessageCount   *int32
-	HasGitUpdate         bool
-	NewDiffPatch         string
-	BackupCheckpoint     *v1.CheckpointRecord
-	BackupBlobs          []*v1.CheckpointBlob
-	RestoredFiles        []string
-	DeletedFiles         []string
+	Expected           WorkspaceIdentity
+	SessionID          string
+	Mode               CheckpointRestoreMode
+	TargetCheckpointID string
+	TargetPaths        []string
+	RewindMessages     bool
+	AnchorMessageCount *int32
+	HasGitUpdate       bool
+	NewDiffPatch       string
+	BackupCheckpoint   *v1.CheckpointRecord
+	BackupBlobs        []*v1.CheckpointBlob
+	RestoredFiles      []string
+	DeletedFiles       []string
 }
 
 type CheckpointRestoreMutationResult struct {
@@ -78,6 +79,24 @@ func saveCheckpointsTx(ctx context.Context, tx *sql.Tx, sessionID, runID string,
 	if len(checkpoints) == 0 {
 		return nil
 	}
+	identity, err := workspaceIdentity(ctx, tx, sessionID)
+	if err != nil {
+		return err
+	}
+	if runID != "" {
+		var dispatched WorkspaceIdentity
+		err := tx.QueryRowContext(ctx, "SELECT project_id,repository_id,generation FROM run_workspaces WHERE run_id=?", runID).Scan(&dispatched.ProjectID, &dispatched.RepositoryID, &dispatched.Generation)
+		if errors.Is(err, sql.ErrNoRows) {
+			// An already running legacy Worker has no durable workspace proof.
+			identity = WorkspaceIdentity{}
+		} else if err != nil {
+			return err
+		} else if dispatched.ProjectID != identity.ProjectID || dispatched.Generation != identity.Generation {
+			return ErrWorkspaceChanged
+		} else {
+			identity = dispatched
+		}
+	}
 	var nextSeq int64
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM session_checkpoints WHERE session_id = ?`, sessionID).Scan(&nextSeq); err != nil {
 		return err
@@ -86,6 +105,7 @@ func saveCheckpointsTx(ctx context.Context, tx *sql.Tx, sessionID, runID string,
 		if cp == nil || cp.Id == "" {
 			continue
 		}
+		identity.Bind(cp)
 		cp.SessionId = sessionID
 		if cp.RunId == "" {
 			cp.RunId = runID
@@ -264,7 +284,16 @@ func (s *SQLiteStore) SaveCheckpoint(ctx context.Context, sessionID string, cp *
 	if err := ensureSessionIdleTx(ctx, tx, sessionID); err != nil {
 		return err
 	}
-	if err := saveCheckpointsTx(ctx, tx, sessionID, cp.GetRunId(), []*v1.CheckpointRecord{cp}, blobs, now); err != nil {
+	if cp.WorkspaceGeneration != 0 {
+		id, err := workspaceIdentity(ctx, tx, sessionID)
+		if err != nil {
+			return err
+		}
+		if !id.Matches(cp) {
+			return ErrWorkspaceChanged
+		}
+	}
+	if err := saveCheckpointsTx(ctx, tx, sessionID, "", []*v1.CheckpointRecord{cp}, blobs, now); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -315,6 +344,9 @@ func (s *SQLiteStore) ApplyCheckpointRestore(ctx context.Context, m CheckpointRe
 	if err := ensureSessionIdleTx(ctx, tx, m.SessionID); err != nil {
 		return nil, err
 	}
+	if err := checkWorkspaceTx(ctx, tx, m.SessionID, m.Expected); err != nil {
+		return nil, err
+	}
 	detail, err := readSession(ctx, tx, m.SessionID)
 	if err != nil {
 		return nil, err
@@ -350,7 +382,9 @@ func (s *SQLiteStore) ApplyCheckpointRestore(ctx context.Context, m CheckpointRe
 		}
 		r.kind = v1.CheckpointKind(kindInt)
 		r.cp = &cp
-		items = append(items, r)
+		if m.Expected.Matches(&cp) {
+			items = append(items, r)
+		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -395,11 +429,12 @@ func (s *SQLiteStore) ApplyCheckpointRestore(ctx context.Context, m CheckpointRe
 			}
 		}
 	case RestoreModeAllSessionFiles:
-		if _, err := tx.ExecContext(ctx,
-			`DELETE FROM session_checkpoints WHERE session_id = ? AND kind = ?`,
-			m.SessionID, int32(v1.CheckpointKind_CHECKPOINT_KIND_TOOL),
-		); err != nil {
-			return nil, err
+		for _, it := range items {
+			if it.kind == v1.CheckpointKind_CHECKPOINT_KIND_TOOL {
+				if _, err := tx.ExecContext(ctx, "DELETE FROM session_checkpoints WHERE id=?", it.id); err != nil {
+					return nil, err
+				}
+			}
 		}
 	case RestoreModeSingleFiles:
 		// Remove reverted paths from existing tool checkpoints so net session diff drops them cleanly.
@@ -536,6 +571,7 @@ func (s *SQLiteStore) ApplyCheckpointRestore(ctx context.Context, m CheckpointRe
 func (s *SQLiteStore) ApplyGitMutation(
 	ctx context.Context,
 	sessionID string,
+	expected WorkspaceIdentity,
 	hasGitUpdate bool,
 	newDiffPatch string,
 	pushError *string,
@@ -554,6 +590,9 @@ func (s *SQLiteStore) ApplyGitMutation(
 	}
 	detail, err := readSession(ctx, tx, sessionID)
 	if err != nil {
+		return err
+	}
+	if err := checkWorkspaceTx(ctx, tx, sessionID, expected); err != nil {
 		return err
 	}
 	if backupCp != nil {
@@ -594,6 +633,10 @@ func (s *SQLiteStore) ComputeSessionChanges(ctx context.Context, sessionID strin
 	if err != nil {
 		return nil, err
 	}
+	identity, err := s.WorkspaceIdentity(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
 	type acc struct {
 		path      string
 		baseline  *v1.FileSnapshot
@@ -605,7 +648,7 @@ func (s *SQLiteStore) ComputeSessionChanges(ctx context.Context, sessionID strin
 	byPath := make(map[string]*acc)
 	var neededHashes []string
 	for _, cp := range cps {
-		if cp.Kind != v1.CheckpointKind_CHECKPOINT_KIND_TOOL {
+		if !identity.Matches(cp) || cp.Kind != v1.CheckpointKind_CHECKPOINT_KIND_TOOL {
 			continue
 		}
 		for _, ch := range cp.Changes {
@@ -652,7 +695,7 @@ func (s *SQLiteStore) ComputeSessionChanges(ctx context.Context, sessionID strin
 		if a.current != nil {
 			currHash = a.current.Sha256
 		}
-		if baseHash == currHash {
+		if baseHash == currHash && a.baseline.GetState() == a.current.GetState() && a.baseline.GetIsExecutable() == a.current.GetIsExecutable() {
 			continue
 		}
 		var baseBytes, currBytes []byte
@@ -662,17 +705,17 @@ func (s *SQLiteStore) ComputeSessionChanges(ctx context.Context, sessionID strin
 		if currHash != "" {
 			currBytes = blobs[currHash]
 		}
-		diff := ComputeUnifiedDiff(a.path, "", baseBytes, currBytes, a.baseline != nil, a.current != nil)
+		diff := ComputeUnifiedDiff(a.path, "", baseBytes, currBytes, SnapshotExists(a.baseline), SnapshotExists(a.current))
 		out = append(out, &v1.SessionFileChangeSummary{
-			RelativePath:       a.path,
-			ChangeKind:         diff.ChangeKind,
-			Baseline:           a.baseline,
-			Current:            a.current,
-			AddedLines:         diff.AddedLines,
-			RemovedLines:       diff.RemovedLines,
-			TouchCount:         a.touches,
+			RelativePath:        a.path,
+			ChangeKind:          diff.ChangeKind,
+			Baseline:            a.baseline,
+			Current:             a.current,
+			AddedLines:          diff.AddedLines,
+			RemovedLines:        diff.RemovedLines,
+			TouchCount:          a.touches,
 			LastUpdatedAtUnixMs: a.updatedAt,
-			IsBinary:           diff.IsBinary || a.isBinary,
+			IsBinary:            diff.IsBinary || a.isBinary,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -1039,13 +1082,17 @@ func ComputeUnifiedDiff(path, oldPath string, oldData, newData []byte, oldExists
 	}
 
 	return &v1.FileUnifiedDiff{
-		Path:        path,
-		OldPath:     oldPath,
-		ChangeKind:  kind,
-		IsBinary:    false,
-		AddedLines:  added,
+		Path:         path,
+		OldPath:      oldPath,
+		ChangeKind:   kind,
+		IsBinary:     false,
+		AddedLines:   added,
 		RemovedLines: removed,
-		UnifiedDiff: sb.String(),
-		Truncated:   truncated,
+		UnifiedDiff:  sb.String(),
+		Truncated:    truncated,
 	}
+}
+
+func SnapshotExists(s *v1.FileSnapshot) bool {
+	return s != nil && s.State != v1.SnapshotState_SNAPSHOT_STATE_ABSENT
 }

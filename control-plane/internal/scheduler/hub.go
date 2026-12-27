@@ -659,7 +659,7 @@ func (h *Hub) pickWorkerLocked(bundle *v1.TaskDispatchBundle, warmWorkerID strin
 		w.mu.Lock()
 		ratio := float64(len(w.activeRuns)) / float64(w.MaxConc)
 		w.mu.Unlock()
-		if best == nil || ratio < bestRatio {
+		if best == nil || ratio < bestRatio || (ratio == bestRatio && w.WorkerID < best.WorkerID) {
 			best = w
 			bestRatio = ratio
 		}
@@ -709,7 +709,7 @@ func (h *Hub) pickWorkerForWorkspaceActionLocked(target *v1.ComputeTarget, warmW
 		w.mu.Lock()
 		ratio := float64(len(w.activeRuns)) / float64(w.MaxConc)
 		w.mu.Unlock()
-		if best == nil || ratio < bestRatio {
+		if best == nil || ratio < bestRatio || (ratio == bestRatio && w.WorkerID < best.WorkerID) {
 			best = w
 			bestRatio = ratio
 		}
@@ -734,6 +734,24 @@ func (h *Hub) ExecuteWorkspaceAction(
 	if w == nil {
 		h.mu.Unlock()
 		return nil, ErrNoWorkerAvailable
+	}
+	if w.Labels["exact_workspace_paths"] != "v1" {
+		// Early Workers trim restore and backup paths and interpret Git pathspecs.
+		unsafe := func(p string) bool {
+			return strings.TrimSpace(p) != p || strings.ContainsAny(p, "*?[") || strings.HasPrefix(p, ":")
+		}
+		for _, target := range req.RestoreTargets {
+			if unsafe(target.RelativePath) {
+				h.mu.Unlock()
+				return nil, errors.New("请先升级 Worker 以无损恢复该路径")
+			}
+		}
+		for _, p := range req.GetGitAction().GetPaths() {
+			if unsafe(p) {
+				h.mu.Unlock()
+				return nil, errors.New("请先升级 Worker 以无损操作该 Git 路径")
+			}
+		}
 	}
 	h.workspaceWaiters[req.ActionId] = ch
 	h.mu.Unlock()

@@ -29,6 +29,7 @@ private static final long serialVersionUID = 0L;
   }
   private FileSnapshot() {
     sha256_ = "";
+    state_ = 0;
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -111,6 +112,24 @@ private static final long serialVersionUID = 0L;
     return isExecutable_;
   }
 
+  public static final int STATE_FIELD_NUMBER = 4;
+  private int state_ = 0;
+  /**
+   * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+   * @return The enum numeric value on the wire for state.
+   */
+  @java.lang.Override public int getStateValue() {
+    return state_;
+  }
+  /**
+   * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+   * @return The state.
+   */
+  @java.lang.Override public com.harnessgroup.v1.SnapshotState getState() {
+    com.harnessgroup.v1.SnapshotState result = com.harnessgroup.v1.SnapshotState.forNumber(state_);
+    return result == null ? com.harnessgroup.v1.SnapshotState.UNRECOGNIZED : result;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -134,6 +153,9 @@ private static final long serialVersionUID = 0L;
     if (isExecutable_ != false) {
       output.writeBool(3, isExecutable_);
     }
+    if (state_ != com.harnessgroup.v1.SnapshotState.SNAPSHOT_STATE_UNSPECIFIED.getNumber()) {
+      output.writeEnum(4, state_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -148,6 +170,10 @@ private static final long serialVersionUID = 0L;
     if (isExecutable_ != false) {
       size += com.google.protobuf.CodedOutputStream
         .computeBoolSize(3, isExecutable_);
+    }
+    if (state_ != com.harnessgroup.v1.SnapshotState.SNAPSHOT_STATE_UNSPECIFIED.getNumber()) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeEnumSize(4, state_);
     }
     return size;
   }
@@ -179,6 +205,7 @@ private static final long serialVersionUID = 0L;
         != other.getSizeBytes()) return false;
     if (getIsExecutable()
         != other.getIsExecutable()) return false;
+    if (state_ != other.state_) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -198,6 +225,8 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + IS_EXECUTABLE_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashBoolean(
         getIsExecutable());
+    hash = (37 * hash) + STATE_FIELD_NUMBER;
+    hash = (53 * hash) + state_;
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -332,6 +361,7 @@ private static final long serialVersionUID = 0L;
       sha256_ = "";
       sizeBytes_ = 0L;
       isExecutable_ = false;
+      state_ = 0;
       return this;
     }
 
@@ -378,6 +408,10 @@ private static final long serialVersionUID = 0L;
         result.isExecutable_ = isExecutable_;
         
       }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
+        result.state_ = state_;
+        ;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -403,6 +437,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.getIsExecutable() != false) {
         setIsExecutable(other.getIsExecutable());
+      }
+      if (other.state_ != 0) {
+        setStateValue(other.getStateValue());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -443,6 +480,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000004;
               break;
             } // case 24
+            case 32: {
+              state_ = input.readEnum();
+              bitField0_ |= 0x00000008;
+              break;
+            } // case 32
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -592,6 +634,58 @@ private static final long serialVersionUID = 0L;
     public Builder clearIsExecutable() {
       bitField0_ = (bitField0_ & ~0x00000004);
       isExecutable_ = false;
+      onChanged();
+      return this;
+    }
+
+    private int state_ = 0;
+    /**
+     * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+     * @return The enum numeric value on the wire for state.
+     */
+    @java.lang.Override public int getStateValue() {
+      return state_;
+    }
+    /**
+     * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+     * @param value The enum numeric value on the wire for state to set.
+     * @return This builder for chaining.
+     */
+    public Builder setStateValue(int value) {
+      state_ = value;
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+     * @return The state.
+     */
+    @java.lang.Override
+    public com.harnessgroup.v1.SnapshotState getState() {
+      com.harnessgroup.v1.SnapshotState result = com.harnessgroup.v1.SnapshotState.forNumber(state_);
+      return result == null ? com.harnessgroup.v1.SnapshotState.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+     * @param value The state to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setState(com.harnessgroup.v1.SnapshotState value) {
+      java.util.Objects.requireNonNull(value);
+      bitField0_ |= 0x00000008;
+      state_ = value.getNumber();
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>.harness.v1.SnapshotState state = 4 [json_name = "state"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearState() {
+      bitField0_ = (bitField0_ & ~0x00000008);
+      state_ = 0;
       onChanged();
       return this;
     }

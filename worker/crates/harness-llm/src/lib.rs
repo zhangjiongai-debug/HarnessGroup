@@ -2,7 +2,7 @@ pub mod diagnostics;
 mod gateway;
 mod ws;
 pub use gateway::{parse_refresh_expiry, RefreshedToken, CHATGPT_TOKEN_EXPIRES_AT_HEADER};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use base64::Engine;
@@ -76,6 +76,7 @@ pub enum LlmError {
         events: String,
         preview: String,
         retryable: bool,
+        usage: Box<TokenUsage>,
     },
     #[error("model configuration error: {0}")]
     Config(String),
@@ -173,6 +174,7 @@ pub fn is_prompt_too_long_text(text: &str) -> bool {
 
 /// True when a model response carries no text, thinking, reasoning or tool call at all.
 pub fn response_is_empty(resp: &LlmResponse) -> bool {
+    if !resp.limit_history.is_empty() { return false; }
     !resp.blocks.iter().any(|b| match &b.kind {
         Some(content_block::Kind::Text(t)) | Some(content_block::Kind::Thinking(t)) => {
             !t.trim().is_empty()
@@ -243,8 +245,18 @@ pub enum LlmStreamDelta {
     ToolInput { id: String, partial_json: String },
 }
 
+#[derive(Default, Debug, Clone)]
+struct ToolAcc {
+    id: String,
+    name: String,
+    args: String,
+    started: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct LlmResponse {
+    // Explicit length stops support R06 continuation. These calls are never executable blocks.
+    limit_history: Vec<ToolAcc>,
     pub blocks: Vec<ContentBlock>,
     pub stop_reason: String,
     pub usage: TokenUsage,
@@ -253,6 +265,22 @@ pub struct LlmResponse {
 }
 
 impl LlmResponse {
+    /// Construct only the historical assistant items paired with R06 error results.
+    pub fn into_output_limit_history(mut self, rejected: &mut Vec<ToolUse>) -> Vec<ContentBlock> {
+        for call in self.limit_history {
+            let tool = ToolUse {
+                id: call.id,
+                name: call.name,
+                input_json: normalize_tool_json(&call.args),
+            };
+            rejected.push(tool.clone());
+            self.blocks.push(ContentBlock {
+                kind: Some(content_block::Kind::ToolUse(tool)),
+            });
+        }
+        self.blocks
+    }
+
     pub fn is_max_tokens_stop(&self) -> bool {
         matches!(
             self.stop_reason.as_str(),
@@ -781,13 +809,6 @@ impl LlmClient {
 
         let mut text_buf = String::new();
         let mut thinking_buf = String::new();
-        #[derive(Default)]
-        struct ToolAcc {
-            id: String,
-            name: String,
-            args: String,
-            started: bool,
-        }
         let mut tool_map: Vec<ToolAcc> = Vec::new();
         let mut usage = TokenUsage::default();
         let mut stop_reason = "end_turn".to_string();
@@ -796,7 +817,6 @@ impl LlmClient {
         let body_kind = read_provider_body(resp, cancel, endpoint.stream, |event_name, data| {
             if data == "[DONE]" {
                 diag.note("[DONE]", data);
-                diag.terminal = true;
                 return;
             }
             let Ok(v) = serde_json::from_str::<Value>(data) else {
@@ -817,13 +837,21 @@ impl LlmClient {
                 );
                 return;
             }
-            if let Some(u) = v.get("usage") {
+            if let Some(u) = v.get("usage").filter(|u| u.is_object()) {
                 usage = parse_openai_usage(u);
             }
             let Some(choice) = v.get("choices").and_then(|c| c.get(0)) else {
                 return;
             };
-            if let Some(fr) = choice.get("finish_reason").and_then(Value::as_str) {
+            if diag.terminal {
+                diag.fail("unexpected choice after finish_reason".into(), true);
+                return;
+            }
+            if let Some(fr) = choice
+                .get("finish_reason")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+            {
                 diag.terminal = true;
                 stop_reason = match fr {
                     "length" | "max_tokens" | "max_output_tokens" => "max_tokens".to_string(),
@@ -898,7 +926,14 @@ impl LlmClient {
                 }
             }
         })
-        .await?;
+        .await;
+        diag.usage = usage;
+        let body_kind = body_kind.map_err(|err| match err {
+            LlmError::Http(_) if !diag.events.is_empty() => {
+                meta.interrupted(&diag, "transport error")
+            }
+            other => other,
+        })?;
         if let ProviderBody::Json(raw) = body_kind {
             if let Ok(v) = serde_json::from_str::<Value>(&raw) {
                 if v.get("error").is_some_and(|e| !e.is_null()) {
@@ -918,6 +953,20 @@ impl LlmClient {
             return Err(err);
         }
 
+        if !diag.terminal {
+            return Err(meta.interrupted(
+                &diag,
+                "missing finish_reason, no text or tool call accepted",
+            ));
+        }
+        if !tool_map.is_empty()
+            && (!matches!(stop_reason.as_str(), "tool_use" | "max_tokens")
+                || tool_map
+                    .iter()
+                    .any(|t| t.name.is_empty() || !valid_tool_args(&t.args)))
+        {
+            return Err(meta.interrupted(&diag, "incomplete tool_calls"));
+        }
         let mut blocks = Vec::new();
         if !thinking_buf.is_empty() {
             blocks.push(ContentBlock {
@@ -929,6 +978,11 @@ impl LlmClient {
                 kind: Some(content_block::Kind::Text(text_buf)),
             });
         }
+        let limit_history = if stop_reason == "max_tokens" {
+            std::mem::take(&mut tool_map)
+        } else {
+            Vec::new()
+        };
         for acc in tool_map {
             if !acc.name.is_empty() {
                 let id = if acc.id.is_empty() {
@@ -951,6 +1005,7 @@ impl LlmClient {
         }
 
         let out = LlmResponse {
+            limit_history,
             blocks,
             stop_reason,
             usage,
@@ -1184,7 +1239,13 @@ impl LlmClient {
         let body_kind = read_provider_body(resp, cancel, stream_enabled, |event_name, data| {
             acc.feed_raw(event_name, data, &self.responses_meta, on_delta);
         })
-        .await?;
+        .await
+        .map_err(|err| match err {
+            LlmError::Http(_) if !acc.diag.events.is_empty() => {
+                meta.interrupted(&acc.diag, "transport error")
+            }
+            other => other,
+        })?;
         if let ProviderBody::Json(raw) = body_kind {
             let v: Value = serde_json::from_str(&raw).map_err(|e| meta.invalid_json(e, &raw))?;
             if let Some((msg, retryable)) = responses_json_error(&v) {
@@ -1260,6 +1321,7 @@ impl LlmClient {
         let mut active_blocks: Vec<AnthBlock> = Vec::new();
         let mut usage = TokenUsage::default();
         let mut stop_reason = "end_turn".to_string();
+        let mut open_tools = HashSet::new();
         let mut diag = StreamDiag::default();
 
         let body_kind = read_provider_body(resp, cancel, endpoint.stream, |event_name, data| {
@@ -1272,7 +1334,16 @@ impl LlmClient {
             if diag.failed() {
                 return;
             }
+            if diag.terminal {
+                diag.fail("event after response completion".into(), true);
+                return;
+            }
             match ev_type {
+                "content_block_stop" => {
+                    if let Some(idx) = v.get("index").and_then(Value::as_u64) {
+                        open_tools.remove(&(idx as usize));
+                    }
+                }
                 "message_stop" => {
                     diag.terminal = true;
                 }
@@ -1317,6 +1388,7 @@ impl LlmClient {
                                 }
                             }
                             "tool_use" => {
+                                open_tools.insert(idx);
                                 let id = cb
                                     .get("id")
                                     .and_then(Value::as_str)
@@ -1362,6 +1434,14 @@ impl LlmClient {
                         .and_then(|i| usize::try_from(i).ok())
                         .unwrap_or(0);
                     if let (Some(slot), Some(d)) = (active_blocks.get_mut(idx), v.get("delta")) {
+                        if matches!(
+                            d.get("type").and_then(Value::as_str),
+                            Some("input_json_delta" | "arguments_delta" | "arguments")
+                        ) && !open_tools.contains(&idx)
+                        {
+                            diag.fail("tool delta outside open item".into(), true);
+                            return;
+                        }
                         match d.get("type").and_then(Value::as_str).unwrap_or("") {
                             "text_delta" => {
                                 if let Some(t) = d.get("text").and_then(Value::as_str) {
@@ -1411,7 +1491,14 @@ impl LlmClient {
                 _ => {}
             }
         })
-        .await?;
+        .await;
+        diag.usage = usage;
+        let body_kind = body_kind.map_err(|err| match err {
+            LlmError::Http(_) if !diag.events.is_empty() => {
+                meta.interrupted(&diag, "transport error")
+            }
+            other => other,
+        })?;
         if let ProviderBody::Json(raw) = body_kind {
             if let Ok(v) = serde_json::from_str::<Value>(&raw) {
                 if v.get("type").and_then(Value::as_str) == Some("error")
@@ -1433,6 +1520,23 @@ impl LlmClient {
             return Err(err);
         }
 
+        if !diag.terminal || !open_tools.is_empty() {
+            return Err(meta.interrupted(
+                &diag,
+                "missing message_stop or content_block_stop, no text or tool call accepted",
+            ));
+        }
+        for block in &active_blocks {
+            if let AnthBlock::Tool { id, name, json_buf } = block {
+                if id.is_empty()
+                    || name.is_empty()
+                    || stop_reason != "tool_use"
+                    || (!json_buf.is_empty() && !valid_tool_args(json_buf))
+                {
+                    return Err(meta.interrupted(&diag, "incomplete tool_use"));
+                }
+            }
+        }
         let mut blocks = Vec::new();
         for b in active_blocks {
             match b {
@@ -1459,6 +1563,7 @@ impl LlmClient {
         }
 
         let out = LlmResponse {
+            limit_history: Vec::new(),
             blocks,
             stop_reason,
             usage,
@@ -1524,6 +1629,7 @@ impl LlmClient {
         let mut usage = TokenUsage::default();
         let mut interaction_id: Option<String> = None;
         let mut incomplete = false;
+        let mut open_tools = HashSet::new();
         let mut diag = StreamDiag::default();
 
         let body_kind = read_provider_body(resp, cancel, endpoint.stream, |event_name, data| {
@@ -1540,7 +1646,23 @@ impl LlmClient {
             if diag.failed() {
                 return;
             }
+            if diag.terminal {
+                diag.fail("event after response completion".into(), true);
+                return;
+            }
+            if let Some(u) = v
+                .pointer("/interaction/usage")
+                .or_else(|| v.get("usage"))
+                .filter(|v| v.is_object())
+            {
+                usage = parse_gemini_usage(u);
+            }
             match ev_type {
+                "step.stop" => {
+                    if let Some(idx) = v.get("index").and_then(Value::as_u64) {
+                        open_tools.remove(&(idx as usize));
+                    }
+                }
                 "interaction.created" => {
                     if let Some(id) = v
                         .get("interaction")
@@ -1585,6 +1707,7 @@ impl LlmClient {
                                 }
                             }
                             "function_call" => {
+                                open_tools.insert(idx);
                                 let id = st
                                     .get("id")
                                     .and_then(Value::as_str)
@@ -1643,6 +1766,14 @@ impl LlmClient {
                         .and_then(|i| usize::try_from(i).ok())
                         .unwrap_or(0);
                     if let (Some(slot), Some(d)) = (steps.get_mut(idx), v.get("delta")) {
+                        if matches!(
+                            d.get("type").and_then(Value::as_str),
+                            Some("input_json_delta" | "arguments_delta" | "arguments")
+                        ) && !open_tools.contains(&idx)
+                        {
+                            diag.fail("tool delta outside open item".into(), true);
+                            return;
+                        }
                         match d.get("type").and_then(Value::as_str).unwrap_or("") {
                             "text" => {
                                 if let Some(t) = d.get("text").and_then(Value::as_str) {
@@ -1714,9 +1845,7 @@ impl LlmClient {
                                 interaction_id = Some(id.to_string());
                             }
                         }
-                        if let Some(u) = inter.get("usage") {
-                            usage = parse_gemini_usage(u);
-                        }
+
                         match inter.get("status").and_then(Value::as_str).unwrap_or("") {
                             "failed" => {
                                 let msg = provider_error_message(inter, "Gemini interaction failed");
@@ -1742,7 +1871,14 @@ impl LlmClient {
                 _ => {}
             }
         })
-        .await?;
+        .await;
+        diag.usage = usage;
+        let body_kind = body_kind.map_err(|err| match err {
+            LlmError::Http(_) if !diag.events.is_empty() => {
+                meta.interrupted(&diag, "transport error")
+            }
+            other => other,
+        })?;
 
         if let ProviderBody::Json(raw) = body_kind {
             if let Ok(v) = serde_json::from_str::<Value>(&raw) {
@@ -1765,6 +1901,19 @@ impl LlmClient {
             return Err(err);
         }
 
+        if !diag.terminal || !open_tools.is_empty() {
+            return Err(meta.interrupted(&diag, "missing interaction.completed or step.stop"));
+        }
+        for step in &steps {
+            if let GeminiStep::FunctionCall { name, args_buf, .. } = step {
+                if incomplete
+                    || name.is_empty()
+                    || (!args_buf.is_empty() && !valid_tool_args(args_buf))
+                {
+                    return Err(meta.interrupted(&diag, "incomplete function_call"));
+                }
+            }
+        }
         let mut blocks = Vec::new();
         let mut has_tool_use = false;
         for (idx, step) in steps.into_iter().enumerate() {
@@ -1833,6 +1982,7 @@ impl LlmClient {
             "end_turn".to_string()
         };
         let out = LlmResponse {
+            limit_history: Vec::new(),
             blocks,
             stop_reason,
             usage,
@@ -1928,7 +2078,17 @@ impl ResponseMeta {
             events,
             preview,
             retryable,
+            usage: Box::new(diag.usage),
         }
+    }
+
+    fn interrupted(&self, diag: &StreamDiag, message: &str) -> LlmError {
+        self.stream_failure(
+            format!("provider stream truncated: {message}"),
+            true,
+            diag,
+            "",
+        )
     }
 
     fn attach_json_context(&self, err: LlmError, raw: &str) -> LlmError {
@@ -1942,6 +2102,7 @@ impl ResponseMeta {
 /// Diagnostics collected while consuming a provider SSE stream.
 #[derive(Default)]
 struct StreamDiag {
+    usage: TokenUsage,
     events: Vec<String>,
     preview: String,
     terminal: bool,
@@ -1988,8 +2149,8 @@ pub(crate) struct ResponsesStreamAccumulator {
     final_resp: Option<LlmResponse>,
     text_acc: String,
     thinking_acc: String,
-    fc_calls: HashMap<String, (String, String, String)>,
-    fc_order: Vec<String>,
+    fc_calls: HashMap<String, String>,
+    open_tools: HashSet<String>,
     usage: TokenUsage,
     pub(crate) diag: StreamDiag,
     incomplete_reason: Option<String>,
@@ -2003,7 +2164,7 @@ impl ResponsesStreamAccumulator {
             text_acc: String::new(),
             thinking_acc: String::new(),
             fc_calls: HashMap::new(),
-            fc_order: Vec::new(),
+            open_tools: HashSet::new(),
             usage: TokenUsage::default(),
             diag: StreamDiag::default(),
             incomplete_reason: None,
@@ -2038,10 +2199,28 @@ impl ResponsesStreamAccumulator {
         };
         let ev_type = v.get("type").and_then(Value::as_str).unwrap_or(event_name);
         self.diag.note(ev_type, data);
-        if self.diag.failed() {
+        if self.diag.failed() || self.diag.terminal {
             return;
         }
+        if let Some(u) = v
+            .pointer("/response/usage")
+            .or_else(|| v.get("usage"))
+            .filter(|v| v.as_object().is_some_and(|obj| !obj.is_empty()))
+        {
+            self.usage = parse_responses_usage(u);
+            self.diag.usage = self.usage;
+        }
         match ev_type {
+            "response.output_item.done" => {
+                if let Some(item) = v.get("item").filter(|i| i["type"] == "function_call") {
+                    let id = item["id"].as_str().unwrap_or("");
+                    if item["status"].as_str().is_some_and(|s| s != "completed") {
+                        self.diag.fail("incomplete response tool item".into(), true);
+                    } else {
+                        self.open_tools.remove(id);
+                    }
+                }
+            }
             "response.output_text.delta" => {
                 if let Some(d) = v.get("delta").and_then(Value::as_str) {
                     self.text_acc.push_str(d);
@@ -2072,18 +2251,25 @@ impl ResponsesStreamAccumulator {
                             .and_then(Value::as_str)
                             .unwrap_or("")
                             .to_string();
-                        self.fc_order.push(item_id.clone());
-                        self.fc_calls
-                            .insert(item_id, (call_id.clone(), name.clone(), String::new()));
+                        if item_id.is_empty() || self.fc_calls.contains_key(&item_id) {
+                            self.diag
+                                .fail("missing or duplicate tool item id".into(), true);
+                            return;
+                        }
+                        self.open_tools.insert(item_id.clone());
+                        self.fc_calls.insert(item_id, call_id.clone());
                         on_delta(LlmStreamDelta::ToolStart { id: call_id, name });
                     }
                 }
             }
             "response.function_call_arguments.delta" => {
                 let item_id = v.get("item_id").and_then(Value::as_str).unwrap_or("");
+                if !self.open_tools.contains(item_id) {
+                    self.diag.fail("tool delta outside open item".into(), true);
+                    return;
+                }
                 if let Some(d) = v.get("delta").and_then(Value::as_str) {
-                    if let Some((call_id, _, args)) = self.fc_calls.get_mut(item_id) {
-                        args.push_str(d);
+                    if let Some(call_id) = self.fc_calls.get(item_id) {
                         on_delta(LlmStreamDelta::ToolInput {
                             id: call_id.clone(),
                             partial_json: d.to_string(),
@@ -2094,10 +2280,43 @@ impl ResponsesStreamAccumulator {
             "response.completed" | "response.incomplete" => {
                 self.diag.terminal = true;
                 if let Some(r_obj) = v.get("response") {
+                    let mut calls = HashSet::new();
+                    let items = r_obj["output"].as_array().into_iter().flatten();
+                    for item in items.filter(|i| i["type"] == "function_call") {
+                        let id = item["call_id"].as_str().unwrap_or("");
+                        if ev_type != "response.completed"
+                            || id.is_empty()
+                            || !calls.insert(id)
+                            || item["name"].as_str().is_none_or(str::is_empty)
+                            || item["status"].as_str().is_some_and(|s| s != "completed")
+                            || !item["arguments"].as_str().is_some_and(valid_tool_args)
+                        {
+                            self.diag
+                                .fail("incomplete response function_call".into(), true);
+                            return;
+                        }
+                    }
+                    if !self.open_tools.is_empty()
+                        || self
+                            .fc_calls
+                            .values()
+                            .any(|id| !calls.contains(id.as_str()))
+                        || (ev_type == "response.completed"
+                            && r_obj["status"].as_str().is_some_and(|s| s != "completed"))
+                    {
+                        self.diag.fail(
+                            "missing output_item.done or incomplete response".into(),
+                            true,
+                        );
+                        return;
+                    }
                     if let Ok(mut meta) = responses_meta.lock() {
                         meta.record_from_completed(r_obj);
                     }
                     let mut parsed = parse_responses_completed_object(r_obj, false, on_delta);
+                    if parsed.usage == TokenUsage::default() {
+                        parsed.usage = self.usage;
+                    }
                     if ev_type == "response.incomplete" {
                         let reason = r_obj
                             .get("incomplete_details")
@@ -2142,8 +2361,6 @@ impl ResponsesStreamAccumulator {
                         format!("provider stream error: {msg}"),
                         provider_error_is_transient(&msg),
                     );
-                } else if let Some(u) = v.get("usage") {
-                    self.usage = parse_responses_usage(u);
                 }
             }
         }
@@ -2157,6 +2374,9 @@ impl ResponsesStreamAccumulator {
     ) -> Result<LlmResponse, LlmError> {
         if let Some(err) = self.diag.take_error(meta) {
             return Err(err);
+        }
+        if self.final_resp.is_none() {
+            return Err(meta.interrupted(&self.diag, "stream ended without response.completed"));
         }
         if let Some(done) = self.final_resp {
             if !response_is_empty(&done) {
@@ -2182,21 +2402,9 @@ impl ResponsesStreamAccumulator {
                 kind: Some(content_block::Kind::Text(self.text_acc)),
             });
         }
-        let mut stop_reason = "end_turn".to_string();
-        for item_id in self.fc_order {
-            if let Some((call_id, name, args)) = self.fc_calls.remove(&item_id) {
-                blocks.push(ContentBlock {
-                    kind: Some(content_block::Kind::ToolUse(ToolUse {
-                        id: call_id,
-                        name,
-                        input_json: normalize_tool_json(&args),
-                    })),
-                });
-                stop_reason = "tool_use".to_string();
-            }
-        }
-
+        let stop_reason = "end_turn".to_string();
         let out = LlmResponse {
+            limit_history: Vec::new(),
             blocks,
             stop_reason,
             usage: self.usage,
@@ -2625,6 +2833,10 @@ fn make_status_err(status: u16, body: String) -> LlmError {
         context_exceeded,
         retry_after: None,
     }
+}
+
+fn valid_tool_args(raw: &str) -> bool {
+    serde_json::from_str::<Value>(raw).is_ok_and(|v| v.is_object())
 }
 
 fn normalize_tool_json(raw: &str) -> String {
@@ -3192,6 +3404,7 @@ where
         "end_turn".to_string()
     };
     Ok(LlmResponse {
+        limit_history: Vec::new(),
         blocks,
         stop_reason,
         usage,
@@ -3875,6 +4088,7 @@ where
     }
 
     Ok(LlmResponse {
+        limit_history: Vec::new(),
         blocks,
         stop_reason,
         usage,
@@ -4036,6 +4250,7 @@ where
     };
 
     LlmResponse {
+        limit_history: Vec::new(),
         blocks,
         stop_reason,
         usage,
@@ -4125,6 +4340,7 @@ where
     }
 
     Ok(LlmResponse {
+        limit_history: Vec::new(),
         blocks,
         stop_reason,
         usage,
@@ -4548,9 +4764,9 @@ mod tests {
         (res, deltas)
     }
 
-    const RESPONSES_SSE: &str = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Hel\"}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"lo\"}\n\ndata: [DONE]\n\n";
+    const RESPONSES_SSE: &str = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Hel\"}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"lo\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[]}}\n\ndata: [DONE]\n\n";
     const CHAT_SSE: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
-    const ANTHROPIC_SSE: &str = "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello\"}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n";
+    const ANTHROPIC_SSE: &str = "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello\"}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\ndata: {\"type\":\"message_stop\"}\n\n";
 
     #[tokio::test]
     async fn streaming_sse_is_parsed_regardless_of_content_type() {
@@ -4898,11 +5114,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn responses_stream_without_completed_but_with_text_still_succeeds() {
-        let resp = responses_call(RESPONSES_SSE)
-            .await
-            .expect("delta-only stream with text");
-        assert_eq!(text_of(&resp), "Hello");
+    async fn responses_stream_without_completed_rejects_text() {
+        let body = RESPONSES_SSE
+            .split("data: {\"type\":\"response.completed")
+            .next()
+            .unwrap();
+        assert!(responses_call(body).await.unwrap_err().is_retryable());
     }
 
     #[tokio::test]
@@ -4984,7 +5201,85 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn truncated_tool_calls_preserve_max_tokens_stop_across_all_three_protocols() {
+    async fn streamed_tools_require_protocol_and_item_completion() {
+        let cases = [
+            (
+                ProviderKind::OpenaiCompatible,
+                json!({"choices":[{"delta":{"tool_calls":[{"index":0,"id":"x","function":{"name":"write_file","arguments":"{}"}}]}}]}),
+                None,
+                json!({"choices":[{"finish_reason":"tool_calls","delta":{}}]}),
+            ),
+            (
+                ProviderKind::Anthropic,
+                json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"x","name":"write_file","input":{}}}),
+                Some(json!({"type":"content_block_stop","index":0})),
+                json!({"type":"message_stop"}),
+            ),
+            (
+                ProviderKind::Gemini,
+                json!({"event_type":"step.start","index":0,"step":{"type":"function_call","id":"x","name":"write_file","arguments":{}}}),
+                Some(json!({"event_type":"step.stop","index":0})),
+                json!({"event_type":"interaction.completed","interaction":{"status":"requires_action"}}),
+            ),
+        ];
+        for (kind, start, close, end) in cases {
+            for (item, terminal) in [(true, false), (false, true), (true, true)] {
+                if !item && close.is_none() {
+                    continue;
+                }
+                let mut body = format!("data: {start}\n\n");
+                if let (true, Some(ev)) = (item, &close) {
+                    body.push_str(&format!("data: {ev}\n\n"));
+                }
+                if kind == ProviderKind::Anthropic {
+                    body.push_str("data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}\n\n");
+                }
+                if terminal {
+                    body.push_str(&format!("data: {end}\n\n"));
+                }
+                body.push_str("data: [DONE]\n\n");
+                let (url, _) = serve_once(Canned {
+                    status: "200 OK",
+                    content_type: Some("text/event-stream"),
+                    body,
+                })
+                .await;
+                let res = call(&endpoint(kind, url, true)).await.0;
+                if terminal && item {
+                    let resp = res.unwrap();
+                    assert_eq!(
+                        resp.blocks
+                            .iter()
+                            .filter(|b| matches!(b.kind, Some(content_block::Kind::ToolUse(_))))
+                            .count(),
+                        1
+                    );
+                } else {
+                    assert!(res.unwrap_err().is_retryable(), "{kind:?}");
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn explicit_length_stop_keeps_closed_calls_out_of_execution() {
+        let chunk = json!({"choices":[{"finish_reason":"length","delta":{"tool_calls":[{
+            "index":0,"id":"limited","function":{"name":"write_file","arguments":"{}"}
+        }]}}]});
+        let (url, _) = serve_once(Canned {
+            status: "200 OK",
+            content_type: Some("text/event-stream"),
+            body: format!("data: {chunk}\n\n"),
+        }).await;
+        let r = call(&endpoint(ProviderKind::OpenaiCompatible, url, true)).await.0.unwrap();
+        assert!(r.is_max_tokens_stop());
+        assert!(r.blocks.is_empty());
+        assert!(!response_is_empty(&r));
+        assert_eq!(r.limit_history.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn truncated_stream_tools_fail_closed_and_plain_json_preserves_stop() {
         // 1. OpenAI Chat SSE: partial tool_calls + finish_reason="length"
         let chat_sse = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n";
         let (url, _) = serve_once(Canned {
@@ -4993,15 +5288,11 @@ mod tests {
             body: chat_sse.to_string(),
         })
         .await;
-        let resp = call(&endpoint(ProviderKind::OpenaiCompatible, url, true))
+        assert!(call(&endpoint(ProviderKind::OpenaiCompatible, url, true))
             .await
             .0
-            .expect("chat sse truncated tool call");
-        assert!(resp.is_max_tokens_stop(), "got {}", resp.stop_reason);
-        assert!(resp
-            .blocks
-            .iter()
-            .any(|b| matches!(b.kind, Some(content_block::Kind::ToolUse(_)))));
+            .unwrap_err()
+            .is_retryable());
 
         // 2. OpenAI Chat non-streaming JSON: finish_reason="length" with tool_calls
         let chat_json = r#"{"choices":[{"finish_reason":"length","message":{"role":"assistant","tool_calls":[{"id":"call_2","type":"function","function":{"name":"write_file","arguments":"{\"path\":\"b.txt\""}}]}}],"usage":{"prompt_tokens":5,"completion_tokens":10}}"#;
@@ -5019,14 +5310,10 @@ mod tests {
 
         // 3. OpenAI Responses SSE: response.incomplete with max_output_tokens + function_call
         let responses_sse = "event: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"},\"output\":[{\"type\":\"function_call\",\"call_id\":\"call_3\",\"name\":\"write_file\",\"arguments\":\"{\\\"path\\\":\"}],\"usage\":{\"input_tokens\":8,\"output_tokens\":16}}}\n\n";
-        let resp = responses_call(responses_sse)
+        assert!(responses_call(responses_sse)
             .await
-            .expect("responses incomplete tool call");
-        assert!(resp.is_max_tokens_stop(), "got {}", resp.stop_reason);
-        assert!(resp
-            .blocks
-            .iter()
-            .any(|b| matches!(b.kind, Some(content_block::Kind::ToolUse(_)))));
+            .unwrap_err()
+            .is_retryable());
 
         // 4. Anthropic SSE: tool_use block + message_delta stop_reason="max_tokens"
         let anth_sse = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":9,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"write_file\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"path\\\":\\\"c\"}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"},\"usage\":{\"output_tokens\":20}}\n\n";
@@ -5036,11 +5323,11 @@ mod tests {
             body: anth_sse.to_string(),
         })
         .await;
-        let resp = call(&endpoint(ProviderKind::Anthropic, url, true))
+        assert!(call(&endpoint(ProviderKind::Anthropic, url, true))
             .await
             .0
-            .expect("anthropic sse truncated tool call");
-        assert!(resp.is_max_tokens_stop(), "got {}", resp.stop_reason);
+            .unwrap_err()
+            .is_retryable());
 
         // 5. Anthropic non-streaming JSON: stop_reason="max_tokens" with tool_use
         let anth_json = r#"{"content":[{"type":"tool_use","id":"toolu_2","name":"write_file","input":{}}],"stop_reason":"max_tokens","usage":{"input_tokens":4,"output_tokens":10}}"#;
@@ -5094,6 +5381,7 @@ mod tests {
 
         // Thinking-only response vs leaked markup inside thinking block.
         let thinking_only = LlmResponse {
+            limit_history: Vec::new(),
             blocks: vec![ContentBlock {
                 kind: Some(content_block::Kind::Thinking(
                     "I should inspect Cargo.toml next.".to_string(),
@@ -5111,6 +5399,7 @@ mod tests {
         ));
 
         let thinking_leaked = LlmResponse {
+            limit_history: Vec::new(),
             blocks: vec![ContentBlock {
                 kind: Some(content_block::Kind::Thinking(
                     "<tool_call>{\"name\":\"read_file\"}</tool_call>".to_string(),
@@ -5157,6 +5446,7 @@ mod tests {
             events: "response.failed".to_string(),
             preview: String::new(),
             retryable: false,
+            usage: Box::default(),
         }
         .is_context_exceeded());
 
@@ -5567,6 +5857,7 @@ mod tests {
             "data: {\"event_type\":\"step.start\",\"index\":2,\"step\":{\"type\":\"function_call\",\"id\":\"fc_1\",\"name\":\"lookup\"}}\n\n",
             "event: step.delta\n",
             "data: {\"event_type\":\"step.delta\",\"index\":2,\"delta\":{\"type\":\"arguments_delta\",\"arguments\":\"{\\\"q\\\":\\\"rust\\\"}\"}}\n\n",
+            "data: {\"event_type\":\"step.stop\",\"index\":2}\n\n",
             "event: interaction.completed\n",
             "data: {\"event_type\":\"interaction.completed\",\"interaction\":{\"id\":\"int_stream_1\",\"status\":\"requires_action\",\"usage\":{\"total_input_tokens\":500,\"total_output_tokens\":40,\"total_thought_tokens\":60,\"total_cached_tokens\":350}}}\n\n",
         );
@@ -5651,6 +5942,7 @@ mod tests {
             events: "codex.response.metadata, error".to_string(),
             preview: String::new(),
             retryable: false,
+            usage: Box::default(),
         };
         assert!(is_invalid_encrypted_content_error(&err));
         let http_err = LlmError::ApiStatus {
@@ -5667,6 +5959,7 @@ mod tests {
             events: "error".to_string(),
             preview: String::new(),
             retryable: true,
+            usage: Box::default(),
         };
         assert!(!is_invalid_encrypted_content_error(&other));
 

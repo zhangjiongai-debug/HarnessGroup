@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
 )
@@ -11,8 +12,9 @@ import (
 const directInfoPath = "/api/v1/direct/info"
 
 type directInfoRequest struct {
-	SessionID string `json:"session_id"`
-	WorkerID  string `json:"worker_id"`
+	Capability string `json:"capability"`
+	SessionID  string `json:"session_id"`
+	WorkerID   string `json:"worker_id"`
 }
 
 type directInfoResponse struct {
@@ -31,8 +33,12 @@ func (s *CatalogService) directInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	var req directInfoRequest
 	if r.Body != nil {
-		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req)
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil {
+			http.Error(w, "invalid request", 400)
+			return
+		}
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	if s.hub == nil {
 		_ = json.NewEncoder(w).Encode(directInfoResponse{
@@ -41,8 +47,20 @@ func (s *CatalogService) directInfo(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	req.SessionID = strings.TrimSpace(req.SessionID)
+	if req.Capability != "" {
+		sess, err := s.store.GetSession(r.Context(), req.SessionID)
+		if err != nil || sess == nil || sess.GetSummary().GetChatOnly() {
+			http.Error(w, "workspace session required", http.StatusForbidden)
+			return
+		}
+	}
 	direct := s.hub.ResolveQuicDirect(r.Context(), strings.TrimSpace(req.SessionID), strings.TrimSpace(req.WorkerID))
 	workers := s.hub.ListQuicWorkers()
+	if direct != nil && req.Capability != "" && !direct.IssueTicket(req.SessionID, req.Capability, time.Now()) {
+		http.Error(w, "unsupported direct capability", http.StatusBadRequest)
+		return
+	}
 	if direct == nil {
 		reason := "当前没有支持 QUIC 直连的在线工作节点"
 		if strings.TrimSpace(req.WorkerID) != "" {

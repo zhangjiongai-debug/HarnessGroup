@@ -446,6 +446,9 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 	if !chatOnly {
 		s.githubApp.InjectIntoBundle(ctx, bundle)
 	}
+	if err := s.store.BindRunWorkspace(ctx, turn.RunID, sessionID, bundle.GetWorkspace().GetGit().GetRepoUrl()); err != nil {
+		return 0, connect.NewError(connect.CodeInternal, err)
+	}
 	workerID, queued := s.hub.Dispatch(bundle, warmWorkerID)
 	if queued {
 		return v1.RunStatus_RUN_STATUS_QUEUED, nil

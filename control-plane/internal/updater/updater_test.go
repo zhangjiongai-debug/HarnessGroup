@@ -684,3 +684,62 @@ func TestFetchReleaseFallsBackToAPIWithTokenWhenChannelMissing(t *testing.T) {
 		t.Fatalf("expected Bearer token on API fallback, got %q", gotAuth)
 	}
 }
+
+func TestInvalidTargetsNeverReachNetwork(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1); w.WriteHeader(404) }))
+	defer srv.Close()
+	m := NewManager(Config{DataDir: t.TempDir(), APIBase: srv.URL, DownloadBase: srv.URL})
+	for _, bad := range []string{" ", "v", "1.0", "1.2.3/abc", "1.2.3-x\\a", "1.2.3+../x", "worker-v1.0.0-rc?x", "1.0.0#x", "1.0.0+abc..xyz", "1.0.0-01", "01.2.3", "1.2.3+%2f"} {
+		if _, err := m.TriggerControlUpdate(t.Context(), bad); err == nil {
+			t.Fatal(bad)
+		}
+		if _, err := m.FetchRelease(t.Context(), "worker", bad); err == nil {
+			t.Fatal(bad)
+		}
+	}
+	if calls.Load() != 0 {
+		t.Fatal("unexpected requests")
+	}
+	for _, bad := range []string{"..", "../x", "x\\y", "file?query", "%2fx", "/abs"} {
+		if validateAssets(ReleaseManifest{Assets: map[string]PlatformAsset{"a": {AssetName: bad}}}) == nil {
+			t.Fatal(bad)
+		}
+	}
+}
+
+func TestOversizedDownloadAndTarKeepOriginal(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", fmt.Sprint(maxUpdateBytes+1))
+		w.WriteHeader(200)
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	m := NewManager(Config{DataDir: dir})
+	path := filepath.Join(dir, "archive")
+	if err := m.downloadWithProgress(t.Context(), srv.URL, path, 0, "1.2.3"); err == nil {
+		t.Fatal("oversized download")
+	}
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	if err := tw.WriteHeader(&tar.Header{Name: "control", Typeflag: tar.TypeReg, Size: maxUpdateBytes + 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(dir, "control")
+	if err := os.WriteFile(path, buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("old"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := extractAndReplaceBinary(path, "control", target); err == nil || !strings.Contains(err.Error(), "256 MiB") {
+		t.Fatal(err)
+	}
+	if old, err := os.ReadFile(target); err != nil || string(old) != "old" {
+		t.Fatal("replaced")
+	}
+}

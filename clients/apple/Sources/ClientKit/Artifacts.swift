@@ -93,7 +93,7 @@ extension HarnessConnectClient {
         guard let url = URL(string: baseURL + "/api/v1/artifacts/" + item.id) else { throw ArtifactError.invalid }
         guard item.expiry > Date() else { throw ArtifactError.expired }
 
-        if let directResp = try? await fetchDirectInfo(sessionID: sessionID, workerID: preferredWorkerID),
+        if let directResp = try? await fetchDirectInfo(sessionID: sessionID, workerID: preferredWorkerID, capability: "artifact"),
            directResp.available,
            let direct = directResp.direct {
             await onTransport?("quic")

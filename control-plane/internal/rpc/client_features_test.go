@@ -87,6 +87,7 @@ func TestBillingLifecycle(t *testing.T) {
 		t.Helper()
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("POST", path, strings.NewReader(body))
+		r.Host = "localhost"
 		r.Header.Set("Origin", origin)
 		srv.Handler.ServeHTTP(w, r)
 		if w.Code != status || strings.Contains(w.Body.String(), "independent-secret") {

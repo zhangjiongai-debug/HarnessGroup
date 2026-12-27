@@ -237,7 +237,8 @@ impl BrowserInputWire {
 }
 
 struct ServerContext {
-    token: String,
+    worker_id: String,
+    ticket_key: ring::hmac::Key,
     browser: Arc<BrowserManager>,
     browser_tx: broadcast::Sender<BrowserStreamEvent>,
     active_browser_sessions: Arc<DashMap<String, usize>>,
@@ -246,6 +247,7 @@ struct ServerContext {
 
 impl QuicDirectServer {
     pub fn start(
+        worker_id: &str,
         listen_addr: &str,
         explicit_advertise: &str,
         browser: Arc<BrowserManager>,
@@ -287,7 +289,8 @@ impl QuicDirectServer {
         let active_browser_sessions = Arc::new(DashMap::<String, usize>::new());
 
         let ctx = Arc::new(ServerContext {
-            token: token.clone(),
+            worker_id: worker_id.to_string(),
+            ticket_key: ring::hmac::Key::new(ring::hmac::HMAC_SHA256, token.as_bytes()),
             browser,
             browser_tx: browser_tx.clone(),
             active_browser_sessions: Arc::clone(&active_browser_sessions),
@@ -454,9 +457,17 @@ async fn handle_stream(
     shutdown: CancellationToken,
 ) -> Result<()> {
     let header: StreamOpenHeader = read_json_frame(&mut recv, MAX_HEADER_BYTES).await?;
-    if !constant_time_eq(header.token.as_bytes(), ctx.token.as_bytes()) {
-        write_json_frame(&mut send, &StreamOpenAck::err("unauthorized", "invalid direct token"))
-            .await?;
+    if !valid_ticket(
+        &ctx.ticket_key,
+        &ctx.worker_id,
+        &header,
+        crate::updater::now_unix_ms() / 1000,
+    ) {
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err("unauthorized", "invalid direct token"),
+        )
+        .await?;
         let _ = send.finish();
         return Ok(());
     }
@@ -1124,15 +1135,38 @@ async fn read_typed_frame(
     Ok((frame_type, payload))
 }
 
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
+#[derive(Deserialize, Serialize)]
+struct Ticket {
+    worker_id: String,
+    session_id: String,
+    capability: String,
+    expires_at: i64,
+}
+
+fn valid_ticket(
+    key: &ring::hmac::Key,
+    worker_id: &str,
+    header: &StreamOpenHeader,
+    now: i64,
+) -> bool {
+    let Some((body, signature)) = header.token.split_once('.') else {
+        return false;
+    };
+    let (Ok(body), Ok(signature)) = (hex::decode(body), hex::decode(signature)) else {
+        return false;
+    };
+    if ring::hmac::verify(key, &body, &signature).is_err() {
         return false;
     }
-    let mut diff = 0u8;
-    for (x, y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
+    let Ok(ticket) = serde_json::from_slice::<Ticket>(&body) else {
+        return false;
+    };
+    ticket.worker_id == worker_id
+        && !ticket.session_id.is_empty()
+        && ticket.session_id == header.session_id
+        && ticket.capability == header.kind
+        && ticket.expires_at > now
+        && ticket.expires_at <= now + 60
 }
 
 #[cfg(test)]
@@ -1142,6 +1176,28 @@ mod tests {
     use rustls::pki_types::{ServerName, UnixTime};
     use rustls::{DigitallySignedStruct, SignatureScheme};
     use tokio::net::TcpListener;
+
+    #[test]
+    fn verify_go_ticket_scope_and_expiry() -> Result<()> {
+        let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, b"batch1-test-key");
+        let mut header: StreamOpenHeader = serde_json::from_value(serde_json::json!({
+            "kind":"browser", "session_id":"s", "token":"7b22776f726b65725f6964223a2261222c2273657373696f6e5f6964223a2273222c226361706162696c697479223a2262726f77736572222c22657870697265735f6174223a313036307d.00b50e30476fc3ae1a14b61b254907eb6b102bf97f171cb145645d818586fe80"
+        }))?;
+        assert!(valid_ticket(&key, "a", &header, 1000));
+        assert!(!valid_ticket(&key, "a", &header, 1060));
+        assert!(!valid_ticket(&key, "b", &header, 1001));
+        header.kind = "pty".into();
+        assert!(!valid_ticket(&key, "a", &header, 1001));
+        header.kind = "browser".into();
+        header.session_id = "different".into();
+        assert!(!valid_ticket(&key, "a", &header, 1001));
+        header.session_id = "s".into();
+        header.token.push_str("00");
+        assert!(!valid_ticket(&key, "a", &header, 1001));
+        header.token = "batch1-test-key".into();
+        assert!(!valid_ticket(&key, "a", &header, 1001));
+        Ok(())
+    }
 
     #[derive(Debug)]
     struct PinnedSha256Verifier {
@@ -1225,6 +1281,7 @@ mod tests {
         let browser = BrowserManager::new("worker-test".to_string());
         let shutdown = CancellationToken::new();
         let server = QuicDirectServer::start(
+            "worker-test",
             "127.0.0.1:0",
             "",
             Arc::clone(&browser),
@@ -1233,6 +1290,22 @@ mod tests {
         )?;
         let conn = connect_test_client(&server.advertised).await?;
 
+        let ticket = |kind: &str| {
+            let key =
+                ring::hmac::Key::new(ring::hmac::HMAC_SHA256, server.advertised.token.as_bytes());
+            let body = serde_json::to_vec(&Ticket {
+                worker_id: "worker-test".into(),
+                session_id: "sess-quic-1".into(),
+                capability: kind.into(),
+                expires_at: crate::updater::now_unix_ms() / 1000 + 60,
+            })
+            .unwrap();
+            format!(
+                "{}.{}",
+                hex::encode(&body),
+                hex::encode(ring::hmac::sign(&key, &body))
+            )
+        };
         // 0. Reject invalid token.
         {
             let (mut s, mut r) = conn.open_bi().await?;
@@ -1252,7 +1325,7 @@ mod tests {
             write_json_frame(
                 &mut s,
                 &serde_json::json!({
-                    "token": server.advertised.token,
+                    "token": ticket("browser"),
                     "kind": "browser",
                     "session_id": "sess-quic-1"
                 }),
@@ -1294,8 +1367,9 @@ mod tests {
             write_json_frame(
                 &mut s,
                 &serde_json::json!({
-                    "token": server.advertised.token,
+                    "token": ticket("artifact"),
                     "kind": "artifact",
+                    "session_id": "sess-quic-1",
                     "artifact_id": "art-123",
                     "offset": 10
                 }),
@@ -1327,8 +1401,9 @@ mod tests {
             write_json_frame(
                 &mut s,
                 &serde_json::json!({
-                    "token": server.advertised.token,
+                    "token": ticket("port_forward"),
                     "kind": "port_forward",
+                    "session_id": "sess-quic-1",
                     "target_host": "127.0.0.1",
                     "target_port": echo_port
                 }),
@@ -1349,8 +1424,9 @@ mod tests {
             write_json_frame(
                 &mut s,
                 &serde_json::json!({
-                    "token": server.advertised.token,
+                    "token": ticket("pty"),
                     "kind": "pty",
+                    "session_id": "sess-quic-1",
                     "shell": "/bin/sh",
                     "cols": 80,
                     "rows": 24

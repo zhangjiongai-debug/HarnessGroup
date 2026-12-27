@@ -751,6 +751,56 @@ public nonisolated enum HV1UpdatePhase: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+public nonisolated enum HV1SnapshotState: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case absent // = 1
+  case captured // = 2
+  case tooLarge // = 3
+  case readFailed // = 4
+  case scanLimit // = 5
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .absent
+    case 2: self = .captured
+    case 3: self = .tooLarge
+    case 4: self = .readFailed
+    case 5: self = .scanLimit
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .absent: return 1
+    case .captured: return 2
+    case .tooLarge: return 3
+    case .readFailed: return 4
+    case .scanLimit: return 5
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [HV1SnapshotState] = [
+    .unspecified,
+    .absent,
+    .captured,
+    .tooLarge,
+    .readFailed,
+    .scanLimit,
+  ]
+
+}
+
 /// Encrypted reasoning state preserved across stateless multi-turn OpenAI Responses calls.
 public nonisolated struct HV1EncryptedReasoning: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
@@ -1904,6 +1954,8 @@ public nonisolated struct HV1FileSnapshot: Sendable {
 
   public var isExecutable: Bool = false
 
+  public var state: HV1SnapshotState = .unspecified
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1948,47 +2000,107 @@ public nonisolated struct HV1CheckpointFileChange: Sendable {
   fileprivate var _after: HV1FileSnapshot? = nil
 }
 
-public nonisolated struct HV1CheckpointRecord: Sendable {
+public nonisolated struct HV1CheckpointRecord: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var id: String = String()
+  public var id: String {
+    get {_storage._id}
+    set {_uniqueStorage()._id = newValue}
+  }
 
-  public var sessionID: String = String()
+  public var sessionID: String {
+    get {_storage._sessionID}
+    set {_uniqueStorage()._sessionID = newValue}
+  }
 
-  public var runID: String = String()
+  public var runID: String {
+    get {_storage._runID}
+    set {_uniqueStorage()._runID = newValue}
+  }
 
-  public var createdAtUnixMs: Int64 = 0
+  public var createdAtUnixMs: Int64 {
+    get {_storage._createdAtUnixMs}
+    set {_uniqueStorage()._createdAtUnixMs = newValue}
+  }
 
   public var anchorMessageCount: Int32 {
-    get {_anchorMessageCount ?? 0}
-    set {_anchorMessageCount = newValue}
+    get {_storage._anchorMessageCount ?? 0}
+    set {_uniqueStorage()._anchorMessageCount = newValue}
   }
   /// Returns true if `anchorMessageCount` has been explicitly set.
-  public var hasAnchorMessageCount: Bool {self._anchorMessageCount != nil}
+  public var hasAnchorMessageCount: Bool {_storage._anchorMessageCount != nil}
   /// Clears the value of `anchorMessageCount`. Subsequent reads from it will return its default value.
-  public mutating func clearAnchorMessageCount() {self._anchorMessageCount = nil}
+  public mutating func clearAnchorMessageCount() {_uniqueStorage()._anchorMessageCount = nil}
 
-  public var agentName: String = String()
+  public var agentName: String {
+    get {_storage._agentName}
+    set {_uniqueStorage()._agentName = newValue}
+  }
 
-  public var toolName: String = String()
+  public var toolName: String {
+    get {_storage._toolName}
+    set {_uniqueStorage()._toolName = newValue}
+  }
 
-  public var title: String = String()
+  public var title: String {
+    get {_storage._title}
+    set {_uniqueStorage()._title = newValue}
+  }
 
-  public var kind: HV1CheckpointKind = .unspecified
+  public var kind: HV1CheckpointKind {
+    get {_storage._kind}
+    set {_uniqueStorage()._kind = newValue}
+  }
 
-  public var changes: [HV1CheckpointFileChange] = []
+  public var changes: [HV1CheckpointFileChange] {
+    get {_storage._changes}
+    set {_uniqueStorage()._changes = newValue}
+  }
 
-  public var workspaceSnapshot: Dictionary<String,HV1FileSnapshot> = [:]
+  public var workspaceSnapshot: Dictionary<String,HV1FileSnapshot> {
+    get {_storage._workspaceSnapshot}
+    set {_uniqueStorage()._workspaceSnapshot = newValue}
+  }
 
-  public var skippedFilesCount: Int32 = 0
+  public var skippedFilesCount: Int32 {
+    get {_storage._skippedFilesCount}
+    set {_uniqueStorage()._skippedFilesCount = newValue}
+  }
+
+  public var workspaceProjectID: String {
+    get {_storage._workspaceProjectID}
+    set {_uniqueStorage()._workspaceProjectID = newValue}
+  }
+
+  public var repositoryID: String {
+    get {_storage._repositoryID}
+    set {_uniqueStorage()._repositoryID = newValue}
+  }
+
+  public var workspaceGeneration: Int64 {
+    get {_storage._workspaceGeneration}
+    set {_uniqueStorage()._workspaceGeneration = newValue}
+  }
+
+  /// State of unlisted paths in a manual scan. Unknown must never imply deletion.
+  public var unlistedState: HV1SnapshotState {
+    get {_storage._unlistedState}
+    set {_uniqueStorage()._unlistedState = newValue}
+  }
+
+  /// Computed by ListCheckpoints for historical workspaces.
+  public var readOnly: Bool {
+    get {_storage._readOnly}
+    set {_uniqueStorage()._readOnly = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _anchorMessageCount: Int32? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct HV1CheckpointBlob: Sendable {
@@ -2255,6 +2367,10 @@ nonisolated extension HV1GitDeliveryState: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension HV1UpdatePhase: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0UPDATE_PHASE_UNSPECIFIED\0\u{1}UPDATE_PHASE_IDLE\0\u{1}UPDATE_PHASE_CHECKING\0\u{1}UPDATE_PHASE_AVAILABLE\0\u{1}UPDATE_PHASE_DOWNLOADING\0\u{1}UPDATE_PHASE_UPDATING\0\u{1}UPDATE_PHASE_COMPLETED\0\u{1}UPDATE_PHASE_FAILED\0")
+}
+
+nonisolated extension HV1SnapshotState: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SNAPSHOT_STATE_UNSPECIFIED\0\u{1}SNAPSHOT_STATE_ABSENT\0\u{1}SNAPSHOT_STATE_CAPTURED\0\u{1}SNAPSHOT_STATE_TOO_LARGE\0\u{1}SNAPSHOT_STATE_READ_FAILED\0\u{1}SNAPSHOT_STATE_SCAN_LIMIT\0")
 }
 
 nonisolated extension HV1EncryptedReasoning: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -4591,7 +4707,7 @@ nonisolated extension HV1GitOutcome: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 nonisolated extension HV1FileSnapshot: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".FileSnapshot"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sha256\0\u{3}size_bytes\0\u{3}is_executable\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sha256\0\u{3}size_bytes\0\u{3}is_executable\0\u{1}state\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4602,6 +4718,7 @@ nonisolated extension HV1FileSnapshot: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 1: try { try decoder.decodeSingularStringField(value: &self.sha256) }()
       case 2: try { try decoder.decodeSingularInt64Field(value: &self.sizeBytes) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self.isExecutable) }()
+      case 4: try { try decoder.decodeSingularEnumField(value: &self.state) }()
       default: break
       }
     }
@@ -4617,6 +4734,9 @@ nonisolated extension HV1FileSnapshot: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if self.isExecutable != false {
       try visitor.visitSingularBoolField(value: self.isExecutable, fieldNumber: 3)
     }
+    if self.state != .unspecified {
+      try visitor.visitSingularEnumField(value: self.state, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4624,6 +4744,7 @@ nonisolated extension HV1FileSnapshot: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs.sha256 != rhs.sha256 {return false}
     if lhs.sizeBytes != rhs.sizeBytes {return false}
     if lhs.isExecutable != rhs.isExecutable {return false}
+    if lhs.state != rhs.state {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4690,88 +4811,181 @@ nonisolated extension HV1CheckpointFileChange: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension HV1CheckpointRecord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CheckpointRecord"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}session_id\0\u{3}run_id\0\u{3}created_at_unix_ms\0\u{3}anchor_message_count\0\u{3}agent_name\0\u{3}tool_name\0\u{1}title\0\u{1}kind\0\u{1}changes\0\u{3}workspace_snapshot\0\u{3}skipped_files_count\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}session_id\0\u{3}run_id\0\u{3}created_at_unix_ms\0\u{3}anchor_message_count\0\u{3}agent_name\0\u{3}tool_name\0\u{1}title\0\u{1}kind\0\u{1}changes\0\u{3}workspace_snapshot\0\u{3}skipped_files_count\0\u{3}workspace_project_id\0\u{3}repository_id\0\u{3}workspace_generation\0\u{3}unlisted_state\0\u{3}read_only\0")
+
+  fileprivate class _StorageClass {
+    var _id: String = String()
+    var _sessionID: String = String()
+    var _runID: String = String()
+    var _createdAtUnixMs: Int64 = 0
+    var _anchorMessageCount: Int32? = nil
+    var _agentName: String = String()
+    var _toolName: String = String()
+    var _title: String = String()
+    var _kind: HV1CheckpointKind = .unspecified
+    var _changes: [HV1CheckpointFileChange] = []
+    var _workspaceSnapshot: Dictionary<String,HV1FileSnapshot> = [:]
+    var _skippedFilesCount: Int32 = 0
+    var _workspaceProjectID: String = String()
+    var _repositoryID: String = String()
+    var _workspaceGeneration: Int64 = 0
+    var _unlistedState: HV1SnapshotState = .unspecified
+    var _readOnly: Bool = false
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _id = source._id
+      _sessionID = source._sessionID
+      _runID = source._runID
+      _createdAtUnixMs = source._createdAtUnixMs
+      _anchorMessageCount = source._anchorMessageCount
+      _agentName = source._agentName
+      _toolName = source._toolName
+      _title = source._title
+      _kind = source._kind
+      _changes = source._changes
+      _workspaceSnapshot = source._workspaceSnapshot
+      _skippedFilesCount = source._skippedFilesCount
+      _workspaceProjectID = source._workspaceProjectID
+      _repositoryID = source._repositoryID
+      _workspaceGeneration = source._workspaceGeneration
+      _unlistedState = source._unlistedState
+      _readOnly = source._readOnly
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
-      case 3: try { try decoder.decodeSingularStringField(value: &self.runID) }()
-      case 4: try { try decoder.decodeSingularInt64Field(value: &self.createdAtUnixMs) }()
-      case 5: try { try decoder.decodeSingularInt32Field(value: &self._anchorMessageCount) }()
-      case 6: try { try decoder.decodeSingularStringField(value: &self.agentName) }()
-      case 7: try { try decoder.decodeSingularStringField(value: &self.toolName) }()
-      case 8: try { try decoder.decodeSingularStringField(value: &self.title) }()
-      case 9: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
-      case 10: try { try decoder.decodeRepeatedMessageField(value: &self.changes) }()
-      case 11: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMessageMap<SwiftProtobuf.ProtobufString,HV1FileSnapshot>.self, value: &self.workspaceSnapshot) }()
-      case 12: try { try decoder.decodeSingularInt32Field(value: &self.skippedFilesCount) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._id) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._sessionID) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._runID) }()
+        case 4: try { try decoder.decodeSingularInt64Field(value: &_storage._createdAtUnixMs) }()
+        case 5: try { try decoder.decodeSingularInt32Field(value: &_storage._anchorMessageCount) }()
+        case 6: try { try decoder.decodeSingularStringField(value: &_storage._agentName) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._toolName) }()
+        case 8: try { try decoder.decodeSingularStringField(value: &_storage._title) }()
+        case 9: try { try decoder.decodeSingularEnumField(value: &_storage._kind) }()
+        case 10: try { try decoder.decodeRepeatedMessageField(value: &_storage._changes) }()
+        case 11: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMessageMap<SwiftProtobuf.ProtobufString,HV1FileSnapshot>.self, value: &_storage._workspaceSnapshot) }()
+        case 12: try { try decoder.decodeSingularInt32Field(value: &_storage._skippedFilesCount) }()
+        case 13: try { try decoder.decodeSingularStringField(value: &_storage._workspaceProjectID) }()
+        case 14: try { try decoder.decodeSingularStringField(value: &_storage._repositoryID) }()
+        case 15: try { try decoder.decodeSingularInt64Field(value: &_storage._workspaceGeneration) }()
+        case 16: try { try decoder.decodeSingularEnumField(value: &_storage._unlistedState) }()
+        case 17: try { try decoder.decodeSingularBoolField(value: &_storage._readOnly) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.id.isEmpty {
-      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
-    }
-    if !self.sessionID.isEmpty {
-      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 2)
-    }
-    if !self.runID.isEmpty {
-      try visitor.visitSingularStringField(value: self.runID, fieldNumber: 3)
-    }
-    if self.createdAtUnixMs != 0 {
-      try visitor.visitSingularInt64Field(value: self.createdAtUnixMs, fieldNumber: 4)
-    }
-    try { if let v = self._anchorMessageCount {
-      try visitor.visitSingularInt32Field(value: v, fieldNumber: 5)
-    } }()
-    if !self.agentName.isEmpty {
-      try visitor.visitSingularStringField(value: self.agentName, fieldNumber: 6)
-    }
-    if !self.toolName.isEmpty {
-      try visitor.visitSingularStringField(value: self.toolName, fieldNumber: 7)
-    }
-    if !self.title.isEmpty {
-      try visitor.visitSingularStringField(value: self.title, fieldNumber: 8)
-    }
-    if self.kind != .unspecified {
-      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 9)
-    }
-    if !self.changes.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.changes, fieldNumber: 10)
-    }
-    if !self.workspaceSnapshot.isEmpty {
-      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMessageMap<SwiftProtobuf.ProtobufString,HV1FileSnapshot>.self, value: self.workspaceSnapshot, fieldNumber: 11)
-    }
-    if self.skippedFilesCount != 0 {
-      try visitor.visitSingularInt32Field(value: self.skippedFilesCount, fieldNumber: 12)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._id.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._id, fieldNumber: 1)
+      }
+      if !_storage._sessionID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._sessionID, fieldNumber: 2)
+      }
+      if !_storage._runID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._runID, fieldNumber: 3)
+      }
+      if _storage._createdAtUnixMs != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._createdAtUnixMs, fieldNumber: 4)
+      }
+      try { if let v = _storage._anchorMessageCount {
+        try visitor.visitSingularInt32Field(value: v, fieldNumber: 5)
+      } }()
+      if !_storage._agentName.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._agentName, fieldNumber: 6)
+      }
+      if !_storage._toolName.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._toolName, fieldNumber: 7)
+      }
+      if !_storage._title.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._title, fieldNumber: 8)
+      }
+      if _storage._kind != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._kind, fieldNumber: 9)
+      }
+      if !_storage._changes.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._changes, fieldNumber: 10)
+      }
+      if !_storage._workspaceSnapshot.isEmpty {
+        try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMessageMap<SwiftProtobuf.ProtobufString,HV1FileSnapshot>.self, value: _storage._workspaceSnapshot, fieldNumber: 11)
+      }
+      if _storage._skippedFilesCount != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._skippedFilesCount, fieldNumber: 12)
+      }
+      if !_storage._workspaceProjectID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._workspaceProjectID, fieldNumber: 13)
+      }
+      if !_storage._repositoryID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._repositoryID, fieldNumber: 14)
+      }
+      if _storage._workspaceGeneration != 0 {
+        try visitor.visitSingularInt64Field(value: _storage._workspaceGeneration, fieldNumber: 15)
+      }
+      if _storage._unlistedState != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._unlistedState, fieldNumber: 16)
+      }
+      if _storage._readOnly != false {
+        try visitor.visitSingularBoolField(value: _storage._readOnly, fieldNumber: 17)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: HV1CheckpointRecord, rhs: HV1CheckpointRecord) -> Bool {
-    if lhs.id != rhs.id {return false}
-    if lhs.sessionID != rhs.sessionID {return false}
-    if lhs.runID != rhs.runID {return false}
-    if lhs.createdAtUnixMs != rhs.createdAtUnixMs {return false}
-    if lhs._anchorMessageCount != rhs._anchorMessageCount {return false}
-    if lhs.agentName != rhs.agentName {return false}
-    if lhs.toolName != rhs.toolName {return false}
-    if lhs.title != rhs.title {return false}
-    if lhs.kind != rhs.kind {return false}
-    if lhs.changes != rhs.changes {return false}
-    if lhs.workspaceSnapshot != rhs.workspaceSnapshot {return false}
-    if lhs.skippedFilesCount != rhs.skippedFilesCount {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._id != rhs_storage._id {return false}
+        if _storage._sessionID != rhs_storage._sessionID {return false}
+        if _storage._runID != rhs_storage._runID {return false}
+        if _storage._createdAtUnixMs != rhs_storage._createdAtUnixMs {return false}
+        if _storage._anchorMessageCount != rhs_storage._anchorMessageCount {return false}
+        if _storage._agentName != rhs_storage._agentName {return false}
+        if _storage._toolName != rhs_storage._toolName {return false}
+        if _storage._title != rhs_storage._title {return false}
+        if _storage._kind != rhs_storage._kind {return false}
+        if _storage._changes != rhs_storage._changes {return false}
+        if _storage._workspaceSnapshot != rhs_storage._workspaceSnapshot {return false}
+        if _storage._skippedFilesCount != rhs_storage._skippedFilesCount {return false}
+        if _storage._workspaceProjectID != rhs_storage._workspaceProjectID {return false}
+        if _storage._repositoryID != rhs_storage._repositoryID {return false}
+        if _storage._workspaceGeneration != rhs_storage._workspaceGeneration {return false}
+        if _storage._unlistedState != rhs_storage._unlistedState {return false}
+        if _storage._readOnly != rhs_storage._readOnly {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

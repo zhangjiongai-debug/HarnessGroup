@@ -149,7 +149,6 @@ func TestGitCaptureContract(t *testing.T) {
 		}
 	}
 	checkBase("repo", patch, patch, false)
-	turn("legacy patch", false, &v1.GitOutcome{UncommittedDiffPatch: patch}, "", patch, false)
 	detail, err := svc.store.GetSession(ctx, sid)
 	if err != nil {
 		t.Fatal(err)
@@ -157,6 +156,7 @@ func TestGitCaptureContract(t *testing.T) {
 	if _, err := svc.store.UpsertProject(ctx, &v1.Project{Id: detail.Summary.ProjectId, DefaultRepoUrl: "repo"}, nil); err != nil {
 		t.Fatal(err)
 	}
+	turn("legacy patch", false, &v1.GitOutcome{UncommittedDiffPatch: patch}, "", patch, false)
 	checkBase("repo", "", patch, false)
 	checkBase("unrelated", "", "", true)
 	turn("scratch", true, nil, "", patch, false)

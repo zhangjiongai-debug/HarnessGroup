@@ -132,6 +132,11 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions(project_id, updated_at_ms DESC);
 
+CREATE TABLE IF NOT EXISTS workspace_generations (
+ session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+ generation INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS client_positions (
     user_key TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -244,6 +249,13 @@ CREATE TABLE IF NOT EXISTS runs (
 	goal_unverified_reason TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_runs_session ON runs(session_id, started_at_ms DESC);
+
+CREATE TABLE IF NOT EXISTS run_workspaces (
+ run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+ project_id TEXT NOT NULL,
+ repository_id TEXT NOT NULL,
+ generation INTEGER NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS run_commits (
     run_id TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
@@ -610,6 +622,7 @@ func (s *SQLiteStore) UpsertProject(ctx context.Context, p *v1.Project, encrypte
 	} else if len(updateFields) > 0 && p.Id != "" {
 		return nil, ErrNotFound
 	}
+	previousRepo := current.DefaultRepoUrl
 	if len(updateFields) > 0 {
 		if p.Id == "" {
 			current.Id, current.TenantId, current.CreatedAtUnixMs = clone.Id, clone.TenantId, now
@@ -643,6 +656,11 @@ func (s *SQLiteStore) UpsertProject(ctx context.Context, p *v1.Project, encrypte
 	}
 	if encryptedGitSecret != nil {
 		secret = *encryptedGitSecret
+	}
+	if RepositoryID(previousRepo) != RepositoryID(clone.DefaultRepoUrl) {
+		if err := resetProjectWorkspaces(ctx, tx, clone.Id); err != nil {
+			return nil, err
+		}
 	}
 	clone.HasGitSecret = secret != ""
 
@@ -702,8 +720,18 @@ func (s *SQLiteStore) ListProjects(ctx context.Context) ([]*v1.Project, error) {
 }
 
 func (s *SQLiteStore) DeleteProject(ctx context.Context, projectID string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM projects WHERE id = ?`, projectID)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := resetProjectWorkspaces(ctx, tx, projectID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM projects WHERE id = ?", projectID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // --- Sessions ---

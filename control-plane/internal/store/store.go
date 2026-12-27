@@ -151,6 +151,8 @@ type Store interface {
 	ListPendingInterrupts(ctx context.Context, projectID string) ([]*v1.InterruptRequest, error)
 
 	// Checkpoints & Git State (F02–F04)
+	BindRunWorkspace(ctx context.Context, runID, sessionID, repo string) error
+	WorkspaceIdentity(ctx context.Context, sessionID string) (WorkspaceIdentity, error)
 	ListCheckpoints(ctx context.Context, sessionID string) ([]*v1.CheckpointRecord, error)
 	GetCheckpoint(ctx context.Context, sessionID, checkpointID string) (*v1.CheckpointRecord, error)
 	GetCheckpointBlobs(ctx context.Context, hashes []string) (map[string][]byte, error)
@@ -158,7 +160,7 @@ type Store interface {
 	IsSessionIdle(ctx context.Context, sessionID string) (bool, error)
 	ComputeSessionChanges(ctx context.Context, sessionID string) ([]*v1.SessionFileChangeSummary, error)
 	ApplyCheckpointRestore(ctx context.Context, m CheckpointRestoreMutation) (*CheckpointRestoreMutationResult, error)
-	ApplyGitMutation(ctx context.Context, sessionID string, hasGitUpdate bool, newDiffPatch string, pushError *string, backupCp *v1.CheckpointRecord, backupBlobs []*v1.CheckpointBlob) error
+	ApplyGitMutation(ctx context.Context, sessionID string, expected WorkspaceIdentity, hasGitUpdate bool, newDiffPatch string, pushError *string, backupCp *v1.CheckpointRecord, backupBlobs []*v1.CheckpointBlob) error
 
 	// Runs, Events & Interrupts
 	UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) (*ReadyTurn, error)
