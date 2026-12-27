@@ -985,7 +985,7 @@ final class EndpointStore: ObservableObject {
                 compactRunID = res.runId
                 activeRunID = res.runId
                 runStatus = res.status ?? .queued
-                runStatusDetail = "正在压缩上下文…"
+                runStatusDetail = runStatus == .queued ? runStatus.badgeText : "正在压缩上下文…"
                 lastSeenSeqByRun[res.runId] = 0
                 startStreamingRun(runID: res.runId)
             } catch {

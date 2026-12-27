@@ -257,7 +257,22 @@ struct ClientKitTestRunner {
         print("Todo outcome and legacy display tests passed!")
     }
 
+    static func testQueueNotice() throws {
+        let event = try JSONDecoder().decode(RunEventDTO.self, from: Data(#"""
+        {"runId":"waiting","statusChanged":{"status":"RUN_STATUS_QUEUED","detail":"指定工作节点离线，节点可用后将自动执行"}}
+        """#.utf8))
+        assert(!RunStreamSupport.isKeepalive(event) && !RunStreamSupport.isTerminalEvent(event))
+        assert(RunStreamSupport.advanceSeq(0, with: event) == 0)
+        let change = event.statusChanged!
+        assert(change.status.queueNotice(detail: change.detail!) == "指定工作节点离线，节点可用后将自动执行")
+        assert(RunStatusDTO.queued.queueNotice(detail: "排队中")!.contains("自动执行"))
+        for status in [RunStatusDTO.materializing, .running, .cancelled, .completed] {
+            assert(status.queueNotice(detail: change.detail!) == nil)
+        }
+    }
+
     static func main() async throws {
+        try testQueueNotice()
         try testTodoOutcomes()
         try await testModelAlignment()
         try testTurnPresentation()

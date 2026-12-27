@@ -743,6 +743,47 @@ func (h *Hub) CancelRun(runID string) (cancelledQueued bool, err error) {
 	return false, nil
 }
 
+// QueueDetail describes only tasks waiting for dispatch. Later turns waiting
+// for the session owner are not in pending and must not get a worker warning.
+func (h *Hub) QueueDetail(runID string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, task := range h.pending {
+		b := task.bundle
+		if b.RunId != runID {
+			continue
+		}
+		if h.pickWorkerLocked(b, task.warmWorkerID) != nil {
+			// A free slot does not guarantee that the tunnel can accept a send.
+			return "已排队，派发到工作节点后将自动执行"
+		}
+		if h.pickWorkerForWorkspaceActionLocked(b.Target, task.warmWorkerID) != nil {
+			return "工作节点繁忙，有空闲名额后将自动执行"
+		}
+		if id := strings.TrimSpace(b.Target.GetWorkerId()); id != "" {
+			if w := h.workers[id]; w != nil {
+				w.mu.Lock()
+				draining := !w.closed && w.draining
+				w.mu.Unlock()
+				if draining {
+					return "指定工作节点暂不接收任务，恢复后将自动执行"
+				}
+			}
+			return "指定工作节点离线，节点可用后将自动执行"
+		}
+		for _, w := range h.workers {
+			if h.workerOnline(w) {
+				return "没有匹配的工作节点，匹配的节点可用后将自动执行"
+			}
+		}
+		if len(h.workers) == 0 {
+			return "没有在线的工作节点，节点上线并空闲后将自动执行"
+		}
+		return "工作节点暂不可用，恢复后将自动执行"
+	}
+	return ""
+}
+
 func (h *Hub) drainPendingLocked() {
 	if len(h.pending) == 0 {
 		return

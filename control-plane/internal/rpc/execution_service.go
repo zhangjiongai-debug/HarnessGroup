@@ -732,6 +732,31 @@ func (s *ExecutionService) SubscribeRunEvents(
 		}
 	}
 
+	// Like live deltas, queue hints use seq 0. They never enter the event log
+	// or consume the worker's first sequence number. Refresh only on change.
+	lastHint := ""
+	queueHint := func(rec *v1.RunRecord) *v1.RunEvent {
+		if lastSeq != 0 || rec.GetStatus() != v1.RunStatus_RUN_STATUS_QUEUED || s.hub == nil {
+			return nil
+		}
+		detail := s.hub.QueueDetail(runID)
+		if detail == "" || detail == lastHint {
+			return nil
+		}
+		lastHint = detail
+		return &v1.RunEvent{
+			RunId: runID, SessionId: rec.SessionId, TimestampUnixMs: rec.StartedAtUnixMs,
+			Payload: &v1.RunEvent_StatusChanged{StatusChanged: &v1.RunStatusChanged{
+				Status: rec.Status, Detail: detail,
+			}},
+		}
+	}
+	if hint := queueHint(rec); hint != nil {
+		if err := stream.Send(hint); err != nil {
+			return err
+		}
+	}
+
 	// 3. Forward live events with monotonic seq deduplication, emitting keepalive frames while idle.
 	// Keepalive frames (seq=0, no payload) are stream-only: never persisted to SQLite nor published on the bus.
 	keepalive := time.NewTicker(s.keepaliveInterval())
@@ -743,7 +768,8 @@ func (s *ExecutionService) SubscribeRunEvents(
 		case <-keepalive.C:
 			// The run may have reached a terminal state without a terminal event reaching this stream
 			// (e.g. events dropped from a full subscriber buffer); close instead of pinging forever.
-			if rec, err := s.store.GetRun(ctx, runID); err == nil && rec != nil && isTerminalRunStatus(rec.Status) {
+			rec, err := s.store.GetRun(ctx, runID)
+			if err == nil && rec != nil && isTerminalRunStatus(rec.Status) {
 				stored, err := s.store.ListRunEventsAfter(ctx, runID, lastSeq)
 				if err == nil {
 					for _, ev := range stored {
@@ -771,6 +797,12 @@ func (s *ExecutionService) SubscribeRunEvents(
 					}
 				}
 				return nil
+			}
+			if hint := queueHint(rec); hint != nil {
+				if err := stream.Send(hint); err != nil {
+					return err
+				}
+				continue
 			}
 			// connect-go flushes the response writer after every stream.Send, so each frame is delivered immediately.
 			if err := stream.Send(&v1.RunEvent{

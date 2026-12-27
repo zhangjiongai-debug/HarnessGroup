@@ -1,5 +1,15 @@
 import Foundation
 
+extension RunStatusDTO {
+    func queueNotice(detail: String) -> String? {
+        guard self == .queued else { return nil }
+        if detail.isEmpty || detail == badgeText {
+            return "已排队，工作节点可用后将自动执行"
+        }
+        return detail
+    }
+}
+
 /// The worker's round status covers both inference and tool execution. Use the
 /// streamed events to split them, including non-streaming tool calls in a final message.
 enum TurnPhase: String {

@@ -23,7 +23,7 @@ struct ComposerBar: View {
             // 项目选择条在输入框卡片外面，紧贴卡片上沿（与 HarnessStudio 一致）。
             projectBar
             if store.waitingCount > 0 {
-                Label("等待执行 · \(store.waitingCount >= 50 ? "50+" : String(store.waitingCount)) 条", systemImage: "list.bullet")
+                Label("还有 \(store.waitingCount >= 50 ? "50+" : String(store.waitingCount)) 条消息等待本轮结束后依次执行", systemImage: "list.bullet")
                     .font(.callout).foregroundStyle(.secondary).padding(.leading, 8).padding(.bottom, 6)
             }
             VStack(spacing: 4) {

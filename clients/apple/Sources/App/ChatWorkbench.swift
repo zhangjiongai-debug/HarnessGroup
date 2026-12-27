@@ -99,6 +99,21 @@ struct ChatWorkbenchColumn: View {
                 .font(.callout).foregroundStyle(.secondary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        } else if store.isRunningTurn, let notice = store.runStatus.queueNotice(detail: store.runStatusDetail) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "clock").foregroundStyle(.orange)
+                Text(notice).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if let start = store.compactStartedAt ?? store.runStartedAt {
+                    TimelineView(.periodic(from: start, by: 1)) { tick in
+                        Text("已等待 " + TurnTimeline.elapsed(max(0, Int(tick.date.timeIntervalSince(start)))))
+                            .monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    }
+                }
+            }
+            .font(.callout)
+            .padding(10)
+            .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
         } else if let start = store.compactStartedAt {
             HStack(spacing: 8) {
                 FourDotSpinner(size: 14)
