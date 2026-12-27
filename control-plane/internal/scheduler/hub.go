@@ -16,11 +16,44 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-var ErrNoWorkerAvailable = errors.New("no matching online worker available")
+var (
+	ErrNoWorkerAvailable    = errors.New("no matching online worker available")
+	ErrInvalidComputeTarget = errors.New("invalid compute target")
+)
+
+// ValidateComputeTarget rejects unimplemented or malformed compute targets before enqueueing (item 08).
+func ValidateComputeTarget(target *v1.ComputeTarget) error {
+	if target == nil || target.Kind == nil {
+		return nil
+	}
+	switch t := target.Kind.(type) {
+	case *v1.ComputeTarget_K8SEnvTemplateId:
+		if strings.TrimSpace(t.K8SEnvTemplateId) != "" {
+			return fmt.Errorf("%w: K8S 环境模板调度暂未支持，请改用 worker_id 或 label_selector", ErrInvalidComputeTarget)
+		}
+	case *v1.ComputeTarget_LabelSelector:
+		sel := strings.TrimSpace(t.LabelSelector)
+		if sel == "" {
+			return nil
+		}
+		for _, part := range strings.Split(sel, ",") {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				return fmt.Errorf("%w: label_selector 含空表达式", ErrInvalidComputeTarget)
+			}
+			kv := strings.SplitN(part, "=", 2)
+			if len(kv) != 2 || strings.TrimSpace(kv[0]) == "" || strings.TrimSpace(kv[1]) == "" {
+				return fmt.Errorf("%w: label_selector %q 格式无效，应为 key=value（逗号分隔）", ErrInvalidComputeTarget, part)
+			}
+		}
+	}
+	return nil
+}
 
 type WorkerConn struct {
 	ConnID              uint64
 	WorkerID            string
+	BootID              string
 	Hostname            string
 	OS                  string
 	Arch                string
@@ -68,7 +101,7 @@ func (w *WorkerConn) Send(frame *v1.ControlToWorkerFrame) bool {
 		w.mu.Unlock()
 		return false
 	}
-	frame.ControlSeq = atomic.AddUint64(&w.controlSeq, 1)
+	// ControlSeq is assigned exclusively in OpenTunnel's single writer loop (item 67).
 	w.mu.Unlock()
 
 	select {
@@ -138,7 +171,10 @@ type Hub struct {
 	workers          map[string]*WorkerConn
 	runToWork        map[string]string
 	pending          []*queuedTask
+	pendingCancels   map[string]string
+	cancellingRuns   map[string]string
 	turnHandler      func(*store.ReadyTurn)
+	onRunTerminal    func(runID, sessionID string)
 	workerUpdates    map[string]*workerUpdateRecord
 	workspaceWaiters map[string]chan *v1.WorkspaceActionResponse
 	browser          *BrowserBroker
@@ -151,6 +187,8 @@ func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
 		bus:              eb,
 		workers:          make(map[string]*WorkerConn),
 		runToWork:        make(map[string]string),
+		pendingCancels:   make(map[string]string),
+		cancellingRuns:   make(map[string]string),
 		workerUpdates:    make(map[string]*workerUpdateRecord),
 		workspaceWaiters: make(map[string]chan *v1.WorkspaceActionResponse),
 		browser:          NewBrowserBroker(),
@@ -161,6 +199,45 @@ func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
 func (h *Hub) SetTurnHandler(handler func(*store.ReadyTurn)) {
 	h.mu.Lock()
 	h.turnHandler = handler
+	h.mu.Unlock()
+}
+
+// SetOnRunTerminal registers a cleanup hook invoked when a run enters a terminal state (item 21).
+func (h *Hub) SetOnRunTerminal(fn func(runID, sessionID string)) {
+	h.mu.Lock()
+	h.onRunTerminal = fn
+	h.mu.Unlock()
+}
+
+func (h *Hub) notifyRunTerminal(runID, sessionID string) {
+	h.mu.Lock()
+	fn := h.onRunTerminal
+	h.mu.Unlock()
+	if fn != nil {
+		fn(runID, sessionID)
+	}
+}
+
+// TrackRecoveredRun restores run->worker ownership after control-plane restart (items 05/06).
+func (h *Hub) TrackRecoveredRun(runID, workerID string) {
+	if runID == "" || workerID == "" {
+		return
+	}
+	h.mu.Lock()
+	if _, exists := h.runToWork[runID]; !exists {
+		h.runToWork[runID] = workerID
+	}
+	h.mu.Unlock()
+}
+
+// NotifyWorkerWritable wakes pending dispatch and cancel retries after tunnel SendCh drains (items 06/45).
+func (h *Hub) NotifyWorkerWritable(w *WorkerConn) {
+	if w == nil {
+		return
+	}
+	h.mu.Lock()
+	h.flushPendingCancelsLocked(w)
+	h.drainPendingLocked()
 	h.mu.Unlock()
 }
 
@@ -207,11 +284,15 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 		labels["arch"] = strings.ToLower(hello.Arch)
 	}
 
+	bootID := strings.TrimSpace(hello.Labels["boot_id"])
+	isDraining := strings.EqualFold(strings.TrimSpace(hello.Labels["draining"]), "true")
+
 	h.mu.Lock()
 	h.nextConnID++
 	conn := &WorkerConn{
 		ConnID:       h.nextConnID,
 		WorkerID:     hello.WorkerId,
+		BootID:       bootID,
 		Hostname:     hello.Hostname,
 		OS:           hello.Os,
 		Arch:         hello.Arch,
@@ -237,12 +318,33 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 		SendCh:        make(chan *v1.ControlToWorkerFrame, 256),
 		activeRuns:    make(map[string]map[string]bool),
 		lastHeartbeat: time.Now(),
+		draining:      isDraining,
 	}
+	var restartedOrphans []string
 	if prev, ok := h.workers[hello.WorkerId]; ok {
 		prev.mu.Lock()
 		prev.closed = true
-		for r := range prev.activeRuns {
-			conn.activeRuns[r] = prev.activeRuns[r]
+		restarted := bootID != "" && prev.BootID != "" && bootID != prev.BootID
+		if restarted {
+			// Worker restarted with a new process boot_id; fail prior active runs immediately (item 07).
+			for r := range prev.activeRuns {
+				restartedOrphans = append(restartedOrphans, r)
+				delete(h.runToWork, r)
+				delete(h.pendingCancels, r)
+				delete(h.cancellingRuns, r)
+			}
+			for r, wid := range h.runToWork {
+				if wid == hello.WorkerId {
+					restartedOrphans = append(restartedOrphans, r)
+					delete(h.runToWork, r)
+					delete(h.pendingCancels, r)
+					delete(h.cancellingRuns, r)
+				}
+			}
+		} else {
+			for r := range prev.activeRuns {
+				conn.activeRuns[r] = prev.activeRuns[r]
+			}
 		}
 		prev.mu.Unlock()
 	}
@@ -250,17 +352,30 @@ func (h *Hub) Register(hello *v1.WorkerHello) *WorkerConn {
 	h.workers[hello.WorkerId] = conn
 	diag.Log("worker_connected", map[string]any{
 		"worker_id":                    hello.WorkerId,
+		"boot_id":                      bootID,
 		"conn_id":                      conn.ConnID,
 		"hostname":                     hello.Hostname,
 		"os":                           hello.Os,
 		"arch":                         hello.Arch,
 		"build_version":                hello.BuildVersion,
 		"build_commit":                 hello.BuildCommit,
+		"draining":                     isDraining,
 		"replaced_previous_connection": replaced,
 	})
 	h.onWorkerRegisteredLocked(conn)
+	// Re-enqueue any in-flight cancels for this worker on reconnect (item 06).
+	for runID, wid := range h.cancellingRuns {
+		if wid == conn.WorkerID {
+			h.pendingCancels[runID] = wid
+		}
+	}
+	h.flushPendingCancelsLocked(conn)
 	h.drainPendingLocked()
 	h.mu.Unlock()
+
+	for _, runID := range restartedOrphans {
+		h.failOrphanedRun(runID, hello.WorkerId)
+	}
 	return conn
 }
 
@@ -287,6 +402,7 @@ func (h *Hub) Unregister(conn *WorkerConn, gracePeriod time.Duration) {
 			if wid == conn.WorkerID {
 				orphaned = append(orphaned, runID)
 				delete(h.runToWork, runID)
+				delete(h.cancellingRuns, runID)
 			}
 		}
 		h.mu.Unlock()
@@ -347,13 +463,14 @@ func (h *Hub) failOrphanedRun(runID, workerID string) {
 	}
 	_ = h.store.AppendRunEvents(ctx, []*v1.RunEvent{ev})
 	h.bus.Publish(ev)
+	h.notifyRunTerminal(runID, rec.SessionId)
 }
 
 func (h *Hub) UpdateHeartbeat(workerID string, hb *v1.WorkerHeartbeat) {
 	h.mu.Lock()
 	w, ok := h.workers[workerID]
-	h.mu.Unlock()
 	if !ok {
+		h.mu.Unlock()
 		return
 	}
 	w.mu.Lock()
@@ -361,6 +478,12 @@ func (h *Hub) UpdateHeartbeat(workerID string, hb *v1.WorkerHeartbeat) {
 	w.cpuPercent = hb.CpuPercent
 	w.memoryBytes = hb.MemoryBytes
 	w.mu.Unlock()
+	// Periodic fallback wakeup for queued tasks and pending cancels (items 06/45).
+	h.flushPendingCancelsLocked(w)
+	if len(h.pending) > 0 {
+		h.drainPendingLocked()
+	}
+	h.mu.Unlock()
 }
 
 func (h *Hub) StartReaper(ctx context.Context, leaseTimeout time.Duration) {
@@ -384,7 +507,12 @@ func (h *Hub) StartReaper(ctx context.Context, leaseTimeout time.Duration) {
 					w.mu.Unlock()
 					if expired {
 						stale = append(stale, w)
+					} else {
+						h.flushPendingCancelsLocked(w)
 					}
+				}
+				if len(h.pending) > 0 {
+					h.drainPendingLocked()
 				}
 				h.mu.Unlock()
 				for _, w := range stale {
@@ -416,6 +544,16 @@ func (h *Hub) Dispatch(bundle *v1.TaskDispatchBundle, warmWorkerID string) (disp
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	// Deduplicate against already-dispatched or already-queued runs (item 45).
+	if wid, active := h.runToWork[bundle.RunId]; active {
+		return wid, false
+	}
+	for _, qt := range h.pending {
+		if qt.bundle.RunId == bundle.RunId {
+			return "", true
+		}
+	}
+
 	if w := h.pickWorkerLocked(bundle, warmWorkerID); w != nil {
 		if h.assignToWorkerLocked(w, bundle) {
 			return w.WorkerID, false
@@ -439,6 +577,8 @@ func (h *Hub) CompleteRun(workerID, runID string, next *store.ReadyTurn) {
 	diag.Log("run_released", map[string]any{"run_id": runID, "worker_id": workerID})
 	h.mu.Lock()
 	delete(h.runToWork, runID)
+	delete(h.pendingCancels, runID)
+	delete(h.cancellingRuns, runID)
 	if w, ok := h.workers[workerID]; ok {
 		w.mu.Lock()
 		delete(w.activeRuns, runID)
@@ -539,6 +679,22 @@ func (h *Hub) sendRunControl(runID string, frame *v1.ControlToWorkerFrame) error
 	return nil
 }
 
+func (h *Hub) flushPendingCancelsLocked(w *WorkerConn) {
+	if w == nil || len(h.pendingCancels) == 0 {
+		return
+	}
+	for runID, wid := range h.pendingCancels {
+		if wid != w.WorkerID {
+			continue
+		}
+		if w.Send(&v1.ControlToWorkerFrame{
+			Frame: &v1.ControlToWorkerFrame_CancelRunId{CancelRunId: runID},
+		}) {
+			delete(h.pendingCancels, runID)
+		}
+	}
+}
+
 func (h *Hub) CancelRun(runID string) (cancelledQueued bool, err error) {
 	h.mu.Lock()
 	for i, qt := range h.pending {
@@ -549,17 +705,41 @@ func (h *Hub) CancelRun(runID string) (cancelledQueued bool, err error) {
 		}
 	}
 	wid := h.runToWork[runID]
-	w := h.workers[wid]
 	h.mu.Unlock()
 
-	if w == nil {
+	if wid == "" && h.store != nil {
+		if rec, gerr := h.store.GetRun(context.Background(), runID); gerr == nil && rec.FinishedAtUnixMs == 0 && rec.WorkerId != "" {
+			wid = rec.WorkerId
+		}
+	}
+
+	h.mu.Lock()
+	w := h.workers[wid]
+	workerClosed := false
+	if w != nil {
+		w.mu.Lock()
+		workerClosed = w.closed
+		w.mu.Unlock()
+	}
+	if w == nil || workerClosed {
+		if wid != "" {
+			h.pendingCancels[runID] = wid
+			h.cancellingRuns[runID] = wid
+		}
+		h.mu.Unlock()
 		return false, ErrNoWorkerAvailable
 	}
-	if !w.Send(&v1.ControlToWorkerFrame{
+	h.cancellingRuns[runID] = wid
+	sent := w.Send(&v1.ControlToWorkerFrame{
 		Frame: &v1.ControlToWorkerFrame_CancelRunId{CancelRunId: runID},
-	}) {
-		return false, errors.New("failed to send cancel signal to worker tunnel")
+	})
+	if !sent {
+		// Worker is online but SendCh is saturated; record for immediate retry on drain/reconnect (item 06).
+		h.pendingCancels[runID] = wid
+	} else {
+		delete(h.pendingCancels, runID)
 	}
+	h.mu.Unlock()
 	return false, nil
 }
 
@@ -605,6 +785,11 @@ func (h *Hub) assignToWorkerLocked(w *WorkerConn, bundle *v1.TaskDispatchBundle)
 		return false
 	}
 	h.runToWork[bundle.RunId] = w.WorkerID
+	if h.store != nil {
+		go func(runID string) {
+			_ = h.store.MarkRunDispatched(context.Background(), runID)
+		}(bundle.RunId)
+	}
 	diag.Log("run_assigned", map[string]any{
 		"run_id":       bundle.RunId,
 		"session_id":   bundle.SessionId,
@@ -728,6 +913,9 @@ func (h *Hub) ExecuteWorkspaceAction(
 	if req == nil || req.ActionId == "" {
 		return nil, errors.New("workspace action requires action_id")
 	}
+	if err := ValidateComputeTarget(target); err != nil {
+		return nil, err
+	}
 	ch := make(chan *v1.WorkspaceActionResponse, 1)
 	h.mu.Lock()
 	w := h.pickWorkerForWorkspaceActionLocked(target, warmWorkerID)
@@ -798,15 +986,15 @@ func matchesSelector(labels map[string]string, selector string) bool {
 	for _, part := range strings.Split(selector, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
-			continue
+			return false
 		}
 		kv := strings.SplitN(part, "=", 2)
 		if len(kv) != 2 {
-			continue
+			return false
 		}
 		k := strings.TrimSpace(kv[0])
 		v := strings.TrimSpace(kv[1])
-		if !strings.EqualFold(labels[k], v) {
+		if k == "" || v == "" || !strings.EqualFold(labels[k], v) {
 			return false
 		}
 	}

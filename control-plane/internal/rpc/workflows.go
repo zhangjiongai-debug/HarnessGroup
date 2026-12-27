@@ -12,25 +12,26 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 )
 
 type workflowRun struct {
 	session, parentRun, peerAddr string
 	ID                           string          `json:"id"`
-	Name               string          `json:"name"`
-	Model              string          `json:"model"`
-	Parent             string          `json:"resume_from_run_id"`
-	At                 int64           `json:"at"`
-	Args               json.RawMessage `json:"args,omitempty"`
-	Status             string          `json:"status"`
-	Result             string          `json:"result"`
-	Error              string          `json:"error"`
-	Calls              int             `json:"calls"`
-	Cached             int             `json:"cached"`
-	Input              int64           `json:"input"`
-	Output             int64           `json:"output"`
-	Steps              []workflowLog   `json:"steps,omitempty"`
+	Name                         string          `json:"name"`
+	Model                        string          `json:"model"`
+	Parent                       string          `json:"resume_from_run_id"`
+	At                           int64           `json:"at"`
+	Args                         json.RawMessage `json:"args,omitempty"`
+	Status                       string          `json:"status"`
+	Result                       string          `json:"result"`
+	Error                        string          `json:"error"`
+	Calls                        int             `json:"calls"`
+	Cached                       int             `json:"cached"`
+	Input                        int64           `json:"input"`
+	Output                       int64           `json:"output"`
+	Steps                        []workflowLog   `json:"steps,omitempty"`
 }
 type workflowLog struct {
 	Phase  string `json:"phase"`
@@ -110,6 +111,8 @@ func (s *ExecutionService) workflowCommand(ctx context.Context, c boardCommand) 
 			return nil, err
 		}
 		return map[string]any{"detail": r, "arguments": string(r.Args)}, nil
+	case "stop_workflow_run":
+		return s.stopWorkflowRun(ctx, project, q.ID)
 	case "run_workflow", "Workflow":
 		if c.Operation == "run_workflow" || q.Name != "" || q.Resume != "" {
 			return s.startWorkflow(ctx, c)
@@ -145,8 +148,90 @@ func (s *ExecutionService) workflowCommand(ctx context.Context, c boardCommand) 
 	return map[string]any{"workflows": entries, "history": history}, nil
 }
 
+func (s *ExecutionService) registerWorkflowCancel(project, runID string, cancel context.CancelFunc) error {
+	s.wfMu.Lock()
+	defer s.wfMu.Unlock()
+	if s.wfBlockedProjects[project] {
+		return store.ErrProjectBusy
+	}
+	if s.wfCancels == nil {
+		s.wfCancels = make(map[string]context.CancelFunc)
+		s.wfProjects = make(map[string]string)
+	}
+	s.wfCancels[runID] = cancel
+	s.wfProjects[runID] = project
+	return nil
+}
+
+func (s *ExecutionService) unregisterWorkflowCancel(runID string) {
+	s.wfMu.Lock()
+	delete(s.wfCancels, runID)
+	delete(s.wfProjects, runID)
+	s.wfMu.Unlock()
+}
+
+func (s *ExecutionService) stopWorkflowRun(ctx context.Context, project, runID string) (any, error) {
+	runID = strings.TrimSpace(runID)
+	if runID == "" {
+		return nil, errors.New("缺少工作流运行 ID")
+	}
+	r, err := s.workflowHistory(ctx, project, runID)
+	if err != nil {
+		return nil, err
+	}
+	s.wfMu.Lock()
+	cancel, active := s.wfCancels[runID]
+	s.wfMu.Unlock()
+	if active && cancel != nil {
+		cancel()
+		return map[string]any{"stopped": true, "id": runID, "status": "cancelling"}, nil
+	}
+	if r.Status == "running" {
+		r.Status = "cancelled"
+		r.Error = "用户已停止工作流"
+		if err := s.putWorkflow(project, "run", r.ID, r); err != nil {
+			return nil, err
+		}
+		return map[string]any{"stopped": true, "id": runID, "status": "cancelled"}, nil
+	}
+	return map[string]any{"stopped": false, "id": runID, "status": r.Status}, nil
+}
+
+// CancelAndBlockProjectWorkflows prevents new workflows on a deleting project and cancels active ones (G2).
+func (s *ExecutionService) CancelAndBlockProjectWorkflows(project string) {
+	s.wfMu.Lock()
+	if s.wfBlockedProjects == nil {
+		s.wfBlockedProjects = make(map[string]bool)
+	}
+	s.wfBlockedProjects[project] = true
+	var toCancel []context.CancelFunc
+	for runID, proj := range s.wfProjects {
+		if proj == project {
+			if fn := s.wfCancels[runID]; fn != nil {
+				toCancel = append(toCancel, fn)
+			}
+		}
+	}
+	s.wfMu.Unlock()
+	for _, fn := range toCancel {
+		fn()
+	}
+}
+
+func (s *ExecutionService) UnblockProjectWorkflows(project string) {
+	s.wfMu.Lock()
+	delete(s.wfBlockedProjects, project)
+	s.wfMu.Unlock()
+}
+
 func (s *ExecutionService) startWorkflow(ctx context.Context, c boardCommand) (any, error) {
 	q, project := c.Input, c.Project
+	s.wfMu.Lock()
+	blocked := s.wfBlockedProjects[project]
+	s.wfMu.Unlock()
+	if blocked {
+		return nil, store.ErrProjectBusy
+	}
 	cache := map[string]string{}
 	if q.Resume != "" {
 		old, err := s.workflowHistory(ctx, project, q.Resume)
@@ -211,12 +296,21 @@ func (s *ExecutionService) startWorkflow(ctx context.Context, c boardCommand) (a
 	run := func(parent context.Context) error {
 		work, cancel := context.WithTimeout(parent, time.Hour)
 		defer cancel()
+		if err := s.registerWorkflowCancel(project, r.ID, cancel); err != nil {
+			return err
+		}
+		defer s.unregisterWorkflowCancel(r.ID)
 		result, e := s.executeWorkflow(work, project, &r, d, args, cache, ep)
 		r.Status = "completed"
 		r.Result = result
 		if e != nil {
-			r.Status = "failed"
-			r.Error = e.Error()
+			if errors.Is(e, context.Canceled) || errors.Is(work.Err(), context.Canceled) {
+				r.Status = "cancelled"
+				r.Error = "用户已停止工作流"
+			} else {
+				r.Status = "failed"
+				r.Error = e.Error()
+			}
 		}
 		if err := s.putWorkflow(project, "run", r.ID, r); err != nil {
 			return err
@@ -259,7 +353,8 @@ func (s *ExecutionService) workflowCall(ctx context.Context, r *workflowRun, ep 
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(text) == "" || utf8.RuneCountInString(text) > workflowChars || l.Output > int64(l.Tokens) {
+	// OutputTokens includes reasoning/thought tokens on high-reasoning models; validate visible text length only (item 67).
+	if strings.TrimSpace(text) == "" || utf8.RuneCountInString(text) > workflowChars {
 		return errors.New("步骤输出为空或超长")
 	}
 	l.Result = text

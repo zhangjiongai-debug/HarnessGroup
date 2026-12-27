@@ -258,7 +258,10 @@ func (s *ExecutionService) upsertAcpAgent(ctx context.Context, dto acpAgentDTO) 
 
 	var prevSecrets map[string]string
 	if existing != nil {
-		prevSecrets, _ = s.decryptAcpEnv(existing)
+		prevSecrets, err = s.decryptAcpEnv(existing)
+		if err != nil {
+			return nil, http.StatusInternalServerError, fmt.Errorf("解密已有外部智能体环境变量失败: %w", err)
+		}
 	}
 
 	plainEnv := make(map[string]string)
@@ -434,24 +437,26 @@ func (s *ExecutionService) testAcpAgentOnWorker(ctx context.Context, req acpRequ
 					Enabled:        existing.Enabled,
 				}
 			}
-			if decrypted, err := s.decryptAcpEnv(existing); err == nil {
-				merged := make(map[string]string, len(decrypted)+len(agent.Env))
-				if req.Agent == nil {
-					for k, v := range decrypted {
-						merged[k] = v
-					}
-				} else {
-					for _, k := range agent.PreserveSecretKey {
-						if val, ok := decrypted[k]; ok {
-							merged[k] = val
-						}
-					}
-					for k, v := range agent.Env {
-						merged[k] = v
+			decrypted, err := s.decryptAcpEnv(existing)
+			if err != nil {
+				return nil, http.StatusInternalServerError, fmt.Errorf("解密外部智能体环境变量失败: %w", err)
+			}
+			merged := make(map[string]string, len(decrypted)+len(agent.Env))
+			if req.Agent == nil {
+				for k, v := range decrypted {
+					merged[k] = v
+				}
+			} else {
+				for _, k := range agent.PreserveSecretKey {
+					if val, ok := decrypted[k]; ok {
+						merged[k] = val
 					}
 				}
-				agent.Env = merged
+				for k, v := range agent.Env {
+					merged[k] = v
+				}
 			}
+			agent.Env = merged
 		}
 	}
 	if strings.TrimSpace(agent.Command) == "" {

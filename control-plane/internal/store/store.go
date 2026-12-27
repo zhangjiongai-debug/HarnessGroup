@@ -55,6 +55,12 @@ type StoredMcpServer struct {
 	EncryptedSecrets string
 }
 
+type RecoverableRun struct {
+	Record           *v1.RunRecord
+	EncryptedOptions string
+	Dispatched       bool
+}
+
 // Store abstracts persistence so the Control Plane process remains 100% stateless.
 // Tier 1 uses embedded pure-Go SQLite; Tier 2 swaps in PostgreSQL with identical semantics.
 type Store interface {
@@ -165,6 +171,8 @@ type Store interface {
 
 	// Runs, Events & Interrupts
 	UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) (*ReadyTurn, error)
+	MarkRunDispatched(ctx context.Context, runID string) error
+	ListRecoverableRuns(ctx context.Context) ([]*RecoverableRun, error)
 	GetRun(ctx context.Context, runID string) (*v1.RunRecord, error)
 	ListRuns(ctx context.Context, sessionID string, limit int32) ([]*v1.RunRecord, error)
 	ListBackgroundTasks(context.Context, string) ([]*v1.BackgroundTask, error)

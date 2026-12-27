@@ -63,7 +63,11 @@ func queueResults(ctx context.Context, tx *sql.Tx, d *v1.SessionDetail, c *v1.Ta
 		return nil
 	}
 	r := &v1.RunRecord{RunId: uuid.NewString(), SessionId: d.Summary.Id, ProjectId: d.Summary.ProjectId, StartedAtUnixMs: now, Status: v1.RunStatus_RUN_STATUS_QUEUED}
-	if err := insertRun(ctx, tx, r, "", ""); err != nil {
+	goalVersion, err := readSessionGoalVersionTx(ctx, tx, d.Summary.Id)
+	if err != nil {
+		return err
+	}
+	if err := insertRun(ctx, tx, r, "", "", goalVersion, options); err != nil {
 		return err
 	}
 	raw, err := marshalJSON(msg)

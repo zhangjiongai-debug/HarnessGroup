@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -29,11 +30,11 @@ type StorageStats struct {
 }
 
 type StorageCleanupOptions struct {
-	CleanFinishedRunEvents bool  `json:"clean_finished_run_events"`
-	CleanOrphanBlobs       bool  `json:"clean_orphan_blobs"`
-	CleanExpiredArtifacts  bool  `json:"clean_expired_artifacts"`
-	CleanAllCheckpoints    bool  `json:"clean_all_checkpoints"`
-	Vacuum                 bool  `json:"vacuum"`
+	CleanFinishedRunEvents bool `json:"clean_finished_run_events"`
+	CleanOrphanBlobs       bool `json:"clean_orphan_blobs"`
+	CleanExpiredArtifacts  bool `json:"clean_expired_artifacts"`
+	CleanAllCheckpoints    bool `json:"clean_all_checkpoints"`
+	Vacuum                 bool `json:"vacuum"`
 	// GraceSeconds preserves run_events for runs finished within the last N seconds.
 	// 0 defaults to 30 seconds; negative values disable the grace window.
 	GraceSeconds int64 `json:"grace_seconds,omitempty"`
@@ -219,15 +220,49 @@ func (s *SQLiteStore) CleanupStorage(ctx context.Context, opts StorageCleanupOpt
 			return nil, err
 		}
 		defer tx.Rollback()
-		if r, err := tx.ExecContext(ctx, `DELETE FROM session_checkpoints`); err != nil {
+		// Preserve checkpoints for sessions with an active run or queued waiting turns (item 67).
+		if r, err := tx.ExecContext(ctx, `
+			DELETE FROM session_checkpoints
+			WHERE session_id NOT IN (
+				SELECT id FROM sessions WHERE COALESCE(json_extract(detail_json, '$.summary.active_run_id'), '') != ''
+				UNION
+				SELECT session_id FROM waiting_turns
+			)
+		`); err != nil {
 			return nil, err
 		} else if n, err := r.RowsAffected(); err == nil {
 			res.DeletedCheckpoints = n
 		}
-		if r, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blobs`); err != nil {
+		referenced, _, err := referencedCheckpointBlobHashes(ctx, tx)
+		if err != nil {
 			return nil, err
-		} else if n, err := r.RowsAffected(); err == nil {
-			res.DeletedCheckpointBlobs = n
+		}
+		blobRows, err := tx.QueryContext(ctx, `SELECT sha256 FROM checkpoint_blobs`)
+		if err != nil {
+			return nil, err
+		}
+		var stale []string
+		for blobRows.Next() {
+			var h string
+			if err := blobRows.Scan(&h); err != nil {
+				blobRows.Close()
+				return nil, err
+			}
+			if _, ok := referenced[h]; !ok {
+				stale = append(stale, h)
+			}
+		}
+		if err := blobRows.Err(); err != nil {
+			blobRows.Close()
+			return nil, err
+		}
+		blobRows.Close()
+		for _, h := range stale {
+			if r, err := tx.ExecContext(ctx, `DELETE FROM checkpoint_blobs WHERE sha256 = ?`, h); err != nil {
+				return nil, err
+			} else if n, err := r.RowsAffected(); err == nil {
+				res.DeletedCheckpointBlobs += n
+			}
 		}
 		if err := tx.Commit(); err != nil {
 			return nil, err
@@ -289,6 +324,10 @@ func (s *SQLiteStore) CleanupStorage(ctx context.Context, opts StorageCleanupOpt
 		}
 	}
 
+	if opts.CleanExpiredArtifacts || opts.CleanOrphanBlobs || opts.CleanAllCheckpoints {
+		res.RemovedArtifactFiles += s.sweepStaleArtifactTempFiles(time.Now().Add(-time.Hour))
+	}
+
 	if opts.Vacuum {
 		_, _ = s.db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
 		if _, err := s.db.ExecContext(ctx, `VACUUM`); err != nil {
@@ -306,4 +345,33 @@ func (s *SQLiteStore) CleanupStorage(ctx context.Context, opts StorageCleanupOpt
 		res.FreedBytes = before.TotalDBBytes - after.TotalDBBytes
 	}
 	return res, nil
+}
+
+// sweepStaleArtifactTempFiles removes orphaned blob-* temp files left behind by
+// interrupted uploads in the sibling artifacts directory (item 67).
+func (s *SQLiteStore) sweepStaleArtifactTempFiles(cutoff time.Time) int64 {
+	if s.dbPath == "" || strings.HasPrefix(s.dbPath, ":memory:") {
+		return 0
+	}
+	artDir := filepath.Join(filepath.Dir(s.dbPath), "artifacts")
+	entries, err := os.ReadDir(artDir)
+	if err != nil {
+		return 0
+	}
+	var removed int64
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "blob-") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if info.ModTime().Before(cutoff) {
+			if os.Remove(filepath.Join(artDir, entry.Name())) == nil {
+				removed++
+			}
+		}
+	}
+	return removed
 }

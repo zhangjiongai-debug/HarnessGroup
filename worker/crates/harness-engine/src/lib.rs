@@ -846,19 +846,21 @@ impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
             let sid = tools.session_id.clone();
             let handoff_cancel = self.cancel.child_token();
             let handoff_cancel_res = handoff_cancel.clone();
+            let resolved_slot: Arc<std::sync::Mutex<Option<InterruptResolution>>> =
+                Arc::new(std::sync::Mutex::new(None));
+            let resolved_slot_bg = Arc::clone(&resolved_slot);
             let bridge_task = tokio::spawn(async move {
                 if let Ok(resolution) = rx.await {
                     let dec = InterruptDecision::try_from(resolution.decision)
                         .unwrap_or(InterruptDecision::Deny);
+                    if let Ok(mut guard) = resolved_slot_bg.lock() {
+                        *guard = Some(resolution.clone());
+                    }
                     if dec == InterruptDecision::Deny {
                         handoff_cancel_res.cancel();
-                    }
-                    if let Some(browser) = browser_opt {
+                    } else if let Some(browser) = browser_opt {
                         browser.set_controller(&sid, BrowserController::Ai).await;
                     }
-                    Some(resolution)
-                } else {
-                    None
                 }
             });
 
@@ -867,8 +869,13 @@ impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
                 .await;
             self.interrupts.waiters.remove(&int_id);
             bridge_task.abort();
-            let resolved_decision = if handoff_cancel.is_cancelled() && !self.cancel.is_cancelled()
-            {
+            let resolution_opt = resolved_slot.lock().ok().and_then(|mut g| g.take());
+            let feedback = resolution_opt
+                .as_ref()
+                .map(|r| r.feedback.trim().to_string())
+                .unwrap_or_default();
+            let denied = handoff_cancel.is_cancelled() && !self.cancel.is_cancelled();
+            let resolved_decision = if denied {
                 InterruptDecision::Deny
             } else {
                 InterruptDecision::AllowOnce
@@ -879,16 +886,29 @@ impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
                     run_id: self.seq.run_id.clone(),
                     decision: resolved_decision as i32,
                     allowed_prefix: String::new(),
-                    feedback: String::new(),
+                    feedback: feedback.clone(),
                 }));
+            let status_detail = if denied {
+                "用户拒绝交还浏览器，继续执行…"
+            } else {
+                "浏览器已交还给 AI，继续执行…"
+            };
             self.seq
                 .emit(run_event::Payload::StatusChanged(RunStatusChanged {
                     status: RunStatus::Running as i32,
-                    detail: "浏览器已交还给 AI，继续执行…".into(),
+                    detail: status_detail.into(),
                     worker_id: self.worker_id.into(),
                     round: self.round,
                     max_rounds: self.max_rounds,
                 }));
+            if denied {
+                let msg = if feedback.is_empty() {
+                    "用户拒绝交还浏览器控制权。请根据当前状态调整计划或询问用户。".to_string()
+                } else {
+                    format!("用户拒绝交还浏览器控制权，反馈：{feedback}")
+                };
+                return harness_tools::ToolExecutionOutput::err(msg);
+            }
             return out;
         }
         tools.execute(&tool.name, parsed_input, self.cancel).await
@@ -3263,7 +3283,6 @@ where
         append_background(&seq, &mut messages, std::mem::take(&mut remaining));
     }
     artifacts::link_logs(&mut messages, &prepared.runtime_dir, &artifacts);
-    let was_cancelled = cancel.is_cancelled();
     for meta in &artifacts {
         seq.emit(run_event::Payload::ArtifactUploaded(meta.clone()));
     }
@@ -3273,6 +3292,36 @@ where
         }
         error_message.push_str(reason);
     }
+    let mut memory_mutations = tools.drain_memory_mutations();
+    if !bundle.chat_only
+        && !memory_disabled
+        && !auto_extract_disabled
+        && !bundle.compact_context
+        && !cancel.is_cancelled()
+        && error_message.is_empty()
+        && pause_state.is_none()
+    {
+        if let Some(extract_ep) = auxiliary.as_deref() {
+            let current_memories = tools.current_memories();
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {}
+                extracted = memory::auto_extract_memories(
+                    &llm,
+                    extract_ep,
+                    &current_memories,
+                    &messages,
+                    &cancel,
+                    &seq,
+                    &mut usage_records,
+                    &mut total_usage,
+                ) => {
+                    memory_mutations.extend(extracted);
+                }
+            }
+        }
+    }
+    let was_cancelled = cancel.is_cancelled();
     let mut final_todos = tools.current_todos();
     let stop = if was_cancelled {
         "cancelled"
@@ -3289,30 +3338,6 @@ where
         seq.emit(run_event::Payload::TodosUpdated(TodosUpdated {
             todos: final_todos.clone(),
         }));
-    }
-    let mut memory_mutations = tools.drain_memory_mutations();
-    if !bundle.chat_only
-        && !memory_disabled
-        && !auto_extract_disabled
-        && !bundle.compact_context
-        && !was_cancelled
-        && error_message.is_empty()
-        && pause_state.is_none()
-    {
-        if let Some(extract_ep) = auxiliary.as_deref() {
-            let extracted = memory::auto_extract_memories(
-                &llm,
-                extract_ep,
-                &tools.current_memories(),
-                &messages,
-                &cancel,
-                &seq,
-                &mut usage_records,
-                &mut total_usage,
-            )
-            .await;
-            memory_mutations.extend(extracted);
-        }
     }
 
     let (commit_pause_reason, commit_pause_detail) = if was_cancelled {

@@ -125,7 +125,11 @@ struct WorkflowPanel: View {
                 Button("查看步骤与结果") {
                     send("get_workflow_run", BoardInput(id: run.id)) { showDetail = true }
                 }
-                if run.status != "running" {
+                if run.status == "running" {
+                    Button("停止", role: .destructive) {
+                        send("stop_workflow_run", BoardInput(id: run.id)) {}
+                    }
+                } else {
                     Button("原参数续跑") { send("run_workflow", BoardInput(resume_from_run_id: run.id)) {} }
                     if run.name == name {
                         Button("用当前参数续跑") {

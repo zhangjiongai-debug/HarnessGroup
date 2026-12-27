@@ -376,6 +376,11 @@ CREATE TABLE IF NOT EXISTS checkpoint_blobs (
 		`ALTER TABLE mcp_servers ADD COLUMN encrypted_secrets TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE memory_consolidation_state ADD COLUMN next_version INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE memory_consolidation_state ADD COLUMN post_consolidation_json TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE sessions ADD COLUMN goal_version INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE runs ADD COLUMN goal_version INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE runs ADD COLUMN encrypted_options TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE runs ADD COLUMN dispatched INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE waiting_turns ADD COLUMN policy_sync_json TEXT NOT NULL DEFAULT ''`,
 	} {
 		if _, err := s.db.ExecContext(ctx, alter); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
 			return fmt.Errorf("migrate runs: %w", err)
@@ -735,11 +740,45 @@ func (s *SQLiteStore) DeleteProject(ctx context.Context, projectID string) error
 		return err
 	}
 	defer tx.Rollback()
+
+	// Guard against active work before cascading project deletion (item 13).
+	var busy int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT CASE WHEN
+			EXISTS(SELECT 1 FROM runs WHERE project_id = ? AND finished_at_ms = 0)
+			OR EXISTS(SELECT 1 FROM waiting_turns wt JOIN sessions s ON s.id = wt.session_id WHERE s.project_id = ?)
+			OR EXISTS(SELECT 1 FROM project_boards WHERE project_id = ? AND active = 1)
+			OR EXISTS(SELECT 1 FROM project_schedules WHERE project_id = ? AND active = 1)
+			OR EXISTS(SELECT 1 FROM workflows WHERE project = ? AND kind = 'run' AND json_extract(data, '$.status') = 'running')
+		THEN 1 ELSE 0 END
+	`, projectID, projectID, projectID, projectID, projectID).Scan(&busy); err != nil {
+		return err
+	}
+	if busy != 0 {
+		return ErrProjectBusy
+	}
+
 	if err := resetProjectWorkspaces(ctx, tx, projectID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM projects WHERE id = ?", projectID); err != nil {
-		return err
+	// Cascade-delete all project-owned records atomically in one transaction.
+	for _, q := range []string{
+		`DELETE FROM background_tasks WHERE session_id IN (SELECT id FROM sessions WHERE project_id = ?)`,
+		`DELETE FROM pending_interrupts WHERE session_id IN (SELECT id FROM sessions WHERE project_id = ?)`,
+		`DELETE FROM run_events WHERE run_id IN (SELECT id FROM runs WHERE project_id = ?)`,
+		`DELETE FROM wake_options WHERE run_id IN (SELECT id FROM runs WHERE project_id = ?)`,
+		`DELETE FROM waiting_turns WHERE session_id IN (SELECT id FROM sessions WHERE project_id = ?)`,
+		`DELETE FROM runs WHERE project_id = ?`,
+		`DELETE FROM sessions WHERE project_id = ?`,
+		`DELETE FROM memories WHERE project_id = ?`,
+		`DELETE FROM memory_consolidation_state WHERE project_id = ?`,
+		`DELETE FROM skills WHERE scope != 'global' AND project_id = ?`,
+		`DELETE FROM acp_audit WHERE project_id = ?`,
+		`DELETE FROM projects WHERE id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, projectID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -951,29 +990,37 @@ func (s *SQLiteStore) UpsertModelProfile(ctx context.Context, p *v1.ModelProfile
 	if clone.Id == "" {
 		clone.Id = uuid.NewString()
 	}
-	encKey := ""
-	if existing, err := s.GetModelProfile(ctx, clone.Id); err == nil {
-		encKey = existing.EncryptedApiKey
-		if encryptedApiKey == nil {
-			clone.MaskedApiKey = existing.Profile.MaskedApiKey
-		}
-		// Preserve server-managed OAuth status metadata across normal profile edits.
-		clone.OauthConnected = existing.Profile.OauthConnected
-		clone.OauthEmail = existing.Profile.OauthEmail
-		clone.OauthPlanUsageEnabled = existing.Profile.OauthPlanUsageEnabled
-		clone.OauthExpiresAtUnixMs = existing.Profile.OauthExpiresAtUnixMs
-		clone.OauthReauthRequired = existing.Profile.OauthReauthRequired
-	}
-	if encryptedApiKey != nil {
-		encKey = *encryptedApiKey
-	}
-	clone.HasApiKey = encKey != ""
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
+
+	// Perform read-modify-write inside the write transaction (item 67).
+	encKey := ""
+	var existingRaw, existingEnc string
+	if qerr := tx.QueryRowContext(ctx, `SELECT proto_json, encrypted_api_key FROM model_profiles WHERE id = ?`, clone.Id).Scan(&existingRaw, &existingEnc); qerr == nil {
+		encKey = existingEnc
+		var existingProf v1.ModelProfile
+		if pjsonUnmarshal.Unmarshal([]byte(existingRaw), &existingProf) == nil {
+			if encryptedApiKey == nil {
+				clone.MaskedApiKey = existingProf.MaskedApiKey
+			}
+			// Preserve server-managed OAuth status metadata across normal profile edits.
+			clone.OauthConnected = existingProf.OauthConnected
+			clone.OauthEmail = existingProf.OauthEmail
+			clone.OauthPlanUsageEnabled = existingProf.OauthPlanUsageEnabled
+			clone.OauthExpiresAtUnixMs = existingProf.OauthExpiresAtUnixMs
+			clone.OauthReauthRequired = existingProf.OauthReauthRequired
+		}
+	} else if !errors.Is(qerr, sql.ErrNoRows) {
+		return nil, qerr
+	}
+	if encryptedApiKey != nil {
+		encKey = *encryptedApiKey
+	}
+	clone.HasApiKey = encKey != ""
 
 	if clone.IsDefault {
 		rows, err := tx.QueryContext(ctx, `SELECT id, proto_json FROM model_profiles WHERE is_default = 1 AND id != ?`, clone.Id)
@@ -1104,24 +1151,41 @@ func (s *SQLiteStore) UpdateModelProfileOAuthStatus(
 	expiresAtUnixMs int64,
 	reauthRequired bool,
 ) (*v1.ModelProfile, error) {
-	stored, err := s.GetModelProfile(ctx, profileID)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	clone := proto.Clone(stored.Profile).(*v1.ModelProfile)
+	defer tx.Rollback()
+
+	var rawExisting, enc string
+	err = tx.QueryRowContext(ctx, `SELECT proto_json, encrypted_api_key FROM model_profiles WHERE id = ?`, profileID).Scan(&rawExisting, &enc)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var clone v1.ModelProfile
+	if err := pjsonUnmarshal.Unmarshal([]byte(rawExisting), &clone); err != nil {
+		return nil, err
+	}
+	clone.HasApiKey = enc != ""
 	clone.OauthConnected = connected
 	clone.OauthEmail = email
 	clone.OauthPlanUsageEnabled = planUsageEnabled
 	clone.OauthExpiresAtUnixMs = expiresAtUnixMs
 	clone.OauthReauthRequired = reauthRequired
-	raw, err := marshalJSON(clone)
+	raw, err := marshalJSON(&clone)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE model_profiles SET proto_json = ? WHERE id = ?`, raw, profileID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE model_profiles SET proto_json = ? WHERE id = ?`, raw, profileID); err != nil {
 		return nil, err
 	}
-	return clone, nil
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &clone, nil
 }
 
 func (s *SQLiteStore) DeleteModelProfile(ctx context.Context, profileID string) error {
@@ -2020,15 +2084,54 @@ func (s *SQLiteStore) ListPendingInterrupts(ctx context.Context, projectID strin
 
 // --- Runs & Events ---
 
-func insertRun(ctx context.Context, db *sql.Tx, rec *v1.RunRecord, webhookURL, clientRequestID string) error {
+func insertRun(ctx context.Context, db *sql.Tx, rec *v1.RunRecord, webhookURL, clientRequestID string, goalVersion int64, encryptedOptions string) error {
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO runs(id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, webhook_url, pause_reason, pause_detail, goal_unverified_reason, client_request_id)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO runs(id, session_id, project_id, worker_id, status, error_message, started_at_ms, finished_at_ms, latest_seq, webhook_url, pause_reason, pause_detail, goal_unverified_reason, client_request_id, goal_version, encrypted_options, dispatched)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
 		rec.RunId, rec.SessionId, rec.ProjectId, rec.WorkerId, int32(rec.Status), rec.ErrorMessage,
 		rec.StartedAtUnixMs, rec.FinishedAtUnixMs, rec.LatestSeq, webhookURL,
-		int32(rec.PauseReason), rec.PauseDetail, rec.GoalUnverifiedReason, clientRequestID,
+		int32(rec.PauseReason), rec.PauseDetail, rec.GoalUnverifiedReason, clientRequestID, goalVersion, encryptedOptions,
 	)
 	return err
+}
+
+func (s *SQLiteStore) MarkRunDispatched(ctx context.Context, runID string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE runs SET dispatched = 1 WHERE id = ?`, runID)
+	return err
+}
+
+func (s *SQLiteStore) ListRecoverableRuns(ctx context.Context) ([]*RecoverableRun, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT r.id, r.session_id, r.project_id, r.worker_id, r.status, r.error_message, r.started_at_ms, r.finished_at_ms, r.latest_seq, r.pause_reason, r.pause_detail, r.goal_unverified_reason, r.encrypted_options, r.dispatched
+		FROM runs r
+		JOIN sessions s ON s.id = r.session_id
+		WHERE r.finished_at_ms = 0
+		  AND COALESCE(json_extract(s.detail_json, '$.summary.active_run_id'), '') = r.id
+		ORDER BY r.started_at_ms ASC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*RecoverableRun
+	for rows.Next() {
+		var rec v1.RunRecord
+		var st, pr int32
+		var encOpts string
+		var dispatched int
+		if err := rows.Scan(&rec.RunId, &rec.SessionId, &rec.ProjectId, &rec.WorkerId, &st, &rec.ErrorMessage,
+			&rec.StartedAtUnixMs, &rec.FinishedAtUnixMs, &rec.LatestSeq, &pr, &rec.PauseDetail, &rec.GoalUnverifiedReason, &encOpts, &dispatched); err != nil {
+			return nil, err
+		}
+		rec.Status = v1.RunStatus(st)
+		rec.PauseReason = v1.PauseReason(pr)
+		out = append(out, &RecoverableRun{
+			Record:           &rec,
+			EncryptedOptions: encOpts,
+			Dispatched:       dispatched != 0,
+		})
+	}
+	return out, rows.Err()
 }
 
 func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status v1.RunStatus, workerID string, errMsg string, finishedAtMs int64) (*ReadyTurn, error) {
@@ -2070,9 +2173,16 @@ func (s *SQLiteStore) UpdateRunStatus(ctx context.Context, runID string, status 
 		detail.Summary.LastPauseReason = v1.PauseReason_PAUSE_REASON_UNSPECIFIED
 		detail.Summary.LastPauseDetail = ""
 	}
+	markDispatched := 0
+	if workerID != "" || status >= v1.RunStatus_RUN_STATUS_MATERIALIZING {
+		markDispatched = 1
+	}
 	if _, err = tx.ExecContext(ctx, `UPDATE runs SET status = ?, worker_id = CASE WHEN ? != '' THEN ? ELSE worker_id END,
-		error_message = CASE WHEN ? != '' THEN ? ELSE error_message END, finished_at_ms = ?, pause_reason = ?, pause_detail = ? WHERE id = ?`,
-		int32(status), workerID, workerID, errMsg, errMsg, finishedAtMs, detail.Summary.LastPauseReason, detail.Summary.LastPauseDetail, runID); err != nil {
+		error_message = CASE WHEN ? != '' THEN ? ELSE error_message END, finished_at_ms = ?, pause_reason = ?, pause_detail = ?,
+		dispatched = CASE WHEN ? = 1 THEN 1 ELSE dispatched END,
+		encrypted_options = CASE WHEN ? > 0 THEN '' ELSE encrypted_options END
+		WHERE id = ?`,
+		int32(status), workerID, workerID, errMsg, errMsg, finishedAtMs, detail.Summary.LastPauseReason, detail.Summary.LastPauseDetail, markDispatched, finishedAtMs, runID); err != nil {
 		return nil, err
 	}
 
@@ -2188,8 +2298,8 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	defer tx.Rollback()
 
 	var projectID, sessionID, assignedWorker string
-	var finished int64
-	err = tx.QueryRowContext(ctx, `SELECT project_id, session_id, worker_id, finished_at_ms FROM runs WHERE id = ?`, commit.RunId).Scan(&projectID, &sessionID, &assignedWorker, &finished)
+	var finished, runGoalVersion int64
+	err = tx.QueryRowContext(ctx, `SELECT project_id, session_id, worker_id, finished_at_ms, goal_version FROM runs WHERE id = ?`, commit.RunId).Scan(&projectID, &sessionID, &assignedWorker, &finished, &runGoalVersion)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -2303,7 +2413,7 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE runs SET status = ?, worker_id = CASE WHEN ? != '' THEN ? ELSE worker_id END,
-		 error_message = ?, finished_at_ms = ?, pause_reason = ?, pause_detail = ?, goal_unverified_reason = ? WHERE id = ?`,
+		 error_message = ?, finished_at_ms = ?, pause_reason = ?, pause_detail = ?, goal_unverified_reason = ?, encrypted_options = '', dispatched = 1 WHERE id = ?`,
 		int32(finalStatus), workerID, workerID, commit.ErrorMessage, now,
 		int32(pauseReason), pauseDetail, commit.GoalUnverifiedReason, commit.RunId,
 	); err != nil {
@@ -2339,7 +2449,8 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 			detail.GoalReviewEntries = append(detail.GoalReviewEntries, cl)
 		}
 	}
-	if commit.GoalStatus != v1.GoalStatus_GOAL_STATUS_UNSPECIFIED && detail.Summary.GoalCondition != "" {
+	sessionGoalVersion, gvErr := readSessionGoalVersionTx(ctx, tx, sessionID)
+	if gvErr == nil && runGoalVersion == sessionGoalVersion && commit.GoalStatus != v1.GoalStatus_GOAL_STATUS_UNSPECIFIED && detail.Summary.GoalCondition != "" {
 		detail.Summary.GoalStatus = commit.GoalStatus
 		if commit.GoalStatus == v1.GoalStatus_GOAL_STATUS_MET {
 			detail.Summary.GoalPaused = false

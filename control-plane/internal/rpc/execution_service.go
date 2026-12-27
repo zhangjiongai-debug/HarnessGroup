@@ -32,24 +32,44 @@ type autoTitlePlan struct {
 }
 
 type ExecutionService struct {
-	workflowSlots chan struct{}
-	scheduleMu    sync.Mutex
-	temporary     map[string][]*cronRule
-	boardMu       sync.Mutex
-	tickets       sync.Map
-	store         store.Store
-	vault         *crypto.Vault
-	bus           *bus.EventBus
-	hub           *scheduler.Hub
-	publicURL     string
-	oauth         *ChatGPTOAuthManager
-	githubApp     *GitHubAppManager
-	artifacts     *artifacts.Handler
+	workflowSlots     chan struct{}
+	wfMu              sync.Mutex
+	wfCancels         map[string]context.CancelFunc
+	wfProjects        map[string]string
+	wfBlockedProjects map[string]bool
+	scheduleMu        sync.Mutex
+	temporary         map[string][]*cronRule
+	boardMu           sync.Mutex
+	tickets           sync.Map
+	store             store.Store
+	vault             *crypto.Vault
+	bus               *bus.EventBus
+	hub               *scheduler.Hub
+	publicURL         string
+	oauth             *ChatGPTOAuthManager
+	githubApp         *GitHubAppManager
+	artifacts         *artifacts.Handler
 	// runEventKeepalive is the idle interval between keepalive frames on SubscribeRunEvents.
 	// Zero means defaultRunEventKeepalive.
 	runEventKeepalive time.Duration
 	autoTitleMu       sync.Mutex
 	autoTitles        map[string]autoTitlePlan
+}
+
+// CleanupTerminalRun releases in-memory run state on any terminal transition (item 21).
+func (s *ExecutionService) CleanupTerminalRun(runID, _ string) {
+	if runID == "" {
+		return
+	}
+	s.autoTitleMu.Lock()
+	delete(s.autoTitles, runID)
+	s.autoTitleMu.Unlock()
+	s.tickets.Delete(runID)
+	if s.bus != nil {
+		time.AfterFunc(30*time.Second, func() {
+			s.bus.EvictRun(runID)
+		})
+	}
 }
 
 func (s *ExecutionService) SetArtifactHandler(h *artifacts.Handler) {
@@ -124,12 +144,18 @@ func (s *ExecutionService) SubmitTurn(
 	if err := normalizeAndValidatePolicy(msg.PolicyOverride); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	if err := scheduler.ValidateComputeTarget(msg.Target); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	projectID, sessionID, title := msg.ProjectId, msg.SessionId, "新会话"
 	now := time.Now().UnixMilli()
 	var options string
 	input := msg.UserInput
 	if inline := msg.InlineDispatch; inline != nil {
 		if err := normalizeAndValidatePolicy(inline.Policy); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		if err := scheduler.ValidateComputeTarget(inline.Target); err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 		projectID, sessionID, title = inline.ProjectId, inline.SessionId, "API 会话"
@@ -195,6 +221,9 @@ func (s *ExecutionService) SubmitTurn(
 		isSpecialRun = true
 	} else if id, ok := ctx.Value(cronRunKey{}).(string); ok {
 		rec.RunId = id
+		if projectID != "" {
+			rec.ProjectId = projectID
+		}
 		isSpecialRun = true
 	}
 	turn, err := s.store.EnqueueTurn(ctx, rec, msg, options)
@@ -203,7 +232,7 @@ func (s *ExecutionService) SubmitTurn(
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, store.ErrSessionBusy), errors.Is(err, store.ErrStaleHistory):
 		return nil, connect.NewError(connect.CodeAborted, err)
-	case errors.Is(err, store.ErrEmptySession):
+	case errors.Is(err, store.ErrEmptySession), errors.Is(err, store.ErrProjectMismatch):
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	case err != nil:
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -280,7 +309,65 @@ func (s *ExecutionService) failDispatch(turn *store.ReadyTurn, cause error) {
 		Payload: &v1.RunEvent_RunFailed{RunFailed: &v1.RunFailed{Code: "DISPATCH_FAILED", Message: cause.Error()}}}
 	_ = s.store.AppendRunEvents(ctx, []*v1.RunEvent{ev})
 	s.bus.Publish(ev)
+	s.CleanupTerminalRun(turn.RunID, turn.Session.Summary.Id)
 	s.hub.DispatchNext(next)
+}
+
+// RecoverInflightRuns restores head-of-line runs across control-plane restarts (items 05/06).
+func (s *ExecutionService) RecoverInflightRuns(ctx context.Context) {
+	runs, err := s.store.ListRecoverableRuns(ctx)
+	if err != nil {
+		log.Printf("recover inflight runs: %v", err)
+		return
+	}
+	for _, rr := range runs {
+		if rr == nil || rr.Record == nil {
+			continue
+		}
+		rec := rr.Record
+		if !rr.Dispatched && rec.Status == v1.RunStatus_RUN_STATUS_QUEUED && rec.WorkerId == "" {
+			sess, serr := s.store.GetSession(ctx, rec.SessionId)
+			if serr != nil || sess == nil || sess.Summary == nil {
+				continue
+			}
+			if rr.EncryptedOptions == "" {
+				s.failDispatch(&store.ReadyTurn{RunID: rec.RunId, Session: sess}, errors.New("控制端重启前未能完成派发，请重试"))
+				continue
+			}
+			var opts v1.SubmitTurnRequest
+			data, derr := s.vault.Decrypt(rr.EncryptedOptions)
+			if derr == nil {
+				derr = proto.Unmarshal([]byte(data), &opts)
+			}
+			if derr != nil {
+				s.failDispatch(&store.ReadyTurn{RunID: rec.RunId, Session: sess}, derr)
+				continue
+			}
+			var input *v1.ChatMessage
+			history := sess.Messages
+			if !opts.CompactContext && !opts.ContinueRun && len(history) > 0 && history[len(history)-1].GetRole() == "user" {
+				input = history[len(history)-1]
+				history = history[: len(history)-1 : len(history)-1]
+			}
+			ready := &store.ReadyTurn{
+				RunID: rec.RunId,
+				Input: input,
+				Session: &v1.SessionDetail{
+					Summary:           sess.Summary,
+					Messages:          history,
+					Archive:           sess.Archive,
+					GoalReviews:       sess.GoalReviews,
+					GoalReviewEntries: sess.GoalReviewEntries,
+					Todos:             sess.Todos,
+					LatestDiffPatch:   sess.LatestDiffPatch,
+				},
+				EncryptedOptions: rr.EncryptedOptions,
+			}
+			go s.dispatchWaitingTurn(ready)
+		} else if rec.WorkerId != "" {
+			s.hub.TrackRecoveredRun(rec.RunId, rec.WorkerId)
+		}
+	}
 }
 
 func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTurn, msg *v1.SubmitTurnRequest) (v1.RunStatus, error) {
@@ -620,18 +707,30 @@ func (s *ExecutionService) SubscribeRunEvents(
 	}
 	if err == nil {
 		if isTerminalRunStatus(rec.Status) {
-			// Drain any final events still buffered in liveCh before closing.
+			// Re-read durable tail events and merge with liveCh before closing (item 47).
+			tail, _ := s.store.ListRunEventsAfter(ctx, runID, lastSeq)
+			var liveTail []*v1.RunEvent
+		drainInit:
 			for {
 				select {
 				case ev := <-liveCh:
-					if ev.Seq > lastSeq {
-						_ = stream.Send(sanitizeRunEventForClient(ev))
-						lastSeq = ev.Seq
+					if ev != nil && ev.Seq > lastSeq {
+						liveTail = append(liveTail, ev)
 					}
 				default:
-					return nil
+					break drainInit
 				}
 			}
+			for _, ev := range mergeEventsBySeq(tail, liveTail) {
+				if ev.Seq <= lastSeq {
+					continue
+				}
+				if err := stream.Send(sanitizeRunEventForClient(ev)); err != nil {
+					return err
+				}
+				lastSeq = ev.Seq
+			}
+			return nil
 		}
 	}
 
@@ -853,6 +952,7 @@ func (s *ExecutionService) CancelRun(
 		}
 		_ = s.store.AppendRunEvents(ctx, []*v1.RunEvent{ev})
 		s.bus.Publish(ev)
+		s.CleanupTerminalRun(req.Msg.RunId, sessID)
 		return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
 	}
 	if err != nil {
@@ -866,14 +966,18 @@ func (s *ExecutionService) CancelRun(
 		if isTerminalRunStatus(rec.Status) {
 			return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
 		}
-		// Never bypass the scheduler queue for a QUEUED run still in-flight to hub.Dispatch;
-		// only fall back when a run was already assigned to a worker that is now unreachable.
-		if rec.Status == v1.RunStatus_RUN_STATUS_QUEUED {
+		// Allow cancelling head-of-line QUEUED runs left untracked after a restart (item 05),
+		// while protecting freshly admitted in-flight SubmitTurn calls from racing hub.Dispatch.
+		if rec.Status == v1.RunStatus_RUN_STATUS_QUEUED && rec.WorkerId == "" && time.Since(time.UnixMilli(rec.StartedAtUnixMs)) < 2*time.Second {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		wctx := context.WithoutCancel(ctx)
 		now := time.Now().UnixMilli()
-		next, uerr := s.store.UpdateRunStatus(wctx, req.Msg.RunId, v1.RunStatus_RUN_STATUS_CANCELLED, rec.WorkerId, "cancelled (worker unreachable)", now)
+		detailMsg := "cancelled (worker unreachable)"
+		if rec.Status == v1.RunStatus_RUN_STATUS_QUEUED && rec.WorkerId == "" {
+			detailMsg = "cancelled while queued"
+		}
+		next, uerr := s.store.UpdateRunStatus(wctx, req.Msg.RunId, v1.RunStatus_RUN_STATUS_CANCELLED, rec.WorkerId, detailMsg, now)
 		if uerr != nil {
 			return nil, connect.NewError(connect.CodeInternal, uerr)
 		}
@@ -886,12 +990,13 @@ func (s *ExecutionService) CancelRun(
 			Payload: &v1.RunEvent_StatusChanged{
 				StatusChanged: &v1.RunStatusChanged{
 					Status: v1.RunStatus_RUN_STATUS_CANCELLED,
-					Detail: "cancelled (worker unreachable)",
+					Detail: detailMsg,
 				},
 			},
 		}
 		_ = s.store.AppendRunEvents(wctx, []*v1.RunEvent{ev})
 		s.bus.Publish(ev)
+		s.CleanupTerminalRun(req.Msg.RunId, rec.SessionId)
 		return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil
 	}
 	return connect.NewResponse(&v1.CancelRunResponse{Ok: true}), nil

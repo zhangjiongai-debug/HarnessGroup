@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -12,11 +13,30 @@ import (
 )
 
 var (
-	ErrSessionBusy  = errors.New("会话正在运行，请等待当前任务结束后重试")
-	ErrEmptySession = errors.New("当前会话还没有可压缩的上下文")
-	ErrStaleHistory = errors.New("会话历史已更新，请重新读取后提交")
-	ErrStaleRun     = errors.New("run no longer owns this session")
+	ErrSessionBusy     = errors.New("会话正在运行，请等待当前任务结束后重试")
+	ErrEmptySession    = errors.New("当前会话还没有可压缩的上下文")
+	ErrStaleHistory    = errors.New("会话历史已更新，请重新读取后提交")
+	ErrStaleRun        = errors.New("run no longer owns this session")
+	ErrProjectBusy     = errors.New("项目存在正在运行或排队的任务、工作流、定时规则或团队协作看板，请先停止后再删除")
+	ErrProjectMismatch = errors.New("会话已切换至其他项目，已阻止按旧项目规则执行")
 )
+
+type queuedPolicySync struct {
+	PolicyOverrideJSON string   `json:"policy_override_json,omitempty"`
+	Fields             []string `json:"fields,omitempty"`
+}
+
+func readSessionGoalVersionTx(ctx context.Context, tx *sql.Tx, sessionID string) (int64, error) {
+	var ver int64
+	err := tx.QueryRowContext(ctx, `SELECT goal_version FROM sessions WHERE id = ?`, sessionID).Scan(&ver)
+	return ver, err
+}
+
+func bumpSessionGoalVersionTx(ctx context.Context, tx *sql.Tx, sessionID string) (int64, error) {
+	var ver int64
+	err := tx.QueryRowContext(ctx, `UPDATE sessions SET goal_version = goal_version + 1 WHERE id = ? RETURNING goal_version`, sessionID).Scan(&ver)
+	return ver, err
+}
 
 // ReadyTurn is returned only after the transaction which granted ownership commits.
 // History excludes Input, which is sent separately to the worker.
@@ -143,6 +163,10 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 	if err != nil {
 		return nil, err
 	}
+	// Verify expected project when caller pins it (e.g. scheduled runs, item 04).
+	if expectedProj := strings.TrimSpace(rec.ProjectId); expectedProj != "" && expectedProj != detail.Summary.ProjectId {
+		return nil, ErrProjectMismatch
+	}
 	rec.ProjectId = detail.Summary.ProjectId
 	clientReqID := strings.TrimSpace(req.GetClientRequestId())
 	if clientReqID != "" {
@@ -171,7 +195,8 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 	if req.InlineDispatch == nil && !req.CompactContext && !req.ContinueRun {
 		input = req.UserInput
 	}
-	if err := insertRun(ctx, tx, rec, req.WebhookUrl, clientReqID); err != nil {
+	goalVersion, err := readSessionGoalVersionTx(ctx, tx, rec.SessionId)
+	if err != nil {
 		return nil, err
 	}
 	if detail.Summary.ActiveRunId != "" {
@@ -179,11 +204,22 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 		if input == nil {
 			return nil, ErrSessionBusy
 		}
+		if err := insertRun(ctx, tx, rec, req.WebhookUrl, clientReqID, goalVersion, encryptedOptions); err != nil {
+			return nil, err
+		}
 		raw, err := marshalJSON(input)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO waiting_turns(session_id,run_id,input_json,encrypted_options) VALUES(?,?,?,?)`, rec.SessionId, rec.RunId, raw, encryptedOptions); err != nil {
+		policySyncJSON := ""
+		if !detail.Summary.ChatOnly && req.PolicyOverride != nil {
+			if ovRaw, err := marshalJSON(req.PolicyOverride); err == nil {
+				if b, err := json.Marshal(queuedPolicySync{PolicyOverrideJSON: ovRaw, Fields: req.PolicyOverrideFields}); err == nil {
+					policySyncJSON = string(b)
+				}
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO waiting_turns(session_id,run_id,input_json,encrypted_options,policy_sync_json) VALUES(?,?,?,?,?)`, rec.SessionId, rec.RunId, raw, encryptedOptions, policySyncJSON); err != nil {
 			return nil, err
 		}
 		return nil, tx.Commit()
@@ -203,7 +239,18 @@ func (s *SQLiteStore) EnqueueTurn(ctx context.Context, rec *v1.RunRecord, req *v
 		return nil, ErrEmptySession
 	}
 	if !detail.Summary.ChatOnly && req.PolicyOverride != nil {
+		prevGoal := detail.Summary.GoalCondition
+		prevStatus := detail.Summary.GoalStatus
 		syncSessionPlanAndGoalFromRequest(detail.Summary, req.PolicyOverride, req.PolicyOverrideFields)
+		if detail.Summary.GoalCondition != prevGoal || (prevStatus == v1.GoalStatus_GOAL_STATUS_MET && detail.Summary.GoalStatus != v1.GoalStatus_GOAL_STATUS_MET) {
+			goalVersion, err = bumpSessionGoalVersionTx(ctx, tx, rec.SessionId)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := insertRun(ctx, tx, rec, req.WebhookUrl, clientReqID, goalVersion, encryptedOptions); err != nil {
+		return nil, err
 	}
 	ready := activateTurn(detail, rec.RunId, input)
 	// An inline retry may supply either the refreshed snapshot or the original
@@ -228,10 +275,10 @@ func finishTurn(ctx context.Context, tx *sql.Tx, detail *v1.SessionDetail) (*Rea
 		return nil, err
 	}
 	detail.Summary.ActiveRunId = ""
-	var id, raw, options string
+	var id, raw, options, policySyncJSON string
 	err := tx.QueryRowContext(ctx, `DELETE FROM waiting_turns WHERE position =
 		(SELECT position FROM waiting_turns WHERE session_id = ? ORDER BY position LIMIT 1)
-		RETURNING run_id, input_json, encrypted_options`, detail.Summary.Id).Scan(&id, &raw, &options)
+		RETURNING run_id, input_json, encrypted_options, policy_sync_json`, detail.Summary.Id).Scan(&id, &raw, &options, &policySyncJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -240,6 +287,25 @@ func finishTurn(ctx context.Context, tx *sql.Tx, detail *v1.SessionDetail) (*Rea
 	}
 	var input v1.ChatMessage
 	if err := pjsonUnmarshal.Unmarshal([]byte(raw), &input); err != nil {
+		return nil, err
+	}
+	if !detail.Summary.ChatOnly && strings.TrimSpace(policySyncJSON) != "" {
+		var ps queuedPolicySync
+		if json.Unmarshal([]byte(policySyncJSON), &ps) == nil && ps.PolicyOverrideJSON != "" {
+			var ov v1.ExecutionPolicy
+			if pjsonUnmarshal.Unmarshal([]byte(ps.PolicyOverrideJSON), &ov) == nil {
+				prevGoal := detail.Summary.GoalCondition
+				prevStatus := detail.Summary.GoalStatus
+				syncSessionPlanAndGoalFromRequest(detail.Summary, &ov, ps.Fields)
+				if detail.Summary.GoalCondition != prevGoal || (prevStatus == v1.GoalStatus_GOAL_STATUS_MET && detail.Summary.GoalStatus != v1.GoalStatus_GOAL_STATUS_MET) {
+					if _, err := bumpSessionGoalVersionTx(ctx, tx, detail.Summary.Id); err != nil {
+						return nil, err
+					}
+				}
+			}
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE runs SET goal_version = (SELECT goal_version FROM sessions WHERE id = ?) WHERE id = ?`, detail.Summary.Id, id); err != nil {
 		return nil, err
 	}
 	ready := activateTurn(detail, id, &input)

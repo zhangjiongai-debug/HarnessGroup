@@ -30,6 +30,7 @@ type CatalogService struct {
 	oauth          *ChatGPTOAuthManager
 	githubApp      *GitHubAppManager
 	providerClient *http.Client
+	exec           *ExecutionService
 
 	titleMu          sync.Mutex
 	titleInFlight    map[string]*titleFlightCall
@@ -37,6 +38,10 @@ type CatalogService struct {
 	titleDoneOrder   []string
 	consolidateMu    sync.Mutex
 	consolidateLocks map[string]*sync.Mutex
+}
+
+func (s *CatalogService) SetExecutionService(exec *ExecutionService) {
+	s.exec = exec
 }
 
 func NewCatalogService(st store.Store, vault *crypto.Vault, hub *scheduler.Hub, oauth *ChatGPTOAuthManager, ghApp ...*GitHubAppManager) *CatalogService {
@@ -121,8 +126,18 @@ func (s *CatalogService) DeleteProject(
 	ctx context.Context,
 	req *connect.Request[v1.DeleteProjectRequest],
 ) (*connect.Response[v1.DeleteProjectResponse], error) {
+	if s.exec != nil {
+		s.exec.CancelAndBlockProjectWorkflows(req.Msg.ProjectId)
+		defer s.exec.UnblockProjectWorkflows(req.Msg.ProjectId)
+	}
 	if err := s.store.DeleteProject(ctx, req.Msg.ProjectId); err != nil {
+		if errors.Is(err, store.ErrProjectBusy) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if s.exec != nil {
+		s.exec.ClearProjectTemporarySchedules(req.Msg.ProjectId)
 	}
 	return connect.NewResponse(&v1.DeleteProjectResponse{Ok: true}), nil
 }
@@ -180,6 +195,12 @@ func (s *CatalogService) UpdateSession(
 	} else if reserved {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("请先停止对应队友"))
 	}
+	var prevProjectID string
+	var prevChatOnly bool
+	if prev, perr := s.store.GetSession(ctx, req.Msg.SessionId); perr == nil && prev != nil && prev.Summary != nil {
+		prevProjectID = prev.Summary.ProjectId
+		prevChatOnly = prev.Summary.GetChatOnly()
+	}
 	sum, err := s.store.UpdateSession(ctx, req.Msg)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
@@ -192,6 +213,9 @@ func (s *CatalogService) UpdateSession(
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if s.exec != nil && prevProjectID != "" && (prevProjectID != sum.ProjectId || (!prevChatOnly && sum.GetChatOnly())) {
+		s.exec.PauseSchedulesForReboundSession(ctx, prevProjectID, sum.Id, "会话已切换项目或模式，规则已自动暂停")
 	}
 	return connect.NewResponse(&v1.UpdateSessionResponse{Summary: sum}), nil
 }

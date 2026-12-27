@@ -13,11 +13,12 @@ import (
 var ErrBrowserSessionNotActive = errors.New("当前会话没有活跃的浏览器页面或对应工作节点离线")
 
 type browserSessionEntry struct {
-	workerID    string
-	state       *v1.BrowserPageState
-	latestFrame *v1.BrowserStreamEvent
-	streamingOn bool
-	subs        map[uint64]chan *v1.BrowserStreamEvent
+	workerID     string
+	state        *v1.BrowserPageState
+	latestFrame  *v1.BrowserStreamEvent
+	streamingOn  bool
+	lastStopSent time.Time
+	subs         map[uint64]chan *v1.BrowserStreamEvent
 }
 
 // BrowserBroker routes ephemeral live browser frames from stateless workers to subscribed clients,
@@ -42,6 +43,8 @@ func (h *Hub) PublishBrowserEvent(workerID string, ev *v1.BrowserStreamEvent) {
 		targets     []chan *v1.BrowserStreamEvent
 		needStart   bool
 		startWorker string
+		needStop    bool
+		stopWorker  string
 	)
 	h.browser.mu.Lock()
 	entry := h.browser.sessions[ev.SessionId]
@@ -66,8 +69,18 @@ func (h *Hub) PublishBrowserEvent(workerID string, ev *v1.BrowserStreamEvent) {
 		}
 	}
 	if len(ev.JpegFrame) > 0 {
-		entry.latestFrame = proto.Clone(ev).(*v1.BrowserStreamEvent)
-		entry.streamingOn = true
+		if len(entry.subs) > 0 {
+			entry.latestFrame = proto.Clone(ev).(*v1.BrowserStreamEvent)
+			entry.streamingOn = true
+		} else {
+			// Ignore stale frames when no subscribers remain and ask worker to stop streaming (item 60).
+			entry.streamingOn = false
+			if entry.workerID != "" && time.Since(entry.lastStopSent) >= 2*time.Second {
+				entry.lastStopSent = time.Now()
+				needStop = true
+				stopWorker = entry.workerID
+			}
+		}
 	}
 	if len(entry.subs) > 0 && entry.state != nil && entry.state.Active && !entry.streamingOn && entry.workerID != "" {
 		entry.streamingOn = true
@@ -77,6 +90,9 @@ func (h *Hub) PublishBrowserEvent(workerID string, ev *v1.BrowserStreamEvent) {
 	targets = make([]chan *v1.BrowserStreamEvent, 0, len(entry.subs))
 	for _, ch := range entry.subs {
 		targets = append(targets, ch)
+	}
+	if len(entry.subs) == 0 && (entry.state == nil || !entry.state.Active) {
+		delete(h.browser.sessions, ev.SessionId)
 	}
 	h.browser.mu.Unlock()
 
@@ -102,6 +118,12 @@ func (h *Hub) PublishBrowserEvent(workerID string, ev *v1.BrowserStreamEvent) {
 			SessionId: ev.SessionId,
 			Kind:      v1.BrowserCommandKind_BROWSER_COMMAND_KIND_SET_STREAMING,
 			Streaming: true,
+		})
+	} else if needStop {
+		h.sendBrowserCmdToWorker(stopWorker, &v1.BrowserCommand{
+			SessionId: ev.SessionId,
+			Kind:      v1.BrowserCommandKind_BROWSER_COMMAND_KIND_SET_STREAMING,
+			Streaming: false,
 		})
 	}
 }
@@ -144,18 +166,21 @@ func (h *Hub) SubscribeBrowser(sessionID string) (<-chan *v1.BrowserStreamEvent,
 	h.browser.mu.Unlock()
 
 	if wasEmpty {
+		shouldSendStart := startWorker != ""
 		if startWorker == "" {
-			startWorker = h.resolveBrowserWorker(context.Background(), sessionID)
-			if startWorker != "" {
+			resolved := h.resolveBrowserWorker(context.Background(), sessionID)
+			if resolved != "" {
 				h.browser.mu.Lock()
 				if e := h.browser.sessions[sessionID]; e != nil && len(e.subs) > 0 {
-					e.workerID = startWorker
+					e.workerID = resolved
 					e.streamingOn = true
+					startWorker = resolved
+					shouldSendStart = true
 				}
 				h.browser.mu.Unlock()
 			}
 		}
-		if startWorker != "" {
+		if shouldSendStart && startWorker != "" {
 			h.sendBrowserCmdToWorker(startWorker, &v1.BrowserCommand{
 				SessionId: sessionID,
 				Kind:      v1.BrowserCommandKind_BROWSER_COMMAND_KIND_SET_STREAMING,
@@ -171,9 +196,15 @@ func (h *Hub) SubscribeBrowser(sessionID string) (<-chan *v1.BrowserStreamEvent,
 			h.browser.mu.Lock()
 			if e := h.browser.sessions[sessionID]; e != nil {
 				delete(e.subs, subID)
-				if len(e.subs) == 0 && e.streamingOn {
-					e.streamingOn = false
-					stopWorker = e.workerID
+				if len(e.subs) == 0 {
+					if e.streamingOn {
+						e.streamingOn = false
+						e.lastStopSent = time.Now()
+						stopWorker = e.workerID
+					}
+					if e.state == nil || !e.state.Active {
+						delete(h.browser.sessions, sessionID)
+					}
 				}
 			}
 			h.browser.mu.Unlock()
@@ -281,6 +312,9 @@ func (h *Hub) onBrowserWorkerDisconnected(workerID string) {
 				targets = append(targets, ch)
 			}
 			notices = append(notices, disconnectedNotice{ev: ev, targets: targets})
+		}
+		if len(entry.subs) == 0 {
+			delete(h.browser.sessions, sid)
 		}
 	}
 	h.browser.mu.Unlock()

@@ -1,10 +1,11 @@
+use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
-use dashmap::DashMap;
 use harness_engine::BrowserManager;
 use harness_proto::harness::v1::{
     BrowserCommand, BrowserCommandKind, BrowserController, BrowserInputEvent, BrowserInputKind,
@@ -45,11 +46,114 @@ pub struct QuicServerAdvertised {
     pub alpn: String,
 }
 
+/// Coordinates browser streaming reference counts across QUIC direct subscribers
+/// and Control-Plane relay requests so `set_streaming(false)` is always called when
+/// the last consumer disconnects.
+pub struct BrowserStreamCoordinator {
+    browser: Arc<BrowserManager>,
+    sessions: Mutex<HashMap<String, (usize, bool)>>,
+}
+
+impl BrowserStreamCoordinator {
+    pub fn new(browser: Arc<BrowserManager>) -> Self {
+        Self {
+            browser,
+            sessions: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub async fn quic_enter(&self, session_id: &str) {
+        let sid = session_id.trim();
+        if sid.is_empty() {
+            return;
+        }
+        {
+            let mut guard = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            let entry = guard.entry(sid.to_string()).or_insert((0, false));
+            entry.0 += 1;
+        }
+        self.browser.set_streaming(sid, true).await;
+    }
+
+    pub async fn quic_leave(&self, session_id: &str) {
+        let sid = session_id.trim();
+        if sid.is_empty() {
+            return;
+        }
+        let stop = {
+            let mut guard = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(entry) = guard.get_mut(sid) {
+                entry.0 = entry.0.saturating_sub(1);
+                if entry.0 == 0 && !entry.1 {
+                    guard.remove(sid);
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        };
+        if stop {
+            self.browser.set_streaming(sid, false).await;
+        }
+    }
+
+    pub async fn set_relay_streaming(&self, session_id: &str, enabled: bool) {
+        let sid = session_id.trim();
+        if sid.is_empty() {
+            return;
+        }
+        let want = {
+            let mut guard = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            if enabled {
+                let entry = guard.entry(sid.to_string()).or_insert((0, false));
+                entry.1 = true;
+                true
+            } else if let Some(entry) = guard.get_mut(sid) {
+                entry.1 = false;
+                let active = entry.0 > 0;
+                if !active {
+                    guard.remove(sid);
+                }
+                active
+            } else {
+                false
+            }
+        };
+        self.browser.set_streaming(sid, want).await;
+    }
+
+    pub async fn clear_all_relay_streaming(&self) {
+        let to_stop: Vec<String> = {
+            let mut guard = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            let mut stop = Vec::new();
+            guard.retain(|sid, (quic_subs, relay)| {
+                *relay = false;
+                if *quic_subs == 0 {
+                    stop.push(sid.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            stop
+        };
+        for sid in to_stop {
+            self.browser.set_streaming(&sid, false).await;
+        }
+    }
+
+    pub fn has_quic_subscriber(&self, session_id: &str) -> bool {
+        let guard = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        guard.get(session_id).is_some_and(|(q, _)| *q > 0)
+    }
+}
+
 pub struct QuicDirectServer {
     pub advertised: QuicServerAdvertised,
     endpoint: quinn::Endpoint,
     browser_tx: broadcast::Sender<BrowserStreamEvent>,
-    active_browser_sessions: Arc<DashMap<String, usize>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -241,7 +345,7 @@ struct ServerContext {
     ticket_key: ring::hmac::Key,
     browser: Arc<BrowserManager>,
     browser_tx: broadcast::Sender<BrowserStreamEvent>,
-    active_browser_sessions: Arc<DashMap<String, usize>>,
+    browser_stream_coord: Arc<BrowserStreamCoordinator>,
     artifact_cache_dir: PathBuf,
 }
 
@@ -251,6 +355,7 @@ impl QuicDirectServer {
         listen_addr: &str,
         explicit_advertise: &str,
         browser: Arc<BrowserManager>,
+        browser_stream_coord: Arc<BrowserStreamCoordinator>,
         artifact_cache_dir: PathBuf,
         shutdown: CancellationToken,
     ) -> Result<Self> {
@@ -286,14 +391,13 @@ impl QuicDirectServer {
         let addrs = discover_advertised_addrs(local_addr, explicit_advertise);
         let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
         let (browser_tx, _) = broadcast::channel::<BrowserStreamEvent>(64);
-        let active_browser_sessions = Arc::new(DashMap::<String, usize>::new());
 
         let ctx = Arc::new(ServerContext {
             worker_id: worker_id.to_string(),
             ticket_key: ring::hmac::Key::new(ring::hmac::HMAC_SHA256, token.as_bytes()),
             browser,
             browser_tx: browser_tx.clone(),
-            active_browser_sessions: Arc::clone(&active_browser_sessions),
+            browser_stream_coord,
             artifact_cache_dir,
         });
 
@@ -331,7 +435,6 @@ impl QuicDirectServer {
             },
             endpoint,
             browser_tx,
-            active_browser_sessions,
         })
     }
 
@@ -341,10 +444,6 @@ impl QuicDirectServer {
 
     pub fn browser_broadcaster(&self) -> broadcast::Sender<BrowserStreamEvent> {
         self.browser_tx.clone()
-    }
-
-    pub fn active_browser_sessions(&self) -> Arc<DashMap<String, usize>> {
-        Arc::clone(&self.active_browser_sessions)
     }
 
     pub fn close(&self) {
@@ -513,30 +612,29 @@ async fn handle_browser_stream(
     write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
 
     struct ActiveBrowserGuard {
-        map: Arc<DashMap<String, usize>>,
+        coord: Arc<BrowserStreamCoordinator>,
         session_id: String,
+        released: AtomicBool,
     }
     impl Drop for ActiveBrowserGuard {
         fn drop(&mut self) {
-            let remove = if let Some(mut entry) = self.map.get_mut(&self.session_id) {
-                *entry = entry.saturating_sub(1);
-                *entry == 0
-            } else {
-                false
-            };
-            if remove {
-                self.map.remove_if(&self.session_id, |_, v| *v == 0);
+            if !self.released.swap(true, Ordering::SeqCst) {
+                let coord = Arc::clone(&self.coord);
+                let sid = self.session_id.clone();
+                tokio::spawn(async move {
+                    coord.quic_leave(&sid).await;
+                });
             }
         }
     }
-    *ctx.active_browser_sessions.entry(session_id.clone()).or_insert(0) += 1;
-    let _active_guard = ActiveBrowserGuard {
-        map: Arc::clone(&ctx.active_browser_sessions),
+    ctx.browser_stream_coord.quic_enter(&session_id).await;
+    let active_guard = ActiveBrowserGuard {
+        coord: Arc::clone(&ctx.browser_stream_coord),
         session_id: session_id.clone(),
+        released: AtomicBool::new(false),
     };
 
     let mut rx = ctx.browser_tx.subscribe();
-    ctx.browser.set_streaming(&session_id, true).await;
     let initial_state = ctx.browser.page_state(&session_id).await;
     send_browser_state(&mut send, &initial_state).await?;
 
@@ -649,6 +747,10 @@ async fn handle_browser_stream(
                 }
             }
         }
+    }
+    read_done.abort();
+    if !active_guard.released.swap(true, Ordering::SeqCst) {
+        ctx.browser_stream_coord.quic_leave(&session_id).await;
     }
     let _ = send.finish();
     Ok(())
@@ -871,6 +973,8 @@ async fn handle_pty_stream(
         }
     };
 
+    let child_pgid = child.id().map(|pid| pid as libc::pid_t);
+
     let mut ack = StreamOpenAck::ok();
     ack.shell = Some(shell_path);
     ack.cwd = Some(work_dir.display().to_string());
@@ -881,8 +985,12 @@ async fn handle_pty_stream(
     if write_fd < 0 {
         unsafe {
             libc::close(master_fd);
+            if let Some(pgid) = child_pgid {
+                libc::kill(-pgid, libc::SIGKILL);
+            }
         }
         let _ = child.kill().await;
+        let _ = child.wait().await;
         return Err(anyhow!("dup PTY master fd failed"));
     }
 
@@ -970,9 +1078,15 @@ async fn handle_pty_stream(
         }
     }
 
+    recv_done.abort();
     let exit_code = match child.try_wait() {
         Ok(Some(status)) => status.code().unwrap_or(0),
         _ => {
+            if let Some(pgid) = child_pgid {
+                unsafe {
+                    libc::kill(-pgid, libc::SIGKILL);
+                }
+            }
             let _ = child.kill().await;
             child
                 .wait()
@@ -1041,14 +1155,54 @@ fn open_unix_pty(cols: u16, rows: u16) -> Result<(std::os::fd::RawFd, std::os::f
     Ok((master, slave))
 }
 
+fn is_allowed_shell(path: &str) -> bool {
+    let trimmed = path.trim();
+    if trimmed.is_empty() || !trimmed.starts_with('/') || !Path::new(trimmed).is_file() {
+        return false;
+    }
+    let mut allowed: Vec<String> = vec![
+        "/bin/sh",
+        "/bin/bash",
+        "/bin/zsh",
+        "/usr/bin/zsh",
+        "/usr/bin/bash",
+        "/opt/homebrew/bin/bash",
+        "/opt/homebrew/bin/zsh",
+        "/usr/local/bin/bash",
+        "/usr/local/bin/zsh",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    if let Ok(etc_shells) = std::fs::read_to_string("/etc/shells") {
+        for line in etc_shells.lines() {
+            let line = line.trim();
+            if !line.is_empty() && !line.starts_with('#') && line.starts_with('/') {
+                allowed.push(line.to_string());
+            }
+        }
+    }
+    if allowed.iter().any(|a| a == trimmed) {
+        return true;
+    }
+    if let Ok(canon) = std::fs::canonicalize(trimmed) {
+        return allowed
+            .iter()
+            .filter_map(|a| std::fs::canonicalize(a).ok())
+            .any(|a| a == canon);
+    }
+    false
+}
+
 fn resolve_shell(requested: &str) -> String {
     let req = requested.trim();
-    if !req.is_empty() && Path::new(req).is_file() {
+    if is_allowed_shell(req) {
         return req.to_string();
     }
     if let Ok(env_shell) = std::env::var("SHELL") {
-        if !env_shell.trim().is_empty() && Path::new(env_shell.trim()).is_file() {
-            return env_shell;
+        let trimmed = env_shell.trim();
+        if is_allowed_shell(trimmed) {
+            return trimmed.to_string();
         }
     }
     for candidate in ["/bin/zsh", "/bin/bash", "/bin/sh"] {
@@ -1279,12 +1433,14 @@ mod tests {
         std::fs::write(cache_dir.join("art-123"), b"0123456789abcdef_payload")?;
 
         let browser = BrowserManager::new("worker-test".to_string());
+        let browser_stream_coord = Arc::new(BrowserStreamCoordinator::new(Arc::clone(&browser)));
         let shutdown = CancellationToken::new();
         let server = QuicDirectServer::start(
             "worker-test",
             "127.0.0.1:0",
             "",
             Arc::clone(&browser),
+            browser_stream_coord,
             cache_dir,
             shutdown.clone(),
         )?;
@@ -1465,5 +1621,38 @@ mod tests {
         shutdown.cancel();
         server.close();
         Ok(())
+    }
+
+    #[test]
+    fn resolve_shell_enforces_allowlist() {
+        assert_eq!(resolve_shell("/bin/sh"), "/bin/sh");
+        let rejected = resolve_shell("/usr/bin/python3");
+        assert_ne!(rejected, "/usr/bin/python3");
+        assert!(is_allowed_shell(&rejected));
+        let rejected_ls = resolve_shell("/bin/ls");
+        assert_ne!(rejected_ls, "/bin/ls");
+        assert!(is_allowed_shell(&rejected_ls));
+    }
+
+    #[tokio::test]
+    async fn browser_stream_coordinator_tracks_quic_and_relay_refs() {
+        let browser = BrowserManager::new("worker-coord".to_string());
+        let coord = BrowserStreamCoordinator::new(Arc::clone(&browser));
+        assert!(!coord.has_quic_subscriber("s1"));
+
+        coord.quic_enter("s1").await;
+        assert!(coord.has_quic_subscriber("s1"));
+        coord.set_relay_streaming("s1", true).await;
+        coord.quic_leave("s1").await;
+        assert!(!coord.has_quic_subscriber("s1"));
+        {
+            let guard = coord.sessions.lock().unwrap();
+            assert_eq!(guard.get("s1"), Some(&(0, true)));
+        }
+        coord.clear_all_relay_streaming().await;
+        {
+            let guard = coord.sessions.lock().unwrap();
+            assert!(!guard.contains_key("s1"));
+        }
     }
 }

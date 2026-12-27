@@ -15,8 +15,9 @@ use harness_engine::{
 use harness_llm::LlmClient;
 use harness_proto::harness::v1::worker_tunnel_service_client::WorkerTunnelServiceClient;
 use harness_proto::harness::v1::{
-    control_to_worker_frame, worker_to_control_frame, SandboxCapabilities, UpdatePhase,
-    WorkerHeartbeat, WorkerHello, WorkerToControlFrame, WorkerUpdateReport,
+    control_to_worker_frame, run_event, worker_to_control_frame, BrowserCommandKind, RunEvent,
+    RunFailed, SandboxCapabilities, TaskCommitBundle, UpdatePhase, UpdateStatus, WorkerHeartbeat,
+    WorkerHello, WorkerToControlFrame, WorkerUpdateReport,
 };
 use harness_proto::API_VERSION;
 use prost::Message;
@@ -294,6 +295,7 @@ async fn run_worker_tunnel_loop(
     let mut labels = parse_labels(&raw_labels);
     labels.insert("exact_workspace_paths".into(), "v1".into());
     labels.insert("collaboration".into(), "v1".into());
+    labels.insert("boot_id".into(), Uuid::new_v4().to_string());
 
     let mut outbox = Outbox::default();
     let active_runs: Arc<DashMap<String, CancellationToken>> = Arc::new(DashMap::new());
@@ -306,6 +308,7 @@ async fn run_worker_tunnel_loop(
         tokio::sync::oneshot::Sender<Result<harness_llm::RefreshedToken, String>>,
     >::new());
     let browser = BrowserManager::new(worker_id.clone());
+    let browser_stream_coord = Arc::new(quic_server::BrowserStreamCoordinator::new(Arc::clone(&browser)));
 
     let quic_server = if !quic_disable && !oneshot && oneshot_run_id.is_empty() {
         let cache_dir = harness_engine::artifacts::default_artifact_cache_dir();
@@ -314,6 +317,7 @@ async fn run_worker_tunnel_loop(
             &quic_listen,
             &quic_advertise,
             Arc::clone(&browser),
+            Arc::clone(&browser_stream_coord),
             cache_dir,
             shutdown.clone(),
         ) {
@@ -357,7 +361,7 @@ async fn run_worker_tunnel_loop(
     {
         let live_tx_browser = Arc::clone(&live_tunnel_tx);
         let quic_browser_tx = quic_server.as_ref().map(|s| s.browser_broadcaster());
-        let quic_active_sessions = quic_server.as_ref().map(|s| s.active_browser_sessions());
+        let coord_for_sink = Arc::clone(&browser_stream_coord);
         let relay_slot = Arc::clone(&relay_browser_frame);
         let relay_notify = Arc::clone(&relay_browser_notify);
         browser
@@ -367,9 +371,7 @@ async fn run_worker_tunnel_loop(
                 }
                 let is_jpeg = !ev.jpeg_frame.is_empty();
                 if is_jpeg {
-                    let has_quic = quic_active_sessions
-                        .as_ref()
-                        .is_some_and(|m| m.get(&ev.session_id).is_some_and(|v| *v > 0));
+                    let has_quic = coord_for_sink.has_quic_subscriber(&ev.session_id);
                     if has_quic {
                         return;
                     }
@@ -450,13 +452,17 @@ async fn run_worker_tunnel_loop(
 
         let (stream_tx, stream_rx) = mpsc::channel::<WorkerToControlFrame>(512);
         let probed_sandbox = harness_sandbox::probe_sandbox_capabilities();
+        let mut hello_labels = labels.clone();
+        if draining.load(Ordering::SeqCst) {
+            hello_labels.insert("draining".into(), "true".into());
+        }
         let hello = WorkerToControlFrame {
             frame: Some(worker_to_control_frame::Frame::Hello(WorkerHello {
                 worker_id: worker_id.clone(),
                 hostname: hostname.clone(),
                 os: std::env::consts::OS.to_string(),
                 arch: std::env::consts::ARCH.to_string(),
-                labels: labels.clone(),
+                labels: hello_labels,
                 max_concurrency,
                 api_version: API_VERSION.to_string(),
                 build_version: updater::BUILD_VERSION.to_string(),
@@ -541,6 +547,21 @@ async fn run_worker_tunnel_loop(
                     };
                     if matches!(stream_tx.try_send(hb), Err(mpsc::error::TrySendError::Closed(_))) {
                         break;
+                    }
+                    if draining.load(Ordering::SeqCst) {
+                        let report = WorkerToControlFrame {
+                            frame: Some(worker_to_control_frame::Frame::UpdateReport(
+                                WorkerUpdateReport {
+                                    worker_id: worker_id.clone(),
+                                    status: Some(UpdateStatus {
+                                        phase: UpdatePhase::Updating as i32,
+                                        message: "工作节点正在排空等待重启…".into(),
+                                        ..Default::default()
+                                    }),
+                                },
+                            )),
+                        };
+                        let _ = stream_tx.try_send(report);
                     }
                 }
                 msg_res = inbound.message() => {
@@ -785,12 +806,68 @@ async fn run_worker_tunnel_loop(
                             }
                         }
                         Some(control_to_worker_frame::Frame::BrowserCommand(cmd)) => {
-                            let b = Arc::clone(&browser);
-                            tokio::spawn(async move {
-                                b.apply_command(cmd).await;
-                            });
+                            if BrowserCommandKind::try_from(cmd.kind)
+                                == Ok(BrowserCommandKind::SetStreaming)
+                            {
+                                let coord = Arc::clone(&browser_stream_coord);
+                                tokio::spawn(async move {
+                                    coord
+                                        .set_relay_streaming(&cmd.session_id, cmd.streaming)
+                                        .await;
+                                });
+                            } else {
+                                let b = Arc::clone(&browser);
+                                tokio::spawn(async move {
+                                    b.apply_command(cmd).await;
+                                });
+                            }
                         }
                         Some(control_to_worker_frame::Frame::DispatchRun(mut bundle)) => {
+                            if draining.load(Ordering::SeqCst) {
+                                let run_id = bundle.run_id.clone();
+                                let session_id = bundle.session_id.clone();
+                                tracing::warn!(
+                                    "Rejecting DispatchRun {} because worker is draining for update",
+                                    run_id
+                                );
+                                let out_tx = task_out_tx.clone();
+                                tokio::spawn(async move {
+                                    let msg = "工作节点正在排空升级，无法接收新任务";
+                                    let _ = out_tx
+                                        .send(WorkerToControlFrame {
+                                            frame: Some(worker_to_control_frame::Frame::RunEvent(
+                                                RunEvent {
+                                                    run_id: run_id.clone(),
+                                                    session_id: session_id.clone(),
+                                                    seq: 1,
+                                                    timestamp_unix_ms: now_ms(),
+                                                    payload: Some(run_event::Payload::RunFailed(
+                                                        RunFailed {
+                                                            code: "WORKER_DRAINING".into(),
+                                                            message: msg.into(),
+                                                            retryable: true,
+                                                        },
+                                                    )),
+                                                },
+                                            )),
+                                        })
+                                        .await;
+                                    let _ = out_tx
+                                        .send(WorkerToControlFrame {
+                                            frame: Some(worker_to_control_frame::Frame::RunCommit(
+                                                TaskCommitBundle {
+                                                    run_id,
+                                                    session_id,
+                                                    commit_version: 1,
+                                                    error_message: msg.into(),
+                                                    ..Default::default()
+                                                },
+                                            )),
+                                        })
+                                        .await;
+                                });
+                                continue;
+                            }
                             // Use the actual tunnel origin, including when the advertised
                             // public URL is loopback or the request uses inline dispatch.
                             bundle.artifact_upload_base_url = format!("{}/api/v1/artifacts", control_url.trim_end_matches('/'));
@@ -858,6 +935,7 @@ async fn run_worker_tunnel_loop(
         }
 
         *live_tunnel_tx.lock().await = None;
+        browser_stream_coord.clear_all_relay_streaming().await;
         if ready && (made_progress || connected_at.elapsed() >= Duration::from_secs(10)) {
             attempt = 0;
         }

@@ -1,12 +1,24 @@
 package store
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 // Steps are separate rows so a finished parallel call survives an interrupted batch.
 func (s *SQLiteStore) PutWorkflow(ctx context.Context, project, kind, id string, data []byte) error {
 	if data == nil {
 		_, err := s.db.ExecContext(ctx, "DELETE FROM workflows WHERE project=? AND kind=? AND id=?", project, kind, id)
 		return err
+	}
+	if project != "default" && (kind == "run" || strings.HasPrefix(kind, "step:")) {
+		var exists bool
+		if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM projects WHERE id = ?)", project).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			return ErrNotFound
+		}
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO workflows(project,kind,id,data) VALUES(?,?,?,?)
  ON CONFLICT(project,kind,id) DO UPDATE SET data=excluded.data`, project, kind, id, string(data))

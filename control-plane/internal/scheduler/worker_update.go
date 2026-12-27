@@ -97,9 +97,14 @@ func (h *Hub) UpdateWorkerUpdateStatus(workerID string, status *v1.UpdateStatus)
 			cloned.Platform = rec.Platform
 		}
 		w.mu.Lock()
+		wasDraining := w.draining
 		w.updateStatus = proto.Clone(cloned).(*v1.UpdateStatus)
 		w.draining = cloned.Phase == v1.UpdatePhase_UPDATE_PHASE_UPDATING
+		exitedDraining := wasDraining && !w.draining
 		w.mu.Unlock()
+		if exitedDraining {
+			h.drainPendingLocked()
+		}
 	}
 	if cloned.TargetVersion != "" && rec.ExpectedTarget == "" {
 		rec.ExpectedTarget = cloned.TargetVersion

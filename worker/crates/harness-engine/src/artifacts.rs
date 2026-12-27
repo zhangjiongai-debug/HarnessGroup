@@ -191,6 +191,10 @@ pub fn default_artifact_cache_dir() -> PathBuf {
     PathBuf::from(home).join(".harness").join("artifact-cache")
 }
 
+const ARTIFACT_CACHE_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+const ARTIFACT_CACHE_TMP_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(3600);
+const ARTIFACT_CACHE_MAX_BYTES: u64 = 1024 * 1024 * 1024; // 1 GiB
+
 fn mirror_to_local_cache(id: &str, root: &Path, path: &Path) {
     if !id
         .chars()
@@ -212,6 +216,55 @@ fn mirror_to_local_cache(id: &str, root: &Path, path: &Path) {
             let _ = std::fs::rename(&tmp, &dst);
         } else {
             let _ = std::fs::remove_file(&tmp);
+        }
+    }
+    prune_local_cache(&cache_dir, ARTIFACT_CACHE_MAX_AGE, ARTIFACT_CACHE_MAX_BYTES);
+}
+
+fn prune_local_cache(cache_dir: &Path, max_age: std::time::Duration, max_total_bytes: u64) {
+    let Ok(entries) = std::fs::read_dir(cache_dir) else {
+        return;
+    };
+    let now = std::time::SystemTime::now();
+    let mut kept: Vec<(PathBuf, std::time::SystemTime, u64)> = Vec::new();
+    let mut total_bytes: u64 = 0;
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let mtime = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+        let age = now.duration_since(mtime).unwrap_or_default();
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if name_str.starts_with('.') && name_str.ends_with(".tmp") {
+            if age >= ARTIFACT_CACHE_TMP_MAX_AGE {
+                let _ = std::fs::remove_file(&path);
+            }
+            continue;
+        }
+        if age > max_age {
+            let _ = std::fs::remove_file(&path);
+            continue;
+        }
+        let size = meta.len();
+        total_bytes = total_bytes.saturating_add(size);
+        kept.push((path, mtime, size));
+    }
+
+    if total_bytes > max_total_bytes {
+        kept.sort_by_key(|(_, mtime, _)| *mtime);
+        for (path, _, size) in kept {
+            if total_bytes <= max_total_bytes {
+                break;
+            }
+            if std::fs::remove_file(&path).is_ok() {
+                total_bytes = total_bytes.saturating_sub(size);
+            }
         }
     }
 }
@@ -455,6 +508,30 @@ mod tests {
             assert!(open_file(root.path(), Path::new(p))?.is_none())
         }
         assert!(open_file(root.path(), Path::new("outputs/ok"))?.is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn prune_local_cache_enforces_ttl_and_size_cap() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let cache = dir.path();
+        std::fs::write(cache.join("a"), vec![b'a'; 60])?;
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(cache.join("b"), vec![b'b'; 60])?;
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(cache.join("c"), vec![b'c'; 60])?;
+
+        // Enforce 120-byte cap: oldest entry ("a") should be evicted.
+        prune_local_cache(cache, std::time::Duration::from_secs(3600), 120);
+        assert!(!cache.join("a").exists());
+        assert!(cache.join("b").exists());
+        assert!(cache.join("c").exists());
+
+        // Enforce short TTL: all remaining entries should be evicted.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        prune_local_cache(cache, std::time::Duration::from_millis(5), 1024);
+        assert!(!cache.join("b").exists());
+        assert!(!cache.join("c").exists());
         Ok(())
     }
 }

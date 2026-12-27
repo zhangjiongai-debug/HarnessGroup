@@ -43,7 +43,7 @@ func (s *ExecutionService) bindCollaboration(ctx context.Context, b *v1.TaskDisp
 		tasks:    a != nil || f.GetTaskGraphToolsEnabled() || f.GetTeamToolsEnabled(),
 		target:   msg.Target, project: b.ProjectId, actor: "lead:" + b.SessionId,
 		model: msg.MainModelProfileId, team: f.GetTeamToolsEnabled(),
-		readonly: b.Policy.PlanMode || b.Policy.PermissionMode == v1.PermissionMode_PERMISSION_MODE_READ_ONLY,
+		readonly:       b.Policy.PlanMode || b.Policy.PermissionMode == v1.PermissionMode_PERMISSION_MODE_READ_ONLY,
 		permissionMode: b.Policy.PermissionMode,
 	}
 	mode := "lead"
@@ -176,7 +176,7 @@ func (s *ExecutionService) command(ctx context.Context, c boardCommand) (any, er
 		return nil, err
 	}
 	switch op {
-	case "Workflow", "list_workflows", "save_workflow", "delete_workflow", "run_workflow", "get_workflow_run":
+	case "Workflow", "list_workflows", "save_workflow", "delete_workflow", "run_workflow", "get_workflow_run", "stop_workflow_run":
 		return s.workflowCommand(ctx, c)
 	case "schedule_cron", "list_crons", "cancel_cron", "enable_cron", "run_cron", "stop_cron_run":
 		return s.cronCommand(ctx, c)

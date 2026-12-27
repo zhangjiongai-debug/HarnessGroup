@@ -153,6 +153,8 @@ func (s *SQLiteStore) UpdateSession(ctx context.Context, req *v1.UpdateSessionRe
 	}
 	now := time.Now().UnixMilli()
 	sum := detail.Summary
+	prevGoalCondition := sum.GoalCondition
+	prevGoalStatus := sum.GoalStatus
 
 	// 1. Title & manual_title flag (S12)
 	if trimmedTitle := strings.TrimSpace(req.Title); trimmedTitle != "" {
@@ -352,6 +354,13 @@ func (s *SQLiteStore) UpdateSession(ctx context.Context, req *v1.UpdateSessionRe
 				sum.GoalCondition = ""
 				sum.GoalPaused = false
 			}
+		}
+	}
+
+	if sum.GoalCondition != prevGoalCondition ||
+		(prevGoalStatus == v1.GoalStatus_GOAL_STATUS_MET && sum.GoalStatus != v1.GoalStatus_GOAL_STATUS_MET) {
+		if _, err := bumpSessionGoalVersionTx(ctx, tx, sum.Id); err != nil {
+			return nil, err
 		}
 	}
 

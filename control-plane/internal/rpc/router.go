@@ -88,6 +88,9 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 
 	execSvc := NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr)
 	execSvc.SetArtifactHandler(artHandler)
+	catalog.SetExecutionService(execSvc)
+	hub.SetOnRunTerminal(execSvc.CleanupTerminalRun)
+	execSvc.RecoverInflightRuns(ctx)
 	mux.HandleFunc("/api/v1/collaboration", execSvc.collaboration)
 	mux.HandleFunc(acpPath, execSvc.acpHandler)
 	go execSvc.runTeam(ctx)
@@ -97,6 +100,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 
 	tunnel := NewWorkerTunnelService(st, eb, hub)
 	tunnel.oauth = oauthMgr
+	tunnel.onRunTerminal = execSvc.CleanupTerminalRun
 	tunnel.onRunComplete = func(runID, sessionID string) {
 		plan, ok := execSvc.takeAutoTitle(runID)
 		if !ok {

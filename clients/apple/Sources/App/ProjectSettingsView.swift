@@ -76,7 +76,7 @@ struct ProjectSettingsView: View {
             Button("删除", role: .destructive) { deleteSelectedProject() }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("将从控制层「\(store.endpointName(for: originalEndpointID))」删除项目「\(originalProject.name)」及其关联数据。")
+            Text("将从控制层「\(store.endpointName(for: originalEndpointID))」彻底删除项目「\(originalProject.name)」及其关联的会话、任务记录、记忆、项目技能与工作流（若项目仍有运行中的任务、工作流或启用的定时规则/团队看板，请先停止后再删除）。")
         }
     }
 

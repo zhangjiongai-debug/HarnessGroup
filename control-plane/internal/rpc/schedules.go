@@ -11,26 +11,28 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/store"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 )
 
 type cronRunKey struct{}
 type cronRule struct {
-	ID         string `json:"id"`
-	Cron       string `json:"cron"`
-	Prompt     string `json:"prompt"`
-	Timezone   string `json:"timezone"`
-	Mode       string `json:"mode"`
-	Session    string `json:"session"`
-	Model      string `json:"model"`
-	Worker     string `json:"worker"`
-	Selector   string `json:"selector"`
-	Template   string `json:"template"`
-	Enabled    bool   `json:"enabled"`
-	Recurring  bool   `json:"recurring"`
-	Durable    bool   `json:"durable"`
-	LastMinute int64  `json:"lastMinute"`
+	ID          string `json:"id"`
+	Cron        string `json:"cron"`
+	Prompt      string `json:"prompt"`
+	Timezone    string `json:"timezone"`
+	Mode        string `json:"mode"`
+	Session     string `json:"session"`
+	Model       string `json:"model"`
+	Worker      string `json:"worker"`
+	Selector    string `json:"selector"`
+	Template    string `json:"template"`
+	Enabled     bool   `json:"enabled"`
+	PauseReason string `json:"pauseReason,omitempty"`
+	Recurring   bool   `json:"recurring"`
+	Durable     bool   `json:"durable"`
+	LastMinute  int64  `json:"lastMinute"`
 }
 type cronRun struct {
 	ID      string `json:"id"`
@@ -161,6 +163,9 @@ func (s *ExecutionService) cronCommand(ctx context.Context, c boardCommand) (any
 			Session: q.Session, Model: q.Model, Worker: q.Worker, Selector: q.Selector, Template: q.Template,
 			Enabled: true, Recurring: q.Recurring == nil || *q.Recurring, Durable: q.Durable == nil || *q.Durable, LastMinute: now.Unix() / 60,
 		}
+		if err := scheduler.ValidateComputeTarget(r.target()); err != nil {
+			return nil, err
+		}
 		b.Rules = append(b.Rules, r)
 		if err = s.saveSchedule(ctx, c.Project, b); err != nil {
 			return nil, err
@@ -188,6 +193,9 @@ func (s *ExecutionService) cronCommand(ctx context.Context, c boardCommand) (any
 				return nil, errors.New("缺少启停状态")
 			}
 			r.Enabled = *q.Enabled
+			if r.Enabled {
+				r.PauseReason = ""
+			}
 			r.LastMinute = max(r.LastMinute, now.Unix()/60)
 		case "cancel_cron":
 			b.Rules = slices.Delete(b.Rules, i, i+1)
@@ -379,4 +387,41 @@ func (s *ExecutionService) advanceSchedules(ctx context.Context, now time.Time) 
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// PauseSchedulesForReboundSession auto-pauses session-bound schedule rules (durable and temporary)
+// when the bound session moves to another project or chat-only mode (item 04).
+func (s *ExecutionService) PauseSchedulesForReboundSession(ctx context.Context, oldProjectID, sessionID, reason string) int {
+	if oldProjectID == "" || sessionID == "" {
+		return 0
+	}
+	s.scheduleMu.Lock()
+	defer s.scheduleMu.Unlock()
+	rows, err := s.store.ProjectSchedules(ctx, oldProjectID)
+	if err != nil {
+		return 0
+	}
+	b, err := s.loadSchedule(oldProjectID, rows[oldProjectID])
+	if err != nil {
+		return 0
+	}
+	paused := 0
+	for _, r := range b.Rules {
+		if r.Mode == "session" && r.Session == sessionID && r.Enabled {
+			r.Enabled = false
+			r.PauseReason = reason
+			paused++
+		}
+	}
+	if paused > 0 {
+		_ = s.saveSchedule(ctx, oldProjectID, b)
+	}
+	return paused
+}
+
+// ClearProjectTemporarySchedules removes in-memory temporary schedule rules when deleting a project (item 13).
+func (s *ExecutionService) ClearProjectTemporarySchedules(projectID string) {
+	s.scheduleMu.Lock()
+	delete(s.temporary, projectID)
+	s.scheduleMu.Unlock()
 }

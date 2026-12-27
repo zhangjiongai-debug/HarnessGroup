@@ -433,10 +433,6 @@ func (m *ChatGPTOAuthManager) CompleteAuth(
 			return nil, errors.New("注册未完成：回调中没有返回 client_id，请重试")
 		}
 		clientID = callbackClientID
-		// Persist issued client_id even before code exchange so a retry does not re-register.
-		if err := m.saveRegistration(ctx, profileID, &ChatGPTRegistration{ClientID: clientID}); err != nil {
-			return nil, err
-		}
 	}
 
 	tokens, err := m.postTokenEndpoint(ctx, [][2]string{

@@ -25,6 +25,7 @@ type WorkerTunnelService struct {
 	hub           *scheduler.Hub
 	reconGrace    time.Duration
 	onRunComplete func(runID, sessionID string)
+	onRunTerminal func(runID, sessionID string)
 }
 
 func NewWorkerTunnelService(st store.Store, eb *bus.EventBus, hub *scheduler.Hub) *WorkerTunnelService {
@@ -163,11 +164,13 @@ func (s *WorkerTunnelService) OpenTunnel(
 	for {
 		select {
 		case <-ctx.Done():
+			_ = flush()
 			return ctx.Err()
 		case frame := <-conn.SendCh:
-			if err := stream.Send(frame); err != nil {
+			if err := send(frame); err != nil {
 				return err
 			}
+			s.hub.NotifyWorkerWritable(conn)
 		case <-ticker.C:
 			if err := flush(); err != nil {
 				return err
@@ -262,17 +265,7 @@ func (s *WorkerTunnelService) OpenTunnel(
 						continue
 					}
 				}
-				if al := ev.GetActivityLogged(); al != nil && strings.HasPrefix(al.Detail, acpAuditActivityPrefix) {
-					var projID string
-					if sess, err := s.store.GetSession(durable, ev.SessionId); err == nil && sess != nil && sess.Summary != nil {
-						projID = sess.Summary.ProjectId
-					}
-					persistAcpAuditsFromCommit(durable, s.store, projID, &v1.TaskCommitBundle{
-						RunId:        ev.RunId,
-						SessionId:    ev.SessionId,
-						ActivityLogs: []*v1.ActivityEntry{al},
-					})
-				}
+				// ACP audit rows are persisted once during RunCommit to avoid duplicate writes (item 67).
 				if bus.IsTerminalEvent(ev) {
 					if !scoped {
 						// Older implementations may send the commit first.
@@ -374,6 +367,9 @@ func (s *WorkerTunnelService) commit(ctx context.Context, workerID string, verif
 	s.hub.CompleteRun(workerID, c.RunId, next)
 	if s.onRunComplete != nil && !c.Cancelled && c.ErrorMessage == "" && c.PauseReason == v1.PauseReason_PAUSE_REASON_UNSPECIFIED && c.PauseDetail == "" {
 		s.onRunComplete(c.RunId, c.SessionId)
+	}
+	if s.onRunTerminal != nil {
+		s.onRunTerminal(c.RunId, c.SessionId)
 	}
 	return a, nil
 }
