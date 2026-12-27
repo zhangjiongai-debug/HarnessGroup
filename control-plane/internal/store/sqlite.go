@@ -426,13 +426,77 @@ CREATE INDEX IF NOT EXISTS idx_checkpoint_blob_refs_sha256 ON checkpoint_blob_re
 	if err := s.backfillSessionSummaryJSON(ctx); err != nil {
 		return fmt.Errorf("backfill session summary json: %w", err)
 	}
+	if err := s.migrateSandboxAllowNetworkDefault(ctx); err != nil {
+		return fmt.Errorf("migrate sandbox allow_network default: %w", err)
+	}
 	return nil
 }
 
 const (
-	checkpointBlobRefsMetaKey = "migration.checkpoint_blob_refs_v1"
-	sessionSummaryJSONMetaKey = "migration.session_summary_json_v1"
+	checkpointBlobRefsMetaKey         = "migration.checkpoint_blob_refs_v1"
+	sessionSummaryJSONMetaKey         = "migration.session_summary_json_v1"
+	sandboxAllowNetworkDefaultMetaKey = "migration.sandbox_allow_network_default_v1"
 )
+
+func (s *SQLiteStore) migrateSandboxAllowNetworkDefault(ctx context.Context) error {
+	var done string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM app_meta WHERE key = ?`, sandboxAllowNetworkDefaultMetaKey).Scan(&done)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT id, proto_json FROM projects`)
+	if err != nil {
+		return err
+	}
+	type projRow struct {
+		id  string
+		raw string
+	}
+	var all []projRow
+	for rows.Next() {
+		var r projRow
+		if err := rows.Scan(&r.id, &r.raw); err != nil {
+			rows.Close()
+			return err
+		}
+		all = append(all, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for _, r := range all {
+		var proj v1.Project
+		if err := pjsonUnmarshal.Unmarshal([]byte(r.raw), &proj); err != nil {
+			continue
+		}
+		sb := proj.GetDefaultPolicy().GetSandbox()
+		if sb == nil || !sb.Enabled || sb.AllowNetwork {
+			continue
+		}
+		sb.AllowNetwork = true
+		updatedJSON, err := marshalJSON(&proj)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE projects SET proto_json = ? WHERE id = ?`, updatedJSON, r.id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO app_meta(key, value) VALUES(?, '1')`, sandboxAllowNetworkDefaultMetaKey); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
 func (s *SQLiteStore) backfillCheckpointBlobRefs(ctx context.Context) error {
 	var done string
@@ -689,7 +753,7 @@ func (s *SQLiteStore) seedDefaults(ctx context.Context) error {
 				CheckpointsEnabled:  true,
 				Sandbox: &v1.SandboxPolicy{
 					Enabled:      true,
-					AllowNetwork: false,
+					AllowNetwork: true,
 				},
 			},
 		}

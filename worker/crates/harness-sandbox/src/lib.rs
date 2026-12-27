@@ -86,6 +86,8 @@ pub struct SandboxConfig {
     pub extra_writable_paths: Vec<String>,
     pub protected_write_paths: Vec<String>,
     pub extra_env: Vec<(String, String)>,
+    /// Loopback model ports that must remain reachable even when `!allow_network`.
+    pub allowed_localhost_ports: Vec<u16>,
 }
 
 impl SandboxConfig {
@@ -99,6 +101,7 @@ impl SandboxConfig {
             extra_writable_paths: Vec::new(),
             protected_write_paths: Vec::new(),
             extra_env: Vec::new(),
+            allowed_localhost_ports: Vec::new(),
         }
     }
 }
@@ -458,6 +461,7 @@ mod linux_landlock {
 
     const LANDLOCK_CREATE_RULESET_VERSION: u32 = 1 << 0;
     const LANDLOCK_RULE_PATH_BENEATH: u32 = 1;
+    const LANDLOCK_RULE_NET_PORT: u32 = 2;
 
     const LANDLOCK_ACCESS_FS_WRITE_FILE: u64 = 1 << 1;
     const LANDLOCK_ACCESS_FS_REMOVE_DIR: u64 = 1 << 4;
@@ -485,6 +489,12 @@ mod linux_landlock {
     struct LandlockPathBeneathAttr {
         allowed_access: u64,
         parent_fd: libc::c_int,
+    }
+
+    #[repr(C)]
+    struct LandlockNetPortAttr {
+        allowed_access: u64,
+        port: u64,
     }
 
     pub fn probe_abi() -> i32 {
@@ -529,6 +539,7 @@ mod linux_landlock {
     pub fn apply_to_current_process(
         writable_paths: &[CString],
         allow_network: bool,
+        allowed_ports: &[u16],
         abi: i32,
     ) -> std::io::Result<()> {
         let handled_fs = write_mask_for_abi(abi);
@@ -586,6 +597,25 @@ mod linux_landlock {
                     );
                 }
                 libc::close(fd);
+            }
+
+            if (handled_net & LANDLOCK_ACCESS_NET_CONNECT_TCP) != 0 {
+                for &port in allowed_ports {
+                    if port == 0 {
+                        continue;
+                    }
+                    let net_rule = LandlockNetPortAttr {
+                        allowed_access: LANDLOCK_ACCESS_NET_CONNECT_TCP,
+                        port: u64::from(port),
+                    };
+                    let _ = libc::syscall(
+                        SYS_LANDLOCK_ADD_RULE,
+                        ruleset_fd,
+                        LANDLOCK_RULE_NET_PORT,
+                        (&net_rule as *const LandlockNetPortAttr).cast::<libc::c_void>(),
+                        0u32,
+                    );
+                }
             }
 
             if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 {
@@ -884,7 +914,7 @@ where
         "/tmp".to_string(),
     ];
 
-    if !config.allow_network && allow_unshare_net {
+    if !config.allow_network && allow_unshare_net && config.allowed_localhost_ports.is_empty() {
         args.push("--unshare-net".to_string());
     }
 
@@ -1049,6 +1079,14 @@ pub fn generate_seatbelt_profile(config: &SandboxConfig) -> String {
             let joined = filters.join(" ");
             lines.push(format!("(allow network-outbound {joined})"));
             lines.push(format!("(allow network-bind {joined})"));
+        }
+        let mut seen_ports = HashSet::new();
+        for &port in &config.allowed_localhost_ports {
+            if port > 0 && seen_ports.insert(port) {
+                lines.push(format!(
+                    "(allow network-outbound (remote ip \"localhost:{port}\"))"
+                ));
+            }
         }
     }
 
@@ -1219,6 +1257,18 @@ pub async fn run_shell_command(
             }
             SandboxBackend::Bwrap => {
                 if let Some(bwrap_bin) = &caps.bwrap_path {
+                    if !config.allow_network && !config.allowed_localhost_ports.is_empty() {
+                        #[cfg(target_os = "linux")]
+                        if caps.landlock_abi >= 4 {
+                            apply_landlock_abi = Some(caps.landlock_abi);
+                        } else {
+                            status.network_restricted = false;
+                        }
+                        #[cfg(not(target_os = "linux"))]
+                        {
+                            status.network_restricted = false;
+                        }
+                    }
                     (
                         bwrap_bin.to_string_lossy().into_owned(),
                         build_bwrap_args(config, caps.bwrap_unshare_net, shell_bin, command),
@@ -1291,10 +1341,11 @@ pub async fn run_shell_command(
     if let Some(abi) = apply_landlock_abi {
         let writable = linux_landlock::collect_writable_cstrings(config);
         let allow_net = config.allow_network;
+        let allowed_ports = config.allowed_localhost_ports.clone();
         // SAFETY: only calls async-signal-safe syscalls (open, fstat, close, prctl, landlock_*) in child.
         unsafe {
             cmd.pre_exec(move || {
-                linux_landlock::apply_to_current_process(&writable, allow_net, abi)
+                linux_landlock::apply_to_current_process(&writable, allow_net, &allowed_ports, abi)
             });
         }
     }
@@ -1411,6 +1462,15 @@ mod tests {
         assert!(profile.contains("/private/tmp/harness-test-ws"));
         let err = validate_seatbelt_profile(&profile);
         assert!(err.is_none(), "SBPL compile error: {err:?}");
+
+        let mut model_cfg = SandboxConfig::new(PathBuf::from("/tmp/harness-test-ws"), None);
+        model_cfg.allowed_localhost_ports = vec![11434, 8000, 11434];
+        let model_profile = generate_seatbelt_profile(&model_cfg);
+        assert!(model_profile.contains("(deny network*)"));
+        assert!(model_profile.contains("(allow network-outbound (remote ip \"localhost:11434\"))"));
+        assert!(model_profile.contains("(allow network-outbound (remote ip \"localhost:8000\"))"));
+        let model_err = validate_seatbelt_profile(&model_profile);
+        assert!(model_err.is_none(), "SBPL model port compile error: {model_err:?}");
     }
 
     #[test]

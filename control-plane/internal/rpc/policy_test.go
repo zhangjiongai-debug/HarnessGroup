@@ -137,3 +137,29 @@ func TestMcpProjectSelectionAndDiscovery(t *testing.T) {
 		t.Fatal("inline bypassed disabled project")
 	}
 }
+
+func TestSandboxDefaultFullOnAndManualNetworkOff(t *testing.T) {
+	got := resolvePolicy(nil, nil)
+	if got.GetSandbox() == nil || !got.Sandbox.Enabled || !got.Sandbox.AllowNetwork {
+		t.Fatalf("expected default sandbox enabled with network allowed, got %+v", got.GetSandbox())
+	}
+
+	// Touching another sandbox field when project has no Sandbox submessage preserves AllowNetwork=true.
+	withWritable := resolvePolicy(
+		&v1.ExecutionPolicy{Sandbox: &v1.SandboxPolicy{Enabled: true, ExtraWritablePaths: []string{"/opt/cache"}}},
+		&store.StoredProject{Project: &v1.Project{Id: "p1", DefaultPolicy: &v1.ExecutionPolicy{}}},
+	)
+	if !withWritable.GetSandbox().GetEnabled() || !withWritable.GetSandbox().GetAllowNetwork() {
+		t.Fatalf("expected sandbox allow_network default true preserved, got %+v", withWritable.GetSandbox())
+	}
+
+	// Manually turning off allow_network via explicit zero field disables sandbox network.
+	manualOff := resolvePolicy(
+		&v1.ExecutionPolicy{Sandbox: &v1.SandboxPolicy{Enabled: true, AllowNetwork: false}},
+		nil,
+		"sandbox.allow_network",
+	)
+	if !manualOff.GetSandbox().GetEnabled() || manualOff.GetSandbox().GetAllowNetwork() {
+		t.Fatalf("expected manual sandbox.allow_network=false to apply, got %+v", manualOff.GetSandbox())
+	}
+}

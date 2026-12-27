@@ -286,6 +286,7 @@ pub struct ToolSuite {
     pub memory_enabled: bool,
     known_memories: Mutex<Vec<MemoryItem>>,
     memory_mutations: Mutex<Vec<MemoryMutation>>,
+    pub allowed_localhost_ports: Vec<u16>,
 }
 
 impl ToolSuite {
@@ -333,7 +334,13 @@ impl ToolSuite {
             memory_enabled: false,
             known_memories: Mutex::new(Vec::new()),
             memory_mutations: Mutex::new(Vec::new()),
+            allowed_localhost_ports: Vec::new(),
         }
+    }
+
+    pub fn with_allowed_localhost_ports(mut self, ports: Vec<u16>) -> Self {
+        self.allowed_localhost_ports = ports;
+        self
     }
 
     pub fn with_memories(mut self, enabled: bool, memories: Vec<MemoryItem>) -> Self {
@@ -435,6 +442,7 @@ impl ToolSuite {
             memory_enabled: false,
             known_memories: Mutex::new(Vec::new()),
             memory_mutations: Mutex::new(Vec::new()),
+            allowed_localhost_ports: self.allowed_localhost_ports.clone(),
         }
     }
 
@@ -766,7 +774,9 @@ impl ToolSuite {
         defs.extend(collaboration::definitions());
         defs.extend(self.mcp_hub.tool_definitions());
 
-        if self.browser.is_some() {
+        if self.browser.is_some()
+            && !(self.sandbox_policy.enabled && !self.sandbox_policy.allow_network)
+        {
             defs.extend(browser_tool_definitions());
         }
 
@@ -1177,6 +1187,7 @@ impl ToolSuite {
                 .as_ref()
                 .map(|g| g.subprocess_env())
                 .unwrap_or_default(),
+            allowed_localhost_ports: self.allowed_localhost_ports.clone(),
         };
 
         let release = if let Some(spec) = release::verify_release_spec(input) {
@@ -2882,5 +2893,51 @@ async fn batch5_spill_resolves_without_network() -> Result<(), Box<dyn std::erro
         .await
         .is_error
     );
+    Ok(())
+}
+
+#[test]
+fn browser_tools_hidden_when_sandbox_network_manually_disabled() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    let browser_mgr = BrowserManager::new("test-worker".into());
+    let mut access = ToolAccessConfig::default();
+    access.browser_enabled = true;
+    access.allow_browser = true;
+
+    let net_on = ToolSuite::new(
+        tmp.path().to_path_buf(),
+        tmp.path().to_path_buf(),
+        SandboxPolicy {
+            enabled: true,
+            allow_network: true,
+            extra_writable_paths: Vec::new(),
+            protected_write_paths: Vec::new(),
+        },
+        Vec::new(),
+        Vec::new(),
+        McpHub::default(),
+        ProcessRegistry::new(),
+    )
+    .with_tool_access(access.clone())
+    .with_browser("s1".into(), Arc::clone(&browser_mgr), |_| {});
+    assert!(net_on.definitions().iter().any(|d| d.name == "browser_navigate"));
+
+    let net_off = ToolSuite::new(
+        tmp.path().to_path_buf(),
+        tmp.path().to_path_buf(),
+        SandboxPolicy {
+            enabled: true,
+            allow_network: false,
+            extra_writable_paths: Vec::new(),
+            protected_write_paths: Vec::new(),
+        },
+        Vec::new(),
+        Vec::new(),
+        McpHub::default(),
+        ProcessRegistry::new(),
+    )
+    .with_tool_access(access)
+    .with_browser("s2".into(), browser_mgr, |_| {});
+    assert!(!net_off.definitions().iter().any(|d| d.name.starts_with("browser_")));
     Ok(())
 }

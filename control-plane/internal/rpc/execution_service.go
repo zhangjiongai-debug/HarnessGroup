@@ -1380,7 +1380,7 @@ func defaultPolicy() *v1.ExecutionPolicy {
 		AutoWake:               &autoWake,
 		Sandbox: &v1.SandboxPolicy{
 			Enabled:      true,
-			AllowNetwork: false,
+			AllowNetwork: true,
 		},
 	}
 }

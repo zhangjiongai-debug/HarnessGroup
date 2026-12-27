@@ -363,6 +363,9 @@ private struct PermissionSettingsView: View {
                 if !store.sandboxEnabled {
                     Label("已关闭沙箱，终端命令的文件与网络访问限制均不会生效。", systemImage: "exclamationmark.shield")
                         .font(.callout).foregroundStyle(.orange)
+                } else if !store.sandboxAllowNetwork {
+                    Label("已关闭沙箱内联网：仅阻断沙箱内工具与终端命令的外网访问，智能体对模型的访问始终保持开启。", systemImage: "network")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 if let sb = store.activeSessionDetail?.sandboxStatus {
                     VStack(alignment: .leading, spacing: 4) {

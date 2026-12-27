@@ -175,7 +175,7 @@ func resolvePolicy(override *v1.ExecutionPolicy, proj *store.StoredProject, path
 	explicit := toSet(paths)
 	// Preserve the worker's sandbox default when only a nested field changes.
 	if base.Sandbox == nil && (patch.Sandbox != nil || hasSandboxField(paths)) {
-		base.Sandbox = &v1.SandboxPolicy{Enabled: true}
+		base.Sandbox = &v1.SandboxPolicy{Enabled: true, AllowNetwork: true}
 	}
 	if base.ToolFeatures == nil && (patch.ToolFeatures != nil || hasToolFeaturesField(paths)) {
 		base.ToolFeatures = &v1.ToolFeaturePolicy{}

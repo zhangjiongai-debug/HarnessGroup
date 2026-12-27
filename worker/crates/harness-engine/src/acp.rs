@@ -954,6 +954,7 @@ struct AcpTurnState {
     checkpoints: CheckpointTracker,
     policy: ExecutionPolicy,
     sandbox_policy: SandboxPolicy,
+    allowed_localhost_ports: Vec<u16>,
     turn_cancel: CancellationToken,
     round: i32,
     max_rounds: i32,
@@ -970,6 +971,7 @@ impl AcpTurnState {
         checkpoints: CheckpointTracker,
         policy: ExecutionPolicy,
         sandbox_policy: SandboxPolicy,
+        allowed_localhost_ports: Vec<u16>,
         turn_cancel: CancellationToken,
         round: i32,
         max_rounds: i32,
@@ -987,6 +989,7 @@ impl AcpTurnState {
         self.checkpoints = checkpoints;
         self.policy = policy;
         self.sandbox_policy = sandbox_policy;
+        self.allowed_localhost_ports = allowed_localhost_ports;
         self.turn_cancel = turn_cancel;
         self.round = round;
         self.max_rounds = max_rounds;
@@ -1820,7 +1823,7 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
 
         "terminal/create" => {
             let sess = get_session()?;
-            let (session_cwd, meta, sess_cp, sess_sandbox, emit_events) = {
+            let (session_cwd, meta, sess_cp, sess_sandbox, sess_allowed_ports, emit_events) = {
                 let s = sess.lock().unwrap_or_else(|e| e.into_inner());
                 (
                     s.cwd.clone(),
@@ -1833,6 +1836,7 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
                     },
                     s.checkpoints.clone(),
                     s.sandbox_policy.clone(),
+                    s.allowed_localhost_ports.clone(),
                     s.emit_workspace_events,
                 )
             };
@@ -1904,6 +1908,7 @@ async fn handle_agent_request<S: Fn(RunEvent) + Send + Sync + 'static>(
                 extra_writable_paths: sess_sandbox.extra_writable_paths,
                 protected_write_paths: sess_sandbox.protected_write_paths,
                 extra_env: Vec::new(),
+                allowed_localhost_ports: sess_allowed_ports,
             };
             let proc_reg = Arc::clone(proc_registry);
             let checkpoints_clone = sess_cp;
@@ -2339,6 +2344,7 @@ impl AcpManager {
                         checkpoints.clone(),
                         policy.clone(),
                         turn_sandbox_policy.clone(),
+                        tools.allowed_localhost_ports.clone(),
                         token.clone(),
                         gate.round,
                         gate.max_rounds,
@@ -2368,6 +2374,7 @@ impl AcpManager {
                     checkpoints: checkpoints.clone(),
                     policy: policy.clone(),
                     sandbox_policy: turn_sandbox_policy.clone(),
+                    allowed_localhost_ports: tools.allowed_localhost_ports.clone(),
                     turn_cancel: token.clone(),
                     round: gate.round,
                     max_rounds: gate.max_rounds,
@@ -2438,6 +2445,7 @@ impl AcpManager {
                             checkpoints: checkpoints.clone(),
                             policy: policy.clone(),
                             sandbox_policy: turn_sandbox_policy.clone(),
+                            allowed_localhost_ports: tools.allowed_localhost_ports.clone(),
                             turn_cancel: token.clone(),
                             round: gate.round,
                             max_rounds: gate.max_rounds,

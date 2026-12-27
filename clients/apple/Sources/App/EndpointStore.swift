@@ -239,7 +239,11 @@ final class EndpointStore: ObservableObject {
         }
     }
     var sandboxAllowNetwork: Bool {
-        get { permissionOverrides.sandbox?.allowNetwork ?? currentProject?.defaultPolicy?.sandbox?.allowNetwork ?? false }
+        get {
+            if let value = permissionOverrides.sandbox?.allowNetwork { return value }
+            guard let sandbox = currentProject?.defaultPolicy?.sandbox else { return true }
+            return sandbox.allowNetwork ?? false
+        }
         set {
             var sandbox = permissionOverrides.sandbox ?? SandboxPolicyDTO()
             sandbox.allowNetwork = newValue

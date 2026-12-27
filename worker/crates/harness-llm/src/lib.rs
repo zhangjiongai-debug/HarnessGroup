@@ -887,10 +887,11 @@ impl LlmClient {
             }
             // In-stream error object, e.g. {"error":{"message":...}} (aligned with HarnessStudio).
             if ev_type == "error" || v.get("error").is_some_and(|e| !e.is_null()) {
+                let code = extract_provider_error_code(&v);
                 let msg = provider_error_message(&v, "provider stream error");
                 diag.fail(
                     format!("provider stream error: {msg}"),
-                    provider_error_is_transient(&msg),
+                    provider_error_is_transient_with_code(code.as_deref(), &msg),
                 );
                 return;
             }
@@ -996,10 +997,11 @@ impl LlmClient {
         if let ProviderBody::Json(raw) = body_kind {
             if let Ok(v) = serde_json::from_str::<Value>(&raw) {
                 if v.get("error").is_some_and(|e| !e.is_null()) {
+                    let code = extract_provider_error_code(&v);
                     let msg = provider_error_message(&v, "provider error");
                     return Err(meta.stream_failure(
                         format!("provider returned an error: {msg}"),
-                        provider_error_is_transient(&msg),
+                        provider_error_is_transient_with_code(code.as_deref(), &msg),
                         &StreamDiag::default(),
                         &raw,
                     ));
@@ -1447,10 +1449,11 @@ impl LlmClient {
                     diag.terminal = true;
                 }
                 "error" => {
+                    let code = extract_provider_error_code(&v);
                     let msg = provider_error_message(&v, "provider stream error");
                     diag.fail(
                         format!("provider stream error: {msg}"),
-                        provider_error_is_transient(&msg),
+                        provider_error_is_transient_with_code(code.as_deref(), &msg),
                     );
                 }
                 "message_start" => {
@@ -1966,10 +1969,11 @@ impl LlmClient {
                     }
                 }
                 "error" => {
+                    let code = extract_provider_error_code(&v);
                     let msg = provider_error_message(&v, "provider stream error");
                     diag.fail(
                         format!("provider stream error: {msg}"),
-                        provider_error_is_transient(&msg),
+                        provider_error_is_transient_with_code(code.as_deref(), &msg),
                     );
                 }
                 _ => {}
@@ -2448,28 +2452,31 @@ impl ResponsesStreamAccumulator {
                 }
             }
             "response.failed" => {
-                self.last_error_code = extract_provider_error_code(&v);
+                let code = extract_provider_error_code(&v);
+                self.last_error_code = code.clone();
                 let msg = provider_error_message(&v, "Response failed");
                 self.diag.fail(
                     format!("provider response failed: {msg}"),
-                    provider_error_is_transient(&msg),
+                    provider_error_is_transient_with_code(code.as_deref(), &msg),
                 );
             }
             "error" => {
-                self.last_error_code = extract_provider_error_code(&v);
+                let code = extract_provider_error_code(&v);
+                self.last_error_code = code.clone();
                 let msg = provider_error_message(&v, "provider stream error");
                 self.diag.fail(
                     format!("provider stream error: {msg}"),
-                    provider_error_is_transient(&msg),
+                    provider_error_is_transient_with_code(code.as_deref(), &msg),
                 );
             }
             _ => {
                 if v.get("error").is_some_and(|e| !e.is_null()) {
-                    self.last_error_code = extract_provider_error_code(&v);
+                    let code = extract_provider_error_code(&v);
+                    self.last_error_code = code.clone();
                     let msg = provider_error_message(&v, "provider stream error");
                     self.diag.fail(
                         format!("provider stream error: {msg}"),
-                        provider_error_is_transient(&msg),
+                        provider_error_is_transient_with_code(code.as_deref(), &msg),
                     );
                 }
             }
@@ -2655,7 +2662,49 @@ fn provider_error_message(v: &Value, fallback: &str) -> String {
 
 /// Transient provider-side failures worth retrying (aligned with HarnessStudio retry classification).
 fn provider_error_is_transient(msg: &str) -> bool {
+    provider_error_is_transient_with_code(None, msg)
+}
+
+fn provider_error_is_transient_with_code(code: Option<&str>, msg: &str) -> bool {
+    if let Some(c) = code {
+        let c_lower = c.trim().to_ascii_lowercase();
+        if [
+            "invalid_prompt",
+            "invalid_request_error",
+            "invalid_request",
+            "invalid_value",
+            "unsupported_value",
+            "context_length_exceeded",
+            "content_policy_violation",
+            "invalid_encrypted_content",
+            "invalid_api_key",
+            "authentication_error",
+            "permission_denied",
+            "insufficient_quota",
+            "model_not_found",
+        ]
+        .iter()
+        .any(|k| c_lower == *k)
+        {
+            return false;
+        }
+    }
     let lower = msg.to_lowercase();
+    if [
+        "invalid prompt",
+        "invalid_prompt",
+        "invalid_request_error",
+        "violating our usage policy",
+        "content_policy_violation",
+        "context_length_exceeded",
+        "invalid_encrypted_content",
+        "try again with a different",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
+    {
+        return false;
+    }
     [
         "overloaded",
         "rate limit",
@@ -2679,10 +2728,11 @@ fn responses_json_error(v: &Value) -> Option<(String, bool)> {
     if v.get("type").and_then(Value::as_str) == Some("error")
         || (top_error && v.get("output").is_none())
     {
+        let code = extract_provider_error_code(v);
         let msg = provider_error_message(v, "provider error");
         return Some((
             format!("provider returned an error: {msg}"),
-            provider_error_is_transient(&msg),
+            provider_error_is_transient_with_code(code.as_deref(), &msg),
         ));
     }
     let resp = if v.get("output").is_some()
@@ -2695,10 +2745,11 @@ fn responses_json_error(v: &Value) -> Option<(String, bool)> {
     if resp.get("status").and_then(Value::as_str) == Some("failed")
         || resp.get("error").is_some_and(|e| !e.is_null())
     {
+        let code = extract_provider_error_code(resp);
         let msg = provider_error_message(resp, "Response failed");
         return Some((
             format!("provider response failed: {msg}"),
-            provider_error_is_transient(&msg),
+            provider_error_is_transient_with_code(code.as_deref(), &msg),
         ));
     }
     None
@@ -5232,6 +5283,22 @@ mod tests {
             })
         ));
         assert!(err_text(err).contains("server had an error"));
+    }
+
+    #[tokio::test]
+    async fn responses_invalid_prompt_with_try_again_phrase_is_not_retryable() {
+        let body = "event: error\ndata: {\"type\":\"error\",\"error\":{\"code\":\"invalid_prompt\",\"message\":\"Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting\"}}\n\n";
+        let err = responses_call(body).await;
+        assert!(
+            matches!(
+                &err,
+                Err(LlmError::StreamFailure {
+                    retryable: false,
+                    ..
+                })
+            ),
+            "invalid_prompt must never be retried even when message contains 'try again': {err:?}"
+        );
     }
 
     #[tokio::test]

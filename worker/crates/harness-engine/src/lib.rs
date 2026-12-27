@@ -1254,7 +1254,7 @@ where
     }
     let sandbox_policy = policy.sandbox.clone().unwrap_or(SandboxPolicy {
         enabled: true,
-        allow_network: false,
+        allow_network: true,
         extra_writable_paths: Vec::new(),
         protected_write_paths: Vec::new(),
     });
@@ -1388,6 +1388,16 @@ where
             seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos: bundle.todos.clone() }));
         }
     }
+    let allowed_localhost_ports = collect_localhost_model_ports(
+        &[
+            Some(&main_model.0),
+            lightweight_model.as_ref().map(|g| &g.0),
+            subagent_light_model.as_ref().map(|g| &g.0),
+            evaluator_model.as_ref().map(|g| &g.0),
+            auxiliary.as_ref().map(|g| &g.0),
+        ],
+        &bundle.acp_agents,
+    );
     let mut tools = ToolSuite::new(
         prepared.workspace_dir.clone(),
         prepared.runtime_dir.clone(),
@@ -1397,6 +1407,7 @@ where
         mcp_hub,
         Arc::clone(&proc_registry),
     )
+    .with_allowed_localhost_ports(allowed_localhost_ports)
     .with_tool_access(tool_access)
     .with_memories(!memory_disabled, active_memories.clone())
     .with_checkpoints(checkpoint_tracker)
@@ -3789,12 +3800,63 @@ impl WorkKind {
     }
 }
 
+fn collect_localhost_model_ports(
+    endpoints: &[Option<&ModelEndpoint>],
+    acp_agents: &[harness_proto::harness::v1::AcpAgentSpec],
+) -> Vec<u16> {
+    let mut ports = Vec::new();
+    let mut push_url = |raw: &str| {
+        if let Some(port) = extract_localhost_port(raw) {
+            if !ports.contains(&port) {
+                ports.push(port);
+            }
+        }
+    };
+    for ep in endpoints.iter().flatten() {
+        push_url(&ep.base_url);
+        if let Ok(resolved) = harness_llm::resolve_endpoint_url(ep) {
+            push_url(&resolved);
+        }
+    }
+    for agent in acp_agents {
+        for (k, v) in &agent.env {
+            let upper = k.to_ascii_uppercase();
+            if upper.contains("BASE_URL") || upper.contains("API_URL") || upper == "OLLAMA_HOST" {
+                push_url(v);
+            }
+        }
+    }
+    ports
+}
+
+fn extract_localhost_port(raw: &str) -> Option<u16> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let with_scheme = if trimmed.contains("://") {
+        trimmed.to_string()
+    } else {
+        format!("http://{trimmed}")
+    };
+    let parsed = reqwest::Url::parse(&with_scheme).ok()?;
+    let host = parsed.host_str()?;
+    let is_loopback = host.eq_ignore_ascii_case("localhost")
+        || host == "127.0.0.1"
+        || host == "::1"
+        || host == "[::1]";
+    if !is_loopback {
+        return None;
+    }
+    parsed.port_or_known_default()
+}
+
 fn default_policy() -> ExecutionPolicy {
     ExecutionPolicy {
         permission_mode: PermissionMode::Ask as i32,
         sandbox: Some(SandboxPolicy {
             enabled: true,
-            allow_network: false,
+            allow_network: true,
             extra_writable_paths: Vec::new(),
             protected_write_paths: Vec::new(),
         }),
@@ -8454,5 +8516,35 @@ mod stream_failure_tests {
             Some(content_block::Kind::Text(t)) if t == "[archived image: shot.png]"
         ));
         assert!(!context::has_archivable_anchor_images(&archive_anchor));
+    }
+
+    #[test]
+    fn sandbox_defaults_enable_network_and_extract_localhost_model_ports() {
+        let pol = default_policy();
+        let sb = pol.sandbox.expect("default sandbox policy");
+        assert!(sb.enabled);
+        assert!(sb.allow_network);
+
+        let local_ollama = ModelEndpoint {
+            base_url: "http://127.0.0.1:11434/v1".into(),
+            model: "qwen2.5-coder".into(),
+            ..Default::default()
+        };
+        let remote_openai = ModelEndpoint {
+            base_url: "https://api.openai.com/v1".into(),
+            model: "gpt-5".into(),
+            ..Default::default()
+        };
+        let acp_agent = harness_proto::harness::v1::AcpAgentSpec {
+            env: [("ANTHROPIC_BASE_URL".into(), "http://localhost:8787".into())]
+                .into_iter()
+                .collect(),
+            ..Default::default()
+        };
+        let ports = collect_localhost_model_ports(
+            &[Some(&local_ollama), Some(&remote_openai)],
+            &[acp_agent],
+        );
+        assert_eq!(ports, vec![11434, 8787]);
     }
 }
