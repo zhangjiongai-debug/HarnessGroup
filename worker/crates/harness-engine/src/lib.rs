@@ -1964,7 +1964,7 @@ where
                     &main_model.model,
                     usage,
                     None,
-                    round,
+                    round.max(0) as u32,
                     attempt_num,
                     reason.to_string(),
                 ));
@@ -2077,7 +2077,7 @@ where
             &main_model.model,
             resp.usage,
             Some(resp.cache_reported),
-            round,
+            round.max(0) as u32,
             attempt_count,
             retry_reason,
         );
