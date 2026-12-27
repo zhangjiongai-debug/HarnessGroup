@@ -46,6 +46,7 @@ pub struct BrowserPage {
     pub can_go_back: bool,
     pub can_go_forward: bool,
     pub payment_prompt_pending: bool,
+    pub dom_login_wall: bool,
 }
 
 impl BrowserPage {
@@ -67,7 +68,12 @@ impl BrowserPage {
             can_go_back: false,
             can_go_forward: false,
             payment_prompt_pending: false,
+            dom_login_wall: false,
         }
+    }
+
+    pub fn is_login_page(&self) -> bool {
+        self.dom_login_wall || BrowserSafety::looks_like_login_page(&self.url, &self.title)
     }
 
     pub fn to_proto(&self, worker_id: &str, active: bool) -> BrowserPageState {
@@ -79,7 +85,7 @@ impl BrowserPage {
             title: self.title.clone(),
             controller: self.controller as i32,
             handoff_reason: self.handoff_reason.clone().unwrap_or_default(),
-            login_page: BrowserSafety::looks_like_login_page(&self.url, &self.title),
+            login_page: self.is_login_page(),
             payment_prompt_pending: self.payment_prompt_pending,
             can_go_back: self.can_go_back,
             can_go_forward: self.can_go_forward,
@@ -837,6 +843,7 @@ impl BrowserManager {
                         .find(|p| p.cdp_session_id == cdp_sid)
                     {
                         page.url = url.to_string();
+                        page.dom_login_wall = false;
                         let sid = page.session_id.clone();
                         let st = page.to_proto(&self.worker_id, true);
                         Some((sid, cdp_sid.clone(), st, conn))
@@ -1725,7 +1732,7 @@ impl BrowserManager {
         if let Ok(val) = self
             .evaluate(
                 cdp_sid,
-                "JSON.stringify({title: document.title || '', url: location.href || ''})",
+                BrowserSafety::SYNC_META_SCRIPT,
                 Duration::from_secs(3),
             )
             .await
@@ -1743,6 +1750,9 @@ impl BrowserManager {
                             if !url.is_empty() {
                                 p.url = url.to_string();
                             }
+                        }
+                        if let Some(login_wall) = obj.get("loginWall").and_then(Value::as_bool) {
+                            p.dom_login_wall = login_wall;
                         }
                     }
                 }
@@ -1902,12 +1912,18 @@ impl BrowserManager {
                 }
             }
         }
-        self.emit_page_state(session_id).await;
+        let is_login = self.emit_page_state(session_id).await.login_page;
         let notes = self.take_notes(session_id, waited).await;
         let status = self.status_text(session_id).await;
-        Ok(format!(
-            "{notes}已打开。\n{status}\n下一步用 browser_snapshot 查看可交互元素。"
-        ))
+        if is_login {
+            Ok(format!(
+                "{notes}已打开。\n{status}\n检测到当前页面需要登录或验证，请直接调用 browser_handoff 请用户接管完成登录（无需先 browser_snapshot）。"
+            ))
+        } else {
+            Ok(format!(
+                "{notes}已打开。\n{status}\n下一步用 browser_snapshot 查看可交互元素。"
+            ))
+        }
     }
 
     pub async fn snapshot(
@@ -2524,6 +2540,13 @@ impl BrowserManager {
             }
             ControlWaitOutcome::ReturnedToAi => {}
         }
+        let cdp_sid = {
+            let guard = self.inner.lock().await;
+            guard.pages.get(session_id).map(|p| p.cdp_session_id.clone())
+        };
+        if let Some(cdp_sid) = cdp_sid {
+            self.sync_title_and_url(session_id, &cdp_sid).await;
+        }
         let after_state = {
             let mut guard = self.inner.lock().await;
             if let Some(p) = guard.pages.get_mut(session_id) {
@@ -2629,6 +2652,25 @@ mod tests {
         assert!(BrowserSafety::looks_like_login_page(
             "https://example.com/signin",
             "Example"
+        ));
+        assert!(BrowserSafety::looks_like_login_page(
+            "https://auth.example.com/authorize",
+            "Example"
+        ));
+        assert!(BrowserSafety::looks_like_login_page(
+            "https://example.com/home",
+            "登录 - 某平台"
+        ));
+        assert!(BrowserSafety::looks_like_login_page(
+            "https://example.com/home",
+            "登录/注册"
+        ));
+        assert!(BrowserSafety::looks_like_login_page(
+            "https://example.com/home",
+            "微信扫码登录"
+        ) || BrowserSafety::looks_like_login_page(
+            "https://example.com/home",
+            "扫码登录"
         ));
         assert!(!BrowserSafety::looks_like_login_page(
             "https://example.com/blog/how-to-login-guide",

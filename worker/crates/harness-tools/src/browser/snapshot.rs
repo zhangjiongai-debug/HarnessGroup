@@ -548,6 +548,9 @@ impl BrowserSafety {
                 || host.starts_with("login.")
                 || host.starts_with("signin.")
                 || host.starts_with("accounts.")
+                || host.starts_with("auth.")
+                || host.starts_with("sso.")
+                || host.starts_with("oauth.")
             {
                 return true;
             }
@@ -555,15 +558,31 @@ impl BrowserSafety {
             if path.split('/').any(|seg| {
                 matches!(
                     seg,
-                    "login" | "login.html" | "login.aspx" | "signin" | "sign-in" | "passport" | "captcha"
+                    "login"
+                        | "login.html"
+                        | "login.aspx"
+                        | "signin"
+                        | "sign-in"
+                        | "passport"
+                        | "captcha"
+                        | "oauth"
+                        | "authorize"
+                        | "sso"
+                        | "user-login"
+                        | "account-login"
                 )
             }) {
                 return true;
             }
         }
         let t = title.trim();
+        let head = t
+            .split(|c| matches!(c, '-' | '–' | '—' | '_' | '|' | '·' | '/'))
+            .next()
+            .map(str::trim)
+            .unwrap_or(t);
         let tail = t
-            .rsplit(|c| matches!(c, '-' | '–' | '—' | '_' | '|' | '·'))
+            .rsplit(|c| matches!(c, '-' | '–' | '—' | '_' | '|' | '·' | '/'))
             .next()
             .map(str::trim)
             .unwrap_or(t);
@@ -571,6 +590,11 @@ impl BrowserSafety {
             "欢迎登录",
             "登录",
             "账号登录",
+            "扫码登录",
+            "手机登录",
+            "手机号登录",
+            "验证码登录",
+            "微信登录",
             "安全验证",
             "请登录",
             "验证码",
@@ -578,13 +602,46 @@ impl BrowserSafety {
             "log in",
             "login",
         ];
-        [t, tail].iter().any(|candidate| {
+        [t, head, tail].iter().any(|candidate| {
             let lower = candidate.to_lowercase();
             wall_names
                 .iter()
                 .any(|w| lower == *w || lower.starts_with(&format!("{w} ")))
         })
     }
+
+    /// Lightweight JS snippet evaluated during `sync_title_and_url` to capture
+    /// title, URL, and visible DOM login/QR walls in a single CDP roundtrip.
+    pub const SYNC_META_SCRIPT: &'static str = r#"(() => {
+        const isVisible = (el) => {
+            if (!el) return false;
+            const s = getComputedStyle(el);
+            if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 1 && r.height > 1;
+        };
+        let loginWall = false;
+        const pwInputs = document.querySelectorAll('input[type="password"]');
+        for (const el of pwInputs) {
+            if (isVisible(el)) { loginWall = true; break; }
+        }
+        if (!loginWall) {
+            const dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"], [class*="login" i], [id*="login" i], [class*="passport" i], [class*="signin" i]');
+            const re = /扫码登录|验证码登录|手机号登录|手机登录|账号登录|微信登录|立即登录|请登录|安全验证|sign\s*in|log\s*in/i;
+            for (const d of dialogs) {
+                if (!isVisible(d)) continue;
+                const txt = (d.innerText || '').trim();
+                if (txt.length > 0 && txt.length < 1500 && re.test(txt)) {
+                    const r = d.getBoundingClientRect();
+                    if (r.width >= 200 && r.height >= 140) {
+                        loginWall = true;
+                        break;
+                    }
+                }
+            }
+        }
+        return JSON.stringify({ title: document.title || '', url: location.href || '', loginWall });
+    })()"#;
 
     /// Final purchase / payment steps: always require explicit user confirmation.
     pub fn is_payment_action(label: &str) -> bool {

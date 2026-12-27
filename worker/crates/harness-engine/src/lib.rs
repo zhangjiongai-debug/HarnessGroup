@@ -3314,6 +3314,13 @@ where
         }
     }
     let mut remaining = tools.finish_background().await;
+    if let Some(ref browser_mgr) = tools.browser {
+        if browser_mgr.page_state(&bundle.session_id).await.active {
+            browser_mgr.close_page(&bundle.session_id).await;
+            let closed_state = browser_mgr.page_state(&bundle.session_id).await;
+            seq.emit(run_event::Payload::BrowserState(closed_state));
+        }
+    }
     acp_manager.shutdown().await;
     agents::release_clean(&seq).await;
     proc_registry.kill_all_now();

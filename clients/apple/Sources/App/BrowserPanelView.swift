@@ -102,7 +102,6 @@ struct BrowserPanelView: View {
     @ObservedObject var frames: RemoteBrowserFrameModel
     var docked = false
     @State private var width: CGFloat = 420
-    @State private var urlDraft = ""
 
     private var page: BrowserPageStateDTO? {
         guard let st = store.browserState, st.active else { return nil }
@@ -116,9 +115,6 @@ struct BrowserPanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             strip
-            if userControls && !(docked && store.browserFloating) {
-                navigationBar
-            }
             ZStack(alignment: .bottom) {
                 content
                 if let reason = page?.handoffReason, !reason.isEmpty, !docked || !store.browserFloating {
@@ -134,14 +130,10 @@ struct BrowserPanelView: View {
                 .onChange(of: g.size.width) { _, w in width = w }
         })
         .onAppear {
-            if let u = page?.url { urlDraft = u }
             store.syncBrowserStreaming()
         }
         .onDisappear {
             store.syncBrowserStreaming()
-        }
-        .onChange(of: page?.url) { _, newURL in
-            if let newURL, !newURL.isEmpty { urlDraft = newURL }
         }
     }
 
@@ -214,58 +206,6 @@ struct BrowserPanelView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .background(.regularMaterial)
-        .overlay(alignment: .bottom) { Divider() }
-    }
-
-    private var navigationBar: some View {
-        HStack(spacing: 6) {
-            Button {
-                store.sendBrowserInput(BrowserInputEventDTO(kind: .back))
-            } label: {
-                Image(systemName: "chevron.left")
-            }
-            .buttonStyle(.borderless)
-            .disabled(!(page?.canGoBack ?? false))
-            .help("后退")
-
-            Button {
-                store.sendBrowserInput(BrowserInputEventDTO(kind: .forward))
-            } label: {
-                Image(systemName: "chevron.right")
-            }
-            .buttonStyle(.borderless)
-            .disabled(!(page?.canGoForward ?? false))
-            .help("前进")
-
-            Button {
-                store.sendBrowserInput(BrowserInputEventDTO(kind: .reload))
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.borderless)
-            .help("刷新")
-
-            TextField("输入网址或搜索词…", text: $urlDraft)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
-                .onSubmit {
-                    let target = urlDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !target.isEmpty {
-                        store.sendBrowserInput(BrowserInputEventDTO(kind: .navigate, text: target))
-                    }
-                }
-
-            Button {
-                store.sendBrowserInput(BrowserInputEventDTO(kind: .close))
-            } label: {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.borderless)
-            .help("关闭当前会话标签页")
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(Color(nsColor: .controlBackgroundColor))
         .overlay(alignment: .bottom) { Divider() }
     }
 

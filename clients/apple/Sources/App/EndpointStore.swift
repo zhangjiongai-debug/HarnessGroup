@@ -436,9 +436,10 @@ final class EndpointStore: ObservableObject {
 
     var browserNeedsIntervention: Bool {
         guard let st = browserState, st.active else { return false }
+        let pendingBrowserInterrupt = pendingInterrupts.contains { $0.isBrowserTakeover || $0.isBrowserPayment }
         return BrowserPiP.state(
             userControls: st.controller == .user,
-            handoffPending: !st.handoffReason.isEmpty,
+            handoffPending: !st.handoffReason.isEmpty || pendingBrowserInterrupt,
             loginPage: st.loginPage,
             paymentPrompt: st.paymentPromptPending
         ) == .intervention
@@ -3421,8 +3422,9 @@ extension EndpointStore {
     }
 
     func syncBrowserStreaming() {
+        let hasActiveBrowser = browserState?.active == true
         let visibleInInspector = showInspector && selectedInspectorTab == .browser
-        let shouldStream = isConnected && !selectedSessionID.isEmpty && (browserFloating || visibleInInspector)
+        let shouldStream = isConnected && !selectedSessionID.isEmpty && hasActiveBrowser && (browserFloating || visibleInInspector)
         if shouldStream {
             if browserStreamSessionID != selectedSessionID || browserStreamTask == nil {
                 startBrowserStream(sessionID: selectedSessionID)
