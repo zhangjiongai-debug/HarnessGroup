@@ -1342,7 +1342,7 @@ func (s *SQLiteStore) UpsertMemory(ctx context.Context, projectID string, item *
 }
 
 // InsertMemoryIfAbsent atomically inserts a memory only when (project_id, slug) does not exist.
-// Returns (item, true, nil) on insert or (nil, false, nil) if the slug already exists.
+// Returns (item, true, nil) on insert or (existing item, false, nil) if the slug already exists.
 func (s *SQLiteStore) InsertMemoryIfAbsent(ctx context.Context, projectID string, item *v1.MemoryItem) (*v1.MemoryItem, bool, error) {
 	now := time.Now().UnixMilli()
 	clone := proto.Clone(item).(*v1.MemoryItem)
@@ -1355,10 +1355,14 @@ func (s *SQLiteStore) InsertMemoryIfAbsent(ctx context.Context, projectID string
 	}
 	defer tx.Rollback()
 
-	var exists int
-	err = tx.QueryRowContext(ctx, `SELECT 1 FROM memories WHERE project_id = ? AND slug = ?`, projectID, clone.Slug).Scan(&exists)
+	var existingRaw string
+	err = tx.QueryRowContext(ctx, `SELECT proto_json FROM memories WHERE project_id = ? AND slug = ?`, projectID, clone.Slug).Scan(&existingRaw)
 	if err == nil {
-		return nil, false, nil
+		var existing v1.MemoryItem
+		if uerr := pjsonUnmarshal.Unmarshal([]byte(existingRaw), &existing); uerr != nil {
+			return nil, false, uerr
+		}
+		return &existing, false, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, false, err
@@ -1389,7 +1393,15 @@ func (s *SQLiteStore) InsertMemoryIfAbsent(ctx context.Context, projectID string
 		return nil, false, err
 	}
 	if n == 0 {
-		return nil, false, nil
+		var racedRaw string
+		if rerr := tx.QueryRowContext(ctx, `SELECT proto_json FROM memories WHERE project_id = ? AND slug = ?`, projectID, clone.Slug).Scan(&racedRaw); rerr != nil {
+			return nil, false, rerr
+		}
+		var raced v1.MemoryItem
+		if uerr := pjsonUnmarshal.Unmarshal([]byte(racedRaw), &raced); uerr != nil {
+			return nil, false, uerr
+		}
+		return &raced, false, nil
 	}
 	if err := incrementMemoryWritesTx(ctx, tx, projectID, 1); err != nil {
 		return nil, false, err
