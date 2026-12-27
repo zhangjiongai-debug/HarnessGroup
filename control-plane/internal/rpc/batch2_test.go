@@ -85,11 +85,12 @@ func TestBatch2InsertMemoryIfAbsentNoOverwrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if inserted {
-		t.Fatalf("expected inserted=false on existing slug")
+	if inserted || got != nil {
+		t.Fatalf("expected inserted=false and nil item on existing slug, got inserted=%v item=%+v", inserted, got)
 	}
-	if got.Body != "user-authored body" || got.Version != userItem.Version {
-		t.Fatalf("existing memory was overwritten: %+v", got)
+	listed, err := s.store.ListMemories(ctx, "p-ins")
+	if err != nil || len(listed) != 1 || listed[0].Body != "user-authored body" || listed[0].Version != userItem.Version {
+		t.Fatalf("existing memory was overwritten: err=%v listed=%+v", err, listed)
 	}
 
 	// Brand-new slug should insert cleanly with a higher monotonic version.

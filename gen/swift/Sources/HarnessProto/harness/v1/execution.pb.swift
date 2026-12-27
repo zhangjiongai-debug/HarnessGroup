@@ -669,6 +669,12 @@ public nonisolated struct HV1TaskDispatchBundle: @unchecked Sendable {
     set {_uniqueStorage()._previousTasks = newValue}
   }
 
+  /// Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+  public var collaborationToken: String {
+    get {_storage._collaborationToken}
+    set {_uniqueStorage()._collaborationToken = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2569,7 +2575,7 @@ nonisolated extension HV1WorkspaceSource: SwiftProtobuf.Message, SwiftProtobuf._
 
 nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TaskDispatchBundle"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0\u{3}session_grants\0\u{1}archive\0\u{3}chat_only\0\u{3}previous_tasks\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tenant_id\0\u{3}project_id\0\u{3}session_id\0\u{3}run_id\0\u{1}target\0\u{1}workspace\0\u{3}history_messages\0\u{1}todos\0\u{3}user_input\0\u{1}memories\0\u{1}skills\0\u{3}mcp_servers\0\u{3}acp_agents\0\u{1}models\0\u{1}policy\0\u{3}artifact_upload_base_url\0\u{3}artifact_upload_token\0\u{3}compact_context\0\u{3}github_access_token\0\u{3}github_token_expires_at_unix_ms\0\u{3}github_bot_name\0\u{3}github_bot_email\0\u{3}continue_run\0\u{3}session_grants\0\u{1}archive\0\u{3}chat_only\0\u{3}previous_tasks\0\u{3}collaboration_token\0")
 
   fileprivate class _StorageClass {
     var _tenantID: String = String()
@@ -2599,6 +2605,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
     var _archive: [HV1ChatMessage] = []
     var _chatOnly: Bool = false
     var _previousTasks: [HV1BackgroundTask] = []
+    var _collaborationToken: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2636,6 +2643,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       _archive = source._archive
       _chatOnly = source._chatOnly
       _previousTasks = source._previousTasks
+      _collaborationToken = source._collaborationToken
     }
   }
 
@@ -2681,6 +2689,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         case 25: try { try decoder.decodeRepeatedMessageField(value: &_storage._archive) }()
         case 26: try { try decoder.decodeSingularBoolField(value: &_storage._chatOnly) }()
         case 27: try { try decoder.decodeRepeatedMessageField(value: &_storage._previousTasks) }()
+        case 28: try { try decoder.decodeSingularStringField(value: &_storage._collaborationToken) }()
         default: break
         }
       }
@@ -2774,6 +2783,9 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
       if !_storage._previousTasks.isEmpty {
         try visitor.visitRepeatedMessageField(value: _storage._previousTasks, fieldNumber: 27)
       }
+      if !_storage._collaborationToken.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._collaborationToken, fieldNumber: 28)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2810,6 +2822,7 @@ nonisolated extension HV1TaskDispatchBundle: SwiftProtobuf.Message, SwiftProtobu
         if _storage._archive != rhs_storage._archive {return false}
         if _storage._chatOnly != rhs_storage._chatOnly {return false}
         if _storage._previousTasks != rhs_storage._previousTasks {return false}
+        if _storage._collaborationToken != rhs_storage._collaborationToken {return false}
         return true
       }
       if !storagesAreEqual {return false}

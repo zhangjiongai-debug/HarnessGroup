@@ -2,18 +2,31 @@ package deploy
 
 import (
 	"bytes"
+	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
+)
+
+var (
+	knownHostsMu       sync.Mutex
+	safeWorkerIDRe     = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
+	safeLabelTokenRe   = regexp.MustCompile(`^[A-Za-z0-9._:/-]{1,128}$`)
 )
 
 // DeployWorkerOverSSH probes the remote macOS/Linux host, uploads the matching harnessd binary via SFTP,
@@ -45,6 +58,10 @@ func DeployWorkerOverSSH(
 		return "", "", logBuf.String(), fmt.Errorf("no ssh private key or password configured for host %s", host.Host)
 	}
 
+	if err := validateDeployInputs(host.Id, controlPublicURL, host.Labels); err != nil {
+		return "", "", logBuf.String(), err
+	}
+
 	port := host.Port
 	if port <= 0 {
 		port = 22
@@ -52,10 +69,14 @@ func DeployWorkerOverSSH(
 	addr := net.JoinHostPort(host.Host, fmt.Sprintf("%d", port))
 	logf("Connecting to %s@%s ...", host.Username, addr)
 
+	knownHostsPath, err := defaultKnownHostsPath()
+	if err != nil {
+		return "", "", logBuf.String(), fmt.Errorf("resolve known_hosts path: %w", err)
+	}
 	cfg := &ssh.ClientConfig{
 		User:            host.Username,
 		Auth:            auths,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: tofuHostKeyCallback(knownHostsPath),
 		Timeout:         15 * time.Second,
 	}
 	client, err := ssh.Dial("tcp", addr, cfg)
@@ -122,9 +143,14 @@ func DeployWorkerOverSSH(
 	}
 	logf("Installed binary to %s", finalRemote)
 
-	labelPairs := make([]string, 0, len(host.Labels))
-	for k, v := range host.Labels {
-		labelPairs = append(labelPairs, fmt.Sprintf("%s=%s", k, v))
+	labelKeys := make([]string, 0, len(host.Labels))
+	for k := range host.Labels {
+		labelKeys = append(labelKeys, k)
+	}
+	sort.Strings(labelKeys)
+	labelPairs := make([]string, 0, len(labelKeys))
+	for _, k := range labelKeys {
+		labelPairs = append(labelPairs, fmt.Sprintf("%s=%s", k, host.Labels[k]))
 	}
 	labelsArg := strings.Join(labelPairs, ",")
 	maxConc := host.MaxConcurrency
@@ -224,6 +250,104 @@ func writeBytesSFTP(c *sftp.Client, content []byte, remotePath string) error {
 	return err
 }
 
+func defaultKnownHostsPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".harness", "known_hosts"), nil
+}
+
+// tofuHostKeyCallback verifies SSH host keys against knownHostsPath using Trust-On-First-Use:
+// known hosts must match their recorded key (rejecting MITM key changes), while first-seen hosts
+// are atomically recorded to knownHostsPath with 0600 permissions.
+func tofuHostKeyCallback(knownHostsPath string) ssh.HostKeyCallback {
+	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		knownHostsMu.Lock()
+		defer knownHostsMu.Unlock()
+
+		if _, statErr := os.Stat(knownHostsPath); statErr == nil {
+			cb, err := knownhosts.New(knownHostsPath)
+			if err != nil {
+				return fmt.Errorf("load ssh known_hosts: %w", err)
+			}
+			err = cb(hostname, remote, key)
+			if err == nil {
+				return nil
+			}
+			var keyErr *knownhosts.KeyError
+			if !errors.As(err, &keyErr) {
+				return err
+			}
+			if len(keyErr.Want) > 0 {
+				return fmt.Errorf("ssh host key mismatch for %s (possible MITM): %w", hostname, err)
+			}
+		} else if !os.IsNotExist(statErr) {
+			return fmt.Errorf("stat ssh known_hosts: %w", statErr)
+		}
+
+		if err := os.MkdirAll(filepath.Dir(knownHostsPath), 0o700); err != nil {
+			return fmt.Errorf("create known_hosts dir: %w", err)
+		}
+		f, err := os.OpenFile(knownHostsPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+		if err != nil {
+			return fmt.Errorf("open known_hosts for append: %w", err)
+		}
+		line := knownhosts.Line([]string{knownhosts.Normalize(hostname)}, key) + "\n"
+		_, writeErr := f.WriteString(line)
+		closeErr := f.Close()
+		if writeErr != nil {
+			return fmt.Errorf("write known_hosts: %w", writeErr)
+		}
+		return closeErr
+	}
+}
+
+func validateDeployInputs(workerID, controlPublicURL string, labels map[string]string) error {
+	if !safeWorkerIDRe.MatchString(workerID) {
+		return fmt.Errorf("invalid worker_id %q: only alphanumeric and . _ : - are allowed", workerID)
+	}
+	if strings.ContainsAny(controlPublicURL, "\r\n\t \x00") {
+		return fmt.Errorf("invalid control_public_url: contains whitespace or control characters")
+	}
+	u, err := url.Parse(controlPublicURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("invalid control_public_url %q: must be an http/https URL", controlPublicURL)
+	}
+	for k, v := range labels {
+		if !safeLabelTokenRe.MatchString(k) || !safeLabelTokenRe.MatchString(v) {
+			return fmt.Errorf("invalid ssh host label %q=%q", k, v)
+		}
+	}
+	return nil
+}
+
+func xmlEscape(s string) string {
+	var buf bytes.Buffer
+	_ = xml.EscapeText(&buf, []byte(s))
+	return buf.String()
+}
+
+func systemdQuote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '\\', '"':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case '%':
+			b.WriteString("%%")
+		case '\r', '\n', '\x00':
+			continue
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
 func renderLaunchdPlist(binPath, controlURL, workerID, labels string, maxConc int32, logPath string) string {
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -254,7 +378,7 @@ func renderLaunchdPlist(binPath, controlURL, workerID, labels string, maxConc in
   <string>%s</string>
 </dict>
 </plist>
-`, binPath, controlURL, workerID, labels, maxConc, logPath, logPath)
+`, xmlEscape(binPath), xmlEscape(controlURL), xmlEscape(workerID), xmlEscape(labels), maxConc, xmlEscape(logPath), xmlEscape(logPath))
 }
 
 func renderSystemdUnit(binPath, controlURL, workerID, labels string, maxConc int32) string {
@@ -264,11 +388,11 @@ After=network-online.target
 
 [Service]
 Type=simple
-ExecStart=%s worker --control-url %s --worker-id %s --labels "%s" --max-concurrency %d
+ExecStart=%s worker --control-url %s --worker-id %s --labels %s --max-concurrency %d
 Restart=always
 RestartSec=3
 
 [Install]
 WantedBy=default.target
-`, binPath, controlURL, workerID, labels, maxConc)
+`, systemdQuote(binPath), systemdQuote(controlURL), systemdQuote(workerID), systemdQuote(labels), maxConc)
 }

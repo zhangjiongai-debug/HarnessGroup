@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-private struct ActivePortForwardItem: Identifiable {
+struct ActivePortForwardItem: Identifiable {
     let id = UUID()
     let workerId: String
     let localPort: UInt16
@@ -10,29 +10,184 @@ private struct ActivePortForwardItem: Identifiable {
     var activeConnections: Int = 0
 }
 
+/// Endpoint-scoped manager that keeps QUIC port forwards and PTY sessions alive across inspector tab switches.
+@MainActor
+final class DirectToolsManager: ObservableObject {
+    @Published var localPortText: String = "13000"
+    @Published var remotePortText: String = "3000"
+    @Published var forwards: [ActivePortForwardItem] = []
+    @Published var forwardError: String?
+
+    @Published var ptyCwd: String = ""
+    @Published var ptySession: QuicPtySession?
+    @Published var ptyOutput: String = ""
+    @Published var ptyStatus: String = "未连接"
+    @Published var ptyError: String?
+    private var ptyReadTask: Task<Void, Never>?
+
+    func startPortForward(worker: QuicDirectInfoDTO, client: HarnessConnectClient, sessionID: String) async {
+        forwardError = nil
+        guard let lPort = UInt16(localPortText.trimmingCharacters(in: .whitespacesAndNewlines)), lPort > 0 else {
+            forwardError = "请输入有效的本地端口（1–65535）"
+            return
+        }
+        guard let rPort = UInt16(remotePortText.trimmingCharacters(in: .whitespacesAndNewlines)), rPort > 0 else {
+            forwardError = "请输入有效的节点端口（1–65535）"
+            return
+        }
+        if forwards.contains(where: { $0.localPort == lPort }) {
+            forwardError = "本地端口 \(lPort) 已经在映射中"
+            return
+        }
+        do {
+            let fwd = try QuicPortForwarder(
+                fetchTicket: {
+                    guard let direct = try await client.fetchDirectInfo(
+                        sessionID: sessionID, workerID: worker.workerId, capability: "port_forward"
+                    ).direct else { throw QuicDirectError.signalingUnavailable }
+                    return direct
+                },
+                localPort: lPort,
+                remoteHost: "127.0.0.1",
+                remotePort: rPort,
+                onStatsChanged: { [weak self] count in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        if let idx = self.forwards.firstIndex(where: { $0.localPort == lPort }) {
+                            self.forwards[idx].activeConnections = count
+                        }
+                    }
+                }
+            )
+            try await fwd.start()
+            forwards.append(ActivePortForwardItem(
+                workerId: worker.workerId,
+                localPort: lPort,
+                remotePort: rPort,
+                forwarder: fwd
+            ))
+        } catch {
+            forwardError = "开启端口映射失败：\(error.localizedDescription)"
+        }
+    }
+
+    func stopPortForward(_ id: UUID) {
+        if let idx = forwards.firstIndex(where: { $0.id == id }) {
+            forwards[idx].forwarder.stop()
+            forwards.remove(at: idx)
+        }
+    }
+
+    func connectPty(worker: QuicDirectInfoDTO, client: HarnessConnectClient, sessionID: String) async {
+        ptyError = nil
+        disconnectPty()
+        ptyStatus = "正在连接…"
+        do {
+            guard let direct = try await client.fetchDirectInfo(
+                sessionID: sessionID, workerID: worker.workerId, capability: "pty"
+            ).direct else { throw QuicDirectError.signalingUnavailable }
+            let session = try await QuicPtySession.open(
+                info: direct,
+                cwd: ptyCwd.trimmingCharacters(in: .whitespacesAndNewlines),
+                cols: 100,
+                rows: 28
+            )
+            ptySession = session
+            ptyStatus = "QUIC 直连 (\(session.shell))"
+            ptyOutput = "[已直连 \(worker.hostname.isEmpty ? worker.workerId : worker.hostname) · \(session.cwd)]\n"
+            ptyReadTask = Task { [weak self] in
+                do {
+                    for try await event in session.outputStream() {
+                        if Task.isCancelled { break }
+                        guard let self else { break }
+                        switch event {
+                        case .data(let raw):
+                            let text = Self.stripAnsi(String(decoding: raw, as: UTF8.self))
+                            self.appendPtyOutput(text)
+                        case .exited(let code):
+                            self.appendPtyOutput("\n[进程已退出，退出码 \(code)]\n")
+                            self.ptyStatus = "已退出 (\(code))"
+                            self.ptySession = nil
+                        }
+                    }
+                } catch {
+                    if !Task.isCancelled, let self {
+                        self.ptyError = error.localizedDescription
+                        self.ptyStatus = "连接中断"
+                        self.ptySession = nil
+                    }
+                }
+            }
+        } catch {
+            ptyError = error.localizedDescription
+            ptyStatus = "连接失败"
+        }
+    }
+
+    func disconnectPty() {
+        ptyReadTask?.cancel()
+        ptyReadTask = nil
+        ptySession?.close()
+        ptySession = nil
+        ptyStatus = "未连接"
+    }
+
+    func disconnectAll() {
+        disconnectPty()
+        for item in forwards {
+            item.forwarder.stop()
+        }
+        forwards.removeAll()
+    }
+
+    func sendPtyLine(_ line: String) {
+        guard let session = ptySession else { return }
+        Task {
+            do {
+                try await session.sendText(line + "\n")
+            } catch {
+                ptyError = error.localizedDescription
+            }
+        }
+    }
+
+    func sendInterrupt() {
+        Task { try? await ptySession?.sendInput(Data([0x03])) }
+    }
+
+    private func appendPtyOutput(_ chunk: String) {
+        ptyOutput += chunk
+        let maxChars = 40_000
+        if ptyOutput.count > maxChars {
+            ptyOutput = String(ptyOutput.suffix(maxChars))
+        }
+    }
+
+    private static func stripAnsi(_ input: String) -> String {
+        let cleaned = input.replacingOccurrences(of: "\r\n", with: "\n")
+        let pattern = #"\u{001B}(?:\[[0-9;?]*[ -/]*[@-~]|\][^\u{0007}\u{001B}]*(?:\u{0007}|\u{001B}\\))"#
+        return cleaned.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+    }
+}
+
 /// Inspector tab for Scenario 3: QUIC Direct Port Forwarding + Interactive PTY Terminal.
 struct DirectToolsView: View {
     @EnvironmentObject var store: EndpointStore
+
+    var body: some View {
+        DirectToolsContentView(manager: store.directToolsManager(for: store.selectedEndpointID))
+    }
+}
+
+private struct DirectToolsContentView: View {
+    @EnvironmentObject var store: EndpointStore
+    @ObservedObject var manager: DirectToolsManager
 
     @State private var workers: [QuicDirectInfoDTO] = []
     @State private var selectedWorkerID: String = ""
     @State private var loading = false
     @State private var statusMessage: String?
-
-    // Scenario 3A: Port Forwarding
-    @State private var localPortText: String = "13000"
-    @State private var remotePortText: String = "3000"
-    @State private var forwards: [ActivePortForwardItem] = []
-    @State private var forwardError: String?
-
-    // Scenario 3B: Interactive PTY
-    @State private var ptyCwd: String = ""
-    @State private var ptySession: QuicPtySession?
-    @State private var ptyReadTask: Task<Void, Never>?
-    @State private var ptyOutput: String = ""
     @State private var ptyInput: String = ""
-    @State private var ptyStatus: String = "未连接"
-    @State private var ptyError: String?
 
     private var selectedWorker: QuicDirectInfoDTO? {
         workers.first(where: { $0.workerId == selectedWorkerID }) ?? workers.first
@@ -51,13 +206,6 @@ struct DirectToolsView: View {
         }
         .task(id: "\(store.selectedEndpointID)/\(store.selectedSessionID)") {
             await refreshDirectWorkers()
-        }
-        .onDisappear {
-            disconnectPty()
-            for item in forwards {
-                item.forwarder.stop()
-            }
-            forwards.removeAll()
         }
     }
 
@@ -132,34 +280,36 @@ struct DirectToolsView: View {
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 6) {
-                TextField("本地端口", text: $localPortText)
+                TextField("本地端口", text: $manager.localPortText)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
                     .frame(width: 78)
                 Image(systemName: "arrow.right")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                TextField("节点端口", text: $remotePortText)
+                TextField("节点端口", text: $manager.remotePortText)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
                     .frame(width: 78)
                 Button("开启映射") {
-                    Task { await startPortForward() }
+                    guard let worker = selectedWorker, let client = store.activeClient else { return }
+                    let sid = store.selectedSessionID
+                    Task { await manager.startPortForward(worker: worker, client: client, sessionID: sid) }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(selectedWorker == nil)
             }
 
-            if let err = forwardError, !err.isEmpty {
+            if let err = manager.forwardError, !err.isEmpty {
                 Text(err)
                     .font(.caption2)
                     .foregroundStyle(.red)
             }
 
-            if !forwards.isEmpty {
+            if !manager.forwards.isEmpty {
                 VStack(spacing: 6) {
-                    ForEach(forwards) { item in
+                    ForEach(manager.forwards) { item in
                         HStack(spacing: 8) {
                             Circle()
                                 .fill(Color.green)
@@ -178,7 +328,7 @@ struct DirectToolsView: View {
                             .buttonStyle(.bordered)
                             .controlSize(.mini)
                             Button("停止") {
-                                stopPortForward(item.id)
+                                manager.stopPortForward(item.id)
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.mini)
@@ -201,26 +351,28 @@ struct DirectToolsView: View {
                 Label("交互式 PTY 终端", systemImage: "terminal")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Text(ptyStatus)
+                Text(manager.ptyStatus)
                     .font(.caption2)
-                    .foregroundStyle(ptySession != nil ? .green : .secondary)
+                    .foregroundStyle(manager.ptySession != nil ? .green : .secondary)
             }
 
             HStack(spacing: 6) {
-                TextField("初始工作目录（可选，留空默认主目录）", text: $ptyCwd)
+                TextField("初始工作目录（可选，留空默认主目录）", text: $manager.ptyCwd)
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
-                    .disabled(ptySession != nil)
-                if ptySession == nil {
+                    .disabled(manager.ptySession != nil)
+                if manager.ptySession == nil {
                     Button("连接终端") {
-                        Task { await connectPty() }
+                        guard let worker = selectedWorker, let client = store.activeClient else { return }
+                        let sid = store.selectedSessionID
+                        Task { await manager.connectPty(worker: worker, client: client, sessionID: sid) }
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                     .disabled(selectedWorker == nil)
                 } else {
                     Button("断开") {
-                        disconnectPty()
+                        manager.disconnectPty()
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -228,7 +380,7 @@ struct DirectToolsView: View {
                 }
             }
 
-            if let err = ptyError, !err.isEmpty {
+            if let err = manager.ptyError, !err.isEmpty {
                 Text(err)
                     .font(.caption2)
                     .foregroundStyle(.red)
@@ -236,9 +388,9 @@ struct DirectToolsView: View {
 
             ScrollViewReader { proxy in
                 ScrollView {
-                    Text(ptyOutput.isEmpty ? "点击「连接终端」通过 QUIC 直连打开工作节点的交互式 Shell。" : ptyOutput)
+                    Text(manager.ptyOutput.isEmpty ? "点击「连接终端」通过 QUIC 直连打开工作节点的交互式 Shell。" : manager.ptyOutput)
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(ptyOutput.isEmpty ? Color.secondary : Color.green.opacity(0.92))
+                        .foregroundStyle(manager.ptyOutput.isEmpty ? Color.secondary : Color.green.opacity(0.92))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                         .padding(8)
@@ -251,7 +403,7 @@ struct DirectToolsView: View {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
                 )
-                .onChange(of: ptyOutput) { _, _ in
+                .onChange(of: manager.ptyOutput) { _, _ in
                     proxy.scrollTo("ptyBottom", anchor: .bottom)
                 }
             }
@@ -261,7 +413,7 @@ struct DirectToolsView: View {
                     .textFieldStyle(.roundedBorder)
                     .controlSize(.small)
                     .font(.system(size: 12, design: .monospaced))
-                    .disabled(ptySession == nil)
+                    .disabled(manager.ptySession == nil)
                     .onSubmit {
                         sendPtyLine()
                     }
@@ -270,15 +422,15 @@ struct DirectToolsView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .disabled(ptySession == nil)
+                .disabled(manager.ptySession == nil)
                 Button("Ctrl+C") {
-                    Task { try? await ptySession?.sendInput(Data([0x03])) }
+                    manager.sendInterrupt()
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .disabled(ptySession == nil)
+                .disabled(manager.ptySession == nil)
                 Button("清屏") {
-                    ptyOutput = ""
+                    manager.ptyOutput = ""
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.small)
@@ -318,63 +470,6 @@ struct DirectToolsView: View {
         }
     }
 
-    private func startPortForward() async {
-        forwardError = nil
-        guard let worker = selectedWorker else { return }
-        guard let lPort = UInt16(localPortText.trimmingCharacters(in: .whitespacesAndNewlines)), lPort > 0 else {
-            forwardError = "请输入有效的本地端口（1–65535）"
-            return
-        }
-        guard let rPort = UInt16(remotePortText.trimmingCharacters(in: .whitespacesAndNewlines)), rPort > 0 else {
-            forwardError = "请输入有效的节点端口（1–65535）"
-            return
-        }
-        if forwards.contains(where: { $0.localPort == lPort }) {
-            forwardError = "本地端口 \(lPort) 已经在映射中"
-            return
-        }
-        do {
-            let itemID = UUID()
-            guard let client = store.activeClient else { throw QuicDirectError.signalingUnavailable }
-            let sessionID = store.selectedSessionID
-            let fwd = try QuicPortForwarder(
-                fetchTicket: {
-                    guard let direct = try await client.fetchDirectInfo(
-                        sessionID: sessionID, workerID: worker.workerId, capability: "port_forward"
-                    ).direct else { throw QuicDirectError.signalingUnavailable }
-                    return direct
-                },
-                localPort: lPort,
-                remoteHost: "127.0.0.1",
-                remotePort: rPort,
-                onStatsChanged: { count in
-                    Task { @MainActor in
-                        if let idx = forwards.firstIndex(where: { $0.localPort == lPort }) {
-                            forwards[idx].activeConnections = count
-                        }
-                    }
-                }
-            )
-            try await fwd.start()
-            _ = itemID
-            forwards.append(ActivePortForwardItem(
-                workerId: worker.workerId,
-                localPort: lPort,
-                remotePort: rPort,
-                forwarder: fwd
-            ))
-        } catch {
-            forwardError = "开启端口映射失败：\(error.localizedDescription)"
-        }
-    }
-
-    private func stopPortForward(_ id: UUID) {
-        if let idx = forwards.firstIndex(where: { $0.id == id }) {
-            forwards[idx].forwarder.stop()
-            forwards.remove(at: idx)
-        }
-    }
-
     private func openLocalForwardedPort(_ port: UInt16) {
         var comps = URLComponents()
         comps.scheme = "http"
@@ -385,86 +480,9 @@ struct DirectToolsView: View {
         }
     }
 
-    private func connectPty() async {
-        ptyError = nil
-        disconnectPty()
-        guard let worker = selectedWorker else { return }
-        ptyStatus = "正在连接…"
-        do {
-            guard let client = store.activeClient,
-                  let direct = try await client.fetchDirectInfo(
-                    sessionID: store.selectedSessionID, workerID: worker.workerId, capability: "pty"
-                  ).direct else { throw QuicDirectError.signalingUnavailable }
-            let session = try await QuicPtySession.open(
-                info: direct,
-                cwd: ptyCwd.trimmingCharacters(in: .whitespacesAndNewlines),
-                cols: 100,
-                rows: 28
-            )
-            ptySession = session
-            ptyStatus = "QUIC 直连 (\(session.shell))"
-            ptyOutput = "[已直连 \(worker.hostname.isEmpty ? worker.workerId : worker.hostname) · \(session.cwd)]\n"
-            ptyReadTask = Task {
-                do {
-                    for try await event in session.outputStream() {
-                        if Task.isCancelled { break }
-                        switch event {
-                        case .data(let raw):
-                            let text = Self.stripAnsi(String(decoding: raw, as: UTF8.self))
-                            appendPtyOutput(text)
-                        case .exited(let code):
-                            appendPtyOutput("\n[进程已退出，退出码 \(code)]\n")
-                            ptyStatus = "已退出 (\(code))"
-                            ptySession = nil
-                        }
-                    }
-                } catch {
-                    if !Task.isCancelled {
-                        ptyError = error.localizedDescription
-                        ptyStatus = "连接中断"
-                        ptySession = nil
-                    }
-                }
-            }
-        } catch {
-            ptyError = error.localizedDescription
-            ptyStatus = "连接失败"
-        }
-    }
-
-    private func disconnectPty() {
-        ptyReadTask?.cancel()
-        ptyReadTask = nil
-        ptySession?.close()
-        ptySession = nil
-        ptyStatus = "未连接"
-    }
-
     private func sendPtyLine() {
-        guard let session = ptySession else { return }
         let line = ptyInput
         ptyInput = ""
-        Task {
-            do {
-                try await session.sendText(line + "\n")
-            } catch {
-                ptyError = error.localizedDescription
-            }
-        }
-    }
-
-    private func appendPtyOutput(_ chunk: String) {
-        ptyOutput += chunk
-        let maxChars = 40_000
-        if ptyOutput.count > maxChars {
-            ptyOutput = String(ptyOutput.suffix(maxChars))
-        }
-    }
-
-    /// Strips basic ANSI CSI/OSC escape sequences so plain SwiftUI Text renders cleanly.
-    private static func stripAnsi(_ input: String) -> String {
-        let cleaned = input.replacingOccurrences(of: "\r\n", with: "\n")
-        let pattern = #"\u{001B}(?:\[[0-9;?]*[ -/]*[@-~]|\][^\u{0007}\u{001B}]*(?:\u{0007}|\u{001B}\\))"#
-        return cleaned.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        manager.sendPtyLine(line)
     }
 }

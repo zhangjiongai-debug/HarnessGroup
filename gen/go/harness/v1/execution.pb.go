@@ -727,8 +727,10 @@ type TaskDispatchBundle struct {
 	// Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
 	ChatOnly      bool              `protobuf:"varint,26,opt,name=chat_only,json=chatOnly,proto3" json:"chat_only,omitempty"`
 	PreviousTasks []*BackgroundTask `protobuf:"bytes,27,rep,name=previous_tasks,json=previousTasks,proto3" json:"previous_tasks,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+	CollaborationToken string `protobuf:"bytes,28,opt,name=collaboration_token,json=collaborationToken,proto3" json:"collaboration_token,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *TaskDispatchBundle) Reset() {
@@ -948,6 +950,13 @@ func (x *TaskDispatchBundle) GetPreviousTasks() []*BackgroundTask {
 		return x.PreviousTasks
 	}
 	return nil
+}
+
+func (x *TaskDispatchBundle) GetCollaborationToken() string {
+	if x != nil {
+		return x.CollaborationToken
+	}
+	return ""
 }
 
 // Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
@@ -5330,7 +5339,7 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x0fWorkspaceSource\x12,\n" +
 	"\x03git\x18\x01 \x01(\v2\x18.harness.v1.GitWorkspaceH\x00R\x03git\x12%\n" +
 	"\rempty_scratch\x18\x03 \x01(\bH\x00R\femptyScratchB\x06\n" +
-	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xb1\n" +
+	"\x04kindJ\x04\b\x02\x10\x03R\x0elocal_dir_path\"\xe2\n" +
 	"\n" +
 	"\x12TaskDispatchBundle\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x1d\n" +
@@ -5365,7 +5374,8 @@ const file_harness_v1_execution_proto_rawDesc = "" +
 	"\x0esession_grants\x18\x18 \x03(\v2\x18.harness.v1.SessionGrantR\rsessionGrants\x121\n" +
 	"\aarchive\x18\x19 \x03(\v2\x17.harness.v1.ChatMessageR\aarchive\x12\x1b\n" +
 	"\tchat_only\x18\x1a \x01(\bR\bchatOnly\x12A\n" +
-	"\x0eprevious_tasks\x18\x1b \x03(\v2\x1a.harness.v1.BackgroundTaskR\rpreviousTasks\"\xef\t\n" +
+	"\x0eprevious_tasks\x18\x1b \x03(\v2\x1a.harness.v1.BackgroundTaskR\rpreviousTasks\x12/\n" +
+	"\x13collaboration_token\x18\x1c \x01(\tR\x12collaborationToken\"\xef\t\n" +
 	"\x10TaskCommitBundle\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +

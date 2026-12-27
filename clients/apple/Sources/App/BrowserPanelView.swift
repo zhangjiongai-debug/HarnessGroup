@@ -116,7 +116,7 @@ struct BrowserPanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             strip
-            if userControls && !docked {
+            if userControls && !(docked && store.browserFloating) {
                 navigationBar
             }
             ZStack(alignment: .bottom) {
@@ -181,6 +181,16 @@ struct BrowserPanelView: View {
                     .fixedSize()
             }
             Spacer(minLength: 4)
+            if docked && userControls && !store.browserFloating {
+                Button("弹出窗口操作") {
+                    store.reopenBrowserFloat()
+                }
+                .font(.caption)
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("重新弹出悬浮窗口进行操作")
+            }
+
             Button(userControls ? "交还 AI" : "接管") {
                 store.setBrowserController(userControls ? .ai : .user)
             }
@@ -296,7 +306,7 @@ struct BrowserPanelView: View {
             RemoteBrowserCanvas(
                 image: frames.image,
                 pageSize: frames.size,
-                interactive: userControls && !docked,
+                interactive: userControls && !(docked && store.browserFloating),
                 onInput: { input in store.sendBrowserInput(input) }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

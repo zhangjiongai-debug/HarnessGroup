@@ -670,28 +670,181 @@ pub fn key_events(k: BrowserKey, modifiers: i32) -> [Value; 2] {
     [down, up]
 }
 
-/// "jd.com" -> https://jd.com, "http://x" kept, plain words -> Bing search.
-pub fn normalize_browser_url(raw: &str) -> Option<String> {
+fn strip_ipv6_brackets(host: &str) -> &str {
+    host.strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(host)
+}
+
+fn is_blocked_metadata_ipv4(ip: std::net::Ipv4Addr) -> bool {
+    let o = ip.octets();
+    // Link-local 169.254.0.0/16 (AWS/GCP/Azure IMDS 169.254.169.254, ECS 169.254.170.2)
+    // and Alibaba Cloud metadata 100.100.100.200.
+    (o[0] == 169 && o[1] == 254) || o == [100, 100, 100, 200]
+}
+
+fn is_blocked_metadata_host(host: &str) -> bool {
+    let normalized = strip_ipv6_brackets(host)
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if matches!(
+        normalized.as_str(),
+        "metadata.google.internal"
+            | "metadata.goog"
+            | "metadata.azure.internal"
+            | "metadata.tencentyun.com"
+            | "metadata.aliyun.internal"
+            | "instance-data"
+            | "metadata"
+    ) {
+        return true;
+    }
+    if let Ok(ip) = normalized.parse::<std::net::IpAddr>() {
+        return match ip {
+            std::net::IpAddr::V4(v4) => is_blocked_metadata_ipv4(v4),
+            std::net::IpAddr::V6(v6) => {
+                if let Some(v4) = v6.to_ipv4_mapped() {
+                    return is_blocked_metadata_ipv4(v4);
+                }
+                let segs = v6.segments();
+                // AWS IPv6 IMDS fd00:ec2::254 or link-local fe80::/10
+                v6 == "fd00:ec2::254".parse::<std::net::Ipv6Addr>().unwrap()
+                    || (segs[0] & 0xffc0) == 0xfe80
+            }
+        };
+    }
+    false
+}
+
+/// Returns true if the URL's host is loopback, link-local, or private/internal network.
+pub fn is_private_or_loopback_host(url_str: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(url_str) else {
+        return false;
+    };
+    let Some(raw_host) = parsed.host_str() else {
+        return false;
+    };
+    let host = strip_ipv6_brackets(raw_host)
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+    {
+        return true;
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return match ip {
+            std::net::IpAddr::V4(v4) => {
+                let o = v4.octets();
+                v4.is_loopback()
+                    || v4.is_private()
+                    || v4.is_link_local()
+                    || v4.is_unspecified()
+                    || (o[0] == 100 && (o[1] & 0b1100_0000) == 64) // 100.64.0.0/10 CGNAT
+            }
+            std::net::IpAddr::V6(v6) => {
+                if let Some(v4) = v6.to_ipv4_mapped() {
+                    let o = v4.octets();
+                    return v4.is_loopback()
+                        || v4.is_private()
+                        || v4.is_link_local()
+                        || v4.is_unspecified()
+                        || (o[0] == 100 && (o[1] & 0b1100_0000) == 64);
+                }
+                let segs = v6.segments();
+                v6.is_loopback()
+                    || v6.is_unspecified()
+                    || (segs[0] & 0xfe00) == 0xfc00 // fc00::/7 ULA
+                    || (segs[0] & 0xffc0) == 0xfe80 // fe80::/10 link-local
+            }
+        };
+    }
+    false
+}
+
+/// Validates and normalizes a browser navigation target.
+/// Only `http://` and `https://` URLs are allowed; `file://`, `chrome://`, `data:`,
+/// `javascript:`, and cloud metadata / link-local hosts are rejected.
+pub fn validate_browser_url(raw: &str) -> Result<String, String> {
     let s = raw.trim();
     if s.is_empty() {
-        return None;
+        return Err("浏览器导航 URL 不能为空".to_string());
     }
     if let Ok(parsed) = reqwest::Url::parse(s) {
-        if matches!(
-            parsed.scheme().to_ascii_lowercase().as_str(),
-            "http" | "https" | "about" | "file" | "data"
-        ) {
-            return Some(parsed.to_string());
+        let scheme = parsed.scheme().to_ascii_lowercase();
+        if matches!(scheme.as_str(), "http" | "https") {
+            let Some(host) = parsed.host_str() else {
+                return Err("浏览器导航 URL 缺少主机名".to_string());
+            };
+            if is_blocked_metadata_host(host) {
+                return Err(format!(
+                    "禁止浏览器访问云元数据或链路本地地址: {host}"
+                ));
+            }
+            return Ok(parsed.to_string());
+        }
+        if s.contains("://")
+            || matches!(
+                scheme.as_str(),
+                "file"
+                    | "chrome"
+                    | "chrome-extension"
+                    | "devtools"
+                    | "data"
+                    | "javascript"
+                    | "view-source"
+                    | "about"
+                    | "blob"
+                    | "ftp"
+                    | "ws"
+                    | "wss"
+            )
+        {
+            return Err(format!(
+                "禁止浏览器访问不安全的协议: {scheme}"
+            ));
         }
     }
     if !s.contains(char::is_whitespace) && s.contains('.') {
         if let Ok(parsed) = reqwest::Url::parse(&format!("https://{s}")) {
-            if parsed.host_str().is_some() {
-                return Some(parsed.to_string());
+            if let Some(host) = parsed.host_str() {
+                if is_blocked_metadata_host(host) {
+                    return Err(format!(
+                        "禁止浏览器访问云元数据或链路本地地址: {host}"
+                    ));
+                }
+                return Ok(parsed.to_string());
             }
         }
     }
-    let mut search = reqwest::Url::parse("https://www.bing.com/search").ok()?;
+    let mut search = reqwest::Url::parse("https://www.bing.com/search")
+        .map_err(|e| format!("构造搜索 URL 失败: {e}"))?;
     search.query_pairs_mut().append_pair("q", s);
-    Some(search.to_string())
+    Ok(search.to_string())
+}
+
+/// Returns true if a runtime page URL (after redirects or popups) is permitted.
+pub fn is_allowed_runtime_navigation_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("about:blank") {
+        return true;
+    }
+    let Ok(parsed) = reqwest::Url::parse(trimmed) else {
+        return false;
+    };
+    let scheme = parsed.scheme().to_ascii_lowercase();
+    if !matches!(scheme.as_str(), "http" | "https") {
+        return false;
+    }
+    parsed
+        .host_str()
+        .is_some_and(|h| !is_blocked_metadata_host(h))
+}
+
+/// "jd.com" -> https://jd.com, "http://x" kept, plain words -> Bing search.
+/// Rejects disallowed schemes (`file://`, `chrome://`, `data:`, etc.) and cloud metadata hosts.
+pub fn normalize_browser_url(raw: &str) -> Option<String> {
+    validate_browser_url(raw).ok()
 }

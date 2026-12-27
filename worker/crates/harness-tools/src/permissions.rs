@@ -446,8 +446,36 @@ pub fn evaluate_permission(
             "工具 {tool_name} 未启用：请在设置中开启「启用 AI 浏览器」"
         ));
     }
+    if browser
+        && policy
+            .sandbox
+            .as_ref()
+            .is_some_and(|s| s.enabled && !s.allow_network)
+    {
+        return Deny(
+            "当前沙箱策略禁止网络访问，无法执行浏览器工具（请在沙箱设置中开启「允许联网」）"
+                .into(),
+        );
+    }
     if readonly && (write || mcp || browser_mutating) {
         return Deny(format!("只读模式下禁止调用 {tool_name}"));
+    }
+    if tool_name == "browser_navigate" {
+        if let Some(raw_url) = input["url"].as_str() {
+            match crate::browser::snapshot::validate_browser_url(raw_url) {
+                Err(reason) => return Deny(reason),
+                Ok(normalized) => {
+                    if crate::browser::snapshot::is_private_or_loopback_host(&normalized) && !auto {
+                        return Ask {
+                            reason: format!(
+                                "浏览器请求访问本地或内网地址 {normalized}，需要授权"
+                            ),
+                            suggested_prefix: String::new(),
+                        };
+                    }
+                }
+            }
+        }
     }
     if tool_name == "bash" {
         let cmd = input["command"].as_str().unwrap_or_default();

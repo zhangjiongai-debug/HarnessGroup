@@ -506,6 +506,7 @@ async fn m02_fetch_large_archive_record_at_session_position() {
     let client = harness_tools::artifacts::ArtifactClient::new(
         format!("{url}/api/v1/artifacts"),
         "session-x".into(),
+        String::new(),
     )
     .unwrap();
     let archive = context::Archive::new(vec![ChatMessage {

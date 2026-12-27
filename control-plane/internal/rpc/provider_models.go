@@ -71,9 +71,36 @@ func (s *CatalogService) ListProviderModels(ctx context.Context, req *connect.Re
 	return connect.NewResponse(&v1.ListProviderModelsResponse{Models: models}), nil
 }
 
+type peerAddrCtxKey struct{}
+
+func withPeerAddr(ctx context.Context, peer string) context.Context {
+	if peer == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, peerAddrCtxKey{}, peer)
+}
+
+func peerAddrFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	if v, ok := ctx.Value(peerAddrCtxKey{}).(string); ok {
+		return v
+	}
+	return ""
+}
+
 func catalogHTTPClient(peer string) *http.Client {
+	return newCatalogHTTPClient(peer, false, 15*time.Second, 0)
+}
+
+func catalogHTTPClientWithTimeout(peer string, responseHeaderTimeout, clientTimeout time.Duration) *http.Client {
+	return newCatalogHTTPClient(peer, true, responseHeaderTimeout, clientTimeout)
+}
+
+func newCatalogHTTPClient(peer string, allowEmptyPeerLocal bool, responseHeaderTimeout, clientTimeout time.Duration) *http.Client {
 	host, _, _ := net.SplitHostPort(peer)
-	local := net.ParseIP(host).IsLoopback()
+	local := (allowEmptyPeerLocal && peer == "") || net.ParseIP(host).IsLoopback()
 	// Check the actual dial address, after DNS resolution. Local desktop clients can
 	// also use a local model server. Never follow redirects with provider credentials.
 	dialer := &net.Dialer{Timeout: 8 * time.Second, Control: func(_, addr string, _ syscall.RawConn) error {
@@ -88,7 +115,8 @@ func catalogHTTPClient(peer string) *http.Client {
 		return nil
 	}}
 	return &http.Client{
-		Transport:     &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: 8 * time.Second, ResponseHeaderTimeout: 15 * time.Second},
+		Timeout:       clientTimeout,
+		Transport:     &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: 8 * time.Second, ResponseHeaderTimeout: responseHeaderTimeout},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }

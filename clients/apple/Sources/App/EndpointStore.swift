@@ -463,25 +463,58 @@ final class EndpointStore: ObservableObject {
     @Published var checkpointMaxScanFiles: Int32 = 2500
     @Published var checkpointExcludedDirs: [String] = []
     @Published var gitStatus: GitWorkspaceStatusDTO?
+    @Published private(set) var changesSessionKey: String = ""
+    @Published private(set) var changesLoadError: String? = nil
+    @Published private(set) var gitStatusSessionKey: String = ""
+    @Published private(set) var gitStatusLoadError: String? = nil
     private var queueRevision = 0
+    private var pendingSessionStateTasks: [DraftKey: (token: UUID, task: Task<Void, Error>)] = [:]
+    private var directToolsManagers: [String: DirectToolsManager] = [:]
+
+    var currentChangesSessionKey: String { "\(selectedEndpointID)/\(selectedSessionID)" }
+    var isChangesSyncedForCurrentSession: Bool {
+        !selectedSessionID.isEmpty && changesSessionKey == currentChangesSessionKey && changesLoadError == nil
+    }
+    var isGitStatusSyncedForCurrentSession: Bool {
+        !selectedSessionID.isEmpty && gitStatusSessionKey == currentChangesSessionKey && gitStatusLoadError == nil
+    }
+
+    func directToolsManager(for endpointID: String) -> DirectToolsManager {
+        if let existing = directToolsManagers[endpointID] { return existing }
+        let created = DirectToolsManager()
+        directToolsManagers[endpointID] = created
+        return created
+    }
 
     func refreshCheckpoints() async {
         guard let client = activeClient, !selectedSessionID.isEmpty else {
             checkpoints = []
             sessionChanges = []
+            changesSessionKey = ""
+            changesLoadError = nil
             return
         }
+        let epID = selectedEndpointID
         let sid = selectedSessionID
+        let rev = selectionRevision
+        let key = "\(epID)/\(sid)"
         do {
             let res = try await client.listCheckpoints(sessionID: sid)
-            guard sid == selectedSessionID else { return }
+            guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return }
             checkpoints = res.checkpoints
             sessionChanges = res.sessionChanges
+            changesSessionKey = key
+            changesLoadError = nil
             checkpointMaxFileBytes = res.maxTrackedFileBytes > 0 ? res.maxTrackedFileBytes : 2_097_152
             checkpointMaxScanFiles = res.maxWorkspaceScanFiles > 0 ? res.maxWorkspaceScanFiles : 2500
             checkpointExcludedDirs = res.excludedDirectories
         } catch {
-            // Keep existing state on transient error
+            guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return }
+            if changesSessionKey != key {
+                checkpoints = []
+                sessionChanges = []
+            }
+            changesLoadError = error.localizedDescription
         }
     }
 
@@ -489,10 +522,15 @@ final class EndpointStore: ObservableObject {
         guard let client = activeClient, !selectedSessionID.isEmpty else {
             throw NSError(domain: "HarnessGroup", code: 1, userInfo: [NSLocalizedDescriptionKey: "未连接到控制层或未选择会话"])
         }
+        let epID = selectedEndpointID
+        let sid = selectedSessionID
+        let rev = selectionRevision
         let target = targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID)
-        let cp = try await client.createManualCheckpoint(sessionID: selectedSessionID, title: title, target: target)
+        let cp = try await client.createManualCheckpoint(sessionID: sid, title: title, target: target)
+        guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return cp }
         await refreshCheckpoints()
-        if let detail = try? await client.getSession(sessionID: selectedSessionID) {
+        if let detail = try? await client.getSession(sessionID: sid),
+           client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev {
             activeSessionDetail = detail
         }
         return cp
@@ -516,15 +554,20 @@ final class EndpointStore: ObservableObject {
         guard let client = activeClient, !selectedSessionID.isEmpty else {
             throw NSError(domain: "HarnessGroup", code: 1, userInfo: [NSLocalizedDescriptionKey: "未连接到控制层或未选择会话"])
         }
+        let epID = selectedEndpointID
+        let sid = selectedSessionID
+        let rev = selectionRevision
         let target = targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID)
         let res = try await client.restoreCheckpoint(
-            sessionID: selectedSessionID,
+            sessionID: sid,
             checkpointID: id,
             rewindMessages: rewindMessages,
             target: target
         )
+        guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return res }
         await refreshCheckpoints()
-        if let detail = try? await client.getSession(sessionID: selectedSessionID) {
+        if let detail = try? await client.getSession(sessionID: sid),
+           client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev {
             activeSessionDetail = detail
         }
         return res
@@ -534,29 +577,54 @@ final class EndpointStore: ObservableObject {
         guard let client = activeClient, !selectedSessionID.isEmpty else {
             throw NSError(domain: "HarnessGroup", code: 1, userInfo: [NSLocalizedDescriptionKey: "未连接到控制层或未选择会话"])
         }
+        let epID = selectedEndpointID
+        let sid = selectedSessionID
+        let rev = selectionRevision
         let target = targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID)
         let res = try await client.revertSessionFiles(
-            sessionID: selectedSessionID,
+            sessionID: sid,
             relativePaths: paths,
             revertAll: revertAll,
             target: target
         )
+        guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return res }
         await refreshCheckpoints()
-        if let detail = try? await client.getSession(sessionID: selectedSessionID) {
+        if let detail = try? await client.getSession(sessionID: sid),
+           client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev {
             activeSessionDetail = detail
         }
         return res
     }
 
     func refreshGitStatus() async throws -> GitWorkspaceStatusDTO {
-        let res = try await runGitAction(.status)
-        if let st = res.status {
-            gitStatus = st
-            return st
+        let epID = selectedEndpointID
+        let sid = selectedSessionID
+        let rev = selectionRevision
+        let key = "\(epID)/\(sid)"
+        do {
+            let res = try await runGitAction(.status)
+            if let st = res.status {
+                if selectedEndpointID == epID && selectedSessionID == sid && selectionRevision == rev {
+                    gitStatus = st
+                    gitStatusSessionKey = key
+                    gitStatusLoadError = nil
+                }
+                return st
+            }
+            let empty = GitWorkspaceStatusDTO()
+            if selectedEndpointID == epID && selectedSessionID == sid && selectionRevision == rev {
+                gitStatus = empty
+                gitStatusSessionKey = key
+                gitStatusLoadError = nil
+            }
+            return empty
+        } catch {
+            if selectedEndpointID == epID && selectedSessionID == sid && selectionRevision == rev {
+                if gitStatusSessionKey != key { gitStatus = nil }
+                gitStatusLoadError = error.localizedDescription
+            }
+            throw error
         }
-        let empty = GitWorkspaceStatusDTO()
-        gitStatus = empty
-        return empty
     }
 
     func runGitAction(
@@ -572,9 +640,13 @@ final class EndpointStore: ObservableObject {
         guard let client = activeClient, !selectedSessionID.isEmpty else {
             throw NSError(domain: "HarnessGroup", code: 1, userInfo: [NSLocalizedDescriptionKey: "未连接到控制层或未选择会话"])
         }
+        let epID = selectedEndpointID
+        let sid = selectedSessionID
+        let rev = selectionRevision
+        let key = "\(epID)/\(sid)"
         let target = targetWorkerID.isEmpty ? nil : ComputeTargetDTO(workerId: targetWorkerID)
         let res = try await client.runGitAction(
-            sessionID: selectedSessionID,
+            sessionID: sid,
             action: action,
             paths: paths,
             all: all,
@@ -585,11 +657,15 @@ final class EndpointStore: ObservableObject {
             targetBranch: targetBranch,
             target: target
         )
+        guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return res }
         if let st = res.status {
             gitStatus = st
+            gitStatusSessionKey = key
+            gitStatusLoadError = nil
         }
         if action != .status && action != .diff && action != .commitDiff {
-            if let detail = try? await client.getSession(sessionID: selectedSessionID) {
+            if let detail = try? await client.getSession(sessionID: sid),
+               client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev {
                 activeSessionDetail = detail
             }
             if action == .discard {
@@ -718,6 +794,8 @@ final class EndpointStore: ObservableObject {
 
     func setPlanMode(_ enabled: Bool, announce: Bool = true) {
         guard !isChatOnly else { return }
+        let prevPlanMode = planMode
+        let prevPending = planPendingApproval
         planMode = enabled
         if !enabled { planPendingApproval = false }
         planModes[sessionStateKey] = enabled
@@ -728,16 +806,42 @@ final class EndpointStore: ObservableObject {
                 : "已退出计划模式，恢复正常执行"
         }
         if supportsSessionState, let client = activeClient, !selectedSessionID.isEmpty {
+            let epID = selectedEndpointID
             let sid = selectedSessionID
+            let rev = selectionRevision
+            let key = draftKey
+            let stateKey = sessionStateKey
             activeSessionDetail?.summary?.planMode = enabled
             if !enabled { activeSessionDetail?.summary?.planPendingApproval = false }
-            Task {
-                if let updated = try? await client.updateSession(
-                    UpdateSessionRequestDTO(sessionId: sid, planMode: enabled)
-                ), client === activeClient {
-                    applyUpdatedSessionSummary(updated)
+            let prior = pendingSessionStateTasks[key]?.task
+            let token = UUID()
+            let task = Task<Void, Error> { @MainActor in
+                defer {
+                    if self.pendingSessionStateTasks[key]?.token == token {
+                        self.pendingSessionStateTasks.removeValue(forKey: key)
+                    }
+                }
+                _ = try? await prior?.value
+                do {
+                    let updated = try await client.updateSession(
+                        UpdateSessionRequestDTO(sessionId: sid, planMode: enabled)
+                    )
+                    if self.client(for: epID) === client {
+                        self.applyUpdatedSessionSummary(updated, endpointID: epID)
+                    }
+                } catch {
+                    if self.client(for: epID) === client, self.selectedEndpointID == epID, self.selectedSessionID == sid, self.selectionRevision == rev {
+                        self.planMode = prevPlanMode
+                        self.planPendingApproval = prevPending
+                        self.planModes[stateKey] = prevPlanMode
+                        self.activeSessionDetail?.summary?.planMode = prevPlanMode
+                        self.activeSessionDetail?.summary?.planPendingApproval = prevPending
+                        self.connectionError = "更新计划模式失败：\(error.localizedDescription)"
+                    }
+                    throw error
                 }
             }
+            pendingSessionStateTasks[key] = (token, task)
         }
     }
 
@@ -753,26 +857,50 @@ final class EndpointStore: ObservableObject {
         guard !isChatOnly else { return }
         let arg = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !arg.isEmpty else { return }
+        let prevGoal = goalCondition
+        let prevStatus = goalStatus
+        let prevUnverified = goalUnverifiedReason
+        let prevPaused = pausedGoals[sessionStateKey]
+        let epID = selectedEndpointID
+        let sid = selectedSessionID
+        let rev = selectionRevision
+        let stateKey = sessionStateKey
         goalCondition = arg
         goalStatus = .active
         goalUnverifiedReason = ""
-        pausedGoals[sessionStateKey] = false
-        goals[sessionStateKey] = arg
+        pausedGoals[stateKey] = false
+        goals[stateKey] = arg
         persistComposerModes()
         composerNotice = "🎯 已设定目标：\(arg)"
-        if supportsSessionState, let client = activeClient, !selectedSessionID.isEmpty {
-            let sid = selectedSessionID
+        if supportsSessionState, let client = activeClient, !sid.isEmpty {
             activeSessionDetail?.summary?.goalCondition = arg
             activeSessionDetail?.summary?.goalStatus = .active
             activeSessionDetail?.summary?.goalPaused = false
             Task {
-                if let updated = try? await client.updateSession(
-                    UpdateSessionRequestDTO(sessionId: sid, goalCondition: arg, goalPaused: false, goalStatus: .active)
-                ), client === activeClient {
-                    applyUpdatedSessionSummary(updated)
-                }
-                if !isRunningTurn {
-                    submitTurn(text: "Work toward this goal: \(arg)", attachments: [])
+                do {
+                    let updated = try await client.updateSession(
+                        UpdateSessionRequestDTO(sessionId: sid, goalCondition: arg, goalPaused: false, goalStatus: .active)
+                    )
+                    if self.client(for: epID) === client {
+                        applyUpdatedSessionSummary(updated, endpointID: epID)
+                    }
+                    guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return }
+                    if !isRunningTurn && !submitting {
+                        submitTurn(text: "Work toward this goal: \(arg)", attachments: [])
+                    }
+                } catch {
+                    if client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev {
+                        goalCondition = prevGoal
+                        goalStatus = prevStatus
+                        goalUnverifiedReason = prevUnverified
+                        pausedGoals[stateKey] = prevPaused
+                        goals[stateKey] = prevGoal
+                        persistComposerModes()
+                        activeSessionDetail?.summary?.goalCondition = prevGoal ?? ""
+                        activeSessionDetail?.summary?.goalStatus = prevStatus
+                        activeSessionDetail?.summary?.goalPaused = prevPaused ?? false
+                        connectionError = "设定目标失败：\(error.localizedDescription)"
+                    }
                 }
             }
         } else if !isRunningTurn {
@@ -886,6 +1014,8 @@ final class EndpointStore: ObservableObject {
                 policy.planMode = planModes[sessionStateKey]
                 policy.goalCondition = goals[sessionStateKey]
                 policy.goalPaused = pausedGoals[sessionStateKey]
+            } else if pendingSessionStateTasks[draftKey] != nil {
+                policy.planMode = planMode
             }
             policy.goalBlockLimit = permissionOverrides.goalBlockLimit
             return policy == ExecutionPolicyDTO() ? nil : policy
@@ -1245,6 +1375,7 @@ final class EndpointStore: ObservableObject {
     }
 
     func removeRemoteEndpoint(_ id: String) {
+        directToolsManagers.removeValue(forKey: id)?.disconnectAll()
         notifications.removeEndpoint(id)
         endpoints.removeAll { $0.id == id }
         endpointStates.removeValue(forKey: id)
@@ -1292,6 +1423,13 @@ final class EndpointStore: ObservableObject {
         liveDraft = nil
         pendingInterrupts = []
         activeSessionDetail = nil
+        checkpoints = []
+        sessionChanges = []
+        gitStatus = nil
+        changesSessionKey = ""
+        changesLoadError = nil
+        gitStatusSessionKey = ""
+        gitStatusLoadError = nil
         submitting = false
         loadingSession = false
         compactStartedAt = nil
@@ -1447,6 +1585,16 @@ final class EndpointStore: ObservableObject {
             }
         } else {
             focusProject(endpointID: endpointID, projectID: projectID, session: sessionID)
+        }
+    }
+
+    /// 跳转到指定会话并同步解析其所属项目（用于跨项目待审批跳转等场景）。
+    func focusSessionResolvingProject(_ sessionID: String) {
+        guard !sessionID.isEmpty else { return }
+        if let found = sessions.first(where: { $0.id == sessionID }), !found.projectId.isEmpty {
+            focusSession(endpointID: selectedEndpointID, projectID: found.projectId, sessionID: sessionID)
+        } else {
+            Task { await selectSession(sessionID) }
         }
     }
 
@@ -1670,7 +1818,9 @@ final class EndpointStore: ObservableObject {
             connectionError = "任务运行中，请在当前任务结束后再绑定或切换项目。"
             return
         }
+        let epID = selectedEndpointID
         let sid = selectedSessionID
+        let rev = selectionRevision
         let targetPID = chatOnly ? SidebarCatalog.defaultProjectID : (projectID ?? SidebarCatalog.defaultProjectID)
         Task {
             do {
@@ -1681,14 +1831,16 @@ final class EndpointStore: ObservableObject {
                         chatOnly: chatOnly
                     )
                 )
-                guard client === activeClient else { return }
+                if self.client(for: epID) === client {
+                    applyUpdatedSessionSummary(summary, endpointID: epID)
+                }
+                guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return }
                 selectedProjectID = summary.projectId
-                applyUpdatedSessionSummary(summary)
                 let refreshed = try await client.getSession(sessionID: sid)
                 let list = try? await client.listSessions()
                 let mems = chatOnly ? [] : ((try? await client.listMemories(projectID: summary.projectId)) ?? [])
                 let sks = chatOnly ? [] : ((try? await client.listSkills(projectID: summary.projectId)) ?? [])
-                guard client === activeClient, sid == selectedSessionID else { return }
+                guard client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev else { return }
                 activeSessionDetail = refreshed
                 applyServerSessionState(refreshed.summary)
                 if let list { sessions = list }
@@ -1701,7 +1853,9 @@ final class EndpointStore: ObservableObject {
                     composerNotice = "当前会话已绑定项目「\(pname)」（已保留对话历史）"
                 }
             } catch {
-                if client === activeClient { connectionError = error.localizedDescription }
+                if client === activeClient, selectedEndpointID == epID, selectedSessionID == sid, selectionRevision == rev {
+                    connectionError = error.localizedDescription
+                }
             }
         }
     }
@@ -1784,6 +1938,14 @@ final class EndpointStore: ObservableObject {
         do {
             let detail = try await client.getSession(sessionID: sessionID)
             guard revision == selectionRevision else { return }
+            if let summary = detail.summary, !summary.projectId.isEmpty, summary.projectId != selectedProjectID {
+                selectedProjectID = summary.projectId
+                let mems = summary.chatOnly ? [] : ((try? await client.listMemories(projectID: summary.projectId)) ?? [])
+                let sks = summary.chatOnly ? [] : ((try? await client.listSkills(projectID: summary.projectId)) ?? [])
+                guard client === activeClient, revision == selectionRevision else { return }
+                memories = mems
+                skills = sks
+            }
             await restoreSessionPreferences(client, sessionID: sessionID, revision: revision)
             guard client === activeClient, selectionRevision == revision else { return }
             activeSessionDetail = detail
@@ -1976,8 +2138,13 @@ final class EndpointStore: ObservableObject {
         req.clientRequestId = UUID().uuidString
         applyTurnSkillSelection(to: &req)
 
+        let pendingState = pendingSessionStateTasks[key]?.task
         Task {
             do {
+                if let pendingState {
+                    try await pendingState.value
+                    guard revision == selectionRevision else { return }
+                }
                 let res = try await client.submitTurn(req)
                 trackResult(RunNotice(endpoint: key.endpoint, session: key.session, run: res.runId), client: client)
                 // A queued response may be waiting for another turn or simply for
@@ -3180,6 +3347,11 @@ extension EndpointStore {
     func dismissBrowserFloat() {
         browserFloatDismissed = true
         refreshBrowserHost(animated: false)
+    }
+
+    func reopenBrowserFloat() {
+        browserFloatDismissed = false
+        refreshBrowserHost(animated: true)
     }
 
     func endBrowserSession() {

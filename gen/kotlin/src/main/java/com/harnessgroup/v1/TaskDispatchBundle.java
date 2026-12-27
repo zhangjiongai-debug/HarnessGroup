@@ -50,6 +50,7 @@ private static final long serialVersionUID = 0L;
     sessionGrants_ = emptyList(com.harnessgroup.v1.SessionGrant.class);
     archive_ = emptyList(com.harnessgroup.v1.ChatMessage.class);
     previousTasks_ = emptyList(com.harnessgroup.v1.BackgroundTask.class);
+    collaborationToken_ = "";
   }
 
   public static final com.google.protobuf.Descriptors.Descriptor
@@ -1155,6 +1156,53 @@ private static final long serialVersionUID = 0L;
     }
   }
 
+  public static final int COLLABORATION_TOKEN_FIELD_NUMBER = 28;
+  @SuppressWarnings("serial")
+  private volatile java.lang.Object collaborationToken_ = "";
+  /**
+   * <pre>
+   * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+   * </pre>
+   *
+   * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+   * @return The collaborationToken.
+   */
+  @java.lang.Override
+  public java.lang.String getCollaborationToken() {
+    java.lang.Object ref = collaborationToken_;
+    if (ref instanceof java.lang.String) {
+      return (java.lang.String) ref;
+    } else {
+      com.google.protobuf.ByteString bs = 
+          (com.google.protobuf.ByteString) ref;
+      java.lang.String s = bs.toStringUtf8();
+      collaborationToken_ = s;
+      return s;
+    }
+  }
+  /**
+   * <pre>
+   * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+   * </pre>
+   *
+   * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+   * @return The bytes for collaborationToken.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getCollaborationTokenBytes() {
+    java.lang.Object ref = collaborationToken_;
+    if (ref instanceof java.lang.String) {
+      com.google.protobuf.ByteString b = 
+          com.google.protobuf.ByteString.copyFromUtf8(
+              (java.lang.String) ref);
+      collaborationToken_ = b;
+      return b;
+    } else {
+      return (com.google.protobuf.ByteString) ref;
+    }
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -1232,6 +1280,9 @@ private static final long serialVersionUID = 0L;
       output.writeBool(26, chatOnly_);
     }
     writePreviousTasksField(output);
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(collaborationToken_)) {
+      com.google.protobuf.GeneratedMessage.writeString(output, 28, collaborationToken_);
+    }
     getUnknownFields().writeTo(output);
   }
   private int computeSerializedSize_0() {
@@ -1380,6 +1431,9 @@ private static final long serialVersionUID = 0L;
           }
           size += 2 * count;
         }
+    if (!com.google.protobuf.GeneratedMessage.isStringEmpty(collaborationToken_)) {
+      size += com.google.protobuf.GeneratedMessage.computeStringSize(28, collaborationToken_);
+    }
     return size;
   }
   @java.lang.Override
@@ -1473,6 +1527,8 @@ private static final long serialVersionUID = 0L;
         != other.getChatOnly()) return false;
     if (!getPreviousTasksList()
         .equals(other.getPreviousTasksList())) return false;
+    if (!getCollaborationToken()
+        .equals(other.getCollaborationToken())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1570,6 +1626,8 @@ private static final long serialVersionUID = 0L;
       hash = (37 * hash) + PREVIOUS_TASKS_FIELD_NUMBER;
       hash = (53 * hash) + getPreviousTasksList().hashCode();
     }
+    hash = (37 * hash) + COLLABORATION_TOKEN_FIELD_NUMBER;
+    hash = (53 * hash) + getCollaborationToken().hashCode();
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -1825,6 +1883,7 @@ private static final long serialVersionUID = 0L;
         previousTasksBuilder_.clear();
       }
       bitField0_ = (bitField0_ & ~0x04000000);;
+      collaborationToken_ = "";
       return this;
     }
 
@@ -2012,6 +2071,10 @@ private static final long serialVersionUID = 0L;
       } else {
         result.previousTasks_ = previousTasksBuilder_.buildProtobufList();
       }
+      }
+      if (((from_bitField0_ & 0x08000000) != 0)) {
+        result.collaborationToken_ = collaborationToken_;
+        ;
       }
       result.bitField0_ |= to_bitField0_;
     }
@@ -2352,6 +2415,11 @@ private static final long serialVersionUID = 0L;
           onChanged();
         }
       }
+      if (!other.getCollaborationToken().isEmpty()) {
+        collaborationToken_ = other.collaborationToken_;
+        bitField0_ |= 0x08000000;
+        onChanged();
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -2587,6 +2655,11 @@ private static final long serialVersionUID = 0L;
               }
               break;
             } // case 218
+            case 226: {
+              collaborationToken_ = input.readStringRequireUtf8();
+              bitField0_ |= 0x08000000;
+              break;
+            } // case 226
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -6324,6 +6397,98 @@ private static final long serialVersionUID = 0L;
       bitField0_ |= 0x04000000;
       onChanged();
       return previousTasksBuilder_;
+    }
+
+    private java.lang.Object collaborationToken_ = "";
+    /**
+     * <pre>
+     * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+     * </pre>
+     *
+     * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+     * @return The collaborationToken.
+     */
+    public java.lang.String getCollaborationToken() {
+      java.lang.Object ref = collaborationToken_;
+      if (!(ref instanceof java.lang.String)) {
+        com.google.protobuf.ByteString bs =
+            (com.google.protobuf.ByteString) ref;
+        java.lang.String s = bs.toStringUtf8();
+        collaborationToken_ = s;
+        return s;
+      } else {
+        return (java.lang.String) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+     * </pre>
+     *
+     * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+     * @return The bytes for collaborationToken.
+     */
+    public com.google.protobuf.ByteString
+        getCollaborationTokenBytes() {
+      java.lang.Object ref = collaborationToken_;
+      if (ref instanceof String) {
+        com.google.protobuf.ByteString b = 
+            com.google.protobuf.ByteString.copyFromUtf8(
+                (java.lang.String) ref);
+        collaborationToken_ = b;
+        return b;
+      } else {
+        return (com.google.protobuf.ByteString) ref;
+      }
+    }
+    /**
+     * <pre>
+     * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+     * </pre>
+     *
+     * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+     * @param value The collaborationToken to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCollaborationToken(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+      collaborationToken_ = value;
+      bitField0_ |= 0x08000000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+     * </pre>
+     *
+     * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCollaborationToken() {
+      collaborationToken_ = getDefaultInstance().getCollaborationToken();
+      bitField0_ = (bitField0_ & ~0x08000000);
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+     * </pre>
+     *
+     * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+     * @param value The bytes for collaborationToken to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCollaborationTokenBytes(
+        com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+      checkByteStringIsUtf8(value);
+      collaborationToken_ = value;
+      bitField0_ |= 0x08000000;
+      onChanged();
+      return this;
     }
 
     // @@protoc_insertion_point(builder_scope:harness.v1.TaskDispatchBundle)

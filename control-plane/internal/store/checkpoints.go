@@ -24,6 +24,8 @@ const (
 	maxDiffRenderedLines     = 600
 )
 
+var ErrIncompleteCheckpointBlobs = errors.New("检查点快照内容不完整（部分文件超出传输上限被截断），未保存不完整的检查点")
+
 var ExcludedCheckpointDirectories = []string{
 	".git", ".build", "node_modules", "target", ".checkpoints", ".transcripts",
 	".task_outputs", ".memory", ".tasks", ".runtime", ".mailboxes",
@@ -57,6 +59,116 @@ type CheckpointRestoreMutation struct {
 type CheckpointRestoreMutationResult struct {
 	MessagesRewound bool
 	MessageCount    int32
+}
+
+func checkpointBlobsCompleteTx(ctx context.Context, tx *sql.Tx, cp *v1.CheckpointRecord) (bool, error) {
+	if cp == nil {
+		return true, nil
+	}
+	needed := make(map[string]struct{})
+	addSnap := func(s *v1.FileSnapshot) {
+		if s != nil && s.State == v1.SnapshotState_SNAPSHOT_STATE_CAPTURED && s.Sha256 != "" {
+			needed[s.Sha256] = struct{}{}
+		}
+	}
+	for _, s := range cp.WorkspaceSnapshot {
+		addSnap(s)
+	}
+	for _, ch := range cp.Changes {
+		if ch != nil {
+			addSnap(ch.Before)
+			addSnap(ch.After)
+		}
+	}
+	if len(needed) == 0 {
+		return true, nil
+	}
+	hashes := make([]string, 0, len(needed))
+	for h := range needed {
+		hashes = append(hashes, h)
+	}
+	const batchSize = 400
+	found := 0
+	for start := 0; start < len(hashes); start += batchSize {
+		end := start + batchSize
+		if end > len(hashes) {
+			end = len(hashes)
+		}
+		chunk := hashes[start:end]
+		placeholders := make([]string, len(chunk))
+		args := make([]any, len(chunk))
+		for i, h := range chunk {
+			placeholders[i] = "?"
+			args[i] = h
+		}
+		var cnt int
+		q := `SELECT COUNT(*) FROM checkpoint_blobs WHERE sha256 IN (` + strings.Join(placeholders, ",") + `)`
+		if err := tx.QueryRowContext(ctx, q, args...).Scan(&cnt); err != nil {
+			return false, err
+		}
+		found += cnt
+	}
+	return found == len(hashes), nil
+}
+
+const inlineDedupPrefix = "inline-dedup:"
+
+func restoreDeduplicatedCommitImages(commit *v1.TaskCommitBundle) {
+	if commit == nil {
+		return
+	}
+	byHash := make(map[string][]byte)
+	collect := func(msgs []*v1.ChatMessage) {
+		for _, m := range msgs {
+			if m == nil {
+				continue
+			}
+			for _, b := range m.Blocks {
+				if img := b.GetImage(); img != nil && len(img.InlineBytes) > 0 {
+					sum := sha256.Sum256(img.InlineBytes)
+					byHash[hex.EncodeToString(sum[:])] = img.InlineBytes
+				}
+			}
+			for _, img := range m.CompactedImages {
+				if img != nil && len(img.InlineBytes) > 0 {
+					sum := sha256.Sum256(img.InlineBytes)
+					byHash[hex.EncodeToString(sum[:])] = img.InlineBytes
+				}
+			}
+		}
+	}
+	collect(commit.FinalMessages)
+	collect(commit.ArchiveDelta)
+	if len(byHash) == 0 {
+		return
+	}
+	restore := func(msgs []*v1.ChatMessage) {
+		for _, m := range msgs {
+			if m == nil {
+				continue
+			}
+			for _, b := range m.Blocks {
+				if img := b.GetImage(); img != nil && len(img.InlineBytes) == 0 && strings.HasPrefix(img.ArtifactId, inlineDedupPrefix) {
+					h := strings.TrimPrefix(img.ArtifactId, inlineDedupPrefix)
+					if raw, ok := byHash[h]; ok {
+						img.InlineBytes = raw
+						img.ArtifactId = ""
+					}
+				}
+			}
+			for _, img := range m.CompactedImages {
+				if img != nil && len(img.InlineBytes) == 0 && strings.HasPrefix(img.ArtifactId, inlineDedupPrefix) {
+					h := strings.TrimPrefix(img.ArtifactId, inlineDedupPrefix)
+					if raw, ok := byHash[h]; ok {
+						img.InlineBytes = raw
+						img.ArtifactId = ""
+					}
+				}
+			}
+		}
+	}
+	restore(commit.FinalMessages)
+	restore(commit.ArchiveDelta)
 }
 
 func saveCheckpointsTx(ctx context.Context, tx *sql.Tx, sessionID, runID string, checkpoints []*v1.CheckpointRecord, blobs []*v1.CheckpointBlob, now int64) error {
@@ -104,6 +216,18 @@ func saveCheckpointsTx(ctx context.Context, tx *sql.Tx, sessionID, runID string,
 	for _, cp := range checkpoints {
 		if cp == nil || cp.Id == "" {
 			continue
+		}
+		if runID != "" || len(blobs) > 0 {
+			ok, err := checkpointBlobsCompleteTx(ctx, tx, cp)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				if runID == "" || cp.Kind == v1.CheckpointKind_CHECKPOINT_KIND_MANUAL || cp.Kind == v1.CheckpointKind_CHECKPOINT_KIND_AUTO_BACKUP {
+					return ErrIncompleteCheckpointBlobs
+				}
+				continue
+			}
 		}
 		identity.Bind(cp)
 		cp.SessionId = sessionID

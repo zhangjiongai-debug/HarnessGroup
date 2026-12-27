@@ -62,7 +62,7 @@ private struct SessionChangesSubtab: View {
     @State private var bannerText: String?
     @State private var bannerIsError = false
 
-    private var busy: Bool { store.isRunningTurn || actionBusy }
+    private var busy: Bool { store.isRunningTurn || actionBusy || !store.isChangesSyncedForCurrentSession }
 
     var body: some View {
         let items = store.sessionChanges
@@ -91,6 +91,11 @@ private struct SessionChangesSubtab: View {
                 }
             }
 
+            if let loadErr = store.changesLoadError {
+                ChangesBanner(text: "加载会话变更失败：\(loadErr)", isError: true) {
+                    Task { await store.refreshCheckpoints() }
+                }
+            }
             if let bannerText {
                 ChangesBanner(text: bannerText, isError: bannerIsError) {
                     self.bannerText = nil
@@ -271,7 +276,7 @@ private struct CheckpointsSubtab: View {
     @State private var bannerText: String?
     @State private var bannerIsError = false
 
-    private var busy: Bool { store.isRunningTurn || actionBusy }
+    private var busy: Bool { store.isRunningTurn || actionBusy || !store.isChangesSyncedForCurrentSession }
 
     var body: some View {
         let records = store.checkpoints
@@ -292,6 +297,11 @@ private struct CheckpointsSubtab: View {
                 .disabled(busy)
             }
 
+            if let loadErr = store.changesLoadError {
+                ChangesBanner(text: "加载检查点失败：\(loadErr)", isError: true) {
+                    Task { await store.refreshCheckpoints() }
+                }
+            }
             if let bannerText {
                 ChangesBanner(text: bannerText, isError: bannerIsError) {
                     self.bannerText = nil
@@ -584,7 +594,7 @@ private struct GitRepositorySubtab: View {
     @State private var pendingDiscard: GitFileItemDTO?
 
     private var status: GitWorkspaceStatusDTO { store.gitStatus ?? GitWorkspaceStatusDTO() }
-    private var busy: Bool { store.isRunningTurn || actionBusy }
+    private var busy: Bool { store.isRunningTurn || actionBusy || !store.isGitStatusSyncedForCurrentSession }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

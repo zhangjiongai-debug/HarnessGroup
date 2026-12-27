@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -266,13 +265,7 @@ Dialogue:
 
 	callCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	client := &http.Client{
-		Transport: &http.Transport{
-			TLSHandshakeTimeout:   8 * time.Second,
-			ResponseHeaderTimeout: 35 * time.Second,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	client := catalogHTTPClientWithTimeout(req.Peer().Addr, 35*time.Second, 0)
 	defer client.CloseIdleConnections()
 
 	rawText, usage, cacheReported, callErr := completeShortTextWithMeta(callCtx, client, ep, "", prompt, 1000)
@@ -426,7 +419,7 @@ func (s *CatalogService) ConsolidateMemories(
 	if pid == "" {
 		pid = "default"
 	}
-	resp, err := s.consolidateMemoriesInternal(ctx, pid, req.Msg.ModelProfileId, "", "", req.Msg.Force, time.Now())
+	resp, err := s.consolidateMemoriesInternal(ctx, pid, req.Msg.ModelProfileId, "", "", req.Peer().Addr, req.Msg.Force, time.Now())
 	if err != nil {
 		if errors.Is(err, store.ErrMemoryConflict) {
 			return nil, connect.NewError(connect.CodeAborted, errors.New("记忆整合期间检测到并发写入，已中止整合以保留最新修改"))
@@ -438,7 +431,7 @@ func (s *CatalogService) ConsolidateMemories(
 
 func (s *CatalogService) consolidateMemoriesInternal(
 	ctx context.Context,
-	projectID, modelProfileID, sessionID, runID string,
+	projectID, modelProfileID, sessionID, runID, peerAddr string,
 	force bool,
 	now time.Time,
 ) (*v1.ConsolidateMemoriesResponse, error) {
@@ -554,13 +547,7 @@ func (s *CatalogService) consolidateMemoriesInternal(
 
 	callCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	client := &http.Client{
-		Transport: &http.Transport{
-			TLSHandshakeTimeout:   8 * time.Second,
-			ResponseHeaderTimeout: 50 * time.Second,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	client := catalogHTTPClientWithTimeout(peerAddr, 50*time.Second, 0)
 	defer client.CloseIdleConnections()
 
 	rawText, usage, cacheReported, callErr := completeShortTextWithMeta(callCtx, client, ep, "", prompt, 3000)

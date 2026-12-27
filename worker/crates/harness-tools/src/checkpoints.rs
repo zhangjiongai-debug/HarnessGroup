@@ -105,6 +105,14 @@ pub fn checked_workspace_path(root: &Path, raw: &str) -> Result<PathBuf, String>
 struct CachedHash {
     mtime_nanos: u128,
     size: u64,
+    #[cfg(unix)]
+    dev: u64,
+    #[cfg(unix)]
+    ino: u64,
+    #[cfg(unix)]
+    ctime_sec: i64,
+    #[cfg(unix)]
+    ctime_nsec: i64,
     snapshot: FileSnapshot,
 }
 
@@ -215,6 +223,14 @@ impl CheckpointTracker {
         std::fs::read(self.blob_path(&s.sha256)).ok()
     }
 
+    /// Actively invalidates cached file hashes after in-place writes/edits (item 29).
+    pub fn invalidate_path(&self, path: &Path) {
+        let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.hash_cache.remove(&canonical);
+        st.hash_cache.remove(path);
+    }
+
     /// Captures a single regular file (<= MAX_TRACKED_FILE_BYTES, not a symlink) into the local content-addressed blob store.
     pub fn capture_file(&self, path: &Path) -> Option<FileSnapshot> {
         let state = match std::fs::symlink_metadata(path) {
@@ -248,12 +264,25 @@ impl CheckpointTracker {
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map(|d| d.as_nanos())
             .unwrap_or(0);
+        #[cfg(unix)]
+        let (dev, ino, ctime_sec, ctime_nsec) = {
+            use std::os::unix::fs::MetadataExt;
+            (meta.dev(), meta.ino(), meta.ctime(), meta.ctime_nsec())
+        };
         let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         {
             let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(cached) = st.hash_cache.get(&canonical) {
+                #[cfg(unix)]
+                let identity_matches = cached.dev == dev
+                    && cached.ino == ino
+                    && cached.ctime_sec == ctime_sec
+                    && cached.ctime_nsec == ctime_nsec;
+                #[cfg(not(unix))]
+                let identity_matches = true;
                 if cached.mtime_nanos == mtime_nanos
                     && cached.size == size
+                    && identity_matches
                     && self.blob_path(&cached.snapshot.sha256).exists()
                 {
                     let mut snap = cached.snapshot.clone();
@@ -292,6 +321,14 @@ impl CheckpointTracker {
             CachedHash {
                 mtime_nanos,
                 size,
+                #[cfg(unix)]
+                dev,
+                #[cfg(unix)]
+                ino,
+                #[cfg(unix)]
+                ctime_sec,
+                #[cfg(unix)]
+                ctime_nsec,
                 snapshot: snap.clone(),
             },
         );
@@ -643,8 +680,8 @@ impl CheckpointTracker {
     }
 
     fn load_blobs(&self, hashes: &BTreeSet<String>) -> Vec<CheckpointBlob> {
-        // Bound total inline blob payload per commit to 24 MiB so we stay well within the 64 MiB tunnel frame limit.
-        const MAX_INLINE_BLOBS_TOTAL: usize = 24 * 1024 * 1024;
+        // Bound total inline blob payload per commit to 40 MiB so we stay well within the 128 MiB tunnel frame limit.
+        const MAX_INLINE_BLOBS_TOTAL: usize = 40 * 1024 * 1024;
         let mut total = 0usize;
         let mut out = Vec::new();
         for h in hashes {

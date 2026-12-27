@@ -44,7 +44,7 @@ func (m *ChatGPTOAuthManager) validateModelOptions(ctx context.Context, ep *v1.M
 	if time.Now().After(snapshot.expires) {
 		lookup, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		client := catalogHTTPClient("")
+		client := catalogHTTPClient(peerAddrFromContext(ctx))
 		defer client.CloseIdleConnections()
 		baseURL := strings.TrimSpace(ep.BaseUrl)
 		if baseURL == "" {

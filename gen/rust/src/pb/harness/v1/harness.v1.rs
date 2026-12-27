@@ -1557,6 +1557,9 @@ pub struct TaskDispatchBundle {
     pub chat_only: bool,
     #[prost(message, repeated, tag="27")]
     pub previous_tasks: ::prost::alloc::vec::Vec<BackgroundTask>,
+    /// Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+    #[prost(string, tag="28")]
+    pub collaboration_token: ::prost::alloc::string::String,
 }
 /// Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.
 #[derive(Clone, PartialEq, ::prost::Message)]

@@ -87,6 +87,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.Handle(clusPath, clusH)
 
 	execSvc := NewExecutionService(st, vault, eb, hub, cfg.PublicURL, oauthMgr, ghAppMgr)
+	execSvc.SetArtifactHandler(artHandler)
 	mux.HandleFunc("/api/v1/collaboration", execSvc.collaboration)
 	mux.HandleFunc(acpPath, execSvc.acpHandler)
 	go execSvc.runTeam(ctx)
@@ -115,14 +116,14 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 				_, _ = catalog.generateSessionTitleInternal(bgCtx, sessionID, runID, plan.auxiliaryID, plan.mainID, plan.peerAddr, false)
 			}
 			if !resolvedChatOnly && plan.auxiliaryID != "" && resolvedProjectID != "" {
-				_, _ = catalog.consolidateMemoriesInternal(bgCtx, resolvedProjectID, plan.auxiliaryID, sessionID, runID, false, time.Now())
+				_, _ = catalog.consolidateMemoriesInternal(bgCtx, resolvedProjectID, plan.auxiliaryID, sessionID, runID, plan.peerAddr, false, time.Now())
 			}
 		}()
 	}
 	tunPath, tunH := harnessv1connect.NewWorkerTunnelServiceHandler(
 		tunnel,
 		connect.WithInterceptors(DiagInterceptor()),
-		connect.WithReadMaxBytes(64*1024*1024),
+		connect.WithReadMaxBytes(128*1024*1024),
 	)
 	mux.Handle(tunPath, tunH)
 

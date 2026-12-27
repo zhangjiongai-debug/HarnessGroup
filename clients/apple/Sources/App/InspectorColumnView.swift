@@ -16,7 +16,7 @@ enum InspectorTab: String, CaseIterable {
     case mcp = "MCP"
     case browser = "浏览器"
 
-    static let topTabs = allCases.filter { $0 != .overview && $0 != .tasks }
+    static let topTabs = allCases
 
     var icon: String {
         switch self {
@@ -77,6 +77,18 @@ struct InspectorColumnView: View {
                                         .padding(.horizontal, 4)
                                         .background(Color.orange, in: Capsule())
                                         .offset(x: 10, y: -4)
+                                } else if item == .tasks {
+                                    let pendingTodos = store.activeSessionDetail?.todos.filter { $0.status != .completed }.count ?? 0
+                                    let runningTasks = store.backgroundTasks.filter { $0.status == "running" }.count
+                                    let taskBadge = pendingTodos + runningTasks
+                                    if taskBadge > 0 {
+                                        Text("\(taskBadge)")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 4)
+                                            .background(Color.accentColor, in: Capsule())
+                                            .offset(x: 10, y: -4)
+                                    }
                                 }
                             }
                             Text(item.rawValue).font(.system(size: 11, weight: .medium))
@@ -317,7 +329,7 @@ struct InspectorColumnView: View {
                     }
                     Spacer()
                     Button("切换") {
-                        Task { await store.selectSession(req.sessionId) }
+                        store.focusSessionResolvingProject(req.sessionId)
                     }
                     .controlSize(.small)
                 }

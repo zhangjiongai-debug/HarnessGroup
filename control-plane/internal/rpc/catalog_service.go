@@ -418,6 +418,9 @@ func (s *CatalogService) UpsertSkill(
 	}
 	saved, err := s.store.UpsertSkill(ctx, req.Msg.ProjectId, req.Msg.Skill, req.Msg.ReplaceBundledFiles)
 	if err != nil {
+		if errors.Is(err, store.ErrSkillScopeConflict) {
+			return nil, connect.NewError(connect.CodePermissionDenied, err)
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&v1.UpsertSkillResponse{Skill: saved}), nil

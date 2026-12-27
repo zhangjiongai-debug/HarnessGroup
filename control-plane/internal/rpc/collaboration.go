@@ -68,7 +68,7 @@ func (s *ExecutionService) bindCollaboration(ctx context.Context, b *v1.TaskDisp
 		}
 	}
 	g.token = "team-v1:" + mode + ":" + uuid.NewString()
-	b.ArtifactUploadToken = g.token
+	b.CollaborationToken = g.token
 	s.tickets.Store(b.RunId, g)
 	return nil
 }
@@ -79,6 +79,7 @@ type boardCommand struct {
 	Input     commandInput
 	Run       string
 	Ticket    string
+	peerAddr  string
 }
 
 func (s *ExecutionService) collaboration(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +91,7 @@ func (s *ExecutionService) collaboration(w http.ResponseWriter, r *http.Request)
 		enc.Encode(map[string]string{"message": "请求格式错误"})
 		return
 	}
+	c.peerAddr = r.RemoteAddr
 	result, err := s.command(r.Context(), c)
 	if err != nil {
 		w.WriteHeader(409)

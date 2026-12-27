@@ -953,13 +953,15 @@ where
         }),
     );
     // Box the run future so the diagnostic wrapper does not grow the stack frame.
-    let result = harness_llm::diagnostics::scope(
+    let mut result = harness_llm::diagnostics::scope(
         ctx.clone(),
         Box::pin(execute_stateless_run_scoped(
             bundle, worker_id, llm, interrupts, browser, cancel, event_sink,
         )),
     )
     .await;
+    deduplicate_commit_images(&mut result);
+    enforce_commit_bundle_budget(&mut result, MAX_COMMIT_BUNDLE_BYTES);
     harness_llm::diagnostics::log(
         "run_end",
         &ctx,
@@ -1035,10 +1037,12 @@ where
     }));
 
     // 1. Materialize stateless workspace & resolve skills (F09: repo > project > global).
-    let planning = bundle
-        .artifact_upload_token
-        .starts_with("team-v1:planning:");
-    let teammate = planning || bundle.artifact_upload_token.starts_with("team-v1:member:");
+    let mut collab_token = std::mem::take(&mut bundle.collaboration_token);
+    if collab_token.is_empty() && bundle.artifact_upload_token.starts_with("team-v1:") {
+        collab_token = std::mem::take(&mut bundle.artifact_upload_token);
+    }
+    let planning = collab_token.starts_with("team-v1:planning:");
+    let teammate = planning || collab_token.starts_with("team-v1:member:");
     let failed_todos = |mut todos: Vec<_>| {
         if harness_tools::todos::settle(&mut todos, "failed") {
             seq.emit(run_event::Payload::TodosUpdated(TodosUpdated {
@@ -1323,19 +1327,19 @@ where
             .collect(),
         );
     }
-    if !bundle.artifact_upload_token.starts_with("team-v1:") {
+    if !collab_token.starts_with("team-v1:") {
         tool_access.team_tools_enabled = false;
         tool_access.task_graph_tools_enabled = false;
         tool_access.schedule_tools_enabled = false;
     }
-    if teammate || !bundle.artifact_upload_token.starts_with("team-v1:lead:") {
+    if teammate || !collab_token.starts_with("team-v1:lead:") {
         tool_access.workflow_tools_enabled = false;
     }
     let mut assignment_finished = false;
     let lead_inbox = !teammate && tool_access.team_tools_enabled;
     let project_client = harness_tools::collaboration::ProjectClient::new(
         &bundle.artifact_upload_base_url,
-        std::mem::take(&mut bundle.artifact_upload_token),
+        collab_token,
         bundle.run_id.clone(),
     );
     let seq_for_mcp = Arc::clone(&seq);
@@ -1369,6 +1373,9 @@ where
         seq_for_mcp.emit(run_event::Payload::McpDiscovery(snap));
     });
     if let Some(browser_mgr) = browser {
+        browser_mgr
+            .bind_session_project(&bundle.session_id, &bundle.project_id)
+            .await;
         let seq_for_browser = Arc::clone(&seq);
         tools = tools.with_browser(bundle.session_id.clone(), browser_mgr, move |st| {
             seq_for_browser.emit(run_event::Payload::BrowserState(st));
@@ -1379,6 +1386,7 @@ where
         tools.artifacts = harness_tools::artifacts::ArtifactClient::new(
             bundle.artifact_upload_base_url,
             bundle.session_id.clone(),
+            bundle.artifact_upload_token.clone(),
         )
         .ok();
     }
@@ -3444,7 +3452,47 @@ fn compact_file_changes_for_commit(file_changes: &mut Vec<FileChangeDiff>) {
     }
 }
 
-/// Ensures `TaskCommitBundle` stays comfortably under the 64 MiB gRPC tunnel frame limit.
+/// Deduplicates identical inline image bytes across `final_messages` (blocks & `compacted_images`)
+/// and `archive_delta` inside a single `TaskCommitBundle` (item 31). The control plane restores
+/// `inline-dedup:<sha256>` references verbatim before persisting, so model inputs are 100% unchanged.
+fn deduplicate_commit_images(commit: &mut TaskCommitBundle) {
+    use sha2::{Digest, Sha256};
+    use std::collections::HashSet;
+
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut dedup_img = |img: &mut ImageRef| {
+        if img.inline_bytes.is_empty() || !img.artifact_id.is_empty() {
+            return;
+        }
+        let hash = format!("{:x}", Sha256::digest(&img.inline_bytes));
+        if !seen.insert(hash.clone()) {
+            img.inline_bytes.clear();
+            img.artifact_id = format!("inline-dedup:{hash}");
+        }
+    };
+    for msg in &mut commit.final_messages {
+        for b in &mut msg.blocks {
+            if let Some(content_block::Kind::Image(img)) = b.kind.as_mut() {
+                dedup_img(img);
+            }
+        }
+        for img in &mut msg.compacted_images {
+            dedup_img(img);
+        }
+    }
+    for msg in &mut commit.archive_delta {
+        for b in &mut msg.blocks {
+            if let Some(content_block::Kind::Image(img)) = b.kind.as_mut() {
+                dedup_img(img);
+            }
+        }
+        for img in &mut msg.compacted_images {
+            dedup_img(img);
+        }
+    }
+}
+
+/// Ensures `TaskCommitBundle` stays comfortably under the tunnel frame limit.
 fn enforce_commit_bundle_budget(commit: &mut TaskCommitBundle, max_bytes: usize) {
     let original_bytes = commit.encoded_len();
     if original_bytes <= max_bytes {

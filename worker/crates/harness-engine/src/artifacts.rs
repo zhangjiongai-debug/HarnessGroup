@@ -121,11 +121,14 @@ async fn upload(
         let stream = ReaderStream::with_capacity(tokio::fs::File::from_std(file), 128 * 1024)
             .inspect_ok(move |chunk| sink.lock().unwrap_or_else(|e| e.into_inner()).update(chunk));
         let response = client
-            .http
-            .put(format!("{}/{id}", client.base))
-            .query(&[("run_id", run), ("filename", name)])
-            .header("Content-Length", len)
-            .body(reqwest::Body::wrap_stream(stream))
+            .with_auth(
+                client
+                    .http
+                    .put(format!("{}/{id}", client.base))
+                    .query(&[("run_id", run), ("filename", name)])
+                    .header("Content-Length", len)
+                    .body(reqwest::Body::wrap_stream(stream)),
+            )
             .send()
             .await;
         let response = match response {
@@ -373,7 +376,7 @@ mod tests {
     async fn scratch_selection_and_quota() -> Result<(), Box<dyn std::error::Error>> {
         let run = Uuid::new_v4().to_string();
         let ws = PreparedWorkspace::materialize(&run, None, &[]).await?;
-        let client = ArtifactClient::new("http://127.0.0.1:0".into(), "session".into())?;
+        let client = ArtifactClient::new("http://127.0.0.1:0".into(), "session".into(), String::new())?;
         std::fs::write(ws.workspace_dir.join("report.txt"), "report")?;
         // An arbitrary scratch file outside outputs/ is not selected.
         assert_eq!(
@@ -408,6 +411,7 @@ mod tests {
         let client = ArtifactClient::new(
             format!("http://{}", listener.local_addr()?),
             "session".into(),
+            String::new(),
         )?;
         let cancel = CancellationToken::new();
         let transfer = deliver(&ws, &[], Some(&client), &run, 100, &cancel);

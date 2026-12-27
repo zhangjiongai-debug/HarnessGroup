@@ -339,6 +339,7 @@ func TestControlPlaneEndToEndStatelessFlow(t *testing.T) {
 	putReq, _ := http.NewRequestWithContext(ctx, http.MethodPut,
 		baseURL+"/api/v1/artifacts/art-test-1?run_id="+subRes.Msg.RunId+"&filename=out.bin",
 		bytes.NewReader(payload))
+	putReq.Header.Set("Authorization", "Bearer "+cp.Artifacts.MintToken(subRes.Msg.SessionId, subRes.Msg.RunId))
 	putResp, err := http.DefaultClient.Do(putReq)
 	if err != nil || putResp.StatusCode != http.StatusOK {
 		t.Fatalf("artifact upload failed: status=%v err=%v", putResp, err)

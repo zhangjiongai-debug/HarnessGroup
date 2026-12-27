@@ -235,7 +235,7 @@ func (s *ExecutionService) CreateManualCheckpoint(
 
 	identity.Bind(cp)
 	if err := s.store.SaveCheckpoint(ctx, sessionID, cp, blobs); err != nil {
-		if errors.Is(err, store.ErrSessionBusy) || errors.Is(err, store.ErrWorkspaceChanged) {
+		if errors.Is(err, store.ErrSessionBusy) || errors.Is(err, store.ErrWorkspaceChanged) || errors.Is(err, store.ErrIncompleteCheckpointBlobs) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -346,7 +346,7 @@ func (s *ExecutionService) GetCheckpointDiff(
 		for _, p := range paths {
 			l, lok := leftMap[p]
 			r, rok := rightMap[p]
-			if lok && rok && l.GetSha256() == r.GetSha256() {
+			if lok && rok && l.GetSha256() == r.GetSha256() && l.GetState() == r.GetState() && l.GetIsExecutable() == r.GetIsExecutable() {
 				continue
 			}
 			var oldBytes, newBytes []byte
@@ -356,7 +356,17 @@ func (s *ExecutionService) GetCheckpointDiff(
 			if rok && r != nil {
 				newBytes = blobs[r.Sha256]
 			}
-			diffs = append(diffs, store.ComputeUnifiedDiff(p, "", oldBytes, newBytes, store.SnapshotExists(l), store.SnapshotExists(r)))
+			d := store.ComputeUnifiedDiff(p, "", oldBytes, newBytes, store.SnapshotExists(l), store.SnapshotExists(r))
+			if lok && rok && l.GetSha256() == r.GetSha256() && l.GetIsExecutable() != r.GetIsExecutable() {
+				oldMode, newMode := "100644", "100755"
+				if l.GetIsExecutable() {
+					oldMode, newMode = "100755", "100644"
+				}
+				d.UnifiedDiff = fmt.Sprintf("old mode %s\nnew mode %s\n", oldMode, newMode)
+				d.AddedLines = 0
+				d.RemovedLines = 0
+			}
+			diffs = append(diffs, d)
 		}
 		return connect.NewResponse(&v1.GetCheckpointDiffResponse{Diffs: diffs}), nil
 	}

@@ -234,26 +234,6 @@ pub fn detect_container_from_signals(
 }
 
 pub fn classify_linux_capabilities(input: &LinuxProbeInput) -> SandboxCapabilities {
-    if input.in_container {
-        let marker = input
-            .container_marker
-            .as_deref()
-            .unwrap_or("container runtime");
-        return SandboxCapabilities {
-            backend: SandboxBackend::ContainerPassthrough,
-            filesystem_isolation: false,
-            network_isolation: false,
-            in_container: true,
-            detail: format!(
-                "检测到容器环境（{marker}），终端命令采用直通模式；工作端无法核验宿主机或外层容器的文件与网络限制"
-            ),
-            landlock_abi: input.landlock_abi.max(0),
-            bwrap_available: input.bwrap_fs_works,
-            bwrap_path: input.bwrap_path.clone(),
-            bwrap_unshare_net: input.bwrap_net_works,
-        };
-    }
-
     if input.bwrap_fs_works && input.bwrap_path.is_some() {
         let detail = if input.bwrap_net_works {
             "Linux Bubblewrap (bwrap) 可用，支持只读根文件系统挂载、敏感目录遮蔽与 --unshare-net 网络隔离"
@@ -266,7 +246,7 @@ pub fn classify_linux_capabilities(input: &LinuxProbeInput) -> SandboxCapabiliti
             backend: SandboxBackend::Bwrap,
             filesystem_isolation: true,
             network_isolation: input.bwrap_net_works,
-            in_container: false,
+            in_container: input.in_container,
             detail,
             landlock_abi: input.landlock_abi.max(0),
             bwrap_available: true,
@@ -292,12 +272,32 @@ pub fn classify_linux_capabilities(input: &LinuxProbeInput) -> SandboxCapabiliti
             backend: SandboxBackend::Landlock,
             filesystem_isolation: true,
             network_isolation: net_ok,
-            in_container: false,
+            in_container: input.in_container,
             detail,
             landlock_abi: input.landlock_abi,
             bwrap_available: false,
             bwrap_path: input.bwrap_path.clone(),
             bwrap_unshare_net: false,
+        };
+    }
+
+    if input.in_container {
+        let marker = input
+            .container_marker
+            .as_deref()
+            .unwrap_or("container runtime");
+        return SandboxCapabilities {
+            backend: SandboxBackend::ContainerPassthrough,
+            filesystem_isolation: false,
+            network_isolation: false,
+            in_container: true,
+            detail: format!(
+                "检测到容器环境（{marker}），且 bwrap 与 Landlock 均不可用，终端命令采用直通模式；工作端无法核验宿主机或外层容器的文件与网络限制"
+            ),
+            landlock_abi: input.landlock_abi.max(0),
+            bwrap_available: input.bwrap_fs_works,
+            bwrap_path: input.bwrap_path.clone(),
+            bwrap_unshare_net: input.bwrap_net_works,
         };
     }
 
@@ -1476,14 +1476,28 @@ mod tests {
         assert!(ll_v4.filesystem_isolation);
         assert!(ll_v4.network_isolation);
 
-        // 4. Container environment: passthrough, NEVER falsely claims outer isolation verified
-        let container = classify_linux_capabilities(&LinuxProbeInput {
+        // 4a. Container environment with Landlock available: prefer Landlock over passthrough
+        let container_ll = classify_linux_capabilities(&LinuxProbeInput {
             in_container: true,
             container_marker: Some("/.dockerenv".into()),
             bwrap_path: None,
             bwrap_fs_works: false,
             bwrap_net_works: false,
             landlock_abi: 3,
+        });
+        assert_eq!(container_ll.backend, SandboxBackend::Landlock);
+        assert!(container_ll.in_container);
+        assert!(container_ll.filesystem_isolation);
+        assert!(!container_ll.network_isolation);
+
+        // 4b. Container environment without bwrap or Landlock: passthrough, NEVER falsely claims outer isolation verified
+        let container = classify_linux_capabilities(&LinuxProbeInput {
+            in_container: true,
+            container_marker: Some("/.dockerenv".into()),
+            bwrap_path: None,
+            bwrap_fs_works: false,
+            bwrap_net_works: false,
+            landlock_abi: 0,
         });
         assert_eq!(container.backend, SandboxBackend::ContainerPassthrough);
         assert!(container.in_container);

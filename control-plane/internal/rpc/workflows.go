@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,8 +16,8 @@ import (
 )
 
 type workflowRun struct {
-	session, parentRun string
-	ID                 string          `json:"id"`
+	session, parentRun, peerAddr string
+	ID                           string          `json:"id"`
 	Name               string          `json:"name"`
 	Model              string          `json:"model"`
 	Parent             string          `json:"resume_from_run_id"`
@@ -201,7 +200,7 @@ func (s *ExecutionService) startWorkflow(ctx context.Context, c boardCommand) (a
 	if err != nil {
 		return nil, err
 	}
-	r := workflowRun{ID: "wf_" + uuid.NewString(), Name: d.Name, Model: ep.ProfileId, Parent: q.Resume, At: time.Now().UnixMilli(), Args: raw, Status: "running"}
+	r := workflowRun{peerAddr: c.peerAddr, ID: "wf_" + uuid.NewString(), Name: d.Name, Model: ep.ProfileId, Parent: q.Resume, At: time.Now().UnixMilli(), Args: raw, Status: "running"}
 	if c.Run != "" {
 		r.session = q.Session
 		r.parentRun = c.Run
@@ -239,8 +238,6 @@ func (s *ExecutionService) startWorkflow(ctx context.Context, c boardCommand) (a
 	return map[string]string{"runId": id}, nil
 }
 
-var workflowClient = &http.Client{Timeout: 5 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-
 func (s *ExecutionService) workflowCall(ctx context.Context, r *workflowRun, ep *v1.ModelEndpoint, l *workflowLog) error {
 	select {
 	case s.workflowSlots <- struct{}{}:
@@ -248,7 +245,9 @@ func (s *ExecutionService) workflowCall(ctx context.Context, r *workflowRun, ep 
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	text, usage, err := completeText(ctx, workflowClient, ep, "Complete this workflow step using only the supplied input. No tools are available.", l.Prompt, l.Tokens, true)
+	client := catalogHTTPClientWithTimeout(r.peerAddr, 5*time.Minute, 5*time.Minute)
+	defer client.CloseIdleConnections()
+	text, usage, err := completeText(ctx, client, ep, "Complete this workflow step using only the supplied input. No tools are available.", l.Prompt, l.Tokens, true)
 	if r.session != "" && usage != nil {
 		record := &v1.UsageRecord{Id: r.ID + "-" + l.Key, SessionId: r.session, RunId: r.parentRun, ProviderName: ep.Name, Model: ep.Model, RecordedAtUnixMs: time.Now().UnixMilli(), Usage: usage, Category: v1.UsageCategory_USAGE_CATEGORY_WORKFLOW}
 		if e := s.store.RecordSessionActivityAndUsage(context.Background(), r.session, []*v1.UsageRecord{record}, nil); e != nil {

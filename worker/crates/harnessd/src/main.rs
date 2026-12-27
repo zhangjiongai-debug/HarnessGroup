@@ -27,7 +27,7 @@ use tonic::transport::{ClientTlsConfig, Endpoint};
 use uuid::Uuid;
 
 const EVENT_WINDOW_BYTES: usize = 64 * 1024 * 1024;
-const MAX_TUNNEL_FRAME_BYTES: usize = 60 * 1024 * 1024;
+const MAX_TUNNEL_FRAME_BYTES: usize = 120 * 1024 * 1024;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -145,6 +145,31 @@ impl Outbox {
                         continue;
                     }
                     break;
+                }
+                if frame.encoded_len() > MAX_TUNNEL_FRAME_BYTES {
+                    // Still exceeds tunnel frame limit: emit a compact structured failure commit
+                    // with empty final_messages so server-side history is preserved instead of
+                    // entering an infinite reconnect/replay loop (item 31).
+                    if let Some(worker_to_control_frame::Frame::RunCommit(c)) = frame.frame.as_mut() {
+                        let run_id = c.run_id.clone();
+                        let session_id = c.session_id.clone();
+                        let commit_version = c.commit_version;
+                        let usage_records = std::mem::take(&mut c.usage_records);
+                        let activity_logs = std::mem::take(&mut c.activity_logs);
+                        *c = harness_proto::harness::v1::TaskCommitBundle {
+                            run_id,
+                            session_id,
+                            commit_version,
+                            usage_records,
+                            activity_logs,
+                            error_message: format!(
+                                "提交包大小（{} MiB）超出隧道传输上限（{} MiB），已保留原有会话历史并中止本次提交",
+                                original_bytes / (1024 * 1024),
+                                MAX_TUNNEL_FRAME_BYTES / (1024 * 1024)
+                            ),
+                            ..Default::default()
+                        };
+                    }
                 }
                 tracing::warn!(
                     original_bytes,
@@ -399,8 +424,8 @@ async fn run_worker_tunnel_loop(
             let channel = ep.connect().await.map_err(|e| e.to_string())?;
             Ok::<_, String>(
                 WorkerTunnelServiceClient::new(channel)
-                    .max_decoding_message_size(64 * 1024 * 1024)
-                    .max_encoding_message_size(64 * 1024 * 1024),
+                    .max_decoding_message_size(128 * 1024 * 1024)
+                    .max_encoding_message_size(128 * 1024 * 1024),
             )
         }
         .await;
@@ -1008,7 +1033,7 @@ mod tests {
     fn outbox_trims_oversized_run_commit_below_tunnel_limit() {
         use harness_proto::harness::v1::{CheckpointBlob, FileChangeDiff};
         let mut outbox = Outbox::default();
-        let big_blobs = (0..4)
+        let big_blobs = (0..7)
             .map(|i| CheckpointBlob {
                 sha256: format!("blob-{i}"),
                 content: vec![b'x'; 20 * 1024 * 1024],

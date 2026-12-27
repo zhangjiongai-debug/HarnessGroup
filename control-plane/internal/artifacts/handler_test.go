@@ -38,10 +38,12 @@ func TestArtifactDelivery(t *testing.T) {
 	if err != nil || turn == nil {
 		t.Fatal(err)
 	}
+	tok := h.MintToken(sid, "first")
 	request := func(method, path, body string, code int) string {
 		t.Helper()
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(method, "/api/v1/artifacts"+path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+tok)
 		if code == 206 {
 			r.Header.Set("Range", "bytes=2-4")
 		}
@@ -134,10 +136,12 @@ func TestRunQuotaInterruptionAndRetention(t *testing.T) {
 	if store.EffectiveArtifactLimit(0) != 512<<20 || store.EffectiveArtifactLimit(4<<30) != 2<<30 {
 		t.Fatal("bad default or hard ceiling")
 	}
+	tok := h.MintToken(sid, "r")
 	upload := func(body io.Reader, want int) *v1.ArtifactMeta {
 		t.Helper()
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("PUT", "/api/v1/artifacts/file?run_id=r", body)
+		r.Header.Set("Authorization", "Bearer "+tok)
 		h.ServeHTTP(w, r)
 		if w.Code != want {
 			t.Fatal(w.Code, w.Body)
@@ -180,5 +184,100 @@ func TestRunQuotaInterruptionAndRetention(t *testing.T) {
 	}
 	if _, err := st.ExtendArtifact(ctx, "file", "r", extended.ExpiresAtUnixMs); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal("resurrected", err)
+	}
+}
+
+func TestArtifactAuthEnforcement(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	st, err := store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	h, err := NewHandler(dir, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, err := st.CreateSession(ctx, "default", "auth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sid := sess.Summary.Id
+	if _, err := st.EnqueueTurn(ctx, &v1.RunRecord{RunId: "run-a", SessionId: sid}, &v1.SubmitTurnRequest{UserInput: &v1.ChatMessage{Id: "m1"}}, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Missing token on PUT -> 401
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("PUT", "/api/v1/artifacts/a1?run_id=run-a", strings.NewReader("hello"))
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("missing token PUT: got %d, want 401", w.Code)
+	}
+
+	// 2. Forged/invalid token on PUT -> 401
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest("PUT", "/api/v1/artifacts/a1?run_id=run-a", strings.NewReader("hello"))
+	r.Header.Set("Authorization", "Bearer art-v1|"+sid+"|run-a|9999999999|deadbeef")
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("forged token PUT: got %d, want 401", w.Code)
+	}
+
+	// 3. Valid token for run-a attempting PUT for run-b -> 403
+	tokA := h.MintToken(sid, "run-a")
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest("PUT", "/api/v1/artifacts/a1?run_id=run-b", strings.NewReader("hello"))
+	r.Header.Set("Authorization", "Bearer "+tokA)
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("cross-run PUT: got %d, want 403", w.Code)
+	}
+
+	// 4. Valid token for run-a succeeds on PUT
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest("PUT", "/api/v1/artifacts/a1?run_id=run-a", strings.NewReader("hello"))
+	r.Header.Set("Authorization", "Bearer "+tokA)
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("valid token PUT: got %d, want 200", w.Code)
+	}
+
+	// 5. Cross-session GET list with token for other session -> 403
+	tokOther := h.MintToken("other-session", "run-other")
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest("GET", "/api/v1/artifacts?session_id="+sid, nil)
+	r.Header.Set("Authorization", "Bearer "+tokOther)
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("cross-session GET list: got %d, want 403", w.Code)
+	}
+
+	// 6. Cross-run GET download with token for other session -> 403
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest("GET", "/api/v1/artifacts/a1", nil)
+	r.Header.Set("Authorization", "Bearer "+tokOther)
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("cross-run GET download: got %d, want 403", w.Code)
+	}
+
+	// 7. Non-loopback unauthenticated GET -> 401
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest("GET", "/api/v1/artifacts/a1", nil)
+	r.RemoteAddr = "198.51.100.2:44321"
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("non-loopback unauth GET: got %d, want 401", w.Code)
+	}
+
+	// 8. Loopback unauthenticated GET (local desktop client) -> 200
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest("GET", "/api/v1/artifacts/a1", nil)
+	r.RemoteAddr = "127.0.0.1:51234"
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("loopback unauth GET: got %d, want 200", w.Code)
 	}
 }

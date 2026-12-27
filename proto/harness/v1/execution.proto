@@ -74,6 +74,8 @@ message TaskDispatchBundle {
   // Chat-only mode: no workspace, tools, rules, skills, memory, or MCP servers (S10).
   bool chat_only = 26;
   repeated BackgroundTask previous_tasks = 27;
+  // Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+  string collaboration_token = 28;
 }
 
 // Final persistence bundle returned by a worker when a run completes, pauses, fails, or is cancelled.

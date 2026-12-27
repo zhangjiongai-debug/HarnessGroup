@@ -30501,6 +30501,9 @@ impl serde::Serialize for TaskDispatchBundle {
         if !self.previous_tasks.is_empty() {
             len += 1;
         }
+        if !self.collaboration_token.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("harness.v1.TaskDispatchBundle", len)?;
         if !self.tenant_id.is_empty() {
             struct_ser.serialize_field("tenantId", &self.tenant_id)?;
@@ -30585,6 +30588,9 @@ impl serde::Serialize for TaskDispatchBundle {
         if !self.previous_tasks.is_empty() {
             struct_ser.serialize_field("previousTasks", &self.previous_tasks)?;
         }
+        if !self.collaboration_token.is_empty() {
+            struct_ser.serialize_field("collaborationToken", &self.collaboration_token)?;
+        }
         struct_ser.end()
     }
 }
@@ -30641,6 +30647,8 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
             "chatOnly",
             "previous_tasks",
             "previousTasks",
+            "collaboration_token",
+            "collaborationToken",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -30672,6 +30680,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
             Archive,
             ChatOnly,
             PreviousTasks,
+            CollaborationToken,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -30720,6 +30729,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                             "archive" => Ok(GeneratedField::Archive),
                             "chatOnly" | "chat_only" => Ok(GeneratedField::ChatOnly),
                             "previousTasks" | "previous_tasks" => Ok(GeneratedField::PreviousTasks),
+                            "collaborationToken" | "collaboration_token" => Ok(GeneratedField::CollaborationToken),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -30766,6 +30776,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                 let mut archive__ = None;
                 let mut chat_only__ = None;
                 let mut previous_tasks__ = None;
+                let mut collaboration_token__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::TenantId => {
@@ -30932,6 +30943,12 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                             }
                             previous_tasks__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::CollaborationToken => {
+                            if collaboration_token__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("collaborationToken"));
+                            }
+                            collaboration_token__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(TaskDispatchBundle {
@@ -30962,6 +30979,7 @@ impl<'de> serde::Deserialize<'de> for TaskDispatchBundle {
                     archive: archive__.unwrap_or_default(),
                     chat_only: chat_only__.unwrap_or_default(),
                     previous_tasks: previous_tasks__.unwrap_or_default(),
+                    collaboration_token: collaboration_token__.unwrap_or_default(),
                 })
             }
         }

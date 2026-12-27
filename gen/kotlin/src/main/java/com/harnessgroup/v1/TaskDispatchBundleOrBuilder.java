@@ -492,4 +492,24 @@ public interface TaskDispatchBundleOrBuilder extends
    */
   com.harnessgroup.v1.BackgroundTaskOrBuilder getPreviousTasksOrBuilder(
       int index);
+
+  /**
+   * <pre>
+   * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+   * </pre>
+   *
+   * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+   * @return The collaborationToken.
+   */
+  java.lang.String getCollaborationToken();
+  /**
+   * <pre>
+   * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+   * </pre>
+   *
+   * <code>string collaboration_token = 28 [json_name = "collaborationToken"];</code>
+   * @return The bytes for collaborationToken.
+   */
+  com.google.protobuf.ByteString
+      getCollaborationTokenBytes();
 }

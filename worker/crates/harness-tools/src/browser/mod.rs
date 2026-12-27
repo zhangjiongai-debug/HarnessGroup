@@ -21,9 +21,9 @@ use tokio_util::sync::CancellationToken;
 
 use self::cdp::{BrowserLauncher, CdpConnection, CdpError};
 use self::snapshot::{
-    focus_script, key_events, locate_script, named_key, normalize_browser_url, ua_metadata,
-    ua_platform, BrowserSafety, BrowserSnapshot, ACCEPT_LANGUAGE, SAME_TAB_SCRIPT,
-    SNAPSHOT_SCRIPT, STEALTH_SCRIPT,
+    focus_script, is_allowed_runtime_navigation_url, key_events, locate_script, named_key,
+    ua_metadata, ua_platform, validate_browser_url, BrowserSafety, BrowserSnapshot,
+    ACCEPT_LANGUAGE, SAME_TAB_SCRIPT, SNAPSHOT_SCRIPT, STEALTH_SCRIPT,
 };
 
 pub type BrowserStreamSink = Arc<dyn Fn(BrowserStreamEvent) + Send + Sync>;
@@ -112,17 +112,47 @@ struct BrowserInner {
     keepalive_target_id: Option<String>,
 }
 
-/// Manages a single isolated headless Chromium instance on a Worker node,
-/// with strict per-session tab isolation (`pages[session_id]`).
+/// Sanitizes a `project_id` into a safe, collision-resistant directory segment
+/// for per-project Chromium `--user-data-dir` isolation.
+fn sanitize_project_profile_key(project_id: &str) -> String {
+    let trimmed = project_id.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let clean: String = trimmed
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(48)
+        .collect();
+    // FNV-1a 64-bit suffix prevents collisions when punctuation is sanitized or IDs are long.
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for b in trimmed.as_bytes() {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    format!("{clean}-{hash:016x}")
+}
+
+/// Manages isolated headless Chromium instance(s) on a Worker node,
+/// with per-project `--user-data-dir` isolation and per-session tab isolation (`pages[session_id]`).
 pub struct BrowserManager {
     worker_id: String,
     profile_dir: PathBuf,
     headless: bool,
     explicit_cdp_url: Option<String>,
+    is_project_child: bool,
     inner: Arc<Mutex<BrowserInner>>,
     launch_lock: Mutex<()>,
     control_notify: Arc<Notify>,
     frame_seq: Arc<AtomicU64>,
+    session_projects: Mutex<HashMap<String, String>>,
+    project_instances: Mutex<HashMap<String, Arc<BrowserManager>>>,
 }
 
 impl BrowserManager {
@@ -145,11 +175,22 @@ impl BrowserManager {
         headless: bool,
         explicit_cdp_url: Option<String>,
     ) -> Arc<Self> {
+        Self::new_inner(worker_id, profile_dir, headless, explicit_cdp_url, false)
+    }
+
+    fn new_inner(
+        worker_id: String,
+        profile_dir: PathBuf,
+        headless: bool,
+        explicit_cdp_url: Option<String>,
+        is_project_child: bool,
+    ) -> Arc<Self> {
         Arc::new(Self {
             worker_id,
             profile_dir,
             headless,
             explicit_cdp_url,
+            is_project_child,
             inner: Arc::new(Mutex::new(BrowserInner {
                 connection: None,
                 process: None,
@@ -164,7 +205,60 @@ impl BrowserManager {
             launch_lock: Mutex::new(()),
             control_notify: Arc::new(Notify::new()),
             frame_seq: Arc::new(AtomicU64::new(0)),
+            session_projects: Mutex::new(HashMap::new()),
+            project_instances: Mutex::new(HashMap::new()),
         })
+    }
+
+    /// Returns the isolated Chromium `--user-data-dir` path for a given `project_id`.
+    pub fn project_profile_dir(&self, project_id: &str) -> PathBuf {
+        let key = sanitize_project_profile_key(project_id);
+        if key.is_empty() {
+            self.profile_dir.clone()
+        } else {
+            self.profile_dir.join("projects").join(key)
+        }
+    }
+
+    /// Binds a session to its project so its Chromium profile (`--user-data-dir`) is isolated per project.
+    pub async fn bind_session_project(&self, session_id: &str, project_id: &str) {
+        if self.is_project_child || self.explicit_cdp_url.is_some() {
+            return;
+        }
+        let sid = session_id.trim();
+        let key = sanitize_project_profile_key(project_id);
+        if sid.is_empty() || key.is_empty() {
+            return;
+        }
+        self.session_projects
+            .lock()
+            .await
+            .insert(sid.to_string(), key);
+    }
+
+    async fn instance_for_session(&self, session_id: &str) -> Option<Arc<BrowserManager>> {
+        if self.is_project_child || self.explicit_cdp_url.is_some() {
+            return None;
+        }
+        let key = self.session_projects.lock().await.get(session_id).cloned()?;
+        if key.is_empty() {
+            return None;
+        }
+        let mut instances = self.project_instances.lock().await;
+        if let Some(existing) = instances.get(&key) {
+            return Some(Arc::clone(existing));
+        }
+        let sink = self.inner.lock().await.stream_sink.clone();
+        let child = Self::new_inner(
+            self.worker_id.clone(),
+            self.profile_dir.join("projects").join(&key),
+            self.headless,
+            None,
+            true,
+        );
+        child.inner.lock().await.stream_sink = sink;
+        instances.insert(key, Arc::clone(&child));
+        Some(child)
     }
 
     pub fn probe_capabilities() -> BrowserCapabilities {
@@ -172,10 +266,23 @@ impl BrowserManager {
     }
 
     pub async fn set_stream_sink(&self, sink: Option<BrowserStreamSink>) {
-        self.inner.lock().await.stream_sink = sink;
+        self.inner.lock().await.stream_sink = sink.clone();
+        let children: Vec<Arc<BrowserManager>> = self
+            .project_instances
+            .lock()
+            .await
+            .values()
+            .cloned()
+            .collect();
+        for child in children {
+            child.inner.lock().await.stream_sink = sink.clone();
+        }
     }
 
     pub async fn page_state(&self, session_id: &str) -> BrowserPageState {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.page_state(session_id)).await;
+        }
         let guard = self.inner.lock().await;
         if let Some(page) = guard.pages.get(session_id) {
             page.to_proto(&self.worker_id, true)
@@ -411,6 +518,13 @@ impl BrowserManager {
 
     /// Cleanly closes Chromium via `Browser.close` so cookies and storage flush to profile_dir.
     pub async fn shutdown(&self) {
+        let children: Vec<Arc<BrowserManager>> = {
+            let mut map = self.project_instances.lock().await;
+            map.drain().map(|(_, v)| v).collect()
+        };
+        for child in children {
+            Box::pin(child.shutdown()).await;
+        }
         let (conn, proc_opt) = {
             let mut guard = self.inner.lock().await;
             guard.pages.clear();
@@ -442,6 +556,9 @@ impl BrowserManager {
     }
 
     pub async fn ensure_page(self: &Arc<Self>, session_id: &str) -> Result<BrowserPage, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.ensure_page(session_id)).await;
+        }
         let conn = self.ensure_connection().await?;
         {
             let guard = self.inner.lock().await;
@@ -572,6 +689,10 @@ impl BrowserManager {
     }
 
     pub async fn close_page(&self, session_id: &str) {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            Box::pin(inst.close_page(session_id)).await;
+            return;
+        }
         let (removed, conn) = {
             let mut guard = self.inner.lock().await;
             guard.last_page_close.insert(session_id.to_string(), true);
@@ -675,6 +796,40 @@ impl BrowserManager {
                 let Some(url) = frame.get("url").and_then(Value::as_str) else {
                     return;
                 };
+                if !is_allowed_runtime_navigation_url(url) {
+                    tracing::warn!(url = %url, "Blocked unsafe browser redirect/navigation");
+                    let blocked = {
+                        let mut guard = self.inner.lock().await;
+                        let conn = guard.connection.clone();
+                        if let Some(page) = guard
+                            .pages
+                            .values_mut()
+                            .find(|p| p.cdp_session_id == cdp_sid)
+                        {
+                            page.url = "about:blank".to_string();
+                            page.dialog_note = Some(format!("已拦截不安全的页面跳转目标：{url}"));
+                            let mut st = page.to_proto(&self.worker_id, true);
+                            st.error_message = format!("已拦截不安全的页面跳转目标：{url}");
+                            Some((cdp_sid.clone(), st, conn))
+                        } else {
+                            None
+                        }
+                    };
+                    if let Some((cdp_s, st, conn)) = blocked {
+                        if let Some(conn) = conn {
+                            let _ = conn
+                                .send(
+                                    "Page.navigate",
+                                    json!({ "url": "about:blank" }),
+                                    Some(&cdp_s),
+                                    Duration::from_secs(5),
+                                )
+                                .await;
+                        }
+                        self.emit_state(st).await;
+                    }
+                    return;
+                }
                 let updated = {
                     let mut guard = self.inner.lock().await;
                     let conn = guard.connection.clone();
@@ -798,12 +953,6 @@ impl BrowserManager {
                     self.emit_state(st).await;
                 }
                 if let Some((conn, popup_tid, owner_cdp, url)) = popup_redirect {
-                    tracing::info!(
-                        popup_target_id = %popup_tid,
-                        owner_cdp = %owner_cdp,
-                        url = %url,
-                        "Redirecting popup target into owner tab and closing popup"
-                    );
                     let _ = conn
                         .send(
                             "Target.closeTarget",
@@ -812,14 +961,36 @@ impl BrowserManager {
                             Duration::from_secs(5),
                         )
                         .await;
-                    let _ = conn
-                        .send(
-                            "Page.navigate",
-                            json!({ "url": url }),
-                            Some(&owner_cdp),
-                            Duration::from_secs(15),
-                        )
-                        .await;
+                    if !is_allowed_runtime_navigation_url(&url) {
+                        tracing::warn!(
+                            popup_target_id = %popup_tid,
+                            url = %url,
+                            "Blocked unsafe popup target URL"
+                        );
+                        let mut guard = self.inner.lock().await;
+                        if let Some(page) = guard
+                            .pages
+                            .values_mut()
+                            .find(|p| p.cdp_session_id == owner_cdp)
+                        {
+                            page.dialog_note = Some(format!("已拦截不安全的弹窗跳转目标：{url}"));
+                        }
+                    } else {
+                        tracing::info!(
+                            popup_target_id = %popup_tid,
+                            owner_cdp = %owner_cdp,
+                            url = %url,
+                            "Redirecting popup target into owner tab and closing popup"
+                        );
+                        let _ = conn
+                            .send(
+                                "Page.navigate",
+                                json!({ "url": url }),
+                                Some(&owner_cdp),
+                                Duration::from_secs(15),
+                            )
+                            .await;
+                    }
                 }
             }
             "Target.detachedFromTarget" => {
@@ -1125,6 +1296,10 @@ impl BrowserManager {
         if sid.is_empty() {
             return;
         }
+        if let Some(inst) = self.instance_for_session(sid).await {
+            Box::pin(inst.apply_command(cmd)).await;
+            return;
+        }
         match BrowserCommandKind::try_from(cmd.kind).unwrap_or(BrowserCommandKind::Unspecified) {
             BrowserCommandKind::SetStreaming => {
                 self.set_streaming(sid, cmd.streaming).await;
@@ -1151,6 +1326,10 @@ impl BrowserManager {
     }
 
     pub async fn set_streaming(&self, session_id: &str, enabled: bool) {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            Box::pin(inst.set_streaming(session_id, enabled)).await;
+            return;
+        }
         let action = {
             let mut guard = self.inner.lock().await;
             if enabled {
@@ -1177,6 +1356,9 @@ impl BrowserManager {
     }
 
     pub async fn set_controller(&self, session_id: &str, controller: BrowserController) -> BrowserPageState {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.set_controller(session_id, controller)).await;
+        }
         let updated = {
             let mut guard = self.inner.lock().await;
             if let Some(page) = guard.pages.get_mut(session_id) {
@@ -1205,6 +1387,9 @@ impl BrowserManager {
         session_id: &str,
         input: BrowserInputEvent,
     ) -> Result<(), CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.handle_user_input(session_id, input)).await;
+        }
         let kind =
             BrowserInputKind::try_from(input.kind).unwrap_or(BrowserInputKind::Unspecified);
         if kind == BrowserInputKind::Close {
@@ -1335,7 +1520,7 @@ impl BrowserManager {
                 }
             }
             BrowserInputKind::Navigate => {
-                if let Some(url) = normalize_browser_url(&input.text) {
+                if let Ok(url) = validate_browser_url(&input.text) {
                     let _ = conn
                         .send(
                             "Page.navigate",
@@ -1687,9 +1872,10 @@ impl BrowserManager {
         raw_url: &str,
         cancel: &CancellationToken,
     ) -> Result<String, CdpError> {
-        let Some(url) = normalize_browser_url(raw_url) else {
-            return Err(CdpError(format!("无效网址：{raw_url}")));
-        };
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.navigate(session_id, raw_url, cancel)).await;
+        }
+        let url = validate_browser_url(raw_url).map_err(CdpError)?;
         let (page, waited) = self.begin(session_id, cancel).await?;
         let conn = self.conn().await?;
         let res = conn
@@ -1732,6 +1918,9 @@ impl BrowserManager {
         max_chars: usize,
         cancel: &CancellationToken,
     ) -> Result<String, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.snapshot(session_id, max_chars, cancel)).await;
+        }
         let (page, waited) = self.begin(session_id, cancel).await?;
         let val = self
             .evaluate(&page.cdp_session_id, SNAPSHOT_SCRIPT, Duration::from_secs(15))
@@ -1768,6 +1957,9 @@ impl BrowserManager {
         F: FnOnce(String) -> Fut,
         Fut: Future<Output = bool>,
     {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.click(session_id, ref_id, cancel, confirm_payment)).await;
+        }
         let (page, waited) = self.begin(session_id, cancel).await?;
         let target = self.locate(&page.cdp_session_id, ref_id).await?;
         let stored_text = {
@@ -1860,6 +2052,9 @@ impl BrowserManager {
         submit: bool,
         cancel: &CancellationToken,
     ) -> Result<String, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.type_text(session_id, ref_id, text, submit, cancel)).await;
+        }
         let (page, waited) = self.begin(session_id, cancel).await?;
         let target = self.locate(&page.cdp_session_id, ref_id).await?;
         let (stored_text, stored_placeholder) = {
@@ -1954,6 +2149,9 @@ impl BrowserManager {
         key_name: &str,
         cancel: &CancellationToken,
     ) -> Result<String, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.press_key(session_id, key_name, cancel)).await;
+        }
         let Some(k) = named_key(key_name) else {
             return Err(CdpError(format!(
                 "不支持的按键：{key_name}。可用：Enter, Tab, Escape, Backspace, Delete, ArrowUp/Down/Left/Right, PageUp, PageDown, Home, End, Space"
@@ -1983,6 +2181,9 @@ impl BrowserManager {
         amount: Option<i64>,
         cancel: &CancellationToken,
     ) -> Result<String, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.scroll(session_id, down, amount, cancel)).await;
+        }
         let (page, waited) = self.begin(session_id, cancel).await?;
         let px = amount.unwrap_or((page.frame_height * 0.8) as i64).abs() as f64;
         let dy = if down { px } else { -px };
@@ -2030,6 +2231,9 @@ impl BrowserManager {
         session_id: &str,
         cancel: &CancellationToken,
     ) -> Result<String, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.back(session_id, cancel)).await;
+        }
         let (page, waited) = self.begin(session_id, cancel).await?;
         let conn = self.conn().await?;
         let hist = conn
@@ -2084,6 +2288,9 @@ impl BrowserManager {
         session_id: &str,
         cancel: &CancellationToken,
     ) -> Result<(Vec<u8>, String, String), CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.screenshot(session_id, cancel)).await;
+        }
         let (page, _) = self.begin(session_id, cancel).await?;
         let conn = self.conn().await?;
         let res = conn
@@ -2119,6 +2326,9 @@ impl BrowserManager {
         text: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<String, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.wait(session_id, seconds, text, cancel)).await;
+        }
         let (page, waited) = self.begin(session_id, cancel).await?;
         let limit = seconds.clamp(0.5, 30.0);
         let start = tokio::time::Instant::now();
@@ -2175,6 +2385,9 @@ impl BrowserManager {
     where
         F: Fn(BrowserPageState),
     {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.handoff(session_id, reason, cancel, on_state)).await;
+        }
         let _ = self.ensure_page(session_id).await?;
         let state = {
             let mut guard = self.inner.lock().await;

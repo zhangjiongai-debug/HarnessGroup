@@ -198,7 +198,7 @@ func TestCronToolsAndSessionQueue(t *testing.T) {
 		t.Fatal(e)
 	}
 	first := dispatched(t, w, res.Msg.RunId)
-	c := boardCommand{Operation: "schedule_cron", Project: "spoof", Run: first.RunId, Ticket: first.ArtifactUploadToken, Input: commandInput{Mode: "session", Cron: "* * * * *", Prompt: "next", Session: "other", Worker: "spoof"}}
+	c := boardCommand{Operation: "schedule_cron", Project: "spoof", Run: first.RunId, Ticket: first.CollaborationToken, Input: commandInput{Mode: "session", Cron: "* * * * *", Prompt: "next", Session: "other", Worker: "spoof"}}
 	v, e := svc.command(ctx, c)
 	if e != nil {
 		t.Fatal(e)

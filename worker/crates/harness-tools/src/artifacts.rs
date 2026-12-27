@@ -40,10 +40,11 @@ pub struct ArtifactClient {
     pub http: reqwest::Client,
     pub base: String,
     pub session: String,
+    pub token: String,
 }
 
 impl ArtifactClient {
-    pub fn new(base: String, session: String) -> Result<Self, reqwest::Error> {
+    pub fn new(base: String, session: String, token: String) -> Result<Self, reqwest::Error> {
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(std::time::Duration::from_secs(10))
@@ -53,7 +54,16 @@ impl ArtifactClient {
             http,
             base,
             session,
+            token,
         })
+    }
+
+    pub fn with_auth(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        if self.token.is_empty() {
+            req
+        } else {
+            req.bearer_auth(&self.token)
+        }
     }
 
     async fn resolve(
@@ -62,9 +72,7 @@ impl ArtifactClient {
         input: &Value,
     ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         let list: Vec<Receipt> = self
-            .http
-            .get(&self.base)
-            .query(&[("session_id", &self.session)])
+            .with_auth(self.http.get(&self.base).query(&[("session_id", &self.session)]))
             .send()
             .await?
             .error_for_status()?
@@ -92,8 +100,7 @@ impl ArtifactClient {
             return Err("Invalid artifact ID".into());
         }
         let mut resp = self
-            .http
-            .get(format!("{}/{id}", self.base))
+            .with_auth(self.http.get(format!("{}/{id}", self.base)))
             .send()
             .await?
             .error_for_status()?;
@@ -159,9 +166,7 @@ impl ArtifactClient {
         max_bytes: usize,
     ) -> Result<(Vec<u8>, String), Box<dyn std::error::Error + Send + Sync>> {
         let list: Vec<Receipt> = self
-            .http
-            .get(&self.base)
-            .query(&[("session_id", &self.session)])
+            .with_auth(self.http.get(&self.base).query(&[("session_id", &self.session)]))
             .send()
             .await?
             .error_for_status()?
@@ -178,8 +183,7 @@ impl ArtifactClient {
             return Err(format!("Artifact exceeds maximum size of {max_bytes} bytes").into());
         }
         let mut resp = self
-            .http
-            .get(format!("{}/{id}", self.base))
+            .with_auth(self.http.get(format!("{}/{id}", self.base)))
             .send()
             .await?
             .error_for_status()?;

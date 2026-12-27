@@ -71,6 +71,24 @@ async fn execute_inner(req: WorkspaceActionRequest) -> Result<WorkspaceActionRes
                 true,
             );
             let (cp, blobs) = tracker.capture_manual_checkpoint(&req.checkpoint_title);
+            let uploaded: std::collections::HashSet<&str> = blobs
+                .iter()
+                .map(|b| b.sha256.as_str())
+                .collect();
+            let missing = cp
+                .workspace_snapshot
+                .values()
+                .filter(|s| {
+                    s.state() == harness_proto::harness::v1::SnapshotState::Captured
+                        && !s.sha256.is_empty()
+                        && !uploaded.contains(s.sha256.as_str())
+                })
+                .count();
+            if missing > 0 {
+                return Err(format!(
+                    "手动检查点包含过多未去重文件内容（有 {missing} 个文件因超出单次传输上限被截断），未保存不完整的快照"
+                ));
+            }
             Ok(WorkspaceActionResponse {
                 checkpoint: Some(cp),
                 blobs,
@@ -426,9 +444,25 @@ async fn handle_git_action(
                 .map_err(|e| e.to_string())?;
             let patch = String::from_utf8_lossy(&out_bytes).to_string();
             let diffs = if patch.trim().is_empty() && !git_req.staged {
-                // Untracked file fallback: compute diff directly against empty baseline.
+                // Only synthesize an empty-baseline diff when git confirms the file is untracked (item 30).
+                let untracked_out = run_git_with_envs(
+                    &dir,
+                    &[
+                        "-c",
+                        "core.quotePath=false",
+                        "ls-files",
+                        "--others",
+                        "--exclude-standard",
+                        "--",
+                        rel.as_str(),
+                    ],
+                    &[],
+                )
+                .await
+                .unwrap_or_default();
+                let is_untracked = !String::from_utf8_lossy(&untracked_out).trim().is_empty();
                 let full = dir.join(&rel);
-                if full.is_file() {
+                if is_untracked && full.is_file() {
                     let data = std::fs::read(&full).map_err(|e| e.to_string())?;
                     let (unified, added, removed, binary) =
                         compute_unified_diff(&rel, None, Some(&data));

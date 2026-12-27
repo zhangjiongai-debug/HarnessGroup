@@ -120,6 +120,14 @@ pub async fn fetch(
                 Ok(resolved) => resolved,
                 Err(msg) => return ToolExecutionOutput::err(msg),
             };
+        let normalized_url_host = if host_for_pin.contains(':') {
+            format!("[{host_for_pin}]")
+        } else {
+            host_for_pin.clone()
+        };
+        if let Err(e) = current_url.set_host(Some(&normalized_url_host)) {
+            return ToolExecutionOutput::err(format!("failed to normalize request host: {e}"));
+        }
 
         let step_timeout = remaining.min(cfg.request_timeout);
         let mut builder = Client::builder()

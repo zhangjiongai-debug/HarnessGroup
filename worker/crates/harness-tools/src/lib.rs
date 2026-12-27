@@ -1496,6 +1496,7 @@ impl ToolSuite {
         if let Err(e) = std::fs::write(&path, content) {
             return ToolExecutionOutput::err(format!("write '{raw_p}': {e}"));
         }
+        self.checkpoints.invalidate_path(&path);
         self.record_observed(&path, content);
 
         let (diff_opt, cp_opt) =
@@ -1585,6 +1586,7 @@ impl ToolSuite {
         if let Err(e) = std::fs::write(&path, &updated) {
             return ToolExecutionOutput::err(format!("write '{raw_p}': {e}"));
         }
+        self.checkpoints.invalidate_path(&path);
         self.record_observed(&path, &updated);
 
         let (diff_opt, cp_opt) =

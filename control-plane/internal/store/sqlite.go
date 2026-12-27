@@ -19,10 +19,11 @@ import (
 )
 
 var (
-	ErrArtifactExists  = errors.New("artifact id already in use")
-	ErrInvalidArtifact = errors.New("产物未上传、已过期或元数据不匹配")
-	ErrNotFound        = errors.New("record not found")
-	ErrMemoryConflict  = errors.New("memory version conflict")
+	ErrArtifactExists     = errors.New("artifact id already in use")
+	ErrInvalidArtifact    = errors.New("产物未上传、已过期或元数据不匹配")
+	ErrNotFound           = errors.New("record not found")
+	ErrMemoryConflict     = errors.New("memory version conflict")
+	ErrSkillScopeConflict = errors.New("skill belongs to another project or scope")
 
 	pjsonMarshal   = protojson.MarshalOptions{UseProtoNames: true}
 	pjsonUnmarshal = protojson.UnmarshalOptions{DiscardUnknown: true}
@@ -1794,26 +1795,46 @@ func (s *SQLiteStore) UpsertSkill(ctx context.Context, projectID string, skill *
 		storedProjectID = ""
 	}
 	replaceBundled := len(replaceBundledFiles) > 0 && replaceBundledFiles[0]
-	if isUpdate && !replaceBundled && len(clone.BundledFiles) == 0 {
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if isUpdate {
+		var existingProjectID, existingScope string
 		var existingBlob []byte
-		err := s.db.QueryRowContext(ctx, `SELECT proto_blob FROM skills WHERE id = ?`, clone.Id).Scan(&existingBlob)
+		err := tx.QueryRowContext(ctx, `SELECT project_id, scope, proto_blob FROM skills WHERE id = ?`, clone.Id).Scan(&existingProjectID, &existingScope, &existingBlob)
 		if err == nil {
-			var existing v1.SkillBundle
-			if proto.Unmarshal(existingBlob, &existing) == nil && len(existing.BundledFiles) > 0 {
-				clone.BundledFiles = existing.BundledFiles
+			if existingProjectID != storedProjectID || existingScope != clone.Scope {
+				return nil, ErrSkillScopeConflict
 			}
+			if !replaceBundled && len(clone.BundledFiles) == 0 {
+				var existing v1.SkillBundle
+				if proto.Unmarshal(existingBlob, &existing) == nil && len(existing.BundledFiles) > 0 {
+					clone.BundledFiles = existing.BundledFiles
+				}
+			}
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
 		}
 	}
 	blob, err := proto.Marshal(clone)
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.db.ExecContext(ctx,
+	if _, err = tx.ExecContext(ctx,
 		`INSERT INTO skills(id, project_id, scope, proto_blob) VALUES(?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET project_id=excluded.project_id, scope=excluded.scope, proto_blob=excluded.proto_blob`,
 		clone.Id, storedProjectID, clone.Scope, blob,
-	)
-	return clone, err
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return clone, nil
 }
 
 func (s *SQLiteStore) DeleteSkill(ctx context.Context, skillID string) error {
@@ -2292,6 +2313,7 @@ func (s *SQLiteStore) CommitWorkerRun(ctx context.Context, workerID string, comm
 	// Older workers return exactly the pre-input history on setup failure.
 	// Preserve the admitted input in that case, but allow real compactions
 	// and partial progress to replace the snapshot.
+	restoreDeduplicatedCommitImages(commit)
 	n := len(commit.FinalMessages)
 	staleBase := finalStatus == v1.RunStatus_RUN_STATUS_FAILED && len(detail.Messages) == n+1 &&
 		detail.Messages[n].GetRole() == "user" && sameHistory(detail.Messages[:n], commit.FinalMessages)

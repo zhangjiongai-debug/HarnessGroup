@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/artifacts"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/bus"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/crypto"
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
@@ -43,11 +44,16 @@ type ExecutionService struct {
 	publicURL     string
 	oauth         *ChatGPTOAuthManager
 	githubApp     *GitHubAppManager
+	artifacts     *artifacts.Handler
 	// runEventKeepalive is the idle interval between keepalive frames on SubscribeRunEvents.
 	// Zero means defaultRunEventKeepalive.
 	runEventKeepalive time.Duration
 	autoTitleMu       sync.Mutex
 	autoTitles        map[string]autoTitlePlan
+}
+
+func (s *ExecutionService) SetArtifactHandler(h *artifacts.Handler) {
+	s.artifacts = h
 }
 
 // defaultRunEventKeepalive keeps server-streaming SubscribeRunEvents connections alive while a run
@@ -110,6 +116,7 @@ func (s *ExecutionService) SubmitTurn(
 	ctx context.Context,
 	req *connect.Request[v1.SubmitTurnRequest],
 ) (*connect.Response[v1.SubmitTurnResponse], error) {
+	ctx = withPeerAddr(ctx, req.Peer().Addr)
 	msg := req.Msg
 	if err := validatePolicyFields(msg.PolicyOverrideFields); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -122,6 +129,9 @@ func (s *ExecutionService) SubmitTurn(
 	var options string
 	input := msg.UserInput
 	if inline := msg.InlineDispatch; inline != nil {
+		if err := normalizeAndValidatePolicy(inline.Policy); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
 		projectID, sessionID, title = inline.ProjectId, inline.SessionId, "API 会话"
 		if inline.ContinueRun {
 			input = nil
@@ -305,24 +315,69 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 		bundle.HistoryMessages, bundle.UserInput, bundle.Todos = sess.Messages, turn.Input, sess.Todos
 		// An inline bundle may narrow the selection, but must not substitute
 		// a different executable or URL for a managed project's server ID.
-		if !chatOnly && len(bundle.McpServers) != 0 && proj != nil {
-			authorized, err := s.resolveMcpServers(ctx, msg, proj)
-			if err != nil {
-				return 0, connect.NewError(connect.CodeInternal, err)
+		if !chatOnly && len(bundle.McpServers) != 0 {
+			if proj == nil {
+				bundle.McpServers = nil
+			} else {
+				authorized, err := s.resolveMcpServers(ctx, msg, proj)
+				if err != nil {
+					return 0, connect.NewError(connect.CodeInternal, err)
+				}
+				wanted := make(map[string]bool)
+				for _, spec := range bundle.McpServers {
+					wanted[spec.GetId()] = true
+				}
+				bundle.McpServers = nil
+				for _, spec := range authorized {
+					if wanted[spec.Id] {
+						bundle.McpServers = append(bundle.McpServers, spec)
+					}
+				}
 			}
-			wanted := make(map[string]bool)
-			for _, spec := range bundle.McpServers {
-				wanted[spec.GetId()] = true
-			}
-			bundle.McpServers = nil
-			for _, spec := range authorized {
-				if wanted[spec.Id] {
-					bundle.McpServers = append(bundle.McpServers, spec)
+		}
+		if !chatOnly && len(bundle.AcpAgents) != 0 {
+			if bundle.CompactContext {
+				bundle.AcpAgents = nil
+			} else {
+				authorized, err := s.resolveAcpAgents(ctx)
+				if err != nil {
+					return 0, connect.NewError(connect.CodeInternal, err)
+				}
+				wanted := make(map[string]bool)
+				for _, spec := range bundle.AcpAgents {
+					wanted[spec.GetId()] = true
+				}
+				bundle.AcpAgents = nil
+				for _, spec := range authorized {
+					if wanted[spec.Id] {
+						bundle.AcpAgents = append(bundle.AcpAgents, spec)
+					}
 				}
 			}
 		}
 		if bundle.Policy == nil {
 			bundle.Policy = resolvePolicy(msg.PolicyOverride, proj, msg.PolicyOverrideFields...)
+		} else {
+			if err := normalizeAndValidatePolicy(bundle.Policy); err != nil {
+				return 0, connect.NewError(connect.CodeInvalidArgument, err)
+			}
+			if len(bundle.Policy.Hooks) != 0 {
+				if proj == nil {
+					bundle.Policy.Hooks = nil
+				} else {
+					allowedHooks := proj.Project.GetDefaultPolicy().GetHooks()
+					var filtered []*v1.ShellHookSpec
+					for _, h := range bundle.Policy.Hooks {
+						for _, allowed := range allowedHooks {
+							if proto.Equal(h, allowed) {
+								filtered = append(filtered, proto.Clone(allowed).(*v1.ShellHookSpec))
+								break
+							}
+						}
+					}
+					bundle.Policy.Hooks = filtered
+				}
+			}
 		}
 	} else {
 		routing, err := s.resolveModelRouting(ctx, msg, proj)
@@ -450,7 +505,12 @@ func (s *ExecutionService) dispatchTurn(ctx context.Context, turn *store.ReadyTu
 	}
 	// Never let an inline request redirect a worker's files or credentials.
 	bundle.ArtifactUploadBaseUrl = strings.TrimRight(s.publicURL, "/") + "/api/v1/artifacts"
-	bundle.ArtifactUploadToken = ""
+	if s.artifacts != nil {
+		bundle.ArtifactUploadToken = s.artifacts.MintToken(sessionID, turn.RunID)
+	} else {
+		bundle.ArtifactUploadToken = ""
+	}
+	bundle.CollaborationToken = ""
 	if !chatOnly && !bundle.CompactContext {
 		if err := s.bindCollaboration(ctx, bundle, msg); err != nil {
 			return 0, err

@@ -324,16 +324,22 @@ async fn clone_and_patch_git(
     runtime_dir: &Path,
     git: &GitWorkspace,
 ) -> Result<String, WorkspaceError> {
-    let (envs, _guard) = prepare_git_cred_envs(runtime_dir, git)?;
-    run_git_with_envs(ws_dir, &["clone", "--", &git.repo_url, "."], &envs).await?;
-
+    let (envs, guard) = prepare_git_cred_envs(runtime_dir, git)?;
+    let clone_res = run_git_with_envs(ws_dir, &["clone", "--", &git.repo_url, "."], &envs).await;
     let git_ref = git.r#ref.trim();
-    if !git_ref.is_empty() && git_ref != "HEAD" {
+    let checkout_res = if clone_res.is_ok() && !git_ref.is_empty() && git_ref != "HEAD" {
         if git_ref.starts_with('-') {
-            return Err(WorkspaceError::Git("invalid ref".into()));
+            Err(WorkspaceError::Git("invalid ref".into()))
+        } else {
+            run_git_with_envs(ws_dir, &["checkout", git_ref, "--"], &envs).await
         }
-        run_git_with_envs(ws_dir, &["checkout", git_ref, "--"], &envs).await?;
-    }
+    } else {
+        Ok(Vec::new())
+    };
+    // Immediately destroy temporary SSH/askpass credential files as soon as git exits.
+    drop(guard);
+    clone_res?;
+    checkout_res?;
     let base = snapshot::rev_parse(ws_dir, "HEAD").await?;
     snapshot::restore(ws_dir, runtime_dir, git, &base).await?;
     Ok(base)
@@ -345,13 +351,15 @@ async fn push_git_branch(
     git: &GitWorkspace,
     target_branch: &str,
 ) -> Result<(), WorkspaceError> {
-    let (envs, _guard) = prepare_git_cred_envs(runtime_dir, git)?;
-    run_git_with_envs(
+    let (envs, guard) = prepare_git_cred_envs(runtime_dir, git)?;
+    let res = run_git_with_envs(
         ws_dir,
         &["push", "origin", &format!("HEAD:{target_branch}")],
         &envs,
     )
-    .await?;
+    .await;
+    drop(guard);
+    res?;
     Ok(())
 }
 

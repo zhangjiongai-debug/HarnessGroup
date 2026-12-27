@@ -1115,6 +1115,31 @@ public object TaskDispatchBundleKt {
     public fun com.google.protobuf.kotlin.DslList<com.harnessgroup.v1.BackgroundTask, PreviousTasksProxy>.clear() {
       _builder.clearPreviousTasks()
     }
+
+    /**
+     * ```
+     * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+     * ```
+     *
+     * `string collaboration_token = 28 [json_name = "collaborationToken"];`
+     */
+    public var collaborationToken: kotlin.String
+      @kotlin.jvm.JvmName("getCollaborationToken")
+        get() = _builder.collaborationToken
+      @kotlin.jvm.JvmName("setCollaborationToken")
+        set(value) {
+        _builder.collaborationToken = value
+      }
+    /**
+     * ```
+     * Ephemeral team/collaboration ticket scoped to this run (separate from artifact_upload_token).
+     * ```
+     *
+     * `string collaboration_token = 28 [json_name = "collaborationToken"];`
+     */
+    public fun clearCollaborationToken() {
+      _builder.clearCollaborationToken()
+    }
   }
 }
 @kotlin.jvm.JvmSynthetic

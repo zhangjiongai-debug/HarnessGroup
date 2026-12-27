@@ -263,13 +263,7 @@ func (s *CatalogService) generateSessionTitleInternal(
 		close(flight.done)
 	}()
 
-	client := &http.Client{
-		Transport: &http.Transport{
-			TLSHandshakeTimeout:   8 * time.Second,
-			ResponseHeaderTimeout: 20 * time.Second,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	client := catalogHTTPClientWithTimeout(peerAddr, 20*time.Second, 0)
 	defer client.CloseIdleConnections()
 
 	rawText, usage, cacheReported, callErr := completeShortTextWithMeta(callCtx, client, ep, titleSystemPrompt, transcript, 256)

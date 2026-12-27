@@ -2,6 +2,8 @@ package artifacts
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,12 +27,28 @@ import (
 	v1 "github.com/zhangjiongai-debug/HarnessGroup/gen/go/harness/v1"
 )
 
+const artifactTokenTTL = 24 * time.Hour
+
 type Handler struct {
 	dir          string
 	maxSizeBytes int64
 	ttl          time.Duration
 	store        store.Store
 	bus          *bus.EventBus
+	tokenKey     []byte
+}
+
+func loadOrCreateTokenKey(dataDir string) ([]byte, error) {
+	keyPath := filepath.Join(dataDir, "artifacts_token.key")
+	if raw, err := os.ReadFile(keyPath); err == nil && len(raw) == 32 {
+		return raw, nil
+	}
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, fmt.Errorf("generate artifact token key: %w", err)
+	}
+	_ = os.WriteFile(keyPath, key, 0o600)
+	return key, nil
 }
 
 func NewHandler(dataDir string, st store.Store, eb *bus.EventBus) (*Handler, error) {
@@ -37,13 +56,71 @@ func NewHandler(dataDir string, st store.Store, eb *bus.EventBus) (*Handler, err
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create artifacts dir: %w", err)
 	}
+	key, err := loadOrCreateTokenKey(dataDir)
+	if err != nil {
+		return nil, err
+	}
 	return &Handler{
 		dir:          dir,
 		maxSizeBytes: store.HardArtifactLimit,
 		ttl:          store.ArtifactTTL,
 		store:        st,
 		bus:          eb,
+		tokenKey:     key,
 	}, nil
+}
+
+// MintToken returns an HMAC-SHA256 signed bearer token scoped to (sessionID, runID).
+func (h *Handler) MintToken(sessionID, runID string) string {
+	exp := time.Now().Add(artifactTokenTTL).Unix()
+	payload := fmt.Sprintf("art-v1|%s|%s|%d", sessionID, runID, exp)
+	mac := hmac.New(sha256.New, h.tokenKey)
+	_, _ = mac.Write([]byte(payload))
+	return payload + "|" + hex.EncodeToString(mac.Sum(nil))
+}
+
+// VerifyToken validates an HMAC-SHA256 signed artifact bearer token and returns its (sessionID, runID).
+func (h *Handler) VerifyToken(token string) (sessionID, runID string, ok bool) {
+	parts := strings.Split(token, "|")
+	if len(parts) != 5 || parts[0] != "art-v1" {
+		return "", "", false
+	}
+	exp, err := strconv.ParseInt(parts[3], 10, 64)
+	if err != nil || exp <= time.Now().Unix() {
+		return "", "", false
+	}
+	provided, err := hex.DecodeString(parts[4])
+	if err != nil {
+		return "", "", false
+	}
+	payload := strings.Join(parts[:4], "|")
+	mac := hmac.New(sha256.New, h.tokenKey)
+	_, _ = mac.Write([]byte(payload))
+	if !hmac.Equal(mac.Sum(nil), provided) {
+		return "", "", false
+	}
+	return parts[1], parts[2], true
+}
+
+func extractBearerToken(r *http.Request) (string, bool) {
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	if auth == "" {
+		return "", false
+	}
+	const prefix = "Bearer "
+	if len(auth) <= len(prefix) || !strings.EqualFold(auth[:len(prefix)], prefix) {
+		return "", true
+	}
+	return strings.TrimSpace(auth[len(prefix):]), true
+}
+
+func isLoopbackRemote(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = strings.Trim(remoteAddr, "[]")
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func (h *Handler) StartJanitor(ctx context.Context) {
@@ -71,14 +148,37 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.URL.Path, "/api/v1/artifacts")
 	id = strings.Trim(id, "/")
 
+	tokStr, hasAuth := extractBearerToken(r)
+	var tokSession, tokRun string
+	var tokValid bool
+	if hasAuth {
+		tokSession, tokRun, tokValid = h.VerifyToken(tokStr)
+		if !tokValid {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+	}
+
 	switch r.Method {
 	case http.MethodPut, http.MethodPost:
-		h.handleUpload(w, r, id)
+		if !tokValid {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		h.handleUpload(w, r, id, tokRun)
 	case http.MethodPatch:
+		if !tokValid && !isLoopbackRemote(r.RemoteAddr) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 		expected, err := strconv.ParseInt(r.URL.Query().Get("expires_at_unix_ms"), 10, 64)
 		run := r.URL.Query().Get("run_id")
 		if err != nil || expected <= 0 || !safeID.MatchString(id) || run == "" {
 			http.Error(w, "invalid retention request", 400)
+			return
+		}
+		if tokValid && tokRun != "" && run != tokRun {
+			http.Error(w, "forbidden: run_id mismatch", http.StatusForbidden)
 			return
 		}
 		meta, err := h.store.ExtendArtifact(r.Context(), id, run, expected)
@@ -97,12 +197,24 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(meta)
 	case http.MethodGet, http.MethodHead:
+		if !tokValid && !isLoopbackRemote(r.RemoteAddr) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 		if id == "" {
 			q := r.URL.Query()
 			session, run := q.Get("session_id"), q.Get("run_id")
 			if session == "" && run == "" {
 				http.Error(w, "session_id or run_id required", 400)
 				return
+			}
+			if tokValid {
+				sessionMatch := session != "" && tokSession != "" && session == tokSession
+				runMatch := run != "" && tokRun != "" && run == tokRun
+				if !sessionMatch && !runMatch {
+					http.Error(w, "forbidden: scope mismatch", http.StatusForbidden)
+					return
+				}
 			}
 			list, err := h.store.ListArtifacts(r.Context(), session, run)
 			if err != nil {
@@ -114,7 +226,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_ = json.NewEncoder(w).Encode(list)
 			return
 		}
-		h.handleDownload(w, r, id)
+		h.handleDownload(w, r, id, tokValid, tokSession, tokRun)
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
@@ -122,7 +234,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 var safeID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
 
-func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string) {
+func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id, tokRun string) {
 	if id == "" {
 		id = uuid.NewString()
 	}
@@ -131,6 +243,13 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string
 		return
 	}
 	runID := r.URL.Query().Get("run_id")
+	if runID == "" {
+		runID = tokRun
+	}
+	if tokRun != "" && runID != tokRun {
+		http.Error(w, "forbidden: run_id mismatch", http.StatusForbidden)
+		return
+	}
 	limit, err := h.store.ArtifactLimit(r.Context(), runID)
 	if err != nil {
 		http.Error(w, "cannot determine artifact limit", 500)
@@ -221,7 +340,7 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request, id string
 	_ = json.NewEncoder(w).Encode(meta)
 }
 
-func (h *Handler) handleDownload(w http.ResponseWriter, r *http.Request, id string) {
+func (h *Handler) handleDownload(w http.ResponseWriter, r *http.Request, id string, tokValid bool, tokSession, tokRun string) {
 	if !safeID.MatchString(id) {
 		http.Error(w, "invalid artifact id", http.StatusBadRequest)
 		return
@@ -234,6 +353,23 @@ func (h *Handler) handleDownload(w http.ResponseWriter, r *http.Request, id stri
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if tokValid {
+		authorized := tokRun != "" && art.Meta.RunId == tokRun
+		if !authorized && tokSession != "" {
+			if list, lerr := h.store.ListArtifacts(r.Context(), tokSession, ""); lerr == nil {
+				for _, item := range list {
+					if item.Id == art.Meta.Id {
+						authorized = true
+						break
+					}
+				}
+			}
+		}
+		if !authorized {
+			http.Error(w, "forbidden: artifact out of scope", http.StatusForbidden)
+			return
+		}
 	}
 	if art.Meta.ExpiresAtUnixMs > 0 && art.Meta.ExpiresAtUnixMs <= time.Now().UnixMilli() {
 		http.Error(w, "artifact expired", http.StatusGone)
