@@ -16,7 +16,7 @@ func TestBatch2MemoryMonotonicRevisionSequence(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m1, err := s.store.UpsertMemory(ctx, "p-rev", &v1.MemoryItem{Slug: "alpha", Name: "Alpha", Type: "project", Body: "v1"})
+	m1, err := s.store.UpsertMemory(ctx, "p-rev", &v1.MemoryItem{Slug: "alpha", Name: "Alpha", MemoryType: "project", Body: "v1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestBatch2MemoryMonotonicRevisionSequence(t *testing.T) {
 		t.Fatalf("expected non-zero version, got %d", m1.Version)
 	}
 
-	m2, err := s.store.UpsertMemory(ctx, "p-rev", &v1.MemoryItem{Slug: "alpha", Name: "Alpha", Type: "project", Body: "v2"})
+	m2, err := s.store.UpsertMemory(ctx, "p-rev", &v1.MemoryItem{Slug: "alpha", Name: "Alpha", MemoryType: "project", Body: "v2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestBatch2MemoryMonotonicRevisionSequence(t *testing.T) {
 	if err := s.store.DeleteMemory(ctx, "p-rev", "alpha"); err != nil {
 		t.Fatal(err)
 	}
-	m3, err := s.store.UpsertMemory(ctx, "p-rev", &v1.MemoryItem{Slug: "alpha", Name: "Alpha", Type: "project", Body: "recreated"})
+	m3, err := s.store.UpsertMemory(ctx, "p-rev", &v1.MemoryItem{Slug: "alpha", Name: "Alpha", MemoryType: "project", Body: "recreated"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestBatch2MemoryMonotonicRevisionSequence(t *testing.T) {
 
 	// Consolidate + rollback must keep strictly increasing versions.
 	consolidated, _, err := s.store.ConsolidateReplaceMemories(ctx, "p-rev", map[string]uint64{"alpha": m3.Version}, []*v1.MemoryItem{
-		{Slug: "merged", Name: "Merged", Type: "project", Body: "consolidated"},
+		{Slug: "merged", Name: "Merged", MemoryType: "project", Body: "consolidated"},
 	}, 1000)
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestBatch2InsertMemoryIfAbsentNoOverwrite(t *testing.T) {
 	}
 
 	userItem, err := s.store.UpsertMemory(ctx, "p-ins", &v1.MemoryItem{
-		Slug: "build-cmd", Name: "Build", Type: "project", Body: "user-authored body",
+		Slug: "build-cmd", Name: "Build", MemoryType: "project", Body: "user-authored body",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestBatch2InsertMemoryIfAbsentNoOverwrite(t *testing.T) {
 
 	// Concurrent extraction attempting to write same slug must be skipped without overwriting.
 	got, inserted, err := s.store.InsertMemoryIfAbsent(ctx, "p-ins", &v1.MemoryItem{
-		Slug: "build-cmd", Name: "Build", Type: "project", Body: "extracted body",
+		Slug: "build-cmd", Name: "Build", MemoryType: "project", Body: "extracted body",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestBatch2InsertMemoryIfAbsentNoOverwrite(t *testing.T) {
 
 	// Brand-new slug should insert cleanly with a higher monotonic version.
 	fresh, inserted, err := s.store.InsertMemoryIfAbsent(ctx, "p-ins", &v1.MemoryItem{
-		Slug: "deploy-note", Name: "Deploy", Type: "project", Body: "fresh body",
+		Slug: "deploy-note", Name: "Deploy", MemoryType: "project", Body: "fresh body",
 	})
 	if err != nil || !inserted || fresh.Version <= userItem.Version {
 		t.Fatalf("expected fresh insert with higher version: inserted=%v err=%v item=%+v", inserted, err, fresh)
@@ -108,19 +108,19 @@ func TestBatch2RollbackPreservesNewMemoriesAndDetectsConflicts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a, err := s.store.UpsertMemory(ctx, "p-rb", &v1.MemoryItem{Slug: "a", Name: "A", Type: "project", Body: "old-a"})
+	a, err := s.store.UpsertMemory(ctx, "p-rb", &v1.MemoryItem{Slug: "a", Name: "A", MemoryType: "project", Body: "old-a"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	consolidated, _, err := s.store.ConsolidateReplaceMemories(ctx, "p-rb", map[string]uint64{"a": a.Version}, []*v1.MemoryItem{
-		{Slug: "merged", Name: "Merged", Type: "project", Body: "m1"},
+		{Slug: "merged", Name: "Merged", MemoryType: "project", Body: "m1"},
 	}, 2000)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// Adding a brand-new post-consolidation memory with a distinct slug must be preserved on rollback.
-	if _, err := s.store.UpsertMemory(ctx, "p-rb", &v1.MemoryItem{Slug: "post-new", Name: "PostNew", Type: "project", Body: "keep-me"}); err != nil {
+	if _, err := s.store.UpsertMemory(ctx, "p-rb", &v1.MemoryItem{Slug: "post-new", Name: "PostNew", MemoryType: "project", Body: "keep-me"}); err != nil {
 		t.Fatal(err)
 	}
 	restored, _, err := s.store.RollbackMemoryConsolidation(ctx, "p-rb")
@@ -141,12 +141,12 @@ func TestBatch2RollbackPreservesNewMemoriesAndDetectsConflicts(t *testing.T) {
 		expected[it.Slug] = it.Version
 	}
 	consolidated2, _, err := s.store.ConsolidateReplaceMemories(ctx, "p-rb", expected, []*v1.MemoryItem{
-		{Slug: "merged2", Name: "Merged2", Type: "project", Body: "m2"},
+		{Slug: "merged2", Name: "Merged2", MemoryType: "project", Body: "m2"},
 	}, 3000)
 	if err != nil || len(consolidated2) != 1 || consolidated2[0].Version <= consolidated[0].Version {
 		t.Fatalf("re-consolidate failed: err=%v items=%+v", err, consolidated2)
 	}
-	if _, err := s.store.UpsertMemory(ctx, "p-rb", &v1.MemoryItem{Slug: "merged2", Name: "Merged2", Type: "project", Body: "user-edited"}); err != nil {
+	if _, err := s.store.UpsertMemory(ctx, "p-rb", &v1.MemoryItem{Slug: "merged2", Name: "Merged2", MemoryType: "project", Body: "user-edited"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.store.RollbackMemoryConsolidation(ctx, "p-rb"); !errors.Is(err, store.ErrMemoryConflict) {
