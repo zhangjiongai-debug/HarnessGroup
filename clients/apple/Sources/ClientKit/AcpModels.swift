@@ -117,6 +117,18 @@ struct AcpAuthMethodDTO: Codable, Equatable, Hashable {
     let name: String
 }
 
+struct AcpOptionDTO: Codable, Identifiable, Equatable, Hashable {
+    let id: String
+    let name: String
+
+    var displayLabel: String {
+        if name.isEmpty || name == id {
+            return id
+        }
+        return "\(name) (\(id))"
+    }
+}
+
 struct AcpDetectResponseDTO: Codable, Equatable {
     let agents: [AcpAgentConfigDTO]
     let saved: Int?
@@ -130,6 +142,9 @@ struct AcpTestResponseDTO: Codable, Equatable {
     let protocolVersion: Int?
     let supportsLoadSession: Bool?
     let authMethods: [AcpAuthMethodDTO]?
+    let availableModels: [AcpOptionDTO]?
+    let availableReasoningEfforts: [AcpOptionDTO]?
+    let defaultModelID: String?
     let stderr: String?
 
     enum CodingKeys: String, CodingKey {
@@ -138,6 +153,9 @@ struct AcpTestResponseDTO: Codable, Equatable {
         case protocolVersion = "protocol_version"
         case supportsLoadSession = "supports_load_session"
         case authMethods = "auth_methods"
+        case availableModels = "available_models"
+        case availableReasoningEfforts = "available_reasoning_efforts"
+        case defaultModelID = "default_model_id"
     }
 }
 

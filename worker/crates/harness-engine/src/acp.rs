@@ -177,6 +177,12 @@ pub struct AcpAuthMethod {
     pub name: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AcpOptionInfo {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AcpDetectResponse {
     pub agents: Vec<AcpAgentConfig>,
@@ -195,6 +201,12 @@ pub struct AcpTestResponse {
     pub supports_load_session: bool,
     #[serde(default)]
     pub auth_methods: Vec<AcpAuthMethod>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub available_models: Vec<AcpOptionInfo>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub available_reasoning_efforts: Vec<AcpOptionInfo>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub default_model_id: String,
     #[serde(default)]
     pub stderr: String,
 }
@@ -459,7 +471,132 @@ pub async fn handle_probe_action(payload_json: &str) -> Result<String, String> {
     }
 }
 
-/// Launches the configured ACP agent, performs `initialize`, and reports capabilities.
+fn parse_acp_select_options(val: &Value) -> Vec<AcpOptionInfo> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let Some(arr) = val.as_array() else {
+        return out;
+    };
+    let mut push_opt = |item: &Value| {
+        let Some(id) = item["value"]
+            .as_str()
+            .or_else(|| item["id"].as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            return;
+        };
+        if seen.insert(id.to_string()) {
+            let name = item["name"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(id);
+            out.push(AcpOptionInfo {
+                id: id.to_string(),
+                name: name.to_string(),
+            });
+        }
+    };
+    for entry in arr {
+        if let Some(group_opts) = entry["options"].as_array() {
+            for sub in group_opts {
+                push_opt(sub);
+            }
+        } else {
+            push_opt(entry);
+        }
+    }
+    out
+}
+
+fn extract_session_model_options(
+    val: &Value,
+) -> (Vec<AcpOptionInfo>, Vec<AcpOptionInfo>, String) {
+    let mut available_models = Vec::new();
+    let mut available_efforts = Vec::new();
+    let mut default_model_id = String::new();
+
+    if let Some(arr) = val["configOptions"].as_array() {
+        for opt in arr {
+            let id = opt["id"].as_str().unwrap_or("").trim().to_ascii_lowercase();
+            let cat = opt["category"]
+                .as_str()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase();
+            if cat == "model" || id == "model" {
+                let parsed = parse_acp_select_options(&opt["options"]);
+                if !parsed.is_empty() {
+                    available_models = parsed;
+                }
+                if default_model_id.is_empty() {
+                    if let Some(cur) = opt["currentValue"].as_str().map(str::trim) {
+                        if !cur.is_empty() {
+                            default_model_id = cur.to_string();
+                        }
+                    }
+                }
+            } else if cat == "thought_level"
+                || id == "thought_level"
+                || id == "reasoning_effort"
+                || id == "thinking_level"
+            {
+                let parsed = parse_acp_select_options(&opt["options"]);
+                if !parsed.is_empty() {
+                    available_efforts = parsed;
+                }
+            }
+        }
+    }
+
+    if available_models.is_empty() {
+        if let Some(arr) = val["models"]["availableModels"]
+            .as_array()
+            .or_else(|| val["models"]["available_models"].as_array())
+        {
+            let mut seen = std::collections::HashSet::new();
+            for item in arr {
+                let Some(id) = item["modelId"]
+                    .as_str()
+                    .or_else(|| item["model_id"].as_str())
+                    .or_else(|| item["id"].as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                else {
+                    continue;
+                };
+                if seen.insert(id.to_string()) {
+                    let name = item["name"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(id);
+                    available_models.push(AcpOptionInfo {
+                        id: id.to_string(),
+                        name: name.to_string(),
+                    });
+                }
+            }
+        }
+    }
+    if default_model_id.is_empty() {
+        if let Some(cur) = val["models"]["currentModelId"]
+            .as_str()
+            .or_else(|| val["models"]["current_model_id"].as_str())
+            .map(str::trim)
+        {
+            if !cur.is_empty() {
+                default_model_id = cur.to_string();
+            }
+        }
+    }
+
+    (available_models, available_efforts, default_model_id)
+}
+
+/// Launches the configured ACP agent, performs `initialize` and a probe `session/new`,
+/// and reports capabilities plus advertised models / thinking levels.
 pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::env::temp_dir());
     let conn = match AcpConnection::spawn(config, &cwd, None, None) {
@@ -472,6 +609,9 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                 protocol_version: 0,
                 supports_load_session: false,
                 auth_methods: Vec::new(),
+                available_models: Vec::new(),
+                available_reasoning_efforts: Vec::new(),
+                default_model_id: String::new(),
                 stderr: String::new(),
             };
         }
@@ -494,12 +634,12 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
             Some(Duration::from_secs(30)),
         )
         .await;
-    let stderr = conn.stderr_text();
-    conn.stop(Duration::from_secs(1));
     match init {
         Ok(r) => {
             let protocol_version = r["protocolVersion"].as_i64().unwrap_or(0);
             if protocol_version != 1 {
+                let stderr = conn.stderr_text();
+                conn.stop(Duration::from_secs(1));
                 return AcpTestResponse {
                     ok: false,
                     message: format!(
@@ -509,12 +649,18 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                     protocol_version,
                     supports_load_session: false,
                     auth_methods: Vec::new(),
+                    available_models: Vec::new(),
+                    available_reasoning_efforts: Vec::new(),
+                    default_model_id: String::new(),
                     stderr,
                 };
             }
             let supports_load_session = r["agentCapabilities"]["loadSession"]
                 .as_bool()
                 .unwrap_or(false);
+            let supports_close_session = !r["agentCapabilities"]["sessionCapabilities"]["close"]
+                .is_null()
+                || !r["agentCapabilities"]["session_capabilities"]["close"].is_null();
             let auth_methods: Vec<AcpAuthMethod> = r["authMethods"]
                 .as_array()
                 .map(|arr| {
@@ -540,6 +686,52 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                     _ => String::new(),
                 }
             };
+
+            // Best-effort probe of `session/new` to discover available models and thinking levels.
+            if !config.auth_method_id.trim().is_empty() {
+                let _ = conn
+                    .request(
+                        "authenticate",
+                        json!({ "methodId": config.auth_method_id.trim() }),
+                        Some(Duration::from_secs(10)),
+                    )
+                    .await;
+            }
+            let (available_models, available_reasoning_efforts, default_model_id) =
+                match conn
+                    .request(
+                        "session/new",
+                        json!({
+                            "cwd": cwd.to_string_lossy(),
+                            "mcpServers": []
+                        }),
+                        Some(Duration::from_secs(15)),
+                    )
+                    .await
+                {
+                    Ok(sess_val) => {
+                        let extracted = extract_session_model_options(&sess_val);
+                        if supports_close_session {
+                            if let Some(sid) = sess_val["sessionId"].as_str() {
+                                if !sid.is_empty() {
+                                    let _ = conn
+                                        .request(
+                                            "session/close",
+                                            json!({ "sessionId": sid }),
+                                            Some(Duration::from_secs(3)),
+                                        )
+                                        .await;
+                                }
+                            }
+                        }
+                        extracted
+                    }
+                    Err(_) => (Vec::new(), Vec::new(), String::new()),
+                };
+
+            let stderr = conn.stderr_text();
+            conn.stop(Duration::from_secs(1));
+
             let display_name = if agent_info.is_empty() {
                 config.name.as_str()
             } else {
@@ -559,6 +751,9 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                     .collect();
                 lines.push(format!("认证方式：{}", list.join("、")));
             }
+            if !available_models.is_empty() {
+                lines.push(format!("可用模型：{} 个", available_models.len()));
+            }
             AcpTestResponse {
                 ok: true,
                 message: lines.join("\n"),
@@ -566,10 +761,15 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                 protocol_version,
                 supports_load_session,
                 auth_methods,
+                available_models,
+                available_reasoning_efforts,
+                default_model_id,
                 stderr,
             }
         }
         Err(e) => {
+            let stderr = conn.stderr_text();
+            conn.stop(Duration::from_secs(1));
             let tail = stderr.trim();
             let msg = if tail.is_empty() {
                 e.to_string()
@@ -591,6 +791,9 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                 protocol_version: 0,
                 supports_load_session: false,
                 auth_methods: Vec::new(),
+                available_models: Vec::new(),
+                available_reasoning_efforts: Vec::new(),
+                default_model_id: String::new(),
                 stderr,
             }
         }
@@ -3130,9 +3333,24 @@ for raw in sys.stdin:
         send({"jsonrpc": "2.0", "id": mid, "result": {
             "sessionId": sid,
             "modes": {"currentModeId": "default"},
-            "models": {"currentModelId": "default-model"},
+            "models": {
+                "currentModelId": "default-model",
+                "availableModels": [
+                    {"modelId": "default-model", "name": "Default Model"},
+                    {"modelId": "gemini-3-pro", "name": "Gemini 3 Pro"},
+                ],
+            },
             "configOptions": [
-                {"id": "thought_level", "category": "thought_level", "currentValue": "medium"},
+                {
+                    "id": "thought_level",
+                    "category": "thought_level",
+                    "currentValue": "medium",
+                    "options": [
+                        {"value": "low", "name": "Low"},
+                        {"value": "medium", "name": "Medium"},
+                        {"value": "high", "name": "High"},
+                    ],
+                },
                 {"id": "subagent_model", "category": "subagent_model", "currentValue": ""},
                 {"id": "compaction_model", "category": "compaction_model", "currentValue": ""},
             ],
@@ -3275,12 +3493,16 @@ for raw in sys.stdin:
             model_config: AcpModelConfig::default(),
         };
 
-        // 1. Test connection handshake
+        // 1. Test connection handshake + model discovery
         let test_res = test_agent(&cfg).await;
         assert!(test_res.ok, "test_agent failed: {}", test_res.message);
         assert_eq!(test_res.protocol_version, 1);
         assert!(test_res.supports_load_session);
         assert_eq!(test_res.auth_methods.len(), 1);
+        assert_eq!(test_res.available_models.len(), 2);
+        assert_eq!(test_res.available_models[1].id, "gemini-3-pro");
+        assert_eq!(test_res.available_reasoning_efforts.len(), 3);
+        assert_eq!(test_res.default_model_id, "default-model");
 
         // 2. Delegate with MCP forwarding, mode setting, fs write+checkpoint, fs read slice, terminal output limit
         let spec = AcpAgentSpec {

@@ -78,16 +78,24 @@ type acpDetectResult struct {
 }
 
 type acpTestResult struct {
-	Ok                  bool                `json:"ok"`
-	Message             string              `json:"message"`
-	AgentInfo           string              `json:"agent_info,omitempty"`
-	ProtocolVersion     int                 `json:"protocol_version,omitempty"`
-	SupportsLoadSession bool                `json:"supports_load_session,omitempty"`
-	AuthMethods         []acpAuthMethodInfo `json:"auth_methods,omitempty"`
-	Stderr              string              `json:"stderr,omitempty"`
+	Ok                        bool                `json:"ok"`
+	Message                   string              `json:"message"`
+	AgentInfo                 string              `json:"agent_info,omitempty"`
+	ProtocolVersion           int                 `json:"protocol_version,omitempty"`
+	SupportsLoadSession       bool                `json:"supports_load_session,omitempty"`
+	AuthMethods               []acpAuthMethodInfo `json:"auth_methods,omitempty"`
+	AvailableModels           []acpOptionInfo     `json:"available_models,omitempty"`
+	AvailableReasoningEfforts []acpOptionInfo     `json:"available_reasoning_efforts,omitempty"`
+	DefaultModelID            string              `json:"default_model_id,omitempty"`
+	Stderr                    string              `json:"stderr,omitempty"`
 }
 
 type acpAuthMethodInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type acpOptionInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }

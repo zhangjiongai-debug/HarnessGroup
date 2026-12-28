@@ -1773,6 +1773,14 @@ extension ClientKitTestRunner {
         precondition(agCfgDecoded == agCfg && agCfgDecoded.hasModelConfig)
         precondition(!AcpAgentConfigDTO(id: "acp_empty", name: "empty", command: "cmd").hasModelConfig)
 
+        let probeJSON = """
+        {"ok":true,"message":"ok","available_models":[{"id":"gemini-4-neon","name":"Gemini Neon"}],"available_reasoning_efforts":[{"id":"high","name":"High"}],"default_model_id":"gemini-4-neon"}
+        """
+        let probeResp = try JSONDecoder().decode(AcpTestResponseDTO.self, from: Data(probeJSON.utf8))
+        precondition(probeResp.availableModels?.count == 1 && probeResp.availableModels?.first?.displayLabel == "Gemini Neon (gemini-4-neon)")
+        precondition(probeResp.availableReasoningEfforts?.first?.id == "high")
+        precondition(probeResp.defaultModelID == "gemini-4-neon")
+
         print("X01–X02 ClientKit ACP models tests passed!")
     }
 

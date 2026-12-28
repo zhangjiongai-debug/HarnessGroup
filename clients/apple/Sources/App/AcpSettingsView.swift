@@ -14,8 +14,36 @@ struct AcpSettingsView: View {
     @State private var saving = false
     @State private var testing = false
     @State private var detecting = false
+    @State private var loadingModels = false
+    @State private var manualModelInput = false
+    @State private var discoveredModels: [String: [AcpOptionDTO]] = [:]
+    @State private var discoveredEfforts: [String: [AcpOptionDTO]] = [:]
+    @State private var discoveredDefaultModel: [String: String] = [:]
+    @State private var modelLoadMessage: String?
     @State private var statusBanner: (ok: Bool, message: String)?
     @State private var detectMessage = ""
+
+    private var currentAgentKey: String {
+        draft?.id ?? ""
+    }
+
+    private var currentAvailableModels: [AcpOptionDTO] {
+        discoveredModels[currentAgentKey] ?? []
+    }
+
+    private var currentAvailableEfforts: [AcpOptionDTO] {
+        discoveredEfforts[currentAgentKey] ?? []
+    }
+
+    private var defaultModelMenuTitle: String {
+        if let defID = discoveredDefaultModel[currentAgentKey], !defID.isEmpty {
+            if let match = currentAvailableModels.first(where: { $0.id == defID }) {
+                return "默认（跟随智能体：\(match.name)）"
+            }
+            return "默认（跟随智能体：\(defID)）"
+        }
+        return "默认（跟随智能体）"
+    }
 
     private var onlineWorkers: [WorkerNodeInfoDTO] {
         store.workers(for: endpointID).filter(\.online)
@@ -152,41 +180,68 @@ struct AcpSettingsView: View {
                 }
 
                 Section("模型与思考强度") {
-                    TextField(
-                        "主模型名称 / ID",
-                        text: bindOptional(\.mainModel),
-                        prompt: Text("留空由外部智能体决定，例如 gemini-3-pro")
-                    )
-                    .font(.callout.monospaced())
-                    Picker("主模型思考强度", selection: bindOptional(\.mainReasoningEffort)) {
-                        ForEach(AcpReasoningEffortOption.allCases) { opt in
-                            Text(opt.title).tag(opt.rawValue)
+                    HStack(spacing: 8) {
+                        Button {
+                            Task { await fetchAvailableModels(silent: false) }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if loadingModels {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Image(systemName: "arrow.clockwise")
+                                }
+                                Text(loadingModels ? "读取中…" : (currentAvailableModels.isEmpty ? "从 ACP 读取可用模型" : "刷新可用模型"))
+                            }
+                        }
+                        .controlSize(.small)
+                        .disabled(loadingModels || testing || (draft?.command ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+
+                        if !currentAvailableModels.isEmpty {
+                            Button(manualModelInput ? "切换下拉选择" : "手动输入") {
+                                manualModelInput.toggle()
+                            }
+                            .controlSize(.small)
+                        }
+
+                        Spacer()
+
+                        if let msg = modelLoadMessage, !msg.isEmpty {
+                            Text(msg)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
                     }
 
-                    TextField(
-                        "Subagent 模型名称 / ID",
-                        text: bindOptional(\.subagentModel),
-                        prompt: Text("留空由外部智能体决定，例如 gemini-3-flash")
+                    modelFieldRow(
+                        title: "主模型",
+                        binding: bindOptional(\.mainModel),
+                        placeholder: "留空由外部智能体决定，例如 gemini-4-neon"
                     )
-                    .font(.callout.monospaced())
-                    Picker("Subagent 思考强度", selection: bindOptional(\.subagentReasoningEffort)) {
-                        ForEach(AcpReasoningEffortOption.allCases) { opt in
-                            Text(opt.title).tag(opt.rawValue)
-                        }
-                    }
+                    reasoningEffortPicker(
+                        title: "主模型思考强度",
+                        binding: bindOptional(\.mainReasoningEffort)
+                    )
 
-                    TextField(
-                        "压缩上下文模型名称 / ID",
-                        text: bindOptional(\.compactionModel),
-                        prompt: Text("留空由外部智能体决定，例如 gemini-2.5-flash")
+                    modelFieldRow(
+                        title: "Subagent 模型",
+                        binding: bindOptional(\.subagentModel),
+                        placeholder: "留空由外部智能体决定，例如 gemini-4-carbon"
                     )
-                    .font(.callout.monospaced())
-                    Picker("压缩上下文思考强度", selection: bindOptional(\.compactionReasoningEffort)) {
-                        ForEach(AcpReasoningEffortOption.allCases) { opt in
-                            Text(opt.title).tag(opt.rawValue)
-                        }
-                    }
+                    reasoningEffortPicker(
+                        title: "Subagent 思考强度",
+                        binding: bindOptional(\.subagentReasoningEffort)
+                    )
+
+                    modelFieldRow(
+                        title: "压缩上下文模型",
+                        binding: bindOptional(\.compactionModel),
+                        placeholder: "留空由外部智能体决定，例如 gemini-4-carbon"
+                    )
+                    reasoningEffortPicker(
+                        title: "压缩上下文思考强度",
+                        binding: bindOptional(\.compactionReasoningEffort)
+                    )
 
                     HStack(spacing: 8) {
                         Text("此配置与当前外部智能体绑定，保存在控制层数据库中，对所有用户调用该外部智能体时统一生效；留空沿用外部智能体默认设置。")
@@ -255,6 +310,49 @@ struct AcpSettingsView: View {
         }
     }
 
+    @ViewBuilder
+    private func modelFieldRow(title: String, binding: Binding<String>, placeholder: String) -> some View {
+        let models = currentAvailableModels
+        if !models.isEmpty && !manualModelInput {
+            let current = binding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            Picker(title, selection: binding) {
+                Text(defaultModelMenuTitle).tag("")
+                ForEach(models) { m in
+                    Text(m.displayLabel).tag(m.id)
+                }
+                if !current.isEmpty && !models.contains(where: { $0.id == current }) {
+                    Text("\(current)（当前配置）").tag(current)
+                }
+            }
+        } else {
+            TextField(title, text: binding, prompt: Text(placeholder))
+                .font(.callout.monospaced())
+        }
+    }
+
+    @ViewBuilder
+    private func reasoningEffortPicker(title: String, binding: Binding<String>) -> some View {
+        let efforts = currentAvailableEfforts
+        if !efforts.isEmpty {
+            let current = binding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            Picker(title, selection: binding) {
+                Text("默认（跟随智能体）").tag("")
+                ForEach(efforts) { opt in
+                    Text(opt.displayLabel).tag(opt.id)
+                }
+                if !current.isEmpty && !efforts.contains(where: { $0.id == current }) {
+                    Text("\(current)（当前配置）").tag(current)
+                }
+            }
+        } else {
+            Picker(title, selection: binding) {
+                ForEach(AcpReasoningEffortOption.allCases) { opt in
+                    Text(opt.title).tag(opt.rawValue)
+                }
+            }
+        }
+    }
+
     private func bind<T>(_ kp: WritableKeyPath<AcpAgentConfigDTO, T>, default fallback: T) -> Binding<T> {
         Binding(
             get: { draft?[keyPath: kp] ?? fallback },
@@ -277,6 +375,8 @@ struct AcpSettingsView: View {
 
     private func loadDraft(id: String?) {
         statusBanner = nil
+        modelLoadMessage = nil
+        manualModelInput = false
         guard let id, let a = agents.first(where: { $0.id == id }) else {
             draft = nil
             argsText = ""
@@ -287,6 +387,11 @@ struct AcpSettingsView: View {
         argsText = a.args.joined(separator: "\n")
         let sortedEnv = (a.env ?? [:]).sorted { $0.key < $1.key }
         envText = sortedEnv.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")
+        if let cached = discoveredModels[id], !cached.isEmpty {
+            modelLoadMessage = "已读取 \(cached.count) 个可用模型"
+        } else if !id.hasPrefix("draft_"), a.enabled, !a.command.trimmingCharacters(in: .whitespaces).isEmpty, !onlineWorkers.isEmpty {
+            Task { await fetchAvailableModels(silent: true) }
+        }
     }
 
     private func addDraft() {
@@ -411,14 +516,62 @@ struct AcpSettingsView: View {
         }
     }
 
+    private func applyProbeModels(_ res: AcpTestResponseDTO, forKey key: String) {
+        guard !key.isEmpty else { return }
+        if let models = res.availableModels, !models.isEmpty {
+            discoveredModels[key] = models
+            manualModelInput = false
+            modelLoadMessage = "已读取 \(models.count) 个可用模型"
+        }
+        if let efforts = res.availableReasoningEfforts, !efforts.isEmpty {
+            discoveredEfforts[key] = efforts
+        }
+        if let defID = res.defaultModelID, !defID.isEmpty {
+            discoveredDefaultModel[key] = defID
+        }
+    }
+
+    private func fetchAvailableModels(silent: Bool) async {
+        guard let payload = buildPayload(), !payload.command.isEmpty else { return }
+        let key = currentAgentKey
+        loadingModels = true
+        if !silent {
+            modelLoadMessage = nil
+        }
+        defer { loadingModels = false }
+        do {
+            let wid = selectedWorkerID.isEmpty ? nil : selectedWorkerID
+            let res = try await store.testAcpAgent(payload, workerID: wid, endpointID: endpointID)
+            guard currentAgentKey == key else { return }
+            if res.ok {
+                applyProbeModels(res, forKey: key)
+                if (res.availableModels ?? []).isEmpty && !silent {
+                    modelLoadMessage = "该外部智能体未返回可用模型列表（可手动输入）"
+                }
+            } else if !silent {
+                modelLoadMessage = "读取失败：\(res.message)"
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            if !silent {
+                modelLoadMessage = "读取失败：\(error.localizedDescription)"
+            }
+        }
+    }
+
     private func testConnection() async {
         guard let payload = buildPayload() else { return }
+        let key = currentAgentKey
         testing = true
         statusBanner = nil
         defer { testing = false }
         do {
             let wid = selectedWorkerID.isEmpty ? nil : selectedWorkerID
             let res = try await store.testAcpAgent(payload, workerID: wid, endpointID: endpointID)
+            if res.ok {
+                applyProbeModels(res, forKey: key)
+            }
             statusBanner = (res.ok, res.message)
         } catch is CancellationError {
             return
