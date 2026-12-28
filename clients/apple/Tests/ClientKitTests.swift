@@ -1756,6 +1756,19 @@ extension ClientKitTestRunner {
         let acpUnnamed = try JSONDecoder().decode(BackgroundTaskDTO.self, from: Data(acpUnnamedJSON.utf8))
         precondition(acpUnnamed.isAcp && acpUnnamed.acpAgentName == nil && acpUnnamed.acpDisplayTitle == "外部智能体")
 
+        let globalCfg = AcpGlobalConfigDTO(
+            mainModel: "gemini-3-pro",
+            mainReasoningEffort: "high",
+            subagentModel: "gemini-3-flash",
+            subagentReasoningEffort: "low",
+            compactionModel: "gemini-2.5-flash",
+            compactionReasoningEffort: "minimal"
+        )
+        let globalCfgData = try JSONEncoder().encode(globalCfg)
+        let globalCfgDecoded = try JSONDecoder().decode(AcpGlobalConfigDTO.self, from: globalCfgData)
+        precondition(globalCfgDecoded == globalCfg && globalCfgDecoded.hasAnyValue)
+        precondition(!AcpGlobalConfigDTO().hasAnyValue)
+
         print("X01–X02 ClientKit ACP models tests passed!")
     }
 

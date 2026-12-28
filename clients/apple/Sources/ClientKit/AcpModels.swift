@@ -57,6 +57,86 @@ struct AcpAgentConfigDTO: Codable, Identifiable, Equatable, Hashable {
     }
 }
 
+struct AcpGlobalConfigDTO: Codable, Equatable, Hashable {
+    var mainModel: String
+    var mainReasoningEffort: String
+    var subagentModel: String
+    var subagentReasoningEffort: String
+    var compactionModel: String
+    var compactionReasoningEffort: String
+    var updatedAtMs: Int64?
+
+    enum CodingKeys: String, CodingKey {
+        case mainModel = "main_model"
+        case mainReasoningEffort = "main_reasoning_effort"
+        case subagentModel = "subagent_model"
+        case subagentReasoningEffort = "subagent_reasoning_effort"
+        case compactionModel = "compaction_model"
+        case compactionReasoningEffort = "compaction_reasoning_effort"
+        case updatedAtMs = "updated_at_ms"
+    }
+
+    init(
+        mainModel: String = "",
+        mainReasoningEffort: String = "",
+        subagentModel: String = "",
+        subagentReasoningEffort: String = "",
+        compactionModel: String = "",
+        compactionReasoningEffort: String = "",
+        updatedAtMs: Int64? = nil
+    ) {
+        self.mainModel = mainModel
+        self.mainReasoningEffort = mainReasoningEffort
+        self.subagentModel = subagentModel
+        self.subagentReasoningEffort = subagentReasoningEffort
+        self.compactionModel = compactionModel
+        self.compactionReasoningEffort = compactionReasoningEffort
+        self.updatedAtMs = updatedAtMs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.mainModel = try c.decodeIfPresent(String.self, forKey: .mainModel) ?? ""
+        self.mainReasoningEffort = try c.decodeIfPresent(String.self, forKey: .mainReasoningEffort) ?? ""
+        self.subagentModel = try c.decodeIfPresent(String.self, forKey: .subagentModel) ?? ""
+        self.subagentReasoningEffort = try c.decodeIfPresent(String.self, forKey: .subagentReasoningEffort) ?? ""
+        self.compactionModel = try c.decodeIfPresent(String.self, forKey: .compactionModel) ?? ""
+        self.compactionReasoningEffort = try c.decodeIfPresent(String.self, forKey: .compactionReasoningEffort) ?? ""
+        self.updatedAtMs = try c.decodeIfPresent(Int64.self, forKey: .updatedAtMs)
+    }
+
+    var hasAnyValue: Bool {
+        ![mainModel, mainReasoningEffort, subagentModel, subagentReasoningEffort, compactionModel, compactionReasoningEffort]
+            .allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+}
+
+enum AcpReasoningEffortOption: String, CaseIterable, Identifiable {
+    case inherit = ""
+    case none = "none"
+    case minimal = "minimal"
+    case low = "low"
+    case medium = "medium"
+    case high = "high"
+    case xhigh = "xhigh"
+    case max = "max"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .inherit: return "默认（跟随智能体）"
+        case .none: return "关闭 (none)"
+        case .minimal: return "极低 (minimal)"
+        case .low: return "低 (low)"
+        case .medium: return "中 (medium)"
+        case .high: return "高 (high)"
+        case .xhigh: return "极高 (xhigh)"
+        case .max: return "最高 (max)"
+        }
+    }
+}
+
 struct AcpAuthMethodDTO: Codable, Equatable, Hashable {
     let id: String
     let name: String
@@ -126,6 +206,11 @@ extension HarnessConnectClient {
         var save: Bool? = nil
         var limit: Int? = nil
         var agent: AcpAgentConfigDTO? = nil
+        var global_config: AcpGlobalConfigDTO? = nil
+    }
+
+    private struct AcpGlobalConfigResponse: Decodable {
+        let global_config: AcpGlobalConfigDTO
     }
 
     private struct AcpListResponse: Decodable {
@@ -187,5 +272,21 @@ extension HarnessConnectClient {
             request: AcpOpRequest(operation: "list_audit", project_id: projectID, session_id: sessionID, limit: limit)
         )
         return resp.records
+    }
+
+    func getAcpGlobalConfig() async throws -> AcpGlobalConfigDTO {
+        let resp: AcpGlobalConfigResponse = try await callUnary(
+            procedure: "/api/v1/acp",
+            request: AcpOpRequest(operation: "get_global_config")
+        )
+        return resp.global_config
+    }
+
+    func saveAcpGlobalConfig(_ config: AcpGlobalConfigDTO) async throws -> AcpGlobalConfigDTO {
+        let resp: AcpGlobalConfigResponse = try await callUnary(
+            procedure: "/api/v1/acp",
+            request: AcpOpRequest(operation: "save_global_config", global_config: config)
+        )
+        return resp.global_config
     }
 }

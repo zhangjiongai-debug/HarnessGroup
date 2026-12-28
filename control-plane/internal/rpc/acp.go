@@ -17,12 +17,18 @@ import (
 )
 
 const (
-	acpPath                = "/api/v1/acp"
-	acpProbeSessionID      = "__acp_probe__"
-	acpMetaDefaultMode     = "__HARNESS_ACP_DEFAULT_MODE__"
-	acpMetaAuthMethodID    = "__HARNESS_ACP_AUTH_METHOD_ID__"
-	acpMetaPassMcpServers  = "__HARNESS_ACP_PASS_MCP__"
-	acpAuditActivityPrefix = "__HARNESS_ACP_AUDIT__:"
+	acpPath                          = "/api/v1/acp"
+	acpProbeSessionID                = "__acp_probe__"
+	acpMetaDefaultMode               = "__HARNESS_ACP_DEFAULT_MODE__"
+	acpMetaAuthMethodID              = "__HARNESS_ACP_AUTH_METHOD_ID__"
+	acpMetaPassMcpServers            = "__HARNESS_ACP_PASS_MCP__"
+	acpMetaMainModel                 = "__HARNESS_ACP_MAIN_MODEL__"
+	acpMetaMainReasoningEffort       = "__HARNESS_ACP_MAIN_REASONING_EFFORT__"
+	acpMetaSubagentModel             = "__HARNESS_ACP_SUBAGENT_MODEL__"
+	acpMetaSubagentReasoningEffort   = "__HARNESS_ACP_SUBAGENT_REASONING_EFFORT__"
+	acpMetaCompactionModel           = "__HARNESS_ACP_COMPACTION_MODEL__"
+	acpMetaCompactionReasoningEffort = "__HARNESS_ACP_COMPACTION_REASONING_EFFORT__"
+	acpAuditActivityPrefix           = "__HARNESS_ACP_AUDIT__:"
 )
 
 var validAcpNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
@@ -43,15 +49,16 @@ type acpAgentDTO struct {
 }
 
 type acpRequest struct {
-	Operation     string       `json:"operation"`
-	ID            string       `json:"id,omitempty"`
-	ProjectID     string       `json:"project_id,omitempty"`
-	SessionID     string       `json:"session_id,omitempty"`
-	WorkerID      string       `json:"worker_id,omitempty"`
-	LabelSelector string       `json:"label_selector,omitempty"`
-	Save          bool         `json:"save,omitempty"`
-	Limit         int          `json:"limit,omitempty"`
-	Agent         *acpAgentDTO `json:"agent,omitempty"`
+	Operation     string                 `json:"operation"`
+	ID            string                 `json:"id,omitempty"`
+	ProjectID     string                 `json:"project_id,omitempty"`
+	SessionID     string                 `json:"session_id,omitempty"`
+	WorkerID      string                 `json:"worker_id,omitempty"`
+	LabelSelector string                 `json:"label_selector,omitempty"`
+	Save          bool                   `json:"save,omitempty"`
+	Limit         int                    `json:"limit,omitempty"`
+	Agent         *acpAgentDTO           `json:"agent,omitempty"`
+	GlobalConfig  *store.AcpGlobalConfig `json:"global_config,omitempty"`
 }
 
 type acpProbePayload struct {
@@ -161,6 +168,27 @@ func (s *ExecutionService) handleAcpOp(ctx context.Context, req acpRequest) (any
 			records = []*store.AcpAuditRecord{}
 		}
 		return map[string]any{"records": records}, http.StatusOK, nil
+
+	case "get_global_config":
+		cfg, err := s.store.GetAcpGlobalConfig(ctx)
+		if err != nil {
+			return nil, http.StatusInternalServerError, err
+		}
+		return map[string]any{"global_config": cfg}, http.StatusOK, nil
+
+	case "save_global_config":
+		if req.GlobalConfig == nil {
+			return nil, http.StatusBadRequest, errors.New("global_config is required")
+		}
+		normalized, err := normalizeAcpGlobalConfig(*req.GlobalConfig)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		saved, err := s.store.SaveAcpGlobalConfig(ctx, &normalized)
+		if err != nil {
+			return nil, http.StatusInternalServerError, err
+		}
+		return map[string]any{"global_config": saved}, http.StatusOK, nil
 
 	default:
 		return nil, http.StatusBadRequest, fmt.Errorf("未知的 ACP 操作: %s", req.Operation)
@@ -476,8 +504,45 @@ func (s *ExecutionService) testAcpAgentOnWorker(ctx context.Context, req acpRequ
 	return &res, http.StatusOK, nil
 }
 
+func normalizeAcpReasoningEffort(raw string) (string, error) {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	switch v {
+	case "", "none", "minimal", "low", "medium", "high", "xhigh", "max":
+		return v, nil
+	default:
+		return "", fmt.Errorf("不支持的思考强度: %s（可选 none / minimal / low / medium / high / xhigh / max，或留空）", raw)
+	}
+}
+
+func normalizeAcpGlobalConfig(in store.AcpGlobalConfig) (store.AcpGlobalConfig, error) {
+	mainEffort, err := normalizeAcpReasoningEffort(in.MainReasoningEffort)
+	if err != nil {
+		return store.AcpGlobalConfig{}, fmt.Errorf("主模型%w", err)
+	}
+	subEffort, err := normalizeAcpReasoningEffort(in.SubagentReasoningEffort)
+	if err != nil {
+		return store.AcpGlobalConfig{}, fmt.Errorf("Subagent 模型%w", err)
+	}
+	compactEffort, err := normalizeAcpReasoningEffort(in.CompactionReasoningEffort)
+	if err != nil {
+		return store.AcpGlobalConfig{}, fmt.Errorf("压缩上下文模型%w", err)
+	}
+	return store.AcpGlobalConfig{
+		MainModel:                 strings.TrimSpace(in.MainModel),
+		MainReasoningEffort:       mainEffort,
+		SubagentModel:             strings.TrimSpace(in.SubagentModel),
+		SubagentReasoningEffort:   subEffort,
+		CompactionModel:           strings.TrimSpace(in.CompactionModel),
+		CompactionReasoningEffort: compactEffort,
+	}, nil
+}
+
 func (s *ExecutionService) resolveAcpAgents(ctx context.Context) ([]*v1.AcpAgentSpec, error) {
 	items, err := s.store.ListAcpAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	globalCfg, err := s.store.GetAcpGlobalConfig(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -500,6 +565,26 @@ func (s *ExecutionService) resolveAcpAgents(ctx context.Context) ([]*v1.AcpAgent
 			env[acpMetaPassMcpServers] = "true"
 		} else {
 			env[acpMetaPassMcpServers] = "false"
+		}
+		if globalCfg != nil {
+			if globalCfg.MainModel != "" {
+				env[acpMetaMainModel] = globalCfg.MainModel
+			}
+			if globalCfg.MainReasoningEffort != "" {
+				env[acpMetaMainReasoningEffort] = globalCfg.MainReasoningEffort
+			}
+			if globalCfg.SubagentModel != "" {
+				env[acpMetaSubagentModel] = globalCfg.SubagentModel
+			}
+			if globalCfg.SubagentReasoningEffort != "" {
+				env[acpMetaSubagentReasoningEffort] = globalCfg.SubagentReasoningEffort
+			}
+			if globalCfg.CompactionModel != "" {
+				env[acpMetaCompactionModel] = globalCfg.CompactionModel
+			}
+			if globalCfg.CompactionReasoningEffort != "" {
+				env[acpMetaCompactionReasoningEffort] = globalCfg.CompactionReasoningEffort
+			}
 		}
 		out = append(out, &v1.AcpAgentSpec{
 			Id:      item.ID,

@@ -217,3 +217,83 @@ func TestAcpAuditPersistenceFromCommit(t *testing.T) {
 		t.Fatalf("unexpected audit record: %v", rec)
 	}
 }
+
+func TestAcpGlobalConfigPersistenceAndResolution(t *testing.T) {
+	svc, _ := newTestExecForAcp(t)
+	ctx := context.Background()
+
+	// Default empty global config
+	code, res := postAcp(t, svc, acpRequest{Operation: "get_global_config"})
+	if code != http.StatusOK {
+		t.Fatalf("expected 200 get_global_config, got %d: %v", code, res)
+	}
+	cfg := res["global_config"].(map[string]any)
+	if cfg["main_model"] != "" || cfg["main_reasoning_effort"] != "" {
+		t.Fatalf("expected empty default global config, got %v", cfg)
+	}
+
+	// Invalid reasoning effort rejected
+	code, _ = postAcp(t, svc, acpRequest{
+		Operation: "save_global_config",
+		GlobalConfig: &store.AcpGlobalConfig{
+			MainModel:           "gemini-3-pro",
+			MainReasoningEffort: "ultra",
+		},
+	})
+	if code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid reasoning effort, got %d", code)
+	}
+
+	// Valid save
+	code, res = postAcp(t, svc, acpRequest{
+		Operation: "save_global_config",
+		GlobalConfig: &store.AcpGlobalConfig{
+			MainModel:                 " gemini-3-pro ",
+			MainReasoningEffort:       "HIGH",
+			SubagentModel:             "gemini-3-flash",
+			SubagentReasoningEffort:   "low",
+			CompactionModel:           "gemini-2.5-flash",
+			CompactionReasoningEffort: "minimal",
+		},
+	})
+	if code != http.StatusOK {
+		t.Fatalf("expected 200 save_global_config, got %d: %v", code, res)
+	}
+	saved := res["global_config"].(map[string]any)
+	if saved["main_model"] != "gemini-3-pro" || saved["main_reasoning_effort"] != "high" ||
+		saved["subagent_model"] != "gemini-3-flash" || saved["subagent_reasoning_effort"] != "low" ||
+		saved["compaction_model"] != "gemini-2.5-flash" || saved["compaction_reasoning_effort"] != "minimal" {
+		t.Fatalf("unexpected saved global config: %v", saved)
+	}
+
+	// Create an ACP agent and verify resolveAcpAgents injects the global config metadata
+	code, _ = postAcp(t, svc, acpRequest{
+		Operation: "upsert_agent",
+		Agent: &acpAgentDTO{
+			Name:           "antigravity",
+			Command:        "agy",
+			Args:           []string{"acp"},
+			PassMcpServers: true,
+			Enabled:        true,
+		},
+	})
+	if code != http.StatusOK {
+		t.Fatalf("expected 200 upsert_agent, got %d", code)
+	}
+	specs, err := svc.resolveAcpAgents(ctx)
+	if err != nil {
+		t.Fatalf("resolveAcpAgents failed: %v", err)
+	}
+	if len(specs) != 1 {
+		t.Fatalf("expected 1 resolved agent, got %d", len(specs))
+	}
+	env := specs[0].Env
+	if env[acpMetaMainModel] != "gemini-3-pro" ||
+		env[acpMetaMainReasoningEffort] != "high" ||
+		env[acpMetaSubagentModel] != "gemini-3-flash" ||
+		env[acpMetaSubagentReasoningEffort] != "low" ||
+		env[acpMetaCompactionModel] != "gemini-2.5-flash" ||
+		env[acpMetaCompactionReasoningEffort] != "minimal" {
+		t.Fatalf("expected global model config in resolved ACP env, got %v", env)
+	}
+}

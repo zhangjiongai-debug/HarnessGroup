@@ -31,8 +31,67 @@ use crate::{now_ms, EventSequencer, InterruptBridge};
 const ACP_META_DEFAULT_MODE: &str = "__HARNESS_ACP_DEFAULT_MODE__";
 const ACP_META_AUTH_METHOD_ID: &str = "__HARNESS_ACP_AUTH_METHOD_ID__";
 const ACP_META_PASS_MCP: &str = "__HARNESS_ACP_PASS_MCP__";
+const ACP_META_MAIN_MODEL: &str = "__HARNESS_ACP_MAIN_MODEL__";
+const ACP_META_MAIN_REASONING_EFFORT: &str = "__HARNESS_ACP_MAIN_REASONING_EFFORT__";
+const ACP_META_SUBAGENT_MODEL: &str = "__HARNESS_ACP_SUBAGENT_MODEL__";
+const ACP_META_SUBAGENT_REASONING_EFFORT: &str = "__HARNESS_ACP_SUBAGENT_REASONING_EFFORT__";
+const ACP_META_COMPACTION_MODEL: &str = "__HARNESS_ACP_COMPACTION_MODEL__";
+const ACP_META_COMPACTION_REASONING_EFFORT: &str = "__HARNESS_ACP_COMPACTION_REASONING_EFFORT__";
 const ACP_AUDIT_ACTIVITY_PREFIX: &str = "__HARNESS_ACP_AUDIT__:";
 pub const ACP_PROBE_SESSION_ID: &str = "__acp_probe__";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AcpModelConfig {
+    #[serde(default)]
+    pub main_model: String,
+    #[serde(default)]
+    pub main_reasoning_effort: String,
+    #[serde(default)]
+    pub subagent_model: String,
+    #[serde(default)]
+    pub subagent_reasoning_effort: String,
+    #[serde(default)]
+    pub compaction_model: String,
+    #[serde(default)]
+    pub compaction_reasoning_effort: String,
+}
+
+impl AcpModelConfig {
+    pub fn is_empty(&self) -> bool {
+        self.main_model.trim().is_empty()
+            && self.main_reasoning_effort.trim().is_empty()
+            && self.subagent_model.trim().is_empty()
+            && self.subagent_reasoning_effort.trim().is_empty()
+            && self.compaction_model.trim().is_empty()
+            && self.compaction_reasoning_effort.trim().is_empty()
+    }
+
+    fn env_pairs(&self) -> Vec<(&'static str, &str)> {
+        let mut out = Vec::new();
+        for (k, v) in [
+            ("HARNESS_ACP_MAIN_MODEL", self.main_model.trim()),
+            (
+                "HARNESS_ACP_MAIN_REASONING_EFFORT",
+                self.main_reasoning_effort.trim(),
+            ),
+            ("HARNESS_ACP_SUBAGENT_MODEL", self.subagent_model.trim()),
+            (
+                "HARNESS_ACP_SUBAGENT_REASONING_EFFORT",
+                self.subagent_reasoning_effort.trim(),
+            ),
+            ("HARNESS_ACP_COMPACTION_MODEL", self.compaction_model.trim()),
+            (
+                "HARNESS_ACP_COMPACTION_REASONING_EFFORT",
+                self.compaction_reasoning_effort.trim(),
+            ),
+        ] {
+            if !v.is_empty() {
+                out.push((k, v));
+            }
+        }
+        out
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AcpAgentConfig {
@@ -52,6 +111,8 @@ pub struct AcpAgentConfig {
     pub pass_mcp_servers: bool,
     #[serde(default = "default_true")]
     pub enabled: bool,
+    #[serde(default)]
+    pub model_config: AcpModelConfig,
 }
 
 fn default_true() -> bool {
@@ -64,11 +125,24 @@ impl AcpAgentConfig {
         let mut default_mode = String::new();
         let mut auth_method_id = String::new();
         let mut pass_mcp_servers = true;
+        let mut model_config = AcpModelConfig::default();
         for (k, v) in &spec.env {
             match k.as_str() {
                 ACP_META_DEFAULT_MODE => default_mode = v.clone(),
                 ACP_META_AUTH_METHOD_ID => auth_method_id = v.clone(),
                 ACP_META_PASS_MCP => pass_mcp_servers = v != "false",
+                ACP_META_MAIN_MODEL => model_config.main_model = v.trim().to_string(),
+                ACP_META_MAIN_REASONING_EFFORT => {
+                    model_config.main_reasoning_effort = v.trim().to_string()
+                }
+                ACP_META_SUBAGENT_MODEL => model_config.subagent_model = v.trim().to_string(),
+                ACP_META_SUBAGENT_REASONING_EFFORT => {
+                    model_config.subagent_reasoning_effort = v.trim().to_string()
+                }
+                ACP_META_COMPACTION_MODEL => model_config.compaction_model = v.trim().to_string(),
+                ACP_META_COMPACTION_REASONING_EFFORT => {
+                    model_config.compaction_reasoning_effort = v.trim().to_string()
+                }
                 other if other.starts_with("__HARNESS_ACP_") => {}
                 _ => {
                     env.insert(k.clone(), v.clone());
@@ -85,6 +159,7 @@ impl AcpAgentConfig {
             auth_method_id,
             pass_mcp_servers,
             enabled: true,
+            model_config,
         }
     }
 }
@@ -346,6 +421,7 @@ pub async fn detect_agents() -> AcpDetectResponse {
                         auth_method_id: String::new(),
                         pass_mcp_servers: true,
                         enabled: true,
+                        model_config: AcpModelConfig::default(),
                     });
                 }
             }
@@ -582,6 +658,11 @@ impl AcpConnection {
             .stderr(Stdio::piped());
         for (k, v) in &config.env {
             if !k.starts_with("__HARNESS_ACP_") {
+                cmd.env(k, v);
+            }
+        }
+        for (k, v) in config.model_config.env_pairs() {
+            if !config.env.contains_key(k) {
                 cmd.env(k, v);
             }
         }
@@ -939,6 +1020,57 @@ impl AcpTerminalState {
     }
 }
 
+#[derive(Debug, Clone)]
+struct AcpSessionConfigOption {
+    id: String,
+    category: String,
+    current_value: String,
+}
+
+fn parse_session_config_options(resp: &Value) -> Vec<AcpSessionConfigOption> {
+    let Some(arr) = resp["configOptions"].as_array() else {
+        return Vec::new();
+    };
+    arr.iter()
+        .filter_map(|item| {
+            let id = item["id"].as_str()?.trim().to_string();
+            if id.is_empty() {
+                return None;
+            }
+            let category = item["category"]
+                .as_str()
+                .unwrap_or("")
+                .trim()
+                .to_lowercase();
+            let current_value = item["currentValue"]
+                .as_str()
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            Some(AcpSessionConfigOption {
+                id,
+                category,
+                current_value,
+            })
+        })
+        .collect()
+}
+
+fn parse_session_current_model(resp: &Value, config_options: &[AcpSessionConfigOption]) -> Option<String> {
+    if let Some(m) = resp["models"]["currentModelId"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return Some(m.to_string());
+    }
+    config_options
+        .iter()
+        .find(|o| o.category == "model" || o.id.eq_ignore_ascii_case("model"))
+        .map(|o| o.current_value.clone())
+        .filter(|s| !s.is_empty())
+}
+
 struct AcpTurnState {
     session_id: String,
     cwd: PathBuf,
@@ -950,6 +1082,8 @@ struct AcpTurnState {
     tool_call_count: usize,
     files_changed: Vec<String>,
     current_mode: Option<String>,
+    current_model: Option<String>,
+    config_options: Vec<AcpSessionConfigOption>,
     task: BackgroundTask,
     file_changes: Vec<FileChangeDiff>,
     checkpoints: CheckpointTracker,
@@ -2370,6 +2504,8 @@ impl AcpManager {
                     tool_call_count: 0,
                     files_changed: Vec::new(),
                     current_mode: None,
+                    current_model: None,
+                    config_options: Vec::new(),
                     task: task.clone(),
                     file_changes: Vec::new(),
                     checkpoints: checkpoints.clone(),
@@ -2399,10 +2535,14 @@ impl AcpManager {
                     )
                     .await
                 {
-                    Ok(_) => {
+                    Ok(r) => {
+                        let config_options = parse_session_config_options(&r);
+                        let current_model = parse_session_current_model(&r, &config_options);
                         let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
                         guard.text.clear();
                         guard.thoughts.clear();
+                        guard.config_options = config_options;
+                        guard.current_model = current_model;
                         Ok(Arc::clone(&state))
                     }
                     Err(e) => {
@@ -2430,6 +2570,8 @@ impl AcpManager {
                 Ok(r) => match r["sessionId"].as_str() {
                     Some(sid) if !sid.is_empty() => {
                         let mode = r["modes"]["currentModeId"].as_str().map(ToString::to_string);
+                        let config_options = parse_session_config_options(&r);
+                        let current_model = parse_session_current_model(&r, &config_options);
                         let state = Arc::new(Mutex::new(AcpTurnState {
                             session_id: sid.to_string(),
                             cwd: effective_cwd.clone(),
@@ -2441,6 +2583,8 @@ impl AcpManager {
                             tool_call_count: 0,
                             files_changed: Vec::new(),
                             current_mode: mode,
+                            current_model,
+                            config_options,
                             task: task.clone(),
                             file_changes: Vec::new(),
                             checkpoints: checkpoints.clone(),
@@ -2525,20 +2669,34 @@ impl AcpManager {
             }
         }
 
+        if !cfg.model_config.is_empty() {
+            apply_acp_model_config(&client, &sess, &acp_session_id, &cfg, seq).await;
+        }
+
         let started_ms = now_ms();
         let started_instant = Instant::now();
         {
             let mut s = sess.lock().unwrap_or_else(|e| e.into_inner());
             s.prompting = true;
-            s.task.request_json = json!({
+            let mut req_obj = json!({
                 "agent": cfg.name,
                 "acp_session_id": acp_session_id,
                 "prompt": req.prompt,
                 "mode": s.current_mode,
                 "worktree": use_worktree,
                 "description": req.title,
-            })
-            .to_string();
+            });
+            if !cfg.model_config.is_empty() {
+                req_obj["model_config"] = json!({
+                    "main_model": cfg.model_config.main_model,
+                    "main_reasoning_effort": cfg.model_config.main_reasoning_effort,
+                    "subagent_model": cfg.model_config.subagent_model,
+                    "subagent_reasoning_effort": cfg.model_config.subagent_reasoning_effort,
+                    "compaction_model": cfg.model_config.compaction_model,
+                    "compaction_reasoning_effort": cfg.model_config.compaction_reasoning_effort,
+                });
+            }
+            s.task.request_json = req_obj.to_string();
             task = s.task.clone();
         }
         tools.tasks.publish(&task);
@@ -2718,6 +2876,188 @@ impl AcpManager {
     }
 }
 
+async fn apply_acp_model_config<S: Fn(RunEvent) + Send + Sync + 'static>(
+    client: &Arc<AcpClientRuntime>,
+    sess: &Arc<Mutex<AcpTurnState>>,
+    acp_session_id: &str,
+    cfg: &AcpAgentConfig,
+    seq: &Arc<EventSequencer<S>>,
+) {
+    let mc = &cfg.model_config;
+    let label = format!("acp:{}", cfg.name);
+
+    // 1. Main model: prefer session/set_config_option when advertised, else session/set_model.
+    let main_model = mc.main_model.trim();
+    if !main_model.is_empty() {
+        let (model_opt_id, model_opt_current, current_model) = {
+            let s = sess.lock().unwrap_or_else(|e| e.into_inner());
+            let opt = s
+                .config_options
+                .iter()
+                .find(|o| o.category == "model" || o.id.eq_ignore_ascii_case("model"));
+            (
+                opt.map(|o| o.id.clone()),
+                opt.map(|o| o.current_value.clone()),
+                s.current_model.clone(),
+            )
+        };
+        if let Some(config_id) = model_opt_id {
+            if model_opt_current.as_deref() != Some(main_model) {
+                match client
+                    .conn
+                    .request(
+                        "session/set_config_option",
+                        json!({
+                            "sessionId": acp_session_id,
+                            "configId": config_id,
+                            "value": main_model,
+                        }),
+                        Some(Duration::from_secs(30)),
+                    )
+                    .await
+                {
+                    Ok(_) => {
+                        let mut s = sess.lock().unwrap_or_else(|e| e.into_inner());
+                        s.current_model = Some(main_model.to_string());
+                        if let Some(o) = s.config_options.iter_mut().find(|o| o.id == config_id) {
+                            o.current_value = main_model.to_string();
+                        }
+                    }
+                    Err(e) => {
+                        seq.emit_activity(
+                            ActivityCategory::Subagent,
+                            &label,
+                            format!("设置主模型 {main_model} 失败"),
+                            e.to_string(),
+                        );
+                    }
+                }
+            }
+        } else if current_model.as_deref() != Some(main_model) {
+            match client
+                .conn
+                .request(
+                    "session/set_model",
+                    json!({
+                        "sessionId": acp_session_id,
+                        "modelId": main_model,
+                    }),
+                    Some(Duration::from_secs(30)),
+                )
+                .await
+            {
+                Ok(_) => {
+                    sess.lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .current_model = Some(main_model.to_string());
+                }
+                Err(e) => {
+                    seq.emit_activity(
+                        ActivityCategory::Subagent,
+                        &label,
+                        format!("设置主模型 {main_model} 失败"),
+                        e.to_string(),
+                    );
+                }
+            }
+        }
+    }
+
+    // 2. Reasoning effort / subagent / compaction options: apply via session/set_config_option when advertised.
+    let targets: &[(&str, &str, &[&str], &[&str])] = &[
+        (
+            "主模型思考强度",
+            mc.main_reasoning_effort.trim(),
+            &["thought_level", "reasoning_effort", "thinking_level"],
+            &["thought_level", "reasoning_effort", "thinking_level", "thinking"],
+        ),
+        (
+            "Subagent 模型",
+            mc.subagent_model.trim(),
+            &["subagent_model"],
+            &["subagent_model", "subagentModel"],
+        ),
+        (
+            "Subagent 思考强度",
+            mc.subagent_reasoning_effort.trim(),
+            &["subagent_thought_level", "subagent_reasoning_effort"],
+            &[
+                "subagent_thought_level",
+                "subagent_reasoning_effort",
+                "subagentThoughtLevel",
+                "subagentReasoningEffort",
+            ],
+        ),
+        (
+            "压缩上下文模型",
+            mc.compaction_model.trim(),
+            &["compaction_model"],
+            &["compaction_model", "compactionModel"],
+        ),
+        (
+            "压缩上下文思考强度",
+            mc.compaction_reasoning_effort.trim(),
+            &["compaction_thought_level", "compaction_reasoning_effort"],
+            &[
+                "compaction_thought_level",
+                "compaction_reasoning_effort",
+                "compactionThoughtLevel",
+                "compactionReasoningEffort",
+            ],
+        ),
+    ];
+
+    for (desc, value, categories, ids) in targets {
+        if value.is_empty() {
+            continue;
+        }
+        let matched = {
+            let s = sess.lock().unwrap_or_else(|e| e.into_inner());
+            s.config_options
+                .iter()
+                .find(|o| {
+                    categories.iter().any(|c| o.category.eq_ignore_ascii_case(c))
+                        || ids.iter().any(|id| o.id.eq_ignore_ascii_case(id))
+                })
+                .map(|o| (o.id.clone(), o.current_value.clone()))
+        };
+        let Some((config_id, current_value)) = matched else {
+            continue;
+        };
+        if current_value == *value {
+            continue;
+        }
+        match client
+            .conn
+            .request(
+                "session/set_config_option",
+                json!({
+                    "sessionId": acp_session_id,
+                    "configId": config_id,
+                    "value": value,
+                }),
+                Some(Duration::from_secs(30)),
+            )
+            .await
+        {
+            Ok(_) => {
+                let mut s = sess.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(o) = s.config_options.iter_mut().find(|o| o.id == config_id) {
+                    o.current_value = (*value).to_string();
+                }
+            }
+            Err(e) => {
+                seq.emit_activity(
+                    ActivityCategory::Subagent,
+                    &label,
+                    format!("设置{desc} {value} 失败"),
+                    e.to_string(),
+                );
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2783,15 +3123,28 @@ for raw in sys.stdin:
             "cwd": params.get("cwd", ""),
             "mcpServers": params.get("mcpServers", []),
             "mode": "default",
+            "model": "default-model",
+            "config": {"thought_level": "medium"},
             "turns": 0,
         }
-        send({"jsonrpc": "2.0", "id": mid, "result": {"sessionId": sid, "modes": {"currentModeId": "default"}}})
+        send({"jsonrpc": "2.0", "id": mid, "result": {
+            "sessionId": sid,
+            "modes": {"currentModeId": "default"},
+            "models": {"currentModelId": "default-model"},
+            "configOptions": [
+                {"id": "thought_level", "category": "thought_level", "currentValue": "medium"},
+                {"id": "subagent_model", "category": "subagent_model", "currentValue": ""},
+                {"id": "compaction_model", "category": "compaction_model", "currentValue": ""},
+            ],
+        }})
     elif method == "session/load":
         sid = params.get("sessionId")
         sessions[sid] = {
             "cwd": params.get("cwd", ""),
             "mcpServers": params.get("mcpServers", []),
             "mode": "default",
+            "model": "default-model",
+            "config": {"thought_level": "medium"},
             "turns": 1,
         }
         send({"jsonrpc": "2.0", "id": mid, "result": {"loaded": True}})
@@ -2800,6 +3153,16 @@ for raw in sys.stdin:
         if sid in sessions:
             sessions[sid]["mode"] = params.get("modeId", "default")
         send({"jsonrpc": "2.0", "id": mid, "result": {}})
+    elif method == "session/set_model":
+        sid = params.get("sessionId")
+        if sid in sessions:
+            sessions[sid]["model"] = params.get("modelId", "")
+        send({"jsonrpc": "2.0", "id": mid, "result": {}})
+    elif method == "session/set_config_option":
+        sid = params.get("sessionId")
+        if sid in sessions:
+            sessions[sid]["config"][params.get("configId", "")] = params.get("value", "")
+        send({"jsonrpc": "2.0", "id": mid, "result": {}})
     elif method == "session/prompt":
         sid = params.get("sessionId")
         s = sessions[sid]
@@ -2807,6 +3170,22 @@ for raw in sys.stdin:
         text = params.get("prompt", [{}])[0].get("text", "")
         if "SLEEP" in text:
             time.sleep(5)
+            send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "end_turn"}})
+            continue
+        if "MODEL_CONFIG" in text:
+            cfg_out = (
+                f"model={s['model']} "
+                f"thought={s['config'].get('thought_level', '')} "
+                f"sub_opt={s['config'].get('subagent_model', '')} "
+                f"cmp_opt={s['config'].get('compaction_model', '')} "
+                f"env_main={os.environ.get('HARNESS_ACP_MAIN_MODEL', '')}/{os.environ.get('HARNESS_ACP_MAIN_REASONING_EFFORT', '')} "
+                f"env_sub={os.environ.get('HARNESS_ACP_SUBAGENT_MODEL', '')}/{os.environ.get('HARNESS_ACP_SUBAGENT_REASONING_EFFORT', '')} "
+                f"env_cmp={os.environ.get('HARNESS_ACP_COMPACTION_MODEL', '')}/{os.environ.get('HARNESS_ACP_COMPACTION_REASONING_EFFORT', '')}"
+            )
+            send({"jsonrpc": "2.0", "method": "session/update", "params": {
+                "sessionId": sid,
+                "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": cfg_out}},
+            }})
             send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "end_turn"}})
             continue
         if "PERM_WRITE" in text:
@@ -2893,6 +3272,7 @@ for raw in sys.stdin:
             auth_method_id: String::new(),
             pass_mcp_servers: true,
             enabled: true,
+            model_config: AcpModelConfig::default(),
         };
 
         // 1. Test connection handshake
@@ -3308,6 +3688,109 @@ for raw in sys.stdin:
             "out={}",
             out_to.content
         );
+
+        mgr.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn acp_global_model_config_propagation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = tmp.path().join("ws");
+        let rt = tmp.path().join("rt");
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::create_dir_all(&rt).unwrap();
+        let script = write_mock_acp_script(tmp.path());
+
+        let mut env = HashMap::new();
+        env.insert(ACP_META_MAIN_MODEL.to_string(), "gemini-3-pro".to_string());
+        env.insert(ACP_META_MAIN_REASONING_EFFORT.to_string(), "high".to_string());
+        env.insert(ACP_META_SUBAGENT_MODEL.to_string(), "gemini-3-flash".to_string());
+        env.insert(ACP_META_SUBAGENT_REASONING_EFFORT.to_string(), "low".to_string());
+        env.insert(ACP_META_COMPACTION_MODEL.to_string(), "gemini-2.5-flash".to_string());
+        env.insert(ACP_META_COMPACTION_REASONING_EFFORT.to_string(), "minimal".to_string());
+
+        let spec = AcpAgentSpec {
+            id: "acp_ag".into(),
+            name: "antigravity".into(),
+            command: "python3".into(),
+            args: vec![script.to_string_lossy().into_owned()],
+            env,
+        };
+        let parsed = AcpAgentConfig::from_proto(&spec);
+        assert!(parsed.env.is_empty(), "internal __HARNESS_ACP_* keys must be stripped");
+        assert_eq!(parsed.model_config.main_model, "gemini-3-pro");
+        assert_eq!(parsed.model_config.main_reasoning_effort, "high");
+        assert_eq!(parsed.model_config.subagent_model, "gemini-3-flash");
+        assert_eq!(parsed.model_config.subagent_reasoning_effort, "low");
+        assert_eq!(parsed.model_config.compaction_model, "gemini-2.5-flash");
+        assert_eq!(parsed.model_config.compaction_reasoning_effort, "minimal");
+
+        let mgr = AcpManager::new(&[spec], &[]);
+        let seq = Arc::new(EventSequencer::new(
+            "run_mc".into(),
+            "sess_mc".into(),
+            |_ev| {},
+        ));
+        let tools = ToolSuite::new(
+            ws.clone(),
+            rt.clone(),
+            SandboxPolicy {
+                enabled: false,
+                allow_network: false,
+                extra_writable_paths: vec![],
+                protected_write_paths: vec![],
+            },
+            vec![],
+            vec![],
+            harness_tools::mcp::McpHub::default(),
+            Arc::new(ProcessRegistry::default()),
+        );
+        let interrupts = InterruptBridge::new();
+        let policy = ExecutionPolicy {
+            permission_mode: PermissionMode::AutoApprove as i32,
+            ..Default::default()
+        };
+        let cancel = CancellationToken::new();
+        let mut diffs = Vec::new();
+        let gate = Parent {
+            interrupts: &interrupts,
+            worker_id: "w1",
+            round: 1,
+            max_rounds: 5,
+            isolated: false,
+            run_approved_tools: Default::default(),
+            session_approved_tools: Default::default(),
+            run_prefixes: vec![],
+            session_prefixes: vec![],
+        };
+        let out = mgr
+            .delegate(
+                AcpDelegateRequest {
+                    agent: "antigravity".into(),
+                    prompt: "MODEL_CONFIG".into(),
+                    session_id: None,
+                    mode: None,
+                    title: None,
+                    worktree: None,
+                    background: false,
+                    timeout_seconds: Some(30),
+                },
+                &policy,
+                &tools,
+                gate,
+                &seq,
+                &cancel,
+                &mut diffs,
+            )
+            .await;
+        assert!(!out.is_error, "unexpected error: {}", out.content);
+        assert!(out.content.contains("model=gemini-3-pro"), "out={}", out.content);
+        assert!(out.content.contains("thought=high"), "out={}", out.content);
+        assert!(out.content.contains("sub_opt=gemini-3-flash"), "out={}", out.content);
+        assert!(out.content.contains("cmp_opt=gemini-2.5-flash"), "out={}", out.content);
+        assert!(out.content.contains("env_main=gemini-3-pro/high"), "out={}", out.content);
+        assert!(out.content.contains("env_sub=gemini-3-flash/low"), "out={}", out.content);
+        assert!(out.content.contains("env_cmp=gemini-2.5-flash/minimal"), "out={}", out.content);
 
         mgr.shutdown().await;
     }

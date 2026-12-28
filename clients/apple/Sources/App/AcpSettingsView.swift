@@ -2,9 +2,15 @@ import SwiftUI
 
 /// 设置 → 外部智能体（ACP）：管理控制层 ACP 配置，并在目标工作节点自动检测与测试适配器（X01–X02）。
 struct AcpSettingsView: View {
+    private static let globalConfigSelectionID = "__acp_global_model_config__"
+
     let endpointID: String
     @EnvironmentObject private var store: EndpointStore
     @State private var agents: [AcpAgentConfigDTO] = []
+    @State private var globalConfig = AcpGlobalConfigDTO()
+    @State private var savedGlobalConfig = AcpGlobalConfigDTO()
+    @State private var savingGlobalConfig = false
+    @State private var globalStatusBanner: (ok: Bool, message: String)?
     @State private var selection: String?
     @State private var draft: AcpAgentConfigDTO?
     @State private var argsText = ""
@@ -39,15 +45,32 @@ struct AcpSettingsView: View {
                 .padding(.top, 8)
 
                 List(selection: $selection) {
-                    ForEach(agents) { a in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(a.name).fontWeight(.medium)
-                            Text(a.enabled ? a.commandPreview : "已停用")
-                                .font(.caption2)
+                    Section("全局通用配置") {
+                        HStack(spacing: 8) {
+                            Image(systemName: "slider.horizontal.3")
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("模型与思考强度").fontWeight(.medium)
+                                Text(savedGlobalConfig.hasAnyValue ? "已配置全局模型" : "跟随智能体默认")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                         }
-                        .tag(a.id)
+                        .tag(Self.globalConfigSelectionID)
+                    }
+
+                    Section("外部智能体") {
+                        ForEach(agents) { a in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.name).fontWeight(.medium)
+                                Text(a.enabled ? a.commandPreview : "已停用")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            .tag(a.id)
+                        }
                     }
                 }
                 HStack(spacing: 6) {
@@ -63,7 +86,7 @@ struct AcpSettingsView: View {
                     } label: {
                         Image(systemName: "minus")
                     }
-                    .disabled(selection == nil || saving)
+                    .disabled(selection == nil || selection == Self.globalConfigSelectionID || saving)
                     .help("删除所选外部智能体")
 
                     Spacer()
@@ -99,7 +122,9 @@ struct AcpSettingsView: View {
     }
 
     @ViewBuilder private var editor: some View {
-        if draft != nil {
+        if selection == Self.globalConfigSelectionID {
+            globalConfigEditor
+        } else if draft != nil {
             Form {
                 Section("基本配置") {
                     TextField("名称", text: bind(\.name, default: ""), prompt: Text("例如 gemini 或 claude-code"))
@@ -200,6 +225,115 @@ struct AcpSettingsView: View {
         }
     }
 
+    private var globalConfigChanged: Bool {
+        globalConfig.mainModel.trimmingCharacters(in: .whitespacesAndNewlines) != savedGlobalConfig.mainModel
+            || globalConfig.mainReasoningEffort != savedGlobalConfig.mainReasoningEffort
+            || globalConfig.subagentModel.trimmingCharacters(in: .whitespacesAndNewlines) != savedGlobalConfig.subagentModel
+            || globalConfig.subagentReasoningEffort != savedGlobalConfig.subagentReasoningEffort
+            || globalConfig.compactionModel.trimmingCharacters(in: .whitespacesAndNewlines) != savedGlobalConfig.compactionModel
+            || globalConfig.compactionReasoningEffort != savedGlobalConfig.compactionReasoningEffort
+    }
+
+    private var globalConfigEditor: some View {
+        Form {
+            Section("主模型") {
+                TextField(
+                    "模型名称 / ID",
+                    text: $globalConfig.mainModel,
+                    prompt: Text("留空由外部智能体决定，例如 gemini-3-pro")
+                )
+                .font(.callout.monospaced())
+                Picker("思考强度", selection: $globalConfig.mainReasoningEffort) {
+                    ForEach(AcpReasoningEffortOption.allCases) { opt in
+                        Text(opt.title).tag(opt.rawValue)
+                    }
+                }
+            }
+
+            Section("Subagent 模型") {
+                TextField(
+                    "模型名称 / ID",
+                    text: $globalConfig.subagentModel,
+                    prompt: Text("留空由外部智能体决定，例如 gemini-3-flash")
+                )
+                .font(.callout.monospaced())
+                Picker("思考强度", selection: $globalConfig.subagentReasoningEffort) {
+                    ForEach(AcpReasoningEffortOption.allCases) { opt in
+                        Text(opt.title).tag(opt.rawValue)
+                    }
+                }
+            }
+
+            Section("压缩上下文模型") {
+                TextField(
+                    "模型名称 / ID",
+                    text: $globalConfig.compactionModel,
+                    prompt: Text("留空由外部智能体决定，例如 gemini-2.5-flash")
+                )
+                .font(.callout.monospaced())
+                Picker("思考强度", selection: $globalConfig.compactionReasoningEffort) {
+                    ForEach(AcpReasoningEffortOption.allCases) { opt in
+                        Text(opt.title).tag(opt.rawValue)
+                    }
+                }
+            }
+
+            Section {
+                HStack(spacing: 10) {
+                    Button(savingGlobalConfig ? "保存中…" : "保存") {
+                        Task { await saveGlobalConfig() }
+                    }
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(savingGlobalConfig || !globalConfigChanged)
+
+                    Button("清空恢复默认") {
+                        globalConfig = AcpGlobalConfigDTO()
+                        globalStatusBanner = nil
+                    }
+                    .disabled(savingGlobalConfig || !globalConfig.hasAnyValue)
+
+                    Spacer()
+                }
+
+                if let banner = globalStatusBanner {
+                    Text(banner.message)
+                        .font(.caption)
+                        .foregroundStyle(banner.ok ? Color.green : Color.red)
+                        .textSelection(.enabled)
+                }
+
+                Text("此配置保存在控制层数据库中，属于全局配置；所有用户调用任意外部 ACP 智能体（如 Antigravity）时统一生效。调用外部智能体时会通过 ACP 协议（session/set_model、session/set_config_option）以及 HARNESS_ACP_* 环境变量透传给外部智能体；留空表示不覆盖，沿用外部智能体默认设置。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func saveGlobalConfig() async {
+        savingGlobalConfig = true
+        globalStatusBanner = nil
+        defer { savingGlobalConfig = false }
+        do {
+            let payload = AcpGlobalConfigDTO(
+                mainModel: globalConfig.mainModel.trimmingCharacters(in: .whitespacesAndNewlines),
+                mainReasoningEffort: globalConfig.mainReasoningEffort,
+                subagentModel: globalConfig.subagentModel.trimmingCharacters(in: .whitespacesAndNewlines),
+                subagentReasoningEffort: globalConfig.subagentReasoningEffort,
+                compactionModel: globalConfig.compactionModel.trimmingCharacters(in: .whitespacesAndNewlines),
+                compactionReasoningEffort: globalConfig.compactionReasoningEffort
+            )
+            let saved = try await store.saveAcpGlobalConfig(payload, endpointID: endpointID)
+            savedGlobalConfig = saved
+            globalConfig = saved
+            globalStatusBanner = (true, "已保存全局 ACP 模型配置")
+        } catch is CancellationError {
+            return
+        } catch {
+            globalStatusBanner = (false, "保存失败：\(error.localizedDescription)")
+        }
+    }
+
     private func bind<T>(_ kp: WritableKeyPath<AcpAgentConfigDTO, T>, default fallback: T) -> Binding<T> {
         Binding(
             get: { draft?[keyPath: kp] ?? fallback },
@@ -222,7 +356,8 @@ struct AcpSettingsView: View {
 
     private func loadDraft(id: String?) {
         statusBanner = nil
-        guard let id, let a = agents.first(where: { $0.id == id }) else {
+        globalStatusBanner = nil
+        guard let id, id != Self.globalConfigSelectionID, let a = agents.first(where: { $0.id == id }) else {
             draft = nil
             argsText = ""
             envText = ""
@@ -275,14 +410,20 @@ struct AcpSettingsView: View {
         loading = true
         defer { loading = false }
         do {
-            let list = try await store.listAcpAgents(endpointID: endpointID)
+            async let listTask = store.listAcpAgents(endpointID: endpointID)
+            async let cfgTask = store.getAcpGlobalConfig(endpointID: endpointID)
+            let list = try await listTask
+            let cfg = (try? await cfgTask) ?? AcpGlobalConfigDTO()
             agents = list
+            savedGlobalConfig = cfg
+            globalConfig = cfg
             if let sid = selectID, list.contains(where: { $0.id == sid }) {
                 selection = sid
-            } else if let current = selection, list.contains(where: { $0.id == current }) {
+            } else if let current = selection,
+                      current == Self.globalConfigSelectionID || list.contains(where: { $0.id == current }) {
                 selection = current
             } else {
-                selection = list.first?.id
+                selection = list.first?.id ?? Self.globalConfigSelectionID
             }
             loadDraft(id: selection)
         } catch is CancellationError {
