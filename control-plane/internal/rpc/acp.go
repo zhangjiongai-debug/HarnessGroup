@@ -34,31 +34,36 @@ const (
 var validAcpNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 
 type acpAgentDTO struct {
-	ID                string            `json:"id"`
-	Name              string            `json:"name"`
-	Command           string            `json:"command"`
-	Args              []string          `json:"args"`
-	Env               map[string]string `json:"env,omitempty"`
-	SecretEnvKeys     []string          `json:"secret_env_keys,omitempty"`
-	PreserveSecretKey []string          `json:"preserve_secret_keys,omitempty"`
-	DefaultMode       string            `json:"default_mode,omitempty"`
-	AuthMethodID      string            `json:"auth_method_id,omitempty"`
-	PassMcpServers    bool              `json:"pass_mcp_servers"`
-	Enabled           bool              `json:"enabled"`
-	UpdatedAtMs       int64             `json:"updated_at_ms,omitempty"`
+	ID                        string            `json:"id"`
+	Name                      string            `json:"name"`
+	Command                   string            `json:"command"`
+	Args                      []string          `json:"args"`
+	Env                       map[string]string `json:"env,omitempty"`
+	SecretEnvKeys             []string          `json:"secret_env_keys,omitempty"`
+	PreserveSecretKey         []string          `json:"preserve_secret_keys,omitempty"`
+	DefaultMode               string            `json:"default_mode,omitempty"`
+	AuthMethodID              string            `json:"auth_method_id,omitempty"`
+	PassMcpServers            bool              `json:"pass_mcp_servers"`
+	Enabled                   bool              `json:"enabled"`
+	MainModel                 string            `json:"main_model,omitempty"`
+	MainReasoningEffort       string            `json:"main_reasoning_effort,omitempty"`
+	SubagentModel             string            `json:"subagent_model,omitempty"`
+	SubagentReasoningEffort   string            `json:"subagent_reasoning_effort,omitempty"`
+	CompactionModel           string            `json:"compaction_model,omitempty"`
+	CompactionReasoningEffort string            `json:"compaction_reasoning_effort,omitempty"`
+	UpdatedAtMs               int64             `json:"updated_at_ms,omitempty"`
 }
 
 type acpRequest struct {
-	Operation     string                 `json:"operation"`
-	ID            string                 `json:"id,omitempty"`
-	ProjectID     string                 `json:"project_id,omitempty"`
-	SessionID     string                 `json:"session_id,omitempty"`
-	WorkerID      string                 `json:"worker_id,omitempty"`
-	LabelSelector string                 `json:"label_selector,omitempty"`
-	Save          bool                   `json:"save,omitempty"`
-	Limit         int                    `json:"limit,omitempty"`
-	Agent         *acpAgentDTO           `json:"agent,omitempty"`
-	GlobalConfig  *store.AcpGlobalConfig `json:"global_config,omitempty"`
+	Operation     string       `json:"operation"`
+	ID            string       `json:"id,omitempty"`
+	ProjectID     string       `json:"project_id,omitempty"`
+	SessionID     string       `json:"session_id,omitempty"`
+	WorkerID      string       `json:"worker_id,omitempty"`
+	LabelSelector string       `json:"label_selector,omitempty"`
+	Save          bool         `json:"save,omitempty"`
+	Limit         int          `json:"limit,omitempty"`
+	Agent         *acpAgentDTO `json:"agent,omitempty"`
 }
 
 type acpProbePayload struct {
@@ -169,27 +174,6 @@ func (s *ExecutionService) handleAcpOp(ctx context.Context, req acpRequest) (any
 		}
 		return map[string]any{"records": records}, http.StatusOK, nil
 
-	case "get_global_config":
-		cfg, err := s.store.GetAcpGlobalConfig(ctx)
-		if err != nil {
-			return nil, http.StatusInternalServerError, err
-		}
-		return map[string]any{"global_config": cfg}, http.StatusOK, nil
-
-	case "save_global_config":
-		if req.GlobalConfig == nil {
-			return nil, http.StatusBadRequest, errors.New("global_config is required")
-		}
-		normalized, err := normalizeAcpGlobalConfig(*req.GlobalConfig)
-		if err != nil {
-			return nil, http.StatusBadRequest, err
-		}
-		saved, err := s.store.SaveAcpGlobalConfig(ctx, &normalized)
-		if err != nil {
-			return nil, http.StatusInternalServerError, err
-		}
-		return map[string]any{"global_config": saved}, http.StatusOK, nil
-
 	default:
 		return nil, http.StatusBadRequest, fmt.Errorf("未知的 ACP 操作: %s", req.Operation)
 	}
@@ -218,17 +202,23 @@ func (s *ExecutionService) redactAcpAgent(item *store.StoredAcpAgent) acpAgentDT
 	}
 	sort.Strings(secretKeys)
 	return acpAgentDTO{
-		ID:             item.ID,
-		Name:           item.Name,
-		Command:        item.Command,
-		Args:           args,
-		Env:            env,
-		SecretEnvKeys:  secretKeys,
-		DefaultMode:    item.DefaultMode,
-		AuthMethodID:   item.AuthMethodID,
-		PassMcpServers: item.PassMcpServers,
-		Enabled:        item.Enabled,
-		UpdatedAtMs:    item.UpdatedAtMs,
+		ID:                        item.ID,
+		Name:                      item.Name,
+		Command:                   item.Command,
+		Args:                      args,
+		Env:                       env,
+		SecretEnvKeys:             secretKeys,
+		DefaultMode:               item.DefaultMode,
+		AuthMethodID:              item.AuthMethodID,
+		PassMcpServers:            item.PassMcpServers,
+		Enabled:                   item.Enabled,
+		MainModel:                 item.MainModel,
+		MainReasoningEffort:       item.MainReasoningEffort,
+		SubagentModel:             item.SubagentModel,
+		SubagentReasoningEffort:   item.SubagentReasoningEffort,
+		CompactionModel:           item.CompactionModel,
+		CompactionReasoningEffort: item.CompactionReasoningEffort,
+		UpdatedAtMs:               item.UpdatedAtMs,
 	}
 }
 
@@ -347,18 +337,37 @@ func (s *ExecutionService) upsertAcpAgent(ctx context.Context, dto acpAgentDTO) 
 		}
 	}
 
+	mainEffort, err := normalizeAcpReasoningEffort(dto.MainReasoningEffort)
+	if err != nil {
+		return nil, http.StatusBadRequest, fmt.Errorf("主模型%w", err)
+	}
+	subEffort, err := normalizeAcpReasoningEffort(dto.SubagentReasoningEffort)
+	if err != nil {
+		return nil, http.StatusBadRequest, fmt.Errorf("Subagent 模型%w", err)
+	}
+	compactEffort, err := normalizeAcpReasoningEffort(dto.CompactionReasoningEffort)
+	if err != nil {
+		return nil, http.StatusBadRequest, fmt.Errorf("压缩上下文模型%w", err)
+	}
+
 	stored := &store.StoredAcpAgent{
-		ID:             id,
-		Name:           name,
-		Command:        cmd,
-		Args:           args,
-		Env:            plainEnv,
-		SecretEnvKeys:  secretKeys,
-		DefaultMode:    strings.TrimSpace(dto.DefaultMode),
-		AuthMethodID:   strings.TrimSpace(dto.AuthMethodID),
-		PassMcpServers: dto.PassMcpServers,
-		Enabled:        dto.Enabled,
-		EncryptedEnv:   encEnv,
+		ID:                        id,
+		Name:                      name,
+		Command:                   cmd,
+		Args:                      args,
+		Env:                       plainEnv,
+		SecretEnvKeys:             secretKeys,
+		DefaultMode:               strings.TrimSpace(dto.DefaultMode),
+		AuthMethodID:              strings.TrimSpace(dto.AuthMethodID),
+		PassMcpServers:            dto.PassMcpServers,
+		Enabled:                   dto.Enabled,
+		MainModel:                 strings.TrimSpace(dto.MainModel),
+		MainReasoningEffort:       mainEffort,
+		SubagentModel:             strings.TrimSpace(dto.SubagentModel),
+		SubagentReasoningEffort:   subEffort,
+		CompactionModel:           strings.TrimSpace(dto.CompactionModel),
+		CompactionReasoningEffort: compactEffort,
+		EncryptedEnv:              encEnv,
 	}
 	saved, err := s.store.UpsertAcpAgent(ctx, stored)
 	if err != nil {
@@ -514,35 +523,8 @@ func normalizeAcpReasoningEffort(raw string) (string, error) {
 	}
 }
 
-func normalizeAcpGlobalConfig(in store.AcpGlobalConfig) (store.AcpGlobalConfig, error) {
-	mainEffort, err := normalizeAcpReasoningEffort(in.MainReasoningEffort)
-	if err != nil {
-		return store.AcpGlobalConfig{}, fmt.Errorf("主模型%w", err)
-	}
-	subEffort, err := normalizeAcpReasoningEffort(in.SubagentReasoningEffort)
-	if err != nil {
-		return store.AcpGlobalConfig{}, fmt.Errorf("Subagent 模型%w", err)
-	}
-	compactEffort, err := normalizeAcpReasoningEffort(in.CompactionReasoningEffort)
-	if err != nil {
-		return store.AcpGlobalConfig{}, fmt.Errorf("压缩上下文模型%w", err)
-	}
-	return store.AcpGlobalConfig{
-		MainModel:                 strings.TrimSpace(in.MainModel),
-		MainReasoningEffort:       mainEffort,
-		SubagentModel:             strings.TrimSpace(in.SubagentModel),
-		SubagentReasoningEffort:   subEffort,
-		CompactionModel:           strings.TrimSpace(in.CompactionModel),
-		CompactionReasoningEffort: compactEffort,
-	}, nil
-}
-
 func (s *ExecutionService) resolveAcpAgents(ctx context.Context) ([]*v1.AcpAgentSpec, error) {
 	items, err := s.store.ListAcpAgents(ctx)
-	if err != nil {
-		return nil, err
-	}
-	globalCfg, err := s.store.GetAcpGlobalConfig(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -566,25 +548,23 @@ func (s *ExecutionService) resolveAcpAgents(ctx context.Context) ([]*v1.AcpAgent
 		} else {
 			env[acpMetaPassMcpServers] = "false"
 		}
-		if globalCfg != nil {
-			if globalCfg.MainModel != "" {
-				env[acpMetaMainModel] = globalCfg.MainModel
-			}
-			if globalCfg.MainReasoningEffort != "" {
-				env[acpMetaMainReasoningEffort] = globalCfg.MainReasoningEffort
-			}
-			if globalCfg.SubagentModel != "" {
-				env[acpMetaSubagentModel] = globalCfg.SubagentModel
-			}
-			if globalCfg.SubagentReasoningEffort != "" {
-				env[acpMetaSubagentReasoningEffort] = globalCfg.SubagentReasoningEffort
-			}
-			if globalCfg.CompactionModel != "" {
-				env[acpMetaCompactionModel] = globalCfg.CompactionModel
-			}
-			if globalCfg.CompactionReasoningEffort != "" {
-				env[acpMetaCompactionReasoningEffort] = globalCfg.CompactionReasoningEffort
-			}
+		if item.MainModel != "" {
+			env[acpMetaMainModel] = item.MainModel
+		}
+		if item.MainReasoningEffort != "" {
+			env[acpMetaMainReasoningEffort] = item.MainReasoningEffort
+		}
+		if item.SubagentModel != "" {
+			env[acpMetaSubagentModel] = item.SubagentModel
+		}
+		if item.SubagentReasoningEffort != "" {
+			env[acpMetaSubagentReasoningEffort] = item.SubagentReasoningEffort
+		}
+		if item.CompactionModel != "" {
+			env[acpMetaCompactionModel] = item.CompactionModel
+		}
+		if item.CompactionReasoningEffort != "" {
+			env[acpMetaCompactionReasoningEffort] = item.CompactionReasoningEffort
 		}
 		out = append(out, &v1.AcpAgentSpec{
 			Id:      item.ID,

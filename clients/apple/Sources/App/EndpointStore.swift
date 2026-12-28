@@ -2972,20 +2972,6 @@ final class EndpointStore: ObservableObject {
         return res
     }
 
-    func getAcpGlobalConfig(endpointID: String) async throws -> AcpGlobalConfigDTO {
-        let client = try settingsClient(for: endpointID)
-        let cfg = try await client.getAcpGlobalConfig()
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
-        return cfg
-    }
-
-    func saveAcpGlobalConfig(_ config: AcpGlobalConfigDTO, endpointID: String) async throws -> AcpGlobalConfigDTO {
-        let client = try settingsClient(for: endpointID)
-        let saved = try await client.saveAcpGlobalConfig(config)
-        guard self.client(for: endpointID) === client else { throw CancellationError() }
-        return saved
-    }
-
     @discardableResult
     func saveProject(
         _ project: ProjectDTO,

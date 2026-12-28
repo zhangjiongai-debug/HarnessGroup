@@ -147,8 +147,6 @@ type Store interface {
 	GetAcpAgent(ctx context.Context, id string) (*StoredAcpAgent, error)
 	UpsertAcpAgent(ctx context.Context, item *StoredAcpAgent) (*StoredAcpAgent, error)
 	DeleteAcpAgent(ctx context.Context, id string) error
-	GetAcpGlobalConfig(ctx context.Context) (*AcpGlobalConfig, error)
-	SaveAcpGlobalConfig(ctx context.Context, cfg *AcpGlobalConfig) (*AcpGlobalConfig, error)
 	AppendAcpAudit(ctx context.Context, rec *AcpAuditRecord) error
 	ListAcpAudit(ctx context.Context, projectID, sessionID string, limit int) ([]*AcpAuditRecord, error)
 

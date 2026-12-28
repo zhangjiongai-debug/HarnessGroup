@@ -12,6 +12,12 @@ struct AcpAgentConfigDTO: Codable, Identifiable, Equatable, Hashable {
     var authMethodID: String?
     var passMcpServers: Bool
     var enabled: Bool
+    var mainModel: String?
+    var mainReasoningEffort: String?
+    var subagentModel: String?
+    var subagentReasoningEffort: String?
+    var compactionModel: String?
+    var compactionReasoningEffort: String?
     var updatedAtMs: Int64?
 
     enum CodingKeys: String, CodingKey {
@@ -21,6 +27,12 @@ struct AcpAgentConfigDTO: Codable, Identifiable, Equatable, Hashable {
         case defaultMode = "default_mode"
         case authMethodID = "auth_method_id"
         case passMcpServers = "pass_mcp_servers"
+        case mainModel = "main_model"
+        case mainReasoningEffort = "main_reasoning_effort"
+        case subagentModel = "subagent_model"
+        case subagentReasoningEffort = "subagent_reasoning_effort"
+        case compactionModel = "compaction_model"
+        case compactionReasoningEffort = "compaction_reasoning_effort"
         case updatedAtMs = "updated_at_ms"
     }
 
@@ -36,6 +48,12 @@ struct AcpAgentConfigDTO: Codable, Identifiable, Equatable, Hashable {
         authMethodID: String? = "",
         passMcpServers: Bool = true,
         enabled: Bool = true,
+        mainModel: String? = "",
+        mainReasoningEffort: String? = "",
+        subagentModel: String? = "",
+        subagentReasoningEffort: String? = "",
+        compactionModel: String? = "",
+        compactionReasoningEffort: String? = "",
         updatedAtMs: Int64? = nil
     ) {
         self.id = id
@@ -49,42 +67,6 @@ struct AcpAgentConfigDTO: Codable, Identifiable, Equatable, Hashable {
         self.authMethodID = authMethodID
         self.passMcpServers = passMcpServers
         self.enabled = enabled
-        self.updatedAtMs = updatedAtMs
-    }
-
-    var commandPreview: String {
-        ([command] + args).filter { !$0.isEmpty }.joined(separator: " ")
-    }
-}
-
-struct AcpGlobalConfigDTO: Codable, Equatable, Hashable {
-    var mainModel: String
-    var mainReasoningEffort: String
-    var subagentModel: String
-    var subagentReasoningEffort: String
-    var compactionModel: String
-    var compactionReasoningEffort: String
-    var updatedAtMs: Int64?
-
-    enum CodingKeys: String, CodingKey {
-        case mainModel = "main_model"
-        case mainReasoningEffort = "main_reasoning_effort"
-        case subagentModel = "subagent_model"
-        case subagentReasoningEffort = "subagent_reasoning_effort"
-        case compactionModel = "compaction_model"
-        case compactionReasoningEffort = "compaction_reasoning_effort"
-        case updatedAtMs = "updated_at_ms"
-    }
-
-    init(
-        mainModel: String = "",
-        mainReasoningEffort: String = "",
-        subagentModel: String = "",
-        subagentReasoningEffort: String = "",
-        compactionModel: String = "",
-        compactionReasoningEffort: String = "",
-        updatedAtMs: Int64? = nil
-    ) {
         self.mainModel = mainModel
         self.mainReasoningEffort = mainReasoningEffort
         self.subagentModel = subagentModel
@@ -94,20 +76,13 @@ struct AcpGlobalConfigDTO: Codable, Equatable, Hashable {
         self.updatedAtMs = updatedAtMs
     }
 
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.mainModel = try c.decodeIfPresent(String.self, forKey: .mainModel) ?? ""
-        self.mainReasoningEffort = try c.decodeIfPresent(String.self, forKey: .mainReasoningEffort) ?? ""
-        self.subagentModel = try c.decodeIfPresent(String.self, forKey: .subagentModel) ?? ""
-        self.subagentReasoningEffort = try c.decodeIfPresent(String.self, forKey: .subagentReasoningEffort) ?? ""
-        self.compactionModel = try c.decodeIfPresent(String.self, forKey: .compactionModel) ?? ""
-        self.compactionReasoningEffort = try c.decodeIfPresent(String.self, forKey: .compactionReasoningEffort) ?? ""
-        self.updatedAtMs = try c.decodeIfPresent(Int64.self, forKey: .updatedAtMs)
+    var commandPreview: String {
+        ([command] + args).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
-    var hasAnyValue: Bool {
-        ![mainModel, mainReasoningEffort, subagentModel, subagentReasoningEffort, compactionModel, compactionReasoningEffort]
-            .allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var hasModelConfig: Bool {
+        [mainModel, mainReasoningEffort, subagentModel, subagentReasoningEffort, compactionModel, compactionReasoningEffort]
+            .contains { !($0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
 
@@ -206,11 +181,6 @@ extension HarnessConnectClient {
         var save: Bool? = nil
         var limit: Int? = nil
         var agent: AcpAgentConfigDTO? = nil
-        var global_config: AcpGlobalConfigDTO? = nil
-    }
-
-    private struct AcpGlobalConfigResponse: Decodable {
-        let global_config: AcpGlobalConfigDTO
     }
 
     private struct AcpListResponse: Decodable {
@@ -272,21 +242,5 @@ extension HarnessConnectClient {
             request: AcpOpRequest(operation: "list_audit", project_id: projectID, session_id: sessionID, limit: limit)
         )
         return resp.records
-    }
-
-    func getAcpGlobalConfig() async throws -> AcpGlobalConfigDTO {
-        let resp: AcpGlobalConfigResponse = try await callUnary(
-            procedure: "/api/v1/acp",
-            request: AcpOpRequest(operation: "get_global_config")
-        )
-        return resp.global_config
-    }
-
-    func saveAcpGlobalConfig(_ config: AcpGlobalConfigDTO) async throws -> AcpGlobalConfigDTO {
-        let resp: AcpGlobalConfigResponse = try await callUnary(
-            procedure: "/api/v1/acp",
-            request: AcpOpRequest(operation: "save_global_config", global_config: config)
-        )
-        return resp.global_config
     }
 }

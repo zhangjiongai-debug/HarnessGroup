@@ -1756,7 +1756,11 @@ extension ClientKitTestRunner {
         let acpUnnamed = try JSONDecoder().decode(BackgroundTaskDTO.self, from: Data(acpUnnamedJSON.utf8))
         precondition(acpUnnamed.isAcp && acpUnnamed.acpAgentName == nil && acpUnnamed.acpDisplayTitle == "外部智能体")
 
-        let globalCfg = AcpGlobalConfigDTO(
+        let agCfg = AcpAgentConfigDTO(
+            id: "acp_ag",
+            name: "antigravity",
+            command: "agy",
+            args: ["acp"],
             mainModel: "gemini-3-pro",
             mainReasoningEffort: "high",
             subagentModel: "gemini-3-flash",
@@ -1764,10 +1768,10 @@ extension ClientKitTestRunner {
             compactionModel: "gemini-2.5-flash",
             compactionReasoningEffort: "minimal"
         )
-        let globalCfgData = try JSONEncoder().encode(globalCfg)
-        let globalCfgDecoded = try JSONDecoder().decode(AcpGlobalConfigDTO.self, from: globalCfgData)
-        precondition(globalCfgDecoded == globalCfg && globalCfgDecoded.hasAnyValue)
-        precondition(!AcpGlobalConfigDTO().hasAnyValue)
+        let agCfgData = try JSONEncoder().encode(agCfg)
+        let agCfgDecoded = try JSONDecoder().decode(AcpAgentConfigDTO.self, from: agCfgData)
+        precondition(agCfgDecoded == agCfg && agCfgDecoded.hasModelConfig)
+        precondition(!AcpAgentConfigDTO(id: "acp_empty", name: "empty", command: "cmd").hasModelConfig)
 
         print("X01–X02 ClientKit ACP models tests passed!")
     }

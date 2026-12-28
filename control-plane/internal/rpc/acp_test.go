@@ -218,24 +218,18 @@ func TestAcpAuditPersistenceFromCommit(t *testing.T) {
 	}
 }
 
-func TestAcpGlobalConfigPersistenceAndResolution(t *testing.T) {
+func TestAcpAgentModelConfigPersistenceAndResolution(t *testing.T) {
 	svc, _ := newTestExecForAcp(t)
 	ctx := context.Background()
 
-	// Default empty global config
-	code, res := postAcp(t, svc, acpRequest{Operation: "get_global_config"})
-	if code != http.StatusOK {
-		t.Fatalf("expected 200 get_global_config, got %d: %v", code, res)
-	}
-	cfg := res["global_config"].(map[string]any)
-	if cfg["main_model"] != "" || cfg["main_reasoning_effort"] != "" {
-		t.Fatalf("expected empty default global config, got %v", cfg)
-	}
-
 	// Invalid reasoning effort rejected
-	code, _ = postAcp(t, svc, acpRequest{
-		Operation: "save_global_config",
-		GlobalConfig: &store.AcpGlobalConfig{
+	code, _ := postAcp(t, svc, acpRequest{
+		Operation: "upsert_agent",
+		Agent: &acpAgentDTO{
+			Name:                "antigravity",
+			Command:             "agy",
+			Args:                []string{"acp"},
+			Enabled:             true,
 			MainModel:           "gemini-3-pro",
 			MainReasoningEffort: "ultra",
 		},
@@ -244,10 +238,15 @@ func TestAcpGlobalConfigPersistenceAndResolution(t *testing.T) {
 		t.Fatalf("expected 400 for invalid reasoning effort, got %d", code)
 	}
 
-	// Valid save
-	code, res = postAcp(t, svc, acpRequest{
-		Operation: "save_global_config",
-		GlobalConfig: &store.AcpGlobalConfig{
+	// Valid upsert for antigravity with per-agent model & reasoning effort config
+	code, res := postAcp(t, svc, acpRequest{
+		Operation: "upsert_agent",
+		Agent: &acpAgentDTO{
+			Name:                      "antigravity",
+			Command:                   "agy",
+			Args:                      []string{"acp"},
+			PassMcpServers:            true,
+			Enabled:                   true,
 			MainModel:                 " gemini-3-pro ",
 			MainReasoningEffort:       "HIGH",
 			SubagentModel:             "gemini-3-flash",
@@ -257,43 +256,52 @@ func TestAcpGlobalConfigPersistenceAndResolution(t *testing.T) {
 		},
 	})
 	if code != http.StatusOK {
-		t.Fatalf("expected 200 save_global_config, got %d: %v", code, res)
+		t.Fatalf("expected 200 upsert_agent, got %d: %v", code, res)
 	}
-	saved := res["global_config"].(map[string]any)
+	saved := res["agent"].(map[string]any)
 	if saved["main_model"] != "gemini-3-pro" || saved["main_reasoning_effort"] != "high" ||
 		saved["subagent_model"] != "gemini-3-flash" || saved["subagent_reasoning_effort"] != "low" ||
 		saved["compaction_model"] != "gemini-2.5-flash" || saved["compaction_reasoning_effort"] != "minimal" {
-		t.Fatalf("unexpected saved global config: %v", saved)
+		t.Fatalf("unexpected saved agent model config: %v", saved)
 	}
 
-	// Create an ACP agent and verify resolveAcpAgents injects the global config metadata
+	// Second agent without model config must remain isolated
 	code, _ = postAcp(t, svc, acpRequest{
 		Operation: "upsert_agent",
 		Agent: &acpAgentDTO{
-			Name:           "antigravity",
-			Command:        "agy",
-			Args:           []string{"acp"},
+			Name:           "claude-code",
+			Command:        "claude-code-acp",
 			PassMcpServers: true,
 			Enabled:        true,
+			MainModel:      "claude-opus-4",
 		},
 	})
 	if code != http.StatusOK {
-		t.Fatalf("expected 200 upsert_agent, got %d", code)
+		t.Fatalf("expected 200 upsert second agent, got %d", code)
 	}
+
 	specs, err := svc.resolveAcpAgents(ctx)
 	if err != nil {
 		t.Fatalf("resolveAcpAgents failed: %v", err)
 	}
-	if len(specs) != 1 {
-		t.Fatalf("expected 1 resolved agent, got %d", len(specs))
+	if len(specs) != 2 {
+		t.Fatalf("expected 2 resolved agents, got %d", len(specs))
 	}
-	env := specs[0].Env
-	if env[acpMetaMainModel] != "gemini-3-pro" ||
-		env[acpMetaMainReasoningEffort] != "high" ||
-		env[acpMetaSubagentModel] != "gemini-3-flash" ||
-		env[acpMetaSubagentReasoningEffort] != "low" ||
-		env[acpMetaCompactionModel] != "gemini-2.5-flash" ||
-		env[acpMetaCompactionReasoningEffort] != "minimal" {
-		t.Fatalf("expected global model config in resolved ACP env, got %v", env)
+	byName := map[string]*v1.AcpAgentSpec{}
+	for _, sp := range specs {
+		byName[sp.Name] = sp
+	}
+	agEnv := byName["antigravity"].Env
+	if agEnv[acpMetaMainModel] != "gemini-3-pro" ||
+		agEnv[acpMetaMainReasoningEffort] != "high" ||
+		agEnv[acpMetaSubagentModel] != "gemini-3-flash" ||
+		agEnv[acpMetaSubagentReasoningEffort] != "low" ||
+		agEnv[acpMetaCompactionModel] != "gemini-2.5-flash" ||
+		agEnv[acpMetaCompactionReasoningEffort] != "minimal" {
+		t.Fatalf("expected antigravity model config in resolved ACP env, got %v", agEnv)
+	}
+	ccEnv := byName["claude-code"].Env
+	if ccEnv[acpMetaMainModel] != "claude-opus-4" || ccEnv[acpMetaMainReasoningEffort] != "" || ccEnv[acpMetaSubagentModel] != "" {
+		t.Fatalf("expected isolated claude-code model config, got %v", ccEnv)
 	}
 }

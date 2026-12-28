@@ -10,31 +10,25 @@ import (
 )
 
 type StoredAcpAgent struct {
-	ID             string            `json:"id"`
-	Name           string            `json:"name"`
-	Command        string            `json:"command"`
-	Args           []string          `json:"args"`
-	Env            map[string]string `json:"env,omitempty"`
-	SecretEnvKeys  []string          `json:"secret_env_keys,omitempty"`
-	DefaultMode    string            `json:"default_mode,omitempty"`
-	AuthMethodID   string            `json:"auth_method_id,omitempty"`
-	PassMcpServers bool              `json:"pass_mcp_servers"`
-	Enabled        bool              `json:"enabled"`
-	EncryptedEnv   string            `json:"-"`
-	UpdatedAtMs    int64             `json:"updated_at_ms"`
+	ID                        string            `json:"id"`
+	Name                      string            `json:"name"`
+	Command                   string            `json:"command"`
+	Args                      []string          `json:"args"`
+	Env                       map[string]string `json:"env,omitempty"`
+	SecretEnvKeys             []string          `json:"secret_env_keys,omitempty"`
+	DefaultMode               string            `json:"default_mode,omitempty"`
+	AuthMethodID              string            `json:"auth_method_id,omitempty"`
+	PassMcpServers            bool              `json:"pass_mcp_servers"`
+	Enabled                   bool              `json:"enabled"`
+	MainModel                 string            `json:"main_model,omitempty"`
+	MainReasoningEffort       string            `json:"main_reasoning_effort,omitempty"`
+	SubagentModel             string            `json:"subagent_model,omitempty"`
+	SubagentReasoningEffort   string            `json:"subagent_reasoning_effort,omitempty"`
+	CompactionModel           string            `json:"compaction_model,omitempty"`
+	CompactionReasoningEffort string            `json:"compaction_reasoning_effort,omitempty"`
+	EncryptedEnv              string            `json:"-"`
+	UpdatedAtMs               int64             `json:"updated_at_ms"`
 }
-
-type AcpGlobalConfig struct {
-	MainModel                 string `json:"main_model"`
-	MainReasoningEffort       string `json:"main_reasoning_effort"`
-	SubagentModel             string `json:"subagent_model"`
-	SubagentReasoningEffort   string `json:"subagent_reasoning_effort"`
-	CompactionModel           string `json:"compaction_model"`
-	CompactionReasoningEffort string `json:"compaction_reasoning_effort"`
-	UpdatedAtMs               int64  `json:"updated_at_ms,omitempty"`
-}
-
-const acpGlobalConfigMetaKey = "acp_global_config"
 
 type AcpAuditRecord struct {
 	ID           string   `json:"id"`
@@ -136,43 +130,6 @@ ON CONFLICT(id) DO UPDATE SET
 func (s *SQLiteStore) DeleteAcpAgent(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM acp_agents WHERE id=?`, id)
 	return err
-}
-
-func (s *SQLiteStore) GetAcpGlobalConfig(ctx context.Context) (*AcpGlobalConfig, error) {
-	raw, err := s.GetMeta(ctx, acpGlobalConfigMetaKey)
-	if errors.Is(err, ErrNotFound) || strings.TrimSpace(raw) == "" {
-		return &AcpGlobalConfig{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var cfg AcpGlobalConfig
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return nil, err
-	}
-	return &cfg, nil
-}
-
-func (s *SQLiteStore) SaveAcpGlobalConfig(ctx context.Context, cfg *AcpGlobalConfig) (*AcpGlobalConfig, error) {
-	var cp AcpGlobalConfig
-	if cfg != nil {
-		cp = *cfg
-	}
-	cp.MainModel = strings.TrimSpace(cp.MainModel)
-	cp.MainReasoningEffort = strings.TrimSpace(cp.MainReasoningEffort)
-	cp.SubagentModel = strings.TrimSpace(cp.SubagentModel)
-	cp.SubagentReasoningEffort = strings.TrimSpace(cp.SubagentReasoningEffort)
-	cp.CompactionModel = strings.TrimSpace(cp.CompactionModel)
-	cp.CompactionReasoningEffort = strings.TrimSpace(cp.CompactionReasoningEffort)
-	cp.UpdatedAtMs = time.Now().UnixMilli()
-	raw, err := json.Marshal(cp)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.SetMeta(ctx, acpGlobalConfigMetaKey, string(raw)); err != nil {
-		return nil, err
-	}
-	return &cp, nil
 }
 
 func (s *SQLiteStore) AppendAcpAudit(ctx context.Context, rec *AcpAuditRecord) error {
