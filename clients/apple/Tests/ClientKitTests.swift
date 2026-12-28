@@ -1725,10 +1725,12 @@ extension ClientKitTestRunner {
         precondition(decoded == cfg)
 
         let detectJSON = """
-        {"agents":[{"id":"acp_1","name":"gemini","command":"gemini","args":["--experimental-acp"],"pass_mcp_servers":true,"enabled":true}],"saved":1,"detail":"ok"}
+        {"agents":[{"id":"","name":"grok-build","command":"/usr/local/bin/grok","args":["agent","stdio"],"pass_mcp_servers":true,"enabled":true}],"saved":1,"detail":"ok"}
         """
         let detectRes = try JSONDecoder().decode(AcpDetectResponseDTO.self, from: Data(detectJSON.utf8))
         precondition(detectRes.agents.count == 1 && detectRes.saved == 1)
+        precondition(detectRes.agents[0].name == "grok-build")
+        precondition(detectRes.agents[0].commandPreview == "/usr/local/bin/grok agent stdio")
 
         let testJSON = """
         {"ok":true,"message":"connected","agent_info":"Gemini CLI 1.0","protocol_version":1,"supports_load_session":true,"auth_methods":[{"id":"oauth","name":"OAuth"}]}

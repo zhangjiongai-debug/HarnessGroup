@@ -130,8 +130,8 @@ struct AcpSettingsView: View {
         if draft != nil {
             Form {
                 Section("基本配置") {
-                    TextField("名称", text: bind(\.name, default: ""), prompt: Text("例如 gemini 或 claude-code"))
-                    TextField("命令", text: bind(\.command, default: ""), prompt: Text("例如 gemini 或 /opt/homebrew/bin/claude-code-acp"))
+                    TextField("名称", text: bind(\.name, default: ""), prompt: Text("例如 grok-build 或 claude-code"))
+                    TextField("命令", text: bind(\.command, default: ""), prompt: Text("例如 grok 或 /opt/homebrew/bin/claude-code-acp"))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("参数（每行一个）").font(.caption).foregroundStyle(.secondary)
                         TextEditor(text: $argsText)
@@ -213,31 +213,19 @@ struct AcpSettingsView: View {
                         }
                     }
 
-                    modelFieldRow(
-                        title: "主模型",
-                        binding: bindOptional(\.mainModel),
-                        placeholder: "留空由外部智能体决定，例如 gemini-4-neon"
-                    )
+                    modelFieldRow(title: "主模型", binding: bindOptional(\.mainModel))
                     reasoningEffortPicker(
                         title: "主模型思考强度",
                         binding: bindOptional(\.mainReasoningEffort)
                     )
 
-                    modelFieldRow(
-                        title: "Subagent 模型",
-                        binding: bindOptional(\.subagentModel),
-                        placeholder: "留空由外部智能体决定，例如 gemini-4-carbon"
-                    )
+                    modelFieldRow(title: "Subagent 模型", binding: bindOptional(\.subagentModel))
                     reasoningEffortPicker(
                         title: "Subagent 思考强度",
                         binding: bindOptional(\.subagentReasoningEffort)
                     )
 
-                    modelFieldRow(
-                        title: "压缩上下文模型",
-                        binding: bindOptional(\.compactionModel),
-                        placeholder: "留空由外部智能体决定，例如 gemini-4-carbon"
-                    )
+                    modelFieldRow(title: "压缩上下文模型", binding: bindOptional(\.compactionModel))
                     reasoningEffortPicker(
                         title: "压缩上下文思考强度",
                         binding: bindOptional(\.compactionReasoningEffort)
@@ -288,7 +276,7 @@ struct AcpSettingsView: View {
                             .textSelection(.enabled)
                     }
 
-                    Text("外部智能体通过 ACP 协议接入（如 Gemini CLI：gemini --experimental-acp；Claude Code：claude-code-acp；Codex：codex-acp）。对话中主智能体可用 delegate_agent 或 subagent(agent: \"acp:名称\") 委派任务；其权限请求、文件读写、终端命令均受工作端权限、审批卡片、沙箱与检查点管控，并在「活动」面板记录审计日志。")
+                    Text("外部智能体通过 ACP 接入，例如 Grok Build（grok agent stdio）、Claude Code（claude-code-acp）和 Codex（codex-acp）。主智能体可用 delegate_agent 或 subagent(agent: \"acp:名称\") 委派任务。权限请求、文件读写和终端命令受工作端权限、审批、沙箱和检查点管控，审计日志可在「活动」面板查看。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -300,7 +288,7 @@ struct AcpSettingsView: View {
         } else {
             VStack(spacing: 8) {
                 Text("还没有外部智能体").foregroundStyle(.secondary)
-                Text("点「自动检测」在目标工作节点查找已安装的 Gemini CLI、Claude Code ACP、Codex ACP 等，或点 + 手动添加。")
+                Text("点「自动检测」在目标工作节点查找已安装的 Grok Build、Claude Code ACP、Codex ACP 等，或点 + 手动添加。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -311,7 +299,7 @@ struct AcpSettingsView: View {
     }
 
     @ViewBuilder
-    private func modelFieldRow(title: String, binding: Binding<String>, placeholder: String) -> some View {
+    private func modelFieldRow(title: String, binding: Binding<String>) -> some View {
         let models = currentAvailableModels
         if !models.isEmpty && !manualModelInput {
             let current = binding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -325,7 +313,7 @@ struct AcpSettingsView: View {
                 }
             }
         } else {
-            TextField(title, text: binding, prompt: Text(placeholder))
+            TextField(title, text: binding, prompt: Text("留空由外部智能体决定"))
                 .font(.callout.monospaced())
         }
     }

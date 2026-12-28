@@ -385,7 +385,7 @@ fn build_shell_command(command: &str, args: &[String]) -> String {
 }
 
 const KNOWN_ACP_AGENTS: &[(&str, &str, &[&str])] = &[
-    ("gemini", "gemini", &["--experimental-acp"]),
+    ("grok-build", "grok", &["agent", "stdio"]),
     ("claude-code", "claude-code-acp", &[]),
     ("codex", "codex-acp", &[]),
     ("qwen", "qwen", &["--experimental-acp"]),
@@ -440,7 +440,8 @@ pub async fn detect_agents() -> AcpDetectResponse {
         }
     }
     let detail = if found.is_empty() {
-        "工作节点未检测到已安装的已知 ACP 智能体（gemini / claude-code-acp / codex-acp / qwen / goose / agy）".to_string()
+        let binaries: Vec<_> = KNOWN_ACP_AGENTS.iter().map(|(_, bin, _)| *bin).collect();
+        format!("工作节点未检测到已安装的已知 ACP 智能体（{}）", binaries.join(" / "))
     } else {
         let names: Vec<_> = found.iter().map(|a| a.name.as_str()).collect();
         format!("检测到 {} 个适配器：{}", found.len(), names.join("、"))
@@ -3266,6 +3267,14 @@ mod tests {
     use super::*;
     use harness_proto::harness::v1::{SandboxPolicy, StdioMcp};
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn discovery_uses_grok_build_stdio_and_skips_gemini() {
+        assert!(KNOWN_ACP_AGENTS.contains(&("grok-build", "grok", &["agent", "stdio"])));
+        assert!(!KNOWN_ACP_AGENTS
+            .iter()
+            .any(|(name, binary, _)| *name == "gemini" || *binary == "gemini"));
+    }
 
     fn write_mock_acp_script(dir: &Path) -> PathBuf {
         let script = dir.join("mock_acp.py");
