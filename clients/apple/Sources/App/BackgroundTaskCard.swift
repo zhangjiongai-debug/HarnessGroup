@@ -5,12 +5,12 @@ struct BackgroundTaskCard: View {
     let task: BackgroundTaskDTO
     @State private var prompt = ""
     private var running: Bool { task.status == "running" }
-    private var isAcp: Bool { task.kind == "acp" }
+    private var isAcp: Bool { task.isAcp }
     private var canResumeAcp: Bool {
         guard isAcp,
+              task.acpAgentName != nil,
               let raw = task.requestJson?.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
-              let agent = obj["agent"] as? String, !agent.isEmpty,
               let sid = (obj["acp_session_id"] as? String) ?? (obj["session_id"] as? String), !sid.isEmpty
         else { return false }
         return true
@@ -24,7 +24,7 @@ struct BackgroundTaskCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label(
-                    isAcp ? "外部智能体" : "后台命令",
+                    isAcp ? task.acpDisplayTitle : "后台命令",
                     systemImage: isAcp ? "person.badge.shield.checkmark" : "terminal"
                 )
                 Text(status).foregroundStyle(task.status == "failed" ? Color.red : Color.secondary)
@@ -37,13 +37,18 @@ struct BackgroundTaskCard: View {
                     Button("取消") { Task { await store.cancelTask(task) } }
                 } else if !isAcp { Text("退出码 \(task.exitCode ?? 0)") }
             }
-            Text(task.id).font(.caption.monospaced()).foregroundStyle(.secondary)
-            if let step = task.steps?.last { Text(step) }
-            if let output = task.output { Text(output).lineLimit(3) }
+            if !isAcp {
+                Text(task.id).font(.caption.monospaced()).foregroundStyle(.secondary)
+                if let step = task.steps?.last { Text(step) }
+                if let output = task.output { Text(output).lineLimit(3) }
+            }
             DisclosureGroup("会话详情") {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(task.requestJson ?? "")
-                    Text(task.steps?.joined(separator: " → ") ?? "")
+                    if isAcp {
+                        Text(task.id).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    }
+                    if let req = task.requestJson, !req.isEmpty { Text(req) }
+                    if let steps = task.steps, !steps.isEmpty { Text(steps.joined(separator: " → ")) }
                     ForEach(task.messages ?? []) { message in
                         Text(message.role).bold()
                         Text(message.plainText)
@@ -52,7 +57,7 @@ struct BackgroundTaskCard: View {
                             if let result = block.toolResult { Text(result.content) }
                         }
                     }
-                    Text(task.output ?? "")
+                    if let output = task.output, !output.isEmpty { Text(output) }
                     if let patch = task.patch, !patch.isEmpty {
                         Text("工作树 " + (task.worktree ?? "")).bold()
                         Text(patch).font(.caption.monospaced())

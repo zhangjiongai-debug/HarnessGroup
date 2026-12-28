@@ -1742,6 +1742,20 @@ extension ClientKitTestRunner {
         let audit = try JSONDecoder().decode(AcpAuditRecordDTO.self, from: Data(auditJSON.utf8))
         precondition(audit.agent == "gemini" && audit.acpSessionID == "ext_1" && audit.filesChanged == ["a.swift"] && audit.worktree == "wt_1")
 
+        let acpTaskJSON = """
+        {"id":"acp_123","runId":"r1","sessionId":"s1","kind":"acp","status":"running","startedAtMs":1000,"finishedAtMs":0,"requestJson":"{\\"agent\\":\\"antigravity\\",\\"prompt\\":\\"check weather\\"}"}
+        """
+        let acpTask = try JSONDecoder().decode(BackgroundTaskDTO.self, from: Data(acpTaskJSON.utf8))
+        precondition(acpTask.isAcp && acpTask.acpAgentName == "antigravity")
+        precondition(acpTask.acpDisplayTitle == "外部智能体 antigravity")
+        precondition(acpTask.acpRunningText == "外部智能体 antigravity 正在运行…")
+
+        let acpUnnamedJSON = """
+        {"id":"acp_124","runId":"r1","sessionId":"s1","kind":"acp","status":"completed","startedAtMs":1000,"finishedAtMs":2000}
+        """
+        let acpUnnamed = try JSONDecoder().decode(BackgroundTaskDTO.self, from: Data(acpUnnamedJSON.utf8))
+        precondition(acpUnnamed.isAcp && acpUnnamed.acpAgentName == nil && acpUnnamed.acpDisplayTitle == "外部智能体")
+
         print("X01–X02 ClientKit ACP models tests passed!")
     }
 

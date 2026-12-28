@@ -2439,4 +2439,25 @@ struct BackgroundTaskDTO: Codable, Identifiable, Equatable, Sendable {
         steps = try c.decodeIfPresent([String].self, forKey: .steps)
         messages = try c.decodeIfPresent([ChatMessageDTO].self, forKey: .messages)
     }
+
+    var isAcp: Bool { kind == "acp" }
+
+    var acpAgentName: String? {
+        guard isAcp,
+              let raw = requestJson?.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let agent = (obj["agent"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !agent.isEmpty
+        else { return nil }
+        return agent
+    }
+
+    var acpDisplayTitle: String {
+        if let name = acpAgentName { return "外部智能体 \(name)" }
+        return "外部智能体"
+    }
+
+    var acpRunningText: String {
+        "\(acpDisplayTitle) 正在运行…"
+    }
 }

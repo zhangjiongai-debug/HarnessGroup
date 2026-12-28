@@ -53,9 +53,13 @@ struct ChatWorkbenchColumn: View {
         store.backgroundTasks.filter { $0.kind == "subagent" && $0.status == "running" }.count
     }
 
+    private var runningAcpAgents: [BackgroundTaskDTO] {
+        store.backgroundTasks.filter { $0.isAcp && $0.status == "running" }
+    }
+
     private var visibleAgents: [BackgroundTaskDTO] {
         store.backgroundTasks.filter {
-            $0.kind == "acp" && ($0.status == "running" || $0.runId == store.backgroundTasks.first?.runId)
+            $0.isAcp && ($0.status == "running" || $0.runId == store.backgroundTasks.first?.runId)
         }
     }
 
@@ -72,7 +76,22 @@ struct ChatWorkbenchColumn: View {
             .padding(.vertical, 8)
             .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         }
-        ForEach(visibleAgents) { BackgroundTaskCard(task: $0) }
+        if details {
+            ForEach(visibleAgents) { BackgroundTaskCard(task: $0) }
+        } else {
+            ForEach(runningAcpAgents) { task in
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(task.acpRunningText)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            }
+        }
     }
 
     private func timelineRows(running: Bool) -> [TurnTimeline.Row] {
@@ -212,7 +231,7 @@ struct ChatWorkbenchColumn: View {
         let update = TranscriptUpdate(
             rows: rows, draft: details ? store.liveDraft : nil,
             todos: details ? [] : (store.activeSessionDetail?.todos ?? []),
-            agents: visibleAgents, runningSubagents: runningSubagents, interrupts: store.pendingInterrupts,
+            agents: details ? visibleAgents : runningAcpAgents, runningSubagents: runningSubagents, interrupts: store.pendingInterrupts,
             submitting: store.submitting, status: store.runStatus, statusDetail: store.runStatusDetail,
             pause: store.resumablePauseText ?? (store.runStatus == .paused ? store.pauseDetail : nil),
             goalNotice: store.goalCondition == nil ? store.goalUnverifiedReason : "",
