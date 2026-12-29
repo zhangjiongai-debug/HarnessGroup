@@ -40,8 +40,12 @@ type RelayControlMsg struct {
 	Ok                bool   `json:"ok,omitempty"`
 	Code              string `json:"code,omitempty"`
 	Error             string `json:"error,omitempty"`
-	ExitCode          int32  `json:"exit_code,omitempty"`
-	QuicDirectEnabled *bool  `json:"quic_direct_enabled,omitempty"`
+	ExitCode          int32    `json:"exit_code,omitempty"`
+	QuicDirectEnabled *bool    `json:"quic_direct_enabled,omitempty"`
+	RunIDs            []string `json:"run_ids,omitempty"`
+	SinceUnixMs       int64    `json:"since_unix_ms,omitempty"`
+	UntilUnixMs       int64    `json:"until_unix_ms,omitempty"`
+	MaxBytes          int      `json:"max_bytes,omitempty"`
 }
 
 // RelayWireFrame is a single framed message queued to either a worker or a client.

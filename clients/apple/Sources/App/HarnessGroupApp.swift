@@ -154,6 +154,12 @@ struct HarnessGroupApp: App {
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
 
+                Button("导出诊断日志…") {
+                    openWindow(id: "main")
+                    store.exportDiagnosticsBundle()
+                }
+                .disabled(!store.isConnected || store.exportingDiagnostics)
+
                 Divider()
 
                 Button("检查版本更新…") {

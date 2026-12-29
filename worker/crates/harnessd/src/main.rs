@@ -1,5 +1,6 @@
 mod quic_server;
 mod relay_stream;
+mod runtime_log;
 mod updater;
 
 use std::collections::{HashMap, VecDeque};
@@ -234,6 +235,7 @@ impl Outbox {
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
+        .with_writer(runtime_log::make_writer())
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),

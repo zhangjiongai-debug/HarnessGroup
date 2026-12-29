@@ -391,9 +391,36 @@ struct InspectorColumnView: View {
         let filteredLogs = activityFilter == nil ? allLogs : allLogs.filter { $0.category == activityFilter }
 
         VStack(alignment: .leading, spacing: 10) {
-            Text("活动日志").font(.headline)
+            HStack(spacing: 8) {
+                Text("活动日志").font(.headline)
+                Spacer()
+                Button {
+                    store.exportDiagnosticsBundle()
+                } label: {
+                    HStack(spacing: 4) {
+                        if store.exportingDiagnostics {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Image(systemName: "arrow.down.doc")
+                        }
+                        Text(store.exportingDiagnostics ? "导出中…" : "导出诊断日志…")
+                    }
+                }
+                .controlSize(.small)
+                .disabled(!store.isConnected || store.exportingDiagnostics)
+                .help("下载当前（或最近一次）会话的控制端、工作端与客户端日志压缩包")
+            }
             Text("汇总钩子、压缩、后台、记忆、委派、目标、标题与辅助调用事件")
                 .font(.caption).foregroundStyle(.secondary)
+            if let notice = store.diagnosticsExportNotice, !notice.isEmpty {
+                Text(notice)
+                    .font(.caption)
+                    .foregroundStyle(notice.hasPrefix("导出诊断日志失败") ? Color.red : Color.secondary)
+                    .textSelection(.enabled)
+                    .padding(7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+            }
 
             // Configured hooks summary (aligned with HarnessStudio ActivityPanel)
             let hooks = store.currentProject?.defaultPolicy?.hooks ?? []

@@ -48,9 +48,25 @@ struct RelayControlMsg {
     exit_code: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quic_direct_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    run_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    since_unix_ms: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    until_unix_ms: i64,
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    max_bytes: usize,
 }
 
 fn is_zero_u16(v: &u16) -> bool {
+    *v == 0
+}
+
+fn is_zero_i64(v: &i64) -> bool {
+    *v == 0
+}
+
+fn is_zero_usize(v: &usize) -> bool {
     *v == 0
 }
 
@@ -295,6 +311,9 @@ fn dispatch_relay_frame(
                             }
                             "pty" => {
                                 handle_relay_pty(msg, rx, poster_cl, cancel_cl).await;
+                            }
+                            "diagnostics" => {
+                                handle_relay_diagnostics(msg, poster_cl).await;
                             }
                             other => {
                                 let ack = RelayControlMsg {
@@ -836,9 +855,291 @@ async fn handle_relay_pty(
         .await;
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct WorkerDiagnosticsPayload {
+    worker_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    diagnostics_log_path: String,
+    diagnostics_line_count: usize,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    diagnostics_truncated: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    diagnostics_jsonl: String,
+    runtime_log_line_count: usize,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    runtime_log_truncated: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    runtime_log: String,
+}
+
+const DEFAULT_DIAG_MAX_BYTES: usize = 1024 * 1024;
+const MAX_DIAG_MAX_BYTES: usize = 4 * 1024 * 1024;
+const MAX_DIAG_TAIL_READ_BYTES: u64 = 16 * 1024 * 1024;
+const DIAG_CHUNK_BYTES: usize = 256 * 1024;
+
+async fn handle_relay_diagnostics(msg: RelayControlMsg, poster: RelayPoster) {
+    let stream_id = msg.stream_id.clone();
+    if poster
+        .post_json(
+            &stream_id,
+            "open_ack",
+            &RelayControlMsg {
+                op: "open_ack".into(),
+                stream_id: stream_id.clone(),
+                worker_id: poster.worker_id.clone(),
+                ok: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .is_err()
+    {
+        return;
+    }
+
+    let max_bytes = if msg.max_bytes == 0 {
+        DEFAULT_DIAG_MAX_BYTES
+    } else {
+        msg.max_bytes.min(MAX_DIAG_MAX_BYTES)
+    };
+    let worker_id = poster.worker_id.clone();
+    let session_id = msg.session_id.clone();
+    let run_ids = msg.run_ids.clone();
+    let since_ms = msg.since_unix_ms;
+    let until_ms = msg.until_unix_ms;
+
+    let payload_res = tokio::task::spawn_blocking(move || {
+        collect_worker_diagnostics(&worker_id, &session_id, &run_ids, since_ms, until_ms, max_bytes)
+    })
+    .await;
+
+    match payload_res {
+        Ok(payload) => match serde_json::to_vec(&payload) {
+            Ok(bytes) => {
+                for chunk in bytes.chunks(DIAG_CHUNK_BYTES) {
+                    if poster.post(&stream_id, "data", chunk.to_vec()).await.is_err() {
+                        break;
+                    }
+                }
+                let _ = poster
+                    .post_json(
+                        &stream_id,
+                        "close",
+                        &RelayControlMsg {
+                            op: "close".into(),
+                            stream_id: stream_id.clone(),
+                            ..Default::default()
+                        },
+                    )
+                    .await;
+            }
+            Err(e) => {
+                let _ = poster
+                    .post_json(
+                        &stream_id,
+                        "close",
+                        &RelayControlMsg {
+                            op: "close".into(),
+                            stream_id: stream_id.clone(),
+                            error: format!("failed to serialize worker diagnostics: {e}"),
+                            ..Default::default()
+                        },
+                    )
+                    .await;
+            }
+        },
+        Err(e) => {
+            let _ = poster
+                .post_json(
+                    &stream_id,
+                    "close",
+                    &RelayControlMsg {
+                        op: "close".into(),
+                        stream_id: stream_id.clone(),
+                        error: format!("failed to collect worker diagnostics: {e}"),
+                        ..Default::default()
+                    },
+                )
+                .await;
+        }
+    }
+}
+
+fn collect_worker_diagnostics(
+    worker_id: &str,
+    session_id: &str,
+    run_ids: &[String],
+    since_ms: i64,
+    until_ms: i64,
+    max_bytes: usize,
+) -> WorkerDiagnosticsPayload {
+    let mut out = WorkerDiagnosticsPayload {
+        worker_id: worker_id.to_string(),
+        ..Default::default()
+    };
+
+    if let Some(path) = harness_llm::diagnostics::current_log_path() {
+        out.diagnostics_log_path = path.display().to_string();
+        let (jsonl, count, truncated) =
+            read_filtered_jsonl(&path, session_id, run_ids, since_ms, until_ms, max_bytes);
+        out.diagnostics_jsonl = jsonl;
+        out.diagnostics_line_count = count;
+        out.diagnostics_truncated = truncated;
+    }
+
+    let (runtime_log, runtime_count, runtime_truncated) =
+        crate::runtime_log::snapshot(since_ms, until_ms, max_bytes);
+    out.runtime_log = runtime_log;
+    out.runtime_log_line_count = runtime_count;
+    out.runtime_log_truncated = runtime_truncated;
+
+    out
+}
+
+fn read_filtered_jsonl(
+    path: &std::path::Path,
+    session_id: &str,
+    run_ids: &[String],
+    since_ms: i64,
+    until_ms: i64,
+    max_bytes: usize,
+) -> (String, usize, bool) {
+    use std::io::{BufRead, BufReader, Seek, SeekFrom};
+
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return (String::new(), 0, false);
+    };
+    let mut tail_truncated = false;
+    if let Ok(meta) = file.metadata() {
+        if meta.len() > MAX_DIAG_TAIL_READ_BYTES {
+            if file
+                .seek(SeekFrom::Start(meta.len() - MAX_DIAG_TAIL_READ_BYTES))
+                .is_ok()
+            {
+                tail_truncated = true;
+            }
+        }
+    }
+
+    let mut reader = BufReader::with_capacity(64 * 1024, file);
+    if tail_truncated {
+        let mut discard = String::new();
+        let _ = reader.read_line(&mut discard);
+    }
+
+    let run_set: std::collections::HashSet<&str> = run_ids.iter().map(String::as_str).collect();
+    let mut matched: std::collections::VecDeque<String> = std::collections::VecDeque::new();
+    let mut total_bytes = 0usize;
+    let mut truncated = tail_truncated;
+    let mut line_buf = String::new();
+
+    loop {
+        line_buf.clear();
+        match reader.read_line(&mut line_buf) {
+            Ok(0) => break,
+            Ok(_) => {
+                let line = line_buf.trim_end_matches(|c| c == '\n' || c == '\r');
+                if line.is_empty() {
+                    continue;
+                }
+                if matches_diag_jsonl_line(line, session_id, &run_set, since_ms, until_ms) {
+                    let len = line.len() + 1;
+                    matched.push_back(line.to_string());
+                    total_bytes += len;
+                    while total_bytes > max_bytes && matched.len() > 1 {
+                        if let Some(old) = matched.pop_front() {
+                            total_bytes = total_bytes.saturating_sub(old.len() + 1);
+                            truncated = true;
+                        }
+                    }
+                }
+            }
+            Err(_) => break,
+        }
+    }
+
+    let count = matched.len();
+    if count == 0 {
+        return (String::new(), 0, truncated);
+    }
+    let mut joined = matched.into_iter().collect::<Vec<_>>().join("\n");
+    joined.push('\n');
+    (joined, count, truncated)
+}
+
+#[derive(Deserialize)]
+struct DiagJsonlProbe {
+    #[serde(default)]
+    session_id: String,
+    #[serde(default)]
+    run_id: String,
+    #[serde(default)]
+    ts_unix_ms: i64,
+}
+
+fn matches_diag_jsonl_line(
+    line: &str,
+    session_id: &str,
+    run_set: &std::collections::HashSet<&str>,
+    since_ms: i64,
+    until_ms: i64,
+) -> bool {
+    let Ok(probe) = serde_json::from_str::<DiagJsonlProbe>(line) else {
+        return false;
+    };
+    if !session_id.is_empty() && probe.session_id == session_id {
+        return true;
+    }
+    if !probe.run_id.is_empty() && run_set.contains(probe.run_id.as_str()) {
+        return true;
+    }
+    if probe.session_id.is_empty() && probe.run_id.is_empty() && probe.ts_unix_ms > 0 {
+        if (since_ms <= 0 || probe.ts_unix_ms >= since_ms)
+            && (until_ms <= 0 || probe.ts_unix_ms <= until_ms)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diag_jsonl_filter_matches_session_run_and_window() {
+        let mut run_set = std::collections::HashSet::new();
+        run_set.insert("run-1");
+        assert!(matches_diag_jsonl_line(
+            r#"{"session_id":"sess-1","ts_unix_ms":100}"#, 
+            "sess-1",
+            &run_set,
+            500,
+            900
+        ));
+        assert!(matches_diag_jsonl_line(
+            r#"{"run_id":"run-1","ts_unix_ms":100}"#, 
+            "sess-1",
+            &run_set,
+            500,
+            900
+        ));
+        assert!(matches_diag_jsonl_line(
+            r#"{"event":"tunnel_closed","ts_unix_ms":700}"#, 
+            "sess-1",
+            &run_set,
+            500,
+            900
+        ));
+        assert!(!matches_diag_jsonl_line(
+            r#"{"session_id":"sess-other","ts_unix_ms":700}"#, 
+            "sess-1",
+            &run_set,
+            500,
+            900
+        ));
+    }
 
     #[test]
     fn relay_frame_decoder_handles_split_and_multiple_frames() -> Result<()> {

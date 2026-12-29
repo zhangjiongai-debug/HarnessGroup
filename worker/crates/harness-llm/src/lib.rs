@@ -2771,7 +2771,7 @@ fn sanitize_body_preview(raw: &str) -> String {
     }
 }
 
-pub(crate) fn redact_secrets(input: &str) -> String {
+pub fn redact_secrets(input: &str) -> String {
     let lower = input.to_ascii_lowercase();
     let bytes = input.as_bytes();
     let mut out = String::with_capacity(input.len());

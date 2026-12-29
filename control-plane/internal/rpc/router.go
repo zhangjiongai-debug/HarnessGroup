@@ -78,6 +78,7 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.HandleFunc(voicePath, catalog.transcribe)
 	mux.HandleFunc(storageStatsPath, catalog.storageStats)
 	mux.HandleFunc("POST "+storageCleanupPath, catalog.storageCleanup)
+	mux.HandleFunc("POST "+diagnosticsExportPath, catalog.diagnosticsExport)
 	mux.HandleFunc("POST "+directInfoPath, catalog.directInfo)
 	mux.HandleFunc(projectGitHubAppPolicyPath, catalog.projectGitHubAppPolicy)
 	relaySvc := NewRelayService(st, hub, cfg.WorkerAuthToken)

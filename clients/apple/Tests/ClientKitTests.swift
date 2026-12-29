@@ -309,6 +309,7 @@ struct ClientKitTestRunner {
         try testX01X02AcpModelsRoundtrip()
         try testBatch2UsageReconciliationAndDTOs()
         try testRelayStreamAndQuicDefaultDisabled()
+        try testDiagnosticsExportAndBundle()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
         {"runId":"run-42","sessionId":"sess-7","seq":"12","timestampUnixMs":"1734500000000","streamDelta":{"messageId":"msg-1","text":"Hello HarnessGroup"}}
@@ -1895,5 +1896,128 @@ extension ClientKitTestRunner {
         precondition(!cfgOff.quicDirectEnabled)
 
         print("Relay stream & QUIC default-disabled tests passed!")
+    }
+
+    static func testDiagnosticsExportAndBundle() throws {
+        // 1. Decode DiagnosticsExportResponseDTO from control-plane JSON.
+        let json = #"""
+        {
+          "exported_at_unix_ms": 1767000005000,
+          "instance_id": "ctrl-1",
+          "control_version": "0.1.99",
+          "window_since_unix_ms": 1767000000000,
+          "window_until_unix_ms": 1767000005000,
+          "session": {
+            "session_id": "sess-browser-1",
+            "project_id": "shopping",
+            "title": "老管家洁厕啫喱购买建议",
+            "created_at_unix_ms": 1767000000500,
+            "updated_at_unix_ms": 1767000004000,
+            "last_run_status": "RUN_STATUS_COMPLETED",
+            "runs": [
+              {
+                "run_id": "run-b1",
+                "worker_id": "worker-mac-1",
+                "status": "RUN_STATUS_COMPLETED",
+                "started_at_unix_ms": 1767000001000,
+                "finished_at_unix_ms": 1767000003000
+              }
+            ]
+          },
+          "control_plane": {
+            "log_path": "/var/log/control-diagnostics.jsonl",
+            "line_count": 1,
+            "truncated": false,
+            "jsonl": "{\"event\":\"run_dispatched\",\"session_id\":\"sess-browser-1\",\"run_id\":\"run-b1\"}\n"
+          },
+          "workers": [
+            {
+              "worker_id": "worker-mac-1",
+              "hostname": "macbook",
+              "os": "darwin",
+              "arch": "arm64",
+              "status": "ok",
+              "diagnostics_line_count": 1,
+              "diagnostics_jsonl": "{\"event\":\"turn_start\",\"session_id\":\"sess-browser-1\"}\n",
+              "runtime_log_line_count": 1,
+              "runtime_log": "2026-12-29T00:00:01Z WARN chrome_stderr: CDP connection closed\n"
+            },
+            {
+              "worker_id": "worker-offline-2",
+              "status": "offline",
+              "error": "worker is currently offline",
+              "diagnostics_line_count": 0,
+              "runtime_log_line_count": 0
+            }
+          ],
+          "warnings": ["worker worker-offline-2 is offline; logs unavailable"]
+        }
+        """#
+        let response = try JSONDecoder().decode(DiagnosticsExportResponseDTO.self, from: Data(json.utf8))
+        precondition(response.session?.sessionId == "sess-browser-1")
+        precondition(response.controlPlane.lineCount == 1)
+        precondition(response.workers.count == 2 && response.workers[0].status == "ok" && response.workers[1].status == "offline")
+
+        // 2. Filename suggestion.
+        let suggested = DiagnosticsBundleBuilder.suggestedFilename(sessionID: "sess-browser-1")
+        precondition(suggested.hasPrefix("harness-diagnostics-sess-browser-") && suggested.hasSuffix(".zip"))
+        let latestName = DiagnosticsBundleBuilder.suggestedFilename(sessionID: nil)
+        precondition(latestName.hasPrefix("harness-diagnostics-latest-"))
+
+        // 3. Client JSONL filtering + ZIP archive creation & extraction verification.
+        let fm = FileManager.default
+        let tmpDir = fm.temporaryDirectory.appendingPathComponent("hg-diag-test-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmpDir) }
+
+        let clientLogURL = tmpDir.appendingPathComponent("client-diagnostics.jsonl")
+        let clientLines = [
+            #"{"ts_unix_ms":1767000001500,"event":"ui_error_shown","session_id":"sess-browser-1"}"#, // match by session
+            #"{"ts_unix_ms":1767000002000,"event":"run_stream_interrupted","run_id":"run-b1"}"#, // match by run
+            #"{"ts_unix_ms":1767000002500,"event":"app_launch"}"#, // match by window (unscoped)
+            #"{"ts_unix_ms":1767000002600,"event":"ui_error_shown","session_id":"other-sess"}"#, // excluded
+            #"{"ts_unix_ms":1766000000000,"event":"app_launch"}"#, // excluded (out of window)
+        ].joined(separator: "\n") + "\n"
+        try clientLines.write(to: clientLogURL, atomically: true, encoding: .utf8)
+
+        let zipURL = tmpDir.appendingPathComponent("bundle.zip")
+        let result = try DiagnosticsBundleBuilder.writeZipArchive(
+            response: response,
+            to: zipURL,
+            clientLogURL: clientLogURL
+        )
+        precondition(fm.fileExists(atPath: zipURL.path))
+        precondition(result.controlLineCount == 1)
+        precondition(result.workerCount == 2 && result.okWorkerCount == 1)
+        precondition(result.clientLineCount == 3)
+        precondition(result.warnings.count == 1)
+
+        // Unzip and verify expected files exist with non-empty contents.
+        let unzipDir = tmpDir.appendingPathComponent("unzipped", isDirectory: true)
+        try fm.createDirectory(at: unzipDir, withIntermediateDirectories: true)
+        let unzip = Process()
+        unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        unzip.arguments = ["-x", "-k", zipURL.path, unzipDir.path]
+        try unzip.run()
+        unzip.waitUntilExit()
+        precondition(unzip.terminationStatus == 0, "ditto unzip failed")
+
+        let root = unzipDir.appendingPathComponent("bundle", isDirectory: true)
+        for file in [
+            "README.txt",
+            "summary.json",
+            "control-diagnostics.jsonl",
+            "worker-worker-mac-1-diagnostics.jsonl",
+            "worker-worker-mac-1-runtime.log",
+            "client-diagnostics.jsonl",
+        ] {
+            let path = root.appendingPathComponent(file).path
+            precondition(fm.fileExists(atPath: path), "Missing \(file) in diagnostics zip")
+        }
+        let runtimeLog = try String(contentsOf: root.appendingPathComponent("worker-worker-mac-1-runtime.log"), encoding: .utf8)
+        precondition(runtimeLog.contains("chrome_stderr"))
+        let filteredClient = try String(contentsOf: root.appendingPathComponent("client-diagnostics.jsonl"), encoding: .utf8)
+        precondition(!filteredClient.contains("other-sess") && filteredClient.contains("sess-browser-1") && filteredClient.contains("run-b1"))
+        print("Diagnostics export & zip bundle tests passed!")
     }
 }

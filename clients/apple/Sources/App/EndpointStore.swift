@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct EndpointConfig: Codable, Identifiable, Equatable {
     static let defaultID = "default-control-plane"
@@ -106,6 +107,8 @@ final class EndpointStore: ObservableObject {
     @Published var memoryConsolidationState = MemoryConsolidationStateDTO()
     @Published var memoryActionBusy = false
     @Published var memoryActionNotice: String?
+    @Published var exportingDiagnostics = false
+    @Published var diagnosticsExportNotice: String?
     @Published var skills: [SkillBundleDTO] = []
     /// Per-session explicit skill ID selection override for the next turn (F10).
     /// `nil` inherits project defaults / all available skills; empty set disables all control-plane skills for this turn.
@@ -3604,6 +3607,62 @@ extension EndpointStore {
                 }
             }
             try? await client.sendBrowserInput(sessionID: sid, input: input)
+        }
+    }
+
+    // MARK: - Diagnostics Log Export
+
+    /// Exports control-plane, worker, and local client diagnostic logs as a `.zip` bundle.
+    /// When `sessionID` is nil/empty, uses the currently selected session if any, otherwise lets the
+    /// control plane automatically resolve the most recently updated session.
+    func exportDiagnosticsBundle(sessionID: String? = nil) {
+        guard let client = activeClient, isConnected else {
+            diagnosticsExportNotice = "请先连接到控制端后再导出诊断日志"
+            return
+        }
+        guard !exportingDiagnostics else { return }
+
+        let explicit = sessionID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effectiveSessionID: String?
+        if let explicit, !explicit.isEmpty {
+            effectiveSessionID = explicit
+        } else if !selectedSessionID.isEmpty {
+            effectiveSessionID = selectedSessionID
+        } else {
+            effectiveSessionID = nil
+        }
+
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.zip]
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.title = "导出诊断日志"
+        panel.message = "将打包控制端、工作端及客户端日志为 ZIP 压缩包，便于排查问题。"
+        panel.nameFieldStringValue = DiagnosticsBundleBuilder.suggestedFilename(sessionID: effectiveSessionID)
+        guard panel.runModal() == .OK, let destinationURL = panel.url else { return }
+
+        exportingDiagnostics = true
+        diagnosticsExportNotice = "正在拉取控制端与工作端日志…"
+
+        Task {
+            defer { exportingDiagnostics = false }
+            do {
+                let response = try await client.exportDiagnostics(sessionID: effectiveSessionID)
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try DiagnosticsBundleBuilder.writeZipArchive(response: response, to: destinationURL)
+                }.value
+                var summary = "已导出：\(result.zipURL.lastPathComponent)（控制端 \(result.controlLineCount) 行，工作端 \(result.okWorkerCount)/\(result.workerCount) 个节点，客户端 \(result.clientLineCount) 行）"
+                if !result.warnings.isEmpty {
+                    summary += " · 含 \(result.warnings.count) 条提示"
+                }
+                diagnosticsExportNotice = summary
+                composerNotice = summary
+                NSWorkspace.shared.activateFileViewerSelecting([result.zipURL])
+            } catch {
+                let msg = "导出诊断日志失败：\(error.localizedDescription)"
+                diagnosticsExportNotice = msg
+                connectionError = msg
+            }
         }
     }
 

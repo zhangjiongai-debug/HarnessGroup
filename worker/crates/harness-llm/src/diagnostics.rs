@@ -115,6 +115,11 @@ fn log_path() -> Option<PathBuf> {
     )
 }
 
+/// Returns the active diagnostic JSONL log file path, if diagnostic logging is enabled.
+pub fn current_log_path() -> Option<PathBuf> {
+    log_path()
+}
+
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Appends one JSON line. Never panics and never returns an error to callers.
