@@ -674,6 +674,9 @@ private struct ControlEndpointRow: View {
     let remove: () -> Void
     let cleanStorage: () -> Void
 
+    @State private var savingTransportConfig = false
+    @State private var transportConfigError: String?
+
     var body: some View {
         let connected = store.isEndpointConnected(endpoint.id)
         let connecting = store.isEndpointConnecting(endpoint.id)
@@ -682,6 +685,7 @@ private struct ControlEndpointRow: View {
         let status = clusterUpdater.controlStatuses[endpoint.id]
         let version = ClusterVersion(status: status, buildVersion: info?.buildVersion ?? "")
         let name = endpoint.controlRowName
+        let quicEnabled = store.isQuicDirectEnabled(for: endpoint.id)
 
         ClusterNodeRow {
             Image(systemName: "server.rack")
@@ -716,6 +720,48 @@ private struct ControlEndpointRow: View {
                     if let info { Text("API \(info.apiVersion) · \(info.os)/\(info.arch)") }
                 }
                 .font(.caption).foregroundStyle(.secondary)
+            }
+            if ready {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Toggle(
+                            "局域网 QUIC 直连（实时生效）",
+                            isOn: Binding(
+                                get: { quicEnabled },
+                                set: { newValue in
+                                    savingTransportConfig = true
+                                    transportConfigError = nil
+                                    Task {
+                                        defer { savingTransportConfig = false }
+                                        do {
+                                            try await store.setQuicDirectEnabled(newValue, for: endpoint.id)
+                                        } catch {
+                                            transportConfigError = "更新 QUIC 直连配置失败：\(error.localizedDescription)"
+                                        }
+                                    }
+                                }
+                            )
+                        )
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .font(.caption)
+                        .disabled(savingTransportConfig)
+                        if savingTransportConfig {
+                            ProgressView().controlSize(.mini)
+                        }
+                    }
+                    Text(
+                        quicEnabled
+                            ? "已开启：局域网优先尝试 QUIC 直连，不可达时自动回退控制层中转（已保存至控制端数据库，无需重启节点）。"
+                            : "已关闭（默认）：所有数据面流量统一经 harness-control 中转。"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    if let transportConfigError, !transportConfigError.isEmpty {
+                        Text(transportConfigError).font(.caption2).foregroundStyle(.red)
+                    }
+                }
+                .padding(.top, 2)
             }
             if let error = store.endpointError(endpoint.id), !error.isEmpty {
                 Text(error).font(.caption).foregroundStyle(.red)

@@ -308,6 +308,7 @@ struct ClientKitTestRunner {
         try testX03X04BrowserAndToolFeatures()
         try testX01X02AcpModelsRoundtrip()
         try testBatch2UsageReconciliationAndDTOs()
+        try testRelayStreamAndQuicDefaultDisabled()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
         {"runId":"run-42","sessionId":"sess-7","seq":"12","timestampUnixMs":"1734500000000","streamDelta":{"messageId":"msg-1","text":"Hello HarnessGroup"}}
@@ -1737,6 +1738,14 @@ extension ClientKitTestRunner {
         """
         let testRes = try JSONDecoder().decode(AcpTestResponseDTO.self, from: Data(testJSON.utf8))
         precondition(testRes.ok && testRes.protocolVersion == 1 && testRes.supportsLoadSession == true && testRes.authMethods?.first?.id == "oauth")
+        precondition(testRes.sessionWarning == nil)
+
+        let grokJSON = """
+        {"ok":true,"message":"ACP v1","session_warning":"请在目标工作节点运行 grok login","available_models":[{"id":"default","name":"Auto"}],"default_model_id":"default"}
+        """
+        let grok = try JSONDecoder().decode(AcpTestResponseDTO.self, from: Data(grokJSON.utf8))
+        precondition(grok.ok && grok.sessionWarning?.contains("grok login") == true)
+        precondition(grok.availableModels?.first?.displayLabel == "Auto (default)" && grok.defaultModelID == "default")
 
         let auditJSON = """
         {"id":"acpaud_1","project_id":"p1","session_id":"s1","run_id":"r1","agent":"gemini","acp_session_id":"ext_1","started_at_ms":1000,"duration_ms":2500,"tool_calls":4,"files_changed":["a.swift"],"stop_reason":"end_turn","worktree":"wt_1"}
@@ -1837,5 +1846,75 @@ extension ClientKitTestRunner {
         precondition(runRec.categories == ["主对话", "自动标题"])
 
         print("Batch 2 G1/G3/39 ClientKit tests passed!")
+    }
+
+    static func testRelayStreamAndQuicDefaultDisabled() throws {
+        // 1. QUIC direct must remain preserved in code but disabled by default.
+        precondition(!QuicDirectConfig.enabled, "QUIC direct must default to disabled")
+
+        // 2. RelayWorkersResponseDTO decoding.
+        let workersJSON = """
+        {"available":true,"default_worker_id":"w-1","workers":[{"worker_id":"w-1","hostname":"mac-worker","os":"darwin","arch":"arm64","online":true,"relay_ready":true}]}
+        """
+        let decodedWorkers = try JSONDecoder().decode(RelayWorkersResponseDTO.self, from: Data(workersJSON.utf8))
+        precondition(decodedWorkers.available && decodedWorkers.defaultWorkerId == "w-1")
+        precondition(decodedWorkers.workers?.count == 1 && decodedWorkers.workers?[0].relayReady == true)
+
+        // 3. RelayFrameParser handles split frames, keepalive, control JSON, and binary data.
+        func makeFrame(type: UInt8, payload: Data) -> Data {
+            var d = Data([type])
+            var len = UInt32(payload.count).bigEndian
+            d.append(Data(bytes: &len, count: 4))
+            d.append(payload)
+            return d
+        }
+        let fKeepalive = makeFrame(type: RelayFrameParser.wireKeepalive, payload: Data())
+        let ctrlPayload = Data(#"{"op":"open_ack","ok":true,"stream_id":"rs_1"}"#.utf8)
+        let fCtrl = makeFrame(type: RelayFrameParser.wireControlJSON, payload: ctrlPayload)
+        let dataPayload = Data("hello relay".utf8)
+        let fData = makeFrame(type: RelayFrameParser.wireData, payload: dataPayload)
+
+        var wire = Data()
+        wire.append(fKeepalive)
+        wire.append(fCtrl)
+        wire.append(fData)
+
+        var parser = RelayFrameParser()
+        var frames: [(type: UInt8, payload: Data)] = []
+        for byte in wire {
+            parser.appendByte(byte)
+            while let f = try parser.nextFrame() {
+                frames.append(f)
+            }
+        }
+        precondition(frames.count == 3)
+        precondition(frames[0].type == RelayFrameParser.wireKeepalive && frames[0].payload.isEmpty)
+        precondition(frames[1].type == RelayFrameParser.wireControlJSON && frames[1].payload == ctrlPayload)
+        precondition(frames[2].type == RelayFrameParser.wireData && frames[2].payload == dataPayload)
+        let trailingFrame = try parser.nextFrame()
+        precondition(trailingFrame == nil)
+
+        // 4. Oversize frame length must throw protocolViolation.
+        var badParser = RelayFrameParser()
+        var hugeLen = UInt32(RelayFrameParser.maxFrameBytes + 1).bigEndian
+        var badHeader = Data([RelayFrameParser.wireData])
+        badHeader.append(Data(bytes: &hugeLen, count: 4))
+        badParser.append(badHeader)
+        var threwOversize = false
+        do {
+            _ = try badParser.nextFrame()
+        } catch RelayStreamError.protocolViolation {
+            threwOversize = true
+        }
+        precondition(threwOversize, "Oversize relay frame must throw protocolViolation")
+
+        // 5. TransportConfigDTO JSON encode/decode round-trip.
+        let cfgOn = try JSONDecoder().decode(TransportConfigDTO.self, from: Data(#"{"quic_direct_enabled":true}"#.utf8))
+        precondition(cfgOn.quicDirectEnabled)
+        let cfgOffData = try JSONEncoder().encode(TransportConfigDTO(quicDirectEnabled: false))
+        let cfgOff = try JSONDecoder().decode(TransportConfigDTO.self, from: cfgOffData)
+        precondition(!cfgOff.quicDirectEnabled)
+
+        print("Relay stream & QUIC default-disabled tests passed!")
     }
 }

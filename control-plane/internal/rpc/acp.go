@@ -80,6 +80,7 @@ type acpDetectResult struct {
 type acpTestResult struct {
 	Ok                        bool                `json:"ok"`
 	Message                   string              `json:"message"`
+	SessionWarning            string              `json:"session_warning,omitempty"`
 	AgentInfo                 string              `json:"agent_info,omitempty"`
 	ProtocolVersion           int                 `json:"protocol_version,omitempty"`
 	SupportsLoadSession       bool                `json:"supports_load_session,omitempty"`

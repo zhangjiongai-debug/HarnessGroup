@@ -88,12 +88,14 @@ extension HarnessConnectClient {
     func downloadArtifact(_ item: ArtifactDTO, to destination: URL,
                           sessionID: String = "",
                           preferredWorkerID: String = "",
+                          quicDirectEnabled: Bool = QuicDirectConfig.enabled,
                           onTransport: (@Sendable (String) async -> Void)? = nil,
                           progress: @Sendable (Int64) async -> Void) async throws {
         guard let url = URL(string: baseURL + "/api/v1/artifacts/" + item.id) else { throw ArtifactError.invalid }
         guard item.expiry > Date() else { throw ArtifactError.expired }
 
-        if let directResp = try? await fetchDirectInfo(sessionID: sessionID, workerID: preferredWorkerID, capability: "artifact"),
+        if quicDirectEnabled,
+           let directResp = try? await fetchDirectInfo(sessionID: sessionID, workerID: preferredWorkerID, capability: "artifact"),
            directResp.available,
            let direct = directResp.direct {
             await onTransport?("quic")

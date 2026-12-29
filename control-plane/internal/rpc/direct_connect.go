@@ -40,6 +40,13 @@ func (s *CatalogService) directInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
+	if !isQuicDirectEnabled(r.Context(), s.store) {
+		_ = json.NewEncoder(w).Encode(directInfoResponse{
+			Available: false,
+			Reason:    "QUIC 直连未开启（可在控制层设置中在线启用）",
+		})
+		return
+	}
 	if s.hub == nil {
 		_ = json.NewEncoder(w).Encode(directInfoResponse{
 			Available: false,

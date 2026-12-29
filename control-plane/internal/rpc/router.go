@@ -80,6 +80,13 @@ func BuildControlServer(ctx context.Context, cfg ServerConfig, st store.Store) (
 	mux.HandleFunc("POST "+storageCleanupPath, catalog.storageCleanup)
 	mux.HandleFunc("POST "+directInfoPath, catalog.directInfo)
 	mux.HandleFunc(projectGitHubAppPolicyPath, catalog.projectGitHubAppPolicy)
+	relaySvc := NewRelayService(st, hub, cfg.WorkerAuthToken)
+	mux.HandleFunc("POST "+relayWorkersPath, relaySvc.relayWorkers)
+	mux.HandleFunc("POST "+relayStreamOpenPath, relaySvc.relayStreamOpen)
+	mux.HandleFunc("POST "+relayStreamSendPath, relaySvc.relayStreamSend)
+	mux.HandleFunc("POST "+relayWorkerStreamPath, relaySvc.relayWorkerStream)
+	mux.HandleFunc("POST "+relayWorkerSendPath, relaySvc.relayWorkerSend)
+	mux.HandleFunc(transportConfigPath, relaySvc.transportConfig)
 	catPath, catH := harnessv1connect.NewCatalogServiceHandler(catalog, connect.WithInterceptors(DiagInterceptor()))
 	mux.Handle(catPath, catH)
 
@@ -236,8 +243,8 @@ func withCORS(next http.Handler, cfg ServerConfig) http.Handler {
 		if origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Connect-Protocol-Version, Connect-Timeout-Ms, Grpc-Timeout, X-Grpc-Web, X-User-Agent, Authorization")
-			w.Header().Set("Access-Control-Expose-Headers", "Grpc-Status, Grpc-Message, Grpc-Status-Details-Bin")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Connect-Protocol-Version, Connect-Timeout-Ms, Grpc-Timeout, X-Grpc-Web, X-User-Agent, Authorization, X-Harness-Relay-Stream-Id, X-Harness-Relay-Op, X-Harness-Relay-Cols, X-Harness-Relay-Rows")
+			w.Header().Set("Access-Control-Expose-Headers", "Grpc-Status, Grpc-Message, Grpc-Status-Details-Bin, X-Harness-Relay-Stream-Id, X-Harness-Relay-Worker-Id")
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -258,7 +265,8 @@ func withAuth(next http.Handler, cfg ServerConfig, art *artifacts.Handler) http.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		if r.Method == http.MethodOptions || p == "/" || p == "/healthz" ||
-			p == "/harness.v1.WorkerTunnelService/OpenTunnel" {
+			p == "/harness.v1.WorkerTunnelService/OpenTunnel" ||
+			p == relayWorkerStreamPath || p == relayWorkerSendPath {
 			next.ServeHTTP(w, r)
 			return
 		}

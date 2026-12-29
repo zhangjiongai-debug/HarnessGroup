@@ -4,6 +4,14 @@ import Foundation
 import Network
 import Security
 
+// MARK: - QUIC Direct Feature Flag (Preserved, Disabled by Default)
+
+/// QUIC direct-connect implementation is intentionally preserved in this file,
+/// but disabled by default so all client-to-worker traffic flows through `harness-control` relay.
+enum QuicDirectConfig {
+    static let enabled = false
+}
+
 // MARK: - Control Plane Signaling DTOs
 
 struct QuicDirectInfoDTO: Codable, Equatable, Identifiable, Sendable {

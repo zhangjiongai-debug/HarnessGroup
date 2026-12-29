@@ -1,16 +1,83 @@
 import AppKit
 import SwiftUI
 
+enum PortForwardBackend {
+    case quic(QuicPortForwarder)
+    case relay(RelayPortForwarder)
+
+    var transportLabel: String {
+        switch self {
+        case .quic: return "QUIC 直连"
+        case .relay: return "控制层中转"
+        }
+    }
+
+    func stop() {
+        switch self {
+        case .quic(let f): f.stop()
+        case .relay(let f): f.stop()
+        }
+    }
+}
+
+enum PtyBackend {
+    case quic(QuicPtySession)
+    case relay(RelayPtySession)
+
+    var shell: String {
+        switch self {
+        case .quic(let s): return s.shell
+        case .relay(let s): return s.shell
+        }
+    }
+
+    var cwd: String {
+        switch self {
+        case .quic(let s): return s.cwd
+        case .relay(let s): return s.cwd
+        }
+    }
+
+    var transportLabel: String {
+        switch self {
+        case .quic: return "QUIC 直连"
+        case .relay: return "控制层中转"
+        }
+    }
+
+    func sendText(_ text: String) async throws {
+        switch self {
+        case .quic(let s): try await s.sendText(text)
+        case .relay(let s): try await s.sendText(text)
+        }
+    }
+
+    func sendInput(_ data: Data) async throws {
+        switch self {
+        case .quic(let s): try await s.sendInput(data)
+        case .relay(let s): try await s.sendInput(data)
+        }
+    }
+
+    func close() {
+        switch self {
+        case .quic(let s): s.close()
+        case .relay(let s): s.close()
+        }
+    }
+}
+
 struct ActivePortForwardItem: Identifiable {
     let id = UUID()
     let workerId: String
     let localPort: UInt16
     let remotePort: UInt16
-    let forwarder: QuicPortForwarder
+    let backend: PortForwardBackend
     var activeConnections: Int = 0
 }
 
-/// Endpoint-scoped manager that keeps QUIC port forwards and PTY sessions alive across inspector tab switches.
+/// Endpoint-scoped manager that keeps port forwards and PTY sessions alive across inspector tab switches.
+/// Automatically prefers QUIC direct when enabled online on the Control Plane and falls back to Control Plane relay.
 @MainActor
 final class DirectToolsManager: ObservableObject {
     @Published var localPortText: String = "13000"
@@ -19,14 +86,23 @@ final class DirectToolsManager: ObservableObject {
     @Published var forwardError: String?
 
     @Published var ptyCwd: String = ""
-    @Published var ptySession: QuicPtySession?
+    @Published var ptySession: PtyBackend?
     @Published var ptyOutput: String = ""
     @Published var ptyStatus: String = "未连接"
     @Published var ptyError: String?
     private var ptyReadTask: Task<Void, Never>?
 
-    func startPortForward(worker: QuicDirectInfoDTO, client: HarnessConnectClient, sessionID: String) async {
+    func startPortForward(
+        worker: RelayWorkerInfoDTO,
+        client: HarnessConnectClient,
+        sessionID: String,
+        quicDirectEnabled: Bool = false
+    ) async {
         forwardError = nil
+        guard !sessionID.isEmpty else {
+            forwardError = "请先选择一个工作区会话"
+            return
+        }
         guard let lPort = UInt16(localPortText.trimmingCharacters(in: .whitespacesAndNewlines)), lPort > 0 else {
             forwardError = "请输入有效的本地端口（1–65535）"
             return
@@ -39,32 +115,73 @@ final class DirectToolsManager: ObservableObject {
             forwardError = "本地端口 \(lPort) 已经在映射中"
             return
         }
+
+        let statsHandler: @Sendable (Int) -> Void = { [weak self] count in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let idx = self.forwards.firstIndex(where: { $0.localPort == lPort }) {
+                    self.forwards[idx].activeConnections = count
+                }
+            }
+        }
+
+        if quicDirectEnabled,
+           let directResp = try? await client.fetchDirectInfo(
+               sessionID: sessionID,
+               workerID: worker.workerId,
+               capability: "port_forward"
+           ),
+           directResp.available,
+           directResp.direct != nil
+        {
+            do {
+                let workerID = worker.workerId
+                let fwd = try QuicPortForwarder(
+                    fetchTicket: {
+                        let resp = try await client.fetchDirectInfo(
+                            sessionID: sessionID,
+                            workerID: workerID,
+                            capability: "port_forward"
+                        )
+                        guard resp.available, let info = resp.direct else {
+                            throw QuicDirectError.signalingUnavailable
+                        }
+                        return info
+                    },
+                    localPort: lPort,
+                    remoteHost: "127.0.0.1",
+                    remotePort: rPort,
+                    onStatsChanged: statsHandler
+                )
+                try await fwd.start()
+                forwards.append(ActivePortForwardItem(
+                    workerId: worker.workerId,
+                    localPort: lPort,
+                    remotePort: rPort,
+                    backend: .quic(fwd)
+                ))
+                return
+            } catch {
+                // Fall back to Control Plane relay below if QUIC listener or startup fails.
+            }
+        }
+
         do {
-            let fwd = try QuicPortForwarder(
-                fetchTicket: {
-                    guard let direct = try await client.fetchDirectInfo(
-                        sessionID: sessionID, workerID: worker.workerId, capability: "port_forward"
-                    ).direct else { throw QuicDirectError.signalingUnavailable }
-                    return direct
-                },
+            let fwd = try RelayPortForwarder(
+                baseURL: client.baseURL,
+                sessionID: sessionID,
+                workerID: worker.workerId,
                 localPort: lPort,
                 remoteHost: "127.0.0.1",
                 remotePort: rPort,
-                onStatsChanged: { [weak self] count in
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        if let idx = self.forwards.firstIndex(where: { $0.localPort == lPort }) {
-                            self.forwards[idx].activeConnections = count
-                        }
-                    }
-                }
+                onStatsChanged: statsHandler
             )
             try await fwd.start()
             forwards.append(ActivePortForwardItem(
                 workerId: worker.workerId,
                 localPort: lPort,
                 remotePort: rPort,
-                forwarder: fwd
+                backend: .relay(fwd)
             ))
         } catch {
             forwardError = "开启端口映射失败：\(error.localizedDescription)"
@@ -73,28 +190,83 @@ final class DirectToolsManager: ObservableObject {
 
     func stopPortForward(_ id: UUID) {
         if let idx = forwards.firstIndex(where: { $0.id == id }) {
-            forwards[idx].forwarder.stop()
+            forwards[idx].backend.stop()
             forwards.remove(at: idx)
         }
     }
 
-    func connectPty(worker: QuicDirectInfoDTO, client: HarnessConnectClient, sessionID: String) async {
+    func connectPty(
+        worker: RelayWorkerInfoDTO,
+        client: HarnessConnectClient,
+        sessionID: String,
+        quicDirectEnabled: Bool = false
+    ) async {
         ptyError = nil
         disconnectPty()
+        guard !sessionID.isEmpty else {
+            ptyError = "请先选择一个工作区会话"
+            return
+        }
         ptyStatus = "正在连接…"
+        let cwd = ptyCwd.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hostLabel = worker.hostname.isEmpty ? worker.workerId : worker.hostname
+
+        if quicDirectEnabled,
+           let directResp = try? await client.fetchDirectInfo(
+               sessionID: sessionID,
+               workerID: worker.workerId,
+               capability: "pty"
+           ),
+           directResp.available,
+           let directInfo = directResp.direct,
+           let quicSession = try? await QuicPtySession.open(
+               info: directInfo,
+               cwd: cwd,
+               cols: 100,
+               rows: 28
+           )
+        {
+            ptySession = .quic(quicSession)
+            ptyStatus = "QUIC 直连 (\(quicSession.shell))"
+            ptyOutput = "[已通过 QUIC 直连连接 \(hostLabel) · \(quicSession.cwd)]\n"
+            ptyReadTask = Task { [weak self] in
+                do {
+                    for try await event in quicSession.outputStream() {
+                        if Task.isCancelled { break }
+                        guard let self else { break }
+                        switch event {
+                        case .data(let raw):
+                            let text = Self.stripAnsi(String(decoding: raw, as: UTF8.self))
+                            self.appendPtyOutput(text)
+                        case .exited(let code):
+                            self.appendPtyOutput("\n[进程已退出，退出码 \(code)]\n")
+                            self.ptyStatus = "已退出 (\(code))"
+                            self.ptySession = nil
+                        }
+                    }
+                } catch {
+                    if !Task.isCancelled, let self {
+                        self.ptyError = error.localizedDescription
+                        self.ptyStatus = "连接中断"
+                        self.ptySession = nil
+                    }
+                }
+            }
+            return
+        }
+
         do {
-            guard let direct = try await client.fetchDirectInfo(
-                sessionID: sessionID, workerID: worker.workerId, capability: "pty"
-            ).direct else { throw QuicDirectError.signalingUnavailable }
-            let session = try await QuicPtySession.open(
-                info: direct,
-                cwd: ptyCwd.trimmingCharacters(in: .whitespacesAndNewlines),
+            let session = try await RelayPtySession.open(
+                client: client,
+                sessionID: sessionID,
+                workerID: worker.workerId,
+                cwd: cwd,
                 cols: 100,
                 rows: 28
             )
-            ptySession = session
-            ptyStatus = "QUIC 直连 (\(session.shell))"
-            ptyOutput = "[已直连 \(worker.hostname.isEmpty ? worker.workerId : worker.hostname) · \(session.cwd)]\n"
+            ptySession = .relay(session)
+            ptyStatus = "控制层中转 (\(session.shell))"
+            ptyOutput = "[已通过控制层中转连接 \(hostLabel) · \(session.cwd)]\n"
             ptyReadTask = Task { [weak self] in
                 do {
                     for try await event in session.outputStream() {
@@ -135,7 +307,7 @@ final class DirectToolsManager: ObservableObject {
     func disconnectAll() {
         disconnectPty()
         for item in forwards {
-            item.forwarder.stop()
+            item.backend.stop()
         }
         forwards.removeAll()
     }
@@ -170,7 +342,7 @@ final class DirectToolsManager: ObservableObject {
     }
 }
 
-/// Inspector tab for Scenario 3: QUIC Direct Port Forwarding + Interactive PTY Terminal.
+/// Inspector tab for Scenario 3: Port Forwarding + Interactive PTY Terminal (QUIC Direct when enabled, Control-Plane Relay by default).
 struct DirectToolsView: View {
     @EnvironmentObject var store: EndpointStore
 
@@ -183,14 +355,18 @@ private struct DirectToolsContentView: View {
     @EnvironmentObject var store: EndpointStore
     @ObservedObject var manager: DirectToolsManager
 
-    @State private var workers: [QuicDirectInfoDTO] = []
+    @State private var workers: [RelayWorkerInfoDTO] = []
     @State private var selectedWorkerID: String = ""
     @State private var loading = false
     @State private var statusMessage: String?
     @State private var ptyInput: String = ""
 
-    private var selectedWorker: QuicDirectInfoDTO? {
+    private var selectedWorker: RelayWorkerInfoDTO? {
         workers.first(where: { $0.workerId == selectedWorkerID }) ?? workers.first
+    }
+
+    private var quicDirectEnabled: Bool {
+        store.isQuicDirectEnabled(for: store.selectedEndpointID)
     }
 
     var body: some View {
@@ -205,7 +381,7 @@ private struct DirectToolsContentView: View {
             .padding(12)
         }
         .task(id: "\(store.selectedEndpointID)/\(store.selectedSessionID)") {
-            await refreshDirectWorkers()
+            await refreshRelayWorkers()
         }
     }
 
@@ -214,32 +390,35 @@ private struct DirectToolsContentView: View {
     private var workerHeaderSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("QUIC 直连节点", systemImage: "bolt.horizontal.circle.fill")
+                Label(
+                    quicDirectEnabled ? "工作节点通道（QUIC 直连优先）" : "控制层中转节点",
+                    systemImage: quicDirectEnabled ? "bolt.horizontal.circle.fill" : "arrow.left.arrow.right.circle.fill"
+                )
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                 Spacer()
                 Button {
-                    Task { await refreshDirectWorkers() }
+                    Task { await refreshRelayWorkers() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.caption)
                 }
                 .buttonStyle(.borderless)
                 .disabled(loading)
-                .help("刷新支持 QUIC 直连的工作节点")
+                .help("刷新在线工作节点")
             }
 
             if loading && workers.isEmpty {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text("正在查询直连节点…").font(.caption).foregroundStyle(.secondary)
+                    Text("正在查询工作节点…").font(.caption).foregroundStyle(.secondary)
                 }
             } else if workers.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(statusMessage ?? "当前没有开启 QUIC 直连的在线工作节点。")
+                    Text(statusMessage ?? "当前没有已建立控制层中转通道的在线工作节点。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("请确认工作节点已更新并启用 QUIC 直连，且客户端与节点在同一局域网或可达网络中。")
+                    Text("请确认控制层与工作节点均已更新至支持中转的版本。")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
@@ -255,13 +434,19 @@ private struct DirectToolsContentView: View {
 
                 if let w = selectedWorker {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("地址：\(w.addrs.joined(separator: ", "))")
+                        Text("节点 ID：\(w.workerId)")
                             .font(.caption2.monospaced())
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
-                        Text("协议：\(w.alpn) · 证书指纹：\(String(w.certSha256.prefix(16)))…")
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.tertiary)
+                        if quicDirectEnabled {
+                            Text("传输策略：优先局域网 QUIC 直连，不可达时自动回退控制层中转")
+                                .font(.caption2)
+                                .foregroundStyle(Color.accentColor)
+                        } else {
+                            Text("传输方式：harness-control 中转\(w.relayReady ? "（已就绪）" : "（通道未就绪）")")
+                                .font(.caption2)
+                                .foregroundStyle(w.relayReady ? Color.green : Color.orange)
+                        }
                     }
                 }
             }
@@ -275,7 +460,7 @@ private struct DirectToolsContentView: View {
             Label("远程 Dev Server 本地端口映射", systemImage: "network")
                 .font(.subheadline.weight(.semibold))
 
-            Text("将工作节点 127.0.0.1 的开发服务端口通过 QUIC 隧道映射到本机 127.0.0.1，直接在本地浏览器访问。")
+            Text("将工作节点 127.0.0.1 的开发服务端口映射到本机 127.0.0.1，直接在本地浏览器访问。")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
@@ -294,11 +479,19 @@ private struct DirectToolsContentView: View {
                 Button("开启映射") {
                     guard let worker = selectedWorker, let client = store.activeClient else { return }
                     let sid = store.selectedSessionID
-                    Task { await manager.startPortForward(worker: worker, client: client, sessionID: sid) }
+                    let preferQuic = quicDirectEnabled
+                    Task {
+                        await manager.startPortForward(
+                            worker: worker,
+                            client: client,
+                            sessionID: sid,
+                            quicDirectEnabled: preferQuic
+                        )
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .disabled(selectedWorker == nil)
+                .disabled(selectedWorker == nil || (!quicDirectEnabled && selectedWorker?.relayReady == false))
             }
 
             if let err = manager.forwardError, !err.isEmpty {
@@ -317,7 +510,7 @@ private struct DirectToolsContentView: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("127.0.0.1:\(item.localPort) → 节点 :\(item.remotePort)")
                                     .font(.caption.monospaced())
-                                Text("活跃连接：\(item.activeConnections)")
+                                Text("活跃连接：\(item.activeConnections) · \(item.backend.transportLabel)")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
@@ -365,11 +558,19 @@ private struct DirectToolsContentView: View {
                     Button("连接终端") {
                         guard let worker = selectedWorker, let client = store.activeClient else { return }
                         let sid = store.selectedSessionID
-                        Task { await manager.connectPty(worker: worker, client: client, sessionID: sid) }
+                        let preferQuic = quicDirectEnabled
+                        Task {
+                            await manager.connectPty(
+                                worker: worker,
+                                client: client,
+                                sessionID: sid,
+                                quicDirectEnabled: preferQuic
+                            )
+                        }
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
-                    .disabled(selectedWorker == nil)
+                    .disabled(selectedWorker == nil || (!quicDirectEnabled && selectedWorker?.relayReady == false))
                 } else {
                     Button("断开") {
                         manager.disconnectPty()
@@ -388,7 +589,7 @@ private struct DirectToolsContentView: View {
 
             ScrollViewReader { proxy in
                 ScrollView {
-                    Text(manager.ptyOutput.isEmpty ? "点击「连接终端」通过 QUIC 直连打开工作节点的交互式 Shell。" : manager.ptyOutput)
+                    Text(manager.ptyOutput.isEmpty ? "点击「连接终端」打开工作节点的交互式 Shell。" : manager.ptyOutput)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(manager.ptyOutput.isEmpty ? Color.secondary : Color.green.opacity(0.92))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -440,7 +641,7 @@ private struct DirectToolsContentView: View {
 
     // MARK: - Actions
 
-    private func refreshDirectWorkers() async {
+    private func refreshRelayWorkers() async {
         guard let client = store.activeClient else {
             workers = []
             statusMessage = "未连接到控制层"
@@ -449,21 +650,18 @@ private struct DirectToolsContentView: View {
         loading = true
         defer { loading = false }
         do {
-            let resp = try await client.fetchDirectInfo(
+            let resp = try await client.fetchRelayWorkers(
                 sessionID: store.selectedSessionID,
                 workerID: store.targetWorkerID
             )
-            var list = resp.workers ?? []
-            if let direct = resp.direct, !list.contains(where: { $0.workerId == direct.workerId }) {
-                list.insert(direct, at: 0)
-            }
+            let list = resp.workers ?? []
             workers = list
-            if let direct = resp.direct {
-                selectedWorkerID = direct.workerId
+            if let def = resp.defaultWorkerId, !def.isEmpty, list.contains(where: { $0.workerId == def }) {
+                selectedWorkerID = def
             } else if !list.contains(where: { $0.workerId == selectedWorkerID }) {
-                selectedWorkerID = list.first?.workerId ?? ""
+                selectedWorkerID = list.first(where: { $0.relayReady })?.workerId ?? list.first?.workerId ?? ""
             }
-            statusMessage = list.isEmpty ? (resp.reason ?? "没有支持 QUIC 直连的工作节点") : nil
+            statusMessage = list.isEmpty ? (resp.reason ?? "当前没有在线工作节点") : (resp.available ? nil : resp.reason)
         } catch {
             workers = []
             statusMessage = error.localizedDescription

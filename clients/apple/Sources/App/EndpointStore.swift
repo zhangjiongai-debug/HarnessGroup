@@ -39,6 +39,7 @@ struct EndpointConnectionState {
     var workers: [WorkerNodeInfoDTO] = []
     var modelProfiles: [ModelProfileDTO] = []
     var mcpServers: [McpServerSpecDTO] = []
+    var quicDirectEnabled: Bool = false
 
     var isConnected: Bool { client != nil }
 }
@@ -1163,6 +1164,43 @@ final class EndpointStore: ObservableObject {
         endpointStates[endpointID]?.mcpServers ?? (endpointID == selectedEndpointID ? mcpServers : [])
     }
 
+    func isQuicDirectEnabled(for endpointID: String) -> Bool {
+        endpointStates[endpointID]?.quicDirectEnabled ?? false
+    }
+
+    func refreshTransportConfig(for endpointID: String) async {
+        guard let client = client(for: endpointID) else { return }
+        do {
+            let cfg = try await client.fetchTransportConfig()
+            guard self.client(for: endpointID) === client else { return }
+            updateEndpointState(endpointID) { $0.quicDirectEnabled = cfg.quicDirectEnabled }
+        } catch {
+            // Older control planes without /api/v1/transport/config remain in relay-only mode (false).
+        }
+    }
+
+    func setQuicDirectEnabled(_ enabled: Bool, for endpointID: String) {
+        guard let client = client(for: endpointID) else { return }
+        let previous = isQuicDirectEnabled(for: endpointID)
+        updateEndpointState(endpointID) { $0.quicDirectEnabled = enabled }
+        Task {
+            do {
+                let updated = try await client.updateTransportConfig(quicDirectEnabled: enabled)
+                guard self.client(for: endpointID) === client else { return }
+                updateEndpointState(endpointID) { $0.quicDirectEnabled = updated.quicDirectEnabled }
+                if endpointID == selectedEndpointID, browserStreamTask != nil, !selectedSessionID.isEmpty {
+                    startBrowserStream(sessionID: selectedSessionID)
+                }
+            } catch {
+                guard self.client(for: endpointID) === client else { return }
+                updateEndpointState(endpointID) { $0.quicDirectEnabled = previous }
+                if endpointID == selectedEndpointID {
+                    connectionError = "更新 QUIC 直连配置失败：\(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
     var hasAnyConnectedEndpoint: Bool {
         endpoints.contains { isEndpointConnected($0.id) }
     }
@@ -1654,6 +1692,7 @@ final class EndpointStore: ObservableObject {
                 $0.isConnecting = false
             }
             Task { await self.refreshReasoningCatalogs(endpointID: id) }
+            Task { await self.refreshTransportConfig(for: id) }
             // Item 23: never let a slow endpoint connect returning late steal focus
             // after the user switched to another endpoint.
             if focus && startConnRev == connectionRevision && (selectedEndpointID == id || selectedEndpointID.isEmpty) {
@@ -3445,8 +3484,9 @@ extension EndpointStore {
             while !Task.isCancelled {
                 guard selectionRevision == revision, selectedSessionID == sessionID, client === activeClient else { return }
 
-                // Scenario 1: Prefer low-latency QUIC direct stream to the owning Worker.
-                if let directResp = try? await client.fetchDirectInfo(sessionID: sessionID, workerID: preferredWorker, capability: "browser"),
+                // Scenario 1: Prefer QUIC direct stream when enabled online on the Control Plane.
+                if isQuicDirectEnabled(for: selectedEndpointID),
+                   let directResp = try? await client.fetchDirectInfo(sessionID: sessionID, workerID: preferredWorker, capability: "browser"),
                    directResp.available, let directInfo = directResp.direct {
                     if let quicSession = try? await QuicBrowserSession.open(info: directInfo, sessionID: sessionID) {
                         guard !Task.isCancelled, selectionRevision == revision, selectedSessionID == sessionID else {

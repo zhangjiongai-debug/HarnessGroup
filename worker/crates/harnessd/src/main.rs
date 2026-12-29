@@ -1,4 +1,5 @@
 mod quic_server;
+mod relay_stream;
 mod updater;
 
 use std::collections::{HashMap, VecDeque};
@@ -73,6 +74,10 @@ struct WorkerArgs {
 
     #[arg(long, env = "HARNESS_QUIC_ADVERTISE", default_value = "")]
     quic_advertise: String,
+
+    /// Opt-in flag to enable QUIC direct server (preserved but disabled by default in favor of harness-control relay).
+    #[arg(long, env = "HARNESS_QUIC_ENABLE", default_value_t = false)]
+    quic_enable: bool,
 
     #[arg(long, env = "HARNESS_QUIC_DISABLE", default_value_t = false)]
     quic_disable: bool,
@@ -270,6 +275,7 @@ async fn main() {
         args.oneshot_run_id,
         args.quic_listen,
         args.quic_advertise,
+        args.quic_enable,
         args.quic_disable,
         args.auth_token,
         shutdown,
@@ -287,6 +293,7 @@ async fn run_worker_tunnel_loop(
     oneshot_run_id: String,
     quic_listen: String,
     quic_advertise: String,
+    quic_enable: bool,
     quic_disable: bool,
     auth_token: String,
     shutdown: CancellationToken,
@@ -315,6 +322,29 @@ async fn run_worker_tunnel_loop(
     let browser = BrowserManager::new(worker_id.clone());
     let browser_stream_coord = Arc::new(quic_server::BrowserStreamCoordinator::new(Arc::clone(&browser)));
 
+    let quic_accepting = Arc::new(AtomicBool::new(quic_enable && !quic_disable));
+
+    if !oneshot && oneshot_run_id.is_empty() {
+        let relay_url = control_url.clone();
+        let relay_wid = worker_id.clone();
+        let relay_tok = auth_token.clone();
+        let relay_quic_gate = Arc::clone(&quic_accepting);
+        let relay_shut = shutdown.clone();
+        tokio::spawn(async move {
+            relay_stream::run_relay_worker_loop(
+                relay_url,
+                relay_wid,
+                relay_tok,
+                relay_quic_gate,
+                relay_shut,
+            )
+            .await;
+        });
+    }
+
+    // Bind QUIC direct server once at boot (unless --quic-disable or oneshot) behind an
+    // in-memory AtomicBool gate controlled live by Control Plane. This avoids hot-start /
+    // hot-stop socket churn so container liveness probes remain unaffected.
     let quic_server = if !quic_disable && !oneshot && oneshot_run_id.is_empty() {
         let cache_dir = harness_engine::artifacts::default_artifact_cache_dir();
         match quic_server::QuicDirectServer::start(
@@ -324,6 +354,7 @@ async fn run_worker_tunnel_loop(
             Arc::clone(&browser),
             Arc::clone(&browser_stream_coord),
             cache_dir,
+            Arc::clone(&quic_accepting),
             shutdown.clone(),
         ) {
             Ok(srv) => {
@@ -332,8 +363,9 @@ async fn run_worker_tunnel_loop(
                 labels.insert("quic_token".into(), srv.advertised.token.clone());
                 labels.insert("quic_alpn".into(), srv.advertised.alpn.clone());
                 tracing::info!(
-                    "QUIC direct server listening on {} (advertised: {:?}, alpn={})",
+                    "QUIC direct server bound on {} (accepting={}, advertised={:?}, alpn={})",
                     srv.advertised.local_addr,
+                    quic_accepting.load(Ordering::Relaxed),
                     srv.advertised.addrs,
                     srv.advertised.alpn
                 );

@@ -138,6 +138,7 @@ struct AcpDetectResponseDTO: Codable, Equatable {
 struct AcpTestResponseDTO: Codable, Equatable {
     let ok: Bool
     let message: String
+    let sessionWarning: String?
     let agentInfo: String?
     let protocolVersion: Int?
     let supportsLoadSession: Bool?
@@ -149,6 +150,7 @@ struct AcpTestResponseDTO: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case ok, message, stderr
+        case sessionWarning = "session_warning"
         case agentInfo = "agent_info"
         case protocolVersion = "protocol_version"
         case supportsLoadSession = "supports_load_session"

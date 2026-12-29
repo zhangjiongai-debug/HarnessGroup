@@ -14,29 +14,44 @@ struct AcpSettingsView: View {
     @State private var saving = false
     @State private var testing = false
     @State private var detecting = false
-    @State private var loadingModels = false
+    @State private var loadingModelKeys: Set<ProbeKey> = []
     @State private var manualModelInput = false
-    @State private var discoveredModels: [String: [AcpOptionDTO]] = [:]
-    @State private var discoveredEfforts: [String: [AcpOptionDTO]] = [:]
-    @State private var discoveredDefaultModel: [String: String] = [:]
+    @State private var modelOptions: [ProbeKey: ModelOptions] = [:]
     @State private var modelLoadMessage: String?
     @State private var statusBanner: (ok: Bool, message: String)?
     @State private var detectMessage = ""
 
-    private var currentAgentKey: String {
-        draft?.id ?? ""
+    private struct ProbeKey: Hashable {
+        let endpointID: String
+        let workerID: String
+        let agentID: String
+    }
+
+    private struct ModelOptions {
+        let models: [AcpOptionDTO]
+        let efforts: [AcpOptionDTO]
+        let defaultModelID: String?
+        let warning: String?
+    }
+
+    private var currentAgentKey: ProbeKey {
+        ProbeKey(endpointID: endpointID, workerID: selectedWorkerID, agentID: draft?.id ?? "")
+    }
+
+    private var loadingModels: Bool {
+        loadingModelKeys.contains(currentAgentKey)
     }
 
     private var currentAvailableModels: [AcpOptionDTO] {
-        discoveredModels[currentAgentKey] ?? []
+        modelOptions[currentAgentKey]?.models ?? []
     }
 
     private var currentAvailableEfforts: [AcpOptionDTO] {
-        discoveredEfforts[currentAgentKey] ?? []
+        modelOptions[currentAgentKey]?.efforts ?? []
     }
 
     private var defaultModelMenuTitle: String {
-        if let defID = discoveredDefaultModel[currentAgentKey], !defID.isEmpty {
+        if let defID = modelOptions[currentAgentKey]?.defaultModelID, !defID.isEmpty {
             if let match = currentAvailableModels.first(where: { $0.id == defID }) {
                 return "默认（跟随智能体：\(match.name)）"
             }
@@ -120,6 +135,10 @@ struct AcpSettingsView: View {
         }
         .onChange(of: selection) { _, id in
             loadDraft(id: id)
+        }
+        .onChange(of: selectedWorkerID) { _, _ in
+            statusBanner = nil
+            loadModelOptions()
         }
         .task(id: endpointID) {
             await reload()
@@ -213,6 +232,14 @@ struct AcpSettingsView: View {
                         }
                     }
 
+                    if let warning = modelOptions[currentAgentKey]?.warning, !warning.isEmpty {
+                        Text(warning)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
+
                     modelFieldRow(title: "主模型", binding: bindOptional(\.mainModel))
                     reasoningEffortPicker(
                         title: "主模型思考强度",
@@ -264,7 +291,7 @@ struct AcpSettingsView: View {
                         Button(testing ? "测试中…" : "在目标节点测试连接") {
                             Task { await testConnection() }
                         }
-                        .disabled(testing || (draft?.command ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(testing || loadingModels || (draft?.command ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
 
                         Spacer()
                     }
@@ -375,9 +402,16 @@ struct AcpSettingsView: View {
         argsText = a.args.joined(separator: "\n")
         let sortedEnv = (a.env ?? [:]).sorted { $0.key < $1.key }
         envText = sortedEnv.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")
-        if let cached = discoveredModels[id], !cached.isEmpty {
-            modelLoadMessage = "已读取 \(cached.count) 个可用模型"
-        } else if !id.hasPrefix("draft_"), a.enabled, !a.command.trimmingCharacters(in: .whitespaces).isEmpty, !onlineWorkers.isEmpty {
+        loadModelOptions()
+    }
+
+    private func loadModelOptions() {
+        modelLoadMessage = nil
+        manualModelInput = false
+        guard let a = draft else { return }
+        if let cached = modelOptions[currentAgentKey], !cached.models.isEmpty, cached.warning == nil {
+            modelLoadMessage = "已读取 \(cached.models.count) 个可用模型"
+        } else if !a.id.hasPrefix("draft_"), a.enabled, !a.command.trimmingCharacters(in: .whitespaces).isEmpty, !onlineWorkers.isEmpty {
             Task { await fetchAvailableModels(silent: true) }
         }
     }
@@ -504,36 +538,38 @@ struct AcpSettingsView: View {
         }
     }
 
-    private func applyProbeModels(_ res: AcpTestResponseDTO, forKey key: String) {
-        guard !key.isEmpty else { return }
-        if let models = res.availableModels, !models.isEmpty {
-            discoveredModels[key] = models
+    private func applyProbeModels(_ res: AcpTestResponseDTO, forKey key: ProbeKey) {
+        guard !key.agentID.isEmpty else { return }
+        let models = res.availableModels ?? []
+        modelOptions[key] = ModelOptions(
+            models: models,
+            efforts: res.availableReasoningEfforts ?? [],
+            defaultModelID: res.defaultModelID,
+            warning: res.sessionWarning
+        )
+        if !models.isEmpty {
             manualModelInput = false
-            modelLoadMessage = "已读取 \(models.count) 个可用模型"
-        }
-        if let efforts = res.availableReasoningEfforts, !efforts.isEmpty {
-            discoveredEfforts[key] = efforts
-        }
-        if let defID = res.defaultModelID, !defID.isEmpty {
-            discoveredDefaultModel[key] = defID
+            modelLoadMessage = "已读取 \(models.count) 个模型选项"
+        } else {
+            modelLoadMessage = nil
         }
     }
 
     private func fetchAvailableModels(silent: Bool) async {
         guard let payload = buildPayload(), !payload.command.isEmpty else { return }
         let key = currentAgentKey
-        loadingModels = true
+        guard loadingModelKeys.insert(key).inserted else { return }
         if !silent {
             modelLoadMessage = nil
         }
-        defer { loadingModels = false }
+        defer { loadingModelKeys.remove(key) }
         do {
             let wid = selectedWorkerID.isEmpty ? nil : selectedWorkerID
             let res = try await store.testAcpAgent(payload, workerID: wid, endpointID: endpointID)
             guard currentAgentKey == key else { return }
             if res.ok {
                 applyProbeModels(res, forKey: key)
-                if (res.availableModels ?? []).isEmpty && !silent {
+                if (res.availableModels ?? []).isEmpty && res.sessionWarning == nil && !silent {
                     modelLoadMessage = "该外部智能体未返回可用模型列表（可手动输入）"
                 }
             } else if !silent {
@@ -542,7 +578,7 @@ struct AcpSettingsView: View {
         } catch is CancellationError {
             return
         } catch {
-            if !silent {
+            if !silent && currentAgentKey == key {
                 modelLoadMessage = "读取失败：\(error.localizedDescription)"
             }
         }
@@ -557,14 +593,17 @@ struct AcpSettingsView: View {
         do {
             let wid = selectedWorkerID.isEmpty ? nil : selectedWorkerID
             let res = try await store.testAcpAgent(payload, workerID: wid, endpointID: endpointID)
+            guard currentAgentKey == key else { return }
             if res.ok {
                 applyProbeModels(res, forKey: key)
             }
-            statusBanner = (res.ok, res.message)
+            statusBanner = (res.ok && res.sessionWarning == nil, res.message)
         } catch is CancellationError {
             return
         } catch {
-            statusBanner = (false, error.localizedDescription)
+            if currentAgentKey == key {
+                statusBanner = (false, error.localizedDescription)
+            }
         }
     }
 }

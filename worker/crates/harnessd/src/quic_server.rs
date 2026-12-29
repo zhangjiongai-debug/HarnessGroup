@@ -347,9 +347,11 @@ struct ServerContext {
     browser_tx: broadcast::Sender<BrowserStreamEvent>,
     browser_stream_coord: Arc<BrowserStreamCoordinator>,
     artifact_cache_dir: PathBuf,
+    accepting: Arc<AtomicBool>,
 }
 
 impl QuicDirectServer {
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         worker_id: &str,
         listen_addr: &str,
@@ -357,6 +359,7 @@ impl QuicDirectServer {
         browser: Arc<BrowserManager>,
         browser_stream_coord: Arc<BrowserStreamCoordinator>,
         artifact_cache_dir: PathBuf,
+        accepting: Arc<AtomicBool>,
         shutdown: CancellationToken,
     ) -> Result<Self> {
         ensure_crypto_provider();
@@ -399,6 +402,7 @@ impl QuicDirectServer {
             browser_tx: browser_tx.clone(),
             browser_stream_coord,
             artifact_cache_dir,
+            accepting,
         });
 
         let ep_accept = endpoint.clone();
@@ -557,6 +561,15 @@ async fn handle_stream(
     shutdown: CancellationToken,
 ) -> Result<()> {
     let header: StreamOpenHeader = read_json_frame(&mut recv, MAX_HEADER_BYTES).await?;
+    if !ctx.accepting.load(Ordering::Relaxed) {
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err("disabled", "QUIC direct is disabled by control plane"),
+        )
+        .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
     if !valid_ticket(
         &ctx.ticket_key,
         &ctx.worker_id,
@@ -1126,13 +1139,13 @@ async fn handle_pty_stream(
 }
 
 #[cfg(unix)]
-enum PtyControlMsg {
+pub(crate) enum PtyControlMsg {
     Data(Vec<u8>),
     Resize { cols: u16, rows: u16 },
 }
 
 #[cfg(unix)]
-fn open_unix_pty(cols: u16, rows: u16) -> Result<(std::os::fd::RawFd, std::os::fd::RawFd)> {
+pub(crate) fn open_unix_pty(cols: u16, rows: u16) -> Result<(std::os::fd::RawFd, std::os::fd::RawFd)> {
     let mut master: libc::c_int = -1;
     let mut slave: libc::c_int = -1;
     let mut ws = libc::winsize {
@@ -1195,7 +1208,7 @@ fn is_allowed_shell(path: &str) -> bool {
     false
 }
 
-fn resolve_shell(requested: &str) -> String {
+pub(crate) fn resolve_shell(requested: &str) -> String {
     let req = requested.trim();
     if is_allowed_shell(req) {
         return req.to_string();
@@ -1214,7 +1227,7 @@ fn resolve_shell(requested: &str) -> String {
     "/bin/sh".to_string()
 }
 
-fn resolve_cwd(requested: &str) -> PathBuf {
+pub(crate) fn resolve_cwd(requested: &str) -> PathBuf {
     let trimmed = requested.trim();
     if !trimmed.is_empty() {
         let p = PathBuf::from(trimmed);
@@ -1436,6 +1449,7 @@ mod tests {
         let browser = BrowserManager::new("worker-test".to_string());
         let browser_stream_coord = Arc::new(BrowserStreamCoordinator::new(Arc::clone(&browser)));
         let shutdown = CancellationToken::new();
+        let accepting = Arc::new(AtomicBool::new(false));
         let server = QuicDirectServer::start(
             "worker-test",
             "127.0.0.1:0",
@@ -1443,9 +1457,24 @@ mod tests {
             Arc::clone(&browser),
             browser_stream_coord,
             cache_dir,
+            Arc::clone(&accepting),
             shutdown.clone(),
         )?;
         let conn = connect_test_client(&server.advertised).await?;
+
+        // When accepting gate is false, stream open is rejected without closing UDP listener.
+        {
+            let (mut s, mut r) = conn.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({"token": "any", "kind": "artifact", "artifact_id": "art-123"}),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(!ack.ok);
+            assert_eq!(ack.code.as_deref(), Some("disabled"));
+        }
+        accepting.store(true, Ordering::Relaxed);
 
         let ticket = |kind: &str| {
             let key =

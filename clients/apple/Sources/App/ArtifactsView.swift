@@ -42,6 +42,7 @@ struct ArtifactsView: View {
                         client: client,
                         sessionID: store.selectedSessionID,
                         preferredWorkerID: store.targetWorkerID,
+                        quicDirectEnabled: store.isQuicDirectEnabled(for: store.selectedEndpointID),
                         item: item
                     ) { refresh = UUID() }
                 }
@@ -70,6 +71,7 @@ private struct ArtifactRow: View {
     let client: HarnessConnectClient
     let sessionID: String
     let preferredWorkerID: String
+    let quicDirectEnabled: Bool
     let item: ArtifactDTO
     let refresh: () -> Void
     @State private var extending = false
@@ -147,6 +149,7 @@ private struct ArtifactRow: View {
                     to: destination,
                     sessionID: sessionID,
                     preferredWorkerID: preferredWorkerID,
+                    quicDirectEnabled: quicDirectEnabled,
                     onTransport: { mode in
                         await MainActor.run { transportMode = mode }
                     }

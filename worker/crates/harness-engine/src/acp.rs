@@ -193,6 +193,8 @@ pub struct AcpDetectResponse {
 pub struct AcpTestResponse {
     pub ok: bool,
     pub message: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub session_warning: String,
     #[serde(default)]
     pub agent_info: String,
     #[serde(default)]
@@ -513,6 +515,7 @@ fn parse_acp_select_options(val: &Value) -> Vec<AcpOptionInfo> {
 
 fn extract_session_model_options(
     val: &Value,
+    init: &Value,
 ) -> (Vec<AcpOptionInfo>, Vec<AcpOptionInfo>, String) {
     let mut available_models = Vec::new();
     let mut available_efforts = Vec::new();
@@ -551,10 +554,27 @@ fn extract_session_model_options(
         }
     }
 
-    if available_models.is_empty() {
-        if let Some(arr) = val["models"]["availableModels"]
+    // Grok Build advertises its catalog at initialize, even if session/new needs login.
+    // Prefer session-specific options and never mix two different catalogs.
+    for state in [
+        &val["models"],
+        &val["_meta"]["modelState"],
+        &init["_meta"]["modelState"],
+    ] {
+        if default_model_id.is_empty() {
+            default_model_id = state["currentModelId"]
+                .as_str()
+                .or_else(|| state["current_model_id"].as_str())
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+        }
+        if !available_models.is_empty() {
+            break;
+        }
+        if let Some(arr) = state["availableModels"]
             .as_array()
-            .or_else(|| val["models"]["available_models"].as_array())
+            .or_else(|| state["available_models"].as_array())
         {
             let mut seen = std::collections::HashSet::new();
             for item in arr {
@@ -580,20 +600,56 @@ fn extract_session_model_options(
                 }
             }
         }
-    }
-    if default_model_id.is_empty() {
-        if let Some(cur) = val["models"]["currentModelId"]
-            .as_str()
-            .or_else(|| val["models"]["current_model_id"].as_str())
-            .map(str::trim)
-        {
-            if !cur.is_empty() {
-                default_model_id = cur.to_string();
-            }
+        if !available_models.is_empty() {
+            break;
         }
     }
 
     (available_models, available_efforts, default_model_id)
+}
+
+fn is_grok_build(init: &Value) -> bool {
+    init["_meta"]["grokShell"].is_boolean()
+        || init["agentCapabilities"]["_meta"]["x.ai/capabilities"].is_object()
+        || init["authMethods"]
+            .as_array()
+            .is_some_and(|methods| methods.iter().any(|method| method["id"] == "grok.com"))
+}
+
+fn acp_auth_params(config: &AcpAgentConfig, init: &Value) -> Option<Value> {
+    let configured = config.auth_method_id.trim();
+    if !configured.is_empty() {
+        return Some(json!({ "methodId": configured }));
+    }
+    // Only use a non-interactive method Grok explicitly advertises as the default.
+    let id = init["_meta"]["defaultAuthMethodId"].as_str()?;
+    if is_grok_build(init)
+        && matches!(id, "cached_token" | "xai.api_key")
+        && init["authMethods"]
+            .as_array()?
+            .iter()
+            .any(|m| m["id"] == id)
+    {
+        return Some(json!({ "methodId": id, "_meta": { "headless": true } }));
+    }
+    None
+}
+
+fn session_probe_warning(init: &Value, error: &AcpError) -> String {
+    if AcpClientRuntime::is_auth_error(error) {
+        return if is_grok_build(init) {
+            "Grok Build 需要认证。请在目标工作节点以运行 Worker 的账号执行 grok login，完成后刷新模型。".into()
+        } else {
+            "外部智能体需要认证。请在目标工作节点登录或检查认证方式 ID，然后刷新模型。".into()
+        };
+    }
+    match error {
+        AcpError::Timeout(_) => "ACP 会话探测超时，模型列表可能不完整。".into(),
+        AcpError::Rpc { code, .. } => {
+            format!("ACP 会话探测失败（错误码 {code}），模型列表可能不完整。")
+        }
+        _ => "ACP 会话探测失败，模型列表可能不完整。".into(),
+    }
 }
 
 /// Launches the configured ACP agent, performs `initialize` and a probe `session/new`,
@@ -606,6 +662,7 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
             return AcpTestResponse {
                 ok: false,
                 message: e.to_string(),
+                session_warning: String::new(),
                 agent_info: String::new(),
                 protocol_version: 0,
                 supports_load_session: false,
@@ -643,6 +700,7 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                 conn.stop(Duration::from_secs(1));
                 return AcpTestResponse {
                     ok: false,
+                    session_warning: String::new(),
                     message: format!(
                         "ACP 协议错误：不支持的协议版本 {protocol_version}（HarnessGroup 支持 v1）"
                     ),
@@ -688,47 +746,36 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                 }
             };
 
-            // Best-effort probe of `session/new` to discover available models and thinking levels.
-            if !config.auth_method_id.trim().is_empty() {
-                let _ = conn
-                    .request(
-                        "authenticate",
-                        json!({ "methodId": config.auth_method_id.trim() }),
-                        Some(Duration::from_secs(10)),
-                    )
-                    .await;
+            let session = async {
+                if let Some(params) = acp_auth_params(config, &r) {
+                    conn.request("authenticate", params, Some(Duration::from_secs(10)))
+                        .await?;
+                }
+                conn.request(
+                    "session/new",
+                    json!({ "cwd": cwd.to_string_lossy(), "mcpServers": [] }),
+                    Some(Duration::from_secs(15)),
+                )
+                .await
             }
+            .await;
+            let (session, session_warning) = match session {
+                Ok(session) => (session, String::new()),
+                Err(err) => (Value::Null, session_probe_warning(&r, &err)),
+            };
             let (available_models, available_reasoning_efforts, default_model_id) =
-                match conn
-                    .request(
-                        "session/new",
-                        json!({
-                            "cwd": cwd.to_string_lossy(),
-                            "mcpServers": []
-                        }),
-                        Some(Duration::from_secs(15)),
-                    )
-                    .await
-                {
-                    Ok(sess_val) => {
-                        let extracted = extract_session_model_options(&sess_val);
-                        if supports_close_session {
-                            if let Some(sid) = sess_val["sessionId"].as_str() {
-                                if !sid.is_empty() {
-                                    let _ = conn
-                                        .request(
-                                            "session/close",
-                                            json!({ "sessionId": sid }),
-                                            Some(Duration::from_secs(3)),
-                                        )
-                                        .await;
-                                }
-                            }
-                        }
-                        extracted
-                    }
-                    Err(_) => (Vec::new(), Vec::new(), String::new()),
-                };
+                extract_session_model_options(&session, &r);
+            if supports_close_session {
+                if let Some(sid) = session["sessionId"].as_str().filter(|s| !s.is_empty()) {
+                    let _ = conn
+                        .request(
+                            "session/close",
+                            json!({ "sessionId": sid }),
+                            Some(Duration::from_secs(3)),
+                        )
+                        .await;
+                }
+            }
 
             let stderr = conn.stderr_text();
             conn.stop(Duration::from_secs(1));
@@ -739,7 +786,7 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                 agent_info.as_str()
             };
             let mut lines = vec![
-                format!("连接成功：{display_name}，ACP 协议 v{protocol_version}"),
+                format!("{display_name} 已完成 ACP v{protocol_version} 握手"),
                 format!(
                     "恢复会话（session/load）：{}",
                     if supports_load_session { "支持" } else { "不支持" }
@@ -752,12 +799,16 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
                     .collect();
                 lines.push(format!("认证方式：{}", list.join("、")));
             }
+            if !session_warning.is_empty() {
+                lines.push(session_warning.clone());
+            }
             if !available_models.is_empty() {
-                lines.push(format!("可用模型：{} 个", available_models.len()));
+                lines.push(format!("读取到 {} 个模型选项", available_models.len()));
             }
             AcpTestResponse {
                 ok: true,
                 message: lines.join("\n"),
+                session_warning,
                 agent_info,
                 protocol_version,
                 supports_load_session,
@@ -788,6 +839,7 @@ pub async fn test_agent(config: &AcpAgentConfig) -> AcpTestResponse {
             AcpTestResponse {
                 ok: false,
                 message: msg,
+                session_warning: String::new(),
                 agent_info: String::new(),
                 protocol_version: 0,
                 supports_load_session: false,
@@ -1615,7 +1667,7 @@ impl<S: Fn(RunEvent) + Send + Sync + 'static> AcpApprovalCtx<S> {
 }
 
 struct AcpClientRuntime {
-    config: AcpAgentConfig,
+    auth_params: Option<Value>,
     conn: AcpConnection,
     supports_load_session: bool,
     auth_methods: Vec<AcpAuthMethod>,
@@ -1821,7 +1873,7 @@ impl AcpClientRuntime {
             .unwrap_or_default();
 
         Ok(Arc::new(Self {
-            config,
+            auth_params: acp_auth_params(&config, &r),
             conn,
             supports_load_session,
             auth_methods,
@@ -1848,8 +1900,7 @@ impl AcpClientRuntime {
         match self.conn.request(method, params.clone(), timeout).await {
             Ok(v) => Ok(v),
             Err(err) if Self::is_auth_error(&err) => {
-                let auth_id = self.config.auth_method_id.trim();
-                if auth_id.is_empty() {
+                let Some(auth_params) = &self.auth_params else {
                     let list: Vec<_> = self
                         .auth_methods
                         .iter()
@@ -1863,11 +1914,11 @@ impl AcpClientRuntime {
                     return Err(AcpError::Protocol(format!(
                         "外部智能体需要登录。{hint}请先在目标工作节点完成登录，或在设置中填写认证方式 ID 后重试。"
                     )));
-                }
+                };
                 self.conn
                     .request(
                         "authenticate",
-                        json!({ "methodId": auth_id }),
+                        auth_params.clone(),
                         Some(Duration::from_secs(300)),
                     )
                     .await?;
@@ -3274,6 +3325,89 @@ mod tests {
         assert!(!KNOWN_ACP_AGENTS
             .iter()
             .any(|(name, binary, _)| *name == "gemini" || *binary == "gemini"));
+    }
+
+    #[tokio::test]
+    async fn grok_probe_keeps_init_catalog_and_prefers_authenticated_session() {
+        let script = r#"
+import json, sys
+cached = len(sys.argv) > 1
+authenticated = False
+for line in sys.stdin:
+    req = json.loads(line)
+    reply = {"jsonrpc":"2.0", "id":req["id"]}
+    if req["method"] == "initialize":
+        methods = [{"id":"grok.com","name":"Grok Build"}]
+        if cached:
+            methods.append({"id":"cached_token"})
+        reply["result"] = {
+            "protocolVersion":1, "authMethods":methods,
+            "_meta":{"grokShell":False, "defaultAuthMethodId":"cached_token" if cached else None,
+                     "modelState":{"currentModelId":"default",
+                                   "availableModels":[{"modelId":"default","name":"Auto"}]}}}
+    elif req["method"] == "authenticate":
+        assert cached and req["params"] == {"methodId":"cached_token","_meta":{"headless":True}}
+        authenticated = True
+        reply["result"] = {}
+    elif req["method"] == "session/new":
+        if not authenticated:
+            reply["error"] = {"code":-32000, "message":"Authentication required"}
+        else:
+            reply["result"] = {"sessionId":"test", "models":{"currentModelId":"m2",
+                "availableModels":[{"modelId":"m1","name":"First"},{"modelId":"m2","name":"Second"}]}}
+    print(json.dumps(reply), flush=True)
+"#;
+        let mut cfg: AcpAgentConfig = serde_json::from_value(json!({
+            "name": "grok-build", "command": "python3", "args": ["-c", script]
+        }))
+        .unwrap();
+        let guest = test_agent(&cfg).await;
+        assert!(
+            guest.ok && guest.session_warning.contains("grok login"),
+            "{}",
+            guest.message
+        );
+        assert_eq!(guest.default_model_id, "default");
+        assert_eq!(guest.available_models.len(), 1);
+        assert_eq!(guest.available_models[0].name, "Auto");
+
+        cfg.args.push("cached".into());
+        let signed_in = test_agent(&cfg).await;
+        assert!(
+            signed_in.ok && signed_in.session_warning.is_empty(),
+            "{}",
+            signed_in.message
+        );
+        assert_eq!(signed_in.default_model_id, "m2");
+        assert_eq!(signed_in.available_models.len(), 2);
+        assert_eq!(signed_in.available_models[1].id, "m2");
+    }
+
+    #[test]
+    fn grok_catalog_fallback_handles_empty_session_and_respects_explicit_auth() {
+        let init = json!({
+            "authMethods": [{"id":"grok.com"}, {"id":"xai.api_key"}],
+            "_meta": {"defaultAuthMethodId":"grok.com", "modelState":{
+                "currentModelId":"a", "availableModels":[
+                    {"modelId":"a","name":"First"}, {"modelId":"b"}, {"modelId":"b"}
+                ]
+            }}
+        });
+        let session = json!({"models":{"currentModelId":"b","availableModels":[]}});
+        let (models, _, current) = extract_session_model_options(&session, &init);
+        assert_eq!(current, "b");
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[1].name, "b");
+        let mut cfg: AcpAgentConfig = serde_json::from_value(json!({
+            "name":"grok-build", "command":"grok"
+        }))
+        .unwrap();
+        assert!(acp_auth_params(&cfg, &init).is_none());
+        cfg.auth_method_id = "xai.api_key".into();
+        assert_eq!(
+            acp_auth_params(&cfg, &init),
+            Some(json!({"methodId":"xai.api_key"}))
+        );
     }
 
     fn write_mock_acp_script(dir: &Path) -> PathBuf {

@@ -73,12 +73,31 @@ func TestDirectInfoSignalingAndTokenRedaction(t *testing.T) {
 		t.Fatalf("expected quic_enabled=true label")
 	}
 
-	// 3. POST /api/v1/direct/info returns direct info and workers list.
+	// 3a. Before enabling QUIC direct online, POST /api/v1/direct/info must return available=false.
 	sess, err := st.CreateSession(ctx, "default", "quic")
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(directInfoRequest{SessionID: sess.Summary.Id, WorkerID: "mac-worker-1", Capability: "browser"})
+	reqDisabled := httptest.NewRequest(http.MethodPost, directInfoPath, bytes.NewReader(raw))
+	reqDisabled.Host = "localhost"
+	recDisabled := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(recDisabled, reqDisabled)
+	if recDisabled.Code != http.StatusOK {
+		t.Fatalf("expected 200 when disabled, got %d", recDisabled.Code)
+	}
+	var disabledResp directInfoResponse
+	if err := json.Unmarshal(recDisabled.Body.Bytes(), &disabledResp); err != nil {
+		t.Fatalf("decode disabled resp: %v", err)
+	}
+	if disabledResp.Available {
+		t.Fatalf("expected available=false when quic_direct_enabled is default false")
+	}
+
+	// 3b. After enabling QUIC direct online, POST /api/v1/direct/info returns direct info and workers list.
+	if err := st.SetMeta(ctx, transportQuicDirectMetaKey, "true"); err != nil {
+		t.Fatalf("enable quic_direct_enabled: %v", err)
+	}
 	req2 := httptest.NewRequest(http.MethodPost, directInfoPath, bytes.NewReader(raw))
 	req2.Host = "localhost"
 	rec2 := httptest.NewRecorder()

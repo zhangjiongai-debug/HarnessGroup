@@ -178,6 +178,7 @@ type Hub struct {
 	workerUpdates    map[string]*workerUpdateRecord
 	workspaceWaiters map[string]chan *v1.WorkspaceActionResponse
 	browser          *BrowserBroker
+	relay            *RelayBroker
 }
 
 func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
@@ -192,6 +193,7 @@ func NewHub(instanceID string, st store.Store, eb *bus.EventBus) *Hub {
 		workerUpdates:    make(map[string]*workerUpdateRecord),
 		workspaceWaiters: make(map[string]chan *v1.WorkspaceActionResponse),
 		browser:          NewBrowserBroker(),
+		relay:            NewRelayBroker(),
 	}
 }
 
@@ -411,6 +413,7 @@ func (h *Hub) Unregister(conn *WorkerConn, gracePeriod time.Duration) {
 			h.failOrphanedRun(runID, conn.WorkerID)
 		}
 		h.onBrowserWorkerDisconnected(conn.WorkerID)
+		h.onRelayWorkerDisconnected(conn.WorkerID)
 		diag.Log("worker_disconnected", map[string]any{
 			"worker_id":     conn.WorkerID,
 			"conn_id":       conn.ConnID,
