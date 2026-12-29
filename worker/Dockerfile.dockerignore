@@ -1,18 +1,4 @@
 # BuildKit automatically uses this file when building with `-f worker/Dockerfile .`
-# so the worker build context includes `worker/` and `gen/rust/` while excluding
-# unrelated Go, Swift, and local build artifacts.
-.git
-.github
-bin
-dist
-data
-control-plane
-clients
-gen/go
-gen/ts
-gen/swift
-gen/kotlin
-gen/csharp
-worker/target
-*.log
-.DS_Store
+# The image downloads the published harnessd release binary and copies nothing from
+# the build context, so exclude everything to keep the context empty.
+*
