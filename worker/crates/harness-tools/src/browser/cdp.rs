@@ -683,9 +683,22 @@ impl BrowserLauncher {
         if headless {
             args.push("--headless=new".to_string());
         }
-        if cfg!(target_os = "linux") && std::env::var("HARNESS_BROWSER_NO_SANDBOX").ok().as_deref() == Some("1")
+        if cfg!(target_os = "linux")
+            && std::env::var("HARNESS_BROWSER_NO_SANDBOX").ok().as_deref() == Some("1")
         {
             args.push("--no-sandbox".to_string());
+            args.push("--disable-setuid-sandbox".to_string());
+            args.push("--disable-dev-shm-usage".to_string());
+            if headless {
+                args.push("--disable-gpu".to_string());
+            }
+        } else if cfg!(target_os = "linux")
+            && std::env::var("HARNESS_BROWSER_DISABLE_DEV_SHM_USAGE")
+                .ok()
+                .as_deref()
+                == Some("1")
+        {
+            args.push("--disable-dev-shm-usage".to_string());
         }
         args.push("about:blank".to_string());
         args

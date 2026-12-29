@@ -39,7 +39,9 @@ ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
     ca-certificates \
+    chromium \
     curl \
+    fonts-wqy-zenhei \
     git \
     openssh-client \
     tini \
@@ -91,7 +93,9 @@ ENV HOME=/home/harness \
     SHELL=/bin/bash \
     RUST_LOG=info \
     HARNESS_MANAGED_RESTART=1 \
-    HARNESS_QUIC_LISTEN=0.0.0.0:0
+    HARNESS_QUIC_LISTEN=0.0.0.0:0 \
+    HARNESS_BROWSER_EXECUTABLE=/usr/bin/chromium \
+    HARNESS_BROWSER_NO_SANDBOX=1
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/harnessd"]
 CMD ["worker"]
