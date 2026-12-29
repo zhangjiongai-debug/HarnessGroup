@@ -26,6 +26,7 @@ jobs:
       app_version: ${{ steps.ver.outputs.app_version }}
       build_num: ${{ steps.ver.outputs.build_num }}
       short_sha: ${{ steps.ver.outputs.short_sha }}
+      tag_name: ${{ steps.ver.outputs.tag_name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -43,6 +44,24 @@ jobs:
           echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
           echo "build_num=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=worker-v${APP_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure draft GitHub Release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_VERSION: ${{ steps.ver.outputs.app_version }}
+          TAG_NAME: ${{ steps.ver.outputs.tag_name }}
+          SHORT_SHA: ${{ steps.ver.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release create "$TAG_NAME" \
+              --draft \
+              --target "${GITHUB_SHA}" \
+              --title "HarnessGroup Worker v${APP_VERSION}" \
+              --notes "Preparing HarnessGroup Worker v${APP_VERSION} (${SHORT_SHA})..." \
+              --latest=false
+          fi
 
   build:
     name: Build Worker (${{ matrix.platform }})
@@ -123,13 +142,27 @@ jobs:
           printf '%s  %s\n' "$SHA256" "$ARCHIVE" > "${OUT_DIR}/${ARCHIVE}.sha256"
           rm -rf "$STAGE"
 
-      - name: Upload worker archive artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: worker-${{ matrix.platform }}
-          path: |
-            dist/worker/HarnessGroup-worker-${{ matrix.platform }}.tar.gz
-            dist/worker/HarnessGroup-worker-${{ matrix.platform }}.tar.gz.sha256
+      - name: Upload worker archive to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.version.outputs.tag_name }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gh release upload "$TAG_NAME" \
+              "dist/worker/HarnessGroup-worker-${PLATFORM}.tar.gz" \
+              "dist/worker/HarnessGroup-worker-${PLATFORM}.tar.gz.sha256" \
+              --clobber; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Failed to upload worker assets for ${PLATFORM} after 3 attempts" >&2
+              exit 1
+            fi
+            echo "Upload attempt ${attempt} failed for ${PLATFORM}; retrying in 10s..." >&2
+            sleep 10
+          done
 
   release:
     name: Publish Worker Release
@@ -141,12 +174,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download all worker artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: dist/worker
-          pattern: worker-*
-          merge-multiple: true
+      - name: Download all worker archives from GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.version.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/worker
+          gh release download "$TAG_NAME" \
+            --dir dist/worker \
+            --pattern 'HarnessGroup-worker-*.tar.gz*' \
+            --clobber
 
       - name: Generate manifest and publish GitHub Release
         env:
@@ -191,27 +229,12 @@ jobs:
             NOTES="- Release Worker v${APP_VERSION} (${SHORT_SHA})"
           fi
 
-          ASSETS=(
-            dist/worker/HarnessGroup-worker-darwin-arm64.tar.gz
-            dist/worker/HarnessGroup-worker-darwin-arm64.tar.gz.sha256
-            dist/worker/HarnessGroup-worker-darwin-amd64.tar.gz
-            dist/worker/HarnessGroup-worker-darwin-amd64.tar.gz.sha256
-            dist/worker/HarnessGroup-worker-linux-amd64.tar.gz
-            dist/worker/HarnessGroup-worker-linux-amd64.tar.gz.sha256
-            dist/worker/HarnessGroup-worker-linux-arm64.tar.gz
-            dist/worker/HarnessGroup-worker-linux-arm64.tar.gz.sha256
-            dist/worker/HarnessGroup-worker-manifest.json
-          )
-
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "${ASSETS[@]}" --clobber
-          else
-            gh release create "$TAG_NAME" "${ASSETS[@]}" \
-              --target "${GITHUB_SHA}" \
-              --title "HarnessGroup Worker v${APP_VERSION}" \
-              --notes "$NOTES" \
-              --latest=false
-          fi
+          gh release upload "$TAG_NAME" dist/worker/HarnessGroup-worker-manifest.json --clobber
+          gh release edit "$TAG_NAME" \
+            --draft=false \
+            --title "HarnessGroup Worker v${APP_VERSION}" \
+            --notes "$NOTES" \
+            --latest=false
 
       - name: Publish latest-channels manifest
         env:
