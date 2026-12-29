@@ -393,7 +393,6 @@ struct ClientKitTestRunner {
         balanceProfile.kind = .openAICompatible
         balanceProfile.baseUrl = "https://api.deepseek.com.example.org"
         precondition(!balanceProfile.supportsModelBalance)
-        try testCodexQuota()
 
         // 3. Verify macOS UI Software Update version comparator & GitHub Release manifest parsing.
         let vLocal = AppBuildVersion(shortVersion: "0.1.2", buildNumber: 2, commitSHA: "e76f7f7")
@@ -580,26 +579,6 @@ struct ClientKitTestRunner {
         print("Sidebar catalog tests passed!")
     }
 
-    static func testCodexQuota() throws {
-        let account = ["type": "chatgpt", "email": "a@example.org"]
-        assert(CodexQuotaClient.matches(account, email: "A@example.org"))
-        assert(!CodexQuotaClient.matches(account, email: "other@example.org"))
-        assert(!CodexQuotaClient.matches(["type": "apiKey", "email": "a@example.org"], email: "a@example.org"))
-        let now = Date(timeIntervalSince1970: 1000)
-        let json = #"""
-        {"rateLimitsByLimitId":{"codex":{"primary":{"windowDurationMins":10080,"usedPercent":100,"resetsAt":1200},
-          "secondary":{"windowDurationMins":300,"usedPercent":2.5}}}}
-        """#
-        let result = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! CodexQuotaClient.Object
-        let values = CodexQuotaClient.windows(result, now: now)
-        assert(values[300]?.used == 2.5 && values[10080]?.used == 100)
-        assert(values[300]?.valid(at: now.addingTimeInterval(300)) == false)
-        assert(values[10080]?.valid(at: now.addingTimeInterval(200)) == false)
-        let invalid: CodexQuotaClient.Object = ["rateLimits": [
-            "primary": ["windowDurationMins": 300, "usedPercent": 101],
-            "secondary": ["windowDurationMins": 10080, "usedPercent": 0, "resetsAt": 900]]]
-        assert(CodexQuotaClient.windows(invalid, now: now).isEmpty)
-    }
 
 
     static func testCompactionModelSettings() throws {

@@ -90,8 +90,15 @@ struct ComposerBar: View {
                     if let profile = store.modelProfiles.first(where: { $0.id == store.selectedModelProfileID }),
                        profile.kind == .chatGPT {
                         let account = ChatGPTQuotaBadge.Account(
-                            endpointID: store.selectedEndpointID, profileID: profile.id, email: profile.oauthEmail,
-                            status: profile.credentialStatusHint.map { "请在模型设置中检查 ChatGPT 登录和套餐授权（\($0)）。" })
+                            endpointID: store.selectedEndpointID,
+                            profileID: profile.id,
+                            email: profile.oauthEmail,
+                            connected: profile.oauthConnected,
+                            planUsageEnabled: profile.oauthPlanUsageEnabled,
+                            reauthRequired: profile.oauthReauthRequired,
+                            expiresAtUnixMs: profile.oauthExpiresAtUnixMs,
+                            statusHint: profile.credentialStatusHint
+                        )
                         ChatGPTQuotaBadge(account: account).id(account)
                     }
                     ComposerModelButton(isPresented: $showModelPicker)
