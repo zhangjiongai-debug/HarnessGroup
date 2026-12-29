@@ -28,6 +28,8 @@ use self::snapshot::{
 
 pub type BrowserStreamSink = Arc<dyn Fn(BrowserStreamEvent) + Send + Sync>;
 
+const BROWSER_CDP_ACTION_TIMEOUT: Duration = Duration::from_secs(60);
+
 #[derive(Debug, Clone)]
 pub struct BrowserPage {
     pub session_id: String,
@@ -576,7 +578,7 @@ impl BrowserManager {
                 "Target.createTarget",
                 json!({ "url": "about:blank" }),
                 None,
-                Duration::from_secs(15),
+                BROWSER_CDP_ACTION_TIMEOUT,
             )
             .await?;
         let target_id = created
@@ -590,7 +592,7 @@ impl BrowserManager {
                 "Target.attachToTarget",
                 json!({ "targetId": target_id, "flatten": true }),
                 None,
-                Duration::from_secs(15),
+                BROWSER_CDP_ACTION_TIMEOUT,
             )
             .await?;
         let cdp_session_id = attached
@@ -992,7 +994,7 @@ impl BrowserManager {
                                 "Page.navigate",
                                 json!({ "url": url }),
                                 Some(&owner_cdp),
-                                Duration::from_secs(15),
+                                BROWSER_CDP_ACTION_TIMEOUT,
                             )
                             .await;
                     }
@@ -1531,7 +1533,7 @@ impl BrowserManager {
                             "Page.navigate",
                             json!({ "url": url }),
                             Some(&cdp_sid),
-                            Duration::from_secs(15),
+                            BROWSER_CDP_ACTION_TIMEOUT,
                         )
                         .await;
                 }
@@ -1853,7 +1855,7 @@ impl BrowserManager {
 
     async fn locate(&self, cdp_sid: &str, ref_id: i64) -> Result<LocatedElement, CdpError> {
         let val = self
-            .evaluate(cdp_sid, &locate_script(ref_id), Duration::from_secs(15))
+            .evaluate(cdp_sid, &locate_script(ref_id), BROWSER_CDP_ACTION_TIMEOUT)
             .await?;
         let Some(raw) = val.as_str() else {
             return Err(CdpError(format!(
@@ -1891,7 +1893,7 @@ impl BrowserManager {
                 "Page.navigate",
                 json!({ "url": url }),
                 Some(&page.cdp_session_id),
-                Duration::from_secs(30),
+                BROWSER_CDP_ACTION_TIMEOUT,
             )
             .await?;
         if let Some(err) = res.get("errorText").and_then(Value::as_str) {
@@ -1899,7 +1901,7 @@ impl BrowserManager {
                 return Err(CdpError(format!("打开失败：{err}")));
             }
         }
-        self.wait_for_load(&page.cdp_session_id, Duration::from_secs(15))
+        self.wait_for_load(&page.cdp_session_id, BROWSER_CDP_ACTION_TIMEOUT)
             .await;
         self.sync_title_and_url(session_id, &page.cdp_session_id)
             .await;
@@ -1937,7 +1939,7 @@ impl BrowserManager {
         }
         let (page, waited) = self.begin(session_id, cancel).await?;
         let val = self
-            .evaluate(&page.cdp_session_id, SNAPSHOT_SCRIPT, Duration::from_secs(15))
+            .evaluate(&page.cdp_session_id, SNAPSHOT_SCRIPT, BROWSER_CDP_ACTION_TIMEOUT)
             .await?;
         let Some(raw) = val.as_str() else {
             return Err(CdpError("无法读取页面结构".to_string()));
@@ -2041,7 +2043,7 @@ impl BrowserManager {
             .ok()
             .and_then(|v| v.as_str().map(String::from));
         if ready_state.as_deref() != Some("complete") || cur_url != before_url {
-            self.wait_for_load(&page.cdp_session_id, Duration::from_secs(15))
+            self.wait_for_load(&page.cdp_session_id, BROWSER_CDP_ACTION_TIMEOUT)
                 .await;
         }
         self.sync_title_and_url(session_id, &page.cdp_session_id)
@@ -2140,7 +2142,7 @@ impl BrowserManager {
             .ok()
             .and_then(|v| v.as_str().map(String::from));
         if ready_state.as_deref() != Some("complete") || cur_url != before_url {
-            self.wait_for_load(&page.cdp_session_id, Duration::from_secs(15))
+            self.wait_for_load(&page.cdp_session_id, BROWSER_CDP_ACTION_TIMEOUT)
                 .await;
         }
         self.sync_title_and_url(session_id, &page.cdp_session_id)
@@ -2246,7 +2248,7 @@ impl BrowserManager {
                 }
             }
             tokio::time::sleep(Duration::from_millis(600)).await;
-            self.wait_for_load(&page.cdp_session_id, Duration::from_secs(15))
+            self.wait_for_load(&page.cdp_session_id, BROWSER_CDP_ACTION_TIMEOUT)
                 .await;
         }
         {
@@ -2385,10 +2387,10 @@ impl BrowserManager {
             "Page.navigateToHistoryEntry",
             json!({ "entryId": entry_id }),
             Some(&page.cdp_session_id),
-            Duration::from_secs(15),
+            BROWSER_CDP_ACTION_TIMEOUT,
         )
         .await?;
-        self.wait_for_load(&page.cdp_session_id, Duration::from_secs(15))
+        self.wait_for_load(&page.cdp_session_id, BROWSER_CDP_ACTION_TIMEOUT)
             .await;
         self.sync_title_and_url(session_id, &page.cdp_session_id)
             .await;
@@ -2419,7 +2421,7 @@ impl BrowserManager {
                 "Page.captureScreenshot",
                 json!({ "format": "jpeg", "quality": 75 }),
                 Some(&page.cdp_session_id),
-                Duration::from_secs(15),
+                BROWSER_CDP_ACTION_TIMEOUT,
             )
             .await?;
         let b64 = res

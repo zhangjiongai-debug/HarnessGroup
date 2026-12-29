@@ -761,6 +761,11 @@ impl BrowserLauncher {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
+        if cfg!(target_os = "linux")
+            && std::env::var("HARNESS_BROWSER_NO_SANDBOX").ok().as_deref() == Some("1")
+        {
+            cmd.env("DBUS_SESSION_BUS_ADDRESS", "disabled:");
+        }
         let mut child = cmd
             .spawn()
             .map_err(|e| CdpError(format!("启动浏览器失败（{}）：{e}", executable.display())))?;
@@ -782,7 +787,7 @@ impl BrowserLauncher {
             });
         }
 
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
         while tokio::time::Instant::now() < deadline {
             if let Some(endpoint) = Self::browser_endpoint(user_data_dir) {
                 tracing::info!(pid = ?child_pid, executable = %executable.display(), endpoint = %endpoint, "Launched Chromium instance");
