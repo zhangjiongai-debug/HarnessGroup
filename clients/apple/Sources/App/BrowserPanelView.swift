@@ -109,7 +109,7 @@ struct BrowserPanelView: View {
     }
 
     private var userControls: Bool {
-        page?.controller == .user
+        page?.controller == .user || store.hasPendingBrowserTakeover
     }
 
     var body: some View {
@@ -190,7 +190,7 @@ struct BrowserPanelView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.mini)
             .tint(userControls ? .orange : .accentColor)
-            .disabled(page == nil)
+            .disabled(page == nil && !store.hasPendingBrowserTakeover)
             .help(userControls ? "把浏览器交还给 AI 继续操作" : "暂停 AI，由你直接在悬浮窗口里点击和输入")
 
             if !docked {
@@ -242,7 +242,7 @@ struct BrowserPanelView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if page != nil {
+        } else if page != nil || store.hasPendingBrowserTakeover {
             RemoteBrowserCanvas(
                 image: frames.image,
                 pageSize: frames.size,
@@ -329,6 +329,8 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     var onInput: ((BrowserInputEventDTO) -> Void)?
     private var marked = NSMutableAttributedString()
     private var lastDragSentAt: TimeInterval = 0
+    private var lastDragPoint: CGPoint?
+    private var activeDragButton: String?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { interactive }
@@ -392,12 +394,26 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
         ))
     }
 
+    private func flushDragEndIfNeeded(_ event: NSEvent, button: String) {
+        guard activeDragButton == button else { return }
+        if let p = pagePoint(event), let prev = lastDragPoint,
+           hypot(p.x - prev.x, p.y - prev.y) > 1 {
+            sendMouse(.mouseMoved, event, button: button)
+        }
+        activeDragButton = nil
+        lastDragPoint = nil
+    }
+
     override func mouseDown(with event: NSEvent) {
         if interactive { window?.makeFirstResponder(self) }
+        lastDragSentAt = 0
+        activeDragButton = "left"
+        lastDragPoint = pagePoint(event)
         sendMouse(.mousePressed, event)
     }
 
     override func mouseUp(with event: NSEvent) {
+        flushDragEndIfNeeded(event, button: "left")
         sendMouse(.mouseReleased, event)
     }
 
@@ -405,10 +421,14 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastDragSentAt >= 0.016 else { return }
         lastDragSentAt = now
+        lastDragPoint = pagePoint(event)
         sendMouse(.mouseMoved, event, button: "left")
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        lastDragSentAt = 0
+        activeDragButton = "right"
+        lastDragPoint = pagePoint(event)
         sendMouse(.mousePressed, event, button: "right")
     }
 
@@ -416,10 +436,12 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastDragSentAt >= 0.016 else { return }
         lastDragSentAt = now
+        lastDragPoint = pagePoint(event)
         sendMouse(.mouseMoved, event, button: "right")
     }
 
     override func rightMouseUp(with event: NSEvent) {
+        flushDragEndIfNeeded(event, button: "right")
         sendMouse(.mouseReleased, event, button: "right")
     }
 
@@ -558,7 +580,10 @@ final class BrowserWindowController: NSObject, NSWindowDelegate {
     func showFloating(store: EndpointStore, animated: Bool) {
         self.store = store
         let p = panel ?? makePanel(store)
-        guard !p.isVisible else { return }
+        if p.isVisible {
+            p.orderFrontRegardless()
+            return
+        }
         let target = targetFrame()
         if animated {
             let start = target.insetBy(dx: target.width * 0.08, dy: target.height * 0.08)

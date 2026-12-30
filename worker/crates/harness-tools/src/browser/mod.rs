@@ -49,6 +49,8 @@ pub struct BrowserPage {
     pub can_go_forward: bool,
     pub payment_prompt_pending: bool,
     pub dom_login_wall: bool,
+    pub last_mouse_pos: Option<(f64, f64)>,
+    pub mouse_buttons_down: u8,
 }
 
 impl BrowserPage {
@@ -71,6 +73,8 @@ impl BrowserPage {
             can_go_forward: false,
             payment_prompt_pending: false,
             dom_login_wall: false,
+            last_mouse_pos: None,
+            mouse_buttons_down: 0,
         }
     }
 
@@ -1374,6 +1378,7 @@ impl BrowserManager {
                     page.user_acted = true;
                 } else {
                     page.handoff_reason = None;
+                    page.mouse_buttons_down = 0;
                 }
                 Some(page.to_proto(&self.worker_id, true))
             } else {
@@ -1404,7 +1409,7 @@ impl BrowserManager {
             return Ok(());
         }
 
-        let (conn, cdp_sid, controller) = {
+        let (conn, cdp_sid, controller, prev_mouse_pos, prev_buttons_down) = {
             let mut guard = self.inner.lock().await;
             let Some(conn) = guard.connection.clone() else {
                 return Err(CdpError("浏览器未运行".to_string()));
@@ -1413,11 +1418,32 @@ impl BrowserManager {
                 return Err(CdpError("当前会话没有打开的浏览器页面".to_string()));
             };
             let ctrl = page.controller;
+            let prev_pos = page.last_mouse_pos;
+            let prev_btns = page.mouse_buttons_down;
             if ctrl == BrowserController::User {
                 page.user_acted = true;
                 page.last_snapshot = None;
+                match kind {
+                    BrowserInputKind::MousePressed => {
+                        page.last_mouse_pos = Some((input.x, input.y));
+                        let btn = if input.button.is_empty() {
+                            "left"
+                        } else {
+                            input.button.as_str()
+                        };
+                        page.mouse_buttons_down = mouse_button_bitmask(btn).max(1);
+                    }
+                    BrowserInputKind::MouseMoved => {
+                        page.last_mouse_pos = Some((input.x, input.y));
+                    }
+                    BrowserInputKind::MouseReleased => {
+                        page.last_mouse_pos = Some((input.x, input.y));
+                        page.mouse_buttons_down = 0;
+                    }
+                    _ => {}
+                }
             }
-            (conn, page.cdp_session_id.clone(), ctrl)
+            (conn, page.cdp_session_id.clone(), ctrl, prev_pos, prev_btns)
         };
 
         // Direct pointer/keyboard input is strictly gated on user holding control.
@@ -1436,9 +1462,74 @@ impl BrowserManager {
         }
 
         match kind {
-            BrowserInputKind::MousePressed
-            | BrowserInputKind::MouseReleased
-            | BrowserInputKind::MouseMoved => {
+            BrowserInputKind::MousePressed => {
+                let params = build_mouse_dispatch_params(kind, &input);
+                let _ = conn
+                    .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
+                    .await;
+            }
+            BrowserInputKind::MouseMoved => {
+                let btn = input.button.trim();
+                let buttons = mouse_button_bitmask(btn);
+                if buttons != 0 {
+                    if let Some(prev) = prev_mouse_pos {
+                        if (input.x - prev.0).hypot(input.y - prev.1) > 10.0 {
+                            let pts = interpolate_drag_points(prev, (input.x, input.y));
+                            let last_idx = pts.len().saturating_sub(1);
+                            for (idx, (px, py)) in pts.into_iter().enumerate() {
+                                let params = json!({
+                                    "type": "mouseMoved",
+                                    "x": px,
+                                    "y": py,
+                                    "button": btn,
+                                    "buttons": buttons,
+                                    "modifiers": input.modifiers,
+                                    "pointerType": "mouse",
+                                });
+                                let _ = conn
+                                    .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
+                                    .await;
+                                if idx < last_idx {
+                                    tokio::time::sleep(Duration::from_millis(8)).await;
+                                }
+                            }
+                            return Ok(());
+                        }
+                    }
+                }
+                let params = build_mouse_dispatch_params(kind, &input);
+                let _ = conn
+                    .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
+                    .await;
+            }
+            BrowserInputKind::MouseReleased => {
+                if prev_buttons_down != 0 {
+                    if let Some(prev) = prev_mouse_pos {
+                        if (input.x - prev.0).hypot(input.y - prev.1) > 6.0 {
+                            let btn = if !input.button.is_empty() {
+                                input.button.as_str()
+                            } else {
+                                mouse_button_name_from_mask(prev_buttons_down)
+                            };
+                            let pts = interpolate_drag_points(prev, (input.x, input.y));
+                            for (px, py) in pts {
+                                let params = json!({
+                                    "type": "mouseMoved",
+                                    "x": px,
+                                    "y": py,
+                                    "button": btn,
+                                    "buttons": prev_buttons_down,
+                                    "modifiers": input.modifiers,
+                                    "pointerType": "mouse",
+                                });
+                                let _ = conn
+                                    .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
+                                    .await;
+                                tokio::time::sleep(Duration::from_millis(8)).await;
+                            }
+                        }
+                    }
+                }
                 let params = build_mouse_dispatch_params(kind, &input);
                 let _ = conn
                     .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
@@ -2583,6 +2674,46 @@ fn mouse_button_bitmask(button: &str) -> u8 {
     }
 }
 
+fn mouse_button_name_from_mask(mask: u8) -> &'static str {
+    match mask {
+        2 => "right",
+        4 => "middle",
+        8 => "back",
+        16 => "forward",
+        _ => "left",
+    }
+}
+
+/// Generates smooth intermediate mouse drag points between `from` and `to` so
+/// high-RTT remote drags (e.g. slider captchas) deliver a continuous human-like
+/// pointer trajectory instead of a single large jump.
+fn interpolate_drag_points(from: (f64, f64), to: (f64, f64)) -> Vec<(f64, f64)> {
+    let dx = to.0 - from.0;
+    let dy = to.1 - from.1;
+    let dist = dx.hypot(dy);
+    if !dist.is_finite() || dist <= 10.0 {
+        return vec![to];
+    }
+    let steps = (dist / 8.0).ceil().clamp(2.0, 60.0) as usize;
+    let add_wobble = dx.abs() > 40.0;
+    let mut out = Vec::with_capacity(steps);
+    for i in 1..=steps {
+        if i == steps {
+            out.push(to);
+        } else {
+            let u = (i as f64) / (steps as f64);
+            let t = 1.0 - (1.0 - u).powf(1.35);
+            let wobble = if add_wobble {
+                (u * std::f64::consts::PI * 2.0).sin() * 0.35
+            } else {
+                0.0
+            };
+            out.push((from.0 + dx * t, from.1 + dy * t + wobble));
+        }
+    }
+    out
+}
+
 fn build_mouse_dispatch_params(kind: BrowserInputKind, input: &BrowserInputEvent) -> Value {
     let mouse_type = match kind {
         BrowserInputKind::MousePressed => "mousePressed",
@@ -2594,6 +2725,7 @@ fn build_mouse_dispatch_params(kind: BrowserInputKind, input: &BrowserInputEvent
         "x": input.x,
         "y": input.y,
         "modifiers": input.modifiers,
+        "pointerType": "mouse",
     });
     if let Some(obj) = params.as_object_mut() {
         match kind {
@@ -3334,5 +3466,118 @@ mod tests {
         assert_eq!(up["type"], "mouseReleased");
         assert_eq!(up["button"], "left");
         assert_eq!(up["buttons"], 0);
+        assert_eq!(up["pointerType"], "mouse");
+    }
+
+    #[test]
+    fn interpolate_drag_points_produces_monotonic_trajectory_ending_at_target() {
+        let short = interpolate_drag_points((100.0, 200.0), (105.0, 201.0));
+        assert_eq!(short, vec![(105.0, 201.0)]);
+
+        let pts = interpolate_drag_points((100.0, 200.0), (360.0, 202.0));
+        assert!(pts.len() >= 20, "expected >=20 points, got {}", pts.len());
+        assert_eq!(pts.last().copied(), Some((360.0, 202.0)));
+        for win in pts.windows(2) {
+            assert!(win[1].0 > win[0].0, "x should be strictly increasing: {win:?}");
+        }
+    }
+
+    #[test]
+    fn safety_detects_slider_and_punish_pages() {
+        let scheme = "https";
+        assert!(BrowserSafety::looks_like_login_page(
+            &format!("{scheme}://s.shop.invalid/search/_____tmd_____/punish?x5secdata=abc"),
+            "商品搜索"
+        ));
+        assert!(BrowserSafety::looks_like_login_page(
+            &format!("{scheme}://sec.shop.invalid/query.htm"),
+            "安全验证"
+        ));
+        assert!(BrowserSafety::looks_like_login_page(
+            &format!("{scheme}://shop.invalid/check?baxia=1"),
+            "Shop"
+        ));
+        assert!(BrowserSafety::looks_like_login_page(
+            &format!("{scheme}://shop.invalid/page"),
+            "滑动验证"
+        ));
+        assert!(!BrowserSafety::looks_like_login_page(
+            &format!("{scheme}://shop.invalid/blog/how-to-login-guide"),
+            "How to login guide"
+        ));
+        assert!(BrowserSafety::SYNC_META_SCRIPT.contains("#nc_1_n1z"));
+        assert!(BrowserSafety::SYNC_META_SCRIPT.contains("向右滑动"));
+    }
+
+    #[tokio::test]
+    async fn mock_cdp_drag_interpolates_intermediate_moves_before_release() {
+        let (ws_url, log) = spawn_mock_cdp_server().await;
+        let tmp = tempfile::tempdir().unwrap_or_else(|e| panic!("tmp: {e}"));
+        let mgr = BrowserManager::with_options(
+            "worker-test".to_string(),
+            tmp.path().to_path_buf(),
+            true,
+            Some(ws_url),
+        );
+        let cancel = CancellationToken::new();
+        let target_url = format!("{}://site.invalid", "https");
+        mgr.navigate("sess-drag", &target_url, &cancel)
+            .await
+            .unwrap_or_else(|e| panic!("nav: {e}"));
+        mgr.set_controller("sess-drag", BrowserController::User).await;
+
+        mgr.handle_user_input(
+            "sess-drag",
+            BrowserInputEvent {
+                kind: BrowserInputKind::MousePressed as i32,
+                x: 100.0,
+                y: 200.0,
+                button: "left".to_string(),
+                click_count: 1,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap_or_else(|e| panic!("press: {e}"));
+
+        mgr.handle_user_input(
+            "sess-drag",
+            BrowserInputEvent {
+                kind: BrowserInputKind::MouseReleased as i32,
+                x: 360.0,
+                y: 202.0,
+                button: "left".to_string(),
+                click_count: 1,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap_or_else(|e| panic!("release: {e}"));
+
+        tokio::time::sleep(Duration::from_millis(50)).await;
+
+        let mouse_events: Vec<Value> = log
+            .lock()
+            .await
+            .iter()
+            .filter(|(m, _, _)| m == "Input.dispatchMouseEvent")
+            .map(|(_, _, p)| p.clone())
+            .collect();
+        let press_idx = mouse_events
+            .iter()
+            .position(|p| p["type"] == "mousePressed")
+            .expect("mousePressed recorded");
+        let release_idx = mouse_events
+            .iter()
+            .position(|p| p["type"] == "mouseReleased")
+            .expect("mouseReleased recorded");
+        assert!(release_idx > press_idx + 10, "expected interpolated mouseMoved steps before release");
+        for ev in &mouse_events[(press_idx + 1)..release_idx] {
+            assert_eq!(ev["type"], "mouseMoved");
+            assert_eq!(ev["buttons"], 1);
+            assert_eq!(ev["pointerType"], "mouse");
+        }
+
+        mgr.shutdown().await;
     }
 }

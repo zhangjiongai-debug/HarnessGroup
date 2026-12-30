@@ -551,6 +551,9 @@ impl BrowserSafety {
                 || host.starts_with("auth.")
                 || host.starts_with("sso.")
                 || host.starts_with("oauth.")
+                || host.starts_with("sec.")
+                || host.starts_with("verify.")
+                || host.starts_with("captcha.")
             {
                 return true;
             }
@@ -570,8 +573,27 @@ impl BrowserSafety {
                         | "sso"
                         | "user-login"
                         | "account-login"
+                        | "verify"
+                        | "verification"
+                        | "punish"
+                        | "baxia"
+                        | "geetest"
+                        | "waf"
                 )
             }) {
+                return true;
+            }
+            let path_and_query = format!(
+                "{path}?{}",
+                parsed.query().unwrap_or_default().to_ascii_lowercase()
+            );
+            if path_and_query.contains("punish")
+                || path_and_query.contains("baxia")
+                || path_and_query.contains("_____tmd_____")
+                || path_and_query.contains("geetest")
+                || path_and_query.contains("captcha")
+                || path_and_query.contains("slider")
+            {
                 return true;
             }
         }
@@ -598,6 +620,17 @@ impl BrowserSafety {
             "安全验证",
             "请登录",
             "验证码",
+            "滑块",
+            "滑块验证",
+            "拖动滑块",
+            "滑动验证",
+            "人机验证",
+            "访问验证",
+            "反爬虫",
+            "robot check",
+            "verification",
+            "verify",
+            "captcha",
             "sign in",
             "log in",
             "login",
@@ -611,7 +644,7 @@ impl BrowserSafety {
     }
 
     /// Lightweight JS snippet evaluated during `sync_title_and_url` to capture
-    /// title, URL, and visible DOM login/QR walls in a single CDP roundtrip.
+    /// title, URL, and visible DOM login/QR/slider-captcha walls in a single CDP roundtrip.
     pub const SYNC_META_SCRIPT: &'static str = r#"(() => {
         const isVisible = (el) => {
             if (!el) return false;
@@ -626,8 +659,14 @@ impl BrowserSafety {
             if (isVisible(el)) { loginWall = true; break; }
         }
         if (!loginWall) {
+            const captchaEls = document.querySelectorAll('#nc_1_n1z, .nc-container, .nc_scale, .baxia-dialog, [id*="baxia"], [class*="baxia" i], [class*="captcha" i], [id*="captcha" i], [class*="geetest" i], iframe[src*="punish"], iframe[src*="baxia"], iframe[src*="captcha"], iframe[src*="verify"]');
+            for (const el of captchaEls) {
+                if (isVisible(el)) { loginWall = true; break; }
+            }
+        }
+        if (!loginWall) {
             const dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"], [class*="login" i], [id*="login" i], [class*="passport" i], [class*="signin" i]');
-            const re = /扫码登录|验证码登录|手机号登录|手机登录|账号登录|微信登录|立即登录|请登录|安全验证|sign\s*in|log\s*in/i;
+            const re = /扫码登录|验证码登录|手机号登录|手机登录|账号登录|微信登录|立即登录|请登录|安全验证|向右滑动|拖动滑块|滑块验证|滑动完成验证|请按住滑块|人机验证|访问验证|sign\s*in|log\s*in/i;
             for (const d of dialogs) {
                 if (!isVisible(d)) continue;
                 const txt = (d.innerText || '').trim();

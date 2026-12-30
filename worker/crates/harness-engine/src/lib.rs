@@ -867,7 +867,9 @@ impl<F: Fn(RunEvent) + Send + Sync> ApprovalGate<'_, F> {
             });
 
             let out = tools
-                .exec_browser_handoff(parsed_input, &handoff_cancel, |_| {})
+                .exec_browser_handoff(parsed_input, &handoff_cancel, |st| {
+                    self.seq.emit(run_event::Payload::BrowserState(st));
+                })
                 .await;
             self.interrupts.waiters.remove(&int_id);
             bridge_task.abort();

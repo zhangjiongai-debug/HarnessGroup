@@ -474,12 +474,18 @@ final class EndpointStore: ObservableObject {
     private var browserUsedInActiveRun = false
     private var browserHideWhenReturned = false
 
+    var hasPendingBrowserTakeover: Bool {
+        pendingInterrupts.contains { $0.isBrowserTakeover }
+    }
+
     var browserNeedsIntervention: Bool {
+        if pendingInterrupts.contains(where: { $0.isBrowserTakeover || $0.isBrowserPayment }) {
+            return true
+        }
         guard let st = browserState, st.active else { return false }
-        let pendingBrowserInterrupt = pendingInterrupts.contains { $0.isBrowserTakeover || $0.isBrowserPayment }
         return BrowserPiP.state(
             userControls: st.controller == .user,
-            handoffPending: !st.handoffReason.isEmpty || pendingBrowserInterrupt,
+            handoffPending: !st.handoffReason.isEmpty,
             loginPage: st.loginPage,
             paymentPrompt: st.paymentPromptPending
         ) == .intervention
@@ -2640,6 +2646,16 @@ final class EndpointStore: ObservableObject {
                 browserHostActive = true
                 browserFloatDismissed = false
                 refreshBrowserHost(animated: true)
+                if browserState == nil || (raised.isBrowserTakeover && browserState?.controller != .user),
+                   let client = activeClient, !selectedSessionID.isEmpty {
+                    let sid = selectedSessionID
+                    Task {
+                        if let st = try? await client.getBrowserState(sessionID: sid),
+                           client === activeClient, sid == selectedSessionID {
+                            applyBrowserState(st, activateIfActive: st.active)
+                        }
+                    }
+                }
             }
         }
 
@@ -3417,7 +3433,7 @@ extension EndpointStore {
             browserHost = .floating
             if !browserFloating { browserFloating = true }
             browserWindow.showFloating(store: self, animated: animated)
-            browserWindow.syncInput(userControls: browserState?.controller == .user)
+            browserWindow.syncInput(userControls: browserState?.controller == .user || hasPendingBrowserTakeover)
         } else {
             if browserFloating { browserFloating = false }
             browserWindow.hide()
@@ -3500,7 +3516,7 @@ extension EndpointStore {
     }
 
     func syncBrowserStreaming() {
-        let hasActiveBrowser = browserState?.active == true
+        let hasActiveBrowser = browserState?.active == true || hasPendingBrowserTakeover
         let visibleInInspector = showInspector && selectedInspectorTab == .browser
         let shouldStream = isConnected && !selectedSessionID.isEmpty && hasActiveBrowser && (browserFloating || visibleInInspector)
         if shouldStream {
@@ -3648,14 +3664,32 @@ extension EndpointStore {
     func sendBrowserInput(_ input: BrowserInputEventDTO) {
         guard activeClient != nil, !selectedSessionID.isEmpty else { return }
         let sid = selectedSessionID
-        // Coalesce consecutive mouseMoved events with the same button if the network
-        // lags behind, while keeping mousePressed / mouseReleased / key strictly in order.
+        // Coalesce consecutive hover mouseMoved events; for active drags (non-empty button),
+        // preserve intermediate waypoints (~35px spacing, up to 4 queued) so high-RTT relays
+        // still deliver a smooth drag path while keeping press/release/key strictly ordered.
         if input.kind == .mouseMoved,
            let last = browserInputQueue.last,
            last.sessionID == sid,
            last.input.kind == .mouseMoved,
            last.input.button == input.button {
-            browserInputQueue[browserInputQueue.count - 1] = (sid, input)
+            if (input.button ?? "").isEmpty {
+                browserInputQueue[browserInputQueue.count - 1] = (sid, input)
+            } else {
+                let dist = hypot((input.x ?? 0) - (last.input.x ?? 0), (input.y ?? 0) - (last.input.y ?? 0))
+                var trailingDragMoves = 0
+                for entry in browserInputQueue.reversed() {
+                    if entry.sessionID == sid && entry.input.kind == .mouseMoved && entry.input.button == input.button {
+                        trailingDragMoves += 1
+                    } else {
+                        break
+                    }
+                }
+                if dist < 35 || trailingDragMoves >= 4 {
+                    browserInputQueue[browserInputQueue.count - 1] = (sid, input)
+                } else {
+                    browserInputQueue.append((sid, input))
+                }
+            }
         } else {
             browserInputQueue.append((sid, input))
         }

@@ -324,6 +324,11 @@ async fn run_worker_tunnel_loop(
     >::new());
     let browser = BrowserManager::new(worker_id.clone());
     let browser_stream_coord = Arc::new(quic_server::BrowserStreamCoordinator::new(Arc::clone(&browser)));
+    let browser_cmd_queues: Arc<
+        std::sync::Mutex<
+            HashMap<String, mpsc::UnboundedSender<harness_proto::harness::v1::BrowserCommand>>,
+        >,
+    > = Arc::new(std::sync::Mutex::new(HashMap::new()));
 
     let quic_accepting = Arc::new(AtomicBool::new(quic_enable && !quic_disable));
 
@@ -855,10 +860,28 @@ async fn run_worker_tunnel_loop(
                                         .await;
                                 });
                             } else {
-                                let b = Arc::clone(&browser);
-                                tokio::spawn(async move {
-                                    b.apply_command(cmd).await;
-                                });
+                                let sid = cmd.session_id.clone();
+                                let tx_opt = browser_cmd_queues
+                                    .lock()
+                                    .ok()
+                                    .and_then(|q| q.get(&sid).cloned());
+                                let failed_cmd = match tx_opt {
+                                    Some(tx) => tx.send(cmd).err().map(|e| e.0),
+                                    None => Some(cmd),
+                                };
+                                if let Some(cmd) = failed_cmd {
+                                    let (tx, mut rx) = mpsc::unbounded_channel();
+                                    let _ = tx.send(cmd);
+                                    if let Ok(mut q) = browser_cmd_queues.lock() {
+                                        q.insert(sid, tx);
+                                    }
+                                    let b = Arc::clone(&browser);
+                                    tokio::spawn(async move {
+                                        while let Some(c) = rx.recv().await {
+                                            b.apply_command(c).await;
+                                        }
+                                    });
+                                }
                             }
                         }
                         Some(control_to_worker_frame::Frame::DispatchRun(mut bundle)) => {
