@@ -278,6 +278,25 @@ enum OutboundWs {
 
 type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, CdpError>>>>>;
 
+pub(super) struct CdpReply {
+    id: u64,
+    pending: PendingMap,
+    rx: oneshot::Receiver<Result<Value, CdpError>>,
+}
+
+impl CdpReply {
+    pub(super) async fn wait(self, method: &str, timeout: Duration) -> Result<Value, CdpError> {
+        match tokio::time::timeout(timeout, self.rx).await {
+            Ok(Ok(res)) => res,
+            Ok(Err(_)) => Err(CdpError("浏览器连接已断开".to_string())),
+            Err(_) => {
+                self.pending.lock().await.remove(&self.id);
+                Err(CdpError(format!("浏览器响应超时：{method}")))
+            }
+        }
+    }
+}
+
 pub struct CdpConnection {
     next_id: AtomicU64,
     closed: Arc<AtomicBool>,
@@ -460,6 +479,19 @@ impl CdpConnection {
         session_id: Option<&str>,
         timeout: Duration,
     ) -> Result<Value, CdpError> {
+        self.enqueue(method, params, session_id)
+            .await?
+            .wait(method, timeout)
+            .await
+    }
+
+    /// Enqueue in FIFO order. The caller can observe the reply off the input path.
+    pub(super) async fn enqueue(
+        &self,
+        method: &str,
+        params: Value,
+        session_id: Option<&str>,
+    ) -> Result<CdpReply, CdpError> {
         if self.is_closed() {
             return Err(CdpError("浏览器连接已断开".to_string()));
         }
@@ -482,14 +514,11 @@ impl CdpConnection {
             return Err(CdpError("浏览器连接已断开".to_string()));
         }
 
-        match tokio::time::timeout(timeout, rx).await {
-            Ok(Ok(res)) => res,
-            Ok(Err(_)) => Err(CdpError("浏览器连接已断开".to_string())),
-            Err(_) => {
-                self.pending.lock().await.remove(&id);
-                Err(CdpError(format!("浏览器响应超时：{method}")))
-            }
-        }
+        Ok(CdpReply {
+            id,
+            pending: Arc::clone(&self.pending),
+            rx,
+        })
     }
 
     /// Enqueues a CDP command onto the WebSocket writer in strict FIFO order without waiting

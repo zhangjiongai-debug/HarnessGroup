@@ -51,6 +51,9 @@ pub struct BrowserPage {
     pub dom_login_wall: bool,
     pub last_mouse_pos: Option<(f64, f64)>,
     pub mouse_buttons_down: u8,
+    /// Client drag samples received since the last press, excluding interpolated moves.
+    pub drag_samples: u32,
+    pub last_frame_seq: u64,
     pub last_screencast_frame_ms: i64,
 }
 
@@ -76,6 +79,8 @@ impl BrowserPage {
             dom_login_wall: false,
             last_mouse_pos: None,
             mouse_buttons_down: 0,
+            drag_samples: 0,
+            last_frame_seq: 0,
             last_screencast_frame_ms: 0,
         }
     }
@@ -738,7 +743,7 @@ impl BrowserManager {
             "Page.screencastFrame" => {
                 let Some(cdp_sid) = cdp_sid else { return };
                 let now = now_ms();
-                let (conn, sink, session_id, state_proto, frame_w, frame_h, ack_delay_ms) = {
+                let (conn, sink, session_id, state_proto, frame_w, frame_h, ack_delay_ms, seq) = {
                     let mut guard = self.inner.lock().await;
                     let conn = guard.connection.clone();
                     let sink = guard.stream_sink.clone();
@@ -782,11 +787,13 @@ impl BrowserManager {
                     };
                     let w = page.frame_width;
                     let h = page.frame_height;
-                    (conn, sink, sid, st, w, h, delay)
+                    if sink.is_some() {
+                        page.last_frame_seq = self.frame_seq.fetch_add(1, Ordering::SeqCst) + 1;
+                    }
+                    (conn, sink, sid, st, w, h, delay, page.last_frame_seq)
                 };
                 if let (Some(sink), Some(b64)) = (sink, params.get("data").and_then(Value::as_str)) {
                     if let Ok(jpeg) = base64::engine::general_purpose::STANDARD.decode(b64) {
-                        let seq = self.frame_seq.fetch_add(1, Ordering::SeqCst) + 1;
                         sink(BrowserStreamEvent {
                             session_id,
                             state: state_proto,
@@ -1351,7 +1358,14 @@ impl BrowserManager {
             }
             BrowserCommandKind::Input => {
                 if let Some(input) = cmd.input {
+                    let kind = input.kind();
                     if let Err(e) = self.handle_user_input(sid, input).await {
+                        if matches!(
+                            kind,
+                            BrowserInputKind::MousePressed | BrowserInputKind::MouseReleased
+                        ) {
+                            tracing::warn!(session_id = %sid, ?kind, "browser_input_rejected");
+                        }
                         tracing::debug!("browser input ignored for session {sid}: {e}");
                     }
                 }
@@ -1406,6 +1420,7 @@ impl BrowserManager {
                 } else {
                     page.handoff_reason = None;
                     page.mouse_buttons_down = 0;
+                    page.drag_samples = 0;
                 }
                 Some(page.to_proto(&self.worker_id, true))
             } else {
@@ -1436,7 +1451,7 @@ impl BrowserManager {
             return Ok(());
         }
 
-        let (conn, cdp_sid, controller, prev_mouse_pos, prev_buttons_down) = {
+        let (conn, cdp_sid, controller, prev_mouse_pos, prev_buttons_down, drag_samples, seq) = {
             let mut guard = self.inner.lock().await;
             let Some(conn) = guard.connection.clone() else {
                 return Err(CdpError("浏览器未运行".to_string()));
@@ -1459,8 +1474,12 @@ impl BrowserManager {
                             input.button.as_str()
                         };
                         page.mouse_buttons_down = mouse_button_bitmask(btn).max(1);
+                        page.drag_samples = 0;
                     }
                     BrowserInputKind::MouseMoved => {
+                        if prev_btns != 0 && mouse_button_bitmask(input.button.trim()) != 0 {
+                            page.drag_samples = page.drag_samples.saturating_add(1);
+                        }
                         page.last_mouse_pos = Some((input.x, input.y));
                     }
                     BrowserInputKind::MouseReleased => {
@@ -1470,7 +1489,15 @@ impl BrowserManager {
                     _ => {}
                 }
             }
-            (conn, page.cdp_session_id.clone(), ctrl, prev_pos, prev_btns)
+            (
+                conn,
+                page.cdp_session_id.clone(),
+                ctrl,
+                prev_pos,
+                prev_btns,
+                page.drag_samples,
+                page.last_frame_seq,
+            )
         };
 
         // Direct pointer/keyboard input is strictly gated on user holding control.
@@ -1489,12 +1516,6 @@ impl BrowserManager {
         }
 
         match kind {
-            BrowserInputKind::MousePressed => {
-                let params = build_mouse_dispatch_params(kind, &input);
-                let _ = conn
-                    .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
-                    .await;
-            }
             BrowserInputKind::MouseMoved => {
                 let btn = input.button.trim();
                 let buttons = mouse_button_bitmask(btn);
@@ -1533,8 +1554,8 @@ impl BrowserManager {
                     .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
                     .await;
             }
-            BrowserInputKind::MouseReleased => {
-                if prev_buttons_down != 0 {
+            BrowserInputKind::MousePressed | BrowserInputKind::MouseReleased => {
+                if kind == BrowserInputKind::MouseReleased && prev_buttons_down != 0 {
                     if let Some(prev) = prev_mouse_pos {
                         if (input.x - prev.0).hypot(input.y - prev.1) > 40.0 {
                             let btn = if !input.button.is_empty() {
@@ -1561,10 +1582,21 @@ impl BrowserManager {
                         }
                     }
                 }
+                // Keep dispatch ordered and non-blocking. An acknowledgement only confirms
+                // the CDP command, not which element the page hit or what the page did.
+                const METHOD: &str = "Input.dispatchMouseEvent";
                 let params = build_mouse_dispatch_params(kind, &input);
-                let _ = conn
-                    .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
-                    .await;
+                let started = tokio::time::Instant::now();
+                let reply = conn.enqueue(METHOD, params, Some(&cdp_sid)).await?;
+                let sid = session_id.to_string();
+                tokio::spawn(async move {
+                    let cdp_ok = reply.wait(METHOD, Duration::from_secs(2)).await.is_ok();
+                    tracing::info!(
+                        session_id = %sid, ?kind, drag_samples, latest_frame_seq = seq,
+                        cdp_ok, cdp_ms = started.elapsed().as_millis() as u64,
+                        "browser_mouse_dispatch"
+                    );
+                });
             }
             BrowserInputKind::MouseWheel => {
                 let _ = conn

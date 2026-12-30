@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, Notify};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -683,6 +683,8 @@ async fn handle_browser_stream(
             }
         }
     }
+    // Subscribe before Page.startScreencast: a static page may only produce one frame.
+    let mut rx = ctx.browser_tx.subscribe();
     ctx.browser_stream_coord.quic_enter(&session_id).await;
     let active_guard = ActiveBrowserGuard {
         coord: Arc::clone(&ctx.browser_stream_coord),
@@ -690,7 +692,6 @@ async fn handle_browser_stream(
         released: AtomicBool::new(false),
     };
 
-    let mut rx = ctx.browser_tx.subscribe();
     let initial_state = ctx.browser.page_state(&session_id).await;
     send_browser_state(&mut send, &initial_state).await?;
 
@@ -753,53 +754,95 @@ async fn handle_browser_stream(
     });
 
     let mut read_done = read_task;
+    // A successful QUIC write only means "buffered". Keep one JPEG in Quinn's send
+    // buffer and one replaceable candidate here, independently for each subscriber.
+    let released = Arc::new(Notify::new());
+    let mut in_flight = None;
+    let mut pending: Option<BrowserStreamEvent> = None;
+    let mut dropped = 0u64;
+    let mut last_report: Option<tokio::time::Instant> = None;
     loop {
-        tokio::select! {
+        let first = tokio::select! {
             _ = shutdown.cancelled() => break,
             _ = &mut read_done => break,
-            ev = rx.recv() => {
-                match ev {
-                    Ok(first) => {
-                        let mut latest_state: Option<BrowserPageState> = None;
-                        let mut latest_jpeg: Option<(u64, u32, u32, Vec<u8>)> = None;
-                        let mut absorb = |e: BrowserStreamEvent| {
-                            if e.session_id != session_id {
-                                return;
-                            }
-                            if let Some(st) = e.state {
-                                latest_state = Some(st);
-                            }
-                            if !e.jpeg_frame.is_empty() {
-                                latest_jpeg = Some((
-                                    e.frame_seq,
-                                    e.frame_width.max(0.0) as u32,
-                                    e.frame_height.max(0.0) as u32,
-                                    e.jpeg_frame,
-                                ));
-                            }
-                        };
-                        absorb(first);
-                        // Drain any immediately queued frames so superseded JPEGs are never sent stale.
-                        loop {
-                            match rx.try_recv() {
-                                Ok(next) => absorb(next),
-                                Err(broadcast::error::TryRecvError::Lagged(_)) => continue,
-                                Err(_) => break,
-                            }
-                        }
-                        if let Some(ref st) = latest_state {
-                            if send_browser_state(&mut send, st).await.is_err() {
-                                break;
-                            }
-                        }
-                        if let Some((seq, w, h, jpeg)) = latest_jpeg {
-                            if send_browser_jpeg(&mut send, seq, w, h, &jpeg).await.is_err() {
-                                break;
-                            }
-                        }
+            _ = released.notified(), if in_flight.is_some() => {
+                if let Some((seq, captured_at_ms, size, started)) = in_flight.take() {
+                    let elapsed = tokio::time::Instant::now().duration_since(started);
+                    if (dropped > 0 || elapsed >= Duration::from_millis(250))
+                        && last_report.is_none_or(|at| at.elapsed() >= Duration::from_secs(5))
+                    {
+                        tracing::info!(
+                            session_id = %session_id, frame_seq = seq, jpeg_bytes = size,
+                            captured_at_ms, transport_hold_ms = elapsed.as_millis() as u64,
+                            skipped_frames = dropped, "browser_stream_coalesced"
+                        );
+                        dropped = 0;
+                        last_report = Some(tokio::time::Instant::now());
                     }
-                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+                None
+            }
+            ev = rx.recv() => match ev {
+                Ok(ev) => Some(ev),
+                Err(broadcast::error::RecvError::Lagged(_)) => None,
+                Err(broadcast::error::RecvError::Closed) => break,
+            }
+        };
+
+        // Drain the broadcast backlog too, including updates received during a
+        // flow-controlled write. State changes don't wait for the next JPEG.
+        let mut latest_state = None;
+        let mut absorb = |mut event: BrowserStreamEvent| {
+            if event.session_id != session_id {
+                return;
+            }
+            if let Some(state) = event.state.take() {
+                let active = state.active;
+                latest_state = Some(state);
+                if !active {
+                    pending = None;
+                    return;
+                }
+            }
+            if event.jpeg_frame.is_empty()
+                || pending
+                    .as_ref()
+                    .is_some_and(|old| old.frame_seq >= event.frame_seq)
+            {
+                return;
+            }
+            if pending.replace(event).is_some() {
+                dropped += 1;
+            }
+        };
+        if let Some(event) = first {
+            absorb(event);
+        }
+        loop {
+            match rx.try_recv() {
+                Ok(event) => absorb(event),
+                Err(broadcast::error::TryRecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            }
+        }
+        if let Some(state) = latest_state {
+            if send_browser_state(&mut send, &state).await.is_err() {
+                break;
+            }
+        }
+        if in_flight.is_none() {
+            if let Some(frame) = pending.take() {
+                in_flight = Some((
+                    frame.frame_seq,
+                    frame.timestamp_unix_ms,
+                    frame.jpeg_frame.len(),
+                    tokio::time::Instant::now(),
+                ));
+                if send_browser_jpeg(&mut send, frame, Arc::clone(&released))
+                    .await
+                    .is_err()
+                {
+                    break;
                 }
             }
         }
@@ -818,19 +861,45 @@ async fn send_browser_state(send: &mut quinn::SendStream, st: &BrowserPageState)
     write_typed_frame(send, FRAME_JSON_OR_DATA, &json).await
 }
 
+// Quinn retains the Bytes backing a write_chunk until it releases the last
+// unacknowledged segment. Tie the slot to that storage, not the write future.
+// No change to the wire format or the connection-wide window for other streams.
+struct InFlightJpeg {
+    data: Vec<u8>,
+    released: Arc<Notify>,
+}
+
+impl Drop for InFlightJpeg {
+    fn drop(&mut self) {
+        self.released.notify_one();
+    }
+}
+
+impl AsRef<[u8]> for InFlightJpeg {
+    fn as_ref(&self) -> &[u8] {
+        &self.data
+    }
+}
+
 async fn send_browser_jpeg(
     send: &mut quinn::SendStream,
-    seq: u64,
-    width: u32,
-    height: u32,
-    jpeg: &[u8],
+    frame: BrowserStreamEvent,
+    released: Arc<Notify>,
 ) -> Result<()> {
-    let mut payload = Vec::with_capacity(16 + jpeg.len());
-    payload.extend_from_slice(&seq.to_be_bytes());
-    payload.extend_from_slice(&width.to_be_bytes());
-    payload.extend_from_slice(&height.to_be_bytes());
-    payload.extend_from_slice(jpeg);
-    write_typed_frame(send, FRAME_BROWSER_JPEG_OR_PTY_RESIZE, &payload).await
+    let len = u32::try_from(16 + frame.jpeg_frame.len()).context("browser frame too large")?;
+    let mut header = [0u8; 21];
+    header[0] = FRAME_BROWSER_JPEG_OR_PTY_RESIZE;
+    header[1..5].copy_from_slice(&len.to_be_bytes());
+    header[5..13].copy_from_slice(&frame.frame_seq.to_be_bytes());
+    header[13..17].copy_from_slice(&(frame.frame_width as u32).to_be_bytes());
+    header[17..21].copy_from_slice(&(frame.frame_height as u32).to_be_bytes());
+    send.write_all(&header).await?;
+    send.write_chunk(bytes::Bytes::from_owner(InFlightJpeg {
+        data: frame.jpeg_frame,
+        released,
+    }))
+    .await?;
+    Ok(())
 }
 
 // MARK: - Scenario 2: Direct Artifact Pull (Zero-Hop + Offset Resume)
@@ -1481,6 +1550,38 @@ mod tests {
         Ok(conn)
     }
 
+    // Pause packets on the wire without blocking Quinn's local send buffer. This
+    // reproduces slow delivery even when the broadcast queue is always empty.
+    async fn browser_test_proxy(
+        adv: &QuicServerAdvertised,
+    ) -> Result<(
+        QuicServerAdvertised,
+        Arc<tokio::sync::Semaphore>,
+        tokio::task::JoinHandle<()>,
+    )> {
+        let udp = tokio::net::UdpSocket::bind("127.0.0.1:0").await?;
+        let mut proxied = adv.clone();
+        proxied.local_addr = udp.local_addr()?;
+        let server = adv.local_addr;
+        let gate = Arc::new(tokio::sync::Semaphore::new(1));
+        let open = Arc::clone(&gate);
+        let relay = tokio::spawn(async move {
+            let mut client = None;
+            let mut buf = vec![0u8; 65536];
+            while let Ok((n, from)) = udp.recv_from(&mut buf).await {
+                let _permit = open.acquire().await.unwrap();
+                let peer = if from == server {
+                    client.unwrap()
+                } else {
+                    client = Some(from);
+                    server
+                };
+                udp.send_to(&buf[..n], peer).await.unwrap();
+            }
+        });
+        Ok((proxied, gate, relay))
+    }
+
     #[tokio::test]
     async fn quic_direct_all_three_scenarios_loopback() -> Result<()> {
         let tmp = tempfile::tempdir()?;
@@ -1547,9 +1648,11 @@ mod tests {
             assert_eq!(ack.code.as_deref(), Some("unauthorized"));
         }
 
-        // 1. Browser stream receives state + binary JPEG frame.
+        // 1. Browser stream receives state + binary JPEG frames.
         {
-            let (mut s, mut r) = conn.open_bi().await?;
+            let (proxied, gate, relay) = browser_test_proxy(&server.advertised).await?;
+            let browser_conn = connect_test_client(&proxied).await?;
+            let (mut s, mut r) = browser_conn.open_bi().await?;
             write_json_frame(
                 &mut s,
                 &serde_json::json!({
@@ -1567,26 +1670,61 @@ mod tests {
             let st: BrowserStateWire = serde_json::from_slice(&state_bytes)?;
             assert_eq!(st.session_id, "sess-quic-1");
 
-            // Publish a synthetic JPEG frame and verify binary frame delivery.
-            server.publish_browser_event(BrowserStreamEvent {
-                session_id: "sess-quic-1".to_string(),
-                state: None,
-                jpeg_frame: b"\xFF\xD8\xFFtestjpeg".to_vec(),
-                frame_width: 1280.0,
-                frame_height: 800.0,
-                frame_seq: 42,
-                timestamp_unix_ms: 1000,
-            });
-            let (jtype, jpayload) = read_typed_frame(&mut r, MAX_FRAME_BYTES).await?;
-            assert_eq!(jtype, FRAME_BROWSER_JPEG_OR_PTY_RESIZE);
-            assert!(jpayload.len() > 16);
-            let seq = u64::from_be_bytes([
-                jpayload[0], jpayload[1], jpayload[2], jpayload[3], jpayload[4], jpayload[5],
-                jpayload[6], jpayload[7],
-            ]);
-            assert_eq!(seq, 42);
-            assert_eq!(&jpayload[16..], b"\xFF\xD8\xFFtestjpeg");
+            // Do not allow frame 42 to be acknowledged until 43 and 44 have
+            // both been consumed by the server in separate iterations.
+            let paused = gate.acquire().await?;
+            for frame_seq in 42..=44 {
+                server.publish_browser_event(BrowserStreamEvent {
+                    session_id: st.session_id.clone(),
+                    state: (frame_seq == 43).then(|| BrowserPageState {
+                        session_id: st.session_id.clone(),
+                        active: true,
+                        title: "ready".into(),
+                        ..Default::default()
+                    }),
+                    jpeg_frame: b"\xFF\xD8\xFFtestjpeg".to_vec(),
+                    frame_width: 1280.0,
+                    frame_height: 800.0,
+                    frame_seq,
+                    timestamp_unix_ms: 1000,
+                });
+                tokio::time::timeout(Duration::from_secs(2), async {
+                    while !server.browser_tx.is_empty() {
+                        tokio::task::yield_now().await;
+                    }
+                })
+                .await?;
+            }
+            drop(paused);
+
+            // Preserve metadata from the skipped frame and deliver the final
+            // static image even though no further screencast event arrives.
+            for expected in [42u64, 44] {
+                if expected == 44 {
+                    let (kind, data) = tokio::time::timeout(
+                        Duration::from_secs(2),
+                        read_typed_frame(&mut r, MAX_FRAME_BYTES),
+                    )
+                    .await??;
+                    assert_eq!(kind, FRAME_JSON_OR_DATA);
+                    assert_eq!(
+                        serde_json::from_slice::<BrowserStateWire>(&data)?.title,
+                        "ready"
+                    );
+                }
+                let (kind, data) = tokio::time::timeout(
+                    Duration::from_secs(2),
+                    read_typed_frame(&mut r, MAX_FRAME_BYTES),
+                )
+                .await??;
+                assert_eq!(kind, FRAME_BROWSER_JPEG_OR_PTY_RESIZE);
+                assert_eq!(&data[..8], &expected.to_be_bytes());
+                assert_eq!(&data[8..12], &1280u32.to_be_bytes());
+                assert_eq!(&data[12..16], &800u32.to_be_bytes());
+                assert_eq!(&data[16..], b"\xFF\xD8\xFFtestjpeg");
+            }
             let _ = s.finish();
+            relay.abort();
         }
 
         // 2. Artifact direct pull with offset resume.
