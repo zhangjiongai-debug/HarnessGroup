@@ -122,3 +122,103 @@ func TestDirectInfoSignalingAndTokenRedaction(t *testing.T) {
 		t.Fatalf("unexpected addrs: %+v", okResp.Direct.Addrs)
 	}
 }
+
+func TestDirectPunchCoordinatesWorkerNatPunch(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	dir := t.TempDir()
+	st, err := store.OpenSQLite(dir + "/test.db")
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer st.Close()
+
+	srv, err := BuildControlServer(ctx, ServerConfig{
+		DataDir:   dir,
+		PublicURL: "http://127.0.0.1:8080",
+	}, st)
+	if err != nil {
+		t.Fatalf("build server: %v", err)
+	}
+	if err := st.SetMeta(ctx, transportQuicDirectMetaKey, "true"); err != nil {
+		t.Fatalf("enable quic direct: %v", err)
+	}
+	sess, err := st.CreateSession(ctx, "default", "nat-punch")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv.Hub.Register(&v1.WorkerHello{
+		WorkerId: "worker-nat-1",
+		Hostname: "nat-box",
+		Os:       "linux",
+		Arch:     "amd64",
+		Labels: map[string]string{
+			"quic_addrs":       "10.0.0.5:4433",
+			"quic_cert_sha256": "0123456789abcdef",
+			"quic_token":       "punch-secret-token",
+			"quic_alpn":        "harness-quic/1",
+		},
+	})
+
+	// Simulate worker reverse relay control stream responding to nat_punch.
+	wconn := srv.Hub.RegisterRelayWorker("worker-nat-1")
+	defer srv.Hub.UnregisterRelayWorker(wconn)
+
+	gotClientAddrs := make(chan []string, 1)
+	go func() {
+		select {
+		case frame := <-wconn.SendCh:
+			var msg struct {
+				Op          string   `json:"op"`
+				StreamID    string   `json:"stream_id"`
+				ClientAddrs []string `json:"client_addrs"`
+			}
+			if err := json.Unmarshal(frame.Payload, &msg); err != nil || msg.Op != "nat_punch" {
+				return
+			}
+			gotClientAddrs <- msg.ClientAddrs
+			ackBody, _ := json.Marshal(map[string]any{
+				"op":           "nat_punch_ack",
+				"stream_id":    msg.StreamID,
+				"ok":           true,
+				"worker_addrs": []string{"203.0.113.8:51820", "10.0.0.5:4433"},
+			})
+			_ = srv.Hub.DeliverRelayFromWorker("worker-nat-1", msg.StreamID, "nat_punch_ack", ackBody)
+		case <-ctx.Done():
+		}
+	}()
+
+	raw, _ := json.Marshal(directInfoRequest{
+		SessionID:   sess.Summary.Id,
+		WorkerID:    "worker-nat-1",
+		Capability:  "browser",
+		ClientAddrs: []string{"198.51.100.22:60123", "192.168.1.9:60123"},
+	})
+	req := httptest.NewRequest(http.MethodPost, directPunchPath, bytes.NewReader(raw))
+	req.Host = "localhost"
+	rec := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp directInfoResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !resp.Available || !resp.NatPunched || resp.Direct == nil {
+		t.Fatalf("expected available=true and nat_punched=true, got %+v", resp)
+	}
+	if len(resp.Direct.Addrs) != 2 || resp.Direct.Addrs[0] != "203.0.113.8:51820" {
+		t.Fatalf("expected STUN reflexive addr first, got %+v", resp.Direct.Addrs)
+	}
+	select {
+	case addrs := <-gotClientAddrs:
+		if len(addrs) != 2 || addrs[0] != "198.51.100.22:60123" {
+			t.Fatalf("unexpected client_addrs forwarded to worker: %+v", addrs)
+		}
+	default:
+		t.Fatalf("worker did not receive nat_punch control message")
+	}
+}

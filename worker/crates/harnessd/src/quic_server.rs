@@ -153,6 +153,7 @@ impl BrowserStreamCoordinator {
 pub struct QuicDirectServer {
     pub advertised: QuicServerAdvertised,
     endpoint: quinn::Endpoint,
+    punch_socket: Arc<crate::nat_punch::NatPunchSocket>,
     browser_tx: broadcast::Sender<BrowserStreamEvent>,
 }
 
@@ -387,9 +388,19 @@ impl QuicDirectServer {
         let bind_addr: SocketAddr = listen_addr
             .parse()
             .with_context(|| format!("invalid quic listen address: {listen_addr}"))?;
-        let endpoint = quinn::Endpoint::server(server_config, bind_addr)
-            .with_context(|| format!("bind QUIC UDP socket on {bind_addr}"))?;
+        let punch_socket = crate::nat_punch::NatPunchSocket::bind(bind_addr)
+            .with_context(|| format!("bind punchable QUIC UDP socket on {bind_addr}"))?;
+        let endpoint = quinn::Endpoint::new_with_abstract_socket(
+            quinn::EndpointConfig::default(),
+            Some(server_config),
+            punch_socket.clone() as Arc<dyn quinn::AsyncUdpSocket>,
+            Arc::new(quinn::TokioRuntime),
+        )
+        .with_context(|| format!("create QUIC endpoint on {bind_addr}"))?;
         let local_addr = endpoint.local_addr().context("query QUIC local_addr")?;
+        if !local_addr.ip().is_loopback() {
+            punch_socket.spawn_keepalive(shutdown.clone());
+        }
 
         let addrs = discover_advertised_addrs(local_addr, explicit_advertise);
         let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
@@ -438,8 +449,39 @@ impl QuicDirectServer {
                 alpn: QUIC_ALPN.to_string(),
             },
             endpoint,
+            punch_socket,
             browser_tx,
         })
+    }
+
+    /// Refreshes STUN if stale, sends UDP NAT hole-punching packets toward `client_addrs`
+    /// from the shared QUIC UDP socket, and returns the freshest candidate worker addresses
+    /// (STUN reflexive public endpoint first, followed by advertised/LAN addresses).
+    pub async fn punch_clients(&self, client_addrs: &[String]) -> Vec<String> {
+        let need_refresh = self
+            .punch_socket
+            .reflexive_addr_age()
+            .is_none_or(|age| age > Duration::from_secs(15));
+        let stun_addr = if need_refresh && !self.advertised.local_addr.ip().is_loopback() {
+            self.punch_socket
+                .refresh_stun(Duration::from_millis(800))
+                .await
+        } else {
+            self.punch_socket.cached_reflexive_addr()
+        };
+
+        self.punch_socket.punch_targets(client_addrs).await;
+
+        let mut out = Vec::with_capacity(self.advertised.addrs.len() + 1);
+        if let Some(reflexive) = stun_addr {
+            out.push(reflexive.to_string());
+        }
+        for addr in &self.advertised.addrs {
+            if !out.contains(addr) {
+                out.push(addr.clone());
+            }
+        }
+        out
     }
 
     #[cfg(test)]

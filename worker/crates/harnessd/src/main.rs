@@ -1,3 +1,4 @@
+mod nat_punch;
 mod quic_server;
 mod relay_stream;
 mod runtime_log;
@@ -326,24 +327,6 @@ async fn run_worker_tunnel_loop(
 
     let quic_accepting = Arc::new(AtomicBool::new(quic_enable && !quic_disable));
 
-    if !oneshot && oneshot_run_id.is_empty() {
-        let relay_url = control_url.clone();
-        let relay_wid = worker_id.clone();
-        let relay_tok = auth_token.clone();
-        let relay_quic_gate = Arc::clone(&quic_accepting);
-        let relay_shut = shutdown.clone();
-        tokio::spawn(async move {
-            relay_stream::run_relay_worker_loop(
-                relay_url,
-                relay_wid,
-                relay_tok,
-                relay_quic_gate,
-                relay_shut,
-            )
-            .await;
-        });
-    }
-
     // Bind QUIC direct server once at boot (unless --quic-disable or oneshot) behind an
     // in-memory AtomicBool gate controlled live by Control Plane. This avoids hot-start /
     // hot-stop socket churn so container liveness probes remain unaffected.
@@ -360,6 +343,7 @@ async fn run_worker_tunnel_loop(
             shutdown.clone(),
         ) {
             Ok(srv) => {
+                let srv = Arc::new(srv);
                 labels.insert("quic_addrs".into(), srv.advertised.addrs.join(","));
                 labels.insert("quic_cert_sha256".into(), srv.advertised.cert_sha256.clone());
                 labels.insert("quic_token".into(), srv.advertised.token.clone());
@@ -383,6 +367,26 @@ async fn run_worker_tunnel_loop(
     } else {
         None
     };
+
+    if !oneshot && oneshot_run_id.is_empty() {
+        let relay_url = control_url.clone();
+        let relay_wid = worker_id.clone();
+        let relay_tok = auth_token.clone();
+        let relay_quic_gate = Arc::clone(&quic_accepting);
+        let relay_quic_srv = quic_server.clone();
+        let relay_shut = shutdown.clone();
+        tokio::spawn(async move {
+            relay_stream::run_relay_worker_loop(
+                relay_url,
+                relay_wid,
+                relay_tok,
+                relay_quic_gate,
+                relay_quic_srv,
+                relay_shut,
+            )
+            .await;
+        });
+    }
 
     let (task_out_tx, mut task_out_rx) = mpsc::channel::<WorkerToControlFrame>(64);
     let live_tunnel_tx: Arc<Mutex<Option<mpsc::Sender<WorkerToControlFrame>>>> =

@@ -309,6 +309,7 @@ struct ClientKitTestRunner {
         try testX01X02AcpModelsRoundtrip()
         try testBatch2UsageReconciliationAndDTOs()
         try testRelayStreamAndQuicDefaultDisabled()
+        try testNatPunchStunCodecAndDTO()
         try testDiagnosticsExportAndBundle()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
@@ -2019,5 +2020,68 @@ extension ClientKitTestRunner {
         let filteredClient = try String(contentsOf: root.appendingPathComponent("client-diagnostics.jsonl"), encoding: .utf8)
         precondition(!filteredClient.contains("other-sess") && filteredClient.contains("sess-browser-1") && filteredClient.contains("run-b1"))
         print("Diagnostics export & zip bundle tests passed!")
+    }
+
+    static func testNatPunchStunCodecAndDTO() throws {
+        // 1. STUN Binding Request wire format (20 bytes: 0x0001, len=0, magic cookie, 12-byte txID).
+        let txID = Data([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+        let req = StunCodec.buildBindingRequest(transactionID: txID)
+        precondition(req.count == 20)
+        precondition(req[0] == 0x00 && req[1] == 0x01)
+        precondition(req[4] == 0x21 && req[5] == 0x12 && req[6] == 0xA4 && req[7] == 0x42)
+        precondition(req.subdata(in: 8..<20) == txID)
+
+        // 2. Parse XOR-MAPPED-ADDRESS IPv4 response (203.0.113.42:54321).
+        let port: UInt16 = 54321
+        let xport = port ^ UInt16(StunCodec.magicCookie >> 16)
+        let ipBytes: [UInt8] = [203, 0, 113, 42]
+        let cookieBytes: [UInt8] = [0x21, 0x12, 0xA4, 0x42]
+        var xorResp = Data([
+            0x01, 0x01, 0x00, 0x0C,
+            0x21, 0x12, 0xA4, 0x42,
+        ])
+        xorResp.append(txID)
+        xorResp.append(contentsOf: [
+            0x00, 0x20, 0x00, 0x08,
+            0x00, 0x01,
+            UInt8(xport >> 8), UInt8(xport & 0xFF),
+            ipBytes[0] ^ cookieBytes[0],
+            ipBytes[1] ^ cookieBytes[1],
+            ipBytes[2] ^ cookieBytes[2],
+            ipBytes[3] ^ cookieBytes[3],
+        ])
+        let parsedXor = StunCodec.parseBindingResponse(xorResp)
+        precondition(parsedXor?.transactionID == txID)
+        precondition(parsedXor?.host == "203.0.113.42" && parsedXor?.port == 54321)
+
+        // 3. Parse MAPPED-ADDRESS IPv4 fallback (198.51.100.7:41234).
+        var mappedResp = Data([
+            0x01, 0x01, 0x00, 0x0C,
+            0x21, 0x12, 0xA4, 0x42,
+        ])
+        mappedResp.append(txID)
+        mappedResp.append(contentsOf: [
+            0x00, 0x01, 0x00, 0x08,
+            0x00, 0x01,
+            UInt8(41234 >> 8), UInt8(41234 & 0xFF),
+            198, 51, 100, 7,
+        ])
+        let parsedMapped = StunCodec.parseBindingResponse(mappedResp)
+        precondition(parsedMapped?.host == "198.51.100.7" && parsedMapped?.port == 41234)
+
+        // 4. Punch packet format & private/loopback host classification.
+        let punch = StunCodec.buildPunchPacket()
+        precondition(punch.count == 16 && punch.prefix(8) == StunCodec.punchMagic)
+        precondition(StunCodec.isPrivateOrLoopbackHost("127.0.0.1"))
+        precondition(StunCodec.isPrivateOrLoopbackHost("192.168.1.10"))
+        precondition(StunCodec.isPrivateOrLoopbackHost("10.0.0.5"))
+        precondition(StunCodec.isPrivateOrLoopbackHost("172.16.0.1"))
+        precondition(!StunCodec.isPrivateOrLoopbackHost("203.0.113.42"))
+
+        // 5. DirectInfoResponseDTO decoding with nat_punched = true.
+        let respJSON = #"{"available":true,"nat_punched":true,"direct":{"worker_id":"w-1","hostname":"vm","os":"linux","arch":"amd64","addrs":["203.0.113.42:55123"],"cert_sha256":"abc","token":"tok","session_id":"s-1","alpn":"harness-quic/1"}}"#
+        let decoded = try JSONDecoder().decode(DirectInfoResponseDTO.self, from: Data(respJSON.utf8))
+        precondition(decoded.available && decoded.natPunched == true && decoded.direct?.addrs == ["203.0.113.42:55123"])
+        print("NAT punch STUN codec & DTO tests passed!")
     }
 }

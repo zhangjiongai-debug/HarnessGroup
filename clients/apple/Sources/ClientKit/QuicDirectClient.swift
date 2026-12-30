@@ -44,6 +44,15 @@ struct DirectInfoResponseDTO: Codable, Equatable, Sendable {
     var reason: String?
     var direct: QuicDirectInfoDTO?
     var workers: [QuicDirectInfoDTO]?
+    var natPunched: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case available
+        case reason
+        case direct
+        case workers
+        case natPunched = "nat_punched"
+    }
 }
 
 extension HarnessConnectClient {
@@ -64,6 +73,48 @@ extension HarnessConnectClient {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw QuicDirectError.signalingUnavailable
+        }
+        let result = try JSONDecoder().decode(DirectInfoResponseDTO.self, from: data)
+        if !capability.isEmpty {
+            guard let direct = result.direct, direct.sessionID == sessionID,
+                  direct.token?.isEmpty == false, workerID.isEmpty || direct.workerId == workerID else {
+                throw QuicDirectError.signalingUnavailable
+            }
+        }
+        return result
+    }
+
+    /// Coordinates UDP NAT hole punching via Control Plane `POST /api/v1/direct/punch`.
+    /// Automatically falls back to `fetchDirectInfo` when talking to older control planes (HTTP 404/405).
+    func fetchDirectPunch(
+        sessionID: String = "",
+        workerID: String = "",
+        capability: String = "",
+        clientAddrs: [String] = []
+    ) async throws -> DirectInfoResponseDTO {
+        guard let url = URL(string: baseURL + "/api/v1/direct/punch") else {
+            throw QuicDirectError.invalidURL
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 5
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "session_id": sessionID,
+            "worker_id": workerID,
+            "capability": capability,
+            "client_addrs": clientAddrs,
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw QuicDirectError.signalingUnavailable
+        }
+        if http.statusCode == 404 || http.statusCode == 405 {
+            return try await fetchDirectInfo(sessionID: sessionID, workerID: workerID, capability: capability)
+        }
+        guard http.statusCode == 200 else {
             throw QuicDirectError.signalingUnavailable
         }
         let result = try JSONDecoder().decode(DirectInfoResponseDTO.self, from: data)
@@ -150,15 +201,16 @@ final class QuicDirectStream: @unchecked Sendable {
     fileprivate static func open(
         info: QuicDirectInfoDTO,
         header: QuicStreamOpenHeader,
+        localPort: UInt16? = nil,
         connectTimeoutSeconds: Double = 2.5
-    ) async throws -> (QuicDirectStream, QuicStreamOpenAck) {
+    ) async throws -> (QuicDirectStream, QuicStreamOpenAck, String) {
         let candidates = prioritizedAddresses(info.addrs)
         guard !candidates.isEmpty else { throw QuicDirectError.noReachableAddress }
         let alpn = info.alpn.isEmpty ? "harness-quic/1" : info.alpn
         let certPin = info.certSha256
 
         enum RaceOutcome: Sendable {
-            case connected(QuicDirectStream, QuicStreamOpenAck)
+            case connected(QuicDirectStream, QuicStreamOpenAck, String)
             case fatal(Error)
             case failed(Error)
         }
@@ -173,6 +225,7 @@ final class QuicDirectStream: @unchecked Sendable {
                             port: port,
                             alpn: alpn,
                             expectedCertSHA256: certPin,
+                            localPort: localPort,
                             timeoutSeconds: connectTimeoutSeconds
                         )
                         do {
@@ -187,7 +240,7 @@ final class QuicDirectStream: @unchecked Sendable {
                                 }
                                 return .fatal(QuicDirectError.rejected(code: code, message: ack.error ?? "stream rejected"))
                             }
-                            return .connected(stream, ack)
+                            return .connected(stream, ack, host)
                         } catch {
                             stream.close()
                             return .failed(error)
@@ -199,14 +252,14 @@ final class QuicDirectStream: @unchecked Sendable {
             }
 
             var lastError: Error = QuicDirectError.noReachableAddress
-            var winner: (QuicDirectStream, QuicStreamOpenAck)?
+            var winner: (QuicDirectStream, QuicStreamOpenAck, String)?
             while let outcome = try await group.next() {
                 switch outcome {
-                case .connected(let stream, let ack):
+                case .connected(let stream, let ack, let host):
                     if winner == nil {
-                        winner = (stream, ack)
+                        winner = (stream, ack, host)
                         group.cancelAll()
-                        return (stream, ack)
+                        return (stream, ack, host)
                     } else {
                         stream.close()
                     }
@@ -260,6 +313,7 @@ final class QuicDirectStream: @unchecked Sendable {
         port: NWEndpoint.Port,
         alpn: String,
         expectedCertSHA256: String,
+        localPort: UInt16? = nil,
         timeoutSeconds: Double
     ) async throws -> QuicDirectStream {
         let queue = DispatchQueue(label: "com.harnessgroup.quic.\(UUID().uuidString)")
@@ -285,6 +339,16 @@ final class QuicDirectStream: @unchecked Sendable {
         }, queue)
 
         let params = NWParameters(quic: quicOptions)
+        if let localPort,
+           let nwLocalPort = NWEndpoint.Port(rawValue: localPort),
+           !(host == "127.0.0.1" || host == "::1" || host == "localhost")
+        {
+            params.allowLocalEndpointReuse = true
+            params.requiredLocalEndpoint = NWEndpoint.hostPort(
+                host: host.contains(":") ? .ipv6(.any) : .ipv4(.any),
+                port: nwLocalPort
+            )
+        }
         let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: params)
 
         try await withTaskCancellationHandler {
@@ -529,21 +593,32 @@ private func readUInt64BE(_ data: Data, offset: Int) -> UInt64 {
 
 final class QuicBrowserSession: @unchecked Sendable {
     let workerId: String
+    let isNatPunched: Bool
     private let stream: QuicDirectStream
 
-    private init(workerId: String, stream: QuicDirectStream) {
+    private init(workerId: String, isNatPunched: Bool, stream: QuicDirectStream) {
         self.workerId = workerId
+        self.isNatPunched = isNatPunched
         self.stream = stream
     }
 
-    static func open(info: QuicDirectInfoDTO, sessionID: String) async throws -> QuicBrowserSession {
+    static func open(
+        info: QuicDirectInfoDTO,
+        sessionID: String,
+        localPort: UInt16? = nil,
+        natPunched: Bool = false
+    ) async throws -> QuicBrowserSession {
         let header = QuicStreamOpenHeader(
             token: info.token ?? "",
             kind: "browser",
             session_id: sessionID
         )
-        let (stream, _) = try await QuicDirectStream.open(info: info, header: header)
-        return QuicBrowserSession(workerId: info.workerId, stream: stream)
+        let (stream, _, connectedHost) = try await QuicDirectStream.open(info: info, header: header, localPort: localPort)
+        return QuicBrowserSession(
+            workerId: info.workerId,
+            isNatPunched: natPunched && !StunCodec.isPrivateOrLoopbackHost(connectedHost),
+            stream: stream
+        )
     }
 
     func events(sessionID: String) -> AsyncThrowingStream<BrowserStreamEventDTO, Error> {
@@ -632,12 +707,16 @@ final class QuicBrowserSession: @unchecked Sendable {
 // MARK: - Scenario 2: Direct Artifact Pull over QUIC (Offset Resume + SHA-256)
 
 enum QuicArtifactDownloader {
+    @discardableResult
     static func download(
         info: QuicDirectInfoDTO,
         item: ArtifactDTO,
         to destination: URL,
+        localPort: UInt16? = nil,
+        natPunched: Bool = false,
+        onConnected: (@Sendable (Bool) async -> Void)? = nil,
         progress: @Sendable (Int64) async -> Void
-    ) async throws {
+    ) async throws -> Bool {
         guard item.expiry > Date() else { throw ArtifactError.expired }
         let part = item.partialURL(for: destination)
         guard part != destination else { throw ArtifactError.invalid }
@@ -660,6 +739,7 @@ enum QuicArtifactDownloader {
         }
         var offset = Int64(try file.seekToEnd())
         await progress(offset)
+        var usedNatPunch = false
 
         if offset < item.sizeBytes {
             let header = QuicStreamOpenHeader(
@@ -669,8 +749,10 @@ enum QuicArtifactDownloader {
                 artifact_id: item.id,
                 offset: UInt64(max(0, offset))
             )
-            let (stream, ack) = try await QuicDirectStream.open(info: info, header: header)
+            let (stream, ack, connectedHost) = try await QuicDirectStream.open(info: info, header: header, localPort: localPort)
             defer { stream.close() }
+            usedNatPunch = natPunched && !StunCodec.isPrivateOrLoopbackHost(connectedHost)
+            await onConnected?(usedNatPunch)
 
             if let total = ack.total_size, Int64(total) != item.sizeBytes {
                 throw QuicDirectError.protocolViolation("artifact size mismatch (\(total) vs \(item.sizeBytes))")
@@ -708,6 +790,7 @@ enum QuicArtifactDownloader {
         guard rename(part.path, destination.path) == 0 else {
             throw ArtifactError.partial
         }
+        return usedNatPunch
     }
 }
 
@@ -717,7 +800,7 @@ final class QuicPortForwarder: @unchecked Sendable {
     let localPort: UInt16
     let remoteHost: String
     let remotePort: UInt16
-    private let fetchTicket: @Sendable () async throws -> QuicDirectInfoDTO
+    private let fetchPrepared: @Sendable () async throws -> PreparedDirectConnection
     private let queue: DispatchQueue
     private let listener: NWListener
     private let lock = NSLock()
@@ -725,7 +808,7 @@ final class QuicPortForwarder: @unchecked Sendable {
     private var onStatsChanged: (@Sendable (Int) -> Void)?
 
     init(
-        fetchTicket: @escaping @Sendable () async throws -> QuicDirectInfoDTO,
+        fetchPrepared: @escaping @Sendable () async throws -> PreparedDirectConnection,
         localPort: UInt16,
         remoteHost: String = "127.0.0.1",
         remotePort: UInt16,
@@ -734,7 +817,7 @@ final class QuicPortForwarder: @unchecked Sendable {
         guard let nwPort = NWEndpoint.Port(rawValue: localPort) else {
             throw QuicDirectError.invalidURL
         }
-        self.fetchTicket = fetchTicket
+        self.fetchPrepared = fetchPrepared
         self.localPort = localPort
         self.remoteHost = remoteHost
         self.remotePort = remotePort
@@ -791,7 +874,7 @@ final class QuicPortForwarder: @unchecked Sendable {
     }
 
     private func handleIncomingTCP(_ tcp: NWConnection) {
-        let fetchTicket = self.fetchTicket
+        let fetchPrepared = self.fetchPrepared
         let remoteHost = self.remoteHost
         let remotePort = self.remotePort
         tcp.start(queue: queue)
@@ -803,7 +886,8 @@ final class QuicPortForwarder: @unchecked Sendable {
                 self.adjustActive(-1)
             }
             do {
-                let info = try await fetchTicket()
+                let prepared = try await fetchPrepared()
+                let info = prepared.info
                 let header = QuicStreamOpenHeader(
                     token: info.token ?? "",
                     kind: "port_forward",
@@ -811,7 +895,7 @@ final class QuicPortForwarder: @unchecked Sendable {
                     target_host: remoteHost,
                     target_port: remotePort
                 )
-                let (quicStream, _) = try await QuicDirectStream.open(info: info, header: header)
+                let (quicStream, _, _) = try await QuicDirectStream.open(info: info, header: header, localPort: prepared.localPort)
                 defer { quicStream.close() }
 
                 await withTaskGroup(of: Void.self) { group in
@@ -878,11 +962,13 @@ enum QuicPtyOutput: Sendable {
 final class QuicPtySession: @unchecked Sendable {
     let shell: String
     let cwd: String
+    let isNatPunched: Bool
     private let stream: QuicDirectStream
 
-    private init(shell: String, cwd: String, stream: QuicDirectStream) {
+    private init(shell: String, cwd: String, isNatPunched: Bool, stream: QuicDirectStream) {
         self.shell = shell
         self.cwd = cwd
+        self.isNatPunched = isNatPunched
         self.stream = stream
     }
 
@@ -891,7 +977,9 @@ final class QuicPtySession: @unchecked Sendable {
         cwd: String = "",
         cols: UInt16 = 100,
         rows: UInt16 = 28,
-        shell: String = ""
+        shell: String = "",
+        localPort: UInt16? = nil,
+        natPunched: Bool = false
     ) async throws -> QuicPtySession {
         let header = QuicStreamOpenHeader(
             token: info.token ?? "",
@@ -902,10 +990,11 @@ final class QuicPtySession: @unchecked Sendable {
             rows: rows,
             shell: shell.isEmpty ? nil : shell
         )
-        let (stream, ack) = try await QuicDirectStream.open(info: info, header: header)
+        let (stream, ack, connectedHost) = try await QuicDirectStream.open(info: info, header: header, localPort: localPort)
         return QuicPtySession(
             shell: ack.shell ?? "/bin/sh",
             cwd: ack.cwd ?? "~",
+            isNatPunched: natPunched && !StunCodec.isPrivateOrLoopbackHost(connectedHost),
             stream: stream
         )
     }

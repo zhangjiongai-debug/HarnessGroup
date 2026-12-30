@@ -9,24 +9,40 @@ import (
 	"github.com/zhangjiongai-debug/HarnessGroup/control-plane/internal/scheduler"
 )
 
-const directInfoPath = "/api/v1/direct/info"
+const (
+	directInfoPath  = "/api/v1/direct/info"
+	directPunchPath = "/api/v1/direct/punch"
+)
 
 type directInfoRequest struct {
-	Capability string `json:"capability"`
-	SessionID  string `json:"session_id"`
-	WorkerID   string `json:"worker_id"`
+	Capability  string   `json:"capability"`
+	SessionID   string   `json:"session_id"`
+	WorkerID    string   `json:"worker_id"`
+	ClientAddrs []string `json:"client_addrs,omitempty"`
 }
 
 type directInfoResponse struct {
-	Available bool                        `json:"available"`
-	Reason    string                      `json:"reason,omitempty"`
-	Direct    *scheduler.QuicDirectInfo   `json:"direct,omitempty"`
-	Workers   []*scheduler.QuicDirectInfo `json:"workers,omitempty"`
+	Available  bool                        `json:"available"`
+	Reason     string                      `json:"reason,omitempty"`
+	NatPunched bool                        `json:"nat_punched,omitempty"`
+	Direct     *scheduler.QuicDirectInfo   `json:"direct,omitempty"`
+	Workers    []*scheduler.QuicDirectInfo `json:"workers,omitempty"`
 }
 
 // directInfo returns QUIC direct-connect signaling details (UDP endpoints, pinned
 // certificate SHA-256, and ephemeral session token) for an online Worker.
 func (s *CatalogService) directInfo(w http.ResponseWriter, r *http.Request) {
+	s.handleDirectSignaling(w, r, false)
+}
+
+// directPunch coordinates UDP NAT hole punching between the client and the target
+// Worker via the Worker's reverse relay control channel, then returns fresh UDP
+// endpoints (including STUN reflexive address) and an ephemeral QUIC ticket.
+func (s *CatalogService) directPunch(w http.ResponseWriter, r *http.Request) {
+	s.handleDirectSignaling(w, r, true)
+}
+
+func (s *CatalogService) handleDirectSignaling(w http.ResponseWriter, r *http.Request, preferPunch bool) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -80,9 +96,64 @@ func (s *CatalogService) directInfo(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	clientAddrs := sanitizeDirectAddrs(req.ClientAddrs)
+	natPunched := false
+	if preferPunch || len(clientAddrs) > 0 {
+		if workerAddrs, err := s.hub.RequestNatPunch(r.Context(), direct.WorkerID, clientAddrs); err == nil {
+			natPunched = true
+			if merged := mergeDirectAddrs(workerAddrs, direct.Addrs); len(merged) > 0 {
+				direct.Addrs = merged
+			}
+		}
+	}
+
 	_ = json.NewEncoder(w).Encode(directInfoResponse{
-		Available: true,
-		Direct:    direct,
-		Workers:   workers,
+		Available:  true,
+		NatPunched: natPunched,
+		Direct:     direct,
+		Workers:    workers,
 	})
+}
+
+func sanitizeDirectAddrs(addrs []string) []string {
+	if len(addrs) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(addrs))
+	out := make([]string, 0, min(len(addrs), 8))
+	for _, raw := range addrs {
+		a := strings.TrimSpace(raw)
+		if a == "" || len(a) > 96 {
+			continue
+		}
+		if _, dup := seen[a]; dup {
+			continue
+		}
+		seen[a] = struct{}{}
+		out = append(out, a)
+		if len(out) >= 8 {
+			break
+		}
+	}
+	return out
+}
+
+func mergeDirectAddrs(primary, fallback []string) []string {
+	seen := make(map[string]struct{}, len(primary)+len(fallback))
+	out := make([]string, 0, len(primary)+len(fallback))
+	for _, group := range [][]string{primary, fallback} {
+		for _, raw := range group {
+			a := strings.TrimSpace(raw)
+			if a == "" {
+				continue
+			}
+			if _, dup := seen[a]; dup {
+				continue
+			}
+			seen[a] = struct{}{}
+			out = append(out, a)
+		}
+	}
+	return out
 }

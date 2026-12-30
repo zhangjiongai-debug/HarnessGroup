@@ -428,6 +428,40 @@ final class EndpointStore: ObservableObject {
     @Published var browserHostActive = false
     @Published var browserOpenedManually = false
     @Published var browserTransportMode: String = ""
+    @Published var activeArtifactTransportMode: String = ""
+
+    var sessionExecutionTransportBadge: (label: String, isDirect: Bool, help: String) {
+        if browserTransportMode.contains("直连") {
+            return (
+                browserTransportMode,
+                true,
+                "AI 浏览器实时画面与操控正通过 \(browserTransportMode) 传输；对话控制信令走 Control 中转"
+            )
+        }
+        if activeArtifactTransportMode == "nat_punch" {
+            return ("NAT 打洞直连", true, "当前产物下载正通过 NAT 打洞直连传输")
+        }
+        if activeArtifactTransportMode == "quic" {
+            return ("QUIC 直连", true, "当前产物下载正通过 QUIC 直连传输")
+        }
+        if let pty = directToolsManagers[selectedEndpointID]?.ptySession,
+           pty.transportLabel.contains("直连")
+        {
+            return (pty.transportLabel, true, "当前交互终端正通过 \(pty.transportLabel) 传输")
+        }
+        if isQuicDirectEnabled(for: selectedEndpointID) {
+            return (
+                "Control 中转",
+                false,
+                "当前对话流经 Control 中转；已开启 NAT 打洞 / QUIC 直连（浏览器、产物、终端连接时自动启用）"
+            )
+        }
+        return (
+            "Control 中转",
+            false,
+            "当前连接经 harness-control 中转（可在 设置 → 集群管理 中开启 NAT 打洞 / QUIC 直连）"
+        )
+    }
     let browserFrames = RemoteBrowserFrameModel()
     let browserWindow = BrowserWindowController()
     private var browserHost: BrowserHost = .none
@@ -1182,25 +1216,25 @@ final class EndpointStore: ObservableObject {
         }
     }
 
-    func setQuicDirectEnabled(_ enabled: Bool, for endpointID: String) {
-        guard let client = client(for: endpointID) else { return }
+    func setQuicDirectEnabled(_ enabled: Bool, for endpointID: String) async throws {
+        guard let client = client(for: endpointID) else { throw URLError(.notConnectedToInternet) }
         let previous = isQuicDirectEnabled(for: endpointID)
         updateEndpointState(endpointID) { $0.quicDirectEnabled = enabled }
-        Task {
-            do {
-                let updated = try await client.updateTransportConfig(quicDirectEnabled: enabled)
-                guard self.client(for: endpointID) === client else { return }
-                updateEndpointState(endpointID) { $0.quicDirectEnabled = updated.quicDirectEnabled }
-                if endpointID == selectedEndpointID, browserStreamTask != nil, !selectedSessionID.isEmpty {
-                    startBrowserStream(sessionID: selectedSessionID)
-                }
-            } catch {
-                guard self.client(for: endpointID) === client else { return }
+        do {
+            let updated = try await client.updateTransportConfig(quicDirectEnabled: enabled)
+            guard self.client(for: endpointID) === client else { return }
+            updateEndpointState(endpointID) { $0.quicDirectEnabled = updated.quicDirectEnabled }
+            if endpointID == selectedEndpointID, browserStreamTask != nil, !selectedSessionID.isEmpty {
+                startBrowserStream(sessionID: selectedSessionID)
+            }
+        } catch {
+            if self.client(for: endpointID) === client {
                 updateEndpointState(endpointID) { $0.quicDirectEnabled = previous }
                 if endpointID == selectedEndpointID {
-                    connectionError = "更新 QUIC 直连配置失败：\(error.localizedDescription)"
+                    connectionError = "更新直连配置失败：\(error.localizedDescription)"
                 }
             }
+            throw error
         }
     }
 
@@ -3487,17 +3521,27 @@ extension EndpointStore {
             while !Task.isCancelled {
                 guard selectionRevision == revision, selectedSessionID == sessionID, client === activeClient else { return }
 
-                // Scenario 1: Prefer QUIC direct stream when enabled online on the Control Plane.
+                // Scenario 1: Prefer NAT hole-punched / QUIC direct stream when enabled online on the Control Plane.
                 if isQuicDirectEnabled(for: selectedEndpointID),
-                   let directResp = try? await client.fetchDirectInfo(sessionID: sessionID, workerID: preferredWorker, capability: "browser"),
-                   directResp.available, let directInfo = directResp.direct {
-                    if let quicSession = try? await QuicBrowserSession.open(info: directInfo, sessionID: sessionID) {
+                   let prepared = try? await NatPunchCoordinator.prepare(
+                       client: client,
+                       sessionID: sessionID,
+                       workerID: preferredWorker,
+                       capability: "browser"
+                   )
+                {
+                    if let quicSession = try? await QuicBrowserSession.open(
+                        info: prepared.info,
+                        sessionID: sessionID,
+                        localPort: prepared.localPort,
+                        natPunched: prepared.natPunched
+                    ) {
                         guard !Task.isCancelled, selectionRevision == revision, selectedSessionID == sessionID else {
                             quicSession.close()
                             return
                         }
                         activeQuicBrowser = quicSession
-                        browserTransportMode = "QUIC 直连"
+                        browserTransportMode = quicSession.isNatPunched ? "NAT 打洞直连" : "QUIC 直连"
                         do {
                             for try await ev in quicSession.events(sessionID: sessionID) {
                                 if Task.isCancelled {
@@ -3529,7 +3573,7 @@ extension EndpointStore {
                 }
 
                 // Automatic fallback: Control Plane relay SubscribeBrowser.
-                browserTransportMode = "中转"
+                browserTransportMode = "Control 中转"
                 do {
                     for try await ev in client.subscribeBrowser(sessionID: sessionID) {
                         if Task.isCancelled { return }

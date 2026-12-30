@@ -725,7 +725,7 @@ private struct ControlEndpointRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Toggle(
-                            "局域网 QUIC 直连（实时生效）",
+                            "NAT 打洞 / QUIC 直连（实时生效）",
                             isOn: Binding(
                                 get: { quicEnabled },
                                 set: { newValue in
@@ -736,7 +736,7 @@ private struct ControlEndpointRow: View {
                                         do {
                                             try await store.setQuicDirectEnabled(newValue, for: endpoint.id)
                                         } catch {
-                                            transportConfigError = "更新 QUIC 直连配置失败：\(error.localizedDescription)"
+                                            transportConfigError = "更新直连配置失败：\(error.localizedDescription)"
                                         }
                                     }
                                 }
@@ -752,7 +752,7 @@ private struct ControlEndpointRow: View {
                     }
                     Text(
                         quicEnabled
-                            ? "已开启：局域网优先尝试 QUIC 直连，不可达时自动回退控制层中转（已保存至控制端数据库，无需重启节点）。"
+                            ? "已开启：AI 浏览器、产物下载、交互终端与端口映射优先通过 STUN + 控制层协调 UDP NAT 打洞直连（局域网自动走 QUIC 直连），不可达时自动回退 Control 中转（已保存至控制端数据库，无需重启节点）。"
                             : "已关闭（默认）：所有数据面流量统一经 harness-control 中转。"
                     )
                     .font(.caption2)

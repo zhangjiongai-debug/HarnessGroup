@@ -68,6 +68,7 @@ struct ArtifactsView: View {
 }
 
 private struct ArtifactRow: View {
+    @EnvironmentObject private var store: EndpointStore
     let client: HarnessConnectClient
     let sessionID: String
     let preferredWorkerID: String
@@ -92,9 +93,11 @@ private struct ArtifactRow: View {
                 HStack(spacing: 6) {
                     ProgressView(value: Double(received), total: Double(max(1, item.sizeBytes)))
                     if !transportMode.isEmpty {
-                        Text(transportMode == "quic" ? "QUIC 直连" : "中转")
+                        let isDirect = transportMode == "nat_punch" || transportMode == "quic"
+                        let label = transportMode == "nat_punch" ? "NAT 打洞直连" : (transportMode == "quic" ? "QUIC 直连" : "Control 中转")
+                        Text(label)
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(transportMode == "quic" ? Color.green : Color.secondary)
+                            .foregroundStyle(isDirect ? Color.green : Color.secondary)
                     }
                 }
             }
@@ -142,6 +145,7 @@ private struct ArtifactRow: View {
             defer {
                 download = nil
                 transportMode = ""
+                store.activeArtifactTransportMode = ""
             }
             do {
                 try await client.downloadArtifact(
@@ -151,12 +155,15 @@ private struct ArtifactRow: View {
                     preferredWorkerID: preferredWorkerID,
                     quicDirectEnabled: quicDirectEnabled,
                     onTransport: { mode in
-                        await MainActor.run { transportMode = mode }
+                        await MainActor.run {
+                            transportMode = mode
+                            store.activeArtifactTransportMode = mode
+                        }
                     }
                 ) { bytes in
                     await MainActor.run { received = bytes }
                 }
-                let via = transportMode == "quic" ? "（QUIC 直连）" : ""
+                let via = transportMode == "nat_punch" ? "（NAT 打洞直连）" : (transportMode == "quic" ? "（QUIC 直连）" : "（Control 中转）")
                 status = "已校验并保存至 \(destination.path)\(via)"
                 self.destination = nil
             } catch {

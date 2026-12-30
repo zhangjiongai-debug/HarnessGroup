@@ -2,19 +2,19 @@ import AppKit
 import SwiftUI
 
 enum PortForwardBackend {
-    case quic(QuicPortForwarder)
+    case quic(QuicPortForwarder, natPunched: Bool)
     case relay(RelayPortForwarder)
 
     var transportLabel: String {
         switch self {
-        case .quic: return "QUIC 直连"
-        case .relay: return "控制层中转"
+        case .quic(_, let natPunched): return natPunched ? "NAT 打洞直连" : "QUIC 直连"
+        case .relay: return "Control 中转"
         }
     }
 
     func stop() {
         switch self {
-        case .quic(let f): f.stop()
+        case .quic(let f, _): f.stop()
         case .relay(let f): f.stop()
         }
     }
@@ -40,8 +40,8 @@ enum PtyBackend {
 
     var transportLabel: String {
         switch self {
-        case .quic: return "QUIC 直连"
-        case .relay: return "控制层中转"
+        case .quic(let s): return s.isNatPunched ? "NAT 打洞直连" : "QUIC 直连"
+        case .relay: return "Control 中转"
         }
     }
 
@@ -126,27 +126,23 @@ final class DirectToolsManager: ObservableObject {
         }
 
         if quicDirectEnabled,
-           let directResp = try? await client.fetchDirectInfo(
+           let initialPrepared = try? await NatPunchCoordinator.prepare(
+               client: client,
                sessionID: sessionID,
                workerID: worker.workerId,
                capability: "port_forward"
-           ),
-           directResp.available,
-           directResp.direct != nil
+           )
         {
             do {
                 let workerID = worker.workerId
                 let fwd = try QuicPortForwarder(
-                    fetchTicket: {
-                        let resp = try await client.fetchDirectInfo(
+                    fetchPrepared: {
+                        try await NatPunchCoordinator.prepare(
+                            client: client,
                             sessionID: sessionID,
                             workerID: workerID,
                             capability: "port_forward"
                         )
-                        guard resp.available, let info = resp.direct else {
-                            throw QuicDirectError.signalingUnavailable
-                        }
-                        return info
                     },
                     localPort: lPort,
                     remoteHost: "127.0.0.1",
@@ -158,7 +154,7 @@ final class DirectToolsManager: ObservableObject {
                     workerId: worker.workerId,
                     localPort: lPort,
                     remotePort: rPort,
-                    backend: .quic(fwd)
+                    backend: .quic(fwd, natPunched: initialPrepared.natPunched)
                 ))
                 return
             } catch {
@@ -212,23 +208,25 @@ final class DirectToolsManager: ObservableObject {
         let hostLabel = worker.hostname.isEmpty ? worker.workerId : worker.hostname
 
         if quicDirectEnabled,
-           let directResp = try? await client.fetchDirectInfo(
+           let prepared = try? await NatPunchCoordinator.prepare(
+               client: client,
                sessionID: sessionID,
                workerID: worker.workerId,
                capability: "pty"
            ),
-           directResp.available,
-           let directInfo = directResp.direct,
            let quicSession = try? await QuicPtySession.open(
-               info: directInfo,
+               info: prepared.info,
                cwd: cwd,
                cols: 100,
-               rows: 28
+               rows: 28,
+               localPort: prepared.localPort,
+               natPunched: prepared.natPunched
            )
         {
+            let modeLabel = quicSession.isNatPunched ? "NAT 打洞直连" : "QUIC 直连"
             ptySession = .quic(quicSession)
-            ptyStatus = "QUIC 直连 (\(quicSession.shell))"
-            ptyOutput = "[已通过 QUIC 直连连接 \(hostLabel) · \(quicSession.cwd)]\n"
+            ptyStatus = "\(modeLabel) (\(quicSession.shell))"
+            ptyOutput = "[已通过 \(modeLabel) 连接 \(hostLabel) · \(quicSession.cwd)]\n"
             ptyReadTask = Task { [weak self] in
                 do {
                     for try await event in quicSession.outputStream() {
@@ -265,8 +263,8 @@ final class DirectToolsManager: ObservableObject {
                 rows: 28
             )
             ptySession = .relay(session)
-            ptyStatus = "控制层中转 (\(session.shell))"
-            ptyOutput = "[已通过控制层中转连接 \(hostLabel) · \(session.cwd)]\n"
+            ptyStatus = "Control 中转 (\(session.shell))"
+            ptyOutput = "[已通过 Control 中转连接 \(hostLabel) · \(session.cwd)]\n"
             ptyReadTask = Task { [weak self] in
                 do {
                     for try await event in session.outputStream() {
@@ -391,7 +389,7 @@ private struct DirectToolsContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label(
-                    quicDirectEnabled ? "工作节点通道（QUIC 直连优先）" : "控制层中转节点",
+                    quicDirectEnabled ? "工作节点通道（NAT 打洞 / QUIC 直连优先）" : "控制层中转节点",
                     systemImage: quicDirectEnabled ? "bolt.horizontal.circle.fill" : "arrow.left.arrow.right.circle.fill"
                 )
                     .font(.subheadline.weight(.semibold))
@@ -439,7 +437,7 @@ private struct DirectToolsContentView: View {
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                         if quicDirectEnabled {
-                            Text("传输策略：优先局域网 QUIC 直连，不可达时自动回退控制层中转")
+                            Text("传输策略：优先 NAT 打洞 / QUIC 直连，不可达时自动回退 Control 中转")
                                 .font(.caption2)
                                 .foregroundStyle(Color.accentColor)
                         } else {

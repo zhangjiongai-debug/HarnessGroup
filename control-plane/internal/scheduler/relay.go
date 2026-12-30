@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 var (
@@ -26,26 +28,28 @@ const (
 
 // RelayControlMsg is the JSON payload carried in RelayWireControlJSON frames.
 type RelayControlMsg struct {
-	Op                string `json:"op"`
-	StreamID          string `json:"stream_id,omitempty"`
-	WorkerID          string `json:"worker_id,omitempty"`
-	Kind              string `json:"kind,omitempty"`
-	SessionID         string `json:"session_id,omitempty"`
-	TargetHost        string `json:"target_host,omitempty"`
-	TargetPort        uint16 `json:"target_port,omitempty"`
-	Cwd               string `json:"cwd,omitempty"`
-	Cols              uint16 `json:"cols,omitempty"`
-	Rows              uint16 `json:"rows,omitempty"`
-	Shell             string `json:"shell,omitempty"`
-	Ok                bool   `json:"ok,omitempty"`
-	Code              string `json:"code,omitempty"`
-	Error             string `json:"error,omitempty"`
+	Op                string   `json:"op"`
+	StreamID          string   `json:"stream_id,omitempty"`
+	WorkerID          string   `json:"worker_id,omitempty"`
+	Kind              string   `json:"kind,omitempty"`
+	SessionID         string   `json:"session_id,omitempty"`
+	TargetHost        string   `json:"target_host,omitempty"`
+	TargetPort        uint16   `json:"target_port,omitempty"`
+	Cwd               string   `json:"cwd,omitempty"`
+	Cols              uint16   `json:"cols,omitempty"`
+	Rows              uint16   `json:"rows,omitempty"`
+	Shell             string   `json:"shell,omitempty"`
+	Ok                bool     `json:"ok,omitempty"`
+	Code              string   `json:"code,omitempty"`
+	Error             string   `json:"error,omitempty"`
 	ExitCode          int32    `json:"exit_code,omitempty"`
 	QuicDirectEnabled *bool    `json:"quic_direct_enabled,omitempty"`
 	RunIDs            []string `json:"run_ids,omitempty"`
 	SinceUnixMs       int64    `json:"since_unix_ms,omitempty"`
 	UntilUnixMs       int64    `json:"until_unix_ms,omitempty"`
 	MaxBytes          int      `json:"max_bytes,omitempty"`
+	ClientAddrs       []string `json:"client_addrs,omitempty"`
+	WorkerAddrs       []string `json:"worker_addrs,omitempty"`
 }
 
 // RelayWireFrame is a single framed message queued to either a worker or a client.
@@ -113,16 +117,18 @@ func (s *RelayStream) Done() <-chan struct{} {
 }
 
 type RelayBroker struct {
-	mu      sync.Mutex
-	nextID  uint64
-	workers map[string]*RelayWorkerConn
-	streams map[string]*RelayStream
+	mu           sync.Mutex
+	nextID       uint64
+	workers      map[string]*RelayWorkerConn
+	streams      map[string]*RelayStream
+	punchWaiters map[string]chan RelayControlMsg
 }
 
 func NewRelayBroker() *RelayBroker {
 	return &RelayBroker{
-		workers: make(map[string]*RelayWorkerConn),
-		streams: make(map[string]*RelayStream),
+		workers:      make(map[string]*RelayWorkerConn),
+		streams:      make(map[string]*RelayStream),
+		punchWaiters: make(map[string]chan RelayControlMsg),
 	}
 }
 
@@ -440,8 +446,86 @@ func (h *Hub) CloseRelayStream(streamID string, notifyWorker bool) {
 	}
 }
 
-// DeliverRelayFromWorker routes an inbound worker message (open_ack, data, exit, half_close, close) to the client stream.
+// RequestNatPunch asks a worker over its reverse relay control channel to refresh STUN,
+// send UDP hole-punching packets toward clientAddrs, and return its latest UDP endpoints.
+func (h *Hub) RequestNatPunch(ctx context.Context, workerID string, clientAddrs []string) ([]string, error) {
+	workerID = strings.TrimSpace(workerID)
+	if workerID == "" {
+		return nil, ErrRelayWorkerOffline
+	}
+	punchID := "punch-" + uuid.NewString()
+	msg := RelayControlMsg{
+		Op:          "nat_punch",
+		StreamID:    punchID,
+		WorkerID:    workerID,
+		ClientAddrs: clientAddrs,
+	}
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		return nil, err
+	}
+
+	ch := make(chan RelayControlMsg, 1)
+	h.relay.mu.Lock()
+	wconn := h.relay.workers[workerID]
+	if wconn == nil {
+		h.relay.mu.Unlock()
+		return nil, ErrRelayWorkerOffline
+	}
+	h.relay.punchWaiters[punchID] = ch
+	h.relay.mu.Unlock()
+
+	defer func() {
+		h.relay.mu.Lock()
+		delete(h.relay.punchWaiters, punchID)
+		h.relay.mu.Unlock()
+	}()
+
+	if !wconn.Send(RelayWireFrame{Type: RelayWireControlJSON, Payload: payload}) {
+		return nil, ErrRelayQueueFull
+	}
+
+	timer := time.NewTimer(2500 * time.Millisecond)
+	defer timer.Stop()
+
+	select {
+	case ack := <-ch:
+		if !ack.Ok && ack.Error != "" {
+			return ack.WorkerAddrs, errors.New(ack.Error)
+		}
+		return ack.WorkerAddrs, nil
+	case <-wconn.Done():
+		return nil, ErrRelayWorkerOffline
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-timer.C:
+		return nil, ErrRelayOpenTimeout
+	}
+}
+
+// DeliverRelayFromWorker routes an inbound worker message (open_ack, nat_punch_ack, data, exit, half_close, close) to the client stream.
 func (h *Hub) DeliverRelayFromWorker(workerID, streamID, op string, body []byte) error {
+	if op == "nat_punch_ack" {
+		h.relay.mu.Lock()
+		ch := h.relay.punchWaiters[streamID]
+		h.relay.mu.Unlock()
+		if ch == nil {
+			return nil
+		}
+		var ack RelayControlMsg
+		if err := json.Unmarshal(body, &ack); err != nil {
+			return err
+		}
+		ack.Op = "nat_punch_ack"
+		ack.StreamID = streamID
+		ack.WorkerID = workerID
+		select {
+		case ch <- ack:
+		default:
+		}
+		return nil
+	}
+
 	h.relay.mu.Lock()
 	st := h.relay.streams[streamID]
 	h.relay.mu.Unlock()

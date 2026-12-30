@@ -56,6 +56,10 @@ struct RelayControlMsg {
     until_unix_ms: i64,
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     max_bytes: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    client_addrs: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    worker_addrs: Vec<String>,
 }
 
 fn is_zero_u16(v: &u16) -> bool {
@@ -145,6 +149,7 @@ pub async fn run_relay_worker_loop(
     worker_id: String,
     auth_token: String,
     quic_accepting: Arc<AtomicBool>,
+    quic_server: Option<Arc<crate::quic_server::QuicDirectServer>>,
     shutdown: CancellationToken,
 ) {
     let base = control_url.trim_end_matches('/').to_string();
@@ -249,6 +254,7 @@ pub async fn run_relay_worker_loop(
                             &streams,
                             &poster,
                             &quic_accepting,
+                            &quic_server,
                             &conn_cancel,
                         );
                     }
@@ -285,6 +291,7 @@ fn dispatch_relay_frame(
     streams: &Arc<DashMap<String, mpsc::Sender<RelayInbound>>>,
     poster: &RelayPoster,
     quic_accepting: &Arc<AtomicBool>,
+    quic_server: &Option<Arc<crate::quic_server::QuicDirectServer>>,
     conn_cancel: &CancellationToken,
 ) {
     match frame_type {
@@ -359,6 +366,38 @@ fn dispatch_relay_frame(
                             );
                         }
                     }
+                }
+                "nat_punch" => {
+                    let stream_id = msg.stream_id.clone();
+                    if stream_id.is_empty() {
+                        return;
+                    }
+                    let client_addrs = msg.client_addrs.clone();
+                    let poster_cl = poster.clone();
+                    let quic_cl = quic_server.clone();
+                    tokio::spawn(async move {
+                        let ack = if let Some(srv) = quic_cl {
+                            let worker_addrs = srv.punch_clients(&client_addrs).await;
+                            RelayControlMsg {
+                                op: "nat_punch_ack".into(),
+                                stream_id: stream_id.clone(),
+                                worker_id: poster_cl.worker_id.clone(),
+                                ok: true,
+                                worker_addrs,
+                                ..Default::default()
+                            }
+                        } else {
+                            RelayControlMsg {
+                                op: "nat_punch_ack".into(),
+                                stream_id: stream_id.clone(),
+                                worker_id: poster_cl.worker_id.clone(),
+                                ok: false,
+                                error: "QUIC direct server not active on this worker".into(),
+                                ..Default::default()
+                            }
+                        };
+                        let _ = poster_cl.post_json(&stream_id, "nat_punch_ack", &ack).await;
+                    });
                 }
                 _ => {}
             }

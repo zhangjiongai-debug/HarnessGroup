@@ -95,17 +95,25 @@ extension HarnessConnectClient {
         guard item.expiry > Date() else { throw ArtifactError.expired }
 
         if quicDirectEnabled,
-           let directResp = try? await fetchDirectInfo(sessionID: sessionID, workerID: preferredWorkerID, capability: "artifact"),
-           directResp.available,
-           let direct = directResp.direct {
-            await onTransport?("quic")
+           let prepared = try? await NatPunchCoordinator.prepare(
+               client: self,
+               sessionID: sessionID,
+               workerID: preferredWorkerID,
+               capability: "artifact"
+           ) {
             do {
-                try await QuicArtifactDownloader.download(
-                    info: direct,
+                let usedNatPunch = try await QuicArtifactDownloader.download(
+                    info: prepared.info,
                     item: item,
                     to: destination,
+                    localPort: prepared.localPort,
+                    natPunched: prepared.natPunched,
+                    onConnected: { punched in
+                        await onTransport?(punched ? "nat_punch" : "quic")
+                    },
                     progress: progress
                 )
+                await onTransport?(usedNatPunch ? "nat_punch" : "quic")
                 return
             } catch {
                 if Task.isCancelled { throw error }

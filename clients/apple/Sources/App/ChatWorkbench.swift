@@ -145,6 +145,7 @@ struct ChatWorkbenchColumn: View {
             .monospacedDigit().font(.callout).foregroundStyle(.secondary)
 
         } else if store.isRunningTurn || store.submitting {
+            let badge = store.sessionExecutionTransportBadge
             HStack(spacing: 10) {
                 Text(
                     store.submitting
@@ -156,6 +157,16 @@ struct ChatWorkbenchColumn: View {
                         Text("耗时 " + TurnTimeline.elapsed(Int(tick.date.timeIntervalSince(start))))
                     }
                 }
+                HStack(spacing: 4) {
+                    Image(systemName: badge.isDirect ? "bolt.horizontal.fill" : "arrow.left.arrow.right")
+                    Text(badge.label)
+                }
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(badge.isDirect ? Color.green : Color.secondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background((badge.isDirect ? Color.green : Color.secondary).opacity(0.12), in: Capsule())
+                .help(badge.help)
                 Spacer()
             }
             .monospacedDigit()
@@ -223,6 +234,7 @@ struct ChatWorkbenchColumn: View {
         let goalNotice: String
         let compactStartedAt: Date?
         let compactResult: String?
+        let transportLabel: String
     }
 
     private var transcript: some View {
@@ -235,7 +247,8 @@ struct ChatWorkbenchColumn: View {
             submitting: store.submitting, status: store.runStatus, statusDetail: store.runStatusDetail,
             pause: store.resumablePauseText ?? (store.runStatus == .paused ? store.pauseDetail : nil),
             goalNotice: store.goalCondition == nil ? store.goalUnverifiedReason : "",
-            compactStartedAt: store.compactStartedAt, compactResult: store.compactResult
+            compactStartedAt: store.compactStartedAt, compactResult: store.compactResult,
+            transportLabel: store.sessionExecutionTransportBadge.label
         )
         return TranscriptScrollView(update: update) {
             if details {

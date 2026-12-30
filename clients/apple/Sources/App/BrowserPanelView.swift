@@ -162,13 +162,13 @@ struct BrowserPanelView: View {
                     .fixedSize()
             }
             if !store.browserTransportMode.isEmpty, width >= 260 {
-                let isQuic = store.browserTransportMode.contains("QUIC")
+                let isDirect = store.browserTransportMode.contains("直连") || store.browserTransportMode.contains("QUIC")
                 Text(store.browserTransportMode)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(isQuic ? Color.green : Color.secondary)
+                    .foregroundStyle(isDirect ? Color.green : Color.secondary)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1.5)
-                    .background((isQuic ? Color.green : Color.secondary).opacity(0.14))
+                    .background((isDirect ? Color.green : Color.secondary).opacity(0.14))
                     .clipShape(Capsule())
                     .fixedSize()
             }
