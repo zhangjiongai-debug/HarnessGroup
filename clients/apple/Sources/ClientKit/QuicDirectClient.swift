@@ -167,7 +167,6 @@ fileprivate struct QuicStreamOpenHeader: Encodable, Sendable {
     var rows: UInt16?
     var shell: String?
     var supports_delta: Bool?
-    var supports_frame_streams: Bool?
 }
 
 fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
@@ -179,7 +178,6 @@ fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
     let shell: String?
     let cwd: String?
     let delta_enabled: Bool?
-    let frame_streams_enabled: Bool?
 }
 
 // MARK: - Low-level QUIC Bidirectional Stream (Apple Network.framework)
@@ -192,24 +190,15 @@ final class QuicDirectStream: @unchecked Sendable {
     fileprivate static let frameBrowserDeltaJpeg: UInt8 = 4
 
     private let connection: NWConnection
-    private let group: NWConnectionGroup?
-    private let incomingContinuation: AsyncStream<NWConnection>.Continuation?
     private let queue: DispatchQueue
     private var readBuffer = Data()
     private var reachedEOF = false
     private let stateLock = NSLock()
     private var closed = false
 
-    private init(
-        connection: NWConnection,
-        queue: DispatchQueue,
-        group: NWConnectionGroup? = nil,
-        incomingContinuation: AsyncStream<NWConnection>.Continuation? = nil
-    ) {
+    private init(connection: NWConnection, queue: DispatchQueue) {
         self.connection = connection
         self.queue = queue
-        self.group = group
-        self.incomingContinuation = incomingContinuation
     }
 
     fileprivate static func open(
@@ -358,130 +347,21 @@ final class QuicDirectStream: @unchecked Sendable {
         return (host, port)
     }
 
-    fileprivate static func openMultiplexed(
-        info: QuicDirectInfoDTO,
-        header: QuicStreamOpenHeader,
-        localPort: UInt16? = nil,
-        connectTimeoutSeconds: Double = 4.5
-    ) async throws -> (QuicDirectStream, QuicStreamOpenAck, String, AsyncStream<NWConnection>) {
-        let candidates = prioritizedAddresses(info.addrs)
-        guard !candidates.isEmpty else { throw QuicDirectError.noReachableAddress }
-        let alpn = info.alpn.isEmpty ? "harness-quic/1" : info.alpn
-        let certPin = info.certSha256
-
-        var assignedLocalPortUsed = false
-        let candidateSpecs: [(host: String, port: NWEndpoint.Port, pinnedPort: UInt16?)] = candidates.map { host, port in
-            if let localPort, !assignedLocalPortUsed, !StunCodec.isPrivateOrLoopbackHost(host) {
-                assignedLocalPortUsed = true
-                return (host, port, localPort)
-            }
-            return (host, port, nil)
-        }
-
-        enum RaceOutcome: Sendable {
-            case connected(QuicDirectStream, QuicStreamOpenAck, String, AsyncStream<NWConnection>)
-            case fatal(Error)
-            case failed(Error)
-        }
-
-        return try await withThrowingTaskGroup(of: RaceOutcome.self) { group in
-            for spec in candidateSpecs {
-                group.addTask {
-                    let startedAt = Date()
-                    do {
-                        try Task.checkCancellation()
-                        let stream: QuicDirectStream
-                        let incoming: AsyncStream<NWConnection>
-                        do {
-                            (stream, incoming) = try await dialMultiplexed(
-                                host: spec.host,
-                                port: spec.port,
-                                alpn: alpn,
-                                expectedCertSHA256: certPin,
-                                localPort: spec.pinnedPort,
-                                timeoutSeconds: connectTimeoutSeconds
-                            )
-                        } catch {
-                            let elapsed = Date().timeIntervalSince(startedAt)
-                            let remaining = connectTimeoutSeconds - elapsed
-                            if spec.pinnedPort != nil, remaining > 0.8, !Task.isCancelled {
-                                (stream, incoming) = try await dialMultiplexed(
-                                    host: spec.host,
-                                    port: spec.port,
-                                    alpn: alpn,
-                                    expectedCertSHA256: certPin,
-                                    localPort: nil,
-                                    timeoutSeconds: remaining
-                                )
-                            } else {
-                                throw error
-                            }
-                        }
-                        do {
-                            try Task.checkCancellation()
-                            try await stream.writeJSONFrame(header)
-                            let ack: QuicStreamOpenAck = try await stream.readJSONFrame(maxLength: 64 * 1024)
-                            if !ack.ok {
-                                stream.close()
-                                let code = ack.code ?? "rejected"
-                                if code == "not_found" {
-                                    return .fatal(QuicDirectError.artifactNotCached)
-                                }
-                                return .fatal(QuicDirectError.rejected(code: code, message: ack.error ?? "stream rejected"))
-                            }
-                            return .connected(stream, ack, spec.host, incoming)
-                        } catch {
-                            stream.close()
-                            return .failed(error)
-                        }
-                    } catch {
-                        return .failed(error)
-                    }
-                }
-            }
-
-            var lastError: Error = QuicDirectError.noReachableAddress
-            var winner: (QuicDirectStream, QuicStreamOpenAck, String, AsyncStream<NWConnection>)?
-            while let outcome = try await group.next() {
-                switch outcome {
-                case .connected(let stream, let ack, let host, let incoming):
-                    if winner == nil {
-                        winner = (stream, ack, host, incoming)
-                        group.cancelAll()
-                        return (stream, ack, host, incoming)
-                    } else {
-                        stream.close()
-                    }
-                case .fatal(let err):
-                    group.cancelAll()
-                    throw err
-                case .failed(let err):
-                    lastError = err
-                }
-            }
-            throw lastError
-        }
-    }
-
-    private static func makeParameters(
+    private static func dial(
         host: String,
+        port: NWEndpoint.Port,
         alpn: String,
         expectedCertSHA256: String,
-        localPort: UInt16?,
-        queue: DispatchQueue,
-        multiplex: Bool
-    ) -> NWParameters {
+        localPort: UInt16? = nil,
+        timeoutSeconds: Double
+    ) async throws -> QuicDirectStream {
+        let queue = DispatchQueue(label: "com.harnessgroup.quic.\(UUID().uuidString)")
         let quicOptions = NWProtocolQUIC.Options(alpn: [alpn])
         quicOptions.direction = .bidirectional
         quicOptions.idleTimeout = 60_000
         quicOptions.initialMaxStreamDataBidirectionalLocal = 4 * 1024 * 1024
         quicOptions.initialMaxStreamDataBidirectionalRemote = 4 * 1024 * 1024
         quicOptions.initialMaxData = 16 * 1024 * 1024
-        if multiplex {
-            quicOptions.initialMaxStreamsBidirectional = 16
-            quicOptions.initialMaxStreamsUnidirectional = 128
-            quicOptions.initialMaxStreamDataUnidirectional = 4 * 1024 * 1024
-        }
 
         let expectedPin = expectedCertSHA256.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let secOptions = quicOptions.securityProtocolOptions
@@ -508,219 +388,6 @@ final class QuicDirectStream: @unchecked Sendable {
                 port: nwLocalPort
             )
         }
-        return params
-    }
-
-    private static func dialMultiplexed(
-        host: String,
-        port: NWEndpoint.Port,
-        alpn: String,
-        expectedCertSHA256: String,
-        localPort: UInt16? = nil,
-        timeoutSeconds: Double
-    ) async throws -> (QuicDirectStream, AsyncStream<NWConnection>) {
-        let queue = DispatchQueue(label: "com.harnessgroup.quic.mux.\(UUID().uuidString)")
-        let params = makeParameters(
-            host: host,
-            alpn: alpn,
-            expectedCertSHA256: expectedCertSHA256,
-            localPort: localPort,
-            queue: queue,
-            multiplex: true
-        )
-        let descriptor = NWMultiplexGroup(to: .hostPort(host: NWEndpoint.Host(host), port: port))
-        let group = NWConnectionGroup(with: descriptor, using: params)
-        let (incomingStream, incomingCont) = AsyncStream<NWConnection>.makeStream()
-        group.newConnectionHandler = { incomingConn in
-            incomingCont.yield(incomingConn)
-        }
-
-        let startedAt = Date()
-        do {
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-                    let lock = NSLock()
-                    var finished = false
-
-                    let timer = DispatchSource.makeTimerSource(queue: queue)
-                    timer.schedule(deadline: .now() + timeoutSeconds)
-                    timer.setEventHandler {
-                        lock.lock()
-                        let shouldResume = !finished
-                        finished = true
-                        lock.unlock()
-                        if shouldResume {
-                            group.stateUpdateHandler = nil
-                            group.cancel()
-                            incomingCont.finish()
-                            cont.resume(throwing: QuicDirectError.handshakeTimeout)
-                        }
-                    }
-                    timer.resume()
-
-                    group.stateUpdateHandler = { state in
-                        switch state {
-                        case .ready:
-                            lock.lock()
-                            let shouldResume = !finished
-                            finished = true
-                            lock.unlock()
-                            if shouldResume {
-                                timer.cancel()
-                                group.stateUpdateHandler = { laterState in
-                                    switch laterState {
-                                    case .failed, .cancelled:
-                                        incomingCont.finish()
-                                    default:
-                                        break
-                                    }
-                                }
-                                cont.resume()
-                            }
-                        case .failed(let err):
-                            lock.lock()
-                            let shouldResume = !finished
-                            finished = true
-                            lock.unlock()
-                            if shouldResume {
-                                timer.cancel()
-                                group.stateUpdateHandler = nil
-                                group.cancel()
-                                incomingCont.finish()
-                                cont.resume(throwing: err)
-                            }
-                        case .cancelled:
-                            lock.lock()
-                            let shouldResume = !finished
-                            finished = true
-                            lock.unlock()
-                            if shouldResume {
-                                timer.cancel()
-                                group.stateUpdateHandler = nil
-                                incomingCont.finish()
-                                cont.resume(throwing: QuicDirectError.closed)
-                            }
-                        default:
-                            break
-                        }
-                    }
-                    group.start(queue: queue)
-                }
-            } onCancel: {
-                group.cancel()
-                incomingCont.finish()
-            }
-        } catch {
-            group.cancel()
-            incomingCont.finish()
-            throw error
-        }
-
-        guard let connection = NWConnection(from: group) else {
-            group.cancel()
-            incomingCont.finish()
-            throw QuicDirectError.closed
-        }
-
-        let remaining = max(0.5, timeoutSeconds - Date().timeIntervalSince(startedAt))
-        do {
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-                    let lock = NSLock()
-                    var finished = false
-
-                    let timer = DispatchSource.makeTimerSource(queue: queue)
-                    timer.schedule(deadline: .now() + remaining)
-                    timer.setEventHandler {
-                        lock.lock()
-                        let shouldResume = !finished
-                        finished = true
-                        lock.unlock()
-                        if shouldResume {
-                            connection.stateUpdateHandler = nil
-                            connection.cancel()
-                            cont.resume(throwing: QuicDirectError.handshakeTimeout)
-                        }
-                    }
-                    timer.resume()
-
-                    connection.stateUpdateHandler = { state in
-                        switch state {
-                        case .ready:
-                            lock.lock()
-                            let shouldResume = !finished
-                            finished = true
-                            lock.unlock()
-                            if shouldResume {
-                                timer.cancel()
-                                connection.stateUpdateHandler = nil
-                                cont.resume()
-                            }
-                        case .failed(let err):
-                            lock.lock()
-                            let shouldResume = !finished
-                            finished = true
-                            lock.unlock()
-                            if shouldResume {
-                                timer.cancel()
-                                connection.stateUpdateHandler = nil
-                                connection.cancel()
-                                cont.resume(throwing: err)
-                            }
-                        case .cancelled:
-                            lock.lock()
-                            let shouldResume = !finished
-                            finished = true
-                            lock.unlock()
-                            if shouldResume {
-                                timer.cancel()
-                                connection.stateUpdateHandler = nil
-                                cont.resume(throwing: QuicDirectError.closed)
-                            }
-                        default:
-                            break
-                        }
-                    }
-                    connection.start(queue: queue)
-                }
-            } onCancel: {
-                connection.cancel()
-                group.cancel()
-                incomingCont.finish()
-            }
-        } catch {
-            connection.cancel()
-            group.cancel()
-            incomingCont.finish()
-            throw error
-        }
-
-        let stream = QuicDirectStream(
-            connection: connection,
-            queue: queue,
-            group: group,
-            incomingContinuation: incomingCont
-        )
-        return (stream, incomingStream)
-    }
-
-    private static func dial(
-        host: String,
-        port: NWEndpoint.Port,
-        alpn: String,
-        expectedCertSHA256: String,
-        localPort: UInt16? = nil,
-        timeoutSeconds: Double
-    ) async throws -> QuicDirectStream {
-        let queue = DispatchQueue(label: "com.harnessgroup.quic.\(UUID().uuidString)")
-        let params = makeParameters(
-            host: host,
-            alpn: alpn,
-            expectedCertSHA256: expectedCertSHA256,
-            localPort: localPort,
-            queue: queue,
-            multiplex: false
-        )
         let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: params)
 
         try await withTaskCancellationHandler {
@@ -795,9 +462,7 @@ final class QuicDirectStream: @unchecked Sendable {
         closed = true
         stateLock.unlock()
         if !already {
-            incomingContinuation?.finish()
             connection.cancel()
-            group?.cancel()
         }
     }
 
@@ -969,24 +634,13 @@ final class QuicBrowserSession: @unchecked Sendable {
     let workerId: String
     let isNatPunched: Bool
     let deltaEnabled: Bool
-    let frameStreamsEnabled: Bool
     private let stream: QuicDirectStream
-    private let incomingUniStreams: AsyncStream<NWConnection>?
 
-    private init(
-        workerId: String,
-        isNatPunched: Bool,
-        deltaEnabled: Bool,
-        frameStreamsEnabled: Bool,
-        stream: QuicDirectStream,
-        incomingUniStreams: AsyncStream<NWConnection>?
-    ) {
+    private init(workerId: String, isNatPunched: Bool, deltaEnabled: Bool, stream: QuicDirectStream) {
         self.workerId = workerId
         self.isNatPunched = isNatPunched
         self.deltaEnabled = deltaEnabled
-        self.frameStreamsEnabled = frameStreamsEnabled
         self.stream = stream
-        self.incomingUniStreams = incomingUniStreams
     }
 
     static func open(
@@ -999,294 +653,80 @@ final class QuicBrowserSession: @unchecked Sendable {
             token: info.token ?? "",
             kind: "browser",
             session_id: sessionID,
-            supports_delta: true,
-            supports_frame_streams: true
+            supports_delta: true
         )
-        let (stream, ack, connectedHost, incoming) = try await QuicDirectStream.openMultiplexed(
-            info: info,
-            header: header,
-            localPort: localPort
-        )
+        let (stream, ack, connectedHost) = try await QuicDirectStream.open(info: info, header: header, localPort: localPort)
         return QuicBrowserSession(
             workerId: info.workerId,
             isNatPunched: natPunched && !StunCodec.isPrivateOrLoopbackHost(connectedHost),
             deltaEnabled: ack.delta_enabled ?? false,
-            frameStreamsEnabled: ack.frame_streams_enabled ?? false,
-            stream: stream,
-            incomingUniStreams: incoming
+            stream: stream
         )
-    }
-
-    private enum IncomingUniStreamResult: Sendable {
-        case frame(UInt8, Data)
-        case reset(partialBytes: Int)
-    }
-
-    private final class FrameDeliveryState: @unchecked Sendable {
-        private let lock = NSLock()
-        private var stats = BrowserFrameStatsTracker()
-        private var highestDeliveredSeq: UInt64 = 0
-        private let sessionID: String
-        private let workerID: String
-        private let deltaEnabled: Bool
-        private let frameStreamsEnabled: Bool
-
-        init(sessionID: String, workerID: String, deltaEnabled: Bool, frameStreamsEnabled: Bool) {
-            self.sessionID = sessionID
-            self.workerID = workerID
-            self.deltaEnabled = deltaEnabled
-            self.frameStreamsEnabled = frameStreamsEnabled
-        }
-
-        func resetSequence() {
-            lock.withLock {
-                highestDeliveredSeq = 0
-            }
-        }
-
-        func recordStreamReset(partialBytes: Int) {
-            let fields: [String: Any]? = lock.withLock {
-                stats.recordStreamReset(partialBytes: partialBytes)
-                if stats.shouldReport(nowUptime: ProcessInfo.processInfo.systemUptime) {
-                    return stats.diagFields(
-                        sessionID: sessionID,
-                        workerID: workerID,
-                        deltaEnabled: deltaEnabled,
-                        frameStreamsEnabled: frameStreamsEnabled
-                    )
-                }
-                return nil
-            }
-            if let fields {
-                ClientDiag.log("browser_quic_client_stats", fields: fields)
-            }
-        }
-
-        func acceptAndRecordFrame(
-            seq: UInt64,
-            isDelta: Bool,
-            byteCount: Int,
-            timestampUnixMs: Int64
-        ) -> Bool {
-            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-            let (accepted, fields): (Bool, [String: Any]?) = lock.withLock {
-                if seq > 0 && seq <= highestDeliveredSeq {
-                    stats.recordOutOfOrderDropped()
-                    let report = stats.shouldReport(nowUptime: ProcessInfo.processInfo.systemUptime)
-                        ? stats.diagFields(
-                            sessionID: sessionID,
-                            workerID: workerID,
-                            deltaEnabled: deltaEnabled,
-                            frameStreamsEnabled: frameStreamsEnabled
-                        )
-                        : nil
-                    return (false, report)
-                }
-                if seq > highestDeliveredSeq {
-                    highestDeliveredSeq = seq
-                }
-                stats.recordFrame(
-                    isDelta: isDelta,
-                    byteCount: byteCount,
-                    timestampUnixMs: timestampUnixMs,
-                    nowUnixMs: nowMs
-                )
-                let report = stats.shouldReport(nowUptime: ProcessInfo.processInfo.systemUptime)
-                    ? stats.diagFields(
-                        sessionID: sessionID,
-                        workerID: workerID,
-                        deltaEnabled: deltaEnabled,
-                        frameStreamsEnabled: frameStreamsEnabled
-                    )
-                    : nil
-                return (true, report)
-            }
-            if let fields {
-                ClientDiag.log("browser_quic_client_stats", fields: fields)
-            }
-            return accepted
-        }
-
-        func logFinalIfNeeded() {
-            let fields: [String: Any]? = lock.withLock {
-                guard stats.totalFrames > 0 || stats.staleDropped > 0 || stats.streamResetCount > 0 || stats.outOfOrderDropped > 0 else {
-                    return nil
-                }
-                return stats.diagFields(
-                    sessionID: sessionID,
-                    workerID: workerID,
-                    deltaEnabled: deltaEnabled,
-                    frameStreamsEnabled: frameStreamsEnabled
-                )
-            }
-            if let fields {
-                ClientDiag.log("browser_quic_client_stats", fields: fields)
-            }
-        }
-    }
-
-    private static func readIncomingFrameStream(
-        _ conn: NWConnection,
-        queue: DispatchQueue,
-        maxLength: Int = 16 * 1024 * 1024
-    ) async -> IncomingUniStreamResult {
-        conn.start(queue: queue)
-        defer { conn.cancel() }
-
-        var buffer = Data()
-        while !Task.isCancelled {
-            do {
-                let (chunk, isComplete) = try await withTaskCancellationHandler {
-                    try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(Data, Bool), Error>) in
-                        conn.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { content, _, isComplete, error in
-                            if let error {
-                                cont.resume(throwing: error)
-                            } else {
-                                cont.resume(returning: (content ?? Data(), isComplete))
-                            }
-                        }
-                    }
-                } onCancel: {
-                    conn.cancel()
-                }
-                if !chunk.isEmpty {
-                    buffer.append(chunk)
-                    if buffer.count > maxLength + 5 {
-                        return .reset(partialBytes: buffer.count)
-                    }
-                }
-                if isComplete {
-                    break
-                }
-            } catch {
-                return .reset(partialBytes: buffer.count)
-            }
-        }
-
-        guard buffer.count >= 5 else {
-            return .reset(partialBytes: buffer.count)
-        }
-        let frameType = buffer[0]
-        let payloadLen = Int(readUInt32BE(buffer, offset: 1))
-        guard payloadLen > 0, payloadLen <= maxLength, buffer.count >= 5 + payloadLen else {
-            return .reset(partialBytes: buffer.count)
-        }
-        return .frame(frameType, buffer.subdata(in: 5..<(5 + payloadLen)))
-    }
-
-    private static func decodeAndYieldFrame(
-        frameType: UInt8,
-        payload: Data,
-        sessionID: String,
-        deliveryState: FrameDeliveryState,
-        continuation: AsyncThrowingStream<BrowserStreamEventDTO, Error>.Continuation
-    ) {
-        if frameType == QuicDirectStream.frameBrowserDeltaJpeg,
-           let ev = BrowserDeltaFrameCodec.decode(payload, sessionID: sessionID) {
-            let isDelta = !(ev.framePatch?.isKeyframe ?? true)
-            if deliveryState.acceptAndRecordFrame(
-                seq: ev.frameSeq,
-                isDelta: isDelta,
-                byteCount: ev.jpegFrame?.count ?? 0,
-                timestampUnixMs: ev.timestampUnixMs
-            ) {
-                continuation.yield(ev)
-            }
-        } else if frameType == QuicDirectStream.frameBrowserJpegOrPtyResize, payload.count > 16 {
-            let seq = readUInt64BE(payload, offset: 0)
-            let width = Double(readUInt32BE(payload, offset: 8))
-            let height = Double(readUInt32BE(payload, offset: 12))
-            let jpeg = payload.subdata(in: 16..<payload.count)
-            if deliveryState.acceptAndRecordFrame(
-                seq: seq,
-                isDelta: false,
-                byteCount: jpeg.count,
-                timestampUnixMs: 0
-            ) {
-                var ev = BrowserStreamEventDTO()
-                ev.sessionId = sessionID
-                ev.jpegFrame = jpeg
-                ev.frameWidth = width
-                ev.frameHeight = height
-                ev.frameSeq = seq
-                continuation.yield(ev)
-            }
-        }
     }
 
     func events(sessionID: String) -> AsyncThrowingStream<BrowserStreamEventDTO, Error> {
         let stream = self.stream
         let workerId = self.workerId
         let deltaEnabled = self.deltaEnabled
-        let frameStreamsEnabled = self.frameStreamsEnabled
-        let incomingUniStreams = self.incomingUniStreams
         return AsyncThrowingStream { continuation in
-            let deliveryState = FrameDeliveryState(
-                sessionID: sessionID,
-                workerID: workerId,
-                deltaEnabled: deltaEnabled,
-                frameStreamsEnabled: frameStreamsEnabled
-            )
-            let uniTask: Task<Void, Never>? = frameStreamsEnabled ? incomingUniStreams.map { incoming in
-                let uniQueue = DispatchQueue(
-                    label: "com.harnessgroup.quic.browser.uni.\(UUID().uuidString)",
-                    attributes: .concurrent
-                )
-                return Task {
-                    await withTaskGroup(of: Void.self) { group in
-                        for await uniConn in incoming {
-                            if Task.isCancelled {
-                                uniConn.cancel()
-                                break
-                            }
-                            group.addTask {
-                                let result = await Self.readIncomingFrameStream(uniConn, queue: uniQueue)
-                                switch result {
-                                case .frame(let frameType, let payload):
-                                    Self.decodeAndYieldFrame(
-                                        frameType: frameType,
-                                        payload: payload,
-                                        sessionID: sessionID,
-                                        deliveryState: deliveryState,
-                                        continuation: continuation
-                                    )
-                                case .reset(let partialBytes):
-                                    deliveryState.recordStreamReset(partialBytes: partialBytes)
-                                }
-                            }
-                        }
-                        group.cancelAll()
-                    }
-                }
-            } : nil
-
             let task = Task {
                 let decoder = JSONDecoder()
+                var stats = BrowserFrameStatsTracker()
                 defer {
-                    uniTask?.cancel()
-                    deliveryState.logFinalIfNeeded()
+                    if stats.totalFrames > 0 || stats.staleDropped > 0 {
+                        ClientDiag.log(
+                            "browser_quic_client_stats",
+                            fields: stats.diagFields(sessionID: sessionID, workerID: workerId, deltaEnabled: deltaEnabled)
+                        )
+                    }
                 }
                 do {
                     while !Task.isCancelled {
                         let (frameType, payload) = try await stream.readTypedFrame(maxLength: 16 * 1024 * 1024)
                         if frameType == QuicDirectStream.frameJsonOrData {
                             if let state = try? decoder.decode(BrowserPageStateDTO.self, from: payload) {
-                                if !state.active {
-                                    deliveryState.resetSequence()
-                                }
                                 var ev = BrowserStreamEventDTO()
                                 ev.sessionId = state.sessionId.isEmpty ? sessionID : state.sessionId
                                 ev.state = state
                                 continuation.yield(ev)
                             }
-                        } else {
-                            Self.decodeAndYieldFrame(
-                                frameType: frameType,
-                                payload: payload,
-                                sessionID: sessionID,
-                                deliveryState: deliveryState,
-                                continuation: continuation
+                        } else if frameType == QuicDirectStream.frameBrowserDeltaJpeg,
+                                  let ev = BrowserDeltaFrameCodec.decode(payload, sessionID: sessionID) {
+                            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                            let isDelta = !(ev.framePatch?.isKeyframe ?? true)
+                            stats.recordFrame(
+                                isDelta: isDelta,
+                                byteCount: ev.jpegFrame?.count ?? 0,
+                                timestampUnixMs: ev.timestampUnixMs,
+                                nowUnixMs: nowMs
                             )
+                            if stats.shouldReport(nowUptime: ProcessInfo.processInfo.systemUptime) {
+                                ClientDiag.log(
+                                    "browser_quic_client_stats",
+                                    fields: stats.diagFields(sessionID: sessionID, workerID: workerId, deltaEnabled: deltaEnabled)
+                                )
+                            }
+                            continuation.yield(ev)
+                        } else if frameType == QuicDirectStream.frameBrowserJpegOrPtyResize, payload.count > 16 {
+                            let seq = readUInt64BE(payload, offset: 0)
+                            let width = Double(readUInt32BE(payload, offset: 8))
+                            let height = Double(readUInt32BE(payload, offset: 12))
+                            let jpeg = payload.subdata(in: 16..<payload.count)
+                            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                            stats.recordFrame(isDelta: false, byteCount: jpeg.count, timestampUnixMs: 0, nowUnixMs: nowMs)
+                            if stats.shouldReport(nowUptime: ProcessInfo.processInfo.systemUptime) {
+                                ClientDiag.log(
+                                    "browser_quic_client_stats",
+                                    fields: stats.diagFields(sessionID: sessionID, workerID: workerId, deltaEnabled: deltaEnabled)
+                                )
+                            }
+                            var ev = BrowserStreamEventDTO()
+                            ev.sessionId = sessionID
+                            ev.jpegFrame = jpeg
+                            ev.frameWidth = width
+                            ev.frameHeight = height
+                            ev.frameSeq = seq
+                            continuation.yield(ev)
                         }
                     }
                     continuation.finish()
@@ -1299,7 +739,6 @@ final class QuicBrowserSession: @unchecked Sendable {
                 }
             }
             continuation.onTermination = { _ in
-                uniTask?.cancel()
                 task.cancel()
                 stream.close()
             }

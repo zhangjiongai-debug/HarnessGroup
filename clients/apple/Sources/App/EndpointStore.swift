@@ -3608,7 +3608,6 @@ extension EndpointStore {
             "worker_id": quicSession.workerId,
             "nat_punched": quicSession.isNatPunched,
             "delta_enabled": quicSession.deltaEnabled,
-            "frame_streams_enabled": quicSession.frameStreamsEnabled,
             "candidate_count": prepared.info.addrs.count,
             "duration_ms": elapsedMs,
         ])

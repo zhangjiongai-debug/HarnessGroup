@@ -44,20 +44,12 @@ pub enum EncodedBrowserFrame {
 ///
 /// Only feed frames that will actually be transmitted on the reliable QUIC stream so
 /// `prev_rgb` stays strictly synchronized with the client's composited framebuffer.
-struct PendingReference {
-    rgb: Vec<u8>,
-    width: u32,
-    height: u32,
-    deltas_since_keyframe: u32,
-}
-
 #[derive(Default)]
 pub struct BrowserDeltaEncoder {
     prev_rgb: Vec<u8>,
     prev_width: u32,
     prev_height: u32,
     deltas_since_keyframe: u32,
-    pending_ref: Option<PendingReference>,
 }
 
 impl BrowserDeltaEncoder {
@@ -71,49 +63,16 @@ impl BrowserDeltaEncoder {
         self.prev_width = 0;
         self.prev_height = 0;
         self.deltas_since_keyframe = 0;
-        self.pending_ref = None;
     }
 
-    /// Promotes the staged reference frame to the confirmed baseline after its
-    /// per-frame stream finishes delivery.
-    pub fn commit_staged(&mut self) {
-        if let Some(pending) = self.pending_ref.take() {
-            self.prev_rgb = pending.rgb;
-            self.prev_width = pending.width;
-            self.prev_height = pending.height;
-            self.deltas_since_keyframe = pending.deltas_since_keyframe;
-        }
-    }
-
-    /// Invalidates both staged and confirmed baselines when an in-flight frame is reset.
-    /// Forcing the next frame to be a keyframe prevents any framebuffer desync even if a
-    /// stream RESET raced with the client receiving the final bytes.
-    pub fn cancel_staged(&mut self) {
-        self.reset();
-    }
-
-    /// Compares `full_jpeg` against the previously sent frame and immediately commits
-    /// the new baseline (for reliable single-stream delivery).
+    /// Compares `full_jpeg` against the previously sent frame and returns either
+    /// `Unchanged`, `Patch` (small dirty rect), or `Keyframe` (original full JPEG).
     pub fn encode(
         &mut self,
         full_jpeg: Vec<u8>,
         fallback_width: u32,
         fallback_height: u32,
     ) -> EncodedBrowserFrame {
-        let encoded = self.encode_staged(full_jpeg, fallback_width, fallback_height);
-        self.commit_staged();
-        encoded
-    }
-
-    /// Compares `full_jpeg` against the last confirmed baseline and stages the new
-    /// reference until the caller invokes `commit_staged()` or `cancel_staged()`.
-    pub fn encode_staged(
-        &mut self,
-        full_jpeg: Vec<u8>,
-        fallback_width: u32,
-        fallback_height: u32,
-    ) -> EncodedBrowserFrame {
-        self.pending_ref = None;
         let decoded = match image::load_from_memory_with_format(&full_jpeg, ImageFormat::Jpeg) {
             Ok(img) => img.to_rgb8(),
             Err(_) => {
@@ -147,12 +106,10 @@ impl BrowserDeltaEncoder {
             || self.deltas_since_keyframe >= MAX_DELTAS_BEFORE_KEYFRAME;
 
         if need_keyframe {
-            self.pending_ref = Some(PendingReference {
-                rgb: curr_rgb,
-                width,
-                height,
-                deltas_since_keyframe: 0,
-            });
+            self.prev_rgb = curr_rgb;
+            self.prev_width = width;
+            self.prev_height = height;
+            self.deltas_since_keyframe = 0;
             return EncodedBrowserFrame::Keyframe {
                 full_width: width,
                 full_height: height,
@@ -174,12 +131,8 @@ impl BrowserDeltaEncoder {
         };
 
         if area_ratio > MAX_PATCH_AREA_RATIO {
-            self.pending_ref = Some(PendingReference {
-                rgb: curr_rgb,
-                width,
-                height,
-                deltas_since_keyframe: 0,
-            });
+            self.prev_rgb = curr_rgb;
+            self.deltas_since_keyframe = 0;
             return EncodedBrowserFrame::Keyframe {
                 full_width: width,
                 full_height: height,
@@ -191,12 +144,8 @@ impl BrowserDeltaEncoder {
         let patch_jpeg = match encode_rgb_patch(&curr_rgb, width, rx, ry, rw, rh) {
             Ok(bytes) => bytes,
             Err(_) => {
-                self.pending_ref = Some(PendingReference {
-                    rgb: curr_rgb,
-                    width,
-                    height,
-                    deltas_since_keyframe: 0,
-                });
+                self.prev_rgb = curr_rgb;
+                self.deltas_since_keyframe = 0;
                 return EncodedBrowserFrame::Keyframe {
                     full_width: width,
                     full_height: height,
@@ -210,12 +159,8 @@ impl BrowserDeltaEncoder {
             || patch_jpeg.len().saturating_mul(100)
                 >= raw_full_bytes.saturating_mul(MAX_PATCH_BYTE_RATIO_PCT)
         {
-            self.pending_ref = Some(PendingReference {
-                rgb: curr_rgb,
-                width,
-                height,
-                deltas_since_keyframe: 0,
-            });
+            self.prev_rgb = curr_rgb;
+            self.deltas_since_keyframe = 0;
             return EncodedBrowserFrame::Keyframe {
                 full_width: width,
                 full_height: height,
@@ -223,12 +168,8 @@ impl BrowserDeltaEncoder {
             };
         }
 
-        self.pending_ref = Some(PendingReference {
-            rgb: curr_rgb,
-            width,
-            height,
-            deltas_since_keyframe: self.deltas_since_keyframe.saturating_add(1),
-        });
+        self.prev_rgb = curr_rgb;
+        self.deltas_since_keyframe = self.deltas_since_keyframe.saturating_add(1);
         EncodedBrowserFrame::Patch {
             full_width: width,
             full_height: height,
