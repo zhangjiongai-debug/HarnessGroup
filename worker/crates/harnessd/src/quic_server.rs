@@ -32,6 +32,9 @@ const FRAME_BROWSER_DELTA_JPEG: u8 = 4;
 
 const DELTA_FLAG_KEYFRAME: u8 = 0x01;
 const STALE_FRAME_MAX_AGE_MS: u64 = 350;
+const IN_FLIGHT_CANCEL_MIN_AGE: Duration = Duration::from_millis(STALE_FRAME_MAX_AGE_MS);
+const MAX_CONSECUTIVE_IN_FLIGHT_RESETS: u32 = 2;
+const BROWSER_FRAME_RESET_CODE: u32 = 1;
 const STALE_FALLBACK_DELAY: Duration = Duration::from_millis(80);
 const ACTIVE_STREAM_WINDOW: Duration = Duration::from_millis(120);
 const QUIC_STATS_REPORT_INTERVAL: Duration = Duration::from_secs(3);
@@ -188,6 +191,8 @@ struct StreamOpenHeader {
     shell: String,
     #[serde(default)]
     supports_delta: bool,
+    #[serde(default)]
+    supports_frame_streams: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -207,6 +212,8 @@ struct StreamOpenAck {
     cwd: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     delta_enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frame_streams_enabled: Option<bool>,
 }
 
 impl StreamOpenAck {
@@ -220,6 +227,7 @@ impl StreamOpenAck {
             shell: None,
             cwd: None,
             delta_enabled: None,
+            frame_streams_enabled: None,
         }
     }
 
@@ -233,6 +241,7 @@ impl StreamOpenAck {
             shell: None,
             cwd: None,
             delta_enabled: None,
+            frame_streams_enabled: None,
         }
     }
 }
@@ -651,6 +660,7 @@ async fn handle_stream(
                 ctx,
                 header.session_id,
                 header.supports_delta,
+                header.supports_frame_streams,
                 shutdown,
             )
             .await
@@ -800,6 +810,10 @@ struct BrowserFrameDeliveryStats {
     unchanged_skipped: u64,
     stale_dropped: u64,
     coalesced_dropped: u64,
+    in_flight_reset_frames: u64,
+    in_flight_reset_bytes: u64,
+    in_flight_reset_hold_ms_sum: u64,
+    in_flight_reset_hold_ms_max: u64,
     bytes_sent: u64,
     raw_bytes_saved: u64,
 }
@@ -811,7 +825,26 @@ impl BrowserFrameDeliveryStats {
             + self.unchanged_skipped
             + self.stale_dropped
             + self.coalesced_dropped
+            + self.in_flight_reset_frames
     }
+
+    fn avg_reset_hold_ms(&self) -> u64 {
+        if self.in_flight_reset_frames > 0 {
+            self.in_flight_reset_hold_ms_sum / self.in_flight_reset_frames
+        } else {
+            0
+        }
+    }
+}
+
+struct InFlightBrowserFrame {
+    seq: u64,
+    captured_at_ms: i64,
+    size: usize,
+    started: tokio::time::Instant,
+    is_keyframe: bool,
+    released: Arc<Notify>,
+    uni_stream: Option<quinn::SendStream>,
 }
 
 /// Returns `Some(age_ms)` when a frame carrying a real Unix-ms timestamp is older than
@@ -824,6 +857,7 @@ fn is_frame_stale(timestamp_unix_ms: i64, now_unix_ms: i64) -> Option<u64> {
     (age_ms > STALE_FRAME_MAX_AGE_MS).then_some(age_ms)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn handle_browser_stream(
     conn: quinn::Connection,
     mut send: quinn::SendStream,
@@ -831,6 +865,7 @@ async fn handle_browser_stream(
     ctx: Arc<ServerContext>,
     session_id: String,
     supports_delta: bool,
+    supports_frame_streams: bool,
     shutdown: CancellationToken,
 ) -> Result<()> {
     let session_id = session_id.trim().to_string();
@@ -842,9 +877,13 @@ async fn handle_browser_stream(
     }
 
     let delta_enabled = supports_delta;
+    let frame_streams_enabled = supports_frame_streams;
     let mut ack = StreamOpenAck::ok();
     if delta_enabled {
         ack.delta_enabled = Some(true);
+    }
+    if frame_streams_enabled {
+        ack.frame_streams_enabled = Some(true);
     }
     write_json_frame(&mut send, &ack).await?;
 
@@ -937,8 +976,10 @@ async fn handle_browser_stream(
     let mut read_done = read_task;
     // A successful QUIC write only means "buffered". Keep one JPEG in Quinn's send
     // buffer and one replaceable candidate here, independently for each subscriber.
-    let released = Arc::new(Notify::new());
-    let mut in_flight: Option<(u64, i64, usize, tokio::time::Instant)> = None;
+    // When `frame_streams_enabled` is negotiated, each frame rides on its own QUIC
+    // unidirectional stream so stale in-flight frames can be reset before completion.
+    let mut in_flight: Option<InFlightBrowserFrame> = None;
+    let mut consecutive_resets: u32 = 0;
     let mut pending: Option<BrowserStreamEvent> = None;
     let mut stale_fallback: Option<(BrowserStreamEvent, tokio::time::Instant)> = None;
     let mut last_frame_rx_at: Option<tokio::time::Instant> = None;
@@ -967,6 +1008,7 @@ async fn handle_browser_stream(
                     tracing::info!(
                         session_id = %session_id,
                         delta_enabled,
+                        frame_streams_enabled,
                         rtt_ms = sample.rtt_ms,
                         cwnd_bytes = sample.cwnd_bytes,
                         current_mtu = sample.current_mtu,
@@ -985,6 +1027,10 @@ async fn handle_browser_stream(
                         unchanged_skipped = delivery_stats.unchanged_skipped,
                         stale_dropped = delivery_stats.stale_dropped,
                         coalesced_dropped = delivery_stats.coalesced_dropped,
+                        in_flight_reset_frames = delivery_stats.in_flight_reset_frames,
+                        in_flight_reset_bytes = delivery_stats.in_flight_reset_bytes,
+                        in_flight_reset_hold_ms_avg = delivery_stats.avg_reset_hold_ms(),
+                        in_flight_reset_hold_ms_max = delivery_stats.in_flight_reset_hold_ms_max,
                         bytes_sent = delivery_stats.bytes_sent,
                         raw_bytes_saved = delivery_stats.raw_bytes_saved,
                         "browser_quic_stats"
@@ -1002,9 +1048,34 @@ async fn handle_browser_stream(
                 promoted_stale = stale_fallback.take().map(|(frame, _)| frame);
                 None
             }
-            _ = released.notified(), if in_flight.is_some() => {
-                if let Some((seq, captured_at_ms, size, started)) = in_flight.take() {
-                    let elapsed = tokio::time::Instant::now().duration_since(started);
+            _ = async {
+                if let Some(ref f) = in_flight {
+                    tokio::time::sleep_until(f.started + IN_FLIGHT_CANCEL_MIN_AGE).await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            }, if frame_streams_enabled
+                && in_flight.is_some()
+                && pending.is_some()
+                && consecutive_resets < MAX_CONSECUTIVE_IN_FLIGHT_RESETS =>
+            {
+                None
+            }
+            _ = async {
+                if let Some(ref f) = in_flight {
+                    f.released.notified().await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            }, if in_flight.is_some() => {
+                if let Some(done) = in_flight.take() {
+                    consecutive_resets = 0;
+                    if frame_streams_enabled {
+                        if let Some(enc) = &delta_encoder {
+                            enc.lock().unwrap_or_else(|e| e.into_inner()).commit_staged();
+                        }
+                    }
+                    let elapsed = tokio::time::Instant::now().duration_since(done.started);
                     if (dropped > 0 || elapsed >= Duration::from_millis(250))
                         && last_report.is_none_or(|at| at.elapsed() >= Duration::from_secs(5))
                     {
@@ -1015,10 +1086,12 @@ async fn handle_browser_stream(
                             0.0
                         };
                         tracing::info!(
-                            session_id = %session_id, frame_seq = seq, jpeg_bytes = size,
-                            captured_at_ms, transport_hold_ms = elapsed.as_millis() as u64,
+                            session_id = %session_id, frame_seq = done.seq, jpeg_bytes = done.size,
+                            captured_at_ms = done.captured_at_ms,
+                            transport_hold_ms = elapsed.as_millis() as u64,
                             skipped_frames = dropped,
                             stale_dropped = delivery_stats.stale_dropped,
+                            in_flight_reset_frames = delivery_stats.in_flight_reset_frames,
                             rtt_ms = path.rtt.as_millis() as u64,
                             cwnd_bytes = path.cwnd,
                             total_lost_packets = path.lost_packets,
@@ -1090,8 +1163,52 @@ async fn handle_browser_stream(
             }
         }
         if let Some(state) = latest_state {
+            if !state.active && frame_streams_enabled {
+                if let Some(mut cancelled) = in_flight.take() {
+                    if let Some(mut uni) = cancelled.uni_stream.take() {
+                        let _ = uni.reset(BROWSER_FRAME_RESET_CODE.into());
+                    }
+                }
+                consecutive_resets = 0;
+            }
             if send_browser_state(&mut send, &state).await.is_err() {
                 break;
+            }
+        }
+        if frame_streams_enabled && consecutive_resets < MAX_CONSECUTIVE_IN_FLIGHT_RESETS {
+            let should_cancel = in_flight.as_ref().zip(pending.as_ref()).is_some_and(|(cur, next)| {
+                next.frame_seq > cur.seq && cur.started.elapsed() >= IN_FLIGHT_CANCEL_MIN_AGE
+            });
+            if should_cancel {
+                if let Some(mut cancelled) = in_flight.take() {
+                    let hold_ms = cancelled.started.elapsed().as_millis() as u64;
+                    if let Some(mut uni) = cancelled.uni_stream.take() {
+                        let _ = uni.reset(BROWSER_FRAME_RESET_CODE.into());
+                    }
+                    if let Some(enc) = &delta_encoder {
+                        enc.lock().unwrap_or_else(|e| e.into_inner()).cancel_staged();
+                    }
+                    consecutive_resets = consecutive_resets.saturating_add(1);
+                    delivery_stats.in_flight_reset_frames += 1;
+                    delivery_stats.in_flight_reset_bytes += cancelled.size as u64;
+                    delivery_stats.in_flight_reset_hold_ms_sum += hold_ms;
+                    if hold_ms > delivery_stats.in_flight_reset_hold_ms_max {
+                        delivery_stats.in_flight_reset_hold_ms_max = hold_ms;
+                    }
+                    let next_seq = pending.as_ref().map(|p| p.frame_seq).unwrap_or(0);
+                    tracing::info!(
+                        session_id = %session_id,
+                        reset_frame_seq = cancelled.seq,
+                        next_frame_seq = next_seq,
+                        reset_jpeg_bytes = cancelled.size,
+                        reset_is_keyframe = cancelled.is_keyframe,
+                        in_flight_ms = hold_ms,
+                        consecutive_resets,
+                        in_flight_reset_frames = delivery_stats.in_flight_reset_frames,
+                        in_flight_reset_bytes = delivery_stats.in_flight_reset_bytes,
+                        "browser_frame_in_flight_reset"
+                    );
+                }
             }
         }
         if in_flight.is_none() {
@@ -1122,7 +1239,11 @@ async fn handle_browser_stream(
                     let fb_h = frame.frame_height.max(0.0) as u32;
                     let encoded = tokio::task::spawn_blocking(move || {
                         let mut guard = enc_clone.lock().unwrap_or_else(|e| e.into_inner());
-                        guard.encode(raw_jpeg, fb_w, fb_h)
+                        if frame_streams_enabled {
+                            guard.encode_staged(raw_jpeg, fb_w, fb_h)
+                        } else {
+                            guard.encode(raw_jpeg, fb_w, fb_h)
+                        }
                     })
                     .await;
                     let Ok(encoded) = encoded else {
@@ -1140,30 +1261,69 @@ async fn handle_browser_stream(
                             let size = jpeg.len();
                             delivery_stats.full_frames += 1;
                             delivery_stats.bytes_sent += size as u64;
-                            in_flight = Some((
-                                frame.frame_seq,
-                                frame.timestamp_unix_ms,
-                                size,
-                                tokio::time::Instant::now(),
-                            ));
-                            if send_browser_delta_frame(
-                                &mut send,
-                                frame.frame_seq,
-                                frame.timestamp_unix_ms,
-                                full_width,
-                                full_height,
-                                0,
-                                0,
-                                full_width,
-                                full_height,
-                                DELTA_FLAG_KEYFRAME,
-                                jpeg,
-                                Arc::clone(&released),
-                            )
-                            .await
-                            .is_err()
-                            {
-                                break;
+                            let frame_released = Arc::new(Notify::new());
+                            if frame_streams_enabled {
+                                let Ok(mut uni) = conn.open_uni().await else {
+                                    break;
+                                };
+                                if send_browser_delta_frame(
+                                    &mut uni,
+                                    frame.frame_seq,
+                                    frame.timestamp_unix_ms,
+                                    full_width,
+                                    full_height,
+                                    0,
+                                    0,
+                                    full_width,
+                                    full_height,
+                                    DELTA_FLAG_KEYFRAME,
+                                    jpeg,
+                                    Arc::clone(&frame_released),
+                                )
+                                .await
+                                .is_err()
+                                {
+                                    break;
+                                }
+                                let _ = uni.finish();
+                                in_flight = Some(InFlightBrowserFrame {
+                                    seq: frame.frame_seq,
+                                    captured_at_ms: frame.timestamp_unix_ms,
+                                    size,
+                                    started: tokio::time::Instant::now(),
+                                    is_keyframe: true,
+                                    released: frame_released,
+                                    uni_stream: Some(uni),
+                                });
+                            } else {
+                                in_flight = Some(InFlightBrowserFrame {
+                                    seq: frame.frame_seq,
+                                    captured_at_ms: frame.timestamp_unix_ms,
+                                    size,
+                                    started: tokio::time::Instant::now(),
+                                    is_keyframe: true,
+                                    released: Arc::clone(&frame_released),
+                                    uni_stream: None,
+                                });
+                                if send_browser_delta_frame(
+                                    &mut send,
+                                    frame.frame_seq,
+                                    frame.timestamp_unix_ms,
+                                    full_width,
+                                    full_height,
+                                    0,
+                                    0,
+                                    full_width,
+                                    full_height,
+                                    DELTA_FLAG_KEYFRAME,
+                                    jpeg,
+                                    frame_released,
+                                )
+                                .await
+                                .is_err()
+                                {
+                                    break;
+                                }
                             }
                         }
                         crate::browser_delta::EncodedBrowserFrame::Patch {
@@ -1181,30 +1341,69 @@ async fn handle_browser_stream(
                             delivery_stats.bytes_sent += size as u64;
                             delivery_stats.raw_bytes_saved +=
                                 raw_full_bytes.saturating_sub(size) as u64;
-                            in_flight = Some((
-                                frame.frame_seq,
-                                frame.timestamp_unix_ms,
-                                size,
-                                tokio::time::Instant::now(),
-                            ));
-                            if send_browser_delta_frame(
-                                &mut send,
-                                frame.frame_seq,
-                                frame.timestamp_unix_ms,
-                                full_width,
-                                full_height,
-                                x,
-                                y,
-                                w,
-                                h,
-                                0,
-                                jpeg,
-                                Arc::clone(&released),
-                            )
-                            .await
-                            .is_err()
-                            {
-                                break;
+                            let frame_released = Arc::new(Notify::new());
+                            if frame_streams_enabled {
+                                let Ok(mut uni) = conn.open_uni().await else {
+                                    break;
+                                };
+                                if send_browser_delta_frame(
+                                    &mut uni,
+                                    frame.frame_seq,
+                                    frame.timestamp_unix_ms,
+                                    full_width,
+                                    full_height,
+                                    x,
+                                    y,
+                                    w,
+                                    h,
+                                    0,
+                                    jpeg,
+                                    Arc::clone(&frame_released),
+                                )
+                                .await
+                                .is_err()
+                                {
+                                    break;
+                                }
+                                let _ = uni.finish();
+                                in_flight = Some(InFlightBrowserFrame {
+                                    seq: frame.frame_seq,
+                                    captured_at_ms: frame.timestamp_unix_ms,
+                                    size,
+                                    started: tokio::time::Instant::now(),
+                                    is_keyframe: false,
+                                    released: frame_released,
+                                    uni_stream: Some(uni),
+                                });
+                            } else {
+                                in_flight = Some(InFlightBrowserFrame {
+                                    seq: frame.frame_seq,
+                                    captured_at_ms: frame.timestamp_unix_ms,
+                                    size,
+                                    started: tokio::time::Instant::now(),
+                                    is_keyframe: false,
+                                    released: Arc::clone(&frame_released),
+                                    uni_stream: None,
+                                });
+                                if send_browser_delta_frame(
+                                    &mut send,
+                                    frame.frame_seq,
+                                    frame.timestamp_unix_ms,
+                                    full_width,
+                                    full_height,
+                                    x,
+                                    y,
+                                    w,
+                                    h,
+                                    0,
+                                    jpeg,
+                                    frame_released,
+                                )
+                                .await
+                                .is_err()
+                                {
+                                    break;
+                                }
                             }
                         }
                     }
@@ -1212,17 +1411,45 @@ async fn handle_browser_stream(
                     let size = frame.jpeg_frame.len();
                     delivery_stats.full_frames += 1;
                     delivery_stats.bytes_sent += size as u64;
-                    in_flight = Some((
-                        frame.frame_seq,
-                        frame.timestamp_unix_ms,
-                        size,
-                        tokio::time::Instant::now(),
-                    ));
-                    if send_browser_jpeg(&mut send, frame, Arc::clone(&released))
-                        .await
-                        .is_err()
-                    {
-                        break;
+                    let frame_released = Arc::new(Notify::new());
+                    let seq = frame.frame_seq;
+                    let ts = frame.timestamp_unix_ms;
+                    if frame_streams_enabled {
+                        let Ok(mut uni) = conn.open_uni().await else {
+                            break;
+                        };
+                        if send_browser_jpeg(&mut uni, frame, Arc::clone(&frame_released))
+                            .await
+                            .is_err()
+                        {
+                            break;
+                        }
+                        let _ = uni.finish();
+                        in_flight = Some(InFlightBrowserFrame {
+                            seq,
+                            captured_at_ms: ts,
+                            size,
+                            started: tokio::time::Instant::now(),
+                            is_keyframe: true,
+                            released: frame_released,
+                            uni_stream: Some(uni),
+                        });
+                    } else {
+                        in_flight = Some(InFlightBrowserFrame {
+                            seq,
+                            captured_at_ms: ts,
+                            size,
+                            started: tokio::time::Instant::now(),
+                            is_keyframe: true,
+                            released: Arc::clone(&frame_released),
+                            uni_stream: None,
+                        });
+                        if send_browser_jpeg(&mut send, frame, frame_released)
+                            .await
+                            .is_err()
+                        {
+                            break;
+                        }
                     }
                 }
             }
@@ -1233,6 +1460,7 @@ async fn handle_browser_stream(
     tracing::info!(
         session_id = %session_id,
         delta_enabled,
+        frame_streams_enabled,
         rtt_ms = final_sample.rtt_ms,
         cwnd_bytes = final_sample.cwnd_bytes,
         current_mtu = final_sample.current_mtu,
@@ -1246,6 +1474,10 @@ async fn handle_browser_stream(
         unchanged_skipped = delivery_stats.unchanged_skipped,
         stale_dropped = delivery_stats.stale_dropped,
         coalesced_dropped = delivery_stats.coalesced_dropped,
+        in_flight_reset_frames = delivery_stats.in_flight_reset_frames,
+        in_flight_reset_bytes = delivery_stats.in_flight_reset_bytes,
+        in_flight_reset_hold_ms_avg = delivery_stats.avg_reset_hold_ms(),
+        in_flight_reset_hold_ms_max = delivery_stats.in_flight_reset_hold_ms_max,
         bytes_sent = delivery_stats.bytes_sent,
         raw_bytes_saved = delivery_stats.raw_bytes_saved,
         "browser_quic_stats_final"

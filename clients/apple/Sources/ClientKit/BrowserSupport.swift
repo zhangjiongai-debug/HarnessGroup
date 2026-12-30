@@ -341,6 +341,9 @@ struct BrowserFrameStatsTracker: Sendable {
     private(set) var keyframeBytes: UInt64 = 0
     private(set) var deltaBytes: UInt64 = 0
     private(set) var staleDropped: UInt64 = 0
+    private(set) var streamResetCount: UInt64 = 0
+    private(set) var streamResetPartialBytes: UInt64 = 0
+    private(set) var outOfOrderDropped: UInt64 = 0
     private(set) var lastLatencyMs: Int64?
     private(set) var maxLatencyMs: Int64 = 0
     private var latencySumMs: Int64 = 0
@@ -378,6 +381,15 @@ struct BrowserFrameStatsTracker: Sendable {
         staleDropped &+= count
     }
 
+    mutating func recordStreamReset(partialBytes: Int) {
+        streamResetCount &+= 1
+        streamResetPartialBytes &+= UInt64(max(0, partialBytes))
+    }
+
+    mutating func recordOutOfOrderDropped(_ count: UInt64 = 1) {
+        outOfOrderDropped &+= count
+    }
+
     mutating func shouldReport(nowUptime: TimeInterval, interval: TimeInterval = 5.0) -> Bool {
         if lastReportUptime == 0 {
             lastReportUptime = nowUptime
@@ -390,7 +402,12 @@ struct BrowserFrameStatsTracker: Sendable {
         return false
     }
 
-    func diagFields(sessionID: String, workerID: String, deltaEnabled: Bool) -> [String: Any] {
+    func diagFields(
+        sessionID: String,
+        workerID: String,
+        deltaEnabled: Bool,
+        frameStreamsEnabled: Bool = false
+    ) -> [String: Any] {
         let deltaRatioPct = totalFrames > 0 ? Double(deltaFrameCount) * 100.0 / Double(totalFrames) : 0.0
         let avgKeyBytes = keyframeCount > 0 ? keyframeBytes / keyframeCount : 0
         let avgDeltaBytes = deltaFrameCount > 0 ? deltaBytes / deltaFrameCount : 0
@@ -399,6 +416,7 @@ struct BrowserFrameStatsTracker: Sendable {
             "session_id": sessionID,
             "worker_id": workerID,
             "delta_enabled": deltaEnabled,
+            "frame_streams_enabled": frameStreamsEnabled,
             "total_frames": totalFrames,
             "keyframe_count": keyframeCount,
             "delta_frame_count": deltaFrameCount,
@@ -407,6 +425,9 @@ struct BrowserFrameStatsTracker: Sendable {
             "avg_keyframe_bytes": avgKeyBytes,
             "avg_delta_bytes": avgDeltaBytes,
             "stale_dropped": staleDropped,
+            "stream_reset_count": streamResetCount,
+            "stream_reset_partial_bytes": streamResetPartialBytes,
+            "out_of_order_dropped": outOfOrderDropped,
             "avg_frame_age_ms": avgAgeMs,
             "max_frame_age_ms": maxLatencyMs,
         ]
