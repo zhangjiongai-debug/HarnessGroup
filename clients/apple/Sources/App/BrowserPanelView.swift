@@ -124,12 +124,83 @@ private final class BrowserFrameDecoder: @unchecked Sendable {
     }
 }
 
+/// Replaced atomically. These pixels never enter the reliable delta compositor.
+struct BrowserDragPreview {
+    let image: NSImage
+    let patch: BrowserFramePatchDTO
+    let sequence: UInt64
+}
+
 /// Publishes live screencast frames received over Control Plane -> Worker without re-rendering the entire app.
 @MainActor
 final class RemoteBrowserFrameModel: ObservableObject {
     @Published var image: NSImage?
     @Published var size = CGSize(width: 1280, height: 860)
     @Published var frames: UInt64 = 0
+    @Published private(set) var preview: BrowserDragPreview?
+    @Published private(set) var synchronizing = false
+    private var scene: UInt64 = 0
+    private var feedbackCheck: Task<Void, Never>?
+    private var draggingSince: TimeInterval?
+    private var lastFeedback: TimeInterval = 0
+    private var lastMove: TimeInterval = 0
+    private var updates = 0
+    private var regions = 0
+    private var longestGap: TimeInterval = 0
+    var pointerDown: Bool { draggingSince != nil }
+    var displayedSequence: UInt64 { max(frames, preview?.sequence ?? 0) }
+
+    func track(_ input: BrowserInputEventDTO, sessionID: String) {
+        let now = ProcessInfo.processInfo.systemUptime
+        switch input.kind {
+        case .mousePressed:
+            endTracking()
+            draggingSince = now
+            lastFeedback = now
+            updates = 0
+            regions = 0
+            longestGap = 0
+        case .mouseMoved where pointerDown:
+            lastMove = now
+            guard feedbackCheck == nil else { return }
+            feedbackCheck = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                    guard !Task.isCancelled, let self, self.pointerDown else { return }
+                    let now = ProcessInfo.processInfo.systemUptime
+                    let behind = now - self.lastMove < 0.35 && now - self.lastFeedback > 0.5
+                    if self.synchronizing != behind { self.synchronizing = behind }
+                }
+            }
+        case .mouseReleased:
+            if let start = draggingSince, feedbackCheck != nil {
+                ClientDiag.log("browser_drag_feedback", fields: [
+                    "session_id": sessionID, "duration_ms": Int((now-start)*1000),
+                    "published_updates": updates, "region_updates": regions,
+                    "max_gap_ms": Int(max(longestGap, now-lastFeedback)*1000)
+                ])
+            }
+            endTracking()
+        default: break
+        }
+    }
+
+    func endTracking() {
+        feedbackCheck?.cancel()
+        feedbackCheck = nil
+        draggingSince = nil
+        if synchronizing { synchronizing = false }
+    }
+
+    private func feedback(region: Bool) {
+        guard pointerDown else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        longestGap = max(longestGap, now-lastFeedback)
+        lastFeedback = now
+        updates += 1
+        if region { regions += 1 }
+        if synchronizing { synchronizing = false }
+    }
 
     private let decoder = BrowserFrameDecoder()
     private var generation: UInt64 = 0
@@ -142,6 +213,18 @@ final class RemoteBrowserFrameModel: ObservableObject {
         timestampUnixMs: Int64 = 0,
         patch: BrowserFramePatchDTO? = nil
     ) {
+        if let patch, patch.isRegion {
+            guard scene > 0, frames >= scene, seq > displayedSequence,
+                  width == size.width, height == size.height,
+                  let image = NSImage(data: jpegData) else { return }
+            preview = BrowserDragPreview(image: image, patch: patch, sequence: seq)
+            feedback(region: true)
+            return
+        }
+        if patch?.startsScene == true {
+            scene = seq
+            preview = nil
+        }
         decoder.enqueue(
             jpegData: jpegData,
             width: width,
@@ -154,6 +237,8 @@ final class RemoteBrowserFrameModel: ObservableObject {
                 guard let self, self.generation == gen else { return }
                 if frameSeq > 0 && frameSeq < self.frames { return }
                 guard let decoded else { return }
+                if frameSeq > self.displayedSequence { self.feedback(region: false) }
+                if let preview = self.preview, frameSeq >= preview.sequence { self.preview = nil }
                 self.image = decoded
                 if w > 0 && h > 0 {
                     self.size = CGSize(width: w, height: h)
@@ -164,6 +249,9 @@ final class RemoteBrowserFrameModel: ObservableObject {
     }
 
     func reset() {
+        endTracking()
+        scene = 0
+        preview = nil
         generation = decoder.reset()
         image = nil
         size = CGSize(width: 1280, height: 860)
@@ -245,7 +333,7 @@ struct BrowserPanelView: View {
                     .foregroundStyle(.primary)
             }
             if width >= 340 {
-                Text(controlLabel)
+                Text(frames.synchronizing ? "画面同步中…" : controlLabel)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .fixedSize()
@@ -334,6 +422,7 @@ struct BrowserPanelView: View {
         } else if page != nil || store.hasPendingBrowserTakeover {
             RemoteBrowserCanvas(
                 image: frames.image,
+                preview: frames.preview,
                 pageSize: frames.size,
                 mode: store.browserInputMode,
                 onInput: { input in store.sendBrowserInput(input) }
@@ -390,6 +479,7 @@ private struct BrowserPanelChrome: ViewModifier {
 /// Draws the latest remote JPEG screencast frame and forwards mouse / wheel / keyboard / IME input when interactive.
 struct RemoteBrowserCanvas: NSViewRepresentable {
     var image: NSImage?
+    var preview: BrowserDragPreview?
     var pageSize: CGSize
     var mode: BrowserInputMode
     var onInput: (BrowserInputEventDTO) -> Void
@@ -400,6 +490,7 @@ struct RemoteBrowserCanvas: NSViewRepresentable {
 
     func updateNSView(_ view: RemoteBrowserCanvasView, context: Context) {
         view.image = image
+        view.preview = preview
         view.pageSize = pageSize
         view.onInput = onInput
         if view.mode != mode {
@@ -414,6 +505,7 @@ struct RemoteBrowserCanvas: NSViewRepresentable {
 
 final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     var image: NSImage?
+    var preview: BrowserDragPreview?
     var pageSize = CGSize(width: 1280, height: 860)
     var mode: BrowserInputMode = .preview {
         didSet {
@@ -478,6 +570,16 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
             respectFlipped: true,
             hints: [.interpolation: activeDragButton != nil ? NSImageInterpolation.medium : NSImageInterpolation.high]
         )
+        if let preview {
+            let patch = preview.patch
+            let scaleX = pageRect.width / CGFloat(patch.fullWidth)
+            let scaleY = pageRect.height / CGFloat(patch.fullHeight)
+            let rect = CGRect(x: pageRect.minX + CGFloat(patch.x) * scaleX,
+                              y: pageRect.minY + CGFloat(patch.y) * scaleY,
+                              width: CGFloat(patch.width) * scaleX, height: CGFloat(patch.height) * scaleY)
+            preview.image.draw(in: rect, from: .zero, operation: .copy, fraction: 1,
+                               respectFlipped: true, hints: [.interpolation: NSImageInterpolation.medium])
+        }
         if interactive {
             NSColor.systemOrange.setStroke()
             let path = NSBezierPath(rect: pageRect.insetBy(dx: 1, dy: 1))

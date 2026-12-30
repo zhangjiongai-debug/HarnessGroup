@@ -314,6 +314,7 @@ struct ClientKitTestRunner {
         try testRelayStreamAndQuicDefaultDisabled()
         try testNatPunchStunCodecAndDTO()
         try testBrowserDeltaCodecCompositorAndStats()
+        testBrowserPathQuality()
         try testDiagnosticsExportAndBundle()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
@@ -2169,6 +2170,26 @@ extension ClientKitTestRunner {
         print("NAT punch STUN codec & DTO tests passed!")
     }
 
+    static func testBrowserPathQuality() {
+        var quality = BrowserPathQuality()
+        precondition(!quality.direct(seq: 1, age: -2, uptime: 0, busy: false))
+        precondition(!quality.direct(seq: 2, age: 1650, uptime: 1, busy: false))
+        precondition(!quality.direct(seq: 2, age: 1650, uptime: 2, busy: false))
+        precondition(!quality.direct(seq: 3, age: 1500, uptime: 3, busy: false))
+        precondition(!quality.direct(seq: 4, age: 1500, uptime: 4, busy: true))
+        precondition(quality.direct(seq: 5, age: 1500, uptime: 5, busy: false))
+        precondition(!quality.betterRelay(seq: 4, age: 300, busy: false))
+        precondition(!quality.betterRelay(seq: 6, age: 300, busy: false))
+        precondition(!quality.betterRelay(seq: 7, age: 300, busy: false))
+        precondition(!quality.betterRelay(seq: 8, age: 300, busy: true))
+        precondition(!quality.betterRelay(seq: 9, age: 300, busy: false))
+        precondition(!quality.betterRelay(seq: 10, age: 300, busy: false))
+        precondition(quality.betterRelay(seq: 11, age: 300, busy: false))
+        precondition(!quality.direct(seq: 12, age: 1700, uptime: 10, busy: false))
+        precondition(!quality.direct(seq: 13, age: 180, uptime: 55, busy: false))
+        precondition(!quality.betterRelay(seq: 14, age: 75, busy: false))
+    }
+
     static func testBrowserDeltaCodecCompositorAndStats() throws {
         func makeSolidJPEG(width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8) -> Data {
             var rgba = [UInt8](repeating: 0, count: width * height * 4)
@@ -2235,6 +2256,39 @@ extension ClientKitTestRunner {
         let oobPatch = BrowserFramePatchDTO(fullWidth: 64, fullHeight: 64, x: 60, y: 0, width: 16, height: 16, isKeyframe: false)
         let oobWire = BrowserDeltaFrameCodec.encode(seq: 12, timestampUnixMs: 0, patch: oobPatch, jpeg: bluePatchJpeg)
         precondition(BrowserDeltaFrameCodec.decode(oobWire, sessionID: "s") == nil)
+
+        // Loss and reordering must never change the reference used for reliable patches.
+        func region(_ seq: UInt64, id: UInt64 = 7, scene: UInt64 = 10, width: Int = 64) -> Data {
+            var packet = Data()
+            for n in [id, scene] {
+                var value = n.bigEndian
+                withUnsafeBytes(of: &value) { packet.append(contentsOf: $0) }
+            }
+            var patch = dirtyPatch
+            patch.isRegion = true
+            patch.fullWidth = width
+            packet.append(BrowserDeltaFrameCodec.encode(seq: seq, timestampUnixMs: 0, patch: patch, jpeg: bluePatchJpeg))
+            return packet
+        }
+        let gate = BrowserRegionGate(subscription: 7)
+        var page = BrowserPageStateDTO()
+        page.active = true
+        gate.observe(state: page)
+        precondition(gate.accept(region(11), sessionID: "s") == nil)
+        var sceneKey = keyPatch
+        sceneKey.startsScene = true
+        let sceneWire = BrowserDeltaFrameCodec.encode(seq: 10, timestampUnixMs: 0, patch: sceneKey, jpeg: redKey)
+        gate.observe(frame: BrowserDeltaFrameCodec.decode(sceneWire, sessionID: "s")!)
+        precondition(gate.accept(region(12, id: 8), sessionID: "s") == nil)
+        precondition(gate.accept(region(12, scene: 9), sessionID: "s") == nil)
+        precondition(gate.accept(region(12, width: 65), sessionID: "s") == nil)
+        precondition(gate.accept(region(12), sessionID: "s")?.framePatch?.isRegion == true)
+        gate.observe(frame: decodedDelta!)
+        precondition(gate.accept(region(11), sessionID: "s") == nil)
+        precondition(gate.accept(region(12), sessionID: "s") == nil)
+        page.url = "https://example.invalid/next"
+        gate.observe(state: page)
+        precondition(gate.accept(region(13), sessionID: "s") == nil)
 
         // 2. Compositor applies keyframe then flips top-left patch y into CoreGraphics coordinates.
         var compositor = BrowserFrameCompositor()

@@ -3608,6 +3608,7 @@ extension EndpointStore {
             "worker_id": quicSession.workerId,
             "nat_punched": quicSession.isNatPunched,
             "delta_enabled": quicSession.deltaEnabled,
+            "regions_enabled": quicSession.regionSubscription != nil,
             "candidate_count": prepared.info.addrs.count,
             "duration_ms": elapsedMs,
         ])
@@ -3621,6 +3622,7 @@ extension EndpointStore {
         let revision = selectionRevision
         browserStreamTask = Task {
             var failures = 0
+            var preferRelayUntil: TimeInterval = 0
             while !Task.isCancelled {
                 guard selectionRevision == revision, selectedSessionID == sessionID, client === activeClient else { return }
 
@@ -3629,7 +3631,8 @@ extension EndpointStore {
                 if let promoted = pendingPromotedQuicBrowser {
                     pendingPromotedQuicBrowser = nil
                     directSession = promoted
-                } else if isQuicDirectEnabled(for: selectedEndpointID) {
+                } else if isQuicDirectEnabled(for: selectedEndpointID),
+                          ProcessInfo.processInfo.systemUptime >= preferRelayUntil {
                     let preferredWorker = resolvePreferredBrowserWorkerID()
                     do {
                         directSession = try await Self.dialDirectBrowserSession(
@@ -3651,6 +3654,9 @@ extension EndpointStore {
                         quicSession.close()
                         return
                     }
+                    var quality = BrowserPathQuality()
+                    var trial: Task<Void, Never>?
+                    defer { trial?.cancel() }
                     activeQuicBrowser = quicSession
                     browserTransportMode = quicSession.isNatPunched ? "NAT 打洞直连" : "QUIC 直连"
                     do {
@@ -3659,11 +3665,47 @@ extension EndpointStore {
                                 quicSession.close()
                                 return
                             }
+                            if activeQuicBrowser !== quicSession { break }
                             failures = 0
                             if let st = ev.state {
                                 applyBrowserState(st, activateIfActive: false)
                             }
                             if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
+                                let age = Int64(Date().timeIntervalSince1970 * 1000) - ev.timestampUnixMs
+                                if quality.direct(seq: ev.frameSeq, age: age,
+                                                  uptime: ProcessInfo.processInfo.systemUptime,
+                                                  busy: browserFrames.pointerDown || browserInputDrainTask != nil) {
+                                    trial?.cancel()
+                                    trial = Task { @MainActor in
+                                        let samples = Task { @MainActor in
+                                            do {
+                                                for try await sample in client.subscribeBrowser(sessionID: sessionID) {
+                                                    guard !Task.isCancelled, activeQuicBrowser === quicSession,
+                                                          selectionRevision == revision, selectedSessionID == sessionID,
+                                                          client === activeClient else { return }
+                                                    guard let data = sample.jpegFrame, !data.isEmpty else { continue }
+                                                    let age = Int64(Date().timeIntervalSince1970 * 1000) - sample.timestampUnixMs
+                                                    guard quality.betterRelay(seq: sample.frameSeq, age: age,
+                                                        busy: browserFrames.pointerDown || browserInputDrainTask != nil)
+                                                    else { continue }
+                                                    // No unacknowledged UI gesture crosses a voluntary switch.
+                                                    preferRelayUntil = ProcessInfo.processInfo.systemUptime + 60
+                                                    activeQuicBrowser = nil
+                                                    browserFrames.update(jpegData: data, width: sample.frameWidth,
+                                                        height: sample.frameHeight, seq: sample.frameSeq,
+                                                        timestampUnixMs: sample.timestampUnixMs)
+                                                    ClientDiag.log("browser_path_switched", fields: [
+                                                        "session_id": sessionID, "reason": "fresher_relay", "relay_age_ms": age
+                                                    ])
+                                                    quicSession.close()
+                                                    return
+                                                }
+                                            } catch { /* Probe failure leaves the active path intact. */ }
+                                        }
+                                        try? await Task.sleep(nanoseconds: 4_000_000_000)
+                                        samples.cancel()
+                                    }
+                                }
                                 let w = ev.frameWidth > 0 ? ev.frameWidth : (browserState?.viewportWidth ?? 1280)
                                 let h = ev.frameHeight > 0 ? ev.frameHeight : (browserState?.viewportHeight ?? 860)
                                 browserFrames.update(
@@ -3677,7 +3719,7 @@ extension EndpointStore {
                             }
                         }
                     } catch {
-                        if Task.isCancelled || RunStreamSupport.isCancellation(error) {
+                        if Task.isCancelled || (activeQuicBrowser === quicSession && RunStreamSupport.isCancellation(error)) {
                             quicSession.close()
                             return
                         }
@@ -3724,6 +3766,8 @@ extension EndpointStore {
                 if isQuicDirectEnabled(for: selectedEndpointID) {
                     let endpointID = selectedEndpointID
                     upgradeTask = Task { @MainActor in
+                        let cooldown = preferRelayUntil - ProcessInfo.processInfo.systemUptime
+                        if cooldown > 0 { try? await Task.sleep(nanoseconds: UInt64(cooldown * 1_000_000_000)) }
                         let delays: [UInt64] = [1_500_000_000, 3_500_000_000, 7_000_000_000, 15_000_000_000]
                         for delayNs in delays {
                             try? await Task.sleep(nanoseconds: delayNs)
@@ -3733,6 +3777,7 @@ extension EndpointStore {
                                   self.activeClient === client,
                                   self.isQuicDirectEnabled(for: endpointID)
                             else { return }
+                            if self.browserFrames.pointerDown || self.browserInputDrainTask != nil { continue }
                             let workerHint = self.resolvePreferredBrowserWorkerID()
                             if let promoted = try? await Self.dialDirectBrowserSession(
                                 client: client,
@@ -3742,6 +3787,10 @@ extension EndpointStore {
                                 if Task.isCancelled || relayAbortFlag.isSet {
                                     promoted.close()
                                     return
+                                }
+                                if self.browserFrames.pointerDown || self.browserInputDrainTask != nil {
+                                    promoted.close()
+                                    continue
                                 }
                                 self.pendingPromotedQuicBrowser = promoted
                                 relayAbortFlag.set()
@@ -3783,6 +3832,7 @@ extension EndpointStore {
         activeQuicBrowser?.close()
         activeQuicBrowser = nil
         browserInputQueue = BrowserInputQueue()
+        browserFrames.endTracking()
         if browserInputError != nil { browserInputError = nil }
         browserInputDrainTask?.cancel()
         browserInputDrainTask = nil
@@ -3793,12 +3843,14 @@ extension EndpointStore {
     func setBrowserController(_ controller: BrowserControllerDTO) {
         guard activeClient != nil, !selectedSessionID.isEmpty else { return }
         if controller == .user { browserFloatDismissed = false }
+        if controller == .ai { browserFrames.endTracking() }
         browserInputQueue.setController(controller)
         drainBrowserInput()
     }
 
     func sendBrowserInput(_ input: BrowserInputEventDTO) {
         guard activeClient != nil, !selectedSessionID.isEmpty else { return }
+        browserFrames.track(input, sessionID: selectedSessionID)
         browserInputQueue.enqueue(input, mode: browserInputMode, direct: activeQuicBrowser != nil)
         drainBrowserInput()
     }
@@ -3857,7 +3909,7 @@ extension EndpointStore {
                 if self.browserInputError != nil { self.browserInputError = nil }
                 ClientDiag.log("browser_input_sent", fields: [
                     "session_id": sid, "action": action, "transport": direct == nil ? "relay" : "quic",
-                    "frame_seq": self.browserFrames.frames,
+                    "frame_seq": self.browserFrames.displayedSequence,
                 ])
             }
         }

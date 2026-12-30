@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use crate::browser_interaction::{self as interaction, Budget, Drag};
+use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::sync::{broadcast, Notify};
+use tokio::sync::{broadcast, watch, Semaphore};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -59,6 +60,7 @@ pub struct QuicServerAdvertised {
 pub struct BrowserStreamCoordinator {
     browser: Arc<BrowserManager>,
     sessions: Mutex<HashMap<String, (usize, bool)>>,
+    last_probe: Mutex<HashMap<String, tokio::time::Instant>>,
 }
 
 impl BrowserStreamCoordinator {
@@ -66,6 +68,7 @@ impl BrowserStreamCoordinator {
         Self {
             browser,
             sessions: Mutex::new(HashMap::new()),
+            last_probe: Mutex::new(HashMap::new()),
         }
     }
 
@@ -107,6 +110,12 @@ impl BrowserStreamCoordinator {
     }
 
     pub async fn set_relay_streaming(&self, session_id: &str, enabled: bool) {
+        if !enabled {
+            self.last_probe
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(session_id.trim());
+        }
         let sid = session_id.trim();
         if sid.is_empty() {
             return;
@@ -132,6 +141,10 @@ impl BrowserStreamCoordinator {
     }
 
     pub async fn clear_all_relay_streaming(&self) {
+        self.last_probe
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         let to_stop: Vec<String> = {
             let mut guard = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
             let mut stop = Vec::new();
@@ -151,6 +164,28 @@ impl BrowserStreamCoordinator {
         }
     }
 
+    // Sparse samples only when a relay subscriber actually exists alongside
+    // QUIC. A normal direct session never sends JPEGs through Control.
+    pub fn forward_relay_frame(&self, session_id: &str) -> bool {
+        let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        match sessions.get(session_id) {
+            Some((0, _)) | None => true,
+            Some((_, false)) => false,
+            Some((_, true)) => {
+                let mut times = self.last_probe.lock().unwrap_or_else(|e| e.into_inner());
+                if times
+                    .get(session_id)
+                    .is_some_and(|t| t.elapsed() < Duration::from_millis(400))
+                {
+                    return false;
+                }
+                times.insert(session_id.to_owned(), tokio::time::Instant::now());
+                true
+            }
+        }
+    }
+
+    #[cfg(test)]
     pub fn has_quic_subscriber(&self, session_id: &str) -> bool {
         let guard = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
         guard.get(session_id).is_some_and(|(q, _)| *q > 0)
@@ -188,6 +223,8 @@ struct StreamOpenHeader {
     shell: String,
     #[serde(default)]
     supports_delta: bool,
+    #[serde(default)]
+    supports_regions: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -207,6 +244,8 @@ struct StreamOpenAck {
     cwd: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     delta_enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    region_subscription: Option<u64>,
 }
 
 impl StreamOpenAck {
@@ -220,6 +259,7 @@ impl StreamOpenAck {
             shell: None,
             cwd: None,
             delta_enabled: None,
+            region_subscription: None,
         }
     }
 
@@ -233,6 +273,7 @@ impl StreamOpenAck {
             shell: None,
             cwd: None,
             delta_enabled: None,
+            region_subscription: None,
         }
     }
 }
@@ -395,6 +436,8 @@ impl QuicDirectServer {
                 .try_into()
                 .map_err(|e| anyhow!("idle timeout: {e}"))?,
         ));
+        // Only fresh, single-packet drag previews use DATAGRAM. Never queue a video backlog.
+        transport.datagram_send_buffer_size(interaction::MAX_REGION);
         transport.max_concurrent_bidi_streams(256u32.into());
         server_config.transport_config(Arc::new(transport));
 
@@ -651,6 +694,7 @@ async fn handle_stream(
                 ctx,
                 header.session_id,
                 header.supports_delta,
+                header.supports_regions,
                 shutdown,
             )
             .await
@@ -831,12 +875,16 @@ async fn handle_browser_stream(
     ctx: Arc<ServerContext>,
     session_id: String,
     supports_delta: bool,
+    supports_regions: bool,
     shutdown: CancellationToken,
 ) -> Result<()> {
     let session_id = session_id.trim().to_string();
     if session_id.is_empty() {
-        write_json_frame(&mut send, &StreamOpenAck::err("invalid_request", "session_id required"))
-            .await?;
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err("invalid_request", "session_id required"),
+        )
+        .await?;
         let _ = send.finish();
         return Ok(());
     }
@@ -846,6 +894,12 @@ async fn handle_browser_stream(
     if delta_enabled {
         ack.delta_enabled = Some(true);
     }
+    // Bind unordered datagrams to this authenticated browser stream. Other services
+    // and peers without negotiated DATAGRAM support keep the existing wire format.
+    let subscription =
+        (delta_enabled && supports_regions && conn.max_datagram_size().is_some_and(|n| n >= 900))
+            .then(|| send.id().index() + 1);
+    ack.region_subscription = subscription;
     write_json_frame(&mut send, &ack).await?;
 
     struct ActiveBrowserGuard {
@@ -876,11 +930,13 @@ async fn handle_browser_stream(
     let initial_state = ctx.browser.page_state(&session_id).await;
     send_browser_state(&mut send, &initial_state).await?;
 
+    let (drag_tx, mut drag_rx) = watch::channel(Drag::default());
     let browser_in = Arc::clone(&ctx.browser);
     let sid_in = session_id.clone();
     let read_task = tokio::spawn(async move {
         loop {
-            let Ok((frame_type, payload)) = read_typed_frame(&mut recv, MAX_FRAME_BYTES).await else {
+            let Ok((frame_type, payload)) = read_typed_frame(&mut recv, MAX_FRAME_BYTES).await
+            else {
                 break;
             };
             if frame_type != FRAME_JSON_OR_DATA {
@@ -895,6 +951,9 @@ async fn handle_browser_stream(
                         "user" | "BROWSER_CONTROLLER_USER" => BrowserController::User,
                         _ => BrowserController::Ai,
                     };
+                    if ctrl != BrowserController::User {
+                        drag_tx.send_replace(Drag::default());
+                    }
                     browser_in
                         .apply_command(BrowserCommand {
                             session_id: sid_in.clone(),
@@ -907,13 +966,27 @@ async fn handle_browser_stream(
                 }
                 "input" => {
                     if let Some(inp) = cmd.input {
+                        let input = inp.into_proto();
+                        if matches!(
+                            input.kind(),
+                            BrowserInputKind::MousePressed
+                                | BrowserInputKind::MouseReleased
+                                | BrowserInputKind::MouseMoved
+                                | BrowserInputKind::Close
+                        ) {
+                            drag_tx.send_if_modified(|d| {
+                                let before = d.pressed;
+                                d.update(&input);
+                                before != d.pressed
+                            });
+                        }
                         browser_in
                             .apply_command(BrowserCommand {
                                 session_id: sid_in.clone(),
                                 kind: BrowserCommandKind::Input as i32,
                                 controller: 0,
                                 streaming: false,
-                                input: Some(inp.into_proto()),
+                                input: Some(input),
                             })
                             .await;
                     }
@@ -935,18 +1008,30 @@ async fn handle_browser_stream(
     });
 
     let mut read_done = read_task;
-    // A successful QUIC write only means "buffered". Keep one JPEG in Quinn's send
-    // buffer and one replaceable candidate here, independently for each subscriber.
-    let released = Arc::new(Notify::new());
-    let mut in_flight: Option<(u64, i64, usize, tokio::time::Instant)> = None;
+    // Quinn releases contiguous acknowledged prefixes. Count every release:
+    // Notify would collapse multiple ACKs arriving in a single packet.
+    let released = Arc::new(Semaphore::new(0));
+    let mut in_flight: VecDeque<(u64, i64, usize, tokio::time::Instant)> = VecDeque::new();
+    let mut page = initial_state;
+    let mut scene = 0u64;
+    let mut region_count = 0u64;
+    let mut region_bytes = 0u64;
+    let mut last_region = None::<tokio::time::Instant>;
+    let mut region_seq = 0u64;
+    let mut lossy = false;
+    let mut recent_limit = None::<(usize, tokio::time::Instant)>;
+    let mut refinements = 0u64;
+    let mut needs_detail = false;
+    let mut last_change = tokio::time::Instant::now();
+    let mut last_sent = (0u64, 0i64);
+    let mut slow_drag_until = None::<tokio::time::Instant>;
     let mut pending: Option<BrowserStreamEvent> = None;
     let mut stale_fallback: Option<(BrowserStreamEvent, tokio::time::Instant)> = None;
     let mut last_frame_rx_at: Option<tokio::time::Instant> = None;
     let mut dropped = 0u64;
     let mut last_report: Option<tokio::time::Instant> = None;
-    let delta_encoder = delta_enabled.then(|| {
-        Arc::new(Mutex::new(crate::browser_delta::BrowserDeltaEncoder::new()))
-    });
+    let delta_encoder = delta_enabled
+        .then(|| Arc::new(Mutex::new(crate::browser_delta::BrowserDeltaEncoder::new())));
     let mut quic_stats_tracker = QuicStatsTracker::new(&conn.stats().path);
     let mut delivery_stats = BrowserFrameDeliveryStats::default();
     let mut last_stats_events = 0u64;
@@ -956,14 +1041,37 @@ async fn handle_browser_stream(
 
     loop {
         let mut promoted_stale: Option<BrowserStreamEvent> = None;
+        let mut refine_now = false;
+        let allow_detail = needs_detail
+            && !drag_rx.borrow().pressed
+            && in_flight.is_empty()
+            && pending.is_none()
+            && stale_fallback.is_none();
+        let resume_at = slow_drag_until.unwrap_or(last_change);
+
         let first = tokio::select! {
             _ = shutdown.cancelled() => break,
             _ = &mut read_done => break,
+            changed = drag_rx.changed() => {
+                if changed.is_err() { break; }
+                slow_drag_until = None;
+                if !drag_rx.borrow().pressed { last_change = tokio::time::Instant::now(); }
+                None
+            }
+            _ = tokio::time::sleep_until(resume_at), if slow_drag_until.is_some() && pending.is_some() => {
+                slow_drag_until = None;
+                None
+            }
+            _ = tokio::time::sleep_until(last_change + Duration::from_millis(650)), if allow_detail => {
+                refine_now = true;
+                None
+            }
             _ = stats_tick.tick() => {
                 let total_events = delivery_stats.total_events();
                 if total_events > last_stats_events {
                     last_stats_events = total_events;
                     let sample = quic_stats_tracker.sample(&conn.stats().path);
+                    lossy = sample.interval_sent_packets >= 10 && sample.interval_loss_pct >= 5.0;
                     tracing::info!(
                         session_id = %session_id,
                         delta_enabled,
@@ -987,6 +1095,7 @@ async fn handle_browser_stream(
                         coalesced_dropped = delivery_stats.coalesced_dropped,
                         bytes_sent = delivery_stats.bytes_sent,
                         raw_bytes_saved = delivery_stats.raw_bytes_saved,
+                        regions_enabled = subscription.is_some(), region_count, region_bytes, refinements,
                         "browser_quic_stats"
                     );
                 }
@@ -998,13 +1107,18 @@ async fn handle_browser_stream(
                 } else {
                     std::future::pending::<()>().await;
                 }
-            }, if stale_fallback.is_some() && in_flight.is_none() => {
+            }, if stale_fallback.is_some() && in_flight.is_empty() => {
                 promoted_stale = stale_fallback.take().map(|(frame, _)| frame);
                 None
             }
-            _ = released.notified(), if in_flight.is_some() => {
-                if let Some((seq, captured_at_ms, size, started)) = in_flight.take() {
+            permit = released.acquire(), if !in_flight.is_empty() => {
+                let Ok(permit) = permit else { break; };
+                permit.forget();
+                if let Some((seq, captured_at_ms, size, started)) = in_flight.pop_front() {
                     let elapsed = tokio::time::Instant::now().duration_since(started);
+                    if let Some(limit) = Budget::slow_release(size, elapsed) {
+                        recent_limit = Some((limit, tokio::time::Instant::now()));
+                    }
                     if (dropped > 0 || elapsed >= Duration::from_millis(250))
                         && last_report.is_none_or(|at| at.elapsed() >= Duration::from_secs(5))
                     {
@@ -1048,13 +1162,21 @@ async fn handle_browser_stream(
             }
             if let Some(state) = event.state.take() {
                 let active = state.active;
-                latest_state = Some(state);
-                if !active {
+                if interaction::scene_changed(&page, &state) || !active {
+                    scene = 0;
+                    region_seq = 0;
+                    last_region = None;
+                    needs_detail = false;
+                    slow_drag_until = None;
                     pending = None;
                     stale_fallback = None;
                     if let Some(enc) = &delta_encoder {
                         enc.lock().unwrap_or_else(|e| e.into_inner()).reset();
                     }
+                }
+                page = state;
+                latest_state = Some(page.clone());
+                if !active {
                     return;
                 }
             }
@@ -1094,13 +1216,68 @@ async fn handle_browser_stream(
                 break;
             }
         }
-        if in_flight.is_none() {
+        let drag = *drag_rx.borrow();
+        let dragging = drag.pressed && page.controller == BrowserController::User as i32;
+        let path = conn.stats().path;
+        let budget = Budget::new(
+            path.rtt,
+            path.cwnd,
+            lossy,
+            interaction::interactive(&page),
+            dragging,
+        );
+        // This path runs even while an earlier reliable full frame is still in flight.
+        // It never mutates the reference used for reliable JPEG differences.
+        if let (Some(id), Some(frame), Some(limit)) =
+            (subscription, &pending, conn.max_datagram_size())
+        {
+            if dragging
+                && scene != 0
+                && frame.frame_seq > region_seq
+                && last_region.is_none_or(|t| t.elapsed() >= Duration::from_millis(45))
+            {
+                last_region = Some(tokio::time::Instant::now());
+                let raw = frame.jpeg_frame.clone();
+                let viewport = (frame.frame_width, frame.frame_height);
+                let seq = frame.frame_seq;
+                let ts = frame.timestamp_unix_ms;
+                let packet = tokio::task::spawn_blocking(move || {
+                    interaction::region_packet(&raw, viewport, drag, id, scene, seq, ts, limit)
+                })
+                .await;
+                if let Ok(Some(data)) = packet {
+                    let len = data.len();
+                    if conn.send_datagram(data.into()).is_ok() {
+                        region_seq = seq;
+                        region_count += 1;
+                        region_bytes += len as u64;
+                    }
+                }
+            }
+        }
+        if slow_drag_until.is_some_and(|t| t <= tokio::time::Instant::now()) || !dragging {
+            slow_drag_until = None;
+        }
+        let outstanding = in_flight.iter().map(|x| x.2).sum();
+        let can_send = if delta_enabled {
+            budget.can_send(
+                in_flight.len(),
+                outstanding,
+                in_flight.iter().map(|x| x.2).max().unwrap_or_default(),
+            )
+        } else {
+            in_flight.is_empty()
+        };
+        if can_send && (slow_drag_until.is_none() || promoted_stale.is_some()) {
             let frame_to_send = if let Some(frame) = pending.take() {
                 let now_ms = crate::updater::now_unix_ms();
-                let stream_is_active = last_frame_rx_at
-                    .is_some_and(|at| at.elapsed() < ACTIVE_STREAM_WINDOW);
+                let stream_is_active =
+                    last_frame_rx_at.is_some_and(|at| at.elapsed() < ACTIVE_STREAM_WINDOW);
                 if is_frame_stale(frame.timestamp_unix_ms, now_ms).is_some() && stream_is_active {
-                    if stale_fallback.replace((frame, tokio::time::Instant::now() + STALE_FALLBACK_DELAY)).is_some() {
+                    if stale_fallback
+                        .replace((frame, tokio::time::Instant::now() + STALE_FALLBACK_DELAY))
+                        .is_some()
+                    {
                         delivery_stats.stale_dropped += 1;
                     }
                     None
@@ -1114,59 +1291,78 @@ async fn handle_browser_stream(
                 promoted_stale
             };
 
+            let refine =
+                refine_now && needs_detail && frame_to_send.is_none() && stale_fallback.is_none();
+            let frame_to_send = frame_to_send.or_else(|| {
+                refine.then(|| BrowserStreamEvent {
+                    frame_seq: last_sent.0,
+                    timestamp_unix_ms: last_sent.1,
+                    ..Default::default()
+                })
+            });
             if let Some(frame) = frame_to_send {
-                if let Some(enc_arc) = &delta_encoder {
-                    let enc_clone = Arc::clone(enc_arc);
-                    let raw_jpeg = frame.jpeg_frame;
-                    let fb_w = frame.frame_width.max(0.0) as u32;
-                    let fb_h = frame.frame_height.max(0.0) as u32;
-                    let encoded = tokio::task::spawn_blocking(move || {
-                        let mut guard = enc_clone.lock().unwrap_or_else(|e| e.into_inner());
-                        guard.encode(raw_jpeg, fb_w, fb_h)
+                let seq = frame.frame_seq;
+                let ts = frame.timestamp_unix_ms;
+                if let Some(encoder) = &delta_encoder {
+                    use crate::browser_delta::EncodedBrowserFrame;
+                    let limit = budget.frame_limit(
+                        outstanding,
+                        recent_limit
+                            .filter(|(_, at)| at.elapsed() < Duration::from_secs(5))
+                            .map(|(limit, _)| limit),
+                    );
+                    let enc = Arc::clone(encoder);
+                    let (w, h) = (frame.frame_width as u32, frame.frame_height as u32);
+                    let raw = frame.jpeg_frame;
+                    let confirm_region = region_seq > last_sent.0 && seq >= region_seq;
+                    let result = tokio::task::spawn_blocking(move || {
+                        let mut enc = enc.lock().unwrap_or_else(|e| e.into_inner());
+                        let encoded = if refine {
+                            enc.next_refinement(limit.clamp(4096, 12_288))
+                                .unwrap_or(EncodedBrowserFrame::Unchanged)
+                        } else {
+                            match enc.encode_budgeted(raw, w, h, limit) {
+                                EncodedBrowserFrame::Unchanged if confirm_region => enc
+                                    .confirm_unchanged()
+                                    .unwrap_or(EncodedBrowserFrame::Unchanged),
+                                encoded => encoded,
+                            }
+                        };
+                        (encoded, enc.needs_refinement())
                     })
                     .await;
-                    let Ok(encoded) = encoded else {
+                    let Ok((encoded, more)) = result else {
                         break;
                     };
-                    match encoded {
-                        crate::browser_delta::EncodedBrowserFrame::Unchanged => {
+                    needs_detail = more;
+                    let (fw, fh, x, y, rw, rh, flags, jpeg) = match encoded {
+                        EncodedBrowserFrame::Unchanged => {
                             delivery_stats.unchanged_skipped += 1;
+                            continue;
                         }
-                        crate::browser_delta::EncodedBrowserFrame::Keyframe {
+                        EncodedBrowserFrame::Keyframe {
                             full_width,
                             full_height,
                             jpeg,
                         } => {
-                            let size = jpeg.len();
                             delivery_stats.full_frames += 1;
-                            delivery_stats.bytes_sent += size as u64;
-                            in_flight = Some((
-                                frame.frame_seq,
-                                frame.timestamp_unix_ms,
-                                size,
-                                tokio::time::Instant::now(),
-                            ));
-                            if send_browser_delta_frame(
-                                &mut send,
-                                frame.frame_seq,
-                                frame.timestamp_unix_ms,
-                                full_width,
-                                full_height,
-                                0,
-                                0,
-                                full_width,
-                                full_height,
-                                DELTA_FLAG_KEYFRAME,
-                                jpeg,
-                                Arc::clone(&released),
-                            )
-                            .await
-                            .is_err()
-                            {
-                                break;
+                            let mut flags = DELTA_FLAG_KEYFRAME;
+                            if scene == 0 && subscription.is_some() {
+                                scene = seq;
+                                flags |= interaction::SCENE_START;
                             }
+                            (
+                                full_width,
+                                full_height,
+                                0,
+                                0,
+                                full_width,
+                                full_height,
+                                flags,
+                                jpeg,
+                            )
                         }
-                        crate::browser_delta::EncodedBrowserFrame::Patch {
+                        EncodedBrowserFrame::Patch {
                             full_width,
                             full_height,
                             x,
@@ -1176,48 +1372,56 @@ async fn handle_browser_stream(
                             jpeg,
                             raw_full_bytes,
                         } => {
-                            let size = jpeg.len();
                             delivery_stats.delta_frames += 1;
-                            delivery_stats.bytes_sent += size as u64;
                             delivery_stats.raw_bytes_saved +=
-                                raw_full_bytes.saturating_sub(size) as u64;
-                            in_flight = Some((
-                                frame.frame_seq,
-                                frame.timestamp_unix_ms,
-                                size,
-                                tokio::time::Instant::now(),
-                            ));
-                            if send_browser_delta_frame(
-                                &mut send,
-                                frame.frame_seq,
-                                frame.timestamp_unix_ms,
-                                full_width,
-                                full_height,
-                                x,
-                                y,
-                                w,
-                                h,
-                                0,
-                                jpeg,
-                                Arc::clone(&released),
-                            )
-                            .await
-                            .is_err()
-                            {
-                                break;
-                            }
+                                raw_full_bytes.saturating_sub(jpeg.len()) as u64;
+                            (full_width, full_height, x, y, w, h, 0, jpeg)
                         }
+                    };
+                    if refine {
+                        refinements += 1;
+                    } else {
+                        last_change = tokio::time::Instant::now();
+                        last_sent = (seq, ts);
+                    }
+                    let size = jpeg.len();
+                    delivery_stats.bytes_sent += size as u64;
+                    in_flight.push_back((seq, ts, size, tokio::time::Instant::now()));
+                    // Preserve a regular reliable fallback if datagrams are lost.
+                    if dragging
+                        && subscription.is_some()
+                        && budget.bytes <= 6144
+                        && path.rtt >= Duration::from_millis(100)
+                    {
+                        slow_drag_until =
+                            Some(tokio::time::Instant::now() + Duration::from_millis(180));
+                    }
+                    // Refinements share a sequence with their original frame. Omit
+                    // timestamps so idle-time upgrades don't distort latency metrics.
+                    if send_browser_delta_frame(
+                        &mut send,
+                        seq,
+                        if refine { 0 } else { ts },
+                        fw,
+                        fh,
+                        x,
+                        y,
+                        rw,
+                        rh,
+                        flags,
+                        jpeg,
+                        Arc::clone(&released),
+                    )
+                    .await
+                    .is_err()
+                    {
+                        break;
                     }
                 } else {
                     let size = frame.jpeg_frame.len();
                     delivery_stats.full_frames += 1;
                     delivery_stats.bytes_sent += size as u64;
-                    in_flight = Some((
-                        frame.frame_seq,
-                        frame.timestamp_unix_ms,
-                        size,
-                        tokio::time::Instant::now(),
-                    ));
+                    in_flight.push_back((seq, ts, size, tokio::time::Instant::now()));
                     if send_browser_jpeg(&mut send, frame, Arc::clone(&released))
                         .await
                         .is_err()
@@ -1248,6 +1452,7 @@ async fn handle_browser_stream(
         coalesced_dropped = delivery_stats.coalesced_dropped,
         bytes_sent = delivery_stats.bytes_sent,
         raw_bytes_saved = delivery_stats.raw_bytes_saved,
+        regions_enabled = subscription.is_some(), region_count, region_bytes, refinements,
         "browser_quic_stats_final"
     );
 
@@ -1270,12 +1475,12 @@ async fn send_browser_state(send: &mut quinn::SendStream, st: &BrowserPageState)
 // No change to the wire format or the connection-wide window for other streams.
 struct InFlightJpeg {
     data: Vec<u8>,
-    released: Arc<Notify>,
+    released: Arc<Semaphore>,
 }
 
 impl Drop for InFlightJpeg {
     fn drop(&mut self) {
-        self.released.notify_one();
+        self.released.add_permits(1);
     }
 }
 
@@ -1288,7 +1493,7 @@ impl AsRef<[u8]> for InFlightJpeg {
 async fn send_browser_jpeg(
     send: &mut quinn::SendStream,
     frame: BrowserStreamEvent,
-    released: Arc<Notify>,
+    released: Arc<Semaphore>,
 ) -> Result<()> {
     let len = u32::try_from(16 + frame.jpeg_frame.len()).context("browser frame too large")?;
     let mut header = [0u8; 21];
@@ -1319,7 +1524,7 @@ async fn send_browser_delta_frame(
     rect_h: u32,
     flags: u8,
     jpeg: Vec<u8>,
-    released: Arc<Notify>,
+    released: Arc<Semaphore>,
 ) -> Result<()> {
     let len = u32::try_from(41 + jpeg.len()).context("browser delta frame too large")?;
     let ts_u64 = u64::try_from(timestamp_unix_ms).unwrap_or(0);
@@ -2169,6 +2374,97 @@ mod tests {
             relay.abort();
         }
 
+        // Verify the negotiated datagram header and reliable recovery on release.
+        {
+            let quic = connect_test_client(&server.advertised).await?;
+            let (mut s, mut r) = quic.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({
+                    "token": ticket("browser"), "kind": "browser", "session_id": "sess-quic-1",
+                    "supports_delta": true, "supports_regions": true,
+                }),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            let sub = ack
+                .region_subscription
+                .context("missing region capability")?;
+            let _ = read_typed_frame(&mut r, MAX_FRAME_BYTES).await?;
+            let publish = |seq: u64, color: u8| -> Result<()> {
+                let mut jpeg = Vec::new();
+                image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 60).encode(
+                    &vec![color; 160 * 80 * 3],
+                    160,
+                    80,
+                    image::ExtendedColorType::Rgb8,
+                )?;
+                server.publish_browser_event(BrowserStreamEvent {
+                    session_id: "sess-quic-1".into(),
+                    state: (seq == 50).then(|| BrowserPageState {
+                        session_id: "sess-quic-1".into(),
+                        active: true,
+                        controller: BrowserController::User as i32,
+                        viewport_width: 160.,
+                        viewport_height: 80.,
+                        ..Default::default()
+                    }),
+                    frame_seq: seq,
+                    jpeg_frame: jpeg,
+                    frame_width: 160.,
+                    frame_height: 80.,
+                    timestamp_unix_ms: crate::updater::now_unix_ms(),
+                });
+                Ok(())
+            };
+            publish(50, 28)?;
+            let _ = read_typed_frame(&mut r, MAX_FRAME_BYTES).await?;
+            let (kind, base) = read_typed_frame(&mut r, MAX_FRAME_BYTES).await?;
+            assert_eq!(kind, FRAME_BROWSER_DELTA_JPEG);
+            assert_eq!(base[40], DELTA_FLAG_KEYFRAME | interaction::SCENE_START);
+            write_typed_frame(
+                &mut s,
+                FRAME_JSON_OR_DATA,
+                br#"{"action":"input","input":{"kind":"BROWSER_INPUT_KIND_MOUSE_PRESSED","button":"left","x":14,"y":36}}"#,
+            )
+            .await?;
+            let region = tokio::time::timeout(Duration::from_secs(3), async {
+                let mut seq = 51;
+                loop {
+                    tokio::select! {
+                        result = quic.read_datagram() => return Ok::<_, anyhow::Error>(result?),
+                        _ = tokio::time::sleep(Duration::from_millis(65)) => {
+                            publish(seq, seq as u8)?;
+                            seq += 1;
+                        }
+                    }
+                }
+            })
+            .await??;
+            assert_eq!(&region[0..8], &sub.to_be_bytes());
+            assert_eq!(&region[8..16], &50u64.to_be_bytes());
+            assert_eq!(region[56], interaction::REGION);
+            assert!(region.len() <= interaction::MAX_REGION);
+            write_typed_frame(
+                &mut s,
+                FRAME_JSON_OR_DATA,
+                br#"{"action":"input","input":{"kind":"BROWSER_INPUT_KIND_MOUSE_RELEASED","button":"left","x":120,"y":36}}"#,
+            )
+            .await?;
+            publish(200, 180)?;
+            tokio::time::timeout(Duration::from_secs(3), async {
+                loop {
+                    let (kind, data) = read_typed_frame(&mut r, MAX_FRAME_BYTES).await?;
+                    if kind == FRAME_BROWSER_DELTA_JPEG && data[..8] == 200u64.to_be_bytes() {
+                        break;
+                    }
+                }
+                Ok::<_, anyhow::Error>(())
+            })
+            .await??;
+            let _ = s.finish();
+        }
+
         // 2. Artifact direct pull with offset resume.
         {
             let (mut s, mut r) = conn.open_bi().await?;
@@ -2294,8 +2590,12 @@ mod tests {
 
         coord.quic_enter("s1").await;
         assert!(coord.has_quic_subscriber("s1"));
+        assert!(!coord.forward_relay_frame("s1"));
         coord.set_relay_streaming("s1", true).await;
+        assert!(coord.forward_relay_frame("s1"));
+        assert!(!coord.forward_relay_frame("s1"));
         coord.quic_leave("s1").await;
+        assert!(coord.forward_relay_frame("s1"));
         assert!(!coord.has_quic_subscriber("s1"));
         {
             let guard = coord.sessions.lock().unwrap();

@@ -167,6 +167,7 @@ fileprivate struct QuicStreamOpenHeader: Encodable, Sendable {
     var rows: UInt16?
     var shell: String?
     var supports_delta: Bool?
+    var supports_regions: Bool?
 }
 
 fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
@@ -178,6 +179,7 @@ fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
     let shell: String?
     let cwd: String?
     let delta_enabled: Bool?
+    let region_subscription: UInt64?
 }
 
 // MARK: - Low-level QUIC Bidirectional Stream (Apple Network.framework)
@@ -190,13 +192,18 @@ final class QuicDirectStream: @unchecked Sendable {
     fileprivate static let frameBrowserDeltaJpeg: UInt8 = 4
 
     private let connection: NWConnection
+    private let multiplex: NWConnectionGroup?
+    fileprivate let datagrams: NWConnection?
     private let queue: DispatchQueue
     private var readBuffer = Data()
     private var reachedEOF = false
     private let stateLock = NSLock()
     private var closed = false
 
-    private init(connection: NWConnection, queue: DispatchQueue) {
+    private init(connection: NWConnection, queue: DispatchQueue,
+                 multiplex: NWConnectionGroup?, datagrams: NWConnection?) {
+        self.multiplex = multiplex
+        self.datagrams = datagrams
         self.connection = connection
         self.queue = queue
     }
@@ -243,6 +250,7 @@ final class QuicDirectStream: @unchecked Sendable {
                                 alpn: alpn,
                                 expectedCertSHA256: certPin,
                                 localPort: spec.pinnedPort,
+                                useRegions: header.supports_regions == true,
                                 timeoutSeconds: connectTimeoutSeconds
                             )
                         } catch {
@@ -256,6 +264,7 @@ final class QuicDirectStream: @unchecked Sendable {
                                     alpn: alpn,
                                     expectedCertSHA256: certPin,
                                     localPort: nil,
+                                    useRegions: header.supports_regions == true,
                                     timeoutSeconds: remaining
                                 )
                             } else {
@@ -264,8 +273,12 @@ final class QuicDirectStream: @unchecked Sendable {
                         }
                         do {
                             try Task.checkCancellation()
-                            try await stream.writeJSONFrame(header)
-                            let ack: QuicStreamOpenAck = try await stream.readJSONFrame(maxLength: 64 * 1024)
+                            var offer = header
+                            if stream.datagrams == nil { offer.supports_regions = nil }
+                            let ack: QuicStreamOpenAck = try await withTaskCancellationHandler {
+                                try await stream.writeJSONFrame(offer)
+                                return try await stream.readJSONFrame(maxLength: 64 * 1024)
+                            } onCancel: { stream.close() }
                             if !ack.ok {
                                 stream.close()
                                 let code = ack.code ?? "rejected"
@@ -347,17 +360,47 @@ final class QuicDirectStream: @unchecked Sendable {
         return (host, port)
     }
 
+    private static func startGroup(
+        _ group: NWConnectionGroup, on queue: DispatchQueue, timeout: Double
+    ) async throws {
+        let (states, source) = AsyncThrowingStream<Void, Error>.makeStream()
+        group.stateUpdateHandler = { state in
+            switch state {
+            case .ready: source.yield(()); source.finish()
+            case .failed(let error): source.finish(throwing: error)
+            case .cancelled: source.finish(throwing: QuicDirectError.closed)
+            default: break
+            }
+        }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + timeout)
+        timer.setEventHandler { source.finish(throwing: QuicDirectError.handshakeTimeout) }
+        timer.resume()
+        // Install all group handlers before start. The client opens both flows.
+        group.newConnectionHandler = { $0.cancel() }
+        group.setReceiveHandler(maximumMessageSize: 1200, rejectOversizedMessages: true) { _, _, _ in }
+        group.start(queue: queue)
+        defer { timer.cancel() }
+        for try await _ in states { try Task.checkCancellation(); return }
+        throw QuicDirectError.closed
+    }
+
     private static func dial(
         host: String,
         port: NWEndpoint.Port,
         alpn: String,
         expectedCertSHA256: String,
         localPort: UInt16? = nil,
+        useRegions: Bool = false,
         timeoutSeconds: Double
     ) async throws -> QuicDirectStream {
         let queue = DispatchQueue(label: "com.harnessgroup.quic.\(UUID().uuidString)")
         let quicOptions = NWProtocolQUIC.Options(alpn: [alpn])
         quicOptions.direction = .bidirectional
+        if useRegions {
+            quicOptions.maxDatagramFrameSize = 65535
+            quicOptions.initialMaxStreamsBidirectional = 8
+        }
         quicOptions.idleTimeout = 60_000
         quicOptions.initialMaxStreamDataBidirectionalLocal = 4 * 1024 * 1024
         quicOptions.initialMaxStreamDataBidirectionalRemote = 4 * 1024 * 1024
@@ -388,8 +431,41 @@ final class QuicDirectStream: @unchecked Sendable {
                 port: nwLocalPort
             )
         }
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: params)
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: port)
+        let connection: NWConnection
+        let group: NWConnectionGroup?
+        var datagrams: NWConnection?
+        if useRegions {
+            let mux = NWConnectionGroup(with: NWMultiplexGroup(to: endpoint), using: params)
+            let started = ProcessInfo.processInfo.systemUptime
+            do {
+                try await startGroup(mux, on: queue, timeout: min(2.5, timeoutSeconds))
+                guard let reliable = NWConnection(from: mux) else { throw QuicDirectError.closed }
+                group = mux
+                connection = reliable
+                let options = NWProtocolQUIC.Options(alpn: [alpn])
+                options.isDatagram = true
+                datagrams = NWConnection(from: mux, using: options)
+                datagrams?.start(queue: queue)
+            } catch {
+                mux.cancel()
+                try Task.checkCancellation()
+                let remaining = timeoutSeconds - (ProcessInfo.processInfo.systemUptime - started)
+                guard remaining > 0 else { throw error }
+                // Keep the original QUIC path available on systems without multiplex support.
+                return try await dial(host: host, port: port, alpn: alpn,
+                                      expectedCertSHA256: expectedCertSHA256,
+                                      localPort: localPort, timeoutSeconds: remaining)
+            }
+        } else {
+            group = nil
+            connection = NWConnection(to: endpoint, using: params)
+        }
 
+        var connected = false
+        defer {
+            if !connected { datagrams?.cancel(); group?.cancel() }
+        }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
                 let lock = NSLock()
@@ -453,7 +529,8 @@ final class QuicDirectStream: @unchecked Sendable {
             connection.cancel()
         }
 
-        return QuicDirectStream(connection: connection, queue: queue)
+        connected = true
+        return QuicDirectStream(connection: connection, queue: queue, multiplex: group, datagrams: datagrams)
     }
 
     func close() {
@@ -462,7 +539,22 @@ final class QuicDirectStream: @unchecked Sendable {
         closed = true
         stateLock.unlock()
         if !already {
+            datagrams?.cancel()
             connection.cancel()
+            multiplex?.cancel()
+        }
+    }
+
+    fileprivate func receiveRegions(
+        _ channel: NWConnection, gate: BrowserRegionGate, sessionID: String,
+        sink: AsyncThrowingStream<BrowserStreamEventDTO, Error>.Continuation
+    ) {
+        channel.receiveMessage { [weak self] data, _, complete, error in
+            guard let self, error == nil, !self.stateLock.withLock({ self.closed }) else { return }
+            if complete, let data, let event = gate.accept(data, sessionID: sessionID) {
+                if case .terminated = sink.yield(event) { return }
+            }
+            self.receiveRegions(channel, gate: gate, sessionID: sessionID, sink: sink)
         }
     }
 
@@ -634,9 +726,11 @@ final class QuicBrowserSession: @unchecked Sendable {
     let workerId: String
     let isNatPunched: Bool
     let deltaEnabled: Bool
+    let regionSubscription: UInt64?
     private let stream: QuicDirectStream
 
-    private init(workerId: String, isNatPunched: Bool, deltaEnabled: Bool, stream: QuicDirectStream) {
+    private init(workerId: String, isNatPunched: Bool, deltaEnabled: Bool, regionSubscription: UInt64?, stream: QuicDirectStream) {
+        self.regionSubscription = regionSubscription
         self.workerId = workerId
         self.isNatPunched = isNatPunched
         self.deltaEnabled = deltaEnabled
@@ -653,13 +747,15 @@ final class QuicBrowserSession: @unchecked Sendable {
             token: info.token ?? "",
             kind: "browser",
             session_id: sessionID,
-            supports_delta: true
+            supports_delta: true,
+            supports_regions: true
         )
         let (stream, ack, connectedHost) = try await QuicDirectStream.open(info: info, header: header, localPort: localPort)
         return QuicBrowserSession(
             workerId: info.workerId,
             isNatPunched: natPunched && !StunCodec.isPrivateOrLoopbackHost(connectedHost),
             deltaEnabled: ack.delta_enabled ?? false,
+            regionSubscription: ack.region_subscription,
             stream: stream
         )
     }
@@ -668,11 +764,20 @@ final class QuicBrowserSession: @unchecked Sendable {
         let stream = self.stream
         let workerId = self.workerId
         let deltaEnabled = self.deltaEnabled
+        let regions = BrowserRegionGate(subscription: regionSubscription)
         return AsyncThrowingStream { continuation in
+            // DATAGRAM delivery has no effect on the reliable decoder or the input queue.
+            // A failed side channel must not terminate the browser stream.
+            if let channel = stream.datagrams, regions.enabled {
+                stream.receiveRegions(channel, gate: regions, sessionID: sessionID, sink: continuation)
+            }
             let task = Task {
                 let decoder = JSONDecoder()
                 var stats = BrowserFrameStatsTracker()
                 defer {
+                    if regions.enabled {
+                        ClientDiag.log("browser_region_stats", fields: regions.stats(sessionID: sessionID))
+                    }
                     if stats.totalFrames > 0 || stats.staleDropped > 0 {
                         ClientDiag.log(
                             "browser_quic_client_stats",
@@ -688,10 +793,13 @@ final class QuicBrowserSession: @unchecked Sendable {
                                 var ev = BrowserStreamEventDTO()
                                 ev.sessionId = state.sessionId.isEmpty ? sessionID : state.sessionId
                                 ev.state = state
+                                regions.observe(state: state)
                                 continuation.yield(ev)
                             }
                         } else if frameType == QuicDirectStream.frameBrowserDeltaJpeg,
-                                  let ev = BrowserDeltaFrameCodec.decode(payload, sessionID: sessionID) {
+                                  let ev = BrowserDeltaFrameCodec.decode(payload, sessionID: sessionID),
+                                  ev.framePatch?.isRegion != true {
+                            regions.observe(frame: ev)
                             let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
                             let isDelta = !(ev.framePatch?.isKeyframe ?? true)
                             stats.recordFrame(

@@ -167,12 +167,15 @@ struct BrowserFramePatchDTO: Equatable, Sendable {
     var width: Int
     var height: Int
     var isKeyframe: Bool
+    var startsScene = false
+    var isRegion = false
 }
 
 /// Wire codec for QUIC `FRAME_BROWSER_DELTA_JPEG` (type 4):
 /// `[0..8] frame_seq: u64 BE | [8..16] timestamp_unix_ms: u64 BE | [16..20] full_width: u32 BE |
 ///  [20..24] full_height: u32 BE | [24..28] rect_x: u32 BE | [28..32] rect_y: u32 BE |
-///  [32..36] rect_w: u32 BE | [36..40] rect_h: u32 BE | [40] flags: u8 (0x01 = keyframe) | [41..] jpeg`.
+///  [32..36] rect_w: u32 BE | [36..40] rect_h: u32 BE | [40] flags: u8 | [41..] jpeg`.
+/// Flags: 1 = keyframe, 2 = scene start, 4 = independent datagram preview.
 enum BrowserDeltaFrameCodec {
     static let headerLength = 41
     static let flagKeyframe: UInt8 = 0x01
@@ -188,7 +191,8 @@ enum BrowserDeltaFrameCodec {
         let rectW = Int(readUInt32BE(payload, offset: 32))
         let rectH = Int(readUInt32BE(payload, offset: 36))
         let flags = payload[payload.startIndex + 40]
-        guard fullWidth > 0, fullHeight > 0, rectW > 0, rectH > 0,
+        guard fullWidth > 0, fullHeight > 0, fullWidth <= 8192, fullHeight <= 8192,
+              rectW > 0, rectH > 0,
               rectX >= 0, rectY >= 0,
               rectX + rectW <= fullWidth, rectY + rectH <= fullHeight else {
             return nil
@@ -203,7 +207,9 @@ enum BrowserDeltaFrameCodec {
             y: rectY,
             width: rectW,
             height: rectH,
-            isKeyframe: (flags & flagKeyframe) != 0
+            isKeyframe: (flags & flagKeyframe) != 0,
+            startsScene: flags & 2 != 0,
+            isRegion: flags & 4 != 0
         )
         var ev = BrowserStreamEventDTO()
         ev.sessionId = sessionID
@@ -226,7 +232,10 @@ enum BrowserDeltaFrameCodec {
         appendUInt32BE(UInt32(max(0, patch.y)), to: &out)
         appendUInt32BE(UInt32(max(0, patch.width)), to: &out)
         appendUInt32BE(UInt32(max(0, patch.height)), to: &out)
-        out.append(patch.isKeyframe ? flagKeyframe : 0)
+        var flags: UInt8 = patch.isKeyframe ? flagKeyframe : 0
+        if patch.startsScene { flags |= 2 }
+        if patch.isRegion { flags |= 4 }
+        out.append(flags)
         out.append(jpeg)
         return out
     }
@@ -414,5 +423,98 @@ struct BrowserFrameStatsTracker: Sendable {
             fields["last_frame_age_ms"] = lastLatencyMs
         }
         return fields
+    }
+}
+
+/// Both the reliable reader and independent datagram callbacks access this state.
+/// Only a reliable keyframe may bind the preview to a new page/viewport.
+final class BrowserRegionGate: @unchecked Sendable {
+    private let subscription: UInt64?
+    private let lock = NSLock()
+    private var page: BrowserPageStateDTO?
+    private var scene: UInt64 = 0
+    private var latest: UInt64 = 0
+    private var dimensions = (0, 0)
+    private var accepted = 0
+    private var discarded = 0
+
+    init(subscription: UInt64?) { self.subscription = subscription }
+    var enabled: Bool { subscription != nil }
+
+    func observe(state: BrowserPageStateDTO) {
+        lock.withLock {
+            if !state.active || page?.url != state.url || page?.viewportWidth != state.viewportWidth
+                || page?.viewportHeight != state.viewportHeight {
+                scene = 0
+            }
+            page = state
+        }
+    }
+
+    func observe(frame: BrowserStreamEventDTO) {
+        guard let patch = frame.framePatch else { return }
+        lock.withLock {
+            if patch.isKeyframe && patch.startsScene {
+                scene = frame.frameSeq
+                dimensions = (patch.fullWidth, patch.fullHeight)
+                latest = scene
+            }
+            latest = max(latest, frame.frameSeq)
+        }
+    }
+
+    func accept(_ data: Data, sessionID: String) -> BrowserStreamEventDTO? {
+        guard let subscription, data.count > 57, data.count <= 1200 else { return nil }
+        func number(_ offset: Int) -> UInt64 {
+            data.dropFirst(offset).prefix(8).reduce(0) { ($0 << 8) | UInt64($1) }
+        }
+        return lock.withLock {
+            guard number(0) == subscription, scene != 0, number(8) == scene,
+                  let ev = BrowserDeltaFrameCodec.decode(Data(data.dropFirst(16)), sessionID: sessionID),
+                  let patch = ev.framePatch, patch.isRegion, !patch.isKeyframe, !patch.startsScene,
+                  dimensions == (patch.fullWidth, patch.fullHeight), ev.frameSeq > latest
+            else { discarded += 1; return nil }
+            latest = ev.frameSeq
+            accepted += 1
+            return ev
+        }
+    }
+
+    func stats(sessionID: String) -> [String: Any] {
+        lock.withLock { ["session_id": sessionID, "received": accepted, "discarded": discarded] }
+    }
+}
+
+/// Compare recent deliveries, ignoring idle refinement tiles and clock anomalies.
+/// An old cached image at relay subscription time is not evidence of a faster path.
+struct BrowserPathQuality {
+    private var slowCount = 0
+    private var directAge: Int64 = 0
+    private var directSeq: UInt64 = 0
+    private var relaySeq: UInt64 = 0
+    private var wins = 0
+    private var nextProbe: TimeInterval = 0
+
+    mutating func direct(seq: UInt64, age: Int64, uptime: TimeInterval, busy: Bool) -> Bool {
+        guard seq > directSeq, (0...60_000).contains(age) else { return false }
+        directSeq = seq
+        directAge = age
+        slowCount = age >= 1200 ? slowCount + 1 : 0
+        guard slowCount >= 3, !busy, uptime >= nextProbe else { return false }
+        nextProbe = uptime + 45
+        wins = 0
+        relaySeq = 0
+        return true
+    }
+
+    mutating func betterRelay(seq: UInt64, age: Int64, busy: Bool) -> Bool {
+        guard !busy, slowCount >= 3, seq > max(relaySeq, directSeq),
+              (0...650).contains(age), age * 2 < directAge else {
+            wins = 0
+            return false
+        }
+        relaySeq = seq
+        wins += 1
+        return wins >= 3
     }
 }

@@ -1,4 +1,5 @@
 mod browser_delta;
+mod browser_interaction;
 mod nat_punch;
 mod quic_server;
 mod relay_stream;
@@ -401,9 +402,8 @@ async fn run_worker_tunnel_loop(
     // Isolate high-bandwidth browser JPEG frames from control-plane RunEvents:
     // 1. Always fan out to QUIC direct subscribers.
     // 2. Pure state updates (no JPEG) go directly to the live Control Plane tunnel.
-    // 3. JPEG frames are skipped on the Control Plane tunnel while a QUIC direct
-    //    subscriber is active for the session, and otherwise stored in a latest-frame
-    //    slot drained at lowest priority so they can never head-of-line block RunEvents.
+    // 3. Direct-only viewers skip relay JPEGs. Concurrent relay subscribers receive
+    //    sparse samples to compare paths. Keep relay traffic in the low-priority slot.
     let relay_browser_frame: Arc<std::sync::Mutex<Option<WorkerToControlFrame>>> =
         Arc::new(std::sync::Mutex::new(None));
     let relay_browser_notify = Arc::new(tokio::sync::Notify::new());
@@ -420,8 +420,7 @@ async fn run_worker_tunnel_loop(
                 }
                 let is_jpeg = !ev.jpeg_frame.is_empty();
                 if is_jpeg {
-                    let has_quic = coord_for_sink.has_quic_subscriber(&ev.session_id);
-                    if has_quic {
+                    if !coord_for_sink.forward_relay_frame(&ev.session_id) {
                         return;
                     }
                     let frame = WorkerToControlFrame {

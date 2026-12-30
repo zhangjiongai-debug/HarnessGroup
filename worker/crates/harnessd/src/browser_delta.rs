@@ -50,6 +50,7 @@ pub struct BrowserDeltaEncoder {
     prev_width: u32,
     prev_height: u32,
     deltas_since_keyframe: u32,
+    refine: std::collections::VecDeque<(u32, u32, u32, u32)>,
 }
 
 impl BrowserDeltaEncoder {
@@ -59,10 +60,105 @@ impl BrowserDeltaEncoder {
 
     /// Resets reference state (e.g., when a page becomes inactive) so the next frame is a keyframe.
     pub fn reset(&mut self) {
+        self.refine.clear();
         self.prev_rgb.clear();
         self.prev_width = 0;
         self.prev_height = 0;
         self.deltas_since_keyframe = 0;
+    }
+
+    /// Keep the full source as the reference even when the reliable preview
+    /// is downsampled. Restore its detail one small tile at a time when idle.
+    pub fn encode_budgeted(
+        &mut self,
+        raw: Vec<u8>,
+        w: u32,
+        h: u32,
+        bytes: usize,
+    ) -> EncodedBrowserFrame {
+        let mut result = self.encode(raw, w, h);
+        let (jpeg, rect) = match &mut result {
+            EncodedBrowserFrame::Unchanged => return result,
+            EncodedBrowserFrame::Keyframe {
+                jpeg,
+                full_width,
+                full_height,
+            } => {
+                self.refine.clear();
+                (jpeg, (0, 0, *full_width, *full_height))
+            }
+            EncodedBrowserFrame::Patch {
+                jpeg, x, y, w, h, ..
+            } => (jpeg, (*x, *y, *w, *h)),
+        };
+        if jpeg.len() > bytes && !self.prev_rgb.is_empty() {
+            if let Ok(image) = image::load_from_memory_with_format(jpeg, ImageFormat::Jpeg) {
+                if let Some(preview) =
+                    crate::browser_interaction::fit_jpeg(&image.into_rgb8(), bytes, 45)
+                {
+                    *jpeg = preview;
+                    // A newer full preview covers all older work. Repeated large
+                    // patches can be refined together from the latest reference.
+                    if self.refine.len() >= 16 {
+                        self.refine.clear();
+                        self.refine
+                            .push_back((0, 0, self.prev_width, self.prev_height));
+                    } else {
+                        self.refine.push_back(rect);
+                    }
+                }
+            }
+        }
+        result
+    }
+
+    pub fn needs_refinement(&self) -> bool {
+        !self.refine.is_empty()
+    }
+
+    /// A datagram may show an intermediate position that has already returned
+    /// to the reliable baseline. Advance the reliable sequence even if there
+    /// is no dirty rectangle, so the client can retire that overlay.
+    pub fn confirm_unchanged(&mut self) -> Option<EncodedBrowserFrame> {
+        if self.prev_rgb.is_empty() {
+            return None;
+        }
+        self.refine.push_front((
+            0,
+            0,
+            self.prev_width.min(TILE_SIZE),
+            self.prev_height.min(TILE_SIZE),
+        ));
+        self.next_refinement(4096)
+    }
+
+    pub fn next_refinement(&mut self, limit: usize) -> Option<EncodedBrowserFrame> {
+        while let Some((x, y, w, h)) = self.refine.pop_front() {
+            let area_limit = limit.saturating_mul(16);
+            if w as usize * h as usize <= area_limit || (w <= 32 && h <= 32) {
+                let jpeg = encode_rgb_patch(&self.prev_rgb, self.prev_width, x, y, w, h).ok()?;
+                if jpeg.len() <= limit || (w <= 32 && h <= 32) {
+                    return Some(EncodedBrowserFrame::Patch {
+                        full_width: self.prev_width,
+                        full_height: self.prev_height,
+                        x,
+                        y,
+                        w,
+                        h,
+                        jpeg,
+                        raw_full_bytes: 0,
+                    });
+                }
+            }
+            if w > h {
+                self.refine.push_back((x, y, w / 2, h));
+                self.refine.push_back((x + w / 2, y, w - w / 2, h));
+            } else {
+                self.refine.push_back((x, y, w, h / 2));
+                self.refine.push_back((x, y + h / 2, w, h - h / 2));
+            }
+        }
+        None
     }
 
     /// Compares `full_jpeg` against the previously sent frame and returns either
